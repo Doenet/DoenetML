@@ -2046,7 +2046,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (141)
+    // error cells-unknown-prop: component '…' has no prop '…' (142)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -2447,6 +2447,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'n1' has no prop 'draggable'",
     },
+    "reference/numberList.mdx#fa26d91bc1": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'mi1' has no prop 'list'",
+    },
     "reference/or.mdx#dbbfe404f8": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'p' has no prop 'styleDescription'",
@@ -2777,7 +2781,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
-    // error doenet-e0002: <…> is no longer a tag: write <…> (17)
+    // error doenet-e0002: <…> is no longer a tag: write <…> (16)
     "reference/mathList.mdx#00e13bb9d5": {
         ref: "#2678",
         reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
@@ -2819,10 +2823,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
     },
     "reference/mathList.mdx#f174a850c0": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/numberList.mdx#6c3441d88d": {
         ref: "#2678",
         reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
     },
