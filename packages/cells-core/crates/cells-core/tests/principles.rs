@@ -1129,3 +1129,20 @@ fn lists_2_8_an_extend_reads_its_added_children_with_its_sources_type() {
         assert_eq!(code, "doenet-e0076", "{src}");
     }
 }
+
+/// LISTS-2.8, TYPES-2.5: an extend of a list whose `type` is written in
+/// another letter case (`Math`) takes the type, with the one warning at the
+/// source's `type`, none at the extend, which has none written.
+#[test]
+fn lists_2_8_an_extend_of_a_type_in_another_case_warns_once() {
+    let doc = load(
+        r#"<list name="ml" type="Math">1</list><list extend="$ml"><point>(1,2)</point></list>"#,
+    )
+    .unwrap();
+    let warnings = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0197")
+        .count();
+    assert_eq!(warnings, 1, "{:?}", doc.diagnostics());
+}

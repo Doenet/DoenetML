@@ -252,13 +252,17 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     })
 }
 
-/// Whether `written`, a list's literal `type`, names a type whose list
-/// reads an entry of another type as if wrapped in the type's tag
-/// (LISTS-2.8): a value type, `point`, `vector` or `interval`. An extend
-/// of a list with such a `type` reads its added children so too.
-pub(crate) fn converts_entries(written: &str) -> bool {
+/// The type `written`, a list's literal `type` in any letter case, names,
+/// spelled as its tag (`Math` is `math`), where its list reads an entry of
+/// another type as if wrapped in the type's tag (LISTS-2.8): a value type,
+/// `point`, `vector` or `interval`. An extend of a list with such a `type`
+/// reads its added children so too.
+pub(crate) fn type_converting_entries(written: &str) -> Option<&'static str> {
     let w = written.trim();
-    TYPES.iter().any(|(t, _)| t.eq_ignore_ascii_case(w))
+    TYPES
+        .iter()
+        .find(|(t, _)| t.eq_ignore_ascii_case(w))
+        .map(|(t, _)| *t)
 }
 
 /// Whether `type="tag"` of type `ty` makes a list of those components

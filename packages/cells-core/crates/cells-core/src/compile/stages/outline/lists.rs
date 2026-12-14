@@ -270,7 +270,8 @@ impl Outlining<'_> {
     /// added children are read with when it is an `extend` of a `<list>`
     /// with no `type` of its own: its source's literal `type`, where that
     /// names a type whose list converts its entries (LISTS-2.8), also
-    /// through an extend of an extend. `None` for a source whose type is
+    /// through an extend of an extend, spelled as its tag, so that only
+    /// the source warns of another letter case. `None` for a source whose type is
     /// decided from its items, whose items and the extend's own are
     /// typed together (`<list>$ml <point/></list>`).
     fn types_of_sources(
@@ -288,7 +289,8 @@ impl Outlining<'_> {
             .map(|l| {
                 d.attr_peek(node(l), "type")
                     .and_then(|a| rd.attr_text(a))
-                    .filter(|w| crate::components::values::list::converts_entries(w))
+                    .and_then(|w| crate::components::values::list::type_converting_entries(&w))
+                    .map(str::to_owned)
             })
             .collect();
         let own: Vec<bool> = lists
