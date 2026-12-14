@@ -9,6 +9,7 @@
 //! request is dropped.
 
 use super::ops::scalar_ops;
+use crate::fmath;
 use crate::index::CellIdx;
 use crate::program::{OperandIdx, Range, SymIdx, SymKind, VecIdx, VecOp};
 
@@ -119,7 +120,7 @@ pub(super) fn round_to_digits(a: f64, digits: f64) -> f64 {
     if !a.is_finite() || a == 0.0 || digits < 1 {
         return a;
     }
-    let k = a.abs().log10().floor() as i64;
+    let k = fmath::log10(a.abs()).floor() as i64;
     let d = (i64::from(digits) - 1 - k).clamp(i64::from(i32::MIN), i64::from(i32::MAX));
     round_to_decimals(a, d as f64)
 }
@@ -159,11 +160,11 @@ pub(crate) fn math_pow(a: f64, b: f64) -> f64 {
             ((p - p.round()).abs() < 1e-12).then(|| p.round() as i64)
         });
         if let Some(p) = numerator {
-            let root = (-a).powf(b);
+            let root = fmath::powf(-a, b);
             return if p % 2 != 0 { -root } else { root };
         }
     }
-    a.powf(b)
+    fmath::powf(a, b)
 }
 
 /// The sign of `a`: -1, 0 or 1, and NaN for NaN (unlike `f64::signum`,
@@ -439,9 +440,9 @@ scalar_ops! {
     // computes them. A request through one is dropped, as through `Pow`.
     /// The cube root of `a`, negative below 0.
     Cbrt(a) {
-        eval: a.cbrt(),
+        eval: fmath::cbrt(a),
         drops,
-        range: a.monotone(f64::cbrt),
+        range: a.monotone(fmath::cbrt),
     }
     /// `a` rounded up.
     Ceil(a) {
@@ -451,77 +452,77 @@ scalar_ops! {
     }
     /// `e` to the power `a`.
     Exp(a) {
-        eval: a.exp(),
+        eval: fmath::exp(a),
         drops,
     }
     /// The natural logarithm of `a` (`log`, `ln`), NaN below 0.
     Ln(a) {
-        eval: a.ln(),
+        eval: fmath::ln(a),
         drops,
     }
     /// The base-10 logarithm of `a`, NaN below 0.
     Log10(a) {
-        eval: a.log10(),
+        eval: fmath::log10(a),
         drops,
     }
     /// The sine of `a`, in radians.
     Sin(a) {
-        eval: a.sin(),
+        eval: fmath::sin(a),
         drops,
     }
     /// The cosine of `a`, in radians.
     Cos(a) {
-        eval: a.cos(),
+        eval: fmath::cos(a),
         drops,
     }
     /// The tangent of `a`, in radians.
     Tan(a) {
-        eval: a.tan(),
+        eval: fmath::tan(a),
         drops,
     }
     /// The arcsine of `a`, NaN outside `[-1, 1]`.
     Asin(a) {
-        eval: a.asin(),
+        eval: fmath::asin(a),
         drops,
     }
     /// The arccosine of `a`, NaN outside `[-1, 1]`.
     Acos(a) {
-        eval: a.acos(),
+        eval: fmath::acos(a),
         drops,
     }
     /// The arctangent of `a`.
     Atan(a) {
-        eval: a.atan(),
+        eval: fmath::atan(a),
         drops,
     }
     /// The hyperbolic sine of `a`.
     Sinh(a) {
-        eval: a.sinh(),
+        eval: fmath::sinh(a),
         drops,
     }
     /// The hyperbolic cosine of `a`.
     Cosh(a) {
-        eval: a.cosh(),
+        eval: fmath::cosh(a),
         drops,
     }
     /// The hyperbolic tangent of `a`.
     Tanh(a) {
-        eval: a.tanh(),
+        eval: fmath::tanh(a),
         drops,
     }
     /// The inverse hyperbolic sine of `a`.
     Asinh(a) {
-        eval: a.asinh(),
+        eval: fmath::asinh(a),
         drops,
     }
     /// The inverse hyperbolic cosine of `a`, NaN below 1.
     Acosh(a) {
-        eval: a.acosh(),
+        eval: fmath::acosh(a),
         drops,
     }
     /// The inverse hyperbolic tangent of `a`, NaN outside `[-1, 1]`.
     Atanh(a) {
-        eval: a.atanh(),
+        eval: fmath::atanh(a),
         drops,
     }
 }

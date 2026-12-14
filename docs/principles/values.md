@@ -172,7 +172,7 @@ blank, since a tag needs one component. It is the same in a repeat or a group as
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>[$l[$i]]</p>` | shows `1, 2, 3 [1] [1]`. Type `0` in `i`: `1, 2, 3 [0] [＿]`, an info at `$l[$i]` (DIAGNOSTICS-2.9) |
 | `<answer name="a"><mathInput/><award>x</award></answer><p>You answered $a.submittedResponse.</p>` | shows `[answer] You answered ＿.` |
 | `<math>@</math><p>end</p>` | shows `＿ end`, a warning at the `<math>` |
-| `<math name="m"><bogus/></math><p>[$m]</p>` | shows `＿ [＿]` with the error's box, an error at `<bogus/>` |
+| `<math name="m"><bogus/></math><p>[$m]</p>` | shows `＿ [＿]` with an error box for the error, an error at `<bogus/>` |
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><math extend="$l[$i]" hide/><p>end</p>` | shows `1, 2, 3 [0] end`, an info at the `<math>` |
 | `<group name="g"></group><p>[$g]</p>` | shows `[]` |
 | `<group name="g"></group><math extend="$g"/><p>end</p>` | shows `＿ end`, an info at the `<math>` |

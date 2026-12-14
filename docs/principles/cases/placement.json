@@ -334,12 +334,6 @@
             "doenetML": "<solution><p>secret</p></solution><p>after</p>",
             "expect": {
                 "shows": "after"
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "#3008",
-                    "reason": "the solution's content is sent: shows secret after"
-                }
             }
         }
     ]
