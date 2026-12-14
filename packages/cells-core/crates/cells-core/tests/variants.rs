@@ -296,3 +296,61 @@ fn a_selection_from_a_sequence_reports_its_pick() {
     };
     assert_eq!(n, value(&doc, "n") - 9.0);
 }
+
+/// A select whose options name the variants they are picked for, one each:
+/// each variant shows its option, with no error.
+#[test]
+fn options_picked_for_variants_fit_the_variants() {
+    let source = r#"<variantControl numVariants="2" variantNames="a b"/>
+        <select name="s">
+            <option selectForVariants="a"><text>first</text></option>
+            <option selectForVariants="B"><text>second</text></option>
+        </select>"#;
+    assert_eq!(text(&load_variant(source, 1.0), "s"), "first");
+    assert_eq!(text(&load_variant(source, 2.0), "s"), "second");
+    assert!(
+        load_variant(source, 1.0)
+            .diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error)
+    );
+}
+
+/// A select's `selectForVariants` that does not fit the document's
+/// variants is refused at the select, as the current core refuses it.
+#[test]
+fn options_picked_for_variants_that_do_not_fit_are_refused() {
+    let cases = [
+        // Two options for one variant, one picked.
+        (
+            r#"<variantControl numVariants="2" variantNames="a b"/>
+            <select><option selectForVariants="a"><text>x</text></option>
+            <option selectForVariants="a"><text>y</text></option>
+            <option selectForVariants="b"><text>z</text></option></select>"#,
+            "doenet-e0032",
+            "Variant name a appears in 2 options but number to select is 1",
+        ),
+        // A variant no option names.
+        (
+            r#"<variantControl numVariants="3" variantNames="a b c"/>
+            <select><option selectForVariants="a"><text>x</text></option>
+            <option selectForVariants="b"><text>y</text></option></select>"#,
+            "doenet-e0033",
+            "possible variant name: c.",
+        ),
+        // A name the document has no variant for.
+        (
+            r#"<variantControl numVariants="2" variantNames="a b"/>
+            <select><option selectForVariants="a"><text>x</text></option>
+            <option selectForVariants="b"><text>y</text></option>
+            <option selectForVariants="d"><text>z</text></option></select>"#,
+            "doenet-e0034",
+            "Variant name d that is specified",
+        ),
+    ];
+    for (source, code, says) in cases {
+        let (got, message) = cells_core::testing::test_utils::load_error(source);
+        assert_eq!(got, code, "{source}");
+        assert!(message.contains(says), "{message}");
+    }
+}

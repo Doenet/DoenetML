@@ -109,10 +109,15 @@ was an unsupported tag.
   (`Document::generated_variant`): a select's options picked, read off its
   pick scopes, with what the variant components inside them picked as its
   subvariants; a shuffle's `componentOrder`.
+- Done (#2942): a select's `selectForVariants` that does not fit the
+  variants of its section fails at the select, as in the current core: a
+  variant named by a number of options other than it picks
+  (`doenet-e0032`), a variant no option names (`doenet-e0033`), a name no
+  variant has (`doenet-e0034`). Checked after the analysis, over the
+  sections' variant names (`Variants::select_for_variants_failures`).
 - Not done: a section's `sharedParameters` and `generatedVariantInfo` (the
-  build keeps a section's variant only while it expands); a select's
-  `selectForVariants` errors (a name no option has); unique variants of a
-  `type="math"` selection, of `<selectPrimeNumbers>` and of a conditional
+  build keeps a section's variant only while it expands); unique
+  variants of a `type="math"` selection, of `<selectPrimeNumbers>` and of a conditional
   content's branches (counted as not countable, or as one when every
   component under it has one).
 - Open question for the user: should variant *k* show in the cells core
