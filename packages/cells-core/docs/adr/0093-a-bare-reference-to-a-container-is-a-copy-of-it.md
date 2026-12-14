@@ -32,7 +32,7 @@ inside an iteration that is a group holding it.
    it.** A `$ref` child whose path names, without a prop or an index, an
    element of its own template whose type is a container that is not
    copyable, not a composite (a group, a repeat, a collect, a choice:
-   any type with a structure or a machinery) and not a box, becomes,
+   any type with a structure or a machinery) and not an error box, becomes,
    once outlining has every name, an element of the referent's type
    standing where the reference stood, extending it: its children are
    clones of the referent's, made as a container copy's are, and it is

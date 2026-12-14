@@ -109,12 +109,12 @@ The rendered document as one line of text, in document order:
 - A `<graph>` and an `<answer>` show as `[graph]` and `[answer]`: a reader works with them, and
   their content is not text.
 - An error box shows as `⟦` its code, without `doenet-`, `⟧`: `⟦e0104⟧`, or `⟦⟧`. The code is a
-  note for readers: every box compares as `⟦⟧`, so a case checks where a box is, not which code it
+  note for readers: every error box compares as `⟦⟧`, so a case checks where an error box is, not which code it
   shows.
-- A box is where the document draws it: in place of a child in error, before content that isn't
-  shown, after a tag. A box the core draws inside a value, an input, a graph or an answer shows
-  right after it, since none of them shows a box among its own content.
-- Content not shown (hidden, a `<setup>`, a case not chosen) shows nothing, but a box drawn at its
+- An error box is where the document draws it: in place of a child in error, before content that isn't
+  shown, after a tag. An error box the core draws inside a value, an input, a graph or an answer shows
+  right after it, since none of them shows an error box among its own content.
+- Content not shown (hidden, a `<setup>`, a case not chosen) shows nothing, but an error box drawn at its
   place shows there.
 
 - A value the DoenetML leaves to chance, such as a random draw, is written `«a»` (any word
