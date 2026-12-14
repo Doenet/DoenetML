@@ -4,6 +4,7 @@
 
 use super::Planning;
 use crate::compile::*;
+use crate::fmath;
 
 /// Planning, display settings: each setting the element writes itself onto
 /// the type's prop for it, after the type's own planner. Reads the
@@ -386,7 +387,7 @@ fn constant_math(text: &str) -> Option<f64> {
     let mut toks = Vec::new();
     ir::expr::tokenize(text, &mut toks).ok()?;
     let mut arena: Arena<RefId> = Arena::default();
-    let id = Parser::parse(&toks, &mut arena).ok()?;
+    let id = crate::compile::ir::lower::parse(&toks, &mut arena).ok()?;
     constant_expr(&arena, id)
 }
 
@@ -401,7 +402,7 @@ fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
         Expr::Sub(a, b) => v(*a)? - v(*b)?,
         Expr::Mul(a, b) => v(*a)? * v(*b)?,
         Expr::Div(a, b) => v(*a)? / v(*b)?,
-        Expr::Pow(a, b) => v(*a)?.powf(v(*b)?),
+        Expr::Pow(a, b) => fmath::powf(v(*a)?, v(*b)?),
         Expr::Neg(a) => -v(*a)?,
         Expr::Call(f, args) => {
             let args = args.iter().map(|&a| v(a)).collect::<Option<Vec<f64>>>()?;
@@ -563,7 +564,7 @@ impl Planning<'_> {
                     }
                 }
             }
-            let id = match Parser::parse(&toks, &mut self.ar.arena) {
+            let id = match crate::compile::ir::lower::parse(&toks, &mut self.ar.arena) {
                 Ok(id) => id,
                 Err(_) => return Ok(Some(none(self))),
             };

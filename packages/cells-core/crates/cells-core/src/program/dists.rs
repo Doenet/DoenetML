@@ -12,6 +12,7 @@
 //! the moments alike, as the current core's do.
 
 use super::vector::{draw_stream, normal_quantile};
+use crate::fmath;
 
 /// The most draws one value of the hypergeometric, the binomial or the
 /// Poisson may take: more is no value, as the current core refuses a draw
@@ -58,7 +59,7 @@ pub(crate) fn lognormal(draw: f64, mu: f64, sigma: f64, out: &mut [f64]) {
         return;
     }
     for (i, o) in out.iter_mut().enumerate() {
-        *o = (mu + sigma * normal_quantile(off_zero(draw_stream(draw, i)))).exp();
+        *o = fmath::exp(mu + sigma * normal_quantile(off_zero(draw_stream(draw, i))));
     }
 }
 
@@ -68,17 +69,17 @@ pub(crate) fn lognormal_moments(mu: f64, sigma: f64) -> (f64, f64) {
     if !valid_normal(mu, sigma) {
         return (f64::NAN, f64::NAN);
     }
-    let mean = (mu + (sigma / 2.0) * sigma).exp();
+    let mean = fmath::exp(mu + (sigma / 2.0) * sigma);
     let variance = if sigma == 0.0 {
         0.0
     } else {
         let log_variance = sigma * sigma;
         let log_factor = if log_variance > 1e-300 {
-            (-(-log_variance).exp_m1()).ln()
+            fmath::ln(-fmath::exp_m1(-log_variance))
         } else {
-            2.0 * sigma.ln()
+            2.0 * fmath::ln(sigma)
         };
-        (4.0 * (mu / 2.0 + (sigma / 2.0) * sigma) + log_factor).exp()
+        fmath::exp(4.0 * (mu / 2.0 + (sigma / 2.0) * sigma) + log_factor)
     };
     (mean, variance)
 }
@@ -264,7 +265,7 @@ pub(crate) fn poisson(draw: f64, mean: f64, out: &mut [f64]) {
     }
     for (i, o) in out.iter_mut().enumerate() {
         let seed = sample_seed(draw, i);
-        let wait = |t: usize| -off_zero(draw_stream(seed, t)).ln();
+        let wait = |t: usize| -fmath::ln(off_zero(draw_stream(seed, t)));
         let (mut count, mut t) = (0usize, 0usize);
         let mut total = wait(t);
         while total < mean {
@@ -389,7 +390,7 @@ mod tests {
         poisson(0.4, 0.0, &mut out);
         assert_eq!(out, [0.0; 3]);
         lognormal(0.4, 2.0, 0.0, &mut out);
-        assert_eq!(out, [2f64.exp(); 3]);
+        assert_eq!(out, [fmath::exp(2f64); 3]);
         assert_eq!(lognormal_moments(1e308, 0.0), (f64::INFINITY, 0.0));
         assert_eq!(hypergeometric_moments(1.0, 1.0, 1.0), (1.0, 0.0));
     }

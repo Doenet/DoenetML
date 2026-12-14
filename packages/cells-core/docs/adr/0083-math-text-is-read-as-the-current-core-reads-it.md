@@ -6,6 +6,9 @@ read, the `<math>` attributes that say how to read it, a line whose
 equation is a math value, and a point written as vector arithmetic. Follows ADR 0005 (numeric math lowers), ADR 0043
 (a math is symbolic as written), ADR 0075 (which found the first gap) and
 ADR 0008 (no symbolic inverse).
+Amended by ADR 0115: the compile no longer reads math text with a parser of
+its own; text it once refused or read as a product of words is the
+engine's reading.
 
 ## Context
 
