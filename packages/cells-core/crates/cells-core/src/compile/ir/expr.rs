@@ -1168,3 +1168,7 @@ pub(crate) fn function_variables(text: Option<String>) -> Vec<String> {
 #[cfg(test)]
 #[path = "expr.spec.rs"]
 mod spec;
+
+#[cfg(test)]
+#[path = "expr_measure.spec.rs"]
+mod measure;
