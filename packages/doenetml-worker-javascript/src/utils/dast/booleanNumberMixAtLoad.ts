@@ -180,11 +180,6 @@ export function checkBooleanNumberMixAtLoad({
     }
 
     /**
-     * The type of the value `child` is, and the tag it is of, when the
-     * DoenetML decides it: one component, or a list or wrapper whose
-     * components are all of one type.
-     */
-    /**
      * `point` or `vector` when `child` is one point or vector, or a list
      * of them (`summaryOf`), else `undefined`.
      */
@@ -197,6 +192,11 @@ export function checkBooleanNumberMixAtLoad({
             : undefined;
     }
 
+    /**
+     * The type of the value `child` is, and the tag it is of, when the
+     * DoenetML decides it: one component, or a list or wrapper whose
+     * components are all of one type.
+     */
     function valueOf(
         child: SerializedComponent,
     ): { type: ValueType; tag: string } | undefined {
