@@ -133,7 +133,7 @@ export default class Pretzel extends BlockScoredComponent {
     }
 
     static componentType = "pretzel";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -147,7 +147,7 @@ export default class Pretzel extends BlockScoredComponent {
 
     // Writing `mode` on a `copyWithState`, or adding problems to it, is an
     // error, as it would change the order chosen, which a `copyWithState`
-    // keeps (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // keeps (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = ["mode"];
     static choiceChildTypes = ["problem"];
 

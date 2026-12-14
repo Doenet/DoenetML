@@ -1,4 +1,4 @@
-//! Where a type's math is one value (D81 item 1): its content, or an
+//! Where a type's math is one value (LISTS-1.7): its content, or an
 //! attribute, read as one math, in which a comma outside brackets is
 //! `doenet-e0098` at load, decided from the text written (TYPES-2.1). Several
 //! values are a `<list>`, one object's coordinates go in brackets, and a

@@ -203,7 +203,7 @@ impl Expander {
                             }
                             Err(err) => {
                                 // The arguments are made as if written in a `<setup>` at the
-                                // reference's place (D40, NAMES-1.5): not shown, but a component
+                                // reference's place (NAMES-1.5): not shown, but a component
                                 // named there is made, and that name names it, as a name in a
                                 // `<setup>` does (`$m` of `$$f(<math name="m"/>)`). A reference
                                 // in them is resolved, and reported when it fails, now rather
@@ -382,7 +382,7 @@ impl Expander {
                 // reference in it that names nothing, or more than one thing,
                 // keeps the reference's code, and the worker reports it at
                 // the warning level the same reference written bare is, with
-                // the tag missing in its place (D37, `convertNormalizedDast.ts`):
+                // the tag missing in its place (VALUES-1.2, `convertNormalizedDast.ts`):
                 // a code names the situation, and the severity is the call
                 // site's (`@doenet/i18n` diagnostics). An attribute that holds
                 // no reference stays an error.
@@ -496,7 +496,7 @@ fn referent_tag(flat_root: &FlatRoot, resolver: &Resolver, idx: Index) -> Option
 
 /// Whether `name` is one of the attributes that make an element from a
 /// reference: `extend`, `copy` or `copyWithState`, matched exactly, as every
-/// attribute name is (D51). One written in another case (`Extend`) was given
+/// attribute name is (NAMES-1.1). One written in another case (`Extend`) was given
 /// this spelling, with a warning, by the parser (`attribute-name-case.ts`),
 /// on any tag, for now.
 pub fn is_extend_or_copy_attribute(name: &str) -> bool {

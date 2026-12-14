@@ -27,7 +27,7 @@ export const COMPONENT_SIZE_UNITS: Record<string, number> = {
 /**
  * The factor of {@link COMPONENT_SIZE_UNITS} for `unit`, read without case
  * (`5 PX` is `5px`): a unit is a keyword in the value, and keywords in
- * attribute values are case-insensitive (D51 decision 3). `undefined` for a
+ * attribute values are case-insensitive (ATTRIBUTES-1.1). `undefined` for a
  * unit it doesn't read.
  */
 export function componentSizeUnitFactor(unit: string): number | undefined {

@@ -1,5 +1,5 @@
 /**
- * An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3, D54;
+ * An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3;
  * Doenet/DoenetML#2607), decided from the DoenetML when the document loads,
  * before the sugar, which builds `newValue` as the `<updateValue>`'s `type`.
  *
@@ -25,7 +25,7 @@
  * What is decided is written as the `<updateValue>`'s `type`, as if the
  * author had written it.
  *
- * **A list target is the list, set as a whole** (D85 items 1 and 7,
+ * **A list target is the list, set as a whole** (ACTIONS-1.4,
  * Doenet/DoenetML#2689): `$l` of a typed list (`<numberList>`, a `<list>`
  * made one, a `<sequence>`, …), also through a wrapper of one, is one target,
  * and `newValue` is a list of its entry type (ACTIONS-1.3). So `newValue` is
@@ -45,7 +45,7 @@
  *
  * **A `<mathInput list>` target** (also through a wrapper of one, or its
  * `value`) is one value, a math, but `newValue` is what is typed into it
- * (D85 item 5), a list whose commas separate items (D81 item 3). When every
+ * (INTERACTION-1.7), a list whose commas separate items (LISTS-1.7). When every
  * target is one, the `<updateValue>` is marked
  * (`doenetAttributes.newValueKeepsCommas`), and a comma in `newValue` is not
  * the error it is in a math (`mathCommasAtLoad`).
@@ -54,11 +54,11 @@
  *
  * - a written `type` that disagrees with the target's, or names no type
  *   (`doenet-e0096`): the target's is used. A number and a math agree, as
- *   integer, number and math are one type (D44 decision 3), and the
+ *   integer, number and math are one type (LISTS-2.5), and the
  *   target's is used.
  * - `newValue="true"` (or `false`) on a target read as a number or a math
- *   (`doenet-w0203`, D54 decision 2): a type mix (D47), a blank.
- * - targets of more than one type (`doenet-e0097`, D54 decision 3): a
+ *   (`doenet-w0203`, ACTIONS-1.3): a type mix (VALUES-1.4), a blank.
+ * - targets of more than one type (`doenet-e0097`, ACTIONS-1.3): a
  *   wrapper whose cases or options hold a `<boolean>` in one and a
  *   `<number>` in another. `newValue` is one value, read one way, so the
  *   `<updateValue>` is marked (`doenetAttributes.targetTypesDifferAtLoad`)
@@ -89,7 +89,7 @@ const UPDATE_VALUE_TYPES = new Set(["math", "number", "text", "boolean"]);
 /**
  * What a target is found to be: the tags of the components it may change
  * (`tags`, with the type each is read as), or `undefined` when the DoenetML
- * isn't read here. A list, set as a whole (D85), has the type of its entries
+ * isn't read here. A list, set as a whole (ACTIONS-1.4), has the type of its entries
  * (`entryType`) and where they come from, as written (`sources`).
  */
 type FoundTarget = {
@@ -241,12 +241,12 @@ export function decideUpdateValueTypesAtLoad({
 
     /**
      * Where the entries of the list `node` come from, as the author wrote
-     * them (DIAGNOSTICS-2.3), for a warning that their number can't change (D85 item
-     * 3): each reference among its children (`$a`), each component written
+     * them (DIAGNOSTICS-2.3), for a warning that their number can't change (ACTIONS-1.4):
+     * each reference among its children (`$a`), each component written
      * in it (`$c` by its name, else `<math>`, each said once), or the
      * reference an `extend` or `copy` makes it
      * from. A list whose whole content is one reference to a list written
-     * in the document passes a write to that list (D85 item 7), so it is
+     * in the document passes a write to that list (ACTIONS-1.4), so it is
      * followed there. None when its entries are its own (literal pieces).
      */
     function entrySourcesOf(
@@ -404,7 +404,7 @@ export function decideUpdateValueTypesAtLoad({
     ): Found {
         const entryType = allClasses[tag]?.listEntryComponentType;
         if (typeof entryType === "string") {
-            // the list itself, set as a whole (D85 item 1)
+            // the list itself, set as a whole (ACTIONS-1.4)
             return [
                 {
                     tag,
@@ -501,7 +501,7 @@ export function decideUpdateValueTypesAtLoad({
                 componentInfoObjects,
             })
         ) {
-            // a property of the wrapper's own (`$g.hide`, D59)
+            // a property of the wrapper's own (`$g.hide`, LISTS-2.3)
             return propertyAsTarget(tag, composite, path);
         }
         // Each wrapper of one component an index into it, or the wrapper
@@ -683,8 +683,8 @@ export function decideUpdateValueTypesAtLoad({
         }
 
         // A `<mathInput list>` target (also through a wrapper of one, or
-        // its `value`): `newValue` is what is typed into it (D85 item 5), a
-        // list whose commas separate items (D81 item 3), so its commas are
+        // its `value`): `newValue` is what is typed into it (INTERACTION-1.7), a
+        // list whose commas separate items (LISTS-1.7), so its commas are
         // kept (`mathCommasAtLoad`). Only when every target is one.
         if (found.every((f) => f.listInput)) {
             update.doenetAttributes = {
@@ -698,7 +698,7 @@ export function decideUpdateValueTypesAtLoad({
             sources,
         );
 
-        // A number and a math are one type (D44 decision 3): `newValue` is
+        // A number and a math are one type (LISTS-2.5): `newValue` is
         // a number only when every target is one.
         const types = new Set(found.map(({ type }) => type));
         if (types.has("math") && types.has("number")) {
@@ -768,7 +768,7 @@ export function decideUpdateValueTypesAtLoad({
 
         writeType(decided);
 
-        // A list target, set as a whole (D85): `newValue` is a list of its
+        // A list target, set as a whole (ACTIONS-1.4): `newValue` is a list of its
         // entry type, read as the list's own content is (see above). Only
         // when every target is a list of one entry type; a mix (a case
         // showing a list, another a math) is left one value.
@@ -814,8 +814,7 @@ export function decideUpdateValueTypesAtLoad({
             continue;
         }
 
-        // `true` or `false` read as a number or a math is a type mix (D47
-        // decisions 3 and 4, D54 decision 2), a blank, as a reference to a
+        // `true` or `false` read as a number or a math is a type mix (VALUES-1.4, ACTIONS-1.3), a blank, as a reference to a
         // `<boolean>` there is (`doenet-w0203`, `booleanNumberMixAtLoad.ts`).
         const newValueText = attributeOf(update, "newValue");
         const literalWritten =

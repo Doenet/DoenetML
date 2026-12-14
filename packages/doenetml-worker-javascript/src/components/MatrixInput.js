@@ -52,7 +52,7 @@ export class MatrixInput extends Input {
     };
     static variableForImplicitProp = "value";
     // An index selects a row, as a 1×n matrix, and a second index an entry,
-    // as for a `<matrix>` (D27).
+    // as for a `<matrix>` (NAMES-1.3).
     static variableForIndexAsProp = "matrix";
 
     static processWhenJustUpdatedForNewComponent = true;
@@ -3398,7 +3398,7 @@ export default class MatrixComponentInput extends BaseComponent {
     static componentType = "_matrixComponentInput";
     // An edit not yet entered (`immediateValue`) is committed when the input
     // is made, or shown again, unless it is the input the reader is editing
-    // (`Core.commitUnenteredEdits`, D50).
+    // (`Core.commitUnenteredEdits`, SAVING-2.4).
     static holdsUnenteredEdit = true;
     static rendererType = "mathInput";
 

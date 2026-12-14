@@ -241,6 +241,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The node of the element whose expansion or resolution failed; none
     /// when the failure has no element.
     pub(in crate::build) failed_node: Option<NodeId>,
+    /// The repeat iterations stamped, which count toward the size budget
+    /// as components do: an iteration of an empty body makes none.
+    pub(in crate::build) iterations: usize,
     /// What the document's variant picks, by the choice's scope and
     /// element (ADR 0085).
     pub(in crate::build) desired: HashMap<(ScopeId, TemplateId, ElemId), Desired>,
@@ -632,6 +635,7 @@ impl<'c> Builder<'c> {
             instantiated: HashMap::new(),
             lowered: HashMap::new(),
             failed_node: None,
+            iterations: 0,
             desired: HashMap::new(),
             section_index: HashMap::new(),
         }
@@ -809,6 +813,31 @@ impl<'c> Builder<'c> {
         self.scopes.get_or_insert(parent, node, k)
     }
 
+    /// Counts one more iteration of repeat `repeat`, of `n`: an error
+    /// when the build has grown past the size budget
+    /// ([`MAX_COMPONENTS`](crate::limits::MAX_COMPONENTS) components and
+    /// iterations, [`MAX_CELLS`](crate::limits::MAX_CELLS) slots), before
+    /// it allocates more. A count the compile could not bound (one a
+    /// student changes) is checked here, at the count asked for.
+    fn within_budget(&mut self, repeat: CompIdx, n: u32) -> Result<()> {
+        use crate::limits::{MAX_CELLS, MAX_COMPONENTS};
+        self.iterations += 1;
+        if self.components.len() + self.iterations <= MAX_COMPONENTS
+            && self.sources.len() <= MAX_CELLS
+        {
+            return Ok(());
+        }
+        let tag = self.components.component_type[repeat.index()].tag();
+        let name = match self.components.name[repeat.index()] {
+            StrId::NONE => String::new(),
+            s => format!(" name=\"{}\"", self.compiled.dast.strings.get(s).trim()),
+        };
+        Err(Error::TooLarge(format!(
+            "<{tag}{name}> with {n} iterations makes the document larger than the core builds: \
+             more than {MAX_COMPONENTS} components or {MAX_CELLS} cells"
+        )))
+    }
+
     /// Record `node` as the element to box if the build fails; the first
     /// recorded wins, which is the innermost since a failure unwinds.
     pub(in crate::build) fn fail_at(&mut self, node: NodeId) {
@@ -908,8 +937,11 @@ impl<'c> Builder<'c> {
                     let node = self.repeat_node(t, ElemId::from_index(e));
                     let n = self.counts.get(scope, node);
                     let mut kids = Vec::new();
-                    let mut iter_scopes = Vec::with_capacity(n as usize);
+                    // Not `with_capacity(n)`: a count may be any `u32`,
+                    // and the budget stops it long before.
+                    let mut iter_scopes = Vec::new();
                     for k in 1..=n {
+                        self.within_budget(comp, n)?;
                         let s = self.scope_for(scope, node, k);
                         iter_scopes.push(s);
                         if self.scope_repeat.len() <= s.index() {

@@ -331,6 +331,20 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
+    /// The most iterations the repeat whose body is template `t` has in
+    /// any build, when its count is a constant; None when it is not (a
+    /// student may change it) or `t` is no repeat's body.
+    pub(crate) fn most_iterations(&mut self, t: TemplateId) -> Option<f64> {
+        let n = self.repeat_count(t)?;
+        if self.nonconst[n.index()] {
+            return None;
+        }
+        match self.range(n) {
+            Range::Span(_, hi) if !hi.is_nan() => Some(hi.max(0.0).floor()),
+            _ => None,
+        }
+    }
+
     /// The count node of the repeat whose body is template `t`, if it is
     /// one.
     fn repeat_count(&self, t: TemplateId) -> Option<GraphNode> {
@@ -661,6 +675,67 @@ pub(crate) fn check_choices(
     picks.sort_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     Ok(picks)
+}
+
+/// The size budget at the counts the source fixes (#3037): the components
+/// template `t` makes, each repeat's body as many times as its constant
+/// count can be (an iteration counted as a component, as the build counts
+/// it). A repeat that takes the document past
+/// [`MAX_COMPONENTS`](crate::limits::MAX_COMPONENTS) is boxed, the
+/// innermost first, before any build allocates it. A count no constant
+/// bounds counts nothing here: the build checks it at the count asked for.
+pub(crate) fn check_sizes(
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+) -> std::result::Result<(), Failure> {
+    template_size(k, c, TemplateId::new(0), 0.0).map(|_| ())
+}
+
+/// The components template `t` makes, `before` made already around it.
+fn template_size(
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    t: TemplateId,
+    before: f64,
+) -> std::result::Result<f64, Failure> {
+    use crate::limits::{MAX_CELLS, MAX_COMPONENTS};
+    let tpl = &c.plans.templates[t.index()];
+    let mut total = 0.0;
+    for e in 0..tpl.elems.len() {
+        let e = ElemId::from_index(e);
+        if tpl.is_dead(e) {
+            continue;
+        }
+        total += 1.0;
+        let row = tpl.row(e);
+        let Body::Repeat { template: body } = row.body else {
+            continue;
+        };
+        let Some(n) = k.most_iterations(body) else {
+            continue;
+        };
+        if n == 0.0 {
+            continue;
+        }
+        // One iteration, as the first of `n`; then all of them.
+        let one = template_size(k, c, body, before + total)?;
+        total += n * (one + 1.0);
+        if before + total > MAX_COMPONENTS as f64 {
+            let name = match row.name {
+                StrId::NONE => String::new(),
+                s => format!(" name=\"{}\"", c.dast.strings.get(s).trim()),
+            };
+            return Err(Failure {
+                error: Error::TooLarge(format!(
+                    "<{}{name}> with {n} iterations makes the document larger than the core \
+                     builds: more than {MAX_COMPONENTS} components or {MAX_CELLS} cells",
+                    row.component_type.tag()
+                )),
+                node: (!row.node.is_none()).then_some(row.node),
+            });
+        }
+    }
+    Ok(total)
 }
 
 /// The attribute text of `name` on the element at `node`, as written.

@@ -618,7 +618,7 @@ describe("Label tests @group3", async () => {
     it("labelIsName and copies", { tags: ["internal"] }, async () => {
         // Note: we add a repeat of one iteration just so that we can
         // reference the point the bare `$A` makes inside the DoenetML (an
-        // index after a `<group>` names nothing, D27)
+        // index after a `<group>` names nothing, NAMES-1.3)
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
