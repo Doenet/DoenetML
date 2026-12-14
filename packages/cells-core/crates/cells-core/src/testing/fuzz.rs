@@ -83,16 +83,18 @@ const VALUES: [f64; 12] = [
 /// argument), at most 64.
 fn acts(bytes: &[u8]) -> Vec<Act> {
     bytes
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .take(64)
-        .map(|c| {
-            let arg = u16::from_le_bytes([c[1], c[2]]) as usize;
-            match c[0] % 8 {
+        .map(|&[kind, lo, hi]| {
+            let arg = u16::from_le_bytes([lo, hi]) as usize;
+            match kind % 8 {
                 0..=4 => Act::Request {
                     cell: arg,
-                    value: match c[0] / 8 {
+                    value: match kind / 8 {
                         k if (k as usize) < VALUES.len() => VALUES[k as usize],
-                        k => f64::from(k) * 7.5 - 100.0 + f64::from(c[2]),
+                        k => f64::from(k) * 7.5 - 100.0 + f64::from(hi),
                     },
                 },
                 5 => Act::Submit(arg),
