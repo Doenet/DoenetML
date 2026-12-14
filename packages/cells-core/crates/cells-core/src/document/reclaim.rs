@@ -164,6 +164,7 @@ impl Document {
             .values()
             .iter()
             .for_each(|&(v, _)| hold(v));
+        #[allow(clippy::iter_over_hash_type, reason = "each sets its own mark")]
         for p in self.session.parked.values() {
             hold(p.value);
             p.view_default.into_iter().for_each(&mut hold);
