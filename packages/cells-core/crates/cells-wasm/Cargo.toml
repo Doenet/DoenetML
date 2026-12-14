@@ -16,9 +16,9 @@ console_error_panic_hook = "0.1"
 
 [features]
 # `Core::panic_for_test`, a method that panics on purpose, for the worker's
-# tests of its recovery from a trap (#3038). ADR 0114: no shipped export
-# panics on purpose, so only the test build (`pkg-test/`, built by
-# `scripts/build-wasm.mjs`) turns it on.
+# tests of its recovery from a trap (#3038). No shipped export panics on
+# purpose (ADR 0114, proposed in #3117), so only the test build
+# (`pkg-test/`, built by `scripts/build-wasm.mjs`) turns it on.
 test-trap = []
 
 [dev-dependencies]

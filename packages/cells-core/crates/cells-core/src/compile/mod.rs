@@ -110,10 +110,10 @@ pub(crate) struct CompileOutput {
     pub(crate) compiled: Arc<Compiled>,
 }
 
-/// What a host sets at load that the compile plans: beside the source and
-/// the seed, the one input a compile has (ADR 0015). A host flag the
-/// planners read; the diagnostics and the version comparison, which are
-/// about the source, plan without one.
+/// What a host sets at load that the planners read, its cap on
+/// submissions and the document's words: the compile's one input beside
+/// the source (ADR 0015, amended). The diagnostics and the version
+/// comparison, which are about the source, plan without it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct HostSettings {
     /// The host's `maxNumAttempts`, normalized (`LoadOptions`): each answer
