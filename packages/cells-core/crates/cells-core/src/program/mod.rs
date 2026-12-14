@@ -241,6 +241,7 @@ impl Holds {
     /// program stands.
     pub fn held_always(&self, cells: &[f64], constants: std::ops::Range<usize>) -> Vec<bool> {
         let mut held = vec![false; cells.len()];
+        #[allow(clippy::iter_over_hash_type, reason = "each sets its own cell's entry")]
         for (&c, flags) in &self.0 {
             held[c.index()] = flags
                 .iter()
