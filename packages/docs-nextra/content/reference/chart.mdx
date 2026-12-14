@@ -238,7 +238,7 @@ description of the figure as a whole.
 
 Each `<series>{:dn}` is one group of the data, drawn in its own color. Its children are the
 values — bare numbers, `<number>{:dn}` and `<math>{:dn}` children, a
-[`<numberList>{:dn}`](numberList), or a reference to something that produces numbers — and
+[`<list>{:dn}`](list) of numbers, or a reference to something that produces numbers — and
 its `<label>{:dn}` names it in the legend, which appears as soon as a series has one.
 Series take consecutive style numbers unless one is given a `styleNumber` of its own, so
 the groups come out in different colors without being asked to. A screen reader walks the
@@ -264,8 +264,8 @@ there if the chart is printed or exported.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="edges">-3 -2 -1 0 1 2 3</numberList>
-  <textList name="bins">-2.5 -1.5 -0.5 0.5 1.5 2.5</textList>
+  <list type="number" name="edges">-3 -2 -1 0 1 2 3</list>
+  <list type="text" name="bins">-2.5 -1.5 -0.5 0.5 1.5 2.5</list>
   <sampleRandomNumbers name="z" type="gaussian" mean="0" variance="1"
     numSamples="200" />
   <binCounts name="h" bins="$edges">$z</binCounts>
@@ -296,7 +296,7 @@ sampling simulation this way is walked through in
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="scores">52 61 63 68 70 71 75 78 84 91</numberList>
+  <list name="scores">52 61 63 68 70 71 75 78 84 91</list>
 </setup>
 
 <chart type="box" size="small">
@@ -322,10 +322,10 @@ the same five, so the table and the picture can stand side by side. Naming the
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="times">
+  <list name="times">
     3.1 3.4 3.8 4.0 4.2 4.2 4.4 4.5 4.5 4.6
     4.7 4.9 5.1 5.2 5.4 5.8 6.1 6.4 7.2 7.9
-  </numberList>
+  </list>
 </setup>
 
 <chart name="race" type="histogram" size="small" bins="3 4 5 6 7 8" displayValues>
@@ -762,9 +762,9 @@ draws as points beyond its whiskers.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="scores">
+  <list name="scores">
     52 61 63 68 70 71 75 78 84 91 55 58 60 62 65 66 70 72 88 94
-  </numberList>
+  </list>
 </setup>
 
 <chart name="h" type="histogram" size="small">

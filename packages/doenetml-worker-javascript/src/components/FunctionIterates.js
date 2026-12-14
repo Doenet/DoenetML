@@ -7,7 +7,7 @@ import { levelFromSource } from "../utils/decidedByDoenetML";
 import { evaluateToNumber, isNumericConstant } from "../utils/math";
 
 /**
- * The iterates of a function: a collection (LISTS-1.3, D41 decision 5), so a
+ * The iterates of a function: a collection (LISTS-1.3), so a
  * list component (`ValueListComponent`) of maths, shown as its iterates
  * separated by commas. `$fi[2]` is the second iterate, a property after it
  * applies to each iterate, and `numItems` is the number of iterates.

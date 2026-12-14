@@ -269,7 +269,7 @@ impl Style {
         )
     }
 
-    /// Style 0, the page's text (D87): its text colors, black and white in
+    /// Style 0, the page's text (INHERITANCE-1.5): its text colors, black and white in
     /// dark mode, with no line, marker or fill settings.
     pub(crate) fn page_text() -> Style {
         Style::preset(&[

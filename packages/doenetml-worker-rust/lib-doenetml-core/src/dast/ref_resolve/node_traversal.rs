@@ -186,7 +186,7 @@ impl Resolver {
             let mut no_index_edges = false;
             if let NodeOrRoot::Node(mut idx) = origin {
                 // A `<conditionalContent>` or a one-pick `<select>` passes an index to what it
-                // shows (D72): its index edges are those of the component its one replacement
+                // shows (CHOICES-1.8): its index edges are those of the component its one replacement
                 // passes an index to, when that produces instances, else it has none (`$cc[1]`
                 // never names the shown case itself).
                 if current_data.branch_kind.is_some() {

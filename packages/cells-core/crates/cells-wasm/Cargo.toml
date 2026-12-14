@@ -14,6 +14,13 @@ wasm-bindgen = "0.2"
 serde_json.workspace = true
 console_error_panic_hook = "0.1"
 
+[features]
+# `Core::panic_for_test`, a method that panics on purpose, for the worker's
+# tests of its recovery from a trap (#3038). ADR 0114: no shipped export
+# panics on purpose, so only the test build (`pkg-test/`, built by
+# `scripts/build-wasm.mjs`) turns it on.
+test-trap = []
+
 [dev-dependencies]
 # The binding's own test parses DoenetML through the core's test helpers.
 cells-core = { path = "../cells-core", features = ["testing"] }

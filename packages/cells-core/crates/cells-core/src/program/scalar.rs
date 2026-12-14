@@ -299,7 +299,7 @@ scalar_ops! {
         exact |d| (!d.is_nan()).then_some((A, d)),
         range: a.hull(b),
     }
-    /// `a` unless it is `＿`, then `b`: `valueOnBlank` (D88 item 7). A
+    /// `a` unless it is `＿`, then `b`: `valueOnBlank` (VALUES-2.5). A
     /// NaN from a computation stays. A blank ask has no inverse.
     BlankTo(a, b) {
         missing: reads,
@@ -359,7 +359,7 @@ scalar_ops! {
     }
     /// 1 when `a` holds (nonzero, not NaN), else 0.
     Truthy(a) {
-        // Logic is two-valued (D88 item 3): a blank does not hold.
+        // Logic is two-valued (VALUES-1.3): a blank does not hold.
         missing: reads,
         eval: bit(holds(a)),
         drops,
@@ -367,7 +367,7 @@ scalar_ops! {
     }
     /// 1 when `a` does not hold.
     Not(a) {
-        // `not ＿` is true (D88 item 3).
+        // `not ＿` is true (VALUES-1.3).
         missing: reads,
         eval: bit(!holds(a)),
         drops,
