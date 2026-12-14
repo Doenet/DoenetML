@@ -14,7 +14,7 @@ pub enum Error {
     /// The source uses a tag (or `<division type>`) this core has no component for.
     #[error("unsupported tag <{0}>")]
     UnsupportedTag(String),
-    /// A typed list's tag, which `<list>` replaced (D46 part 1, item 6).
+    /// A typed list's tag, which `<list>` replaced (LISTS-1.8).
     #[error("<{tag}> is no longer a tag: write {written}")]
     RetiredListTag {
         /// The tag as written.
@@ -90,7 +90,7 @@ pub enum Error {
         hint: String,
     },
     /// An input's `extend` names a value: an input is not its value (REFERENCES-2.2,
-    /// D26; the principles' `doenet-e0062`).
+    /// REFERENCES-2.2; the principles' `doenet-e0062`).
     #[error(
         "a <{component_type}> cannot be made from a <{referent_type}> (extend=\"${referent}\"): an input is not the value it holds. To edit ${referent}, write <{component_type} bindValueTo=\"${referent}\"/>; to start from its value, write <{component_type} prefill=\"${referent}\"/>"
     )]
@@ -189,13 +189,13 @@ pub enum Error {
     #[error("unsupported: {0}")]
     Unsupported(String),
     /// A `<math>` written in a list with a comma outside brackets
-    /// (`doenet-e0098`): a math is one value (D81).
+    /// (`doenet-e0098`): a math is one value (LISTS-1.7).
     #[error(
         "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
     )]
     MathListInList(String),
     /// A comma outside brackets in a type's one math value, its content or
-    /// an attribute (`doenet-e0098`, D81): the message says what to write
+    /// an attribute (`doenet-e0098`, LISTS-1.7): the message says what to write
     /// instead (`one_value::comma_message`).
     #[error("{0}")]
     MathCommas(String),
@@ -204,11 +204,11 @@ pub enum Error {
     #[error("a type that depends on itself: {0}")]
     TypeCycle(String),
     /// A field of an answer's responses naming none of them
-    /// (`doenet-e0101`, D84).
+    /// (`doenet-e0101`, ANSWERS-1.2).
     #[error("'${0}' names no response of the answer: name an input it records")]
     NoResponse(String),
     /// An answer's one response named where it has several
-    /// (`doenet-e0102`, D84 item 3).
+    /// (`doenet-e0102`, ANSWERS-1.2).
     #[error(
         "'${0}' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi"
     )]
@@ -234,6 +234,29 @@ pub enum Error {
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
     ListTypeUnknown(String),
+    /// A select's options name a variant in a number of options other than
+    /// it picks (`doenet-e0032`, ADR 0085).
+    #[error(
+        "Invalid variant name for select.  Variant name {variant} appears in {options} options but number to select is {num_to_select}."
+    )]
+    SelectVariantOptionCount {
+        /// The variant name, as the options write it.
+        variant: String,
+        /// How many options name it.
+        options: usize,
+        /// How many options the select picks.
+        num_to_select: u32,
+    },
+    /// Some of a select's options name the variants they are picked for,
+    /// and none names this one of the section's (`doenet-e0033`, ADR 0085).
+    #[error(
+        "Some variants are specified for select but no options are specified for possible variant name: {0}."
+    )]
+    SelectVariantWithoutOptions(String),
+    /// A select's option names a variant the section does not have
+    /// (`doenet-e0034`, ADR 0085).
+    #[error("Variant name {0} that is specified for select is not a possible variant name.")]
+    SelectVariantNotPossible(String),
     /// Saved state handed to the core was written by another core release.
     #[error("saved state from core release {saved} cannot be restored by release {core}")]
     OtherRelease {
@@ -246,6 +269,13 @@ pub enum Error {
     /// `<select>` or an index after an interface name.
     #[error("not allowed: {0}")]
     Banned(String),
+    /// The document would be larger than the core builds: more components
+    /// or cells than its size budget (`limits::MAX_COMPONENTS`,
+    /// `limits::MAX_CELLS`), from a repeat of many iterations, at load or
+    /// at a count a student asks for. The message names the repeat and the
+    /// size.
+    #[error("{0}")]
+    TooLarge(String),
     /// A build after the load hit an error the load's checks should have caught
     /// (a core bug).
     #[error(

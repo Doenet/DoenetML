@@ -886,7 +886,7 @@ describe("Spreadsheet Tag Tests", { tags: ["@group5"] }, function () {
         cy.get("#a").should("have.text", "a"); // to wait for page to load
 
         // A cell the spreadsheet doesn't have is missing, and so is the
-        // text of it, shown as a blank (D37, #2487).
+        // text of it, shown as a blank (VALUES-1.2, #2487).
 
         let row = ["1", "2", "3"];
         let column = ["2", "5", "7"];

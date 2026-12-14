@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<variantControl>` never stops the document (DIAGNOSTICS-2.5, D47 decision 1,
+ * `<variantControl>` never stops the document (DIAGNOSTICS-2.5, CHOICES-2.9,
  * Doenet/DoenetML#2579). What it can't follow is an error at the attribute,
  * with a fallback, and the document loads:
  * - names that exclude every variant: every variant is included (`e0087`);
@@ -52,7 +52,7 @@ const select = `<selectFromSequence name="n" length="100000" />`;
 describe("variantControl fallbacks @group1", async () => {
     describe(
         "names that exclude every variant",
-        { tags: principle("DIAGNOSTICS-2.5") },
+        { tags: principle("DIAGNOSTICS-2.5", "CHOICES-2.9") },
         () => {
             it(
                 "variantsToExclude names every variant: every variant is included",
@@ -146,7 +146,7 @@ ${select}
 
     describe(
         "a name repeated in variantNames",
-        { tags: principle("DIAGNOSTICS-2.5") },
+        { tags: principle("DIAGNOSTICS-2.5", "CHOICES-2.9") },
         () => {
             it("the first is kept", { tags: ["internal"] }, async () => {
                 const { variants, errors } = await load(`
@@ -217,7 +217,7 @@ ${select}
 
     describe(
         "an empty variantsToInclude",
-        { tags: principle("DIAGNOSTICS-2.5") },
+        { tags: principle("DIAGNOSTICS-2.5", "CHOICES-2.9") },
         () => {
             for (const value of ["", "   "]) {
                 it(
@@ -607,7 +607,7 @@ ${select}
 
     describe(
         "a reference is ignored",
-        { tags: principle("DIAGNOSTICS-2.5") },
+        { tags: principle("DIAGNOSTICS-2.5", "CHOICES-2.9") },
         () => {
             const message = (attribute: string) =>
                 `\`${attribute}\` of \`<variantControl>\` holds a reference. A document's variants are decided before anything else in it, so references can't be read there and are ignored. Write the value itself.`;

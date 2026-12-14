@@ -705,7 +705,7 @@ describe("FunctionIterates tag tests @group2", async () => {
         },
     );
 
-    it("is a collection: shows its iterates as a list, and an index selects one (D41)", async () => {
+    it("is a collection: shows its iterates as a list, and an index selects one (LISTS-1.3)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <function name="f">2x</function>

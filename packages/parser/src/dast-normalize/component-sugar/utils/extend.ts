@@ -11,7 +11,7 @@ import { DastElement } from "../../../types";
  * is reported, and a bare extend has nothing to report.
  */
 export function isWrittenWithExtend(node: DastElement) {
-    // Matched exactly, as every attribute name is (D51): `Extend` is not
+    // Matched exactly, as every attribute name is (NAMES-1.1): `Extend` is not
     // `extend`.
     return Object.hasOwn(node.attributes, "extend");
 }

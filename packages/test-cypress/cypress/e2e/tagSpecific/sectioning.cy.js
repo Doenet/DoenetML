@@ -296,8 +296,8 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
         cy.get("#aside31_title").should("not.contain.text", "1");
         cy.get("#aside31_title").should("not.contain.text", ":");
         // The asides inside an aside are numbered from 1 again, because a
-        // numbered division bounds the numbering of what it holds. D66
-        // decision 16 doesn't speak to a block inside a block.
+        // numbered division bounds the numbering of what it holds.
+        // PROPERTIES-2.2 doesn't speak to a block inside a block.
         cy.get("#aside32_title").should("contain.text", "Aside 2");
         cy.get("#aside32_title").should("not.contain.text", ":");
 
@@ -685,7 +685,7 @@ describe("Sectioning Tag Tests", { tags: ["@group4"] }, function () {
         });
 
         // Sections are numbered among themselves, and the titled blocks of a
-        // section share their own counter (D66 decision 16).
+        // section share their own counter (PROPERTIES-2.2).
 
         cy.get("#sec1_title").should("have.text", "Section 1");
 

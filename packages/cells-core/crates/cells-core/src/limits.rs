@@ -25,6 +25,30 @@ pub(crate) const MAX_CASES: usize = MAX_VEC_IN - 1;
 /// longer list is averaged in chunks.
 pub(crate) const SCORE_CHUNK: usize = MAX_VEC_IN / 2;
 
+/// The most components one build makes, repeat iterations counted as
+/// components (an iteration of an empty body makes none). A build peaks
+/// at about 2 KB a component, so this keeps one under about 600 MB of
+/// wasm32's 4 GB. A build that would make more is refused with
+/// `cells-too-large`: at load when the counts are the source's
+/// constants, which the compile's check bounds and boxes the repeat for;
+/// else when a count a student asks for would pass it, which the rebuild
+/// refuses, leaving the document as it was.
+pub(crate) const MAX_COMPONENTS: usize = 250_000;
+
+/// The most slots one build makes, a bound on its cells (two props that
+/// share a cell are two slots): checked with [`MAX_COMPONENTS`].
+pub(crate) const MAX_CELLS: usize = 5_000_000;
+
+/// The longest string, in bytes, a running program makes (a join, a
+/// value's text): a longer one is cut at a character boundary. Each
+/// distinct string a tick makes stays in the document's table.
+pub(crate) const MAX_TEXT_LEN: usize = 1 << 20;
+
+/// The most bytes the document's string table holds, the source's
+/// strings and those the program made: past it a new string is the
+/// missing value. Far below `u32::MAX`, which its offsets are.
+pub(crate) const MAX_TEXT_TABLE: usize = 256 << 20;
+
 /// The most follow-up ticks one tick runs (ADR 0042): buttons pressed by a
 /// condition's rise or by what they wait on, which may press others.
 pub(crate) const MAX_FOLLOW_UPS: u32 = 64;

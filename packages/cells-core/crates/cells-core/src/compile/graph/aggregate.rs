@@ -277,7 +277,7 @@ impl<'c> Stamp<'c> {
 
     /// A section that does not aggregate its scores, as a build has it:
     /// its credit 0, and its progress the mean progress of what it holds,
-    /// which a `<cascade>` reads of it as a step (D86, amended).
+    /// which a `<cascade>` reads of it as a step (ANSWERS-1.5, amended).
     fn untracked_credit(&mut self, c: Comp) {
         let (s, p) = self.credit_slots(c);
         self.set(s, Def::Const(Some(0.0)));

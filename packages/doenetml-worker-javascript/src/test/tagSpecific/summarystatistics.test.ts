@@ -639,7 +639,7 @@ describe("summaryStatistics tag tests @group4", async () => {
 
         it("read as missing where there is no value", async () => {
             // A blank cell in the table is a `null` statistic, which has no
-            // value, so a reference to it is missing and shows a blank (D40,
+            // value, so a reference to it is missing and shows a blank (VALUES-2.3,
             // #2460), where it read as `NaN`.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

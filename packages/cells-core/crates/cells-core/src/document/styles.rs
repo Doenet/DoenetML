@@ -47,7 +47,7 @@ fn valid(key: Key, value: &str) -> bool {
 
 /// Styles, as a reader resolves them.
 impl Document {
-    /// The style number of `c` (D87): the nearest of it and its referents
+    /// The style number of `c` (INHERITANCE-1.5): the nearest of it and its referents
     /// that writes `styleNumber` (a literal, or a cell when its type has
     /// one), else its parent's, and so on up; with none written, its own
     /// default: 1 for a graphical object, and for what is inside one (a
