@@ -103,14 +103,18 @@ was an unsupported tag.
   and reads `document.sharedParameters` from `Core.variant_json()` and
   `document.generatedVariantInfo` from `Core.generated_variant_json()`
   (`Document::generated_variant`), which reports the picks of a selection
-  from a sequence of literal parameters and nothing else yet.
+  from a sequence of literal parameters, a select and a shuffle, and
+  nothing else yet.
+- Done (#2942): a select's and a shuffle's `generatedVariantInfo`
+  (`Document::generated_variant`): a select's options picked, read off its
+  pick scopes, with what the variant components inside them picked as its
+  subvariants; a shuffle's `componentOrder`.
 - Not done: a section's `sharedParameters` and `generatedVariantInfo` (the
-  build keeps a section's variant only while it expands), and a select's
-  or a shuffle's `generatedVariantInfo`; a select's `selectForVariants`
-  errors (a name no option has); unique variants of a `type="math"`
-  selection, of `<selectPrimeNumbers>` and of a conditional content's
-  branches (counted as not countable, or as one when every component
-  under it has one).
+  build keeps a section's variant only while it expands); a select's
+  `selectForVariants` errors (a name no option has); unique variants of a
+  `type="math"` selection, of `<selectPrimeNumbers>` and of a conditional
+  content's branches (counted as not countable, or as one when every
+  component under it has one).
 - Open question for the user: should variant *k* show in the cells core
   what it shows in the current core? That needs the current core's
   generator in Rust: at least for the order of unique combinations, where
