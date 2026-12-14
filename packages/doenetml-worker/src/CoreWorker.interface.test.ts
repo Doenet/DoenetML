@@ -97,4 +97,60 @@ describe.skipIf(!wasmAvailable)("CoreWorker as a DoenetCoreWorker", () => {
         expect(update.type).toBe("elementUpdate");
         expect(update.changedState?.value).toBe(true);
     });
+
+    it("hands the JavaScript core's reports, events and variant to the host's callbacks", async () => {
+        const worker: DoenetCoreWorker = new CoreWorker();
+        worker.setCoreType("javascript");
+        const source = `<booleanInput name="b"/>`;
+        await worker.setSource({
+            source,
+            dast: normalizeDocumentDast(lezerToDast(source), true),
+        });
+        await worker.initialize({
+            flags: FLAGS,
+            activityId: "activity",
+            docId: "doc",
+            attemptNumber: 2,
+        });
+        const reports: { score: number; state: unknown }[] = [];
+        const events: unknown[] = [];
+        worker.setStateReporter((report) => {
+            reports.push(report);
+        });
+        worker.setEventSender((event) => {
+            events.push(event);
+        });
+        expect(await worker.generatedVariant()).toBeNull();
+
+        const root = await worker.returnDast();
+        const variant = await worker.generatedVariant();
+        expect(variant).toMatchObject({ activityId: "activity", docId: "doc" });
+        expect(variant?.allPossibleVariants).toBeInstanceOf(Array);
+        const structure = await worker.documentStructure();
+        expect(structure).toMatchObject({
+            activityId: "activity",
+            docId: "doc",
+            args: { baseComponentCounts: { booleanInput: 1 } },
+        });
+
+        const input = root.elements.find(
+            (e) => e.type === "element" && e.name === "booleanInput",
+        );
+        if (input?.type !== "element") {
+            throw Error("no booleanInput in the flat DAST");
+        }
+        await worker.dispatchAction({
+            component: "booleanInput",
+            actionName: "updateBoolean",
+            componentIdx: input.data.id,
+            args: { boolean: true },
+        });
+        await worker.saveImmediately();
+
+        expect(reports.length).toBeGreaterThan(0);
+        expect(typeof reports[reports.length - 1].score).toBe("number");
+        expect(events).toContainEqual(
+            expect.objectContaining({ verb: "selected" }),
+        );
+    });
 });

@@ -48,6 +48,33 @@ export type CoreInitializeOptions = {
     initialState?: Record<string, any> | null;
 };
 
+/** A report of the document's score and state, for a host to save: what
+ * the viewer hands its `reportScoreAndStateCallback`, less the activity and
+ * document it adds. Each core's own state, which only that core restores. */
+export type ScoreAndStateReport = {
+    score: number;
+    state: unknown;
+};
+
+/** What a host's `generatedVariantCallback` receives: what the document's
+ * variant components picked, and every variant it may be. */
+export type GeneratedVariant = {
+    variantInfo: unknown;
+    allPossibleVariants: unknown;
+    activityId?: string;
+    docId?: string;
+};
+
+/** What a host's `documentStructureCallback` receives. */
+export type DocumentStructure = {
+    activityId?: string;
+    docId?: string;
+    args: {
+        allPossibleVariants: unknown;
+        baseComponentCounts?: unknown;
+    };
+};
+
 export interface DoenetCoreWorker {
     /** Set once, when the worker is created; a worker refuses a core it
      * does not run. */
@@ -74,6 +101,27 @@ export interface DoenetCoreWorker {
     /** Report any state not yet reported; whether the core held state. */
     flushState(): Promise<boolean>;
     handleVisibilityChange(documentIsVisible: boolean): void;
+    /** Send every report of score and state to `reporter` (a
+     * `Comlink.proxy`); `null` stops them. Set before `returnDast`. */
+    setStateReporter(
+        reporter: ((report: ScoreAndStateReport) => unknown) | null,
+    ): void;
+    /** Send every event the document records (an xAPI-like statement, as
+     * the viewer's `sendEvent`) to `send`; `null` stops them. Set before
+     * `returnDast`. */
+    setEventSender(send: ((event: unknown) => unknown) | null): void;
+    /** Ask `request` before a solution opens under `solutionDisplayMode`
+     * `"buttonRequirePermission"`. Set before `returnDast`. */
+    setSolutionViewRequester(
+        request:
+            ((componentIdx: number) => Promise<{ allowView: boolean }>) | null,
+    ): void;
+    /** After a load: the variant it loaded as; `null` where the core does
+     * not report one. */
+    generatedVariant(): Promise<GeneratedVariant | null>;
+    /** After a load: the document's structure; `null` where the core does
+     * not report one. */
+    documentStructure(): Promise<DocumentStructure | null>;
     /** Free the document and, unless this is a hosted core, end the
      * worker. */
     terminate(): Promise<void>;
