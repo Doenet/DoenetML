@@ -1554,6 +1554,9 @@ export function decideListTypesAtLoad({
                     args: {
                         attribute: "type",
                         componentType: "list",
+                        // write `type` on the source only where it can be:
+                        // a `<list>` (made a typed list if decided first),
+                        // not a typed list tag, nor an extend itself
                         sourceIsList:
                             typeof list.doenetAttributes?.extendsList ===
                                 "number" &&
@@ -1565,9 +1568,13 @@ export function decideListTypesAtLoad({
                                 (source) =>
                                     source !== undefined &&
                                     (source.componentType === "list" ||
-                                        TYPE_OF_LIST_TAG.has(
+                                        (TYPE_OF_LIST_TAG.has(
                                             source.componentType,
-                                        )),
+                                        ) &&
+                                            source.doenetAttributes
+                                                ?.writtenAs === "list")) &&
+                                    source.doenetAttributes
+                                        ?.extendListViaComposite === undefined,
                             )
                                 ? "yes"
                                 : "no",

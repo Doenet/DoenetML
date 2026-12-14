@@ -1789,7 +1789,8 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 # `type`) holds its source's entries, read and held as its source holds them,
 # so `type` on its extend is an error whatever its value (REFERENCES-1.9,
 # LISTS-2.8): the message suggests writing `type` on the source, when
-# $sourceIsList is `yes` (`$source` names a `<list>`), or a `copy`.
+# $sourceIsList is `yes` (`$source` names a `<list>` that is no extend
+# itself), or a `copy`.
 extend-attribute-changes-content = { $componentType ->
         [list] An `extend` of `{ $source }` holds the same entries as `{ $source }`, read as `{ $source }` reads them, so it can't be given `{ $attribute }`. To read the entries as another type, { $sourceIsList ->
             [yes] write `{ $attribute }` on the `<list>` `{ $source }` names, or use `copy` to make a new `<list>`.
