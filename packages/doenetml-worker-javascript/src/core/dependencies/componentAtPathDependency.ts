@@ -1,6 +1,6 @@
 /**
  * The dependency through which an `<answer>` finds the source of a field of
- * its record of responses (D84): the component a path reaches, resolved by
+ * its record of responses (ANSWERS-1.2): the component a path reaches, resolved by
  * the reference resolver from a component (`origin`, the answer), as a
  * reference written there would be (NAME). `$a.submittedResponses.r[2].mi`
  * reads the response whose source is what `r[2].mi` reaches from `a`.

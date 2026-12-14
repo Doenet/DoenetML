@@ -35,7 +35,7 @@ fn a_write_through_a_math_entry_lands_on_its_piece() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A math is one value (D81): a `<math>` written in a list with a comma
+/// A math is one value (LISTS-1.7): a `<math>` written in a list with a comma
 /// outside brackets is `doenet-e0098`, whose message suggests the list
 /// itself. That one in brackets is one entry is in `math_list.spec.rs`.
 #[test]

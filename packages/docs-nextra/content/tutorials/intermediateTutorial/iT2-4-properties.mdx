@@ -65,26 +65,26 @@ For those who have written in object-oriented languages such as Java, however, i
 Throughout the rest of this tutorial, you'll sometimes see attribute names used as properties. We'll also occasionally point out particularly useful properties which are *not* also attributes. However, it's always worth reading the [reference section of this documentation](../../reference/componentTypes) for a DoenetML tag to see what properties are available.
 
 ### Array Notation
-The `<mathList>` tag was briefly introduced in an earlier section. You might recall this is a list of `<math>` objects, separated by spaces or commas:
+The `<list>` tag was briefly introduced in an earlier section. You might recall this is a list of objects, such as `<math>` objects, separated by spaces or commas:
 ```doenet
-<mathList>$object1 $object2 $object3</mathList>
+<list>$object1 $object2 $object3</list>
 ```
 
 Later in this tutorial we'll cover sequences and other lists of objects in DoenetML. For now, you should be aware of two things:
 
 * Some properties return a list of objects instead of one specific value.
 
-* To refer to the $n^{th}$ object in a list, use the following "array" notation: First, enter the name of the object followed by square brackets enclosing the index value desired. The following example shows this notation for three different types of lists; `<mathList>`, `<textList>`, and `<booleanList>`.
+* To refer to the $n^{th}$ object in a list, use the following "array" notation: First, enter the name of the object followed by square brackets enclosing the index value desired. The following example shows this notation for three different types of lists: a list of maths, a list of texts (`type="text"`), and a list of booleans (`type="boolean"`).
 
 ```doenet-editor-horiz
-<p>A mathlist: <mathList name="ml">x xy pi^2 sqrt(2)</mathList></p>
-<p>The third "math" in the <tag>mathList</tag> is: $ml[3]</p>
+<p>A list of maths: <list name="ml">x xy pi^2 sqrt(2)</list></p>
+<p>The third "math" in the list is: $ml[3]</p>
 
-<p>A textlist: <textList name="tl">red orange yellow green</textList></p>
-<p>The third "text" in the <tag>textList</tag> is: $tl[3]</p>
+<p>A list of texts: <list type="text" name="tl">red orange yellow green</list></p>
+<p>The third "text" in the list is: $tl[3]</p>
 
-<p>A booleanlist: <booleanList name="bl">true true false true</booleanList></p>
-<p>The third "boolean" in the <tag>booleanList</tag> is: $bl[3]</p>
+<p>A list of booleans: <list type="boolean" name="bl">true true false true</list></p>
+<p>The third "boolean" in the list is: $bl[3]</p>
 ```
 
 ### Doenet Indexes from 1

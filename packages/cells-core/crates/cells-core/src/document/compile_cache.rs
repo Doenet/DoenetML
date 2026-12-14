@@ -24,14 +24,19 @@ use crate::compile::Compiled;
 /// How many sources the cache keeps unless told otherwise.
 pub(crate) const DEFAULT_CAPACITY: usize = 4;
 
-/// The load options a compile depends on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The load options a compile depends on: the checks and passes it runs,
+/// and the host's settings it plans in (`LoadOptions::host`).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CompileKey {
     pub(crate) checks: bool,
     pub(crate) classifies: bool,
     pub(crate) prune: bool,
     pub(crate) folds: bool,
     pub(crate) shares: bool,
+    /// The host's normalized `maxNumAttempts`, by its bits.
+    pub(crate) max_num_attempts: Option<u64>,
+    /// The words the host rendered in the document's language.
+    pub(crate) words: Arc<crate::Words>,
 }
 
 struct Entry {
@@ -64,13 +69,13 @@ fn hash(bytes: &[u8]) -> u64 {
 
 /// The compile of `bytes` under `key`, if this thread made one and still
 /// keeps it.
-pub(crate) fn get(bytes: &[u8], key: CompileKey) -> Option<Arc<Compiled>> {
+pub(crate) fn get(bytes: &[u8], key: &CompileKey) -> Option<Arc<Compiled>> {
     let h = hash(bytes);
     CACHE.with_borrow_mut(|c| {
         let i = c
             .entries
             .iter()
-            .position(|e| e.hash == h && e.key == key && e.bytes == bytes)?;
+            .position(|e| e.hash == h && e.key == *key && e.bytes == bytes)?;
         let entry = c.entries.remove(i);
         let compiled = entry.compiled.clone();
         c.entries.push(entry);

@@ -1,5 +1,5 @@
 /**
- * The errors of an `extend` that would change what its source makes (D32,
+ * The errors of an `extend` that would change what its source makes (REFERENCES-1.9,
  * `extendChangesContentErrors` in `Copy.js`), decided when the document
  * loads, from the DoenetML alone (DIAGNOSTICS-1.1, #2463).
  *
@@ -27,11 +27,11 @@
  *
  * Children written inside an extend of a value or an object (`<math
  * extend="$m">+1</math>`, `<point extend="$P">(3,4)</point>`) are
- * `doenet-e0057` too, decided by the tag written alone (D71): a value or an
+ * `doenet-e0057` too, decided by the tag written alone (REFERENCES-1.9): a value or an
  * object is what it holds. A container presents what it holds, and its
  * extend may be given more (`childrenOfValueOrObjectError`).
  *
- * An `<award>` or a `<choice>` can only be copied (D42, `doenet-e0078`), so
+ * An `<award>` or a `<choice>` can only be copied (ANSWERS-2.2, `doenet-e0078`), so
  * an extend or a `copyWithState` written as one is marked here too, decided
  * by the tag written alone, whatever it is of, unless the type check found it
  * in error first or its reference names nothing, which is shown instead.
@@ -131,7 +131,7 @@ export function checkExtendErrorsAtLoad({
     const copyAttributeNames = Object.keys(copyAttributesObj);
 
     function writtenTypeOf(copy: SerializedComponent) {
-        // the tag written, matched exactly (D51)
+        // the tag written, matched exactly (NAMES-1.1)
         const attr: any = copy.attributes?._createComponentOfType;
         return attr?.primitive?.value as string | undefined;
     }
@@ -421,7 +421,7 @@ export function checkExtendErrorsAtLoad({
      * The attributes written on `copy` that its replacement, of type
      * `replacementType`, is given (`convertUnresolvedAttributesForComponentType`
      * in `convertNormalizedDast.ts`): those its class declares, matched
-     * exactly (D51), other than the `_copy`'s own, except `asList`, and any
+     * exactly (NAMES-1.1), other than the `_copy`'s own, except `asList`, and any
      * other a class that accepts any attribute (`<module>`) is given, as
      * written.
      */
@@ -450,21 +450,21 @@ export function checkExtendErrorsAtLoad({
 
     /**
      * The error for children written inside `copy`, an extend written as
-     * the tag `writtenType`, when that tag makes a value or an object (D71,
+     * the tag `writtenType`, when that tag makes a value or an object (REFERENCES-1.9,
      * REFERENCES-1.9): a value or an object is what it holds, so an extend of it,
      * which is the same component again, can't be given more. A container
-     * (content, D46: `<section>`, `<p>`, `<graph>`, …) presents what it
+     * (content, LISTS-2.5: `<section>`, `<p>`, `<graph>`, …) presents what it
      * holds, and may (`isContent`); so may a `<group>` or a `<module>`, and
      * the other composites have errors of their own (`doenet-e0057`). An
      * `<m>`, `<me>` or `<men>`, whose children make one expression, counts
-     * as a value (`extendTakesNoContent`, D71 decision 7). A `<label>`,
+     * as a value (`extendTakesNoContent`, REFERENCES-1.9). A `<label>`,
      * `<shortDescription>` or `<description>` may be written where the tag
      * takes one (its `childGroups` name it: a `<point>`'s `<label>`, an
      * input's description), which changes only how it is presented; on a
      * tag that takes none (`<number>`, `<text>`, `<math>`, a list, a
      * `<point>`'s `<shortDescription>`) it is an error as any other child
      * is (kind `presentation` when nothing else is written; user decision
-     * on D71 decision 5, 2026-11-24). An `<answer>` and a
+     * on REFERENCES-1.9, 2026-11-24). An `<answer>` and a
      * `<choiceInput>` say what their children would change themselves
      * (`extendChangesContentErrors`). The `<_dynamicChildren>` that
      * normalization appends to a tag taking `addChildren` (a
@@ -790,7 +790,7 @@ export function checkExtendErrorsAtLoad({
         if (!ref) {
             continue;
         }
-        // An `<award>` or a `<choice>` can only be copied (D42): an extend
+        // An `<award>` or a `<choice>` can only be copied (ANSWERS-2.2): an extend
         // or a `copyWithState` written as one is an error, whatever it is
         // of, so it is decided by the tag written alone.
         const onlyCopied: ExtendErrorAtLoad[] = onlyCopiedErrors({
@@ -812,11 +812,11 @@ export function checkExtendErrorsAtLoad({
         const writtenType = writtenTypeOf(copy);
 
         // Children written inside an extend of a value or an object, which
-        // is what it holds (D71): decided by the tag written alone. A list
+        // is what it holds (REFERENCES-1.9): decided by the tag written alone. A list
         // tag (`<mathList extend="$ml">3</mathList>`) is made a list holding
         // the extend (`forList`), beside the children written in it, so it
         // is the source's entries, shared, then its own, as
-        // `<mathList>$ml 3</mathList>` is (D71 item 8): no error. That
+        // `<mathList>$ml 3</mathList>` is (REFERENCES-1.9): no error. That
         // holds for a list made from any collection (`<list
         // extend="$s">3</list>` of a `<sequence>`).
         const forList = copy.doenetAttributes?.forList;

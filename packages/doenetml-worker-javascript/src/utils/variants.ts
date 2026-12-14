@@ -444,7 +444,7 @@ export function determineVariantsForSection({
         });
     }
 
-    // `<variantControl>` never stops the document (DIAGNOSTICS-2.5, D47 decision 1):
+    // `<variantControl>` never stops the document (DIAGNOSTICS-2.5, CHOICES-2.9):
     // each problem with what it holds is an error at the attribute, with a
     // fallback. A reference in it was already removed, with an error, as it
     // was converted (`readBeforeReferences`).

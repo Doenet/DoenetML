@@ -878,7 +878,7 @@ export async function createChildrenThenComponent({
         stateId,
         // A component with no root name is named on events by its
         // `stateId`, which is the same on every load of the document with the
-        // same saved state, where its index is not (D30, D65 decision 3; the Tier 3 note in saving.md)
+        // same saved state, where its index is not (SAVING-2.5)
         rootName: core.rootNames?.[componentIdx] ?? stateId,
         ancestors,
         definingChildren,
@@ -949,11 +949,11 @@ export async function createChildrenThenComponent({
                     !newComponent.doenetAttributes.missingWhileEntryEmpty
                 ) {
                     // A property of a component that can be missing for a
-                    // while is missing while it is (D37):
+                    // while is missing while it is (REFERENCES-1.1):
                     // `<number extend="$n.value"/>` of
                     // `<number name="n">$l[$i]</number>`. So is one that
                     // holds `null` for no value, while it does, though it had
-                    // a value when the tag was made (D40, #2544):
+                    // a value when the tag was made (VALUES-2.3, #2544):
                     // `<math extend="$im.aspectRatio"/>` once the image's
                     // aspect ratio is cleared.
                     newComponent.doenetAttributes.missingWhileSourceMissing = true;
@@ -988,7 +988,7 @@ export async function createChildrenThenComponent({
                     !newComponent.doenetAttributes.missingWhileEntryEmpty
                 ) {
                     // An entry of a list that is a blank entry is missing
-                    // while it is (D40, #2461): `<number extend="$a[1]"/>`
+                    // while it is (VALUES-2.3, #2461): `<number extend="$a[1]"/>`
                     // of `<numberList name="a">$l[5] 2</numberList>`.
                     const position = describeReferentVariable(
                         shadowedComponent,
@@ -1023,7 +1023,7 @@ export async function createChildrenThenComponent({
                 ) {
                     // A list of a property of every entry of a list whose
                     // entries can be blank (`$pl.y`) has a blank entry where
-                    // that list does (D40, #2525; `entriesMissing` in
+                    // that list does (VALUES-2.3, #2525; `entriesMissing` in
                     // `AuthoredValueList`).
                     newComponent.doenetAttributes.entriesMissingFromSource = true;
                 }
@@ -1111,7 +1111,7 @@ export async function createChildrenThenComponent({
     });
 
     // an edit not entered it was made with, from saved state or carried by a
-    // `copyWithState`, is committed once the update is over (D50)
+    // `copyWithState`, is committed once the update is over (SAVING-2.4)
     if (componentClass.holdsUnenteredEdit) {
         core.inputsToCommit.add(componentIdx);
     }

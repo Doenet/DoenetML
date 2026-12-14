@@ -118,7 +118,7 @@ export default class Triangle extends Polygon {
                 let instructions = [];
                 let essentialVertices = {};
                 // the first coordinate's write lands last, so wins when two
-                // reach one value (`($x, $x+1)`, D65 decision 2), as in a
+                // reach one value (`($x, $x+1)`, INTERACTION-2.4), as in a
                 // polyline
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.unconstrainedVertices,

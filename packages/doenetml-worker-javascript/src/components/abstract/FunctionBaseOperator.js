@@ -11,7 +11,7 @@ export default class FunctionOperator extends Function {
     static componentType = "_functionOperator";
 
     // Its children are operands, among which a missing one is a blank
-    // (D37), so it is not missing for one
+    // (VALUES-2.3), so it is not missing for one
     // (`BaseComponent.missingWhenContentMissing`).
     static missingWhenContentMissing = false;
     // It is not made through points.

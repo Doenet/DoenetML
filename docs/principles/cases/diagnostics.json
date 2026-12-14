@@ -1024,6 +1024,48 @@
                     "reason": "the math is boxed, not made without the attribute"
                 }
             }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.1",
+            "name": "a tag placed where no parent uses it is a warning",
+            "doenetML": "<section><constrainToGrid/></section><p>a</p>",
+            "expect": {
+                "shows": "a",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<section><constrainToGrid/></section>",
+                        "code": "doenet-w0107"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.1",
+            "name": "a tag a group puts where no parent uses it is a warning",
+            "doenetML": "<section><group><constrainToGrid/></group></section><p>a</p>",
+            "expect": {
+                "shows": "a",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<section><group><constrainToGrid/></group></section>",
+                        "code": "doenet-w0107"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box"
+                }
+            }
         }
     ]
 }

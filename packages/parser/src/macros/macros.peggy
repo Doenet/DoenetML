@@ -66,7 +66,7 @@ Macro
     / "$" macro:SimpleAddressMacro { return withPosition(macro) }
 
 // A reference takes no `{…}` block. v0.6 wrote attributes there (`$x{link="false"}`);
-// v0.7 gave them no meaning, and since D66 decision 3 the grammar does not read them
+// v0.7 gave them no meaning, and since #2725 the grammar does not read them
 // either, so `$x{z}` is the reference `$x` followed by the text `{z}`. The v0.6
 // grammar in `macros-v6/` keeps the rule, for the upgrade tool.
 //

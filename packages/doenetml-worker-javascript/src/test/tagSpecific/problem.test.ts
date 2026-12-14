@@ -1240,8 +1240,8 @@ describe("Problem tag tests @group2", async () => {
     );
 
     it("section wide checkWork, submit label", async () => {
-        // One `submitLabel`, whose default depends on `showCorrectness` (D66
-        // decision 15); `submitLabelNoCorrectness` is read as `submitLabel`.
+        // One `submitLabel`, whose default depends on `showCorrectness`
+        // (#349); `submitLabelNoCorrectness` is read as `submitLabel`.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
       <problem sectionWideCheckWork name="prob1">

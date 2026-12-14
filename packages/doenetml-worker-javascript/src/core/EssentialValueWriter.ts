@@ -516,7 +516,7 @@ export class EssentialValueWriter {
      * update, one value was written with different values by different
      * paths: the writes of one drag disagree, as a whole `<lineSegment
      * endpoints="($x, 1) (2$x, 3)"/>` dragged by (2, 0) asks `x` to be 3 and
-     * 2. The first write wins (D65 decision 2); the update reads this to
+     * 2. The first write wins (INTERACTION-2.4); the update reads this to
      * learn that the move it made is not the one asked for (INTERACTION-1.4, #2781
      * decision 5). Each path is judged by the last value it wrote: a path
      * that writes a whole vector `<math name="P">(0.1, 1)</math>` with its
@@ -2835,7 +2835,7 @@ export class EssentialValueWriter {
  * Whether writing the math expression `value` over `numKeys` keys of the
  * location array `arrayStateVarObj` (a point's or vector's coordinates, one
  * vertex of a polygon, one point of a line) would give the object another
- * dimension. An edit can't (INTERACTION-1.1, D85 item 6): it snaps back, rather than
+ * dimension. An edit can't (INTERACTION-1.6): it snaps back, rather than
  * keeping the first coordinates or leaving the last ones as they were.
  */
 function changesDimension(arrayStateVarObj: any, value: any, numKeys: number) {
@@ -2973,7 +2973,7 @@ function setNestedArrayValue(arrayValues: any[], index: number[], value: any) {
  * Before a write replaces the primitive defining child `childInd` of `comp`
  * (dragging `<point>(1,2)</point>` rewrites its text), keep the child as
  * authored, the first time only. A `copy` of `comp` takes it, as it carries
- * no reader state (`withoutReaderState` in `BaseComponent.serialize`, D33).
+ * no reader state (`withoutReaderState` in `BaseComponent.serialize`, COPIES-1.1).
  */
 function recordAuthoredPrimitiveChild(comp: any, childInd: number) {
     comp.authoredPrimitiveChildren ??= {};

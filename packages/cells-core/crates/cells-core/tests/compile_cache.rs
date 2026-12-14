@@ -77,6 +77,41 @@ fn options_that_shape_the_compile_and_other_sources_do_not_share_it() {
     assert_eq!(compile_cache_len(), 3);
 }
 
+/// The host's settings are planned into the compile, so a load with
+/// other ones compiles again: another `maxNumAttempts`, other words.
+#[test]
+fn host_settings_do_not_share_a_compile() {
+    clear_compile_cache();
+    let bytes = dast_binary(SOURCE);
+    load(&bytes, LoadOptions::default());
+    let (_, spans) = load(
+        &bytes,
+        LoadOptions {
+            max_num_attempts: Some(2.0),
+            ..LoadOptions::default()
+        },
+    );
+    assert!(spans.iter().any(|s| s == "compile"), "{spans:?}");
+    let (_, spans) = load(
+        &bytes,
+        LoadOptions {
+            words: cells_core::Words::new([("x".to_string(), "y".to_string())]),
+            ..LoadOptions::default()
+        },
+    );
+    assert!(spans.iter().any(|s| s == "compile"), "{spans:?}");
+    assert_eq!(compile_cache_len(), 3);
+    // The same settings again share it.
+    let (_, spans) = load(
+        &bytes,
+        LoadOptions {
+            max_num_attempts: Some(2.0),
+            ..LoadOptions::default()
+        },
+    );
+    assert!(spans.iter().any(|s| s == "compile cached"), "{spans:?}");
+}
+
 #[test]
 fn the_capacity_bounds_it_and_zero_turns_it_off() {
     clear_compile_cache();
