@@ -1231,6 +1231,17 @@ impl PlanCtx<'_, '_> {
         None
     }
 
+    /// The element's last child of type `ty` (a section's `<title>`, the
+    /// one the current core reads), whose ports its planner reads.
+    pub(crate) fn last_child(&self, ty: ComponentType) -> Option<Inner> {
+        self.p
+            .rd
+            .elem_children(self.t, self.e)
+            .into_iter()
+            .rfind(|&x| self.p.rd.owned_row(self.t, self.e, x).component_type == ty)
+            .map(Inner)
+    }
+
     /// The text of the element's last child of type `ty` (a section's
     /// `<title>`, the one the current core reads): `Some(Some(text))` when
     /// it holds literal text alone, `Some(None)` when it holds anything

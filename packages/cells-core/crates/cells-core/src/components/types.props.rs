@@ -214,7 +214,6 @@ impl ComponentType {
             | StylePalette
             | StyleDefinitions
             | VariantControl
-            | Title
             | List
             | ListItem
             | InlineMath
@@ -363,6 +362,7 @@ impl ComponentType {
                 ("hideFutureSections", Is(Boolean)),
             ],
             Label => &[("value", Is(Text))],
+            Title => &[("value", Is(Text))],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),
