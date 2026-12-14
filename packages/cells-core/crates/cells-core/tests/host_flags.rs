@@ -253,6 +253,9 @@ fn auto_submit_stops_a_submission_that_changes_its_own_response() {
     // The last submission's follow-up changed x, and it stays unsubmitted.
     assert_eq!(v(&doc, "x", "value"), 66.0);
     assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+    // The count starts again at the next tick: the next change gets as many.
+    set(&mut doc, "x", "value", 1.0);
+    assert_eq!(v(&doc, "a", "numSubmissions"), 130.0);
 }
 
 /// The bound counts only nested submissions: one change that reaches more
