@@ -1,5 +1,6 @@
 //! `<abs>`: the absolute value of its children, and a request through it.
 
+use crate::fmath;
 use crate::spec;
 
 spec! {
@@ -17,7 +18,7 @@ spec! {
         doenet r#"<abs name="a"/><abs name="b">-x</abs><abs name="c">-log(31)</abs>"#;
         expect {
             "a.value" = f64::NAN, "a.expr" = "", "b.expr" = "|-x|", "b.value" = f64::NAN,
-            "c.expr" = "3.4339872044851463", "c.value" = 31f64.ln(),
+            "c.expr" = "3.4339872044851463", "c.value" = fmath::ln(31f64),
         }
     }
 
