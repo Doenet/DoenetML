@@ -1,5 +1,7 @@
 # Cell-addressed renderer interface
 
+Status: accepted. Written before ADRs carried a status line. The bridge still uses the cell-addressed interface it describes (ADR 0020).
+
 The current DoenetML core talks to renderers in component vocabulary: it sends
 changed `for_render` props per component and receives named actions such as
 `point.move {x, y}`. This prototype instead addresses the renderer boundary by

@@ -67,7 +67,7 @@
 //!   [`lint()`], [`compare_versions`].
 //! - [`session`] (API): what a session accumulates and every build reads.
 //! - [`build`] (API, for tests): the compile stamped into cells and
-//!   instructions; `tests/every_count.rs` builds at chosen counts.
+//!   instructions; `tests/load_check_is_sound.rs` builds at chosen counts.
 //! - [`program`] (API): the instruction set the build emits and a tick runs.
 //! - [`sym`] (API): the symbolic engine behind math cells; a math cell holds
 //!   a [`Handle`](sym::Handle) into it.
@@ -103,6 +103,7 @@
 
 mod index;
 
+mod aggregate;
 pub mod build;
 mod compile;
 pub mod components;
@@ -147,6 +148,9 @@ pub use compile::lint::lint;
 pub use compile::variants::ChosenVariant;
 pub use compile::{Compiled, diagnose, lint};
 pub use diagnostics::{Diagnostic, Kind as DiagnosticKind};
+pub use document::compile_cache::{
+    clear_compile_cache, compile_cache_len, set_compile_cache_capacity,
+};
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
     LeadChild, LoadOptions, LoadTimings, NONE, Revealed, TEXT_BIT,

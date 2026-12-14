@@ -378,8 +378,10 @@ but some ADRs and comments still mention it.
 collection (`Flow::Aggregate`, declared in a type's table as
 `aggregate(op, collection)`). Examples are the document's and a section's
 credit, a section's number, and the count of a collect or a polyline. The
-build computes it from the tree it stamped (`build/expand/aggregate.rs`).
-Nothing overrides an aggregate, and a copy gets its own. An aggregate over
+build computes it from the tree it stamped (`build/expand/aggregate.rs`),
+and the template graph makes it over its templates
+(`compile/graph/aggregate.rs`), by the same walks (`src/aggregate.rs`,
+`AggregateTree`). Nothing overrides an aggregate, and a copy gets its own. An aggregate over
 a collection that crosses a repeat is a counted value.
 
 **Alternate name** — The current core's spelling of a prop, accepted in
@@ -1007,7 +1009,8 @@ slots in the wiring's order.
 ## References used in these docs
 
 **ADR 0001, ADR 0032, …** — A decision record in `docs/adr/`, by number.
-"ADR 0032, step 8" is a step of that ADR's migration.
+"ADR 0032, step 8" is a step of that ADR's migration. To see every ADR with
+its status, run `npm run adr-index -w @doenet/cells-core`.
 
 **Plans 2 to 8** — The numbered rounds in which the core was built before
 it joined this repository. Their briefs and measurements are not in this

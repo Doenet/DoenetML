@@ -19,9 +19,13 @@ impl Document {
     /// components picked, as the current core's `generatedVariantInfo`:
     /// `{index, name, meta: {createdBy}, subvariants}`, a subvariant per
     /// variant component under the document. None for a document loaded
-    /// at a seed, or one with a variant component whose picks this core
-    /// does not report (any but a selection from a sequence of literal
-    /// parameters, for now).
+    /// at a seed, or one holding any variant component but a selection
+    /// from a sequence of literal parameters, a select and a `<shuffle>`
+    /// (`generated_of`), whose picks this core does not report yet: a
+    /// section, problem or feedback, a group, a repeat or conditional
+    /// content, a choice input (shuffled or not), or a random number's
+    /// selection or sample, even one with no variant component in it. In a
+    /// select, only the options it picked count.
     pub fn generated_variant(&self) -> Option<Value> {
         let chosen = self.session.variant.as_ref()?;
         let variants = &self.loaded.variants;

@@ -59,7 +59,11 @@ fn walk(dast: &Dast, n: NodeId, j: &Value, out: &mut HashMap<NodeId, Value>) {
     match dast.kind(n) {
         NodeKind::Element => {
             for a in dast.attrs(n) {
-                let attr = &j["attributes"][dast.attr_name(a)];
+                // A name the JSON does not have reads as null, as an index would.
+                let attr = j
+                    .get("attributes")
+                    .and_then(|attrs| attrs.get(dast.attr_name(a)))
+                    .unwrap_or(&serde_json::Value::Null);
                 pair(dast, dast.attr_children(a), list(&attr["children"]), out);
             }
             pair(dast, dast.children(n), list(&j["children"]), out);

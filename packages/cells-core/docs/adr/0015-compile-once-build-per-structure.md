@@ -314,7 +314,7 @@ a `Failure`, a fact about the source; the compile turns one into a
 diagnostic, and the build can only turn it into a `BuildError`. A load and a
 rebuild convert it into the crate's `Error`, so their API is unchanged. An
 unsettled structure stays the rebuild's own error, since a single build
-cannot fail that way. `tests/every_count.rs` fails on any `BuildError`; it
+cannot fail that way. `tests/load_check_is_sound.rs` fails on any `BuildError`; it
 used to let some failures end its stamping silently.
 
 **What each stage takes from the other.** The build reads, from the
@@ -453,12 +453,13 @@ identical.
 
 ## Amendment: a host's cap is an input of the compile, 2026-12-11
 
-The compile depends on the source, the seed and one more input: what a
-host sets at load that a planner reads (`HostSettings`, from
-`LoadOptions`). It holds the host's `maxNumAttempts` flag (#2937, with
-#2498's semantics), which each answer's and each section-wide check
-work's limit is planned under: the smaller of the author's limit and the
-cap, as one more instruction. The diagnostics and the version comparison
+The compile depends on the source and one more input (the seed is the
+session's, which the build reads): what a host sets at load that a
+planner reads (`HostSettings`, from `LoadOptions`). It holds the host's
+`maxNumAttempts` flag (#2937, with #2498's semantics), which each
+answer's and each section-wide check work's limit is planned under: the
+smaller of the author's limit and the cap, or the cap alone where the
+author wrote no limit or one that is no number. The diagnostics and the version comparison
 are about the source and plan without it. The host's other behavior
 flags are the document's, not the compile's: `readOnly` refuses every
 tick, and `autoSubmit` submits in the tick that changes a response. The
