@@ -669,7 +669,7 @@ describe("Math Display Tag Tests", { tags: ["@group2"] }, function () {
                             cy.get(cesc(`#pm${i}`)).should(
                                 "have.text",
                                 // an unnumbered row has no tag (`null`), so a
-                                // tag of it is missing (D40)
+                                // tag of it is missing (VALUES-2.3)
                                 `m${i}: ＿, equation ???`,
                             );
                             cy.get(cesc(`#etm${i}`)).should("have.text", "＿");
@@ -766,7 +766,7 @@ describe("Math Display Tag Tests", { tags: ["@group2"] }, function () {
                             cy.get(cesc(`#pn${i}`)).should(
                                 "have.text",
                                 // an unnumbered row has no tag (`null`), so a
-                                // tag of it is missing (D40)
+                                // tag of it is missing (VALUES-2.3)
                                 `n${i}: ＿, equation ???`,
                             );
                             cy.get(cesc(`#etn${i}`)).should("have.text", "＿");

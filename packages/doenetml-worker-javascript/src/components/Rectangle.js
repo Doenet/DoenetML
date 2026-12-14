@@ -29,7 +29,7 @@ export default class Rectangle extends Polygon {
     }
     static componentType = "rectangle";
 
-    // Missing while its center is a missing point (D40, VALUES-1.2;
+    // Missing while its center is a missing point (VALUES-2.3, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["center"];
 
@@ -254,7 +254,7 @@ export default class Rectangle extends Polygon {
                 let instructions = [];
 
                 // the first coordinate lands last, and wins when two reach
-                // one value (D65 decision 2)
+                // one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.specifiedCenter,
                 )) {
@@ -506,7 +506,7 @@ export default class Rectangle extends Polygon {
 
                 let center = await stateValues.center;
                 // the first coordinate lands last, and wins when two reach
-                // one value (D65 decision 2)
+                // one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.center,
                 )) {
@@ -1253,8 +1253,8 @@ export default class Rectangle extends Polygon {
                 //   3. If either size changed, request both, the width last.
                 //      When both sizes read one value (`width="$l"
                 //      height="$l"`, or a self-reference), a corner drag writes
-                //      it twice, and the first coordinate's write wins (D65
-                //      decision 2), as for a point at `($l, $l)`. The core keeps
+                //      it twice, and the first coordinate's write wins
+                //      (INTERACTION-2.4), as for a point at `($l, $l)`. The core keeps
                 //      the write that lands last, so the width is requested
                 //      after the height. Requesting only the size that changed
                 //      would let the height win whenever the width happened not
@@ -1325,7 +1325,7 @@ export default class Rectangle extends Polygon {
 
                         // Rule 2: the center lands after the sizes.
                         // y before x, so the first coordinate lands last,
-                        // and wins when two reach one value (D65 decision 2)
+                        // and wins when two reach one value (INTERACTION-2.4)
                         if (keyY !== undefined) {
                             instructions.push({
                                 setDependency:
@@ -1350,7 +1350,7 @@ export default class Rectangle extends Polygon {
                         // dependency for its dimension, so the anchor can be
                         // pinned off whichever key touched the dimension.
                         // y before x, so the first coordinate lands last,
-                        // and wins when two reach one value (D65 decision 2)
+                        // and wins when two reach one value (INTERACTION-2.4)
                         if (keyY !== undefined) {
                             instructions.push({
                                 setDependency:
@@ -1372,7 +1372,7 @@ export default class Rectangle extends Polygon {
                         //
                         // The center's writes, y before x, then the vertex's:
                         // the vertex's first coordinate lands last, and wins
-                        // when two reach one value (D65 decision 2).
+                        // when two reach one value (INTERACTION-2.4).
 
                         if (keyV2Y !== undefined) {
                             instructions.push({
@@ -1420,7 +1420,7 @@ export default class Rectangle extends Polygon {
                         // dependency for its dimension, so the anchor can be
                         // pinned off whichever key touched the dimension.
                         // y before x, so the first coordinate lands last,
-                        // and wins when two reach one value (D65 decision 2)
+                        // and wins when two reach one value (INTERACTION-2.4)
                         if (keyY !== undefined) {
                             instructions.push({
                                 setDependency:
@@ -1443,7 +1443,7 @@ export default class Rectangle extends Polygon {
                     //
                     // The far vertex's writes, y before x, then the first
                     // vertex's: its first coordinate lands last, and wins
-                    // when two reach one value (D65 decision 2).
+                    // when two reach one value (INTERACTION-2.4).
 
                     if (keyV2Y !== undefined) {
                         instructions.push({

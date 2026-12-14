@@ -10,3 +10,11 @@
     font-family: monospace;
     font-size: 0.9em;
 }
+
+/* A warning's box: a change the core refused, the document as it was
+   (#3042). */
+.dast-error.dast-warning {
+    border-color: #b26a00;
+    background: #fff4e5;
+    color: #663c00;
+}

@@ -105,7 +105,7 @@ function contextAttributeDependencies({
         if (source) {
             dependencies.source = source;
             if (sourceIsProperty) {
-                // what it names is a property of its source (D65 decision 1)
+                // what it names is a property of its source (ATTRIBUTES-2.4)
                 dependencies.sourceIsProperty = {
                     dependencyType: "value",
                     value: true,
@@ -270,7 +270,7 @@ export function contextAttributeDefinition({
             // or `fixLocation` of its own to change, and its source's is not
             // its to change either: a property is a value, not the
             // component. So a write to either is refused, as one through a
-            // list entry is (D65 decision 1, #2750 item 2).
+            // list entry is (ATTRIBUTES-2.4, #2750 item 2).
             //
             // That is a shadow of a prop, a component an `extend` made of
             // another type from a prop or a list entry (`typeChangedFrom`,

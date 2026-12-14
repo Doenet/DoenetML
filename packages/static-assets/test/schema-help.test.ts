@@ -73,7 +73,7 @@ describe("generated schema help fields", () => {
     });
 
     it("reuses an attribute's description on its auto-created public property", () => {
-        // (A collection's attributes are not properties, D41 decision 2, so
+        // (A collection's attributes are not properties, LISTS-2.3, so
         // this reads a `<point>`'s.)
         const draggableAttribute = point.attributes.find(
             (attribute) => attribute.name === "draggable",
@@ -94,7 +94,7 @@ describe("generated schema help fields", () => {
         expect(draggableProperty?.fromAttribute).toBe(true);
     });
 
-    it("lists no attribute of a collection as a property, besides the settings every component has (D41 decision 2)", () => {
+    it("lists no attribute of a collection as a property, besides the settings every component has (LISTS-2.3)", () => {
         const propertyNames = selectFromSequence.properties.map(
             (property) => property.name,
         );

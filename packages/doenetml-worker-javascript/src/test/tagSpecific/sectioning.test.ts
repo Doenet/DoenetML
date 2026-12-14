@@ -2778,7 +2778,7 @@ describe("Sectioning tag tests @group3", async () => {
         });
 
         // The sections have one counter and the titled blocks share
-        // another (D66 decision 16), so an entry for a section starts the
+        // another (PROPERTIES-2.2), so an entry for a section starts the
         // sections' and an entry for one type of block starts it for all
         // blocks.
         it("the counters a hosting page initializes are the sections' and the blocks'", async () => {
@@ -3418,7 +3418,7 @@ describe("Sectioning tag tests @group3", async () => {
 <conditionalContent name="cc" condition="$s.sectionNumber = 1"><p/></conditionalContent>`,
                     "$s.sectionNumber",
                 ],
-                // (was `$r.numIterations`, which names nothing since D59: a
+                // (was `$r.numIterations`, which names nothing since LISTS-2.3: a
                 // property after a repeat is its own)
                 [
                     `$r.numItems<section name="s"><p name="p">hi</p></section>
@@ -3437,7 +3437,7 @@ describe("Sectioning tag tests @group3", async () => {
                     `<problems><repeatForSequence to="$b.sectionNumber"><problem/></repeatForSequence><problem name="b"><p name="p">hi</p></problem></problems>`,
                     "$b.sectionNumber",
                 ],
-                // a section's own number reads the same numbering (D56)
+                // a section's own number reads the same numbering (PROPERTIES-1.4)
                 [
                     `<repeatForSequence to="$s.ownNumber"><section/></repeatForSequence>
 <section name="s"><p name="p">hi</p></section>`,
@@ -3569,11 +3569,14 @@ describe("Sectioning tag tests @group3", async () => {
 
     // `sectionNumber` is the number shown, a text ("2.3"); `ownNumber` is
     // the section's own place, a number (3), missing for a section with no
-    // number (D56, #2623 item 9).
+    // number (PROPERTIES-1.4, #2623 item 9).
     describe("ownNumber", () => {
-        it("a section's own place, as a number", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a section's own place, as a number",
+            { tags: principle("PROPERTIES-1.4", "PROPERTIES-2.2") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="a"/>
 <section name="b">
   <section name="b1"/>
@@ -3588,25 +3591,27 @@ describe("Sectioning tag tests @group3", async () => {
 <number name="n" extend="$b2.ownNumber"/>
 <boolean name="later">$b3.ownNumber > 2</boolean>
 `,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            // the example is the first titled block, numbered apart from
-            // the sections (D66 decision 16)
-            expect((await sv("p")).text).eq("1, 2, 1, 2, 3, 1");
-            expect((await sv("shown")).text).eq("2.2, 3");
-            expect((await sv("unnumbered")).text).eq("＿");
-            expect((await sv("pr")).ownNumber).eq(null);
-            expect((await sv("b2")).ownNumber).eq(2);
-            expect((await sv("n")).value).eq(2);
-            expect((await sv("later")).value).eq(true);
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-        });
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                // the example is the first titled block, numbered apart from
+                // the sections (PROPERTIES-2.2)
+                expect((await sv("p")).text).eq("1, 2, 1, 2, 3, 1");
+                expect((await sv("shown")).text).eq("2.2, 3");
+                expect((await sv("unnumbered")).text).eq("＿");
+                expect((await sv("pr")).ownNumber).eq(null);
+                expect((await sv("b2")).ownNumber).eq(2);
+                expect((await sv("n")).value).eq(2);
+                expect((await sv("later")).value).eq(true);
+                expect(getDiagnosticsByType(core).warnings).eqls([]);
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+            },
+        );
 
         it(
             "a sectioning component numbered as a list item",

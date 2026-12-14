@@ -33,7 +33,7 @@ fn a_stand_in_reads_a_prop_the_type_has() {
 }
 
 /// Types that stand in as a value where today's flags read none: an angle
-/// is its measure (D69 decision 3), which the core refused to extend as a
+/// is its measure (REFERENCES-2.2), which the core refused to extend as a
 /// number (ADR 0064's probes).
 const NEW_STAND_INS: &[ComponentType] = &[C::Angle];
 
@@ -284,7 +284,7 @@ fn values_convert_as_ref5_pairs_them() {
         fit(tag(C::Text), tag(C::Math)),
         Fit::Converts(converts(C::Text, C::Math, false))
     );
-    // D47, D68: a boolean and a number, a text and a boolean.
+    // VALUES-1.4: a boolean and a number, a text and a boolean.
     for (a, b) in [
         (C::Boolean, C::Number),
         (C::Boolean, C::Math),
@@ -368,7 +368,7 @@ fn an_input_stands_in_as_its_value() {
     }
 }
 
-/// An angle is its measure (D69 decision 3); a label has a value to show,
+/// An angle is its measure (REFERENCES-2.2); a label has a value to show,
 /// and nothing further.
 #[test]
 fn a_shown_value_converts_no_further() {
@@ -793,7 +793,7 @@ fn the_export_holds_every_type() {
 fn a_value_at_a_place_fits_as_the_place_wants() {
     use PropType::*;
     let at = |t: ComponentType, p| t.wants(p).unwrap();
-    // `hide="$n"`: a number where a boolean is wanted (D47).
+    // `hide="$n"`: a number where a boolean is wanted (VALUES-1.4).
     assert_eq!(
         at(C::Point, Place::Attr("hide")).fit(Is(C::Number)),
         Some(Fit::Mismatch)

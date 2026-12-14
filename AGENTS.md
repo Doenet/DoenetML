@@ -13,7 +13,7 @@ The **parser** (`packages/parser`) converts DoenetML XML into a **DAST** (Docume
 The **worker** (`packages/doenetml-worker`) runs in a Web Worker and manages document state and computation. It combines:
 - **JavaScript logic** (`packages/doenetml-worker-javascript`) for component evaluation, dependency tracking, and state updates
 - **Rust/WASM logic** (`packages/doenetml-worker-rust/lib-js-wasm-binding`). Reference-resolution paths run in Rust today; the rest of the worker is slowly being transitioned over.
-- **Cells core** (`packages/cells-core`, behind the prototype's renderers as its `"cells"` core type, through the bridge in `packages/doenetml-worker/src/cells`, which runs in a worker of its own, `cells-worker.js`, built into `packages/doenetml-worker/dist-cells/` so the published packages do not carry it): a candidate replacement core organized around a flat array of cells, Rust compiled to wasm. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it.
+- **Cells core** (`packages/cells-core`, behind the prototype's renderers as its `"cells"` core type, through the bridge in `packages/doenetml-worker/src/cells`, which runs in a worker of its own, `cells-worker.js`, built into `packages/doenetml-worker/dist-cells/` so the published packages do not carry it): a candidate replacement core organized around a flat array of cells, Rust compiled to wasm. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it; `npm run adr-index -w @doenet/cells-core` prints the ADRs with their statuses.
 
 Communication between main thread and worker uses structured messages. The worker is responsible for evaluating components, tracking dependencies (DAG), and managing variants.
 
@@ -145,6 +145,7 @@ it("drags a polygon rigidly", { tags: principle("INTERACTION-1.4") }, async () =
 - A test of a Tier 3 note, which has no id, is tagged `{ tags: ["tier3"] }`.
 - A test of behavior that was deliberately changed from what the JavaScript core did before (an older core fails it by design) also gets `changed`. A `D…` decision is never a tag: tag the principle that states the behavior now.
 - Tags are strict: an unknown id throws when the file loads.
+- The EDITOR principles are tested in `packages/lsp-tools` (`test/editor-principles.test.ts`), tagged the same way with `principle` from `test/principle.ts`; its `vite.config.ts` registers the same tags.
 - The registry is read from the headings of `docs/principles/*.md`, `### FAMILY-t.n: statement`, so a principle added, renamed or re-tiered there is a tag at once. `src/test/principles/registry.test.ts` checks the headings (each id once, numbered 1, 2, 3, … per family and tier) and every `principle()` call in a test file, and prints how many calls name each id.
 
 Run by tag with `--tags-filter`, which takes `!`, `&&`, `||` and `*`:

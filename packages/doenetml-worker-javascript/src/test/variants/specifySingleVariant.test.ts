@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import {
@@ -23,7 +24,7 @@ vi.mock("hyperformula");
 /**
  * The index of the component the one pick of the select that `path` names
  * holds. An index after a one-pick `<select>` reaches into what it picked
- * (D72), so no reference names the pick; the test reaches it this way.
+ * (CHOICES-1.8), so no reference names the pick; the test reaches it this way.
  */
 async function pickChild(
     core: PublicDoenetMLCore,
@@ -611,7 +612,7 @@ describe("Specifying single variant tests @group1", async () => {
       <!-- item is a select of texts in every option, so $s.item names a
       text (#2450). A one-pick select stands for what it picks, so a select
       of numbers here would be a number in one option and a text in the
-      others, an error (#2745 item 3, LISTS-1.3, D74) -->
+      others, an error (#2745 item 3, LISTS-1.3, CHOICES-1.5) -->
       <option><p name="p">Chosen letter: <select name="item"><option><selectFromSequence type="letters" to="g" /></option></select></p></option>
       <option><p name="p">Variable: <select type="text" name="item">u v w x z y</select></p></option>
     </select>
@@ -1532,7 +1533,7 @@ describe("Specifying single variant tests @group1", async () => {
 
     it(
         "adding non-random component does not change what is selected in a variant",
-        { tags: ["internal"] },
+        { tags: [...principle("CHOICES-1.7"), "internal"] },
         async () => {
             // TODO: this doesn't work when we turn off uniqueVariants.  Fix so that it works in that case as well.
             //     const variantControl = `
@@ -2332,7 +2333,7 @@ describe("Specifying single variant tests @group1", async () => {
 
     it(
         "a repeat inside an item of a shuffle keeps its values when loaded again with the variant it generated",
-        { tags: ["internal"] },
+        { tags: [...principle("CHOICES-1.6"), "internal"] },
         async () => {
             // A host loads a saved page again by passing back, as
             // `requestedVariant`, the variant the page generated. The shuffle
@@ -2401,7 +2402,7 @@ describe("Specifying single variant tests @group1", async () => {
 
     it(
         "an iteration added to a repeat after it is loaded again with the variant it generated draws the values it drew before",
-        { tags: ["internal"] },
+        { tags: [...principle("CHOICES-2.3"), "internal"] },
         async () => {
             // The repeat gets back the seed it drew, so an iteration added later
             // draws the seed it drew on the first load, also in an item of a
