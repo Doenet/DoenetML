@@ -192,3 +192,23 @@ fn corpora_read_as_their_snapshots() {
         "readings changed: {changed:?}; rerun with SPEC_UPDATE=1 and commit them if intended"
     );
 }
+
+#[test]
+fn texts_differing_in_their_numbers_share_one_parse() {
+    PARSED.with(|p| p.borrow_mut().clear());
+    let cases = [
+        ("cellN0 + 3", "Add($0, 3)"),
+        ("cellN1 + 4", "Add($1, 4)"),
+        ("cellN7 + 2.5", "Add($7, 2.5)"),
+    ];
+    for (text, want) in cases {
+        assert_eq!(lowered(text).as_deref(), Ok(want), "{text}");
+    }
+    PARSED.with(|p| assert_eq!(p.borrow().len(), 1));
+    // A number repeated is one leaf; numbers that differ are two.
+    assert_eq!(lowered("2 cellN0 + 2").as_deref(), Ok("Add(Mul(2, $0), 2)"));
+    assert_eq!(lowered("2 cellN0 + 3").as_deref(), Ok("Add(Mul(2, $0), 3)"));
+    // A number inside a symbol the engine makes (a trailing sign, as in a
+    // letter grade) is spelled back.
+    assert_eq!(lowered("2.5 +").as_deref(), Ok("2.5+"));
+}
