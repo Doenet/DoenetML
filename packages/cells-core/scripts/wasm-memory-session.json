@@ -14,9 +14,9 @@
     "recorded": {
         "pages_at_start": 33,
         "pages_symbolic_loaded": 34,
-        "pages_after_drags": 80,
-        "pages_after_one_load_of_sir": 199,
-        "pages_after_keystrokes": 677,
+        "pages_after_drags": 81,
+        "pages_after_one_load_of_sir": 201,
+        "pages_after_keystrokes": 676,
         "keystroke_string_bytes": 12502500
     }
 }
