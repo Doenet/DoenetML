@@ -297,7 +297,7 @@ $f.domain
         });
 
         it("w0100 at info level explains a tag's i0054, as the warning does", async () => {
-            // The tag reports what the bare reference reports (D37): the info
+            // The tag reports what the bare reference reports (REFERENCES-1.1): the info
             // that says why, not also that its index names nothing now.
             const { diagnostics, setMath } = await setup(`
 <math name="m">5</math>

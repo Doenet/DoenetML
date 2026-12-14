@@ -55,17 +55,17 @@ export default class MathInput extends Input {
     static componentType = "mathInput";
     // An edit not yet entered (`immediateValue`) is committed when the input
     // is made, or shown again, unless it is the input the reader is editing
-    // (`Core.commitUnenteredEdits`, D50).
+    // (`Core.commitUnenteredEdits`, SAVING-2.4).
     static holdsUnenteredEdit = true;
 
     static componentDocs = {
         summary: "An interactive math input",
     };
     static variableForImplicitProp = "value";
-    // An index selects the entries of the value, as for a `<math>` (D27).
+    // An index selects the entries of the value, as for a `<math>` (NAMES-1.3).
     static variableForIndexAsProp = VALUE_ENTRIES;
 
-    // A math is one value (D81), so a comma outside brackets is invalid
+    // A math is one value (LISTS-1.7), so a comma outside brackets is invalid
     // input: what is entered is refused, with an info. A `<mathInput list>`
     // (`MathListInput`) takes a list.
     static acceptsList = false;
@@ -1295,7 +1295,7 @@ export default class MathInput extends Input {
                 }
 
                 // A list entered where one value is taken is refused, with
-                // an info while it is what is entered (D81 item 3): a math
+                // an info while it is what is entered (LISTS-1.7): a math
                 // is one value, and `<mathInput list>` takes a list.
                 const conditionDiagnostics =
                     rejectList &&
@@ -1506,7 +1506,7 @@ export default class MathInput extends Input {
 /**
  * The math `latex` is, as a math input reads it, and the error that made it
  * a blank, if any. With `rejectList`, a list (a comma outside brackets) is
- * refused, a blank, as a math is one value (D81 item 3): `enteredList` says
+ * refused, a blank, as a math is one value (LISTS-1.7): `enteredList` says
  * so.
  */
 function calculateMathExpressionFromLatex({

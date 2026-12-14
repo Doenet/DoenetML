@@ -30,7 +30,7 @@ component! {
         coeffvar2: by_planner,
         coeff0: by_planner,
         basedOnDirection: by_planner { rendered },
-        // Its equation, `0 = a x + b y + c` in its variables (D69), which
+        // Its equation, `0 = a x + b y + c` in its variables (REFERENCES-2.2), which
         // it stands in as for a math; one-way.
         equation: by_planner { expr_of: equation },
         // Where its label sits (ADR 0089).
@@ -84,7 +84,7 @@ fn variables(attrs: &Attrs) -> (String, String) {
     }
 }
 
-/// Its equation from its two points, in its variables (D69): what it is
+/// Its equation from its two points, in its variables (REFERENCES-2.2): what it is
 /// made into as a math, and shows in text.
 fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs) -> Wire {
     let at = Props::PORTS;

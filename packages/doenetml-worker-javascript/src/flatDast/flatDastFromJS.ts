@@ -3,7 +3,7 @@ import type {
     FlatDastElement,
     FlatDastElementContent,
     FlatDastRootWithErrors,
-} from "./CoreWorker";
+} from "./types";
 import {
     applyCompositeListWrapping,
     type ChildContent,
@@ -17,12 +17,6 @@ import { sectionJsToRust as divisionJsToRust } from "./jsRustConversions/section
 import { figureJsToRust } from "./jsRustConversions/figure";
 import { tableJsToRust } from "./jsRustConversions/table";
 import { textJsToRust } from "./jsRustConversions/text";
-
-declare module "./CoreWorker" {
-    interface ElementData {
-        props?: Record<string, unknown>;
-    }
-}
 
 // types for the output of the JS core
 export type ComponentInstruction = {

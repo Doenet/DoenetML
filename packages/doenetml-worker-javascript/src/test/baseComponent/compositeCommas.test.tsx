@@ -4,6 +4,7 @@ import {
     describeCompositeRanges,
     renderedText,
 } from "../utils/rendered-commas";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -21,7 +22,7 @@ vi.mock("hyperformula");
  * - the string a `<math>` parses gets its commas
  *   (`createInputStringFromChildren`, `doenetml-worker-javascript/src/utils/parseMath.ts`);
  * - the FlatDast the prototype renderers read gets `<asList>` wrappers
- *   (`applyCompositeListWrapping`, `doenetml-worker/src/compositeListWrapping.ts`).
+ *   (`applyCompositeListWrapping`, `doenetml-worker-javascript/src/flatDast/compositeListWrapping.ts`).
  *
  * All four read one array the core builds in
  * `CompositeExpander.replaceCompositeChildren` — for each composite that
@@ -70,7 +71,7 @@ async function checkParagraphs(
 describe("Automatic commas between composite replacements @group3", () => {
     it(
         "separates the replacements of a list component",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs({
                 plain: {
@@ -86,26 +87,30 @@ describe("Automatic commas between composite replacements @group3", () => {
         },
     );
 
-    it("honors asList on the composite", { tags: ["internal"] }, async () => {
-        await checkParagraphs({
-            off: {
-                body: `<numberList asList="false">1 2 3</numberList>`,
-                expected: "123",
-            },
-            on: {
-                body: `<group asList><number>1</number><number>2</number></group>`,
-                expected: "1, 2",
-            },
-            groupDefaultsToNoList: {
-                body: `<group><number>1</number><number>2</number></group>`,
-                expected: "12",
-            },
-        });
-    });
+    it(
+        "honors asList on the composite",
+        { tags: [...principle("LISTS-2.1"), "internal"] },
+        async () => {
+            await checkParagraphs({
+                off: {
+                    body: `<numberList asList="false">1 2 3</numberList>`,
+                    expected: "123",
+                },
+                on: {
+                    body: `<group asList><number>1</number><number>2</number></group>`,
+                    expected: "1, 2",
+                },
+                groupDefaultsToNoList: {
+                    body: `<group><number>1</number><number>2</number></group>`,
+                    expected: "12",
+                },
+            });
+        },
+    );
 
     it(
         "lets the innermost composite decide",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             // Composites are meant to be transparent to authors: whichever
             // composite most closely wraps the replacements settles whether they
@@ -129,7 +134,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "counts an inner composite as a single item of the outer list",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs({
                 nested: {
@@ -150,7 +155,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "separates the items of a repeat, and the list inside each item",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs({
                 repeat: {
@@ -167,7 +172,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "records one range per composite that contributed children",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             // The array every consumer reads, in the order they read it. An
             // outer composite comes first and the ranges after it, with indices
@@ -192,45 +197,60 @@ describe("Automatic commas between composite replacements @group3", () => {
         },
     );
 
-    it("holds back the commas when a replacement cannot be a list item", async () => {
-        // `<me>` sets `canBeInList = false`; one such replacement settles it
-        // for the whole composite. Only the `text` pathway is checked here: a
-        // `<me>` renders through MathJax, which the renderer stand-in cannot
-        // show.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<p name="p"><group asList><number>1</number><number>2</number><me>x</me></group></p>`,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("12x");
-    });
+    it(
+        "holds back the commas when a replacement cannot be a list item",
+        { tags: principle("LISTS-2.1") },
+        async () => {
+            // `<me>` sets `canBeInList = false`; one such replacement settles it
+            // for the whole composite. Only the `text` pathway is checked here: a
+            // `<me>` renders through MathJax, which the renderer stand-in cannot
+            // show.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<p name="p"><group asList><number>1</number><number>2</number><me>x</me></group></p>`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("12x");
+        },
+    );
 
-    it("holds back the commas wherever the composite sits", async () => {
-        // The eligibility flags are kept in step with each expansion by index
-        // within the composite's own range; getting that index wrong made the
-        // answer depend on whether the composite happened to start at the
-        // parent's first child.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "holds back the commas wherever the composite sits",
+        { tags: principle("LISTS-2.1") },
+        async () => {
+            // The eligibility flags are kept in step with each expansion by index
+            // within the composite's own range; getting that index wrong made the
+            // answer depend on whether the composite happened to start at the
+            // parent's first child.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <p name="atStart"><group asList><numberList>1 2</numberList><me>x</me></group></p>
 <p name="shifted">lead <group asList><numberList>1 2</numberList><me>x</me></group></p>
 `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("atStart")].stateValues
-                .text,
-        ).eq("1, 2x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("shifted")].stateValues
-                .text,
-        ).eq("lead 1, 2x");
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("atStart")]
+                    .stateValues.text,
+            ).eq("1, 2x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("shifted")]
+                    .stateValues.text,
+            ).eq("lead 1, 2x");
+        },
+    );
 
     it(
         "skips a composite that produced no replacements",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs({
                 emptyInMiddle: {
@@ -251,7 +271,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "leaves a hidden replacement out of the list",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs({
                 hiddenItem: {
@@ -268,7 +288,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "keeps the whitespace around replacements out of the list",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             // The newlines an author writes around a composite are separators, not
             // items, and no space is left in front of a comma.
@@ -283,7 +303,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "takes an item's trailing whitespace off in front of a comma",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs({
                 blankInsideItem: {
@@ -300,7 +320,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "puts the comma where the whitespace between two items was",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             // Issue #499: the spaces an author puts between the items of a list
             // group are where the commas go. An empty composite among them is
@@ -340,7 +360,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "keeps the commas through a reference to the list",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs(
                 {
@@ -361,7 +381,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "keeps the commas through a reference into a repeat",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs(
                 {
@@ -378,7 +398,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "keeps the commas through a reference into a nested repeat",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             // Issue #596.
             await checkParagraphs(
@@ -401,7 +421,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "keeps the commas of a list operator, directly and through a reference",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             // The list operators (`<cumulativeSum>`, `<differences>`, and so on)
             // are composites with `asList` of their own, so a reference to one
@@ -437,7 +457,7 @@ describe("Automatic commas between composite replacements @group3", () => {
 
     it(
         "keeps the commas through a reference to a group",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs(
                 {
@@ -460,43 +480,50 @@ describe("Automatic commas inside a <math> @group3", () => {
     // that out it walks outward past whitespace-only strings — a walk that used
     // to never move its index, so a component child (or a blank string) on
     // either side hung the core.
-    it("wraps the list when a neighbor is not a delimiter", async () => {
-        const cases: Record<string, string> = {
-            alone: `<numberList>1 2</numberList>`,
-            inParens: `( <numberList>1 2</numberList> )`,
-            stringLeft: `3 <numberList>1 2</numberList>`,
-            componentLeft: `<number>3</number> <numberList>1 2</numberList>`,
-            componentRight: `<numberList>1 2</numberList> <number>3</number>`,
-            bothSides: `3 + <numberList>1 2</numberList> + 4`,
-        };
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: Object.entries(cases)
-                .map(
-                    ([name, body]) =>
-                        `<p><math name="${name}">${body}</math></p>`,
-                )
-                .join("\n"),
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const latex = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues.latex;
+    it(
+        "wraps the list when a neighbor is not a delimiter",
+        { tags: principle("LISTS-2.1") },
+        async () => {
+            const cases: Record<string, string> = {
+                alone: `<numberList>1 2</numberList>`,
+                inParens: `( <numberList>1 2</numberList> )`,
+                stringLeft: `3 <numberList>1 2</numberList>`,
+                componentLeft: `<number>3</number> <numberList>1 2</numberList>`,
+                componentRight: `<numberList>1 2</numberList> <number>3</number>`,
+                bothSides: `3 + <numberList>1 2</numberList> + 4`,
+            };
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: Object.entries(cases)
+                    .map(
+                        ([name, body]) =>
+                            `<p><math name="${name}">${body}</math></p>`,
+                    )
+                    .join("\n"),
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const latex = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .latex;
 
-        // A list written in a math outside brackets is a type mismatch, the
-        // blank with `doenet-w0203`, for every count (F decisions 1, D81 item
-        // 5); in brackets it is its items (D82). Each case still loads
-        // without hanging, which is what this test guards.
-        expect(await latex("alone")).eq("＿");
-        expect(await latex("inParens")).eq("\\left( 1, 2 \\right)");
-        expect(await latex("stringLeft")).eq("3 ＿");
-        expect(await latex("componentLeft")).eq("3 ＿");
-        expect(await latex("componentRight")).eq("＿ \\cdot 3");
-        expect(await latex("bothSides")).eq("3 + ＿ + 4");
-        expect(
-            core.core!.diagnostics.filter(
-                (diagnostic: any) => diagnostic.code === "doenet-w0203",
-            ).length,
-        ).eq(5);
-    });
+            // A list written in a math outside brackets is a type mismatch, the
+            // blank with `doenet-w0203`, for every count (F decisions 1, LISTS-1.7); in brackets it is its items (LISTS-2.9). Each case still loads
+            // without hanging, which is what this test guards.
+            expect(await latex("alone")).eq("＿");
+            expect(await latex("inParens")).eq("\\left( 1, 2 \\right)");
+            expect(await latex("stringLeft")).eq("3 ＿");
+            expect(await latex("componentLeft")).eq("3 ＿");
+            expect(await latex("componentRight")).eq("＿ \\cdot 3");
+            expect(await latex("bothSides")).eq("3 + ＿ + 4");
+            expect(
+                core.core!.diagnostics.filter(
+                    (diagnostic: any) => diagnostic.code === "doenet-w0203",
+                ).length,
+            ).eq(5);
+        },
+    );
 });
 
 /**
@@ -514,7 +541,7 @@ describe("Automatic commas: known defects @group3", () => {
     // telling the child renderer it leads a comma.
     it.fails(
         "trims an item's trailing space in both pathways",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.1"), "internal"] },
         async () => {
             await checkParagraphs({
                 trailing: {

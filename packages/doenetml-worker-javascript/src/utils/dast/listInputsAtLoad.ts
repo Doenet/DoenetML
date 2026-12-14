@@ -1,6 +1,6 @@
 /**
  * `list` on a `<mathInput>` is a literal attribute, decided when the
- * document loads (TYPES-2.1, D81 item 3, #2709 item 2): a `<mathInput list>`
+ * document loads (TYPES-2.1, LISTS-1.7, #2709 item 2): a `<mathInput list>`
  * is made a `_mathListInput` (`MathListInput.js`), whose value is a list of
  * maths, marked as written as `<mathInput>` (`doenetAttributes.writtenAs`),
  * so messages name the tag the author wrote. `list="false"` is a plain
@@ -70,7 +70,7 @@ export function convertListInputsAtLoad({
             // nothing (beside its label and descriptions), and it isn't
             // bound elsewhere: it takes any count;
             // bound to a math (`bindValueTo="$m"`, `<mathInput list>$m
-            // </mathInput>`), the math is one value (D81), and holds no
+            // </mathInput>`), the math is one value (LISTS-1.7), and holds no
             // list written to it (`MathListInput`); bound to a list input,
             // it takes any count too (below)
             if (
@@ -172,7 +172,7 @@ export function convertListInputsAtLoad({
 
     // bound to one reference to a list input (`bindValueTo="$ml"`,
     // `<mathInput list>$ml</mathInput>`), it writes to that list, which
-    // takes any count (D85 item 7): not a math of one value
+    // takes any count (ACTIONS-1.4): not a math of one value
     for (const component of bound) {
         const attribute: any = attributeOf(component, "bindValueTo");
         const content: unknown[] =
@@ -209,19 +209,19 @@ export function convertListInputsAtLoad({
  * (`<list><mathList>1 2</mathList></list>`) with that list
  * (`doenetAttributes.wholeContentComponent`). Such a list passes a write as
  * a whole to the list the reference gives, or to the list written, whose
- * rule decides the count (D85 amended, item 3; `wholeContentList` in
+ * rule decides the count (ACTIONS-1.4; `wholeContentList` in
  * `AuthoredValueList.js`). After the value references, while the reference
  * is still a `_copy` (a composite) only where it gives a list or a component.
  * A one-shown-thing or a wrapper of one written as the whole content (a
  * `<conditionalContent>`, a `<select>` that picks one, a `<group>` of one;
- * the one definition, `oneShownAtLoad.ts`, D72 item 5) is marked as a
- * reference is: it stands for the one list it shows now, if it does (D85
- * item 7). A chooser that picks another count, or a count given by a
+ * the one definition, `oneShownAtLoad.ts`, CHOICES-1.8) is marked as a
+ * reference is: it stands for the one list it shows now, if it does (ACTIONS-1.4).
+ * A chooser that picks another count, or a count given by a
  * reference, is a collection (LISTS-1.3), and a group of several holds several
  * (LISTS-2.4): a list holding one is written entry by entry, its count fixed
- * (D85 item 3). Each authored list with a component written in it is
+ * (ACTIONS-1.4). Each authored list with a component written in it is
  * marked too (`doenetAttributes.componentWritten`): its entries aren't its
- * own, though the component shows nothing now (D85 item 3).
+ * own, though the component shows nothing now (ACTIONS-1.4).
  */
 export function markWholeContentReferencesAtLoad({
     serializedComponents,
@@ -273,7 +273,7 @@ export function markWholeContentReferencesAtLoad({
             // a component written in it (beside a `<setup>`), even one that
             // shows nothing now (an empty `<group>`, a `<conditionalContent>`
             // showing no case): its entries aren't its own, and a write can't
-            // add or remove one, so its count is fixed (D85 item 3;
+            // add or remove one, so its count is fixed (ACTIONS-1.4;
             // `entriesOwn`). One its sugar made of its text alone (`2` in
             // `<pointList>(1,2) 2</pointList>`) is a literal piece of it.
             if (
@@ -308,7 +308,7 @@ export function markWholeContentReferencesAtLoad({
                 // a reference, or a one-shown-thing or a wrapper of one
                 // written there (`<list><conditionalContent>…
                 // </conditionalContent></list>`), which stands for the one
-                // list it shows now, if it does (D85 item 7;
+                // list it shows now, if it does (ACTIONS-1.4;
                 // `wholeContentShown`)
                 component.doenetAttributes = {
                     ...component.doenetAttributes,

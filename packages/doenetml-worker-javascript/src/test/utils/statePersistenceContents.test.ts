@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "./test-core";
 import { childrenAsPresented } from "./list-entries";
 import {
@@ -59,71 +60,85 @@ async function dragFirstPointAndSave(copies: number) {
 }
 
 describe("saved state is the reader's work @group4", () => {
-    it("does not grow with exercises the reader never touched", async () => {
-        const one = await dragFirstPointAndSave(1);
-        const five = await dragFirstPointAndSave(5);
+    it(
+        "does not grow with exercises the reader never touched",
+        { tags: principle("SAVING-2.2") },
+        async () => {
+            const one = await dragFirstPointAndSave(1);
+            const five = await dragFirstPointAndSave(5);
 
-        expect(
-            one.entries,
-            "dragging the point saved nothing, so this proves nothing",
-        ).greaterThan(0);
+            expect(
+                one.entries,
+                "dragging the point saved nothing, so this proves nothing",
+            ).greaterThan(0);
 
-        // The whole claim, in one line: four untouched copies cost nothing.
-        // Before, each contributed its own entries -- the function's AST over
-        // again, and `null`s -- and the five-copy document cost five times the
-        // one-copy document.
-        expect(five.entries).eq(one.entries);
-        expect(five.bytes).eq(one.bytes);
-    });
+            // The whole claim, in one line: four untouched copies cost nothing.
+            // Before, each contributed its own entries -- the function's AST over
+            // again, and `null`s -- and the five-copy document cost five times the
+            // one-copy document.
+            expect(five.entries).eq(one.entries);
+            expect(five.bytes).eq(one.bytes);
+        },
+    );
 
-    it("saves nothing at all until the reader acts", async () => {
-        const { core, scoreState } = await createTestCore({
-            doenetML: exercises(5),
-        });
-        await core.saveImmediately();
+    it(
+        "saves nothing at all until the reader acts",
+        { tags: principle("SAVING-2.2") },
+        async () => {
+            const { core, scoreState } = await createTestCore({
+                doenetML: exercises(5),
+            });
+            await core.saveImmediately();
 
-        expect(Object.keys(JSON.parse(scoreState.state as string))).eqls([]);
-    });
+            expect(Object.keys(JSON.parse(scoreState.state as string))).eqls(
+                [],
+            );
+        },
+    );
 
-    it("keeps a reader's work through a reload", async () => {
-        // The counterweight to the two above: it is easy to make saved state
-        // small by saving too little. A dragged point lands on the curve rather
-        // than under the pointer, and has to come back there.
-        const doenetML = exercises(5);
-        const first = await createTestCore({ doenetML });
-        await movePoint({
-            componentIdx: await first.resolvePathToNodeIdx("P0"),
-            x: 1.7,
-            y: 0.4,
-            core: first.core,
-        });
+    it(
+        "keeps a reader's work through a reload",
+        { tags: principle("SAVING-2.1") },
+        async () => {
+            // The counterweight to the two above: it is easy to make saved state
+            // small by saving too little. A dragged point lands on the curve rather
+            // than under the pointer, and has to come back there.
+            const doenetML = exercises(5);
+            const first = await createTestCore({ doenetML });
+            await movePoint({
+                componentIdx: await first.resolvePathToNodeIdx("P0"),
+                x: 1.7,
+                y: 0.4,
+                core: first.core,
+            });
 
-        async function positionOf(core: any, idx: number) {
-            return (await core.returnAllStateVariables(false, true))[
-                idx
-            ].stateValues.xs.map((x: any) => x.evaluate_to_constant());
-        }
+            async function positionOf(core: any, idx: number) {
+                return (await core.returnAllStateVariables(false, true))[
+                    idx
+                ].stateValues.xs.map((x: any) => x.evaluate_to_constant());
+            }
 
-        const moved = await positionOf(
-            first.core,
-            await first.resolvePathToNodeIdx("P0"),
-        );
-        expect(moved[0]).closeTo(1.7, 1e-12);
-        expect(moved[1]).closeTo(2.32175, 1e-12);
+            const moved = await positionOf(
+                first.core,
+                await first.resolvePathToNodeIdx("P0"),
+            );
+            expect(moved[0]).closeTo(1.7, 1e-12);
+            expect(moved[1]).closeTo(2.32175, 1e-12);
 
-        await first.core.saveImmediately();
-        const second = await createTestCore({
-            doenetML,
-            initialState: first.scoreState.state as string,
-        });
+            await first.core.saveImmediately();
+            const second = await createTestCore({
+                doenetML,
+                initialState: first.scoreState.state as string,
+            });
 
-        expect(
-            await positionOf(
-                second.core,
-                await second.resolvePathToNodeIdx("P0"),
-            ),
-        ).eqls(moved);
-    });
+            expect(
+                await positionOf(
+                    second.core,
+                    await second.resolvePathToNodeIdx("P0"),
+                ),
+            ).eqls(moved);
+        },
+    );
 });
 
 describe("what a rebuild cannot recompute is still saved @group4", () => {
@@ -330,7 +345,7 @@ describe("the reader's work is not only what they typed @group4", () => {
     ];
 
     for (const { name, doenetML, act, check, target } of CASES) {
-        it(name, async () => {
+        it(name, { tags: principle("SAVING-2.1") }, async () => {
             const first = await createTestCore({ doenetML });
             await act(first);
             await first.core.saveImmediately();

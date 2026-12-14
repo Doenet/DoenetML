@@ -6,7 +6,7 @@
 "doenet-vscode-extension": patch
 ---
 
-A value computed from a missing input is missing, `null` is never shown, and an angle with no measure is blank (D40).
+A value computed from a missing input is missing, `null` is never shown, and an angle with no measure is blank (VALUES-2.3).
 
 - **A number or a boolean computed from a missing input is missing**, shown as `＿` and never equal to anything, where a number was `NaN` and a boolean took the missing operand as not true. A math still holds the blank: `<math>$nothing + 1</math>` is `＿ + 1`.
   - `<number>$nothing + 1</number>` and `<number>$l[5] + 1</number>` past the end of `l` are `＿`, not `NaN`. A `NaN` from inputs that are all there (`<number>x</number>`, `<number>0/0</number>`) stays `NaN`, and `valueOnNaN` still applies.

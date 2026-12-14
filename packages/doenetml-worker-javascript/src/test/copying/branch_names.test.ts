@@ -9,16 +9,16 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Names inside a `<conditionalContent>` or a one-pick `<select>` (D13, D22,
- * CHOICES-1.5, #2450). A name in a case, the `<else>`, or an option of a select
+ * Names inside a `<conditionalContent>` or a one-pick `<select>` (CHOICES-1.5,
+ * #2450). A name in a case, the `<else>`, or an option of a select
  * that picks one is visible outside it, as a `<group>`'s is: `$x` finds the
  * `x` of the active branch, as `$cc.x` does. It resolves only if every
  * branch declares it, with the same tag, so that what a reference names
  * never changes type with the active branch; otherwise it is an error at
  * load, shown in the reference's place, bare or as a tag (`doenet-e0093`,
- * D74). A mix of types is an error, bare or as a tag, with one code
- * (`doenet-e0094`, REFERENCES-1.1, D36, D74; #2781 decision 1). Integer, number and
- * math are one type (D44; #2781 decision 2).
+ * CHOICES-1.5). A mix of types is an error, bare or as a tag, with one code
+ * (`doenet-e0094`, REFERENCES-1.1, REFERENCES-2.2, CHOICES-1.5; #2781 decision 1). Integer, number and
+ * math are one type (LISTS-2.5; #2781 decision 2).
  */
 async function setUp(doenetML: string) {
     const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -242,7 +242,7 @@ describe(
 
         it("on a tag, a name that can be absent is missing while no case is active, as the case comes and goes", async () => {
             // The tag is missing while no case is active, and is made again
-            // when one is (D37, #2454).
+            // when one is (VALUES-1.2, #2454).
             const { text, toggle, diagnostics } = await setUp(`
 <conditionalContent name="cc">
     <case condition="$b"><number name="x">1</number></case>
@@ -413,14 +413,13 @@ describe(
 </conditionalContent>
 <p name="p">[<mathList extend="$x"/>]</p>`);
             expect(await text()).eq("[]");
-            // as `<mathList>$x</mathList>` is (D74 item 4, #2731 item 12)
+            // as `<mathList>$x</mathList>` is (CHOICES-1.5, #2731 item 12)
             expect(codes(diagnostics.errors)).eqls(["doenet-e0094"]);
             expect(diagnostics.warnings).eqls([]);
         });
 
         it("a list of numbers in one case and of maths in another is one type, as the case changes", async () => {
-            // Integer, number and math are one type (D44 decision 3, D83 item
-            // 1), so the two collections match (CHOICES-1.5's "a collection of T",
+            // Integer, number and math are one type (LISTS-2.5, LISTS-2.8), so the two collections match (CHOICES-1.5's "a collection of T",
             // #2731 item 14), bare or as a tag; the list is of maths, the widest.
             // A `<number>` and a `<math>` of one name stay two types.
             const { text, toggle, diagnostics } = await setUp(`
@@ -550,7 +549,7 @@ describe(
 
         it("a name after a one-pick select, or an index into a select's picks, is an error when an option lacks it", async () => {
             // An index after a one-pick select reaches into what it picks
-            // (D72), so a name after it is written after the select.
+            // (CHOICES-1.8), so a name after it is written after the select.
             for (const [numToSelect, s] of [
                 ["", "$s"],
                 [`numToSelect="2"`, "$s[1]"],
@@ -574,7 +573,7 @@ describe(
 
         it("a name after a one-pick select, or an index into a select's picks, is an error when options declare different types", async () => {
             // An index after a one-pick select reaches into what it picks
-            // (D72), so a name after it is written after the select. A select
+            // (CHOICES-1.8), so a name after it is written after the select. A select
             // written with `extend` picks as many as its source: one that picks
             // one is not a collection either, so an index after it reaches into
             // the pick, which holds a different type in each option. The
@@ -653,8 +652,8 @@ describe(
             expect(codes(onTag.diagnostics.errors)).eqls(["doenet-e0094"]);
 
             // `$cc[1]` no longer names the case: the index reaches into what it
-            // shows (D72), here a `<math>` in one case and a `<text>` in the
-            // other, an error at load (D74)
+            // shows (CHOICES-1.8), here a `<math>` in one case and a `<text>` in the
+            // other, an error at load (CHOICES-1.5)
             const indexed = await setUp(`${mixed}<p name="p">[$cc[1].x]</p>`);
             expect(await indexed.text()).eq("[]");
             expect(codes(indexed.diagnostics.errors)).eqls(["doenet-e0095"]);
@@ -866,7 +865,7 @@ describe(
             expect(await text()).eq("[][]");
             expect(diagnostics.errors.map((w) => w.message)).eqls([
                 // a copy of a one-pick select picks one (COPIES-1.1), so an index
-                // after it reaches into the pick (D72)
+                // after it reaches into the pick (CHOICES-1.8)
                 "`$t[1].x` can't be used: an index after `t` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<math>` and another a `<text>`. Hold one type in each.",
                 "`$t.x` can't be used: `x` is a `<math>` in one option of `t` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
             ]);
@@ -963,7 +962,7 @@ describe(
         });
 
         // A select that picks several: an index after a one-pick select
-        // reaches into what it picks (D72), so it is never past its picks.
+        // reaches into what it picks (CHOICES-1.8), so it is never past its picks.
         it("on a tag, an index past what a select picks is missing, with a warning, before the name after it", async () => {
             const { text, diagnostics } = await setUp(`
 <select name="s" numToSelect="2">
@@ -990,7 +989,7 @@ describe(
 
         it("on a tag, an index between names past what each select picks is missing, with a warning", async () => {
             // Selects that pick several: an index after a one-pick select
-            // reaches into what it picks (D72).
+            // reaches into what it picks (CHOICES-1.8).
             const doenetML = (index: string) => `
 <conditionalContent>
     <case condition="$b"><select name="h" numToSelect="2">
@@ -1077,7 +1076,7 @@ describe(
 
         it("a name that is a number in one case and a math in another is one type, the widest (#2781 decision 2)", async () => {
             // Integer, number and math are one type, read as the widest present
-            // (D44 decision 3), for a lone value as for a collection of them:
+            // (LISTS-2.5), for a lone value as for a collection of them:
             // bare, on a tag, and its property, following the case shown
             for (const [caseX, elseX] of [
                 [`<number name="x">2.5</number>`, `<math name="x">y</math>`],
@@ -1117,8 +1116,8 @@ describe(
             ]);
         });
 
-        it("a name that is an integer in one case and a number in another is one type, its property too (D44)", async () => {
-            // Integer, number and math are one type (D44 decision 3, #2781
+        it("a name that is an integer in one case and a number in another is one type, its property too (LISTS-2.5)", async () => {
+            // Integer, number and math are one type (LISTS-2.5, #2781
             // decision 2): `x` and its `value` work bare and on any of those
             // tags, and follow the case shown.
             const doenetML = (reference: string, named = "") => `${named}
@@ -1143,7 +1142,7 @@ describe(
             }
 
             // with no else, it can be absent, so is missing while no case is
-            // active (D37)
+            // active (VALUES-1.2)
             const noElse = await setUp(
                 doenetML(`<number extend="$x.value"/>`).replace(
                     `<else><number name="x">2.5</number></else>`,

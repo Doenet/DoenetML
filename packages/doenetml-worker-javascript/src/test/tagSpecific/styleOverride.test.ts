@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 
@@ -843,13 +844,16 @@ describe("Per-component style override tests @group4", async () => {
 });
 
 describe("styleNumber propagation through composites @group4", async () => {
-    it("members of a <group styleNumber=N> inherit N", async () => {
-        // A <group> is a composite: its members are reparented out of the
-        // group into its container, so the parent fallback can't see the
-        // group's styleNumber. The source-composite fallback carries it
-        // through instead.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "members of a <group styleNumber=N> inherit N",
+        { tags: principle("INHERITANCE-1.5") },
+        async () => {
+            // A <group> is a composite: its members are reparented out of the
+            // group into its container, so the parent fallback can't see the
+            // group's styleNumber. The source-composite fallback carries it
+            // through instead.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <group styleNumber="4">
     <point name="P1" coords="(-1,1)" />
@@ -857,19 +861,23 @@ describe("styleNumber propagation through composites @group4", async () => {
   </group>
 </graph>
 `,
-        });
+            });
 
-        const sv = await core.returnAllStateVariables(false, true);
-        const styleOf = async (name: string) =>
-            sv[await resolvePathToNodeIdx(name)].stateValues.styleNumber;
+            const sv = await core.returnAllStateVariables(false, true);
+            const styleOf = async (name: string) =>
+                sv[await resolvePathToNodeIdx(name)].stateValues.styleNumber;
 
-        expect(await styleOf("P1")).eq(4);
-        expect(await styleOf("P2")).eq(4);
-    });
+            expect(await styleOf("P1")).eq(4);
+            expect(await styleOf("P2")).eq(4);
+        },
+    );
 
-    it("an explicit styleNumber on a member overrides the group's", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an explicit styleNumber on a member overrides the group's",
+        { tags: principle("INHERITANCE-1.5") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <group styleNumber="4">
     <point name="P1" coords="(-1,1)" styleNumber="2" />
@@ -877,48 +885,59 @@ describe("styleNumber propagation through composites @group4", async () => {
   </group>
 </graph>
 `,
-        });
+            });
 
-        const sv = await core.returnAllStateVariables(false, true);
-        const styleOf = async (name: string) =>
-            sv[await resolvePathToNodeIdx(name)].stateValues.styleNumber;
+            const sv = await core.returnAllStateVariables(false, true);
+            const styleOf = async (name: string) =>
+                sv[await resolvePathToNodeIdx(name)].stateValues.styleNumber;
 
-        // Explicit value on the member wins.
-        expect(await styleOf("P1")).eq(2);
-        // Sibling without an explicit value still inherits the group's.
-        expect(await styleOf("P2")).eq(4);
-    });
+            // Explicit value on the member wins.
+            expect(await styleOf("P1")).eq(2);
+            // Sibling without an explicit value still inherits the group's.
+            expect(await styleOf("P2")).eq(4);
+        },
+    );
 
-    it("a group's styleNumber wins over a containing graph's (innermost wins)", async () => {
-        // Members are reparented into the <graph>, so the graph is their
-        // rendered parent and the group is their source composite. The
-        // source-composite fallback is consulted before the parent fallback,
-        // so the more-local group's value (4) wins over the graph's (2) —
-        // matching how a <group> behaves like the regular container nearest
-        // the component.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a group's styleNumber wins over a containing graph's (innermost wins)",
+        { tags: principle("INHERITANCE-1.5") },
+        async () => {
+            // Members are reparented into the <graph>, so the graph is their
+            // rendered parent and the group is their source composite. The
+            // source-composite fallback is consulted before the parent fallback,
+            // so the more-local group's value (4) wins over the graph's (2) —
+            // matching how a <group> behaves like the regular container nearest
+            // the component.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph styleNumber="2">
   <group styleNumber="4">
     <point name="P" coords="(-1,1)" />
   </group>
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                .styleNumber,
-        ).eq(4);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .styleNumber,
+            ).eq(4);
+        },
+    );
 
-    it("styleNumber chains through nested groups", async () => {
-        // The inner group has no explicit styleNumber, so it inherits 4 from
-        // the outer group via the source-composite fallback; the point then
-        // inherits 4 from the inner group the same way.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "styleNumber chains through nested groups",
+        { tags: principle("INHERITANCE-1.5") },
+        async () => {
+            // The inner group has no explicit styleNumber, so it inherits 4 from
+            // the outer group via the source-composite fallback; the point then
+            // inherits 4 from the inner group the same way.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <group styleNumber="4">
     <group>
@@ -927,44 +946,55 @@ describe("styleNumber propagation through composites @group4", async () => {
   </group>
 </graph>
 `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                .styleNumber,
-        ).eq(4);
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .styleNumber,
+            ).eq(4);
+        },
+    );
 
-    it("styleNumber propagates through a <repeat> to its members", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "styleNumber propagates through a <repeat> to its members",
+        { tags: principle("INHERITANCE-1.5") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <repeat name="r" for="1 2" valueName="v" styleNumber="4">
     <point name="rp">($v, 0)</point>
   </repeat>
 </graph>
 `,
-        });
+            });
 
-        const sv = await core.returnAllStateVariables(false, true);
-        const styleOf = async (name: string) =>
-            sv[await resolvePathToNodeIdx(name)].stateValues.styleNumber;
+            const sv = await core.returnAllStateVariables(false, true);
+            const styleOf = async (name: string) =>
+                sv[await resolvePathToNodeIdx(name)].stateValues.styleNumber;
 
-        expect(await styleOf("r[1].rp")).eq(4);
-        expect(await styleOf("r[2].rp")).eq(4);
-    });
+            expect(await styleOf("r[1].rp")).eq(4);
+            expect(await styleOf("r[2].rp")).eq(4);
+        },
+    );
 
-    it("extending a graph re-resolves styleNumber against the new context", async () => {
-        // In the original graph, the loose point takes the graph's 5 and the
-        // grouped points take the group's 4 (innermost wins). When the graph
-        // is extended with styleNumber="2", the loose point — which has no
-        // more-local style source — picks up the new graph's 2, while the
-        // grouped points keep the group's 4 (the <group> is still their
-        // innermost source; the implicit copy composite deletes its own
-        // styleNumber so it doesn't interfere).
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extending a graph re-resolves styleNumber against the new context",
+        { tags: principle("INHERITANCE-2.4") },
+        async () => {
+            // In the original graph, the loose point takes the graph's 5 and the
+            // grouped points take the group's 4 (innermost wins). When the graph
+            // is extended with styleNumber="2", the loose point — which has no
+            // more-local style source — picks up the new graph's 2, while the
+            // grouped points keep the group's 4 (the <group> is still their
+            // innermost source; the implicit copy composite deletes its own
+            // styleNumber so it doesn't interfere).
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph styleNumber="5" name="g">
   <point name="P0" coords="(3,5)" />
   <group styleNumber="4">
@@ -975,20 +1005,21 @@ describe("styleNumber propagation through composites @group4", async () => {
 
 <graph extend="$g" styleNumber="2" name="g2" />
 `,
-        });
+            });
 
-        const sv = await core.returnAllStateVariables(false, true);
-        const styleOf = async (name: string) =>
-            sv[await resolvePathToNodeIdx(name)].stateValues.styleNumber;
+            const sv = await core.returnAllStateVariables(false, true);
+            const styleOf = async (name: string) =>
+                sv[await resolvePathToNodeIdx(name)].stateValues.styleNumber;
 
-        expect(await styleOf("P0")).eq(5);
-        expect(await styleOf("P1")).eq(4);
-        expect(await styleOf("P2")).eq(4);
+            expect(await styleOf("P0")).eq(5);
+            expect(await styleOf("P1")).eq(4);
+            expect(await styleOf("P2")).eq(4);
 
-        expect(await styleOf("g2.P0")).eq(2);
-        expect(await styleOf("g2.P1")).eq(4);
-        expect(await styleOf("g2.P2")).eq(4);
-    });
+            expect(await styleOf("g2.P0")).eq(2);
+            expect(await styleOf("g2.P1")).eq(4);
+            expect(await styleOf("g2.P2")).eq(4);
+        },
+    );
 
     it("a group nested in a graph and a graph nested in a section style their points identically", async () => {
         // Whether the inner styleNumber sits on a composite (<group>) or a

@@ -14,7 +14,7 @@ component! {
     tags {
         /// `<and>true $b</and>`: true when every operand is. A blank operand
         /// (an empty input, an entry past a list's end) is not true, and a
-        /// request cannot change it (D88 item 3).
+        /// request cannot change it (VALUES-1.3).
         "and" => Reduction::All,
         /// `<or>`: true when some operand is.
         "or" => Reduction::Any,
@@ -37,7 +37,7 @@ component! {
 
 /// Its `value`: its connective, its tag's, over a hidden port per
 /// operand ([`operands`]), each read two-valued, a blank as false, so the
-/// boolean is never blank (D88 item 3); with none, what the connective
+/// boolean is never blank (VALUES-1.3); with none, what the connective
 /// gives of none.
 fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
     let ty = ctx.component_type();

@@ -1,419 +1,553 @@
-# Choices: conditional content, selections and variants
+# Choices: selections, conditional content and variants
 
-What a `<conditionalContent>` shows, what a selection chooses and when, names inside a choice,
+What a selection chooses and when, what a `<conditionalContent>` shows, names inside a choice,
 and what a variant decides.
 
 Part of the [DoenetML principles](README.md). `CHOICES-1.n` are Tier 1, author guarantees;
 `CHOICES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case in [cases/choices.json](cases/choices.json), run on the JavaScript core and
+the cells core. A result reads "shows" for what the rendered document shows, "box" for an error
+box, and `＿` for a blank; an input shows its value in brackets, `[x]`. A value the DoenetML
+leaves to chance is written `«a»`: whatever the selection draws, the same wherever `«a»` appears
+in one example. "In every variant" means the result holds whichever variant is loaded. A
+diagnostic is given by its level and the text it marks; its code and words are today's
+(DIAGNOSTICS' Tier 3 note).
+
+A **selection** is a `<select>`, `<selectFromSequence>`, `<selectPrimeNumbers>`,
+`<selectRandomNumbers>`, `<shuffle>`, `<pretzel>` or a `<choiceInput shuffleOrder>`. A
+**sampler** is a `<sampleRandomNumbers>`, `<samplePrimeNumbers>` or
+`<sampleMultivariateRandomNumber>`.
 
 ---
 
+## Selections
+
 ### CHOICES-1.1: a selection is made once, from the variant, and never again
-`<select>`, `<selectFromSequence>`, `<selectPrimeNumbers>`, `<selectRandomNumbers>`, `<shuffle>`,
-`<pretzel>` and a `<choiceInput shuffleOrder>` choose once, from the document's variant. **Changing a
-selection after it has been made is prohibited, for any reason:**
-- **not when what it was made from changes.** `numToSelect`, a range, `exclude`, weights and the
-  options are read once, when the selection is made, and fixed with it. A later change to them
-  is ignored;
-- **not on a reload.** The selection, and what it was made with, come back as they were. Where a
-  value decided it, the selection is saved like the reader's own work (#2468);
-- **not when a requested variant no longer fits.** Choices a requested or saved variant gives are
-  taken as given, even if the current DoenetML would not choose them (only possible while the
-  DoenetML is edited; doenet.org does not let assigned content change);
-- **not to recover from a failure.** A selection that can't be made is reported (DIAGNOSTICS-1.1, D39),
-  never repaired by choosing again or differently. Code that cannot proceed with a selection
-  must report the problem, not re-draw.
 
-Choosing again is what a new select does: a `copy` is a new select, written again, which
-chooses for itself (D33). An `extend` and a `copyWithState` show the same selection.
-- **References agree.** Copies and extends show the same picks, however deeply the choice is
-  nested in what was copied (COPIES-1.3; #2344 fixed the nested-group case, #2342).
-- **Content stays live.** The *content* of a chosen option still updates.
+**Rule.** A selection chooses once, from the document's variant, and never chooses again: not
+when content it is in is hidden and shown again, not on a reload, not when a requested or saved
+variant would not choose it now, and not to recover from a problem (a selection that can't be
+made is an error, CHOICES-2.5). An `extend` and a `copyWithState` of a selection show the same
+picks, however deeply the selection is nested in what they reach. What a picked option holds
+stays live: the pick is fixed, not its content.
 
-**Samplers are not selections.** `<sampleRandomNumbers>`, `<samplePrimeNumbers>` and
-`<sampleMultivariateRandomNumber>` draw from the variant too, but they are meant to draw again:
-when what they read changes, and when they are resampled (`resample()`). So a sampler may read
-what a reader changes, and redrawing when a parameter changes is correct. A reload still brings
-back the draws it had (SAVING-1.1), also for a `copyWithState` and for draws made at load (#2549). Because a sampler can draw again,
-a selection may not read one (CHOICES-2.1).
+A sampler is not a selection. It draws from the variant too, but it draws again when what it
+reads changes and when it is resampled, so it may read what the reader changes. A reload still
+brings back the draws it had.
 
-Evidence:
-- `T/tagSpecific/select.test.ts:432` (copies do not resample), `:544` ("does not change
-  dynamically"), `:643`;
-- `selectfromsequence.test.ts:567`, `:667`, `:753`;
-- `shuffle.test.ts:47`.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<selectFromSequence name="s" from="1" to="1000"/><p>\|$s\|<selectFromSequence extend="$s"/>\|<selectFromSequence copyWithState="$s"/>\|</p>` | shows `«a» \|«a»\|«a»\|«a»\|`, in every variant; after a reload, the same |
+| `<mathInput name="mi" prefill="x"/><select><option><p>a $mi</p></option><option><p>b $mi</p></option></select>` | shows `[x] «o» x`, `«o»` the option's letter. Type `y` in `mi`: `[y] «o» y` |
+| `<booleanInput name="b"/><conditionalContent condition="$b"><selectFromSequence from="1" to="1000"/></conditionalContent>` | shows `[false]`. Check `b`: `[true] «a»`. Uncheck it and check it again: `[true] «a»`; after a reload, the same |
+| `<sampleRandomNumbers from="1" to="1000" type="discreteUniform"/>` | shows `«a»`; after a reload, the same |
 
-Code: `Select.js:263` (`selectedIndices` is immutable and stored), and `:693` (no replacement
-changes). Since #2468 the attributes that decide a selection are `immutable` state variables
-(`StateVariableDefinitionFactory`), `numToSelect` is the count the selection was made with
-(the attribute feeds `specifiedNumToSelect`), and a selection a value decided is saved with it
-(`definitionEssentialValuesReproducible`, `keptSelection`).
+**Exceptions.**
+- A `copy` is a new selection, written again, which chooses for itself: COPIES-1.1. A
+  `copyWithState` keeps the source's choices: COPIES-1.3.
+- What a selection may read: CHOICES-2.1. A choice made in an iteration: CHOICES-2.3.
+- A requested or saved variant from another version of the DoenetML: taken as given (Tier 3).
 
-Differences in the cells core:
-- Picks are derived from the seed rather than stored. Tier 3.
-- **A non-literal `numToSelect` is banned there (ADR 0009). That is a flaw in the cells core, to
-  be fixed eventually, not an accepted change to DoenetML.**
-  - A reference in `numToSelect` is allowed when CHOICES-2.1 allows it: to another random choice or to
-    fixed content, never to anything the reader can change. It is read once, when the choice is
-    made.
-  - These tests stay binding, in each of `select.test.ts`, `selectfromsequence.test.ts`,
-    `selectprimenumbers.test.ts` and `selectsamplerandomnumbers.test.ts`:
-    - "numToSelect from selectFromSequence": `numToSelect` taken from another random choice;
-    - in all but `selectsamplerandomnumbers.test.ts`, the "…initially unresolved" tests (for
-      example `select.test.ts:283`): `numToSelect` read through a chain of references.
-  - "select doesn't change dynamically" (`numToSelect="$numToSelect"` from an input) changes:
-    under CHOICES-2.1 a parameter from an input is an error at load (D39).
-  - PR #2281's rewrite of the select test to use a literal does not replace them.
-- Stable `stateId`s on shuffle and sort keep saved state on the right item. The *property* is
-  Tier 2. The id format asserted in `shuffle.test.ts:791`, `sort.test.ts:1008` and
-  `collect.test.ts:3710` is Tier 3.
+**Why.** A reader's problem must not change under them, and a reload must show what they saw.
 
-### CHOICES-1.2: what a random choice chooses from is the author's, and every choice can be made
-> **The reader can decide whether a random choice appears, but never what it chooses from.** What
-> a choice chooses from comes from what the author wrote, never from what the reader enters or
-> does. **Every choice that can appear can be made as written.** If DoenetML can't show that, the
-> document has an error, the same in every variant.
+**Related.** CHOICES-1.2, CHOICES-1.6, CHOICES-2.1, CHOICES-2.3, COPIES-1.3, SAVING-1.1.
 
-A "random choice" here is a selection (CHOICES-1.1). A sampler is not one: it is meant to draw again
-when what it reads changes, so it may read what the reader changes, and no choice may read it.
+**Status.** Holds.
 
-That is the whole author-facing rule. Revealing a case or adding iterations can make a new
-choice appear; nothing a reader does changes what an existing or future choice draws from. The
-guarantee covers every potential variant, not only the ones today's algorithm makes, so checking
-today's variants is a regression aid, never the guarantee (DIAGNOSTICS-1.1).
+### CHOICES-1.2: the reader decides whether a selection appears, never what it chooses from, and every selection can be made
 
-The Tier 2 rules below say how it is checked. They can grow (more operators, more analysable
-sources) without changing the statement above.
+**Rule.** What a selection chooses from comes from what the author wrote, never from what the
+reader enters or does. The reader can make a selection appear (a case shown, iterations added),
+and a selection that appears later is made then, but nothing a reader does changes what an
+existing or future selection draws from. **Every selection that can appear can be made as
+written**: if DoenetML can't show that, the document has an error, the same in every variant.
+The guarantee covers every variant the DoenetML allows, not only the ones today's algorithm
+makes, so checking today's variants is a regression aid, never the guarantee.
 
-Outside the guarantee: valid values that make later content degenerate (a random 0 in a
-denominator), which authors exclude; constraints on derived values such as `$b^2 - 4$a$c > 0`, a
-wanted future extension; saved variants from another version of the DoenetML; and samplers,
-which aren't choices.
+Outside the guarantee are values that are valid but make later content degenerate, such as a
+random 0 in a denominator, which the author excludes (`exclude`), and constraints on derived values,
+such as `$b^2 - 4$a$c > 0`: a wanted extension, once such a constraint can be proven or rejected at
+load like any other. How the guarantee is checked is Tier 2 (CHOICES-2.1 to CHOICES-2.8), and can
+grow, with more forms and more sources the load can analyse, without changing this rule.
 
-**Known violations** (#2508; CHOICES-2.1, CHOICES-2.3's test and CHOICES-2.4 done by #2511; CHOICES-2.5 to CHOICES-2.7 by
-#2555, whose leftovers are #2563):
-- **fixed by #2573 and #2576:** CHOICES-2.1 read a component whole where a parameter named a property
-  of it. Now `$sec.sectionNumber` reads what decides the number, a graph's properties read its
-  attributes (its axes are fixed by a literal `fixAxes` or `fixed`), and a component placed in a
-  graph (a `<number>`, `<math>`, `<text>`, `<label>`, `<image>`, an input) counts as dragged only
-  in its `anchor`. Such parameters are still `e0074` where CHOICES-2.6 applies. **Left** (#2578):
-  - a placed component inside a `<group>` or `<repeat>` in a graph still counts as dragged, and a
-    reference that reads a graph whole is an error through the graph's own dynamic children;
-  - `fixAxes="$b"` counts as not fixed; `$ml[2].anchor` counts as changeable when any entry is
-    placed; a `draggable="false"` component's `anchor` counts as changeable; what a point's label
-    holds counts as dragged with the point;
-  - a `$cc` copy of a `<conditionalContent>` holding a section, written before the section, isn't
-    looked through, so a section number it changes is allowed (a missed error);
-  - state a reader sets by an action (a hint opened) isn't checked at all, the other way;
-- **fixed by #2573:** a property of a selection in error (`$s.value`), and of any component in
-  error, reports nothing more (DIAGNOSTICS-2.5);
-- `<selectFromSequence extend="$r"/>` of a sampler loads with `e0071` (REFERENCES-2.2) since #2542;
-- `e0044`/`e0051` reject a selection once 70% of combinations are excluded, even when valid ones
-  remain (CHOICES-2.4). Since #2555 this is an error rather than an info. So when the range comes from
-  another selection, it is an error **only in the variants where it happens** (DIAGNOSTICS-1.1);
-- **fixed by #2555:** a failure a value decided was a missing selection with an info in some
-  variants (#2468). Every selection failure is now an error;
-- left by #2555 (#2563). Each is an error in some variants only, or a false error:
-  - **A `<selectRandomNumbers>`'s parameters aren't checked at load.** So `from="$a" to="2"`
-    (`discreteUniform`, with `a` up to 3) is `e0036` only in the variants where `a` is 3.
-  - **A selection whose parameters read nothing from the variant is left to fail when it is
-    made.**
-    - In a case not shown, the failure is an error after load.
-    - In a `<select>` option, it is an error **only in the variants that pick the option**
-      **[probe]**. `<select><option><selectFromSequence from="1" to="2"
-      numToSelect="3"/></option><option>ok</option></select>` is `e0036` in variants 2 and 3,
-      and clean in variant 1.
-    - Its parameters are constants, and the check already has the failure test, so this can be
-      decided at load (CHOICES-2.8).
-  - **A `copy` of a selection with parameters of its own isn't checked** **[probe]**.
-    `<selectFromSequence copy="$c" numToSelect="3"/>`, with `c` ranging up to `$b`, chooses
-    again (D33). It fails in the variants where `b` < 3.
-  - **The `variantOptions` kind of `e0073` gives false errors** **[probe]**. It is meant for an
-    option copied by an index, beside options that name variants. It also fires for a literal
-    index (`$g[1]`), and when the options naming variants are in another `<select>`. The
-    DoenetML decides both, so neither should be an error.
-  - **Under an index with no end, an error can name a pair of values that can't occur.** With
-    `a` from `$i` to `$i+1.5`, a selection that can always be made gets "when `$a` = 3, `$i` =
-    1".
-  - **`discreteUniform` counts its range differently from a sequence.** A
-    `<selectRandomNumbers type="discreteUniform">` has no floating-point tolerance, so
-    `from="1000" to="1000.3" step="0.1"` gives 3 values where a sequence gives 4. Every range
-    should count the same way.
-  - **A constant `<math simplify>` read by a compiled math parameter is held as a number.** So it
-    shows as a decimal: `0.833…` where it showed `5/6`.
-- CHOICES-2.8 since #2547: reference and conversion warnings (`w0104`, `w0187`, `e0004`) are reported at
-  load in a case not shown, an iteration not made and an option not picked, and an authored
-  warning is a warning there, not an info. **Left** (#2506): a warning a component decides is
-  reported only once its content is made;
-- **fixed by #2549** (closing #2477): a `copyWithState` of a sampler carries its draws, and draws
-  made as the document loads are saved even with no update before a reload. **Fixed by #2597**
-  (closing #2553): a sampler whose parameters come from a composite written after it draws once,
-  its `copyWithState` shows those draws, and both are kept through a reload; a `copyWithState` of
-  a `<selectRandomNumbers>` or `<selectFromSequence>` whose range comes from a group written
-  later selects from that range (it was a false `e0075` or `e0036`);
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="n" prefill="3"/><selectFromSequence from="1" to="$n"/>` | shows `[3]` and a box; an error at `to="$n"` (today `e0070`: "reaches a `<mathInput>` that a reader can change") |
+| `<booleanInput name="b"/><conditionalContent condition="$b"><selectFromSequence from="5" to="5"/></conditionalContent>` | shows `[false]`. Check `b`: `[true] 5` |
+| `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a" numToSelect="3"/>` | shows `«a»` and a box, in every variant; an error at the second tag (today `e0073`: "when `$a` = 1, it has 1 value to select 3 from") |
 
-### CHOICES-2.1: what a choice chooses from comes from the DoenetML, the variant and the choice's position
-Its parameters (`numToSelect`, ranges, `step`, `exclude`,
-`withReplacement`, `coprime`, excluded combinations, weights, `selectForVariants`, the options)
-may reference:
-- other selections and fixed content (`exclude="$a"` keeps two numbers apart);
-- the iteration it is in: a repeat's `indexName`, always;
+**Exceptions.** Samplers, which are not selections, and a requested or saved variant from another
+version of the DoenetML: CHOICES-1.1. How the guarantee is checked: CHOICES-2.1 to CHOICES-2.8.
+
+**Why.** A student should never get a variant the author didn't know was broken. A selection that
+selects nothing, or values that contradict what the author wrote, breaks the activity as surely as
+an error does.
+
+**Related.** CHOICES-1.1, CHOICES-2.1, CHOICES-2.2, CHOICES-2.5, DIAGNOSTICS-1.1.
+
+**Status.** Known violations: #2563 (failures still an error in some variants only, and false
+errors), #2578 (what counts as changeable by a reader), #2506 (a warning decided once content is
+made).
+
+### CHOICES-2.1: what a selection chooses from comes from the DoenetML, the variant and its position
+
+**Rule.** A selection's parameters (`numToSelect`, ranges, `step`, `exclude`, `withReplacement`,
+`coprime`, excluded combinations, weights, the options) may read:
+- literals, content that can't change, and other selections (`exclude="$a"` keeps two numbers
+  apart; a `<select>`'s options may read another selection);
+- the iteration they are in: a repeat's `indexName`, always;
 - a repeat's `valueName`, when what the repeat iterates over is itself one of these (a
   `<repeatForSequence>` whose `from` and `step` are, or a `<repeat for>` of a literal list or a
   selection).
 
-A parameter that reaches anything that can change is an error at load (`e0070`), even where
-its effect could be worked out:
+A parameter that reaches anything that can change is an error at load, at the parameter, even
+where its effect could be worked out, and the selection selects nothing:
 - what a reader can change: an input (even its prefill), an answer, a slider, a draggable
-  component or a value one depends on (`a` in `<point>($a, 2)</point>`), a target of
-  `bindValueTo`, `updateValue` or another action;
+  component or a value one depends on (`a` in `<point>($a, 2)</point>`), a target of `bindValueTo`,
+  `<updateValue>` or another action;
 - a sampler, whatever its own parameters read, since it can be resampled;
 - anything reading these, including a `valueName` of a sequence whose `from` reads an input.
 
-"Can change by a reader" is DIAGNOSTICS-2.2's definition, whose write index
-(`buildReaderWritableIndex`, #2495) the check reuses.
+`selectForVariants` takes no reference, and `<shuffle>`, `<pretzel>` and `shuffleOrder` take only
+literals. Where the load can't tell whether a parameter can change, it allows it: a false error is
+worse than a missed one.
 
-**Done by #2511** (`W/utils/dast/choiceParametersAtLoad.ts`, `CHOICE_PARAMETERS`). The
-selection in error becomes an `_error` that selects nothing, reported at load wherever it is
-(DIAGNOSTICS-1.1), and isn't counted as a variant. An extend or copy of it is the same error, reported
-once. `selectForVariants` takes no reference (`w0106`), and `<shuffle>`, `<pretzel>` and
-`shuffleOrder` take only literals, so none of them needs the check. Where the check can't tell,
-it allows: a false error is worse than a missed one.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<selectFromSequence name="a" from="1" to="2" hide/><selectFromSequence name="b" from="1" to="2" exclude="$a" hide/><number>$a+$b</number>` | shows `3`, in every variant; an info at the second tag that its variants may repeat (CHOICES-2.10) |
+| `<repeatForSequence from="1" to="3" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>` | shows `1 2 3`; an info at the `<selectFromSequence>` that variants may repeat (CHOICES-2.10) |
+| `<graph><point name="P">(3,2)</point></graph><selectFromSequence from="1" to="$P.x"/>` | shows `[graph]` and a box; an error at `to="$P.x"` (today `e0070`) |
+| `<sampleRandomNumbers name="r" from="1" to="5" type="discreteUniform"/><selectFromSequence from="1" to="$r"/>` | shows `«r»` and a box; an error at `to="$r"`: "a sampler, which draws again" |
 
-### CHOICES-2.2: whether a choice exists may depend on the reader
-A choice in a case whose condition reads an input, or in an iteration of `<repeatForSequence to="$n">` with `n` from an
-input, is made when the reader causes it. The count or condition is not a parameter of the
-choice.
+**Exceptions.** Whether a selection exists may depend on the reader: CHOICES-2.2. The forms a
+parameter may take: CHOICES-2.6. What "can change by a reader" means is DIAGNOSTICS-2.2's.
 
-### CHOICES-2.3: a choice made later is the one its position gives
-Iteration *k*'s choice depends only on the variant and *k*, not on when or in what order the iteration was made: a
-reader going 1 → 5 sees the same iteration 5 as one going 1 → 3 → 5, and as a reload. Shrinking
-and growing a repeat brings an iteration's choice back; it is never made again (CHOICES-1.1, SAVING-1.1).
-This is D17's seeding by stable key, applied to template instances. Tested by #2511
-(`T/diagnostics/selectionParameters.test.ts`); iteration seeds already follow position. A
-sampler reading the `valueName` draws again when its iteration is removed and made again,
-since its parameter changed, as a sampler should.
+**Related.** CHOICES-1.2, CHOICES-2.2, CHOICES-2.6, DIAGNOSTICS-2.2, INTERACTION-1.2.
 
-### CHOICES-2.4: a choice never fails by chance
-If a valid choice exists, the select finds one, drawing among valid choices rather than retrying with a limit. Which values a variant gets
-may change for this. **Done by #2511** (`W/utils/validCombinations.ts`): the existing rejection
-draws run first, so a variant that succeeded before keeps its values, and only when they find
-nothing is the selection drawn exactly among the valid combinations. A `coprime` request with
-no coprime combination is `e0045` at load. `e0052`, `e0053` and `i0057` are retired.
+**Status.** Known violations: #2578.
 
-### CHOICES-2.5: that a choice can be made is proven at load, over every value its parameters can take
-From the parameters' ranges, not by trying variants. `to="$a" numToSelect="3"` is fine when `a` ranges over 5..10, and an error in every variant when `a` can be 1, naming the value. An
-iteration index ranges over every iteration that can exist: 1..10 for `to="10"`, and 1, 2, 3, …
-with no end when the count comes from an input. So `to="$i"` with one value drawn is fine in
-every iteration, and `numToSelect="3"` with `to="$i"` is an error, since iterations 1 and 2
-can't draw 3.
+### CHOICES-2.2: whether a selection exists may depend on the reader
 
-**Done by #2555** (`W/utils/dast/choiceFeasibilityAtLoad.ts`) for `<select>`,
-`<selectFromSequence>` and `<selectPrimeNumbers>`:
-- **The error.** A selection that can't always select is `e0073` in every variant. It names
-  the value that fails ("when `$a` = 1, it has 1 value to select 3 from"), or says the
-  selection can't be shown to always select and gives the ranges. The selection becomes an
-  `_error`, as CHOICES-2.1's does.
-- **Shared code.** The check and the run time share it. Each parameter is compiled at load
-  into arithmetic over references (`_selectionParameter`). The run time evaluates it with what
-  the references hold; the check evaluates it with each value they can take. Both use one
-  failure test (`W/utils/selectionFailure.ts`).
-- **How it searches.** Ranges are bounded first. Only what the bounds don't prove is
-  enumerated, up to 20 000 combinations.
+**Rule.** A selection in a case whose condition reads an input, or in an iteration of a
+`<repeatForSequence to="$n">` whose `n` comes from an input, is made when the reader causes it.
+The condition and the count are not parameters of the selection.
 
-With it, **a selection's failure is always an error**, wherever it happens:
-- #2468's info is removed: a failure a value decides was a missing selection;
-- a failure after load goes through DIAGNOSTICS-1.1's after-load path;
-- a `numToSelect` that isn't a number is `e0075`, not an empty selection, and one of 0 or below
-  selects nothing;
-- a `<selectRandomNumbers>` can fail too (`e0075`, `e0036`);
-- a `discreteUniform` range that counted without end no longer freezes the document.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="n" prefill="1"/><repeatForSequence to="$n"><selectFromSequence from="7" to="7"/></repeatForSequence>` | shows `[1] 7`. Type `3` in `n`: `[3] 7 7 7` |
 
-It also changed how every sequence tag counts (`<sequence>`, `<selectFromSequence>`,
-`<repeatForSequence>`, `<animateFromSequence>`), so the check and the run time count alike:
-- a count that floating point leaves just below a whole number is that number:
-  `from="1000" to="1000.3" step="0.1"` has 4 values;
-- a count rounded up ends at `to` exactly: 0.3, not 0.30000000000000004.
+**Related.** CHOICES-1.2, CHOICES-2.3.
 
-### CHOICES-2.6: a choice's parameters are in a form the load can check
-A literal; a reference CHOICES-2.1 allows, with a known range (a selection, a literal `<number>`, an index); and `+ − ×`, integer
-division, `min`, `max`, `abs` of these. A `<number>`, `<integer>` or `<math>` whose content is
-in these forms counts too, so `<number name="m">$a + 2</number>` and `numToSelect="$m"` is
-fine; an error there names that component and the part that isn't analysable. Anything else is an error.
-The list of forms may grow.
+**Status.** Holds.
 
-**Done by #2555** (`e0074`, at the parameter, naming the part, and the `<number>` it is in if
-any). The list grew:
-- `/`, `floor`, `ceil` and `round`;
-- a repeat's `valueName`, and a module attribute;
-- an entry of a literal list at an analysable index;
+### CHOICES-2.3: a selection made later is the one its position gives
+
+**Rule.** The selection in iteration *k* depends only on the variant and *k*, never on when or in
+what order the iteration was made: a reader going from 1 iteration to 5 sees the same iteration 5
+as one going 1, 3, 5, and as a reload. Removing iterations and adding them back brings their
+selections back; they are never made again (CHOICES-1.1). A sampler reading the iteration's
+`valueName` draws again when its iteration is removed and made again, since its parameter
+changed, as a sampler should.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="n" prefill="1"/><repeatForSequence to="$n">\|<selectFromSequence from="1" to="1000"/></repeatForSequence>` | shows `[1] \|«a»`. Type `3` in `n`: `[3] \|«a»\|«b»\|«c»`. Type `1`: `[1] \|«a»`. Type `3`: `[3] \|«a»\|«b»\|«c»`; after a reload, the same. Loaded again with `prefill="3"`: `[3] \|«a»\|«b»\|«c»` |
+
+**Related.** CHOICES-1.1, CHOICES-2.2, REPEATS-1.3, SAVING-1.1.
+
+**Status.** Holds.
+
+### CHOICES-2.4: a selection never fails by chance
+
+**Rule.** If a valid choice exists, the selection finds one, drawing among the valid choices
+rather than retrying up to a limit. Which values a variant gets may change for this. A choice
+with no valid combination at all (a `coprime` request whose values all share a factor) is an error
+at load (CHOICES-2.5).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2 3`, in every variant; an info at the tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows a box; an error at the tag, in every variant, and an info there that variants may repeat (CHOICES-2.10) |
+
+**Related.** CHOICES-1.2, CHOICES-2.5.
+
+**Status.** Holds.
+
+### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
+
+**Rule.** The load finds the range of every parameter from the DoenetML, not by trying variants,
+and checks that the selection can be made for every combination. If it can't for some combination,
+or the load can't tell, the selection is an error in every variant, which names the failing value
+or gives the ranges, and the selection selects nothing. An iteration index ranges over every
+iteration that can exist: 1 to 10 for `to="10"`, and 1, 2, 3, … with no end when the count comes
+from an input. So a failure is always an error, wherever it would happen. A `numToSelect` that
+isn't a number is an error too; one of 0 or below selects nothing.
+
+Every sequence counts its values one way (`<sequence>`, `<selectFromSequence>`,
+`<repeatForSequence>`, `<animateFromSequence>`): a count that floating point leaves just below a
+whole number is that number (`from="1000" to="1000.3" step="0.1"` has 4 values), and a count
+rounded up ends at `to` exactly.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<selectFromSequence name="a" from="5" to="10"/><selectFromSequence from="1" to="$a" numToSelect="3"/>` | no error, in every variant; an info at the second tag that variants may repeat (CHOICES-2.10) |
+| `<repeatForSequence from="1" to="10" indexName="i"><selectFromSequence from="1" to="$i" numToSelect="3"/></repeatForSequence>` | an error at the `<selectFromSequence>` (today `e0073`: "when `$i` = 1, it has 1 value to select 3 from") |
+| `<repeatForSequence from="1" to="10" indexName="i"><selectFromSequence from="1" to="$i"/></repeatForSequence>` | no error; an info at the `<selectFromSequence>` that variants may repeat (CHOICES-2.10) |
+
+**Related.** CHOICES-1.2, CHOICES-2.6, CHOICES-2.7, DIAGNOSTICS-1.1.
+
+**Status.** Known violations: #2563 (a `<selectRandomNumbers>`'s parameters aren't checked; a
+selection whose parameters read nothing from the variant, or a `copy` with parameters of its own,
+fails when it is made, in some variants only; false errors).
+
+### CHOICES-2.6: a selection's parameters are in a form the load can check
+
+**Rule.** A parameter is one of:
+- a literal;
+- a reference CHOICES-2.1 allows whose range is known: another selection, a literal `<number>`, a
+  repeat's index or value, a module attribute, an entry of a literal list at an index of these;
+- a `<number>`, `<integer>` or `<math>` whose content is in these forms (`<number
+  name="m">$a + 2</number>` and `numToSelect="$m"`);
+- these combined with `+`, `−`, `×`, `/`, integer division, `min`, `max`, `abs`, `floor`, `ceil`
+  and `round`;
 - a part that reads nothing from the variant or an iteration, which is its value in any form
   (`$a + 2^3`).
 
-A boolean parameter (`withReplacement`, `coprime`) is a constant, or one reference to another
-selection. A parameter that can't keep a selection from being made, such as `selectWeight`,
-isn't held to this rule. `<math>` is read like `<number>` (D39, decided after #2555).
+Anything else is an error at the parameter that names the part that isn't analysable, and the
+`<number>` it is in, if any. A boolean parameter (`withReplacement`, `coprime`) is a constant, or
+one reference to another selection. A parameter that can't keep a selection from being made, such
+as `selectWeight`, isn't held to this rule. The list of forms may grow.
 
-### CHOICES-2.7: choices depending on each other form an order, with no cycle
-Choices depending on each other form an order, with no cycle (`e0005`), and ranges flow forward through it. Done by #2555 for the check: a selection another reads is
-checked first, wherever it is written. **Done by #2597** (closing #2553) for the run time: a
-reference to what a composite written later holds (`$g.n` before `<group name="g">`) waits for
-that composite to expand, so a random choice reads its parameters once they are there,
-whatever order the document is written in.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a^2+5"/>` | shows `«a»` and a box; an error at `to="$a^2+5"` that quotes `$a^2` |
+| `<selectFromSequence name="a" from="3" to="3" hide/><number name="m">$a + 2</number><selectFromSequence from="1" to="$m" numToSelect="5" sort/>` | shows `5 1 2 3 4 5`; no error, and an info at the last tag that variants may repeat (CHOICES-2.10) |
 
-### CHOICES-2.8: every option, case and repeat's content is checked, picked or not
-Every option, case and iteration template is checked, picked or not: its errors and its warnings, each at its line.
+**Why.** A selection that can't be analysed can't be proven at load (CHOICES-2.5).
+
+**Related.** CHOICES-2.1, CHOICES-2.5.
+
+**Status.** Holds.
+
+### CHOICES-2.7: selections that read each other form an order, with no cycle
+
+**Rule.** Selections that read each other form an order, and ranges flow forward through it: a
+selection another reads is checked and made first, wherever it is written. A cycle among them is
+an error at a component on it, and the rest renders (DIAGNOSTICS-2.5).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>` | shows `1 2 3 3`; no error, and an info at the first tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>` | shows two boxes; an error at `$b` and at `$a`, and an info at the first tag that variants may repeat (CHOICES-2.10) |
+
+**Related.** CHOICES-2.5, DIAGNOSTICS-2.5, NAMES-1.7.
+
+**Status.** Holds.
+
+### CHOICES-2.8: every option, case and template is checked, picked or not
+
+**Rule.** The errors and warnings of every option of a selection, every case of a
+`<conditionalContent>` and every iteration template are reported at load, each at its place,
+whichever is picked or shown, in every variant.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<select><option><p>$nothing</p></option><option><p>b</p></option></select>` | an error at `$nothing`, in every variant |
+| `<select><option><p><math simplify simplify="none">x+x</math></p></option><option><p>b</p></option></select>` | a warning at `simplify="none"`, in every variant |
+
+**Why.** An author who tests one variant must see what another variant would show.
+
+**Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4.
+
+**Status.** Known violations: #2506 (a warning a component decides is reported only once its
+content is made).
+
+---
+
+## Conditional content and names in a choice
 
 ### CHOICES-1.3: `<conditionalContent>` shows the first case whose condition is true, else the `<else>`
-The single-case form `<conditionalContent condition="…">` shows its children or nothing.
 
-Evidence: `T/tagSpecific/conditionalcontent.test.ts:66-227`, `:416`, `:670`, `:1064`, `:1139`,
-`:1441`, `:1603`, `:1651`.
+**Rule.** A `<conditionalContent>` shows the content of the first `<case>` whose condition is
+true, or of its `<else>` when none is, or nothing. Written with `condition` and no cases, it shows
+its children while the condition is true, and nothing otherwise. Which case is shown follows the
+condition as it changes.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="n" prefill="2"/><conditionalContent><case condition="$n > 1">big</case><case condition="$n > 0">positive</case><else>other</else></conditionalContent>` | shows `[2] big`. Type `1` in `n`: `[1] positive`. Type `-1`: `[-1] other` |
+| `<booleanInput name="b"/><conditionalContent condition="$b"><p>shown</p></conditionalContent>` | shows `[false]`. Check `b`: `[true] shown` |
+
+**Related.** CHOICES-1.4, CHOICES-1.8, VALUES-1.2.
+
+**Status.** Holds.
 
 ### CHOICES-1.4: what a reader entered in a case stays with that case, through switches and reloads
-This was merged on 2026-10-24 (#2318) and matches ADR 0009. A case's random content is reseeded
-the same way each time (**[probe]**).
 
-Evidence: `T/tagSpecific/conditionalcontent_case_state.test.ts:105`, `:117`, `:215`, `:247`,
-`:277-342`, `:509`.
+**Rule.** A case that is hidden and shown again comes back with what the reader entered in it,
+and so does each case after a reload. Its selections are the ones it made (CHOICES-1.1).
 
-The mechanism is not a principle. It deletes the case, stashes its saved state and re-applies it,
-and the *format* of the stashed keys is asserted at `:385-478`. One test, `:188`, pins an
-evaluation-order artifact: a copy is still a `mathInput` after its source switched to a
-`textInput` case. A core in which every branch is built cannot reproduce that, and should not.
-Both are Tier 3.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="m"/></case><else><mathInput name="m"/></else></conditionalContent>` | shows `[false] []`. Type `x` in `m`: `[false] [x]`. Check `b`: `[true] []`. Type `y`: `[true] [y]`. Uncheck `b`: `[false] [x]`; after a reload, the same. Check `b`: `[true] [y]` |
 
-Kept state no longer goes stale after an outside change: since #2549 a value restored when a case
-is shown again is compared again, not trusted (SAVING-2.1).
+**Related.** CHOICES-1.1, SAVING-1.1, SAVING-2.1.
 
-### CHOICES-1.5: a name inside a choice is visible when every branch declares it, with the same type
-- **A name inside a `<conditionalContent>` is visible outside it**, as a `<group>`'s is. A plain
-  `$x` from outside finds the `x` in the active case, and `$cc.x` still works.
-- **It resolves only if every case declares it, with the same type.**
-  - "Every case" means each `<case>` written, and the `<else>` if there is one. With no
-    `<else>`, `x` in every case is enough: while no case is active, `$x` names nothing.
-  - If a case or the `<else>` has no `x`, it is an **error** at the reference, bare or on a tag,
-    decided at load (D74): there is nothing reasonable to show in the branches without it:
-    **`doenet-e0093`** (done by #2679; it was warning `w0183`).
-  - If two of them declare `x` with different types, it is an **error** at the reference, bare
-    or on a tag, decided at load (`e0094` bare, `e0066` on a scalar tag; DIAGNOSTICS-1.1). A collection's
-    type is "a collection of T", not its tag: a `<repeat>` and a `<select>` of maths match (D74
-    amendment; done by #2698). A type error is
-    the same in both forms (REFERENCES-1.2). It is not a deprecation: the reference doesn't work.
-  - So a reference's type, and whether a parent accepts it as a child, never change with the
-    active case.
-- **An index after a `<conditionalContent>` or one-pick chooser follows the same rule** (D74): it
-  reaches into the shown component (D72) only if every branch holds at most one component, all of
-  one type. A branch holding several, or single components of different types, is an **error** at
-  the reference, decided at load. While the shown branch holds nothing, or no case is shown, the
-  index names nothing (a missing value, as `<math extend="$cc"/>` is). The same holds for a
-  one-pick `<select>`'s options. **Done by #2679:** **`doenet-e0095`**, decided at load, also
-  through names that reach one in each option, case or item. A tag made from a case or pick
-  that holds a `<conditionalContent>` or one-pick `<select>` stands for what that shows (done by
-  #2698). D74 also holds through an iteration or a copy (`$outer[1].cc.r`, `$sec2.cc.r`; #2698).
-- **Two cases declaring `x` don't make it ambiguous**, since only one can be active. An `x`
-  beside the `<conditionalContent>` does (`doenet-w0105`).
-- **On a tag**, `<math extend="$x"/>` is decided by REFERENCES-1.1: a mix of types is an error. A missing
-  `x` gives the same warning as the bare form, and the tag is missing. An `x` that can be absent
-  because there's no `<else>` gives a missing tag with an info while no case is active (D37).
-- **A `<select>` with one pick** (`numToSelect` written as `1`, or left out) works the same way,
-  with every option in place of every case. **With several picks**, names stay private, as in a
-  repeat: `$s[2].x`, under the same every-option, same-type rule (D27).
+**Status.** Holds.
 
-**Done by #2451** (closing #2450 and #2454). Before it, names inside cases were private: a plain
-`$x` gave `w0104`, and `$cc.x` followed the active case whatever the others held, so
-`<math>$cc.x+1</math>` could become `h i + 1`. Now:
-- **Diagnostics:** a branch with no `x` is **`doenet-w0183`** ("the `<else>` of `cc` has no `x`.
-  Give it one, or use a name every case has"). Two tags are **`doenet-w0184`** ("`x` is a
-  `<math>` in one case of `cc` and a `<text>` in another"). Both name the reference, which names
-  nothing.
-- **Since #2679 (D74):** both are errors and both codes are retired: a branch with no `x` is
-  `doenet-e0093`, two tags `doenet-e0094`, an index into branches that don't qualify
-  `doenet-e0095`. The items below are the history.
-- **Since #2458 (D37):** `w0183` is a warning, bare or on a tag, and the reference is missing
-  (`＿`). A mix of types is an **error in both forms**: a bare reference the branches declare
-  with different types (`w0184`) is an error shown in its place at load, as `<math extend="$x"/>`
-  is `e0066`. That makes a type error the same bare or as a tag (REFERENCES-1.2) and decided at load
-  (DIAGNOSTICS-1.1). Decided: mixed types stay an error in both forms.
-- **Indexed forms follow the same rule:** `$s[1].x` of a one-pick select, `$s[2].x` of a
-  multi-pick one, and `$cc[1].x`.
-- **Names after the name are held to it too.** `$h.x`, of a `<group name="h">` in every case,
-  resolves only if each branch's `h` declares `x` with one tag.
-- **A property after a name of mixed types** is `w0184` as well: `$x.value` with a math `x` in
-  one case and a text `x` in another. On a tag, #2447's rule can allow it: `<number
-  extend="$x.value"/>` of an `<integer>` and a `<number>` `x`.
-- **On a tag** (D37 reverses the first, fourth and fifth items: they become the bare form's
-  warning or an info, and a missing tag):
-  - a missing `x` is `w0183` at error level;
-  - a mix of types is `e0066`;
-  - an `x` that can be absent because there's no `<else>` is `e0064`;
-  - a composite tag (`<group extend="$x"/>`, `<sort>`, `<shuffle>`) with a mix of types is
-    `w0184` at error level, since it would hold whatever the case has. `<sort>` and `<shuffle>`
-    were `e0065`;
-  - a literal index past what a selector picks, `<math extend="$s[2].x"/>`, is `w0181` at error
-    level, as #2447 made it for `$s[2]`.
-- **What counts as one pick:** `numToSelect` written as `1` or left out. `numToSelect="01"` picks
-  one but keeps its names private. A copy of a select counts only when it writes
-  `numToSelect="1"`.
-- **An error decided at load stays** through every replacement change of a linked copy (#2454).
-  Before, a case that became inactive again replaced it with a blank tag (`NaN`).
-- **Integer cases:** `<number extend="$cc.x"/>` of an `<integer>` case now shows the integer's
-  value. It used to be `NaN` after the case changed (`verifyReplacementsMatchSpecifiedType`).
+### CHOICES-1.5: a name inside a choice is visible when every branch declares it, with one type
 
-**Known violations and gaps:**
-- a container reached by a name after an index into a repeat (`$r[1].s.x`) isn't checked at load;
-- autocomplete follows the rule since #2469 (closing #2455) and #2522 (closing #2479): it leaves
-  out a name some branch lacks or declares with another tag, lists the branch names after
-  `$rep[n].`, and offers nothing after an index on what takes none (`$v[1].head.` of a `<vector>` `v`). Left:
-  `$ml[1].a` of a `<mathList>`, `$sh[1].a` of a `<shuffle>` and `$vl[1].v.head.` of a
-  `<vectorList>` offer a name after an index into a list, though
-  `[n]` picks the entry and the runtime gives `＿`;
-- `<group extend="$cc.x"/>` going empty after the case changes (B40) was fixed by #2471;
-- root names, and so HTML ids, of components in the branches are unchanged: one in an unnamed
-  container has none.
+**Rule.** A name inside a `<conditionalContent>`, or inside a selection that picks one
+(CHOICES-1.8), is visible outside it, as a `<group>`'s is: `$x` finds the `x` in the case shown or
+the option picked, and `$cc.x` works too. It names something only if every branch declares it,
+with one type. "Every branch" is each `<case>` and the `<else>` if there is one, or each option.
+- **A branch with no `x`** makes `$x` an error at the reference, decided at load, bare or on a tag.
+  With no `<else>`, `x` in every case is enough: while no case is shown, `$x` is a blank.
+- **Branches declaring `x` with different types** make `$x` an error at the reference, bare or on
+  a tag (REFERENCES-1.2), decided at load. A `<number>` and a `<math>` are one type, the math; a
+  `<group>` of one component is that component; a collection's type is "a collection of T", not
+  its tag, so a `<repeat>` of maths and a `<select>` of several maths match. So a reference's type,
+  and whether a parent takes it as a child, never change with the branch shown.
+- **An index after the choice** (`$cc[2]`) reaches into what is shown only if every branch holds at
+  most one component, all of one type; otherwise it is an error at the reference, decided at load.
+- **The same holds after the name**: a name or index after `$x`, and through an iteration or a copy
+  (`$r[1].cc.x`, `$copy.cc.x`).
+- **Two branches declaring `x` don't make it ambiguous**, since only one is shown. An `x` beside the
+  choice does (NAMES-1.2).
+- **A selection that picks several** keeps its names private, as a repeat does: `$s[2].x`, under the
+  same every-option, one-type rule.
 
-Evidence: `T/copying/branch_names.test.ts`; `resolve.test.rs` and `build_resolver.test.rs` in the
-Rust resolver.
+Branches need not agree on anything else: only a reference that needs one type is checked.
 
-ADR 0009's rule, accepted as modified above (D13), was:
+**Examples.**
+| Written | Result |
+|---|---|
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>$x $cc.x</p>` | shows `[false] 2 2 2`. Check `b`: `[true] 1 1 1` |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$x</p>` | shows `[false] no` and a box; an error at `$x` (today `e0093`: "the `<else>` … has no `x`") |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p><math extend="$x"/>` | shows `[false] a` and two boxes; an error at `$x` and at `<math extend="$x"/>` (today `e0094`) |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case></conditionalContent><p>[$x]</p>` | shows `[false] [＿]`. Check `b`: `[true] 1 [1]` |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><number name="x">1</number></case><else><math name="x">y</math></else></conditionalContent><p>$x</p>` | shows `[false] y y`. Check `b`: `[true] 1 1` |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><group name="x"><math>1</math></group></case><else><math name="x">2</math></else></conditionalContent><p>\|$x\|</p>` | shows `[false] 2 \|2\|`. Check `b`: `[true] 1 \|1\|` |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p>$x[2]</p>` | shows `[false] 3 3 3`. Check `b`: `[true] 1 2 2` |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent><p>$cc[1]</p>` | shows `[false] 3` and a box; an error at `$cc[1]` |
+| `<math name="x">3</math><booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>$x</p>` | shows `3 [false] 2` and a box; an error at `$x` |
+| `<select name="s"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>\|$x\|$s.x\|</p>` | shows `«a» \|«a»\|«a»\|`, in every variant |
+| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">1</math></option></select><p>\|$x\|$s[2].x\|</p>` | shows `1 1 \|` a box `\|1\|`; an error at `$x` |
 
-> A name is visible outside a choice only if every branch declares it, with the same type.
+**Exceptions.**
+- Which names a `<case>` or an option itself can be reached by: an extend of a `case`, `else` or
+  `option` is an error (REFERENCES-1.9).
+- An index after a choice of what it shows: CHOICES-1.8. A tag made from the choice itself:
+  REFERENCES-2.2.
 
-ADR 0009 also bans several forms that main's tests use (D13):
-- `extend` of a `select`, `conditionalContent` or `case`. D32 decides a principle in its place (#2409):
-  an extend can be bare, named or restyled, but cannot change what a tag makes. Extending a
-  `case` stays banned;
-- references into a branch from outside, other than interface names;
-- positional references into options (`$s[2][1]`), which D27 generalizes;
-- a branch-dependent type fed to a typed parent;
-- a non-literal `numToSelect`. **Not accepted:** that is a flaw in the cells core, and main's
-  tests of it stay binding (CHOICES-1.1).
+**Why.** Authors think of a `<conditionalContent>` as "this or that content, shown here", so its
+names join the page as a group's do. A name whose meaning or type changed with the branch shown
+would have no meaning the author can rely on: `<math>$x+1</math>` would become `h i + 1` when a
+branch holds a text.
+
+**Related.** CHOICES-1.8, NAMES-1.2, NAMES-1.4, REFERENCES-1.2, TYPES-1.1, DIAGNOSTICS-2.7, LISTS-1.3.
+
+**Status.** Known violations: #2686 (a container reached through a case, `$cc[1].r`), #2851 (a
+`<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes).
+
+### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
+
+**Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
+`numToSelect="1"`, is one shown thing: a reference to it is what it shows, and an index after it
+reaches into that, as after a `<group>` of one (`$cc[2]` of a shown point `(1,2)` is `2`). Through
+a branch holding several components, or none, an index names nothing. It is not a collection, and
+has no `numItems`. A selection made with `extend` or `copy` of one that picks one, writing no
+`numToSelect` of its own, picks one too. A selection with any other `numToSelect`, a literal or a
+reference, is a collection of its picks (LISTS-1.3). Which of these a tag is comes from what is
+written, never from how many things it shows as the document runs.
+
+A selection's options need not agree: a selection between unlike content works, and only a
+reference that needs one type is checked (CHOICES-1.5, REFERENCES-2.2). A `<select>`'s `type`
+only says how bare text becomes options.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point></else></conditionalContent><p>$cc[2]</p>` | shows `[false] (3, 4) 4`. Check `b`: `[true] (1, 2) 2` |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case></conditionalContent><p>\|$cc[2]\|</p>` | shows `[false] \|＿\|`, with an info at `$cc[2]`. Check `b`: `[true] (1, 2) \|2\|`, and the info goes |
+| `<select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p>\|$s[2]\|</p>` | shows `(«a», «b») \|«b»\|`, in every variant |
+| `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p>\|$s[2]\|</p>` | shows `(1, 2) (1, 2) \|(1, 2)\|` |
+| `<select name="s"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><select name="t" extend="$s"/><p>\|$t[2]\|</p>` | shows `(1, 2) (1, 2) \|2\|` |
+| `<conditionalContent name="cc" condition="true"><math>1</math></conditionalContent><p>$cc.numItems</p>` | shows `1` and a box; an error at `$cc.numItems` |
+| `<select><option><math>x</math></option><option><text>hi</text></option></select>` | shows `«a»`, with no diagnostic, in every variant |
+| `<select name="s"><option><math>x</math></option><option><text>hi</text></option></select><math extend="$s"/>` | shows `«a»` and a box; an error at `<math extend="$s"/>` |
+
+**Related.** CHOICES-1.5, LISTS-1.3, LISTS-2.4, REFERENCES-2.2, VALUES-1.2.
+
+**Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank).
 
 ---
 
 ## Variants
 
 ### CHOICES-1.6: the same variant gives the same selections
-Evidence: `T/variants/specifySingleVariant.test.ts:348-1306`; `uniqueVariants.test.ts`.
+
+**Rule.** A document loaded in a variant makes the same selections every time it is loaded in that
+variant, on any device.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<selectFromSequence from="1" to="1000"/>` | shows `«a»`; loaded again in the same variant, `«a»` |
+
+**Related.** CHOICES-1.1, CHOICES-1.7.
+
+**Status.** Holds.
 
 ### CHOICES-1.7: adding content that isn't random doesn't change a variant's selections
-Evidence: `specifySingleVariant.test.ts:1421`. Its own TODO notes that this holds only with
-`uniqueVariants` on.
+
+**Rule.** Adding, removing or changing content that makes no random choice, anywhere in the
+document, leaves every selection of every variant as it was.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<selectFromSequence from="1" to="1000"/>` | shows `«a»`. Loaded again in the same variant as `<p>new</p><selectFromSequence from="1" to="1000"/>`: `new «a»`; as `<selectFromSequence from="1" to="1000"/><p>new</p>`: `«a» new` |
+
+**Exceptions.** Adding a random component can change every variant's selections (CHOICES-2.11).
+
+**Why.** An author fixes a typo or adds a hint without changing what each student was given.
+
+**Related.** CHOICES-1.6, CHOICES-2.11.
+
+**Status.** Holds.
+
+### CHOICES-2.9: a `<variantControl>` that can't be honored is an error at its attribute, and the document still loads
+
+**Rule.** A document's variants are decided before anything else in it, from what its
+`<variantControl>` writes. An attribute there that can't be honored is an error at that attribute,
+and the document loads with a fallback:
+- a reference in `numVariants`, `variantNames`, `variantsToInclude`, `variantsToExclude` or
+  `seeds` is ignored;
+- an empty `variantsToInclude` is ignored;
+- a name written twice in `variantNames` (compared without case) is kept where it is first
+  written;
+- valid names that exclude every variant include every variant, as when `variantsToInclude`
+  names none.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<variantControl numVariants="3" variantsToInclude=""/><p>hi</p>` | shows `hi`; an error at `variantsToInclude=""` |
+| `<variantControl numVariants="3" variantNames="a b a"/><p>hi</p>` | shows `hi`; an error at `variantNames="a b a"` |
+| `<variantControl numVariants="$n"/><number name="n">3</number><p>hi</p>` | shows `3 hi`; an error at `numVariants="$n"`: "references can't be read there" |
+
+**Related.** DIAGNOSTICS-2.5, DIAGNOSTICS-2.8, CHOICES-2.10.
+
+**Status.** Holds.
+
+### CHOICES-2.10: unique variants are different combinations of the document's selections
+
+**Rule.** With unique variants (the default), each variant is a different combination of the
+document's selections, and the document has as many variants as it has combinations. Variants
+named in `variantNames` without `numVariants` take that many combinations, as unique variants do.
+A selection whose options or parameters read another selection is counted with it, so that each
+variant is still a different combination. Where the combinations can't be counted, variants aren't
+claimed to be unique, and naming variants then needs `numVariants`.
+
+A selection whose parameter stops the count (a reference in `to`, `from`, `numToSelect` or
+`exclude`, `excludeCombinations`, `selectWeight`, `selectForVariants`) has an info at that
+selection, in plain words: some variants may repeat, quoting the parameter, with a link to the
+page on unique variants (DIAGNOSTICS-2.1).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<variantControl variantNames="apple banana cherry"/><select><option selectForVariants="apple">a</option><option selectForVariants="banana">b</option><option selectForVariants="cherry">c</option></select>` | shows `«v»`, with no error, in every variant; an info at the `<select>` that variants may repeat |
+
+**Related.** CHOICES-1.6, CHOICES-2.9, CHOICES-2.11.
+
+**Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
+whose options depend on another selection claims more variants than it has), #3222 (the info's
+wording and link).
+
+### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them
+
+**Rule.** With unique variants, the document's combinations are put in one fixed shuffled order,
+and variant n is the n-th of them. A combination is read as a number whose digits are the
+document's random components, each with as many values as it has variants. So each unique variant
+is equally likely. Adding content that isn't random changes no variant (CHOICES-1.7); adding a
+random component changes how many combinations there are, and can change every variant's
+selections.
+
+A section, or another sectioning component, decides its own variants only when it has a
+`<variantControl>` child. It is then one digit of its parent's number, with as many values as its
+own variants. What each of its own variants selects doesn't depend on anything outside it. Which
+of its variants a variant of the document gets can change when anything random outside it changes:
+a section isn't kept apart from the rest of the document.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<section><variantControl numVariants="1"/><p>\|<selectFromSequence from="1" to="1000"/>\|</p></section><selectFromSequence from="1" to="1000"/>` | shows `\|«a»\| «b»`; in variant 2, `\|«a»\| «c»`; in variant 3, `\|«a»\| «d»` |
+| `<section><variantControl numVariants="1"/><p>\|<selectFromSequence from="1" to="1000"/>\|</p></section>` | shows `\|«a»\|`. Loaded again in the same variant with `<selectFromSequence from="1" to="1000"/>` written before it: `«b» \|«a»\|` |
+
+**Exceptions.** None.
+
+**Why.** Each student is as likely to get any combination, and a teacher who names or numbers a
+section's variants can rely on what each of them is, wherever the section is used.
+
+**Related.** CHOICES-1.6, CHOICES-1.7, CHOICES-2.10.
+
+**Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core ignores
+`<variantControl>` and reports one variant; it seeds each selection from the variant and the
+selection's stable key, which isn't this scheme).
 
 ---
 
 ## Tier 3
 
-**With unique variants (the default), adding any random component re-maps every variant.**
-The variant index is spread as a mixed-radix number over all random descendants
-(`W/utils/variants.ts:15-56`). **[probe]**: appending a five-way `<selectFromSequence>` *after*
-two existing selections changes both of them.
+- **Which combination each variant number gets** (CHOICES-2.11): the shuffle (Fisher–Yates with
+  seed `"0"`) and the order of the digits (`W/utils/variants.ts`, `W/` being
+  `packages/doenetml-worker-javascript/src/`), and so the exact value tables in
+  `uniqueVariants.test.ts`. The first `numVariants` variants are a random sample of the
+  combinations, not spread evenly over each component's values; spreading them evenly is a
+  potential enhancement (#3223).
+- **A requested or saved variant from another version of the DoenetML.** Its choices are taken as
+  given, even if the current DoenetML would not choose them. That is only possible while the
+  DoenetML is edited; doenet.org does not let assigned content change.
+- **How a selection is kept.** The JavaScript core stores its picks and the values that decided
+  them; the cells core derives picks from the seed. Stable ids on shuffled and sorted items keep
+  saved state on the right item (SAVING-2.1), but their format (`shuffle.test.ts`, `sort.test.ts`,
+  `collect.test.ts`) is incidental.
+- **The cells core's ban on a `numToSelect` that is a reference** (its ADR 0009) is a flaw to fix
+  (#3012), not a change to DoenetML: CHOICES-2.1 allows a reference to another selection or to
+  content that can't change, read once, when the choice is made. The tests of it stay binding.
+- **How a case keeps what was entered.** The JavaScript core deletes a hidden case, stashes its
+  saved state and applies it again when the case is shown; the format of the stashed keys
+  (`conditionalcontent_case_state.test.ts`) is incidental. One test there pins an evaluation-order
+  artifact: a copy is still a `<mathInput>` after its source switched to a `<textInput>` case. A
+  core in which every branch is built can't reproduce that, and shouldn't.
+- **Forms the every-branch rule (CHOICES-1.5) rejects**, and tests that a plain `$x` from outside a
+  choice finds nothing: tests of the behavior before CHOICES-1.5, to rewrite against it
+  (`conditionalcontent.test.ts`, `select.test.ts`).
+- **Tests that state their own behavior is undesired** (`select.test.ts`, encoding #246), and
+  **crash regressions** in `conditionalcontent.test.ts`: keep them only as "loads without error"
+  checks.
+- **Diagnostic codes and texts** of the selection checks (`e0070`, `e0073`, `e0074` and the rest).
 
-Seeding each random component from (variant index, its stable key) would make additions safe, at
-the cost of exact unique-variant enumeration (D17). The exact value tables in
-`uniqueVariants.test.ts` are Tier 3 under either choice.
+## Coverage gaps
 
-The other Tier 3 candidates and coverage gaps of choices are in [placement.md](placement.md).
+- A selection or `<shuffle>` inside a case, and nested choices: a case inside a case, or a case
+  inside a repeat inside a case.
+- Attributes on a copy of a choice (`condition`, `numToSelect`).
+- The extend warnings for `<selectFromSequence>` and `<conditionalContent>`.
+- Samplers and `resample()`: no case draws again, since a case can't state that two draws differ.
