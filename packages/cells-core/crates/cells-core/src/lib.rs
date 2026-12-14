@@ -103,6 +103,7 @@
 
 mod index;
 
+mod aggregate;
 pub mod build;
 mod compile;
 pub mod components;

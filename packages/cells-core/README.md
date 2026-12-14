@@ -169,8 +169,9 @@ its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
   output, as `crates/cells-wasm/Cargo.toml` explains.
 - `node scripts/wasm-memory.mjs --session` (after `npm run build`): a long
   session in one wasm instance (symbolic drags, reloads, keystrokes) and
-  the linear memory after each; `--check` compares it, in 64 KiB pages,
-  with `scripts/wasm-memory-session.json`, as CI does, and
+  the linear memory after each; `--check` compares it, in 64 KiB pages
+  (within 2% or 2 pages), with `scripts/wasm-memory-session.json`, as CI
+  does, and
   `SPEC_UPDATE=1` records it. Its native half,
   `crates/cells-bench/tests/long_session.rs`, records the engine's and
   the runtime strings' growth in `tests/long_session.json` the same way.
