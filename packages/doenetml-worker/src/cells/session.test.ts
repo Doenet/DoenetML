@@ -6,15 +6,24 @@ import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore } from "./loadCellsCore";
+import { initCellsCore, takeCellsPanicMessage } from "./loadCellsCore";
+import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
 import { CellsSession } from "./session";
+
+/** Panic in the core, in a method that holds it mutably borrowed, as a bug
+ * in a tick would: `Core.panic_for_test`, which only the test build has
+ * (test-trap, ADR 0114), so the shipped binding's types lack it. */
+function trap(core: object, message: string) {
+    (core as { panic_for_test(message: string): void }).panic_for_test(message);
+}
 
 beforeAll(async () => {
     await initCellsCore(
         fs.readFileSync(
             path.resolve(
                 __dirname,
-                "../../../cells-core/pkg/cells_wasm_bg.wasm",
+                // The test build, with `Core.panic_for_test` (test-trap).
+                "../../../cells-core/pkg-test/cells_wasm_bg.wasm",
             ),
         ),
     );
@@ -79,5 +88,71 @@ describe("superseded moves", () => {
         const once = session.claim(check);
         session.claim(check);
         expect(once()).toBe(true);
+    });
+});
+
+describe("recovery from a trap", () => {
+    it("reports the panic, then loads another document in the same worker", async () => {
+        const { session } = await open(`<p>first</p>`);
+        const core = session.bridge!.core;
+        let thrown: any;
+        try {
+            session._recovering(() => trap(core, "boom in a tick"));
+        } catch (e) {
+            thrown = e;
+        }
+        expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
+        expect(thrown.message).toContain("boom in a tick");
+        expect(thrown.message).toContain("panic.rs");
+        // The poisoned core is dropped, not freed.
+        expect(session.bridge).toBeUndefined();
+        // Its objects belong to the old instance.
+        expect(() => core.root()).toThrow(/stale/);
+
+        // The worker goes on: the next document loads in a new instance,
+        // and its panic message slot starts empty.
+        const { session: next, id } = await open(
+            `<booleanInput name="b"/><boolean copy="$b"/>`,
+        );
+        const updates = next.dispatch(
+            {
+                component: "booleanInput",
+                actionName: "updateBoolean",
+                componentIdx: id("booleanInput"),
+                args: { boolean: true },
+            },
+            () => true,
+        );
+        expect(Object.keys(updates.payload).length).toBeGreaterThan(0);
+        expect(takeCellsPanicMessage()).toBeUndefined();
+    });
+
+    it("rethrows an error that is not a trap as it is, keeping the core", async () => {
+        const { session } = await open(`<p>kept</p>`);
+        const err = new Error("not a trap");
+        expect(() =>
+            session._recovering(() => {
+                throw err;
+            }),
+        ).toThrow(err);
+        expect(err.name).toBe("Error");
+        expect(session.bridge).toBeDefined();
+    });
+
+    it("reports a document whose load traps", async () => {
+        const session = new CellsSession();
+        session.setSource(normalizeDocumentDast(lezerToDast(`<p/>`)));
+        await expect(
+            session._recovering(async () => {
+                await session.load();
+                trap(session.bridge!.core, "boom at load");
+            }),
+        ).rejects.toMatchObject({
+            name: DOCUMENT_BUILD_ERROR_NAME,
+            message: expect.stringContaining("boom at load"),
+        });
+        // The same session loads again, on the new instance.
+        const root = await session.load();
+        expect(root.type).toBe("root");
     });
 });
