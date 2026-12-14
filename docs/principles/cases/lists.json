@@ -1734,6 +1734,20 @@
             }
         },
         {
+            "principle": ["LISTS-2.8", "REFERENCES-1.6"],
+            "name": "an extend in a `<repeat>` takes the type written on its source, whose entries name the repeat's value",
+            "doenetML": "<repeat for=\"1 2\" valueName=\"v\"><p><list name=\"ml\" type=\"math\">$v</list> <list extend=\"$ml\"><text>a</text></list></p></repeat>",
+            "expect": {
+                "shows": "1 1a2 2a"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the extend shows only its own entries"
+                }
+            }
+        },
+        {
             "principle": ["LISTS-2.8", "LISTS-2.5", "REFERENCES-1.6"],
             "name": "an extend of a list whose type is decided from its items is an error for an entry of another type",
             "doenetML": "<list name=\"ml\"><math/><math/></list><list extend=\"$ml\"><point/></list><p>c</p>",

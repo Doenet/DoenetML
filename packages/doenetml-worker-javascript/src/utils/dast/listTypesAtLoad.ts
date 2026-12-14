@@ -1441,8 +1441,21 @@ export function decideListTypesAtLoad({
      * isn't a list, `$P.xs`), so that the type of its source's items and
      * its own is decided from them together, as in `<list>$ml
      * <point/></list>`.
+     *
+     * A source still being decided (`list` reached while walking its
+     * entries, as an extend beside it in a `<repeat>` is through `$v`) has
+     * recorded no type yet: the type written on it is read
+     * (`typeWrittenOn`). `seen` holds the extends asked already, against a
+     * cycle of them.
      */
-    function typeOfSource(list: SerializedComponent) {
+    function typeOfSource(
+        list: SerializedComponent,
+        seen = new Set<SerializedComponent>(),
+    ): string | undefined {
+        if (seen.has(list)) {
+            return undefined;
+        }
+        seen.add(list);
         const sourceIdx = list.doenetAttributes?.extendsList;
         if (
             list.doenetAttributes?.extendListViaComposite === undefined ||
@@ -1465,7 +1478,42 @@ export function decideListTypesAtLoad({
             // a typed list tag names its type
             return TYPE_OF_LIST_TAG.get(source.componentType);
         }
+        if (source.componentType === "list" && decided.get(source) !== "done") {
+            return typeWrittenOn(source, seen);
+        }
         return writtenTypes.get(source);
+    }
+
+    /**
+     * The type written on `list`, a `<list>` not yet decided, as
+     * `decideType` will record it in `writtenTypes`: a literal `type` naming
+     * a value type, `point`, `vector` or `interval`, or, with no `type`,
+     * its source's (`typeOfSource`). `undefined` for any other `type`, and
+     * on an extend (an error, `doenet-e0056`).
+     */
+    function typeWrittenOn(
+        list: SerializedComponent,
+        seen: Set<SerializedComponent>,
+    ): string | undefined {
+        const typeAttribute = attributeOf(list, "type");
+        if (typeAttribute === undefined) {
+            return typeOfSource(list, seen);
+        }
+        const value = literalText(typeAttribute);
+        if (
+            value === undefined ||
+            list.doenetAttributes?.extendListViaComposite !== undefined
+        ) {
+            return undefined;
+        }
+        const named = listTypeNamed(value, componentInfoObjects);
+        if (named.kind === "value") {
+            return named.type;
+        }
+        return named.kind === "object" &&
+            Object.prototype.hasOwnProperty.call(LIST_TYPES, named.tag)
+            ? named.tag
+            : undefined;
     }
 
     /**
