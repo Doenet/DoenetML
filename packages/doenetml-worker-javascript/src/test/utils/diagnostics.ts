@@ -96,3 +96,21 @@ export function getDiagnosticsBesideTypedListTagDeprecations(
         },
     };
 }
+
+/**
+ * `records` but the deprecations of the typed list tags, each checked to be
+ * one: for a test about other diagnostics, where the DoenetML it loaded is
+ * not at hand (`besideTypedListTagDeprecations` also checks their number).
+ */
+export function withoutTypedListTagDeprecations<
+    T extends { code?: string; message?: string },
+>(records: T[]): T[] {
+    for (const record of records) {
+        if (record.code === "doenet-w0267") {
+            expect(record.message).toMatch(
+                /^\[deprecation\] `<(math|number|text|boolean|point|vector|interval|tuple)List>` is deprecated/,
+            );
+        }
+    }
+    return records.filter((record) => record.code !== "doenet-w0267");
+}

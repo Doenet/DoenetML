@@ -5,6 +5,7 @@ import {
     ResolvePathToNodeIdx,
 } from "../utils/test-core";
 import { withListEntriesAsComponents } from "../utils/list-entries";
+import { withoutTypedListTagDeprecations } from "../utils/diagnostics";
 import { cleanLatex } from "../utils/math";
 import {
     moveMath,
@@ -1441,7 +1442,9 @@ describe("Displayed math tag tests @group1", async () => {
                     }
                 }
                 expect(
-                    (core as any).core.diagnostics.filter(
+                    withoutTypedListTagDeprecations(
+                        (core as any).core.diagnostics,
+                    ).filter(
                         (diagnostic: any) =>
                             diagnostic.type !== "accessibility",
                     ),

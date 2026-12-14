@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { updateMathInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
@@ -40,10 +41,12 @@ describe("A comma in an authored math @group3", async () => {
         async function sv(name: string) {
             return (await stateVariables())[await resolvePathToNodeIdx(name)];
         }
+        // the deprecation of each typed list tag written is checked apart
         const diagnostics = () =>
-            core.core!.diagnostics.filter(
-                (diagnostic: any) => diagnostic.type !== "accessibility",
-            );
+            besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            ).filter((diagnostic: any) => diagnostic.type !== "accessibility");
         const codes = () => diagnostics().map((d: any) => d.code);
         const messages = () => diagnostics().map((d: any) => d.message);
         async function type(name: string, latex: string) {
