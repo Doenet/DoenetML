@@ -30,7 +30,7 @@ import { levelFromSource } from "../../utils/decidedByDoenetML";
  *
  * The list's number of dimensions is the largest among the entries
  * (`numDimensions`). Each entry, a point or a vector, keeps its own beside
- * entries of another dimension (D53 item 1): its value, its text and what a
+ * entries of another dimension (LISTS-2.2): its value, its text and what a
  * reference to it gets have its own coordinates, and its renderer draws
  * it with them. A coordinate it does not have is 0 only in the array of
  * coordinates by entry and coordinate (`points`, `vectors`).
@@ -345,7 +345,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                 dependencyType: "stateVariable",
                 variableName: "listValuesShadow",
             },
-            // the entries written as a whole (D85)
+            // the entries written as a whole (ACTIONS-1.4)
             written: {
                 dependencyType: "stateVariable",
                 variableName: "entriesWritten",
@@ -355,7 +355,7 @@ export default class GraphicalValueList extends AuthoredValueList {
         // The largest number of dimensions among the entries, 2 when there
         // are none, read from where each entry comes from, as the entries
         // are, so that it does not depend on their values (an entry written
-        // as a whole, D85, from the value written).
+        // as a whole, ACTIONS-1.4, from the value written).
         stateVariableDefinitions.numDimensions = {
             description:
                 "The number of dimensions of the items, the largest among them.",
@@ -381,7 +381,7 @@ export default class GraphicalValueList extends AuthoredValueList {
         };
 
         // The number of dimensions of each entry, its own, read from where
-        // it comes from (D53 item 1), which an edit through the entry keeps
+        // it comes from (LISTS-2.2), which an edit through the entry keeps
         stateVariableDefinitions.entryNumDimensions = {
             returnDependencies: entryNumDimensionsDependencies,
             definition: ({ dependencyValues }) => ({
@@ -392,7 +392,7 @@ export default class GraphicalValueList extends AuthoredValueList {
             }),
         };
 
-        // Each entry has its own dimension (D53 item 1). A subclass adjusts the
+        // Each entry has its own dimension (LISTS-2.2). A subclass adjusts the
         // values further, as computed and as written (`adjustEntryValues`).
         // The values are the entries' locations (`isLocation`), as are
         // `points` below and a vector list's tails and heads, so
@@ -589,7 +589,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                 const instructions = [];
                 const written = {};
                 // the first coordinate of the first entry lands last, and
-                // wins when two reach one value (D65 decision 2)
+                // wins when two reach one value (INTERACTION-2.4)
                 for (const arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues[coordinatesArrayName],
                 )) {
@@ -953,7 +953,7 @@ export default class GraphicalValueList extends AuthoredValueList {
 
 /**
  * The array of values `baseValues` of a list of graphical objects, each
- * entry the math of its own coordinates (D53 item 1), adjusted further by
+ * entry the math of its own coordinates (LISTS-2.2), adjusted further by
  * the list class (`adjustEntryValues`), as computed and as written. The
  * values are the entries' locations
  * (`isLocation`), so `fixLocation` keeps them from being written, as it
@@ -1059,10 +1059,10 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 }
                 const before = (await args.stateValues[arrayName])[arrayKey];
                 const current = written[arrayKey] ?? before;
-                // An edit can't change an entry's dimension (INTERACTION-1.1, D85
-                // item 6): more or fewer coordinates snap back, rather than
+                // An edit can't change an entry's dimension (INTERACTION-1.6):
+                // more or fewer coordinates snap back, rather than
                 // keeping the first ones or filling in zeros. An entry's
-                // dimension is its own (D53 item 1).
+                // dimension is its own (LISTS-2.2).
                 let entry = coordinatesValue(
                     coordinatesValueOf(convertValueToMathExpression(value)),
                 );
@@ -1097,7 +1097,7 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
 
 /**
  * Whether `listClass` is a list of points or vectors (`<pointList>`,
- * `<vectorList>`), whose entries each keep their own dimension (D53 item 1).
+ * `<vectorList>`), whose entries each keep their own dimension (LISTS-2.2).
  */
 export function isGraphicalValueListClass(listClass) {
     return listClass?.coordinatesArrayName !== undefined;

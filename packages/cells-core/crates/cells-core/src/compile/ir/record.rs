@@ -423,7 +423,7 @@ impl Record {
             return Some(self);
         }
         self.children.content = match kind {
-            // Math read from source nodes (an `<angle>`'s measure, D69):
+            // Math read from source nodes (an `<angle>`'s measure, REFERENCES-2.2):
             // the `$x` the extend wrote, as if written in it.
             ChildrenKind::Math if node != NodeId::NONE => Content::Math(Box::new([node])),
             ChildrenKind::List => Content::List(vec![ListPiece::Reference(p)]),
@@ -574,7 +574,7 @@ impl Reader<'_> {
 
     /// A comma outside brackets in what element `node`, of type
     /// `component_type`, reads as one math value, its content or an
-    /// attribute (D81 item 1): `doenet-e0098`, saying what to write instead
+    /// attribute (LISTS-1.7): `doenet-e0098`, saying what to write instead
     /// ([`one_value`](crate::components::one_value)). A `<mathInput list>`
     /// keeps its commas.
     fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
@@ -854,7 +854,7 @@ impl Reader<'_> {
     /// here, where it was written, one beside text part of its piece's
     /// math text, and each element child, outlined as a component of the
     /// list, a piece read through a plan naming it. A `<math>` child is one
-    /// value (D81): one written with a comma outside brackets is
+    /// value (LISTS-1.7): one written with a comma outside brackets is
     /// `doenet-e0098`.
     fn parse_list_children(
         &self,
@@ -946,7 +946,7 @@ impl Reader<'_> {
                         && crate::components::values::list::leaves_out(d.str(n)) => {}
                 NodeKind::Element if depth <= 0 => {
                     end(&mut frags, &mut piece, &mut pieces);
-                    // A math is one value (D81): one written with a comma
+                    // A math is one value (LISTS-1.7): one written with a comma
                     // outside brackets is several, which the list itself
                     // is written as.
                     if let Some(items) = self.literal_math_items(n) {
@@ -1100,7 +1100,7 @@ impl Reader<'_> {
 
     /// `source`, a reference given to attribute `decl`, where its type fits
     /// what the attribute wants; else the missing value, with a type-mix
-    /// warning where it is written (D47, ADR 0076 §4): `hide="$n"` of a
+    /// warning where it is written (VALUES-1.4, ADR 0076 §4): `hide="$n"` of a
     /// number.
     fn fitted(&self, ar: &mut Arenas, t: TemplateId, decl: &AttrDecl, source: Source) -> Source {
         let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
@@ -1181,7 +1181,7 @@ impl Reader<'_> {
             )));
         }
         // The author's math that doesn't parse is a warning, and the value
-        // the blank (D88 items 1 and 4).
+        // the blank (VALUES-1.2, DIAGNOSTICS-2.2).
         let blank_on_bad_math = |ar: &mut Arenas, r: Result<Source>| match r {
             Err(error @ Error::BadMath { .. }) => {
                 ar.warn(node, error.code(), &error.to_string());

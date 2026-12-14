@@ -189,7 +189,7 @@ spec! {
         diagnostics["cells-bad-math"]
     }
 
-    // D88 item 7: `valueOnBlank` is the value when it would be `＿`; a NaN
+    // VALUES-2.5: `valueOnBlank` is the value when it would be `＿`; a NaN
     // from a computation stays.
     case "valueOnBlank" {
         doenet r#"<mathInput name="mi"><label>m</label></mathInput>

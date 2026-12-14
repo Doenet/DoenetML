@@ -17,8 +17,8 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * An input that isn't focused never shows an edit that wasn't entered (D50,
- * SAVING-2.1; #2598 item 5). The renderer enters an edit when the input loses
+ * An input that isn't focused never shows an edit that wasn't entered
+ * (SAVING-2.4; #2598 item 5). The renderer enters an edit when the input loses
  * focus, but a graph drag may not take focus from it, and a condition can
  * read `$mi.immediateValue` as the reader types. So the core enters, when it
  * is made or shown again, the edit of any input made from saved state,
@@ -121,7 +121,7 @@ type Harness = Awaited<ReturnType<typeof setup>>;
 describe("An input that isn't focused shows no edit not entered @group2", () => {
     it(
         "a copyWithState made by a drag enters the edit it carries",
-        { tags: principle("SAVING-2.1") },
+        { tags: principle("SAVING-2.4") },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -145,7 +145,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
     it(
         "a copyWithState shown as the reader types enters the edit it carries, but not the input typed into",
-        { tags: principle("SAVING-2.1") },
+        { tags: principle("SAVING-2.4") },
         async () => {
             const h = await setup(`
     <textInput name="ti" prefill="a"/>
@@ -176,7 +176,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
     for (const withElse of [false, true]) {
         it(
             `an input in a case a drag hides enters its edit when shown again${withElse ? ", with an else" : ""}`,
-            { tags: principle("SAVING-2.1") },
+            { tags: principle("SAVING-2.4") },
             async () => {
                 // A drag hides the case while the reader is editing the input in
                 // it, which the input's blur may or may not enter.
@@ -264,7 +264,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
     it(
         "a reload enters the edit of every input, not only the last edited",
-        { tags: principle("SAVING-2.1") },
+        { tags: principle("SAVING-2.4") },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -282,7 +282,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
     it(
         "a reload enters the edit of a code editor and of a fraction input's part",
-        { tags: principle("SAVING-2.1") },
+        { tags: principle("SAVING-2.4") },
         async () => {
             const h = await setup(`
     <codeEditor name="ce" prefill="a"/>
@@ -331,11 +331,11 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
 /**
  * A disabled input can't be focused, so it is treated as a withheld one is
- * (D50 decision 2, #2614 item 4): its edit not entered is entered when it
+ * (SAVING-2.4, #2614 item 4): its edit not entered is entered when it
  * becomes disabled, or when it is made disabled, as at a reload, with the
  * `answered` event a blur would record. Under `readOnly`, an edit not
  * entered is entered with no event, so the input shows its value and
- * nothing is reported (D50 decision 3, #2614 item 5).
+ * nothing is reported (SAVING-2.4, #2614 item 5).
  */
 describe("A disabled or read-only input shows no edit not entered @group2", () => {
     // one input of each kind of `updateValue` action
@@ -375,7 +375,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
     for (const { kind, input, edit, before, after, response } of kinds) {
         it(
             `a ${kind} disabled while it holds an edit enters it, with the event a blur records`,
-            { tags: [...principle("SAVING-2.1"), "internal"] },
+            { tags: [...principle("SAVING-2.4"), "internal"] },
             async () => {
                 const h = await setup(`
     ${input}
@@ -439,7 +439,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     it(
         "an input made disabled at a reload enters the edit it was saved with",
-        { tags: [...principle("SAVING-2.1"), "internal"] },
+        { tags: [...principle("SAVING-2.4"), "internal"] },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -480,7 +480,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     it(
         "under readOnly, a reload enters the edit with no event",
-        { tags: [...principle("SAVING-2.1"), "internal"] },
+        { tags: [...principle("SAVING-2.4"), "internal"] },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -504,7 +504,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     it(
         "under readOnly, a disabled input's edit is entered with no event",
-        { tags: [...principle("SAVING-2.1"), "internal"] },
+        { tags: [...principle("SAVING-2.4"), "internal"] },
         async () => {
             const h = await setup(`<mathInput name="mi" prefill="1"/>`);
             await h.editMath("mi", "4");

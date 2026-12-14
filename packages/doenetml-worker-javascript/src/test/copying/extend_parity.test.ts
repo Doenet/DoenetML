@@ -7,6 +7,7 @@ import {
     updateMathInputValue,
     updateTextInputValue,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -49,65 +50,78 @@ const CONTAINERS: [string, string][] = [
 ];
 
 describe("A bare reference and the extend written out @group4", () => {
-    it("are made and shown the same way", { tags: ["internal"] }, async () => {
-        let doenetML = SOURCES;
-        const cases: string[] = [];
-        REFERENCES.forEach(([tag, reference], i) =>
-            CONTAINERS.forEach(([open, close], j) => {
-                doenetML +=
-                    open.replace("NAME", `name="bare_${i}_${j}"`) +
-                    reference +
-                    close;
-                doenetML +=
-                    open.replace("NAME", `name="extend_${i}_${j}"`) +
-                    `<${tag} extend="${reference}" />` +
-                    close;
-                cases.push(`${i}_${j}`);
-            }),
-        );
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-
-        async function compare() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+    it(
+        "are made and shown the same way",
+        {
+            tags: [
+                ...principle("REFERENCES-2.1", "REFERENCES-1.2"),
+                "internal",
+            ],
+        },
+        async () => {
+            let doenetML = SOURCES;
+            const cases: string[] = [];
+            REFERENCES.forEach(([tag, reference], i) =>
+                CONTAINERS.forEach(([open, close], j) => {
+                    doenetML +=
+                        open.replace("NAME", `name="bare_${i}_${j}"`) +
+                        reference +
+                        close;
+                    doenetML +=
+                        open.replace("NAME", `name="extend_${i}_${j}"`) +
+                        `<${tag} extend="${reference}" />` +
+                        close;
+                    cases.push(`${i}_${j}`);
+                }),
             );
-            const firstChild = (container: any) => {
-                const child = container.activeChildren.find(
-                    (child: any) => typeof child === "object",
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+
+            async function compare() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
-                return child ? stateVariables[child.componentIdx] : undefined;
-            };
-            for (const name of cases) {
-                const [i, j] = name.split("_").map(Number);
-                const label = `${REFERENCES[i][1]} in ${CONTAINERS[j][0]}`;
-                const bare =
-                    stateVariables[await resolvePathToNodeIdx(`bare_${name}`)];
-                const extend =
-                    stateVariables[
-                        await resolvePathToNodeIdx(`extend_${name}`)
-                    ];
-                expect(extend.stateValues.text, label).eq(
-                    bare.stateValues.text,
-                );
-                expect(firstChild(extend)?.componentType, label).eq(
-                    firstChild(bare)?.componentType,
-                );
+                const firstChild = (container: any) => {
+                    const child = container.activeChildren.find(
+                        (child: any) => typeof child === "object",
+                    );
+                    return child
+                        ? stateVariables[child.componentIdx]
+                        : undefined;
+                };
+                for (const name of cases) {
+                    const [i, j] = name.split("_").map(Number);
+                    const label = `${REFERENCES[i][1]} in ${CONTAINERS[j][0]}`;
+                    const bare =
+                        stateVariables[
+                            await resolvePathToNodeIdx(`bare_${name}`)
+                        ];
+                    const extend =
+                        stateVariables[
+                            await resolvePathToNodeIdx(`extend_${name}`)
+                        ];
+                    expect(extend.stateValues.text, label).eq(
+                        bare.stateValues.text,
+                    );
+                    expect(firstChild(extend)?.componentType, label).eq(
+                        firstChild(bare)?.componentType,
+                    );
+                }
             }
-        }
 
-        await compare();
+            await compare();
 
-        // a hidden source hides both or neither
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        await compare();
-    });
+            // a hidden source hides both or neither
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            await compare();
+        },
+    );
 
     it(
         "an extend that changes the type, or adds anything, stays a component",
@@ -149,7 +163,7 @@ describe("A bare reference and the extend written out @group4", () => {
             expect(await firstChildType("p5")).eq("_ref");
             expect(await firstChildType("p6")).eq("_ref");
             // one with a child is an error, as an extend of a value can't be
-            // given more (D71)
+            // given more (REFERENCES-1.9)
             expect(await firstChildType("p9")).eq("_error");
             // a copy of a list's entry, typeset as the entry is, which a
             // reference to the entry is not

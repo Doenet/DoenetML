@@ -194,3 +194,163 @@ fn an_answers_shuffled_choices_take_each_order_once() {
         assert!(seen.insert(order.clone()), "variant {i} repeats {order:?}");
     }
 }
+
+/// A host lists a document's variants before it picks one: the same at a
+/// seed as when loaded as a variant.
+#[test]
+fn a_host_reads_every_variant_without_picking_one() {
+    let source = r#"<variantControl numVariants="3" variantNames="x y z"/>
+        <selectFromSequence from="1" to="10"/>"#;
+    let json = dast_json(source);
+    let (at_seed, _) = Document::load(json.as_bytes(), LoadOptions::default()).unwrap();
+    let (all, names) = at_seed.all_possible_variants();
+    assert_eq!(all, ["x", "y", "z"]);
+    assert!(names.starts_with(&["x".to_string(), "y".into(), "z".into()]));
+    let picked = load_variant(source, 2.0);
+    assert_eq!(picked.all_possible_variants().0, all);
+    assert_eq!(picked.session.variant.as_ref().unwrap().name, "y");
+}
+
+/// What the document's variant components picked, as the current core's
+/// `generatedVariantInfo`: its subvariants, one per variant component.
+fn subvariants(doc: &Document) -> Vec<serde_json::Value> {
+    let info = doc.generated_variant().expect("a generated variant");
+    info["subvariants"].as_array().unwrap().clone()
+}
+
+/// Its numbers, from a JSON array.
+fn numbers(v: &serde_json::Value) -> Vec<f64> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .collect()
+}
+
+/// A select reports the options it picked, from 1, in pick order, and
+/// what the variant components inside them picked; each pick is the
+/// option the document shows.
+#[test]
+fn a_select_reports_the_options_it_picked() {
+    let source = r#"<select name="s" numToSelect="2">
+            <option><text>apple</text></option>
+            <option><text>banana</text><selectFromSequence name="n" from="1" to="5"/></option>
+            <option><text>cherry</text></option>
+        </select>"#;
+    for k in 1..=6 {
+        let doc = load_variant(source, k as f64);
+        let [select] = &subvariants(&doc)[..] else {
+            panic!("one variant component under the document")
+        };
+        let indices = numbers(&select["indices"]);
+        assert_eq!(indices.len(), 2, "variant {k}");
+        assert_ne!(indices[0], indices[1], "without replacement, variant {k}");
+        let shown = text(&doc, "s");
+        let fruit = ["apple", "banana", "cherry"];
+        let at = |i: f64| shown.find(fruit[i as usize - 1]).unwrap();
+        assert!(at(indices[0]) < at(indices[1]), "in pick order: {shown}");
+        // The sequence in the second option reports its pick when picked.
+        let inner = select["subvariants"].as_array().unwrap();
+        assert_eq!(inner.len(), indices.iter().filter(|&&i| i == 2.0).count());
+        for v in inner {
+            let [n] = numbers(&v["indices"])[..] else {
+                panic!("one value")
+            };
+            assert!((1.0..=5.0).contains(&n));
+        }
+    }
+}
+
+/// With replacement a select may pick one option twice: each pick is
+/// reported.
+#[test]
+fn a_select_with_replacement_reports_each_pick() {
+    let source = r#"<select numToSelect="3" withReplacement>
+            <option><text>x</text></option>
+            <option><text>y</text></option>
+        </select>"#;
+    let doc = load_variant(source, 1.0);
+    let indices = numbers(&subvariants(&doc)[0]["indices"]);
+    assert_eq!(indices.len(), 3);
+    assert!(indices.iter().all(|&i| i == 1.0 || i == 2.0));
+}
+
+/// A shuffle reports the order it put its components in.
+#[test]
+fn a_shuffle_reports_its_order() {
+    let source = r#"<shuffle name="sh"><text>a</text><text>b</text><text>c</text></shuffle>"#;
+    for k in 1..=6 {
+        let doc = load_variant(source, k as f64);
+        let mut order = numbers(&subvariants(&doc)[0]["indices"]);
+        order.sort_by(f64::total_cmp);
+        assert_eq!(order, [1.0, 2.0, 3.0], "a permutation, variant {k}");
+    }
+}
+
+/// A selection from a sequence still reports its pick.
+#[test]
+fn a_selection_from_a_sequence_reports_its_pick() {
+    let doc = load_variant(r#"<selectFromSequence name="n" from="10" to="15"/>"#, 3.0);
+    let [n] = numbers(&subvariants(&doc)[0]["indices"])[..] else {
+        panic!("one value")
+    };
+    assert_eq!(n, value(&doc, "n") - 9.0);
+}
+
+/// A select whose options name the variants they are picked for, one each:
+/// each variant shows its option, with no error.
+#[test]
+fn options_picked_for_variants_fit_the_variants() {
+    let source = r#"<variantControl numVariants="2" variantNames="a b"/>
+        <select name="s">
+            <option selectForVariants="a"><text>first</text></option>
+            <option selectForVariants="B"><text>second</text></option>
+        </select>"#;
+    assert_eq!(text(&load_variant(source, 1.0), "s"), "first");
+    assert_eq!(text(&load_variant(source, 2.0), "s"), "second");
+    assert!(
+        load_variant(source, 1.0)
+            .diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error)
+    );
+}
+
+/// A select's `selectForVariants` that does not fit the document's
+/// variants is refused at the select, as the current core refuses it.
+#[test]
+fn options_picked_for_variants_that_do_not_fit_are_refused() {
+    let cases = [
+        // Two options for one variant, one picked.
+        (
+            r#"<variantControl numVariants="2" variantNames="a b"/>
+            <select><option selectForVariants="a"><text>x</text></option>
+            <option selectForVariants="a"><text>y</text></option>
+            <option selectForVariants="b"><text>z</text></option></select>"#,
+            "doenet-e0032",
+            "Variant name a appears in 2 options but number to select is 1",
+        ),
+        // A variant no option names.
+        (
+            r#"<variantControl numVariants="3" variantNames="a b c"/>
+            <select><option selectForVariants="a"><text>x</text></option>
+            <option selectForVariants="b"><text>y</text></option></select>"#,
+            "doenet-e0033",
+            "possible variant name: c.",
+        ),
+        // A name the document has no variant for.
+        (
+            r#"<variantControl numVariants="2" variantNames="a b"/>
+            <select><option selectForVariants="a"><text>x</text></option>
+            <option selectForVariants="b"><text>y</text></option>
+            <option selectForVariants="d"><text>z</text></option></select>"#,
+            "doenet-e0034",
+            "Variant name d that is specified",
+        ),
+    ];
+    for (source, code, says) in cases {
+        let (got, message) = cells_core::testing::test_utils::load_error(source);
+        assert_eq!(got, code, "{source}");
+        assert!(message.contains(says), "{message}");
+    }
+}

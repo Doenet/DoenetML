@@ -75,7 +75,7 @@ import {
 export default class ValueListComponent extends BaseComponent {
     static componentType = "_valueList";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
     // The list is drawn as its entries, each by the renderer of its type
     // (`RendererInstructionBuilder`), so it has no renderer of its own; this
@@ -336,7 +336,7 @@ export default class ValueListComponent extends BaseComponent {
             );
         }
         // What an index into the entry reads (`$l[2][1]`), as `$m[1]` reads
-        // of a `<math>` (D27).
+        // of a `<math>` (NAMES-1.3).
         // Further indices index that entry in turn (`$l[2][1][2]`,
         // `__valueEntry1_2`), as `$m[1][2]` does.
         if (name.startsWith(VALUE_ENTRY_PREFIX)) {
@@ -442,11 +442,11 @@ export default class ValueListComponent extends BaseComponent {
         const listComponentType = this.componentType;
 
         // A list's own `hide` carries to every reference to it (`$l`), and to
-        // a `<collect>` that gathers it, as a plain component's does (D9,
-        // D66 decision 1, #246): a copy of the list shadows its `hide` with
+        // a `<collect>` that gathers it, as a plain component's does (INHERITANCE-2.4,
+        // #246): a copy of the list shadows its `hide` with
         // its other attributes. Hiding from the list's container does not
         // carry, and an entry referenced on its own (`$l[1]`) follows its
-        // source's `hide`, not the list's (D29 rule 4).
+        // source's `hide`, not the list's (LISTS-1.5 rule 4).
         Object.assign(
             stateVariableDefinitions,
             returnSelectedStyleStateVariableDefinition(),
@@ -522,7 +522,7 @@ export default class ValueListComponent extends BaseComponent {
         };
 
         // The number of entries, which an index selects among: a property
-        // of every collection (LISTS-2.3, D41 decision 2).
+        // of every collection (LISTS-2.3).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "numEntries",
             count: (numEntries) => numEntries ?? 0,
@@ -785,7 +785,7 @@ export default class ValueListComponent extends BaseComponent {
         // `entryValueEntryProperty`), and the entry takes them together.
         // An array of an entry per entry, each reading that entry's value
         // alone, so that a property of one entry (`$l[1].x`) reads only that
-        // entry (D79).
+        // entry (NAMES-1.7).
         if (kind === "math") {
             const entryPrefix = this.listValuesEntryPrefix;
             stateVariableDefinitions.entryCoordinateWrites = {
@@ -1592,7 +1592,7 @@ const MATH_ENTRY_DERIVED_PROPERTIES = {
         compute: entryVector,
     },
     // its items, as a list (`$l[2].list`), as `$m.list` gives a `<math>`'s
-    // items (D59, #2684); one item of it (`$l[2].list[2]`) is
+    // items (LISTS-2.3, #2684); one item of it (`$l[2].list[2]`) is
     // `listItem2` (`derivedEntryProperty`)
     list: {
         from: "value",

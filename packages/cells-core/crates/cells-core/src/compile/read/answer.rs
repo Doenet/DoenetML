@@ -78,9 +78,9 @@ impl SourceReader<'_> {
         Ok(ty)
     }
 
-    /// What an answer with no `type` compares as its inputs decide (D55):
+    /// What an answer with no `type` compares as its inputs decide (ANSWERS-1.3):
     /// the one type the inputs written in it share, through composites
-    /// (D84 item 8), as the "same as" graph resolved it
+    /// (ANSWERS-1.2), as the "same as" graph resolved it
     /// (`compile/read/same_as.rs`). `None` with a `type`, with no input
     /// written, or with inputs of no one type.
     pub(in crate::compile) fn answer_inputs_kind(
@@ -100,7 +100,7 @@ impl SourceReader<'_> {
 
     /// Whether answer `e` (at `el`) compares a text (ADR 0067): it is
     /// `type="text"`, its one element child is a `<text>`, or, with no
-    /// `type`, its inputs are texts (D55).
+    /// `type`, its inputs are texts (ANSWERS-1.3).
     pub(in crate::compile) fn answer_is_text(
         &self,
         t: TemplateId,
@@ -114,7 +114,7 @@ impl SourceReader<'_> {
     }
 
     /// Whether answer `e` (at `el`) compares a boolean (ADR 0077): it is
-    /// `type="boolean"`, or, with no `type`, its inputs are booleans (D55),
+    /// `type="boolean"`, or, with no `type`, its inputs are booleans (ANSWERS-1.3),
     /// or its one element child is a
     /// `<boolean>` with no other content, or each of its awards holds a
     /// `<boolean>` alone, as the current core infers one.
@@ -131,7 +131,7 @@ impl SourceReader<'_> {
                 .trim()
                 .eq_ignore_ascii_case("boolean");
         }
-        // Its inputs are booleans (D55).
+        // Its inputs are booleans (ANSWERS-1.3).
         if self.answer_inputs_kind(t, e, el) == Some(ValueKind::Boolean)
             || self.answer_value_kind(t, e, el) == Some(ValueKind::Boolean)
         {
@@ -521,7 +521,7 @@ impl SourceReader<'_> {
     /// element) and its type; None for anything else.
     /// The inputs written inside child `k` of an answer, in template `t`,
     /// where `k` is content or a group of several that holds them as
-    /// written (D84 item 8): every input under it, in order, not into an
+    /// written (ANSWERS-1.2): every input under it, in order, not into an
     /// answer in it. `None` for any other child, or one holding an award,
     /// which belongs to the answer itself.
     pub(in crate::compile) fn inputs_inside(

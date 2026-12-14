@@ -932,7 +932,7 @@ describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
             let mathInput4Anchor = cesc("#_id_" + mathInput4Idx) + " textarea";
 
             // One `submitLabel`, used whether or not correctness is shown;
-            // `submitLabelNoCorrectness` is read as it (D66 decision 15).
+            // `submitLabelNoCorrectness` is read as it (#349).
             cy.get("#prob1_button").should("contain.text", "Check Work");
             cy.get("#prob2_button").should("contain.text", "Hit it!");
             cy.get("#prob3_button").should("contain.text", "Guess");
@@ -1025,7 +1025,7 @@ describe("Problem Tag Tests", { tags: ["@group5"] }, function () {
             cy.get("#testRunner_toggleControls").click();
 
             // `submitLabel` is written, so the retired
-            // `submitLabelNoCorrectness` is dropped (D66 decision 15)
+            // `submitLabelNoCorrectness` is dropped (#349)
             cy.get("#doc_button").should("contain.text", "Hit it!");
 
             cy.get("#doc_button").should("contain.text", "Hit it!");

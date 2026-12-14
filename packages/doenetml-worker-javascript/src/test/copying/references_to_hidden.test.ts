@@ -9,11 +9,11 @@ vi.mock("hyperformula");
 
 /**
  * A component's own `hide` carries to every reference to it, whatever kind
- * of component it is (D9, D66 decision 1, #246). Hiding that comes from an
+ * of component it is (INHERITANCE-2.4, #246). Hiding that comes from an
  * ancestor or a `<setup>` does not carry, and a reference that writes `hide`
  * itself is hidden or shown as it says. A reference to part of a hidden
  * component (`$r[1]`, `$s.t`) or to a property of it is not hidden by the
- * component's `hide` (D29 rule 4, PROPERTIES-1.1).
+ * component's `hide` (LISTS-1.5 rule 4, PROPERTIES-1.1).
  */
 describe("A reference to a hidden component @group3", async () => {
     async function textsOf(
@@ -32,9 +32,12 @@ describe("A reference to a hidden component @group3", async () => {
         return texts;
     }
 
-    it("a reference to a component with its own hide is hidden, whatever its kind", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference to a component with its own hide is hidden, whatever its kind",
+        { tags: principle("INHERITANCE-2.4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <p name="originals">
   <math name="m" hide>x</math> <text name="t" hide>hi</text>
   <group name="grp" hide><text>g1</text> <text>g2</text></group>
@@ -61,32 +64,36 @@ describe("A reference to a hidden component @group3", async () => {
 <p name="p5">[<group extend="$grp" />] [<group copy="$grp" />] [<numberList extend="$nl" />] [<sort extend="$srt" />]</p>
 <p name="p6">[<text extend="$sel" />] [<text copy="$sel" />]</p>
 `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "originals",
-                "p1",
-                "p2",
-                "p3",
-                "p4",
-                "p5",
-                "p6",
-            ]),
-        ).toEqual({
-            originals: expect.stringMatching(/^\s*$/),
-            p1: "[] []",
-            p2: "[] [] [] [] [] []",
-            p3: "[] [] [] [] [] []",
-            p4: "[] [] []",
-            p5: "[] [] [] []",
-            p6: "[] []",
-        });
-    });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "originals",
+                    "p1",
+                    "p2",
+                    "p3",
+                    "p4",
+                    "p5",
+                    "p6",
+                ]),
+            ).toEqual({
+                originals: expect.stringMatching(/^\s*$/),
+                p1: "[] []",
+                p2: "[] [] [] [] [] []",
+                p3: "[] [] [] [] [] []",
+                p4: "[] [] []",
+                p5: "[] [] [] []",
+                p6: "[] []",
+            });
+        },
+    );
 
-    it("hiding from an ancestor does not carry, and a reference's own hide wins", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "hiding from an ancestor does not carry, and a reference's own hide wins",
+        { tags: principle("INHERITANCE-2.4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <p hide>
   <math name="mp">y</math>
   <group name="gp"><text>gp1</text></group>
@@ -107,20 +114,21 @@ describe("A reference to a hidden component @group3", async () => {
 <p name="p2">[<group extend="$grp" hide="false" />] [<numberList extend="$nl" hide="false" />] [<text extend="$sel" hide="false" />] [<text copy="$sel" hide="false" />]</p>
 <p name="p3">[$inner] [$holdsRef] [$ext]</p>
 `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["p1", "p2", "p3"]),
-        ).eqls({
-            p1: "[y] [gp1] [3, 4] [sp1] [gs1]",
-            p2: "[g1] [1, 2] [s1] [s1]",
-            p3: "[b] [] []",
-        });
-    });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p1", "p2", "p3"]),
+            ).eqls({
+                p1: "[y] [gp1] [3, 4] [sp1] [gs1]",
+                p2: "[g1] [1, 2] [s1] [s1]",
+                p3: "[b] [] []",
+            });
+        },
+    );
 
     it(
         "a reference to part or a property of a hidden component is shown",
-        { tags: principle("PROPERTIES-1.1") },
+        { tags: principle("PROPERTIES-1.1", "INHERITANCE-2.4") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -150,11 +158,14 @@ describe("A reference to a hidden component @group3", async () => {
     // reference itself: `x2` of `<group name="x2" extend="$selh"/>` is the
     // group made of the hidden select, inside the composites made for the
     // name. A reference by the name is hidden by those composites, up to
-    // the one the reference made, but not by an authored container (D9 (a),
+    // the one the reference made, but not by an authored container (INHERITANCE-2.4,
     // #2750 item 5).
-    it("a reference to a named reference is hidden as that reference is", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference to a named reference is hidden as that reference is",
+        { tags: principle("INHERITANCE-2.4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <booleanInput name="h" prefill="true" />
 <select name="selh" hide="$h"><option><text name="tin">s1</text></option></select>
 <select name="sel"><option><text>s2</text></option></select>
@@ -170,30 +181,41 @@ describe("A reference to a hidden component @group3", async () => {
 <p name="p1">[$x2] [$e9] [$e2] [$e10] [<text extend="$e9" />]</p>
 <p name="p2">[$e3] [$w] [$t] [$x2.tin]</p>
 `,
-        });
+            });
 
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p1", "p2"])).eqls({
-            p1: "[] [] [] [] []",
-            p2: "[s1] [w] [t] [s1]",
-        });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p1", "p2"]),
+            ).eqls({
+                p1: "[] [] [] [] []",
+                p2: "[s1] [w] [t] [s1]",
+            });
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p1", "p2"])).eqls({
-            p1: "[s1] [s1] [] [s1] [s1]",
-            p2: "[s1] [w] [t] [s1]",
-        });
-    });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p1", "p2"]),
+            ).eqls({
+                p1: "[s1] [s1] [] [s1] [s1]",
+                p2: "[s1] [w] [t] [s1]",
+            });
+        },
+    );
 
     // A bare reference to an input or an answer is its value (REFERENCES-1.3), a
-    // property, and is shown (PROPERTIES-1.1, D29 rule 4); an `extend` of the input
-    // is the input again, and is hidden with it (D65, #2750 item 8).
+    // property, and is shown (PROPERTIES-1.1, LISTS-1.5 rule 4); an `extend` of the input
+    // is the input again, and is hidden with it (INHERITANCE-2.4, #2750 item 8).
     it(
         "a bare reference to a hidden input or answer is shown, and an extend of the input is hidden",
-        { tags: principle("REFERENCES-1.3", "PROPERTIES-1.1") },
+        {
+            tags: principle(
+                "REFERENCES-1.3",
+                "PROPERTIES-1.1",
+                "INHERITANCE-2.4",
+            ),
+        },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -220,39 +242,43 @@ describe("A reference to a hidden component @group3", async () => {
         },
     );
 
-    it("a reference follows its source's hide as it changes", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference follows its source's hide as it changes",
+        { tags: principle("INHERITANCE-2.4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <booleanInput name="h" prefill="true" />
 <group name="grp" hide="$h"><text>g1</text></group>
 <select name="sel" hide="$h"><option><text>s1</text></option></select>
 <numberList name="nl" hide="$h">1 2</numberList>
 <p name="p">[$grp] [$sel] [$nl]</p>
 `,
-        });
+            });
 
-        expect((await textsOf(core, resolvePathToNodeIdx, ["p"])).p).eq(
-            "[] [] []",
-        );
+            expect((await textsOf(core, resolvePathToNodeIdx, ["p"])).p).eq(
+                "[] [] []",
+            );
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect((await textsOf(core, resolvePathToNodeIdx, ["p"])).p).eq(
-            "[g1] [s1] [1, 2]",
-        );
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect((await textsOf(core, resolvePathToNodeIdx, ["p"])).p).eq(
+                "[g1] [s1] [1, 2]",
+            );
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect((await textsOf(core, resolvePathToNodeIdx, ["p"])).p).eq(
-            "[] [] []",
-        );
-    });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect((await textsOf(core, resolvePathToNodeIdx, ["p"])).p).eq(
+                "[] [] []",
+            );
+        },
+    );
 
     it(
         "inside a repeat's template, in a choice's text, and leading a list item",
