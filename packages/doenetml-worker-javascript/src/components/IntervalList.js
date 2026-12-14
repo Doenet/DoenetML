@@ -8,6 +8,10 @@ import { isOneBracketedText, splitListEntries } from "./commonsugar/lists";
  */
 export default class IntervalList extends AuthoredValueList {
     static componentType = "intervalList";
+    // Not a tag: the parser rewrites `<intervalList>` to a `<list>` (#2678), and
+    // this class is what a `<list>` of its type is made when the document
+    // loads (`utils/dast/listTypesAtLoad.ts`).
+    static excludeFromSchema = true;
 
     static componentDocs = {
         summary: "A list of intervals",

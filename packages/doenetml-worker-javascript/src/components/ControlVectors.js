@@ -1,6 +1,8 @@
 import VectorListComponent from "./VectorList";
 
 export default class ControlVectors extends VectorListComponent {
+    // a tag, though built on `<vectorList>`'s class, which is not
+    static excludeFromSchema = false;
     static componentType = "controlVectors";
 
     // The control vectors of one point of a `<curve>`, not a collection
