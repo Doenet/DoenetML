@@ -312,9 +312,8 @@ impl Document {
             .filter(|&a| self.action(a, "submitAnswer").is_some())
             .filter(|&a| {
                 self.answer_responses(a).iter().any(|&(live, submitted)| {
-                    changed.contains(&live)
-                        && self.cells[live.index()].to_bits()
-                            != self.cells[submitted.index()].to_bits()
+                    let bits = |c: crate::CellIdx| self.cells.get(c.index()).map(|v| v.to_bits());
+                    changed.contains(&live) && bits(live) != bits(submitted)
                 })
             })
             .collect();
@@ -411,7 +410,7 @@ impl Document {
     ) -> crate::Diagnostic {
         let input = refused.iter().find_map(|r| self.input_owning(r.cell));
         let node = input
-            .map(|c| self.components.dast_node[c.index()])
+            .and_then(|c| self.components.dast_node.get(c.index()).copied())
             .filter(|n| !n.is_none());
         let message = format!("A change was refused, and the document was left as it was: {error}");
         match error {
