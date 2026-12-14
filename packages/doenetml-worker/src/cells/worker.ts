@@ -488,6 +488,20 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /** Report any change not yet reported, now. */
+    /**
+     * Every component's props, for a developer (#2948), as the JavaScript
+     * worker's `returnAllStateVariables` gives a debugging page. With
+     * `unpruned`, every prop, not only those a renderer or a grader reads
+     * (`CellsSession.allStateVariables`).
+     */
+    returnAllStateVariables(consoleLogComponents = false, unpruned = false) {
+        return this._run(async () => {
+            const dump = await this._cells.allStateVariables(unpruned);
+            if (consoleLogComponents) console.log(dump);
+            return dump;
+        });
+    }
+
     async saveImmediately() {
         await this._run(() => this._report(false));
     }

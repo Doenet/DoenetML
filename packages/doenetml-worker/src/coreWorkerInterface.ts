@@ -116,6 +116,14 @@ export interface DoenetCoreWorker {
         request:
             ((componentIdx: number) => Promise<{ allowView: boolean }>) | null,
     ): void;
+    /** A debugging dump of every component and its values, keyed by
+     * component index; each core lists what it has. With `unpruned`, the
+     * cells core first computes every prop, not only those a renderer or
+     * a grader reads (#2948); the other cores ignore it. */
+    returnAllStateVariables(
+        consoleLogComponents?: boolean,
+        unpruned?: boolean,
+    ): Promise<Record<string, unknown>>;
     /** After a load: the variant it loaded as; `null` where the core does
      * not report one. */
     generatedVariant(): Promise<GeneratedVariant | null>;

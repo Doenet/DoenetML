@@ -197,3 +197,68 @@ describe("cores sharing one instance", () => {
         expect(root.type).toBe("root");
     });
 });
+
+describe("the debug dump (#2948)", () => {
+    const byName = (dump: Record<number, any>, name: string) =>
+        Object.values(dump).find((c: any) => c.componentName === name) as any;
+
+    it("lists every component with its props' values", async () => {
+        const { session } = await open(
+            `<number name="n">2+3</number><text name="t">hi</text><math name="m">x+1</math><booleanInput name="b"/>`,
+        );
+        const dump = await session.allStateVariables();
+        const n = byName(dump, "n");
+        expect(n).toMatchObject({ componentType: "number" });
+        expect(n.componentIdx).toBe(
+            Number(Object.keys(dump).find((k) => dump[+k] === n)),
+        );
+        expect(n.stateValues.value).toBe(5);
+        expect(byName(dump, "t").stateValues.value).toBe("hi");
+        // A math's value is a number, NaN when symbolic; its expression
+        // is its `expr`.
+        expect(byName(dump, "m").stateValues.expr).toBe("x + 1");
+        expect(byName(dump, "b").stateValues.value).toBe(0);
+        const root = Object.values(dump).find(
+            (c: any) => c.componentType === "document",
+        ) as any;
+        expect(root.activeChildren).toContain(n.componentIdx);
+    });
+
+    it("computes every prop unpruned, at the state the document is in, and leaves it as it was", async () => {
+        const { session, id } = await open(
+            `<booleanInput name="b"/><number name="n">2+3</number>`,
+        );
+        session.dispatch(
+            {
+                component: "booleanInput",
+                actionName: "updateBoolean",
+                componentIdx: id("booleanInput"),
+                args: { boolean: true },
+            },
+            () => true,
+        );
+        const pruned = await session.allStateVariables();
+        const unpruned = await session.allStateVariables(true);
+        // A pruned prop holds no value (NaN); the unpruned load computes it.
+        const doc = (dump: Record<number, any>) =>
+            Object.values(dump).find(
+                (c: any) => c.componentType === "document",
+            ) as any;
+        expect(doc(pruned).stateValues.percentCreditAchieved).toBeNaN();
+        expect(doc(unpruned).stateValues.percentCreditAchieved).toBe(100);
+        // Every value the loaded document computes, the unpruned one has.
+        for (const [k, c] of Object.entries(pruned) as [string, any][]) {
+            for (const [name, v] of Object.entries(c.stateValues)) {
+                if (v === null || Number.isNaN(v)) continue;
+                expect(unpruned[+k].stateValues[name], `${k}.${name}`).toEqual(
+                    v,
+                );
+            }
+        }
+        expect(byName(unpruned, "b").stateValues.value).toBe(1);
+        // The loaded document still answers.
+        expect(
+            (await session.allStateVariables())[id("booleanInput")],
+        ).toBeDefined();
+    });
+});
