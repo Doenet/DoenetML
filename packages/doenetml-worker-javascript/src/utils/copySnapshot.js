@@ -16,7 +16,7 @@ import { deepClone, serializedComponentsReplacer } from "@doenet/utils";
  * components among its replacements that hold a value rather than DoenetML
  * of their own (`onlyHeldValues`): those made from a property or a list
  * entry (`holdsValue`, COPIES-1.5), which keep the value they were made with.
- * Otherwise it holds only what decided what it made (D33).
+ * Otherwise it holds only what decided what it made (COPIES-1.1).
  *
  * A copy present when a document loads is made again on every load, from
  * its source as it is then: after a reader has changed the source and

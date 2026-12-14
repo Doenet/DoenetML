@@ -108,8 +108,8 @@ using the `<sort>{:dn}` component.
 
 
 ```doenet-editor-horiz
-<numberList name="a">7 2 9</numberList>
-<numberList name="b">4 1</numberList>
+<list type="number" name="a">7 2 9</list>
+<list type="number" name="b">4 1</list>
 <number name="c">5</number>
 
 <p><sort>$a $b $c</sort></p>
@@ -117,7 +117,7 @@ using the `<sort>{:dn}` component.
 
 
 A `<sort>{:dn}` sorts items of one type. A list among its children, such as a
-`<numberList>{:dn}`, gives its entries as items, so several lists are sorted together
+`<list>{:dn}`, gives its entries as items, so several lists are sorted together
 with any other numbers. What a type is depends on the kind of item:
 
 - **A value** (a `<math>{:dn}`, `<number>{:dn}`, `<text>{:dn}` or `<boolean>{:dn}`) is of
@@ -159,7 +159,7 @@ To keep components together while reordering them, use a [`<shuffle>{:dn}`](shuf
 
 ```doenet-editor-horiz
 <p>Extra score: <mathInput name="extra"/></p>
-<numberList name="scores">8 $extra 3</numberList>
+<list type="number" name="scores">8 $extra 3</list>
 
 <p><sort>$scores 5</sort></p>
 ```

@@ -4,7 +4,7 @@ import {
     type CompositeGroup,
     type CompositeRange,
 } from "@doenet/utils";
-import type { FlatDastElement, FlatDastElementContent } from "./CoreWorker";
+import type { FlatDastElement, FlatDastElementContent } from "./types";
 
 export type { CompositeRange as CompositeReplacementRange };
 

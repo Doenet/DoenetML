@@ -182,7 +182,7 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    // D46 part 2: a sort of components holds them themselves, in its
+    // LISTS-2.5: a sort of components holds them themselves, in its
     // order; `$s[k]` is the one it shows `k`-th.
     case "components sort by the prop sortByProp names" {
         doenet r#"<graph><sort name="s" sortByProp="slope">

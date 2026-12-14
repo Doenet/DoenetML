@@ -14,7 +14,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * An index selects the entries of a value (D27, "Values with entries";
+ * An index selects the entries of a value (NAMES-1.3;
  * #2421): the same way for every component whose value has entries, decided
  * by the value, not the tag.
  *
@@ -151,7 +151,7 @@ describe("An index into a value with entries @group4", async () => {
                 "$n.value[1]",
                 // an index into an entry of a point's coordinates, which is a
                 // scalar: `$P.coords[2]` was `w0100` too, and is now `4`, entry
-                // 2 of the math `$P.coords` gives (D80)
+                // 2 of the math `$P.coords` gives (NAMES-1.3)
                 "$P.coords[2][1]",
                 "$t[1]",
                 "$mt[1][1]",
@@ -241,14 +241,14 @@ describe("An index into a value with entries @group4", async () => {
     });
 
     it(
-        "an index after an entry of an array, named or through its alias, indexes the entry's value (D80, NAMES-1.3, DIAGNOSTICS-2.1)",
+        "an index after an entry of an array, named or through its alias, indexes the entry's value (NAMES-1.3, DIAGNOSTICS-2.1)",
         { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             // An entry that a property stands for (`x` for `x1`) arrives
             // under the entry's name. An index after either reads the
             // entry's value, a scalar here, so it names nothing, where it
             // selected among the array's entries before (#2478, #2518's
-            // record; superseded by D80 on the maintainer's decision, #2844)
+            // record; superseded by NAMES-1.3 on the maintainer's decision, #2844)
             for (const reference of [
                 "$P.x1[2]",
                 "$P.x[2]",
@@ -772,7 +772,7 @@ describe("An index into an entry of a list @group4", async () => {
                 ["$r[2][1]", "2"],
                 ["$r[2][2]", "20"],
                 // (`$l.value[2]`, an index into the list's value, names
-                // nothing since D59: a list's value is not its own; below)
+                // nothing since LISTS-2.3: a list's value is not its own; below)
                 // further indices index on in the entry's value, as in a
                 // `<math>` (#2438), also after `.value`
                 ["$tl2[1].value[2][1]", "3"],
@@ -869,7 +869,7 @@ describe("An index into an entry of a list @group4", async () => {
         expect(await textOf("plm")).eq("[[1, 0], [5, 6]], 5");
 
         // and through an index into an entry's value, as through `$tl[2][1]`
-        // (was `$tl.value[2][1]`, which names nothing since D59)
+        // (was `$tl.value[2][1]`, which names nothing since LISTS-2.3)
         await updateMathInputValue({
             latex: "8",
             componentIdx: await resolvePathToNodeIdx("wvalue"),
@@ -923,7 +923,7 @@ describe("An index into an entry of a list @group4", async () => {
         async () => {
             for (const [reference, code] of [
                 // `$pl[2].coords[1]` was `w0100`, and is now `3`, as
-                // `$P.coords[1]` is (D80); an index past its entries is not
+                // `$P.coords[1]` is (NAMES-1.3); an index past its entries is not
                 ["$pl[2].coords[2][1]", "doenet-w0100"],
                 // the value of an entry with no entries, as `$n.value[1]`
                 ["$nl[1].value[1]", "doenet-w0100"],
@@ -955,9 +955,9 @@ describe("An index into an entry of a list @group4", async () => {
         },
     );
 
-    it("an index into a property after the list names nothing, as the property does (D59)", async () => {
+    it("an index into a property after the list names nothing, as the property does (LISTS-2.3)", async () => {
         // `$pl.coords[1]` was `w0100`, an index into each entry's coords,
-        // and `$pl.xs[1]` the first of each entry's xs (D41). A property
+        // and `$pl.xs[1]` the first of each entry's xs (LISTS-1.3). A property
         // after a list is the list's own, so neither names anything.
         // So is the list's value (`$l.value[2]` was `$l[2]`): a list's value
         // is not a property of its own.
@@ -1096,7 +1096,7 @@ describe("An index into an entry of a list @group4", async () => {
 });
 
 describe("An index into a pick that is a number or a text (#2478) @group4", async () => {
-    // A one-pick chooser stands for its pick (D72): `$s` is the number or
+    // A one-pick chooser stands for its pick (CHOICES-1.8): `$s` is the number or
     // text, and `$s[1]` is an index into it. (It was `$s[1][1]`, when `$s[1]`
     // was the pick.)
     it("names nothing, reported as an index into a scalar, for every selector and sampler", async () => {

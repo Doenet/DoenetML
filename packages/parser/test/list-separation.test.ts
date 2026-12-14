@@ -76,7 +76,7 @@ describe("The rule for separating the entries of a list", () => {
         expect(entries(":( sad, :) happy")).eqls([":( sad, :)", "happy"]);
     });
 
-    it("groups by the angle brackets of a vector, as by the others (D53 item 2, D82)", () => {
+    it("groups by the angle brackets of a vector, as by the others (LISTS-1.6, LISTS-2.9)", () => {
         expect(entries("⟨5,6⟩ (1,2)")).eqls(["⟨5,6⟩", "(1,2)"]);
         expect(entries("⟨1,2⟩, ⟨0,3⟩")).eqls(["⟨1,2⟩", "⟨0,3⟩"]);
         expect(splitListText("⟨5,6⟩ (1,2)").splitting).eqls({

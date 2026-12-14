@@ -136,6 +136,9 @@ export function openRun({ machine, cores, layer = "node", session, ...rest }) {
             ...(session !== undefined && { session }),
             started: new Date().toISOString(),
         };
+        // What the runner says of the run (`BENCH_NOTES`): the machine it
+        // ran on, what else ran beside it.
+        if (process.env.BENCH_NOTES) manifest.notes = process.env.BENCH_NOTES;
         writeFileSync(manifestPath, JSON.stringify(manifest, null, 4) + "\n");
         writeFileSync(records, "[]\n");
     }

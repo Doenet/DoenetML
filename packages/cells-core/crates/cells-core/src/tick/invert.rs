@@ -556,7 +556,7 @@ impl RequestEngine<'_> {
                         false
                     }
                 }
-                // A list with `maxNumber` over a value (D85 item 8): a
+                // A list with `maxNumber` over a value (ACTIONS-1.4): a
                 // value of at most that many entries written through, one
                 // of more dropped, so the edit snaps back.
                 Op::Sym(_, _, s, start)
