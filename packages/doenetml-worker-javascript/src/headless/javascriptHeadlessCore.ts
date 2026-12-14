@@ -334,10 +334,7 @@ export async function createJavascriptHeadlessCore({
      * keeps every batch it has sent, merged, as its renderer state: each
      * component's latest state values and children instructions. Converting
      * that with `flatDastFromJS`, as one first batch, gives the tree the
-     * viewer holds, with one difference: an element made after load (a
-     * revealed solution's content, a `<conditionalContent>`'s when its
-     * condition turns true) has its `action_names` here, and the worker's
-     * update ships it without them.
+     * viewer holds.
      * The values are copied (a math as its tree), as a viewer receives them,
      * so the conversion's fixups never touch the core's own.
      */
