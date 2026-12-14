@@ -15,3 +15,5 @@ a block outside a parsons: cells 11 · essential 2 · constant 9 · instrs 0 · 
 an anyOrder of one block: cells 56 · essential 7 · constant 24 · instrs 23 · components 6
 one solution block: cells 44 · essential 5 · constant 22 · instrs 16 · components 4
 an empty block: cells 56 · essential 7 · constant 24 · instrs 23 · components 5
+the most blocks, shuffled and their indentation graded: cells 137 · essential 21 · constant 35 · instrs 72 · components 13
+one block more than it holds: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

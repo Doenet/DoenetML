@@ -6,8 +6,8 @@ use super::math_operand::held;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::variables_of;
-use crate::error::Result;
-use crate::limits::byte;
+use crate::error::{Error, Result};
+use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{Post, SymKind};
 use crate::sym::PatternOpts;
 
@@ -77,14 +77,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .flatten()
         .map(|v| v.wire)
         .collect();
-    let parameters = list_of(&mut wiring, parameters);
+    let parameters = list_of(&mut wiring, parameters, "parameters")?;
     let excluded: Vec<Wire> = ctx
         .list_entries(attrs.excludeMatches, f64::INFINITY)?
         .into_iter()
         .filter_map(|entry| ctx.entry_math(&entry))
         .map(|id| Source::sym_expr(id, Post::None).into())
         .collect();
-    let excluded = list_of(&mut wiring, excluded);
+    let excluded = list_of(&mut wiring, excluded, "excluded matches")?;
     let head = wiring.hidden(Source::computed(
         OpSpec::Sym(SymKind::MatchPattern { opts }),
         vec![math, pattern, parameters, excluded],
@@ -97,19 +97,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 /// The list of `wires` (math cells) as one math cell, through hidden
-/// ports; absent for none.
-fn list_of(wiring: &mut ElemWiring, wires: Vec<Wire>) -> Port {
+/// ports; absent for none. A list reads at most `MAX_VEC_IN` (its inputs
+/// are typed two bits each in a 128-bit mask, `kinds_of`), so more of
+/// `what` are refused.
+fn list_of(wiring: &mut ElemWiring, wires: Vec<Wire>, what: &str) -> Result<Port> {
     if wires.is_empty() {
-        return wiring.hidden(Source::absent());
+        return Ok(wiring.hidden(Source::absent()));
+    }
+    if wires.len() > MAX_VEC_IN {
+        return Err(Error::Unsupported(format!(
+            "<matchesPattern> of more than {MAX_VEC_IN} {what}"
+        )));
     }
     let ports: Vec<Port> = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
-    wiring.hidden(Source::computed(
+    Ok(wiring.hidden(Source::computed(
         OpSpec::Sym(SymKind::ListOf {
             n: byte(ports.len()),
             kinds: 0,
         }),
         ports,
-    ))
+    )))
 }
 
 #[cfg(test)]

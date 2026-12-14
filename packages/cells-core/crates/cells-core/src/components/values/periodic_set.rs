@@ -57,12 +57,20 @@ fn entries_math(
         [] => None,
         [one] => Some((one, 1)),
         _ => {
-            let n = u8::try_from(ports.len()).map_err(|_| {
-                Error::Unsupported("a periodic set of more than 255 offsets".into())
-            })?;
+            // A list's inputs are typed two bits each in a 128-bit mask
+            // (`kinds_of`), so it reads at most `MAX_VEC_IN`.
             let n_ports = ports.len();
+            if n_ports > crate::limits::MAX_VEC_IN {
+                return Err(Error::Unsupported(format!(
+                    "a periodic set of more than {} offsets",
+                    crate::limits::MAX_VEC_IN
+                )));
+            }
             let list = wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::ListOf { n, kinds: 0 }),
+                OpSpec::Sym(SymKind::ListOf {
+                    n: crate::limits::byte(n_ports),
+                    kinds: 0,
+                }),
                 ports,
             ));
             Some((list, n_ports))

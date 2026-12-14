@@ -29,6 +29,10 @@ use crate::components::prop::{
 };
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
 
+/// The most awards that may show feedback an answer joins the feedback of
+/// (`Planning::answer_feedback`); past it, the answer shows none.
+const MAX_FEEDBACK_AWARDS: usize = 40;
+
 /// Planning, `<answer>`: its response, awards and credit. Reads the record and
 /// what outlining settled, never another element's plan (ADR 0029).
 impl<'a> Planning<'a> {
@@ -564,6 +568,10 @@ impl<'a> Planning<'a> {
     /// An answer's feedbacks (the structure-pages group): how many its
     /// awards show, and the first, from the first award showing one, else
     /// the empty text, as the current core's `feedbacks` joins its awards'.
+    /// It reads only the awards that may show one ([`Self::may_show_feedback`]),
+    /// two ports each, and none past [`MAX_FEEDBACK_AWARDS`] of them: an
+    /// element has fewer than 256 ports (`Port`), and the answer's own
+    /// grading takes some for each award too.
     fn answer_feedback(
         &mut self,
         t: TemplateId,
@@ -576,32 +584,34 @@ impl<'a> Planning<'a> {
             .elem_children(t, e)
             .into_iter()
             .filter(|&k| self.rd.owned_row(t, e, k).component_type.plays(Role::Award))
+            .filter(|&k| self.may_show_feedback(t, k))
             .collect();
         let empty = self.ar.intern_literal(d, "");
-        if awards.is_empty() || awards.len() >= usize::from(u8::MAX) {
+        if awards.is_empty() || awards.len() > MAX_FEEDBACK_AWARDS {
             return (
                 Source::constant(0.0),
                 Source::Leaf(Leaf::GivenText(Some(empty))),
             );
         }
         let at = award::Props::PORTS;
+        // How many each shows: 0 when not awarded, so the first award
+        // showing one is the first whose count is not 0.
         let counts: Vec<Port> = awards
             .iter()
             .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.numFeedbacks))))
             .collect();
-        let shows: Vec<Port> = counts
-            .iter()
-            .map(|&c| wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(c)])))
-            .collect();
-        let mut total = counts[0];
-        for &c in &counts[1..] {
-            total = wiring.hidden(Source::computed(OpSpec::Add, vec![total, c]));
-        }
+        let total = wiring.hidden(Source::vector(
+            VecOp::Reduce {
+                op: crate::program::Reduction::Sum,
+                n: byte(awards.len()),
+            },
+            counts.clone(),
+        ));
         let first = wiring.hidden(Source::computed(
             OpSpec::Vec(VecOp::First {
                 n: byte(awards.len()),
             }),
-            shows,
+            counts,
         ));
         let pick = wiring.hidden(Source::computed_k(OpSpec::Add, first, 1.0));
         let mut branches = vec![
@@ -622,6 +632,21 @@ impl<'a> Planning<'a> {
                 branches,
             ),
         )
+    }
+
+    /// Whether award `a` of template `t` may show feedback: whether it, or
+    /// an award it extends, writes `feedbackCodes` or `feedbackText`, which
+    /// [`Self::award_feedback`] reads. One that writes neither shows none.
+    /// An award whose form cannot be read is kept: its own planning
+    /// reports it.
+    fn may_show_feedback(&self, t: TemplateId, a: ElemId) -> bool {
+        let d = self.rd.dast;
+        self.rd.award_form(&self.ar, t, a).map_or(true, |form| {
+            form.attr_els().iter().any(|&el| {
+                d.attr_peek(el, "feedbackCodes").is_some()
+                    || d.attr_peek(el, "feedbackText").is_some()
+            })
+        })
     }
 
     /// An award's feedbacks (the structure-pages group), from its

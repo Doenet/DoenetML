@@ -522,13 +522,7 @@
                         "shows": "3 5 [graph] 9 [graph]"
                     }
                 }
-            ],
-            "expectedFailures": {
-                "cells": {
-                    "ref": "#3163",
-                    "reason": "unsupported tag <module>"
-                }
-            }
+            ]
         },
         {
             "principle": "COPIES-1.7",
@@ -707,12 +701,6 @@
             "doenetML": "<module name=\"m\"><moduleAttributes><text name=\"item\">apple</text></moduleAttributes><p>I like $item.</p></module><module copy=\"$m\" item=\"banana\"/>",
             "expect": {
                 "shows": "I like apple. I like banana."
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "#3163",
-                    "reason": "unsupported tag <module>"
-                }
             }
         },
         {

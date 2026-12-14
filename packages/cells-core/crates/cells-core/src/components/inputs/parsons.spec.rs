@@ -201,4 +201,16 @@ spec! {
         doenet r#"<parsons><block>a</block><block></block><block>c</block></parsons>"#;
         diagnostics["doenet-w0264"]
     }
+
+    case "the most blocks, shuffled and their indentation graded" {
+        doenet r#"<boolean name="off">false</boolean><parsons name="p" maxIndent="3" disabled="$off"><block indent="1">b1</block><block indent="0">b2</block><block indent="1">b3</block><block indent="0">b4</block><block indent="1">b5</block><block indent="0">b6</block><block indent="1">b7</block><block indent="0">b8</block><block indent="1">b9</block><block indent="0">b10</block></parsons>"#;
+        expect { "p.numBlocks" = 10, "p.indentationGraded" = 1 }
+        act("p", "updateArrangement", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0])
+        expect { "p.correct" = 1 }
+    }
+
+    case "one block more than it holds" {
+        doenet r#"<parsons name="p"><block indent="1">b1</block><block indent="0">b2</block><block indent="1">b3</block><block indent="0">b4</block><block indent="1">b5</block><block indent="0">b6</block><block indent="1">b7</block><block indent="0">b8</block><block indent="1">b9</block><block indent="0">b10</block><block indent="1">b11</block></parsons>"#;
+        diagnostics["cells-unsupported"]
+    }
 }

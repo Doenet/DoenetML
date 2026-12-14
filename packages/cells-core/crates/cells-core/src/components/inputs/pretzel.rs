@@ -26,8 +26,12 @@ use crate::program::{Reduction, SymKind, VecOp};
 use crate::tick::Request;
 
 /// The most problems of a `<pretzel>`: its credit reads three cells a
-/// problem.
-pub(crate) const MAX_PROBLEMS: usize = crate::limits::MAX_VEC_IN / 3;
+/// problem, of at most [`crate::limits::MAX_VEC_IN`]; and an element has
+/// fewer than 256 ports (`Port`), of which each problem takes about a
+/// dozen (its four lists' entries, its place drawn, its pair, its
+/// response and the three its credit reads), so 21 shuffled problems
+/// overflow them.
+pub(crate) const MAX_PROBLEMS: usize = 20;
 
 /// The modes of a `<pretzel>`, the first its default.
 const MODES: &[&str] = &["pretzel", "circuit"];

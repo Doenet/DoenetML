@@ -9,3 +9,5 @@ attempts, a disabled pretzel and a hand-graded one: cells 79 · essential 24 · 
 a section-wide check work submits its pretzels, and scores them: cells 73 · essential 15 · constant 17 · instrs 36 · components 11
 a problem without a statement or an answer: cells 40 · essential 11 · constant 14 · instrs 14 · components 12
 a circuit whose first problem is a distractor: cells 38 · essential 11 · constant 14 · instrs 12 · components 13
+the most problems, shuffled: cells 205 · essential 65 · constant 71 · instrs 68 · components 104
+one problem more than it holds: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

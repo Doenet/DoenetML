@@ -4,1148 +4,7 @@
 import type { KnownFailure } from "./knownFailure";
 
 export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
-    // error doenet-e0002: unsupported tag <…> (285)
-    "concepts/essentialConcepts.mdx#45ca5c1413": {
-        ref: "#2975",
-        reason: "doenet-e0002: unsupported tag <codeEditor>",
-    },
-    "concepts/references.mdx#7053370a6e": {
-        ref: "#2978",
-        reason: "doenet-e0002: unsupported tag <module>",
-    },
-    "guides/accessible-activities.mdx#5beeb37876": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <description>",
-    },
-    "guides/accessible-interactive-graphs.mdx#547dc4e9db": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "guides/accessible-interactive-graphs.mdx#806042d987": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <description>",
-    },
-    "guides/accessible-interactive-graphs.mdx#ccdd8e0032": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <description>",
-    },
-    "guides/charting-a-simulation.mdx#62c372db05": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "guides/charting-a-simulation.mdx#d4948ab372": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "guides/charting-a-simulation.mdx#f50cdbfcda": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/animateFromSequence.mdx#17c39dd849": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#2a0616e4a7": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#35ca0fcf65": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#40eafafb42": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#4a6174ec7f": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#6d8bbf06e3": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#94d63fa4af": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#9aa074270e": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#d1fbd7b419": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#db4175b18d": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#ea7f1a2975": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#ee127ec0fe": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#ef39b3ee35": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#efd6527f08": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#f3fc1b6522": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/annotation.mdx#3d7c77f246": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotation.mdx#9290893b04": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotation.mdx#b14c250138": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotation.mdx#ece8b16b0b": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotation.mdx#f3a68b8f28": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotations.mdx#66953496d6": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotations.mdx#d5927f6e68": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/atom.mdx#3c1d0ce77d": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/atom.mdx#3c3b04e580": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/atom.mdx#56993a1d12": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/atom.mdx#6cde60e3bf": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/atom.mdx#b3ace2461d": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/attractToConstraint.mdx#1d8b870704": {
-        ref: "#2962",
-        reason: "doenet-e0002: unsupported tag <attractToConstraint>",
-    },
-    "reference/attractToConstraint.mdx#47808c685c": {
-        ref: "#2962",
-        reason: "doenet-e0002: unsupported tag <attractToConstraint>",
-    },
-    "reference/attractToConstraint.mdx#58d3fe7cb8": {
-        ref: "#2962",
-        reason: "doenet-e0002: unsupported tag <attractToConstraint>",
-    },
-    "reference/attractToConstraint.mdx#829349be55": {
-        ref: "#2962",
-        reason: "doenet-e0002: unsupported tag <attractToConstraint>",
-    },
-    "reference/blockQuote.mdx#67a894e7fa": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/blockQuote.mdx#ccb8e035c3": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/cardSort.mdx#6b38745eac": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <cardSort>",
-    },
-    "reference/cardSort.mdx#e6d8379b69": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <cardSort>",
-    },
-    "reference/cellBlock.mdx#5ca430e633": {
-        ref: "#2970",
-        reason: "doenet-e0002: unsupported tag <cellBlock>",
-    },
-    "reference/cellBlock.mdx#bc3fb88078": {
-        ref: "#2970",
-        reason: "doenet-e0002: unsupported tag <cellBlock>",
-    },
-    "reference/chart.mdx#07e56601a4": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#1959da3f40": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#1b068ecf76": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#1bab837cd7": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#2e0e5e7811": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#30bb5fbbd3": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#49d29c45c1": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#599f94acf2": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#5f55945300": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#61e4d3e993": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#7fd64d97c4": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#92d7d9eaba": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#93a5911983": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#9a4cac0c66": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#a3a2709833": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#af33d179a2": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#ca93312ce2": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#d5a2d81f13": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#d7e963f587": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#e72a0e4189": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#f407dfa984": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#f66d5f7b6f": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/chart.mdx#fb1295a0ad": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/cobwebPolyline.mdx#080cadade8": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
-    },
-    "reference/cobwebPolyline.mdx#5c36382bf6": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
-    },
-    "reference/cobwebPolyline.mdx#7e577296fd": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
-    },
-    "reference/cobwebPolyline.mdx#bbddcc5df5": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
-    },
-    "reference/codeEditor.mdx#323fb2150f": {
-        ref: "#2975",
-        reason: "doenet-e0002: unsupported tag <codeEditor>",
-    },
-    "reference/codeEditor.mdx#428cff4162": {
-        ref: "#2975",
-        reason: "doenet-e0002: unsupported tag <codeEditor>",
-    },
-    "reference/codeEditor.mdx#459434c4e4": {
-        ref: "#2975",
-        reason: "doenet-e0002: unsupported tag <codeEditor>",
-    },
-    "reference/codeEditor.mdx#55f95a2176": {
-        ref: "#2975",
-        reason: "doenet-e0002: unsupported tag <codeEditor>",
-    },
-    "reference/codeEditor.mdx#a0b80b27df": {
-        ref: "#2975",
-        reason: "doenet-e0002: unsupported tag <codeEditor>",
-    },
-    "reference/codeEditor.mdx#c399c81aa9": {
-        ref: "#2975",
-        reason: "doenet-e0002: unsupported tag <codeEditor>",
-    },
-    "reference/column_table.mdx#2cf43696a5": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#2dbb3e34ef": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#5264582da9": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#81ce5d220f": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#861ee239f7": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#930af75a2c": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#d29fe3f7c3": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#e76b613fe0": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/constraintUnion.mdx#a8de6215b5": {
-        ref: "#2962",
-        reason: "doenet-e0002: unsupported tag <constraintUnion>",
-    },
-    "reference/constraintUnion.mdx#cd9fb615aa": {
-        ref: "#2962",
-        reason: "doenet-e0002: unsupported tag <constraintUnion>",
-    },
-    "reference/convertSetToList.mdx#2689a06973": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <convertSetToList>",
-    },
-    "reference/convertSetToList.mdx#6c4b546d0a": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <convertSetToList>",
-    },
-    "reference/convertSetToList.mdx#f2c551583b": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <convertSetToList>",
-    },
-    "reference/delete.mdx#e4d58de1f6": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <delete>",
-    },
-    "reference/description.mdx#242f28f3f4": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <description>",
-    },
-    "reference/description.mdx#b6172e3599": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <description>",
-    },
-    "reference/displayDoenetML.mdx#68d640a243": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <displayDoenetML>",
-    },
-    "reference/displayDoenetML.mdx#753ae0d4b0": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <displayDoenetML>",
-    },
-    "reference/displayDoenetML.mdx#c47b8f11f9": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <displayDoenetML>",
-    },
-    "reference/div.mdx#9f4dc97b83": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/eigenDecomposition.mdx#32ef212777": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
-    },
-    "reference/eigenDecomposition.mdx#9ca5525afa": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
-    },
-    "reference/eigenDecomposition.mdx#a8ccaebfe6": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
-    },
-    "reference/eigenDecomposition.mdx#d227504c39": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
-    },
-    "reference/eigenDecomposition.mdx#e1b410f547": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
-    },
-    "reference/eigenDecomposition.mdx#ea25dd9ed7": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
-    },
-    "reference/electronConfiguration.mdx#116cd87650": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <electronConfiguration>",
-    },
-    "reference/electronConfiguration.mdx#17c3b66c4f": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/electronConfiguration.mdx#64d5435d2c": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/electronConfiguration.mdx#f48b594f02": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/example.mdx#4d7d3cb802": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/example.mdx#74099ddc5a": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/example.mdx#aae1ea480a": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/example.mdx#d2c38e6a64": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/example.mdx#d63b29d786": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/example.mdx#dbb2c0122f": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/exercise.mdx#28c9867480": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/exercise.mdx#3b1642765f": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/exercise.mdx#52536a42ec": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/exercise.mdx#52d2e7a440": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/exercise.mdx#843b44e2d1": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/feedbackDefinition.mdx#171625d673": {
-        ref: "#2993",
-        reason: "doenet-e0002: unsupported tag <feedbackDefinition>",
-    },
-    "reference/feedbackDefinition.mdx#6b744ffc42": {
-        ref: "#2993",
-        reason: "doenet-e0002: unsupported tag <feedbackDefinition>",
-    },
-    "reference/feedbackDefinition.mdx#de4ce2c550": {
-        ref: "#2993",
-        reason: "doenet-e0002: unsupported tag <feedbackDefinition>",
-    },
-    "reference/figure.mdx#8a22a46d1b": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/givenAnswer.mdx#1d95595ae7": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <givenAnswer>",
-    },
-    "reference/givenAnswer.mdx#d5fc0ae6a1": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <givenAnswer>",
-    },
-    "reference/hasSameFactoring.mdx#000463c2fe": {
-        ref: "#2966",
-        reason: "doenet-e0002: unsupported tag <hasSameFactoring>",
-    },
-    "reference/insert.mdx#a01984d8fa": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <insert>",
-    },
-    "reference/ion.mdx#056b39d8b6": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ion>",
-    },
-    "reference/ion.mdx#1a796ca68a": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ion>",
-    },
-    "reference/ion.mdx#1fb7762910": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ion>",
-    },
-    "reference/ion.mdx#53d74e4d14": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ion>",
-    },
-    "reference/ion.mdx#7eb798992f": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ion>",
-    },
-    "reference/ion.mdx#7eccb0b00d": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ion>",
-    },
-    "reference/ion.mdx#8cb8bdbcb5": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ion>",
-    },
-    "reference/ion.mdx#c2ae761af9": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/ion.mdx#d8c980c70e": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ion>",
-    },
-    "reference/ionicCompound.mdx#3c23dcfdb7": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ionicCompound>",
-    },
-    "reference/ionicCompound.mdx#43c21965bf": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ionicCompound>",
-    },
-    "reference/ionicCompound.mdx#79d8056141": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ionicCompound>",
-    },
-    "reference/ionicCompound.mdx#ac1aa076c7": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <ionicCompound>",
-    },
-    "reference/li.mdx#445a605394": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/list.mdx#f985835215": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/lorem.mdx#5cbe6bf634": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/lorem.mdx#6010ac3610": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/lorem.mdx#af6935a81f": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/lorem.mdx#af9a4e16d8": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/lorem.mdx#c41e3201ce": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/matchesPattern.mdx#89062a58da": {
-        ref: "#2966",
-        reason: "doenet-e0002: unsupported tag <matchesPattern>",
-    },
-    "reference/matchesPattern.mdx#8ba94d7a64": {
-        ref: "#2966",
-        reason: "doenet-e0002: unsupported tag <matchesPattern>",
-    },
-    "reference/matchesPattern.mdx#fe84b17d5d": {
-        ref: "#2966",
-        reason: "doenet-e0002: unsupported tag <matchesPattern>",
-    },
-    "reference/matching.mdx#3411bfa0c4": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/matching.mdx#d35433b019": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/matching.mdx#dfd7d674c5": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/module.mdx#1fb4e03dd3": {
-        ref: "#2978",
-        reason: "doenet-e0002: unsupported tag <module>",
-    },
-    "reference/moduleAttributes.mdx#54c6c269a3": {
-        ref: "#2978",
-        reason: "doenet-e0002: unsupported tag <module>",
-    },
-    "reference/objectives.mdx#5cf3659392": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/odeSystem.mdx#1b5c85031e": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#4e24344cc5": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#661a933d8d": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#7d79b86cbd": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#87d2fb14b2": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#9255265986": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#980a2e4ad1": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#9f76e23ff5": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#9f8f3ede9f": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#b9160e3dbf": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#c3cc9156ca": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#d0c6f03386": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#d4891ae402": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/odeSystem.mdx#e7eb05f964": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/orbitalDiagram.mdx#332acbb1ff": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagram.mdx#64dca3fc0f": {
-        ref: "#2974",
-        reason: "doenet-e0002: unsupported tag <orbitalDiagram>",
-    },
-    "reference/orbitalDiagram.mdx#69472d0782": {
-        ref: "#2974",
-        reason: "doenet-e0002: unsupported tag <orbitalDiagram>",
-    },
-    "reference/orbitalDiagram.mdx#83f6f44894": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagram.mdx#e4cc3fc97c": {
-        ref: "#2974",
-        reason: "doenet-e0002: unsupported tag <orbitalDiagram>",
-    },
-    "reference/orbitalDiagramInput.mdx#02204269f7": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#28fff6ed71": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#2a0abdbb07": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#4a74f6b89e": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#62f4ca59ce": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#a88df7c3f2": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#b8b35d8825": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/orbitalDiagramInput.mdx#e332e9708c": {
-        ref: "#2973",
-        reason: "doenet-e0002: unsupported tag <atom>",
-    },
-    "reference/paginator.mdx#9455344f1c": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <paginator>",
-    },
-    "reference/paginator.mdx#a95e8baac5": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <paginator>",
-    },
-    "reference/paginator.mdx#b1b145df35": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <paginatorControls>",
-    },
-    "reference/paginator.mdx#cb74f4d834": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <paginator>",
-    },
-    "reference/paginatorControls.mdx#843038da54": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <paginator>",
-    },
-    "reference/paginatorControls.mdx#cb74f4d834": {
-        ref: "#2969",
-        reason: "doenet-e0002: unsupported tag <paginator>",
-    },
-    "reference/paragraphs.mdx#c7c836a8d3": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/paragraphs.mdx#d5a4caff78": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/paragraphs.mdx#e8d38478ba": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/parsons.mdx#0d15d2cede": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#3b6d4d6e9f": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#3cea158aec": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#3df82c0277": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#617c2ded8c": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#6196f99357": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#79c629f1bd": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#835b8f813f": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#bdd4b94cc1": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#e7c220e72f": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/parsons.mdx#ef1131c856": {
-        ref: "#2971",
-        reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/pegboard.mdx#125aa67711": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <pegboard>",
-    },
-    "reference/pegboard.mdx#6e97c783fc": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <pegboard>",
-    },
-    "reference/pegboard.mdx#74dcd99f65": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <pegboard>",
-    },
-    "reference/pegboard.mdx#7601a3c238": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <pegboard>",
-    },
-    "reference/pegboard.mdx#d40c2af3b3": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <pegboard>",
-    },
-    "reference/periodicSet.mdx#1c965f2099": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
-    "reference/periodicSet.mdx#9e9870af88": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
-    "reference/periodicSet.mdx#beac547009": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
-    "reference/periodicSet.mdx#c4fbfe87e2": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
-    "reference/pretzel.mdx#3c02a8b77b": {
-        ref: "#2972",
-        reason: "doenet-e0002: unsupported tag <pretzel>",
-    },
-    "reference/pretzel.mdx#7179db5d0f": {
-        ref: "#2972",
-        reason: "doenet-e0002: unsupported tag <pretzel>",
-    },
-    "reference/pretzel.mdx#7a2e73b556": {
-        ref: "#2972",
-        reason: "doenet-e0002: unsupported tag <pretzel>",
-    },
-    "reference/pretzel.mdx#9379648145": {
-        ref: "#2972",
-        reason: "doenet-e0002: unsupported tag <pretzel>",
-    },
-    "reference/pretzel.mdx#ccc50f5f89": {
-        ref: "#2972",
-        reason: "doenet-e0002: unsupported tag <pretzel>",
-    },
-    "reference/problem.mdx#6f8b3ac5c2": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/problem.mdx#d55c0e010a": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/proof.mdx#18dc9c3313": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/proof.mdx#5808eb6d4a": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/proof.mdx#9136f577b1": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/regionBetweenCurveXAxis.mdx#35499d34a5": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurveXAxis>",
-    },
-    "reference/regionBetweenCurveXAxis.mdx#5d320c2e00": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurveXAxis>",
-    },
-    "reference/regionBetweenCurveXAxis.mdx#5fefeb5a68": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurveXAxis>",
-    },
-    "reference/regionBetweenCurveXAxis.mdx#90db25ada7": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurveXAxis>",
-    },
-    "reference/regionBetweenCurveXAxis.mdx#b4e4b34c64": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurveXAxis>",
-    },
-    "reference/regionBetweenCurves.mdx#258ad9c549": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurves>",
-    },
-    "reference/regionBetweenCurves.mdx#b02d1bbf22": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurves>",
-    },
-    "reference/regionBetweenCurves.mdx#c9b2efd474": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurves>",
-    },
-    "reference/regionBetweenCurves.mdx#f36cb7abfa": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurves>",
-    },
-    "reference/regionBetweenCurves.mdx#f606664498": {
-        ref: "#2959",
-        reason: "doenet-e0002: unsupported tag <regionBetweenCurves>",
-    },
-    "reference/rightHandSide.mdx#3a0f141584": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/rightHandSide.mdx#d1e2b6d33c": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/rightHandSide.mdx#d9c7327275": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
-    },
-    "reference/sbsGroup.mdx#fecc01d88a": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/section.mdx#35afb6e02a": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/section.mdx#935f568983": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/section.mdx#b6818e9ba9": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/section.mdx#c6942ebf96": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/section.mdx#ee0b84a213": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/sideBySide.mdx#11e5773586": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/sideBySide.mdx#974e951d33": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/slopeField.mdx#361fc51913": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/solveEquations.mdx#7ccd6372c9": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <solveEquations>",
-    },
-    "reference/solveEquations.mdx#c8c68caa97": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <solveEquations>",
-    },
-    "reference/solveEquations.mdx#e0f8f86a88": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <solveEquations>",
-    },
-    "reference/solveEquations.mdx#e97452425f": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <solveEquations>",
-    },
-    "reference/split.mdx#4913dd04b9": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <split>",
-    },
-    "reference/split.mdx#8630c9732e": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <split>",
-    },
-    "reference/split.mdx#99389a18be": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <split>",
-    },
-    "reference/spreadsheet.mdx#9ff33fe5b3": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/spreadsheet.mdx#b511fcaec5": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/stack.mdx#c12f5fb6e8": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/subsection.mdx#0450a20b2b": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/subsection.mdx#90a057850a": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/subsection.mdx#936259c09f": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/subsection.mdx#cf2ab16ac5": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/subsetOfRealsInput.mdx#22c2886ab4": {
-        ref: "#2976",
-        reason: "doenet-e0002: unsupported tag <subsetOfRealsInput>",
-    },
-    "reference/subsetOfRealsInput.mdx#47f5d3f93d": {
-        ref: "#2976",
-        reason: "doenet-e0002: unsupported tag <subsetOfRealsInput>",
-    },
-    "reference/subsetOfRealsInput.mdx#89ac98fddc": {
-        ref: "#2976",
-        reason: "doenet-e0002: unsupported tag <subsetOfRealsInput>",
-    },
-    "reference/subsetOfRealsInput.mdx#956fc3c8b9": {
-        ref: "#2976",
-        reason: "doenet-e0002: unsupported tag <subsetOfRealsInput>",
-    },
-    "reference/substitute.mdx#3fb6e161d0": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <substitute>",
-    },
-    "reference/substitute.mdx#564a4f2992": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <substitute>",
-    },
-    "reference/substitute.mdx#5dd4ef1b42": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <substitute>",
-    },
-    "reference/substitute.mdx#a9cb321be9": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <split>",
-    },
-    "reference/substitute.mdx#ac9736f559": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <substitute>",
-    },
-    "reference/substitute.mdx#c83762f701": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <substitute>",
-    },
-    "reference/substitute.mdx#e45dc222b7": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <substitute>",
-    },
-    "reference/substitute.mdx#fb333eb474": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <substitute>",
-    },
-    "reference/substitute.mdx#fcde7efb64": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <substitute>",
-    },
-    "reference/subsubsection.mdx#0d07de9d26": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/subsubsection.mdx#862181eee1": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/subsubsection.mdx#b580708e9a": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/tally.mdx#ca714701f7": {
-        ref: "#2960",
-        reason: "doenet-e0002: unsupported tag <chart>",
-    },
-    "reference/ul.mdx#df0aaf907c": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <lorem>",
-    },
-    "reference/vectorField.mdx#f0cfcba2dc": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/vectorList.mdx#20699f62c0": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#47a0e007ce": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#4ce8cf7143": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#6c5a39d387": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#8613a937d1": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#87d643492d": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#fd7a9d983b": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (225)
+    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (261)
     "concepts/references.mdx#7860ba108f": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it",
@@ -1154,9 +13,17 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
+    "guides/accessible-interactive-graphs.mdx#547dc4e9db": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
     "guides/accessible-interactive-graphs.mdx#ae7fb47451": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'addControls' is not supported on <graph> in this core: nothing reads it, so the tag is made without it",
+    },
+    "guides/accessible-interactive-graphs.mdx#ccdd8e0032": {
+        ref: "#2969",
+        reason: "doenet-e0002: unsupported tag <description>",
     },
     "guides/multiple-choice-questions.mdx#2c63a9db06": {
         ref: "#2991",
@@ -1181,6 +48,30 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/angle.mdx#09bd9b8b8b": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'displayClosedSwatches' is not supported on <legend> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/annotation.mdx#3d7c77f246": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
+    "reference/annotation.mdx#9290893b04": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
+    "reference/annotation.mdx#b14c250138": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
+    "reference/annotation.mdx#f3a68b8f28": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
+    "reference/annotations.mdx#66953496d6": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
+    "reference/annotations.mdx#d5927f6e68": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
     },
     "reference/answer1.mdx#2ef530d298": {
         ref: "#2991",
@@ -1238,10 +129,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer3.mdx#3df1acec3f": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer3.mdx#72315f3549": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
@@ -1258,6 +145,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'name' is not supported on <attractTo> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/attractToConstraint.mdx#58d3fe7cb8": {
+        ref: "#2962",
+        reason: "doenet-e0002: unsupported tag <attractToConstraint>",
+    },
     "reference/attractToGrid.mdx#20164906e6": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'name' is not supported on <attractToGrid> in this core: nothing reads it, so the tag is made without it",
@@ -1265,22 +156,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/award2a.mdx#bc30f86ee2": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/award2b.mdx#5563d3bef2": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/award2b.mdx#f5b18be343": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/award3.mdx#cfff0edcf8": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/award3.mdx#d92c804de9": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/bestFitLine.mdx#859d02ef0a": {
         ref: "#3163",
@@ -1293,6 +168,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/bezierControls.mdx#249b9c6d22": {
         ref: "#2999",
         reason: "cells-unsupported-attribute: attribute 'alwaysVisible' is not supported on <bezierControls> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/blockQuote.mdx#ccb8e035c3": {
+        ref: "#2968",
+        reason: "doenet-e0002: unsupported tag <lorem>",
     },
     "reference/boolean.mdx#5075d916a1": {
         ref: "#2990",
@@ -1322,10 +201,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/callAction.mdx#a9a5e3157c": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'number' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/callAction.mdx#dab26697d0": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
@@ -1337,6 +212,62 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/cell.mdx#bd0fbda5f0": {
         ref: "#2970",
         reason: "cells-unsupported-attribute: attribute 'prefill' is not supported on <cell> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/cellBlock.mdx#5ca430e633": {
+        ref: "#2970",
+        reason: "doenet-e0002: unsupported tag <cellBlock>",
+    },
+    "reference/cellBlock.mdx#bc3fb88078": {
+        ref: "#2970",
+        reason: "doenet-e0002: unsupported tag <cellBlock>",
+    },
+    "reference/chart.mdx#07e56601a4": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#1959da3f40": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#30bb5fbbd3": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#49d29c45c1": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#5f55945300": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#9a4cac0c66": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#ca93312ce2": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#d5a2d81f13": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#e72a0e4189": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#f407dfa984": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#f66d5f7b6f": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#fb1295a0ad": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
     },
     "reference/choice.mdx#0e97547002": {
         ref: "#2993",
@@ -1365,6 +296,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/circle.mdx#5bc83fa1c7": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <circle> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/cobwebPolyline.mdx#bbddcc5df5": {
+        ref: "#2961",
+        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
     },
     "reference/collect.mdx#3e0ddd8ea4": {
         ref: "#3163",
@@ -1738,6 +673,42 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'level' is not supported on <ol> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/orbitalDiagram.mdx#69472d0782": {
+        ref: "#2974",
+        reason: "doenet-e0002: unsupported tag <orbitalDiagram>",
+    },
+    "reference/orbitalDiagramInput.mdx#02204269f7": {
+        ref: "#2973",
+        reason: "doenet-e0002: unsupported tag <atom>",
+    },
+    "reference/orbitalDiagramInput.mdx#28fff6ed71": {
+        ref: "#2973",
+        reason: "doenet-e0002: unsupported tag <atom>",
+    },
+    "reference/orbitalDiagramInput.mdx#2a0abdbb07": {
+        ref: "#2973",
+        reason: "doenet-e0002: unsupported tag <atom>",
+    },
+    "reference/orbitalDiagramInput.mdx#4a74f6b89e": {
+        ref: "#2973",
+        reason: "doenet-e0002: unsupported tag <atom>",
+    },
+    "reference/orbitalDiagramInput.mdx#62f4ca59ce": {
+        ref: "#2973",
+        reason: "doenet-e0002: unsupported tag <atom>",
+    },
+    "reference/orbitalDiagramInput.mdx#a88df7c3f2": {
+        ref: "#2973",
+        reason: "doenet-e0002: unsupported tag <atom>",
+    },
+    "reference/orbitalDiagramInput.mdx#b8b35d8825": {
+        ref: "#2973",
+        reason: "doenet-e0002: unsupported tag <atom>",
+    },
+    "reference/orbitalDiagramInput.mdx#e332e9708c": {
+        ref: "#2973",
+        reason: "doenet-e0002: unsupported tag <atom>",
+    },
     "reference/page.mdx#dd9b4c8a5b": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
@@ -1749,6 +720,18 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/parabola.mdx#e4e368fd5a": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <parabola> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/parsons.mdx#3b6d4d6e9f": {
+        ref: "#2971",
+        reason: "doenet-e0002: unsupported tag <parsons>",
+    },
+    "reference/periodicSet.mdx#1c965f2099": {
+        ref: "#2967",
+        reason: "doenet-e0002: unsupported tag <periodicSet>",
+    },
+    "reference/periodicSet.mdx#c4fbfe87e2": {
+        ref: "#2967",
+        reason: "doenet-e0002: unsupported tag <periodicSet>",
     },
     "reference/point.mdx#0b601ff63b": {
         ref: "#2985",
@@ -1797,6 +780,14 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/ref.mdx#989fb296a7": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'createButton' is not supported on <ref> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/regionBetweenCurveXAxis.mdx#90db25ada7": {
+        ref: "#2959",
+        reason: "doenet-e0002: unsupported tag <regionBetweenCurveXAxis>",
+    },
+    "reference/regionBetweenCurves.mdx#f36cb7abfa": {
+        ref: "#2959",
+        reason: "doenet-e0002: unsupported tag <regionBetweenCurves>",
     },
     "reference/regularPolygon.mdx#03b175757d": {
         ref: "#3163",
@@ -1866,6 +857,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2997",
         reason: "cells-unsupported-attribute: attribute 'type' is not supported on <slider> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/slopeField.mdx#361fc51913": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
     "reference/spreadsheet.mdx#01939944c0": {
         ref: "#2970",
         reason: "cells-unsupported-attribute: attribute 'minNumColumns' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
@@ -1917,6 +912,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/summaryStatistics.mdx#ca43abc543": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <sampleRandomNumbers> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/tally.mdx#ca714701f7": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
     },
     "reference/textInput.mdx#00e043c9cb": {
         ref: "#2995",
@@ -2010,6 +1009,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <vector> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/vectorField.mdx#f0cfcba2dc": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
     "reference/video.mdx#64a2320135": {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'aspectRatio' is not supported on <video> in this core: nothing reads it, so the tag is made without it",
@@ -2046,7 +1049,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (141)
+    // error cells-unknown-prop: component '…' has no prop '…' (155)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -2067,6 +1070,14 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'alpha' has no prop 'chooseReflexAngle'",
     },
+    "reference/animateFromSequence.mdx#9aa074270e": {
+        ref: "#2977",
+        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
+    },
+    "reference/animateFromSequence.mdx#db4175b18d": {
+        ref: "#2977",
+        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
+    },
     "reference/answer3.mdx#2379656f86": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numSubmittedResponses'",
@@ -2074,6 +1085,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/answer3.mdx#299c403431": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
+    },
+    "reference/answer3.mdx#3df1acec3f": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/answer4.mdx#0e5abc8a4b": {
         ref: "#2983",
@@ -2087,9 +1102,25 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'al' has no prop 'latex'",
     },
+    "reference/award2b.mdx#5563d3bef2": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/award2b.mdx#f5b18be343": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
     "reference/award3.mdx#550e895842": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'",
+    },
+    "reference/award3.mdx#cfff0edcf8": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/award3.mdx#d92c804de9": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/bestFitLine.mdx#2fc40efb28": {
         ref: "#3163",
@@ -2247,6 +1278,18 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'ep' has no prop 'switchable'",
     },
+    "reference/feedbackDefinition.mdx#171625d673": {
+        ref: "#2993",
+        reason: "doenet-e0002: unsupported tag <feedbackDefinition>",
+    },
+    "reference/feedbackDefinition.mdx#6b744ffc42": {
+        ref: "#2993",
+        reason: "doenet-e0002: unsupported tag <feedbackDefinition>",
+    },
+    "reference/feedbackDefinition.mdx#de4ce2c550": {
+        ref: "#2993",
+        reason: "doenet-e0002: unsupported tag <feedbackDefinition>",
+    },
     "reference/footnote.mdx#29d9b271af": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'foot1' has no prop 'footnoteTag'",
@@ -2346,6 +1389,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/lineSegment.mdx#c43746baef": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'segment1' has no prop 'points'",
+    },
+    "reference/matchesPattern.mdx#fe84b17d5d": {
+        ref: "#2966",
+        reason: "doenet-e0002: unsupported tag <matchesPattern>",
     },
     "reference/math2.mdx#120b6bb195": {
         ref: "#3163",
@@ -2483,6 +1530,14 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'poly1' has no prop 'styleDescription'",
     },
+    "reference/regionBetweenCurveXAxis.mdx#35499d34a5": {
+        ref: "#2959",
+        reason: "doenet-e0002: unsupported tag <regionBetweenCurveXAxis>",
+    },
+    "reference/regionBetweenCurves.mdx#c9b2efd474": {
+        ref: "#2959",
+        reason: "doenet-e0002: unsupported tag <regionBetweenCurves>",
+    },
     "reference/regularPolygon.mdx#9903d825ef": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'square1' has no prop 'circumRadius'",
@@ -2530,6 +1585,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/styleDefinition.mdx#3b9dfe50b3": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'redCircle' has no prop 'styleDescriptionWithNoun'",
+    },
+    "reference/substitute.mdx#a9cb321be9": {
+        ref: "#2968",
+        reason: "doenet-e0002: unsupported tag <split>",
     },
     "reference/tabular.mdx#9315eb150b": {
         ref: "#3163",
@@ -2708,7 +1767,189 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2678",
         reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
     },
-    // error cells-arity-mismatch: prop '…' of <…> expects N cell(s) but the reference supplies N (17)
+    // error cells-no-default-prop: '…' has no default prop, so a bare reference to it cannot supply a value (23)
+    "guides/charting-a-simulation.mdx#5b1ba133eb": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: '<repeat>#5' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    "guides/charting-a-simulation.mdx#62c372db05": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "guides/charting-a-simulation.mdx#d4948ab372": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "guides/charting-a-simulation.mdx#f50cdbfcda": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#1b068ecf76": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#1bab837cd7": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#2e0e5e7811": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#599f94acf2": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#61e4d3e993": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#7fd64d97c4": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#92d7d9eaba": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#93a5911983": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#a3a2709833": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#af33d179a2": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/chart.mdx#d7e963f587": {
+        ref: "#2960",
+        reason: "doenet-e0002: unsupported tag <chart>",
+    },
+    "reference/gcd.mdx#d6d9f69e55": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    "reference/group.mdx#b371499676": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: 'points' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    "reference/latex.mdx#8b281ac5a2": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: 'formula' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    "reference/lcm.mdx#e0f390a345": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    "reference/list.mdx#983a097bf2": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: 'l' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    "reference/regularPolygon.mdx#4127b675ae": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: 'square' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    "reference/shuffle.mdx#2c52296f2f": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: '<group>#3' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    "tutorials/introdTutorial/iT1-4-comparison-math.mdx#aa02dfec66": {
+        ref: "#3163",
+        reason: "cells-no-default-prop: 'abSum' has no default prop, so a bare reference to it cannot supply a value",
+    },
+    // error doenet-e0002: unsupported tag <…> (22)
+    "reference/cardSort.mdx#6b38745eac": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <cardSort>",
+    },
+    "reference/cardSort.mdx#e6d8379b69": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <cardSort>",
+    },
+    "reference/column_table.mdx#2cf43696a5": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/column_table.mdx#2dbb3e34ef": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/column_table.mdx#5264582da9": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/column_table.mdx#81ce5d220f": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/column_table.mdx#861ee239f7": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/column_table.mdx#930af75a2c": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/column_table.mdx#d29fe3f7c3": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/column_table.mdx#e76b613fe0": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/matching.mdx#3411bfa0c4": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
+    },
+    "reference/matching.mdx#d35433b019": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
+    },
+    "reference/matching.mdx#dfd7d674c5": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
+    },
+    "reference/spreadsheet.mdx#9ff33fe5b3": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/spreadsheet.mdx#b511fcaec5": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
+    },
+    "reference/vectorList.mdx#20699f62c0": {
+        ref: "#2678",
+        reason: "doenet-e0002: unsupported tag <vectorList>",
+    },
+    "reference/vectorList.mdx#47a0e007ce": {
+        ref: "#2678",
+        reason: "doenet-e0002: unsupported tag <vectorList>",
+    },
+    "reference/vectorList.mdx#4ce8cf7143": {
+        ref: "#2678",
+        reason: "doenet-e0002: unsupported tag <vectorList>",
+    },
+    "reference/vectorList.mdx#6c5a39d387": {
+        ref: "#2678",
+        reason: "doenet-e0002: unsupported tag <vectorList>",
+    },
+    "reference/vectorList.mdx#8613a937d1": {
+        ref: "#2678",
+        reason: "doenet-e0002: unsupported tag <vectorList>",
+    },
+    "reference/vectorList.mdx#87d643492d": {
+        ref: "#2678",
+        reason: "doenet-e0002: unsupported tag <vectorList>",
+    },
+    "reference/vectorList.mdx#fd7a9d983b": {
+        ref: "#2678",
+        reason: "doenet-e0002: unsupported tag <vectorList>",
+    },
+    // error cells-arity-mismatch: prop '…' of <…> expects N cell(s) but the reference supplies N (20)
     "guides/charting-a-simulation.mdx#c10eea1402": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 60",
@@ -2745,6 +1986,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
     },
+    "reference/eigenDecomposition.mdx#32ef212777": {
+        ref: "#2965",
+        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+    },
     "reference/indexOf.mdx#8ae99be990": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <indexOf> expects 1 cell(s) but the reference supplies 3",
@@ -2760,6 +2005,14 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/mathInput.mdx#04bf54f724": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
+    },
+    "reference/paginator.mdx#a95e8baac5": {
+        ref: "#2969",
+        reason: "doenet-e0002: unsupported tag <paginator>",
+    },
+    "reference/paginator.mdx#efad351523": {
+        ref: "#3163",
+        reason: "cells-boxed-referent: '$steps' names a component with an error of its own, so this cannot be planned from it",
     },
     "reference/searchSorted.mdx#702718f5cc": {
         ref: "#3163",
@@ -2846,81 +2099,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2678",
         reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
     },
-    // error cells-no-default-prop: '…' has no default prop, so a bare reference to it cannot supply a value (9)
-    "guides/charting-a-simulation.mdx#5b1ba133eb": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: '<repeat>#5' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    "reference/gcd.mdx#d6d9f69e55": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    "reference/group.mdx#b371499676": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: 'points' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    "reference/latex.mdx#8b281ac5a2": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: 'formula' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    "reference/lcm.mdx#e0f390a345": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    "reference/list.mdx#983a097bf2": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: 'l' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    "reference/regularPolygon.mdx#4127b675ae": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: 'square' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    "reference/shuffle.mdx#2c52296f2f": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: '<group>#3' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    "tutorials/introdTutorial/iT1-4-comparison-math.mdx#aa02dfec66": {
-        ref: "#3163",
-        reason: "cells-no-default-prop: 'abSum' has no default prop, so a bare reference to it cannot supply a value",
-    },
-    // error cells-unsupported: unsupported: a <…> inside a <…> (9)
-    "guides/advanced-mathematical-questions.mdx#2144309c9c": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <hasSameFactoring> inside a <when>",
-    },
-    "reference/boolean.mdx#184fcd5654": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <list> inside a <boolean>",
-    },
-    "reference/list.mdx#f106e3dd54": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <list> inside a <boolean>",
-    },
-    "reference/problem.mdx#62adc5e2f1": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <hasSameFactoring> inside a <when>",
-    },
-    "reference/when.mdx#3f5439033d": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
-    },
-    "reference/when.mdx#511b35875c": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
-    },
-    "reference/when.mdx#544d548c7c": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
-    },
-    "reference/when.mdx#5c3eaec55f": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
-    },
-    "reference/when.mdx#f4ca9d1f7b": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
-    },
-    // error cells-uncopyable-type: cannot copy a <…> (8)
+    // error cells-uncopyable-type: cannot copy a <…> (9)
     "reference/collect.mdx#40f693b6eb": {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <collect>",
@@ -2932,6 +2111,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/count.mdx#8d9f211bf0": {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <collect>",
+    },
+    "reference/div.mdx#9f4dc97b83": {
+        ref: "#2968",
+        reason: "doenet-e0002: unsupported tag <lorem>",
     },
     "reference/list.mdx#3807352421": {
         ref: "#3015",
@@ -2986,6 +2169,35 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "doenet-w0104: unknown reference '$f.formula'",
     },
+    // error cells-unsupported: unsupported: a <…> inside a <…> (7)
+    "reference/boolean.mdx#184fcd5654": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: a <list> inside a <boolean>",
+    },
+    "reference/list.mdx#f106e3dd54": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: a <list> inside a <boolean>",
+    },
+    "reference/when.mdx#3f5439033d": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
+    },
+    "reference/when.mdx#511b35875c": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
+    },
+    "reference/when.mdx#544d548c7c": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
+    },
+    "reference/when.mdx#5c3eaec55f": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
+    },
+    "reference/when.mdx#f4ca9d1f7b": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: a <list> inside a <when>",
+    },
     // error cells-unsupported: unsupported: a <…> prefill other than literal math (6)
     "reference/matrixInput.mdx#1a234ae335": {
         ref: "#3163",
@@ -3011,27 +2223,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math",
     },
-    // error cells-boxed-referent: '…' names a component with an error of its own, so this cannot be planned from it (5)
-    "reference/animateFromSequence.mdx#25802fe80b": {
-        ref: "#3163",
-        reason: "cells-boxed-referent: '$countUp' names a component with an error of its own, so this cannot be planned from it",
-    },
-    "reference/callAction.mdx#70044d6a94": {
-        ref: "#3163",
-        reason: "cells-boxed-referent: '$countUp' names a component with an error of its own, so this cannot be planned from it",
-    },
-    "reference/callAction.mdx#d500412926": {
-        ref: "#3163",
-        reason: "cells-boxed-referent: '$countUp' names a component with an error of its own, so this cannot be planned from it",
-    },
-    "reference/callAction.mdx#f379436875": {
-        ref: "#3163",
-        reason: "cells-boxed-referent: '$countDown' names a component with an error of its own, so this cannot be planned from it",
-    },
-    "reference/paginator.mdx#efad351523": {
-        ref: "#3163",
-        reason: "cells-boxed-referent: '$steps' names a component with an error of its own, so this cannot be planned from it",
-    },
     // error cells-unsupported: unsupported: <…> among the constraints (5)
     "reference/animateFromSequence.mdx#7928e1ff84": {
         ref: "#3163",
@@ -3052,6 +2243,27 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/sign.mdx#fcd5ec6f3f": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: <evaluate> among the constraints",
+    },
+    // error cells-unsupported: unsupported: a <…> inside an <…> (5)
+    "reference/answer2a.mdx#c5e91cb0d7": {
+        ref: "#2678",
+        reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
+    },
+    "reference/award2a.mdx#fd48b19594": {
+        ref: "#2678",
+        reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
+    },
+    "reference/feedback.mdx#15f46f188e": {
+        ref: "#2678",
+        reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
+    },
+    "reference/odeSystem.mdx#7d79b86cbd": {
+        ref: "#2961",
+        reason: "doenet-e0002: unsupported tag <odeSystem>",
+    },
+    "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
+        ref: "#2678",
+        reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
     // error cells-not-indexable: '…' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed (4)
     "concepts/references.mdx#30d80f2a14": {
@@ -3104,22 +2316,22 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
-    // error cells-unsupported: unsupported: a <…> inside an <…> (4)
-    "reference/answer2a.mdx#c5e91cb0d7": {
-        ref: "#2678",
-        reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
+    // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, a function with '…': name an <…> and write its value as a reference (4)
+    "reference/odeSystem.mdx#9255265986": {
+        ref: "#2961",
+        reason: "doenet-e0002: unsupported tag <odeSystem>",
     },
-    "reference/award2a.mdx#fd48b19594": {
-        ref: "#2678",
-        reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
+    "reference/odeSystem.mdx#980a2e4ad1": {
+        ref: "#2961",
+        reason: "doenet-e0002: unsupported tag <odeSystem>",
     },
-    "reference/feedback.mdx#15f46f188e": {
-        ref: "#2678",
-        reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
+    "reference/odeSystem.mdx#9f76e23ff5": {
+        ref: "#2961",
+        reason: "doenet-e0002: unsupported tag <odeSystem>",
     },
-    "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
-        ref: "#2678",
-        reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
+    "reference/odeSystem.mdx#d0c6f03386": {
+        ref: "#2961",
+        reason: "doenet-e0002: unsupported tag <odeSystem>",
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)
     "reference/case.mdx#b7c3ecbf9d": {
@@ -3133,6 +2345,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/conditionalContent.mdx#0992e262cb": {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell",
+    },
+    // error cells-banned: not allowed: '…' must be written as a literal value, not with a reference (3)
+    "reference/animateFromSequence.mdx#40eafafb42": {
+        ref: "#2977",
+        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
+    },
+    "reference/annotation.mdx#ece8b16b0b": {
+        ref: "#2963",
+        reason: "doenet-e0002: unsupported tag <annotations>",
+    },
+    "reference/graph.mdx#835840dcd3": {
+        ref: "#3163",
+        reason: "cells-banned: not allowed: 'width' must be written as a literal value, not with a reference",
     },
     // error cells-banned: not allowed: copying a whole <…>: reference its interface names instead (3)
     "reference/fractionInput.mdx#3c107768de": {
@@ -3182,7 +2407,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math '\\frac{ }{ }': Invalid symbol '\\' (at 0)",
     },
-    // error cells-bad-math: cannot parse math '…': unexpected token RParen (2)
+    // error cells-bad-math: cannot parse math '…': a missing operand (2)
     "reference/answer2b.mdx#f0172c7bca": {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'f()': unexpected token RParen",
@@ -3218,6 +2443,15 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-duplicate-name: duplicate name 'm1'",
     },
+    // error cells-path-too-deep: reference path '…' is too deep; only $… and $… are supported (2)
+    "reference/eigenDecomposition.mdx#d227504c39": {
+        ref: "#2965",
+        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+    },
+    "reference/eigenDecomposition.mdx#ea25dd9ed7": {
+        ref: "#2965",
+        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+    },
     // error cells-unsupported: unsupported: '…' names a component by a cell, which only a value can be read through: name a prop of it (2)
     "reference/repeat.mdx#f42f42373e": {
         ref: "#3163",
@@ -3236,14 +2470,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <award caseInsensitiveMatch>",
     },
-    // error cells-unsupported: unsupported: a <…> inside math: write its content there, or name it and write its value as a reference (2)
-    "guides/accessible-activities.mdx#646609638b": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <description> inside math: write its content there, or name it and write its value as a reference",
+    // error cells-unsupported: unsupported: a periodic set of more than one period (2)
+    "reference/periodicSet.mdx#9e9870af88": {
+        ref: "#2967",
+        reason: "doenet-e0002: unsupported tag <periodicSet>",
     },
-    "reference/description.mdx#6f36ab978b": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a <description> inside math: write its content there, or name it and write its value as a reference",
+    "reference/periodicSet.mdx#beac547009": {
+        ref: "#2967",
+        reason: "doenet-e0002: unsupported tag <periodicSet>",
+    },
+    // does not load (1)
+    "concepts/references.mdx#7053370a6e": {
+        ref: "#2978",
+        reason: "doenet-e0002: unsupported tag <module>",
     },
     // error cells-bad-index: bad index in '…' (1)
     "reference/indexOf.mdx#a4d5b762d5": {
@@ -3265,11 +2504,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-banned: not allowed: 'sortByComponent' must be a literal number: it is read before any value is computed",
     },
-    // error cells-banned: not allowed: '…' must be written as a literal value, not with a reference (1)
-    "reference/graph.mdx#835840dcd3": {
-        ref: "#3163",
-        reason: "cells-banned: not allowed: 'width' must be written as a literal value, not with a reference",
-    },
     // error cells-unsupported: unsupported: '…': both of a curve'…'s (previousControlPoints, nextControlPoints) (1)
     "reference/curve3.mdx#78401246ba": {
         ref: "#3163",
@@ -3284,6 +2518,16 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/answer2b.mdx#1913393085": {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <answer caseInsensitiveMatch>",
+    },
+    // error cells-unsupported: unsupported: <repeat for> takes a list, a sequence, a sampler or a <…>' allIteratesWithInitial or iterates (1)
+    "reference/cobwebPolyline.mdx#7e577296fd": {
+        ref: "#2961",
+        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
+    },
+    // error cells-unsupported: unsupported: a <…> naming other than an input or a point, number, boolean or math (1)
+    "reference/cobwebPolyline.mdx#5c36382bf6": {
+        ref: "#2961",
+        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
     },
     // error cells-unsupported: unsupported: a list's new value of text and references: write the list it is and reference it (1)
     "reference/updateValue.mdx#14b019e0c6": {

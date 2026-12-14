@@ -202,13 +202,15 @@ The rest of the current core's tags:
   `advanceAnimation` every `animationInterval` while `animationOn` holds (ADR
   0116). `feedbackDefinition` defines feedback codes that an award's literal
   `feedbackCodes` read when compiled; an award and an answer report
-  `feedback` and `numFeedbacks`. `module` and `moduleAttributes`: an
+  `feedback` and `numFeedbacks` (an answer joins those of at most 40 awards
+  that write feedback, and shows none past them). `module` and `moduleAttributes`: an
   attribute on a module, or on a copy of it, gives the content of the
   component of its name (ADR 0117).
 - Parsons problems. `parsons`, with its `block`s and `anyOrder`s: `shuffle`
   drawn from the seed, `layout`, `horizontalAlign`, `maxIndent`, `disabled`;
   the arrangement is each block's own row and indent, written by
-  `updateArrangement`; `correct` and `partialCredit`. `pretzel`: its problems'
+  `updateArrangement`; `correct` and `partialCredit`; at most 10 blocks.
+  `pretzel`: at most 20 problems, its problems'
   numbered responses, each problem's own box; `mode="circuit"`,
   `maxNumColumns`; the problem order drawn from the seed; scored and submitted
   as an answer is, also under a section-wide check work.
