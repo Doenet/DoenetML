@@ -288,11 +288,27 @@ impl Document {
     /// unless a follow-up of it (an `<updateValue triggerWhen>`) changes a
     /// response: that answer is submitted then, within the submission, and
     /// not again here. After a rebuild, whose cells are new, nothing is
-    /// submitted.
+    /// submitted. A submission's follow-up may change a response again
+    /// (`<updateValue triggerWhen="$a.justSubmitted">` changing what `a`
+    /// reads), so the submissions one tick sets off, nested or not, are at
+    /// most `MAX_FOLLOW_UPS`, as its follow-ups are; past that an answer
+    /// stays unsubmitted.
     fn submit_changed(&mut self, out: &mut TickOutcome) {
         if out.rebuilt || out.changed.is_empty() {
             return;
         }
+        let outer = self.auto_submitted.is_none();
+        if outer {
+            self.auto_submitted = Some(0);
+        }
+        self.submit_changed_within(out);
+        if outer {
+            self.auto_submitted = None;
+        }
+    }
+
+    /// `submit_changed`, within its count of submissions.
+    fn submit_changed_within(&mut self, out: &mut TickOutcome) {
         let changed: HashSet<_> = out.changed.iter().copied().collect();
         let unsubmitted = |doc: &Self, a: CompIdx| {
             doc.answer_responses(a).iter().any(|&(live, submitted)| {
@@ -310,6 +326,11 @@ impl Document {
             if !unsubmitted(self, a) {
                 continue;
             }
+            let n = self.auto_submitted.unwrap_or(0);
+            if n == MAX_FOLLOW_UPS {
+                return;
+            }
+            self.auto_submitted = Some(n + 1);
             let submitted = self.act(a, "submitAnswer", &[]);
             out.changed.extend(submitted.changed);
             out.dropped.extend(submitted.dropped);

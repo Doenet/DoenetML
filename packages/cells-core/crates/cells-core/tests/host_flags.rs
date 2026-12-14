@@ -231,3 +231,25 @@ fn auto_submit_reports_a_failed_rebuild_of_its_submission() {
     assert_eq!(failure.node, Some(doc.components.dast_node[n.index()]));
     assert_eq!(v(&doc, "n", "value"), 2.0);
 }
+
+/// A submission whose follow-up changes its own answer's response submits
+/// it again, within the submission: the submissions one tick sets off are
+/// at most the follow-ups one tick runs (64), not a recursion without end.
+#[test]
+fn auto_submit_stops_a_submission_that_changes_its_own_response() {
+    let source = r#"<numberInput name="x"><label>x</label></numberInput>
+        <answer name="a"><award><when>$x > 1000</when></award></answer>
+        <updateValue target="$x" newValue="$x+1" type="number" triggerWhen="$a.justSubmitted"/>"#;
+    let mut doc = load_with(
+        source,
+        LoadOptions {
+            auto_submit: true,
+            ..Default::default()
+        },
+    );
+    set(&mut doc, "x", "value", 1.0);
+    assert_eq!(v(&doc, "a", "numSubmissions"), 64.0);
+    // The last submission's follow-up changed x, and it stays unsubmitted.
+    assert_eq!(v(&doc, "x", "value"), 65.0);
+    assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+}
