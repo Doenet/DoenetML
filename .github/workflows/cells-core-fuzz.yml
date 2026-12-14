@@ -12,8 +12,10 @@ name: Cells core fuzz
 # longer it runs: in the first runs, coverage of the three document targets
 # was still rising steadily at ten minutes, and math text levelled off at
 # five; crashes turned up in minutes one to six. So each document target
-# runs twenty minutes and math text ten. A crash found uploads its input
-# as an artifact; reproduce it as packages/cells-core/fuzz/README.md says.
+# runs twenty minutes and math text ten. A crash, a timeout or running out
+# of memory uploads the input as an artifact; reproduce it as
+# packages/cells-core/fuzz/README.md says. A nightly run that finds one also
+# opens an issue for its target, or comments on the one still open.
 
 on:
     schedule:
@@ -29,6 +31,10 @@ jobs:
         name: Fuzz ${{ matrix.target }}
         runs-on: ubuntu-latest
         timeout-minutes: 45
+        permissions:
+            contents: read
+            actions: read
+            issues: write
         strategy:
             fail-fast: false
             matrix:
@@ -70,9 +76,26 @@ jobs:
                       -max_total_time=${{ inputs.seconds || matrix.seconds }} \
                       -timeout=10 -rss_limit_mb=2048 -max_len=262144 -print_final_stats=1
 
+            # libFuzzer writes the input here as crash-*, timeout-* (over
+            # -timeout) or oom-* (over -rss_limit_mb).
             - name: Upload the crash
+              id: upload
               if: failure()
               uses: actions/upload-artifact@v7
               with:
                   name: cells-fuzz-${{ matrix.target }}-crash
                   path: packages/cells-core/fuzz/artifacts/${{ matrix.target }}/
+
+            # One issue per target, so a crash left unfixed adds a comment a
+            # night, not an issue. Nightly runs only: whoever starts a run
+            # by hand is watching it.
+            - name: Open or update the issue
+              if: failure() && github.event_name == 'schedule' && steps.upload.outputs.artifact-url != ''
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TARGET: ${{ matrix.target }}
+                  ARTIFACT: cells-fuzz-${{ matrix.target }}-crash
+                  ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+                  README_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/packages/cells-core/fuzz/README.md#reproduce-a-crash
+              run: bash fuzz/report-crash.sh

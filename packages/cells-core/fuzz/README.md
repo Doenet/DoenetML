@@ -34,8 +34,11 @@ document target, ten for math text, whose coverage levels off sooner.
 
 ## Reproduce a crash
 
-A crash is written to `fuzz/artifacts/<target>/crash-<hash>`; the nightly
-job uploads it as an artifact. To reproduce it:
+A crash is written to `fuzz/artifacts/<target>/crash-<hash>` (an input
+over the time limit to `timeout-<hash>`, over the memory limit to
+`oom-<hash>`). The nightly job uploads it as an artifact and opens an issue
+titled "Cells core fuzz: <target> crash", or comments on that issue while it
+is open (`report-crash.sh`). To reproduce it:
 
 ```sh
 cargo +nightly fuzz run -O <target> fuzz/artifacts/<target>/crash-<hash>
