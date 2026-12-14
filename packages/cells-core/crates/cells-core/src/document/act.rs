@@ -284,25 +284,32 @@ impl Document {
     /// Under `autoSubmit`, submit each answer whose response the tick
     /// changed to other than what it last submitted, in document order,
     /// folding each submission into `out`. A submission changes what an
-    /// answer submitted, not its response, so it submits nothing more. After
-    /// a rebuild, whose cells are new, nothing is submitted.
+    /// answer submitted, not its response, so it submits nothing more,
+    /// unless a follow-up of it (an `<updateValue triggerWhen>`) changes a
+    /// response: that answer is submitted then, within the submission, and
+    /// not again here. After a rebuild, whose cells are new, nothing is
+    /// submitted.
     fn submit_changed(&mut self, out: &mut TickOutcome) {
         if out.rebuilt || out.changed.is_empty() {
             return;
         }
         let changed: HashSet<_> = out.changed.iter().copied().collect();
+        let unsubmitted = |doc: &Self, a: CompIdx| {
+            doc.answer_responses(a).iter().any(|&(live, submitted)| {
+                changed.contains(&live)
+                    && doc.cells[live.index()].to_bits() != doc.cells[submitted.index()].to_bits()
+            })
+        };
         let answers: Vec<CompIdx> = (0..self.n_components())
             .map(|i| CompIdx::new(i as u32))
             .filter(|&a| self.action(a, "submitAnswer").is_some())
-            .filter(|&a| {
-                self.answer_responses(a).iter().any(|&(live, submitted)| {
-                    changed.contains(&live)
-                        && self.cells[live.index()].to_bits()
-                            != self.cells[submitted.index()].to_bits()
-                })
-            })
+            .filter(|&a| unsubmitted(self, a))
             .collect();
         for a in answers {
+            // An earlier submission's follow-ups may have submitted it.
+            if !unsubmitted(self, a) {
+                continue;
+            }
             let submitted = self.act(a, "submitAnswer", &[]);
             out.changed.extend(submitted.changed);
             out.dropped.extend(submitted.dropped);

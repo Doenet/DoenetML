@@ -163,3 +163,26 @@ fn a_component_keeps_the_tag_it_was_written_with() {
     assert_eq!(doc.written_tag(f), Some("feedback"));
     assert_eq!(doc.written_tag(c), Some("conditionalContent"));
 }
+
+/// An answer a submission's follow-up already submitted is not submitted
+/// again: `a1`'s credit sets `c`, which changes `a2`'s response once more,
+/// so `a2` is submitted inside `a1`'s submission, with both inputs set.
+#[test]
+fn auto_submit_submits_an_answer_once_when_a_follow_up_changes_it() {
+    let source = r#"<booleanInput name="b"/><booleanInput name="c"/>
+        <answer name="a1"><award><when>$b</when></award></answer>
+        <answer name="a2"><award><when>$b and $c</when></award></answer>
+        <updateValue target="$c" newValue="true" type="boolean" triggerWhen="$a1.creditAchieved=1"/>"#;
+    let mut doc = load_with(
+        source,
+        LoadOptions {
+            auto_submit: true,
+            ..Default::default()
+        },
+    );
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(v(&doc, "c", "value"), 1.0);
+    assert_eq!(v(&doc, "a1", "numSubmissions"), 1.0);
+    assert_eq!(v(&doc, "a2", "numSubmissions"), 1.0);
+    assert_eq!(v(&doc, "a2", "creditAchieved"), 1.0);
+}
