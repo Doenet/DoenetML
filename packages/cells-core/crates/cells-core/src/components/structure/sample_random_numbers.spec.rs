@@ -1,6 +1,7 @@
 //! `<sampleRandomNumbers>`: `numSamples` numbers drawn at load from the
 //! document seed (`selectsamplerandomnumbers.test.ts`).
 
+use crate::fmath;
 use crate::spec;
 
 spec! {
@@ -48,8 +49,8 @@ spec! {
         doenet r#"<sampleRandomNumbers name="s" type="logNormal" logMean="2" logStandardDeviation="0" numSamples="2"/>
                   <sampleRandomNumbers name="t" type="logNormal" logMean="2" logVariance="4"/>"#;
         expect {
-            "s.numbers" = [2f64.exp(), 2f64.exp()], "s.mean" = 2f64.exp(), "s.variance" = 0,
-            "t.logStandardDeviation" = 2, "t.logVariance" = 4, "t.mean" = 4f64.exp()
+            "s.numbers" = [fmath::exp(2f64), fmath::exp(2f64)], "s.mean" = fmath::exp(2f64), "s.variance" = 0,
+            "t.logStandardDeviation" = 2, "t.logVariance" = 4, "t.mean" = fmath::exp(4f64)
         }
     }
 

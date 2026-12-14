@@ -8,10 +8,10 @@ planning: no planner reads another element's plan. Amended 2026-11-01:
 the stages were numbered passes 1 to 5; they are named for what each
 makes, since a build already has passes (one per settling of the repeat
 counts). Shape is now *outline*, plans *plan* and finish *seal*; ADR
-0029 adds *parse* and *link*. Amended by ADR 0096: outlining boxes an
+0029 adds *parse* and *link*. Amended by ADR 0096: outlining error-boxes an
 element holding one of the parser's error nodes, unless its type shows a
-child's error, as the current core does; such a box keeps its children,
-which are planned and built as any element's (the one box that does).
+child's error, as the current core does; such an error box keeps its children,
+which are planned and built as any element's (the one error box that does).
 
 The compile (ADR 0015) becomes stages over the source, run once each,
 in a fixed order. A stage reads only what earlier stages finished, never
@@ -31,12 +31,12 @@ ADR 0029 adds two: **parse**, between outline and plan, which parses
 every `<math>`'s text once, and **link**, between plan and seal, which
 makes what ties one plan to another once all are made.
 
-An element that fails is boxed (ADR 0013) where it fails and **keeps its
-name**. A reference to a boxed element resolves, and reads an undefined
-value of what the reader expects, with no diagnostic of its own: the box's
-error is its explanation (`Source::undefined` takes the box's `Warned`).
-An extend of a boxed element is boxed in turn, its diagnostic naming the
-referent's box as its cause, in the same stage or when the plans are
+An element that fails is error-boxed (ADR 0013) where it fails and **keeps its
+name**. A reference to an error-boxed element resolves, and reads an undefined
+value of what the reader expects, with no diagnostic of its own: the error box's
+error is its explanation (`Source::undefined` takes the error box's `Warned`).
+An extend of an error-boxed element is error-boxed in turn, its diagnostic naming the
+referent's error box as its cause, in the same stage or when the plans are
 linked (ADR 0029).
 
 We chose this because the compile today does not know what it knows until
@@ -55,11 +55,11 @@ the end, and learns the rest by trial and restart:
   `inline_math` already works around the same hazard by planning a later
   `<math>` ahead of its turn; the rule should be the compile's, not each
   reader's.
-- **Every failure restarts everything.** `plan_and_check` boxes one
+- **Every failure restarts everything.** `plan_and_check` error-boxes one
   element per failure, then plans the whole document again and reruns the
   abstract build.
-- **Boxes cascade.** A boxed element has no name, so every reference to it
-  is an unknown reference, which boxes its reader on the next round. With
+- **Error boxes cascade.** An error-boxed element has no name, so every reference to it
+  is an unknown reference, which error-boxes its reader on the next round. With
   only `P` wrong,
 
   ```
@@ -140,10 +140,10 @@ after outlining, as the type outlining settled.
 
 - **Keep the restart loop and fix order bugs as found.** Rejected: the
   extend bug is one instance of a hazard every planner that reads another
-  element has, and the loop is what makes boxes cascade. Each fix would be
+  element has, and the loop is what makes error boxes cascade. Each fix would be
   local and the hazard global.
-- **Box many elements per round but keep restarting.** Better than one per
-  round, and the cheapest change, but a box still hides its name, so its
+- **Error-box many elements per round but keep restarting.** Better than one per
+  round, and the cheapest change, but an error box still hides its name, so its
   readers still fail a round later. Keeping the name is what stops the
   cascade; batching only shortens it.
 - **Check attributes against a declared list when outlining.** ADR 0021
@@ -170,11 +170,11 @@ after outlining, as the type outlining settled.
   now, so the list does not depend on the order work ran in.
 - A document with *n* independent errors compiles once, not *n* + 1 times.
   The abstract build may still find an error the stages before it cannot (a
-  cycle has no element to box and fails the load, as now; an element that
-  fails only in the abstract build is boxed and the abstract build runs
+  cycle has no element to error-box and fails the load, as now; an element that
+  fails only in the abstract build is error-boxed and the abstract build runs
   again). That retry remains, and is the only one.
-- The unread-attribute check boxes what it finds and plans once more:
-  a box keeps its name, and read flags are not cleared, so replanning
+- The unread-attribute check error-boxes what it finds and plans once more:
+  an error box keeps its name, and read flags are not cleared, so replanning
   cannot make another attribute unread. Lint reads attributes through a
   lookup that records nothing (`Dast::attr_peek`), so it may run in any
   stage, and runs first.
@@ -185,8 +185,8 @@ after outlining, as the type outlining settled.
   reading: every reader that matches on a referent's type handles `Error`
   as "undefined of what I expect". Its props stay empty, and a build never
   emits it.
-- A renderer sees a reference to a box as undefined, where it now sees a
-  box of its own. The diagnostics list gets shorter by the false errors;
+- A renderer sees a reference to an error box as undefined, where it now sees an
+  error box of its own. The diagnostics list gets shorter by the false errors;
   parity counts against the JavaScript worker may move for documents with
   errors.
 
@@ -202,30 +202,30 @@ says otherwise.
    that becomes a point). Done: `tests/plan_order.rs` loads documents in
    every rotation and the reverse of their siblings to the same values
    and diagnostics.
-2. **Boxes keep their names.** `push_error_elem` keeps the node's name;
+2. **Error boxes keep their names.** `push_error_elem` keeps the node's name;
    resolution and planning treat an `Error` referent as undefined; an
-   extend of a box is boxed with a cause. Removes the cascade. Tests: the
+   extend of an error box is error-boxed with a cause. Removes the cascade. Tests: the
    three-error document above reports one error; any expectation in
    `tests/diagnostics.rs` or `tests/load_errors.rs` that lists a cascaded
    error loses it. Done. What reads a referent's type to plan (an extend,
-   `<constrainTo>`, `<functionIterates function>`) is boxed with
+   `<constrainTo>`, `<functionIterates function>`) is error-boxed with
    `cells-boxed-referent`; a reference reads undefined, the build
-   resolving a box as it does a missing index. A path through a box ends
-   at it, so the box's descendants' names (`$g.A` of a boxed `g`) read
+   resolving an error box as it does a missing index. A path through an error box ends
+   at it, so the error box's descendants' names (`$g.A` of an error-boxed `g`) read
    undefined too, while a bare `$A` of a descendant is still unknown,
-   since a box has no children. A box for a duplicate name stays unnamed.
-   The golden diff changes only by a box's path, now its name.
+   since an error box has no children. An error box for a duplicate name stays unnamed.
+   The golden diff changes only by an error box's path, now its name.
 3. **Lint reads without recording.** Add `Dast::attr_peek`, use it in
    `lint.rs`, and run lint first.
-4. **Collect planning's errors in place.** A planner's failure boxes its
+4. **Collect planning's errors in place.** A planner's failure error-boxes its
    element and planning continues; `plan_and_check` loops only on abstract
    build failures. Move the unread-attribute check to the end of planning.
    Done, for outlining and planning: an element that fails in either, and a
-   `$ref` that cannot be planned, is boxed in place
+   `$ref` that cannot be planned, is error-boxed in place
    (`Compiler::box_in_place`), and what is under it (its children, its
    repeats' and choices' templates) is marked dead and never built; a
-   reference to it reads undefined. A failure is still boxed by compiling
-   again when it cannot be boxed in place: something already planned or
+   reference to it reads undefined. A failure is still error-boxed by compiling
+   again when it cannot be error-boxed in place: something already planned or
    cloned what is under it, it has no node (a clone), or it is sealing's (a
    branch interface, a misbound operator), which other elements' plans may
    already name. `tests/diagnostics.rs` checks that four independent errors

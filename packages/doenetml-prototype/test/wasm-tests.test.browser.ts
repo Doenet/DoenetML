@@ -1,13 +1,10 @@
 import { describe, it, expect, afterEach } from "vitest";
 //import { CoreWorker } from "../src";
-import type { CoreWorker, FlatDastRoot } from "@doenet/doenetml-worker";
+import type { CoreWorker } from "@doenet/doenetml-worker";
 import * as Comlink from "comlink";
 
-import {
-    lezerToDast,
-    filterPositionInfo,
-    normalizeDocumentDast,
-} from "@doenet/parser";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { flatDastFilterPositionInfo } from "./utils/flat-dast-filter";
 import { doenetGlobalConfig } from "../src/global-config";
 
 /**
@@ -50,13 +47,6 @@ export function createWrappedCoreWorker() {
  */
 export function toDast(source: string) {
     return normalizeDocumentDast(lezerToDast(source));
-}
-
-/**
- * Filter out position information from FlatDast
- */
-function flatDastFilterPositionInfo(flatDast: FlatDastRoot): FlatDastRoot {
-    return filterPositionInfo(flatDast as any) as any as FlatDastRoot;
 }
 
 /**

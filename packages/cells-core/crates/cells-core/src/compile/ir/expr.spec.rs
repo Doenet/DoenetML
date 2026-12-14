@@ -1,8 +1,8 @@
 //! Numeric math agrees with the symbolic engine (ADR 0083, ADR 0011).
 //!
-//! Math text that lowers to numbers is read by the compile's own parser
-//! and computed by the core's operators, not by the engine; the engine
-//! reads the same text everywhere else. Each case here is computed both
+//! Math text that lowers to numbers is parsed by the engine (ADR 0115)
+//! but computed by the core's operators, not by the engine; the engine
+//! computes the same text everywhere else. Each case here is computed both
 //! ways and compared: the text as a `<number>` (the lowering), and the text
 //! parsed and evaluated by the engine (`evaluate_to_constant`). A function
 //! is checked twice, over a literal (folded when parsed, `Func::eval`) and
