@@ -361,7 +361,7 @@ groups):
 | `planning/*.rs`                  | `impl Planning` (ADR 0031, "The planner context")                                                                            |
 | `link/*.rs`                      | a new `Linking` view: reads outlining's and planning's tables, writes the boxes and `Planned::shares`                         |
 | `seal/*.rs`                      | `impl Seal` (already)                                                                                                        |
-| `boxes.rs`                       | `impl Boxes`, taking the tables it reads as arguments; it writes only its own (ADR 0031, "Boxing")                           |
+| `boxes.rs`                       | `impl Boxes`, taking the tables it reads as arguments; it writes only its own (ADR 0031, "Error-boxing")                           |
 | `refs.rs`, `source.rs`, `values.rs`, `maths.rs`, `points.rs`, `rebase.rs`, `answer.rs`, `record.rs` | a read-only `Source<'a>` context (the DAST, the name table, outlining's rows) that every stage view holds and that `plan_ref` runs over (ADR 0031, "Code more than one stage runs"); methods that also write the reference arena take it `&mut` as a parameter |
 | `mod.rs`                         | stays: the driver, which constructs each view from the previous stages' tables and runs it                                   |
 
