@@ -29,9 +29,20 @@ export type Attempt = {
 };
 
 /** Mark the core as failed, and tell the host. */
-function enterErrorState(dispatch: (action: unknown) => unknown) {
+export function enterErrorState(dispatch: (action: unknown) => unknown) {
     dispatch(_coreReducerActions._setInErrorState(true));
     getHost().setIsInErrorState?.(true);
+}
+
+/** Clear a failure as a reload starts, and tell the host, as `DoenetViewer`
+ * does when its document changes; nothing when there was none. */
+export function leaveErrorState(
+    dispatch: (action: unknown) => unknown,
+    state: RootState,
+) {
+    if (!selfSelector(state).inErrorState) return;
+    dispatch(_coreReducerActions._setInErrorState(false));
+    getHost().setIsInErrorState?.(false);
 }
 
 /**

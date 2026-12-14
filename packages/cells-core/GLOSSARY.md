@@ -1007,7 +1007,8 @@ slots in the wiring's order.
 ## References used in these docs
 
 **ADR 0001, ADR 0032, …** — A decision record in `docs/adr/`, by number.
-"ADR 0032, step 8" is a step of that ADR's migration.
+"ADR 0032, step 8" is a step of that ADR's migration. To see every ADR with
+its status, run `npm run adr-index -w @doenet/cells-core`.
 
 **Plans 2 to 8** — The numbered rounds in which the core was built before
 it joined this repository. Their briefs and measurements are not in this

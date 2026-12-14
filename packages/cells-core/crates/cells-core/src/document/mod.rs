@@ -86,6 +86,11 @@ pub struct Document {
     /// A tick is running: an `autoSubmit` submission's act, which comes
     /// back through `tick_and_follow`, starts no tick of its own.
     in_tick: bool,
+    /// While a tick's answers are submitted automatically, how many
+    /// submissions are nested in the current one of them: a submission's
+    /// follow-ups may change a response, whose submission is nested in it,
+    /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
+    auto_submitted: Option<u32>,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -308,6 +313,7 @@ impl Document {
             auto_submit: false,
             reclaim: reclaim::Reclaim::default(),
             in_tick: false,
+            auto_submitted: None,
         }
     }
 
