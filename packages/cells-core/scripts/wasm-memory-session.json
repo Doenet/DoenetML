@@ -2,11 +2,13 @@
     "comment": [
         "What `node scripts/wasm-memory.mjs --session --check` (Doenet/DoenetML#3022)",
         "records of a long session in one wasm instance of the release build,",
-        "exactly: linear memory in 64 KiB pages after each drive, and the",
-        "runtime strings' bytes after the keystrokes. CI's build job checks",
-        "it; any difference, up or down, fails until this file is recorded",
-        "again (SPEC_UPDATE=1) in the same change, so the difference is in its",
-        "diff. The toolchain is pinned (rust-toolchain.toml), so a bump of it",
+        "linear memory in 64 KiB pages after each drive, and the runtime",
+        "strings' bytes after the keystrokes. CI's build job checks it: a page",
+        "count may move by 2% or 2 pages, whichever is more, since unrelated",
+        "changes to the core move one by a page; past that, or any change in",
+        "the strings' bytes, fails until this file is recorded again",
+        "(SPEC_UPDATE=1) in the same change, so the difference is in its diff.",
+        "The toolchain is pinned (rust-toolchain.toml), so a bump of it",
         "records this file again. No ceilings: what a session keeps is bounded",
         "by #3023's reclaim (`long_session.rs` asserts it). Besides these, the",
         "100th load of sir must hold exactly the memory of the first."
