@@ -12,9 +12,14 @@ export function DastErrorComponent({
     errorNode: DastError;
     children?: React.ReactNode;
 }) {
+    // A warning (a change the core refused, the document unchanged) is
+    // shown as one, and announced politely.
+    const warning = errorNode.error_type === "warning";
+    const className = warning ? "dast-error dast-warning" : "dast-error";
+    const role = warning ? "status" : "alert";
     if (!children) {
         return (
-            <span className="dast-error" role="alert">
+            <span className={className} role={role}>
                 {errorNode.message}
             </span>
         );
@@ -22,7 +27,7 @@ export function DastErrorComponent({
     return (
         <>
             {errorNode.message ? (
-                <span className="dast-error" role="alert">
+                <span className={className} role={role}>
                     {errorNode.message}
                 </span>
             ) : null}

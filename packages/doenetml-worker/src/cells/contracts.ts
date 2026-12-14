@@ -29,15 +29,25 @@ export class Reads {
     _idOf: (component: number) => number;
     /** Throws on a cell that is not an output; null when unchecked. */
     check: ((cell: number) => void) | null;
+    /** The bridge's words in the document's language, by the tag they
+     * name (`CellsWords.bridge`); empty in English. */
+    words: Readonly<Record<string, string>>;
 
     constructor(
         table: CellsTable,
         idOf: (component: number) => number,
         check: ((cell: number) => void) | null,
+        words: Readonly<Record<string, string>> = {},
     ) {
         this.table = table;
         this._idOf = idOf;
         this.check = check;
+        this.words = words;
+    }
+
+    /** The word for `tag` in the document's language, else `english`. */
+    word(tag: string, english: string): string {
+        return this.words[tag] ?? english;
     }
 
     /** The element id of a component a prop names. */
@@ -318,6 +328,8 @@ function ownSetting(
  * not write (ADR 0071); then, for a copy of a prop, the prop's owner and
  * its referents (ADR 0107), as the core's text reads them. */
 function settingsChain(table: CellsTable, c: number): number[] {
+    const known = table.settingsChains.get(c);
+    if (known) return known;
     const chain: number[] = [];
     const from = (start: number | null | undefined) => {
         for (let k = start ?? null; k !== null; k = table.referent(k)) {
@@ -332,6 +344,7 @@ function settingsChain(table: CellsTable, c: number): number[] {
         if (owner !== undefined && owner !== null) break;
     }
     from(owner);
+    table.settingsChains.set(c, chain);
     return chain;
 }
 
@@ -1393,7 +1406,7 @@ export const CONTRACTS: Record<string, Contract> = {
                 divisionDepth: sectionDepth(r.table, c),
                 divisionType: tag,
                 xrefLabel: {
-                    label: word,
+                    label: r.word(tag, word),
                     global_ident: number,
                     local_ident: number,
                     preferred_form: "Global",
@@ -1418,7 +1431,7 @@ export const CONTRACTS: Record<string, Contract> = {
                 divisionDepth: sectionDepth(r.table, c),
                 divisionType: "aside",
                 xrefLabel: {
-                    label: "Aside",
+                    label: r.word("aside", "Aside"),
                     global_ident: number,
                     local_ident: number,
                     preferred_form: "Global",
@@ -1553,7 +1566,7 @@ export const CONTRACTS: Record<string, Contract> = {
                 divisionDepth: sectionDepth(r.table, c),
                 divisionType: "proof",
                 xrefLabel: {
-                    label: title === null ? "Proof" : "",
+                    label: title === null ? r.word("proof", "Proof") : "",
                     global_ident: "",
                     local_ident: "",
                     preferred_form: "Global",
@@ -1570,7 +1583,7 @@ export const CONTRACTS: Record<string, Contract> = {
         props: (r, c) => ({
             open: r.bool(c, "open"),
             canBeClosed: true,
-            sectionName: "Solution",
+            sectionName: r.word("solution", "Solution"),
             hide: false,
         }),
     },

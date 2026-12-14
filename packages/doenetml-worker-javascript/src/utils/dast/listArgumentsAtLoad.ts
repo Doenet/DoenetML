@@ -1,17 +1,17 @@
 /**
- * A list given to a function call gives its items as the arguments (D81):
+ * A list given to a function call gives its items as the arguments (LISTS-1.7):
  * `$$f($l)` is `$$f(2, 5)` for a list `l` of `2` and `5`, as `<evaluate
  * input="$l">` reads it. A list here is what is many things (LISTS-1.3): a
  * `<list>` or a typed list, a `<sequence>`, a `<collect>`, a `<sort>`, a
  * `<shuffle>`, a `<repeat>`, a chooser or sampler of several; and a property
- * holding several values (`$P.xs`), which is a list too (D46 part 1 item 3:
+ * holding several values (`$P.xs`), which is a list too (LISTS-1.8:
  * `<list extend="$P.xs"/>` is a list).
  *
  * A one-shown-thing (a `<conditionalContent>`, or a `<select>` or other
- * chooser written to pick one) stands for what it shows (LISTS-1.3, D72), so it
+ * chooser written to pick one) stands for what it shows (LISTS-1.3, CHOICES-1.8), so it
  * is given as the reference too, as `<evaluate input="$cc">` reads it: a list
  * shown gives its items, one value is one argument, and nothing shown (no
- * case, or an empty one, D73) gives none. Which it shows can change as the
+ * case, or an empty one, VALUES-1.2) gives none. Which it shows can change as the
  * document runs; the `<mathList>` reads it then. So does a name every case
  * or option declares as a list (`$$f($cc.x)`): the shown list's items.
  * A name in an iteration of a repeat (`$$f($r[1].x)`) is the one its
@@ -25,7 +25,7 @@
  * LISTS-2.4), an input or other value whose reference is its value (`$$f($s)`
  * of a `<slider>`). A reference that is an argument by itself to what isn't a value
  * a function takes (`$$f($c)` of a `<circle>`, a `<group>` of several,
- * which is a container and not spread, D81 item 5, or a
+ * which is a container and not spread, LISTS-1.7, or a
  * one-shown-thing that can show either, a case of several components
  * among them, a wrapper of several, LISTS-2.4) is a type mix too,
  * `doenet-w0203` at the reference, and a blank (#2731 items 19–21).
@@ -39,7 +39,7 @@
  *
  * A list whose items aren't values a function takes (`<circle>`s, `<p>`s,
  * a `<group>` of several: what the `<mathList>` takes neither as itself nor
- * through an adapter, D69) is a type mix (D47, D81 item 5): the argument is a
+ * through an adapter, REFERENCES-2.2) is a type mix (VALUES-1.4, LISTS-1.7): the argument is a
  * blank, with `doenet-w0203`, given as a function call's argument
  * (`$$f($cl)`) or in an `<evaluate>`'s `input` (`input="$cl"`). A list of
  * objects that stand in as a math (`<atom>`s, `<point>`s, `<line>`s) gives
@@ -186,7 +186,7 @@ export function spreadListArgumentsAtLoad({
         if (!isOfType("point") && !isOfType("vector") && !isOfType("math")) {
             return;
         }
-        // (a vector's is `xs`, its displacement's entries, D65 item 10:
+        // (a vector's is `xs`, its displacement's entries, PROPERTIES-2.1:
         // `$v.displacement` is one value)
         const property =
             isOfType("point") || isOfType("vector")
@@ -347,7 +347,7 @@ export function spreadListArgumentsAtLoad({
         });
     /**
      * Whether the `<mathList>` of an input takes a component of
-     * `componentType`, as itself or through an adapter (D69), as its child
+     * `componentType`, as itself or through an adapter (REFERENCES-2.2), as its child
      * groups match it (`ChildMatcher`).
      */
     function takes(componentType: string) {
@@ -441,7 +441,7 @@ export function spreadListArgumentsAtLoad({
             const notTaken = items.find((item) =>
                 item.kind === "several"
                     ? // several components are a container, not spread
-                      // (D81 item 5): a `<group>` of several, and a case or
+                      // (LISTS-1.7): a `<group>` of several, and a case or
                       // option of several, a wrapper of several (LISTS-2.4)
                       // as what a one-shown-thing shows. A list it shows is
                       // one item, a list, and spreads.

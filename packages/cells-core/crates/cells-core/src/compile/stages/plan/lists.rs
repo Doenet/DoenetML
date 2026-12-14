@@ -270,7 +270,7 @@ impl<'a> Planning<'a> {
     }
 
     /// A list of components `e` of template `t` (a `<sort>` or
-    /// `<shuffle>` of them, D46 part 2): its children, the components
+    /// `<shuffle>` of them, LISTS-2.5): its children, the components
     /// written in it and the copies its references make, are its rows as
     /// they stand.
     pub(super) fn component_rows(&mut self, t: TemplateId, e: ElemId) {

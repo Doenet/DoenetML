@@ -28,8 +28,7 @@ import { coordinatesValueOf, editKeepsDimension } from "../utils/math";
  * authored `<vector>` has the vector's tail and head, and a drag of it is a
  * drag of that vector.
  *
- * Each entry keeps its own dimension beside entries of another (D53 item
- * 1), as a point list's does: its displacement, tail and head, its text and
+ * Each entry keeps its own dimension beside entries of another (LISTS-2.2), as a point list's does: its displacement, tail and head, its text and
  * what a reference to it gets (`$vl[2]`, `$vl[2].tail`) have its own
  * coordinates, its tail by default the origin of its own dimension, and
  * its renderer draws it with them (`entryNumericalEndpoints`). Only the
@@ -293,7 +292,7 @@ export default class VectorList extends GraphicalValueList {
         // child has them; `null` for another entry. A reference to the
         // whole list reads the list's. Read entry by entry, so that a
         // reference to one entry (`$vl[1].x` in another entry's child) reads
-        // only that entry's child (D79), where the list reads its entries'
+        // only that entry's child (NAMES-1.7), where the list reads its entries'
         // settings so (`listEntrySettingsPerEntry`).
         //
         // A tail or displacement written to an entry from a child
@@ -585,8 +584,8 @@ export default class VectorList extends GraphicalValueList {
                         dependencyValuesByKey,
                         key,
                     );
-                    // A tail keeps the entry's own dimension (D53 item 1,
-                    // D85 item 6): another snaps back whole, rather than
+                    // A tail keeps the entry's own dimension (LISTS-2.2,
+                    // INTERACTION-1.6): another snaps back whole, rather than
                     // being cut to the `<vector>` it comes from (#2775).
                     // vector arithmetic (`$T+(1,1)`) is the coordinates
                     // it evaluates to, as for a `<vector>`'s tail (#2775)
@@ -719,7 +718,7 @@ export default class VectorList extends GraphicalValueList {
         };
 
         // The tail and head of each entry as numbers, which its renderer
-        // draws, with the entry's own number of dimensions (D53 item 1), as
+        // draws, with the entry's own number of dimensions (LISTS-2.2), as
         // a `<vector>` of that dimension has, and as a point list's entry is
         // drawn with its own coordinates (`entryNumericalXs`).
         stateVariableDefinitions.entryNumericalEndpoints = {
@@ -768,7 +767,7 @@ export default class VectorList extends GraphicalValueList {
                             (endpoints) =>
                                 nearestPointOfSegment(
                                     endpoints,
-                                    // the entry's own (D53 item 1)
+                                    // the entry's own (LISTS-2.2)
                                     Array.isArray(endpoints[1])
                                         ? endpoints[1].length
                                         : 1,
@@ -1057,7 +1056,7 @@ function withEndpoints(
 /**
  * The tail of entry `ind`, from `entryTails`'s dependencies: the child's,
  * the one written to it or to its shadowed value, or the origin, with the
- * entry's own number of dimensions (D53 item 1).
+ * entry's own number of dimensions (LISTS-2.2).
  */
 function entryTail(
     {
@@ -1085,7 +1084,7 @@ function entryTail(
             ? me.fromAst(0)
             : coordinatesValue(written);
     // a tail written before a whole-list write changed the entry's
-    // dimension (D85 item 2) is given the entry's
+    // dimension (ACTIONS-1.4) is given the entry's
     const numDimensions = entryNumDimensions?.[ind];
     return Number.isFinite(numDimensions)
         ? withNumDimensions(tail, numDimensions)
@@ -1095,7 +1094,7 @@ function entryTail(
 /**
  * `value`, a math of coordinates, with its first coordinates the numbers
  * `numbers` and the rest as they are: its own number of them, so that a drag
- * in a graph keeps an entry of one dimension (D53 item 1, D85 item 6).
+ * in a graph keeps an entry of one dimension (LISTS-2.2, INTERACTION-1.6).
  */
 function withCoordinates(value, numbers) {
     return vectorOf(
@@ -1122,7 +1121,7 @@ export function withDisplacementsWrittenWithTails(
         returnArrayDependenciesByKey(args) {
             const dependencies = values.returnArrayDependenciesByKey(args);
             if (perEntry) {
-                // each entry's endpoints alone (D79)
+                // each entry's endpoints alone (NAMES-1.7)
                 dependencies.dependenciesByKey = {
                     ...dependencies.dependenciesByKey,
                 };
@@ -1204,7 +1203,7 @@ export function withDisplacementsWrittenWithTails(
                     const given = coordinatesValue(
                         convertValueToMathExpression(value),
                     );
-                    // the entry's own dimension, its source's (D53 item 1)
+                    // the entry's own dimension, its source's (LISTS-2.2)
                     let displacement;
                     if (
                         !editKeepsDimension(given, coordinatesOf(before).length)

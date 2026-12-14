@@ -251,7 +251,7 @@ const SCORED_SECTION_COLORING_RENAMES = renamedScoredSectionAttribute(
 );
 
 /**
- * `submitLabelNoCorrectness` is retired (D66 decision 15, #349): one
+ * `submitLabelNoCorrectness` is retired (#349): one
  * `submitLabel`, whose default depends on `showCorrectness`, labels the button
  * whether or not correctness is shown. On `<answer>` and on every scored
  * section, which take the same pair of attributes: those listed, and the

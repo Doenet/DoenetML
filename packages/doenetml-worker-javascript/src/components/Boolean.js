@@ -13,10 +13,10 @@ import {
 
 export default class BooleanComponent extends InlineComponent {
     static componentType = "boolean";
-    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
-    // never blank: true or false, whatever it is computed from (D88,
+    // never blank: true or false, whatever it is computed from (VALUES-1.3,
     // `BaseComponent.neverBlank`), here and in every tag that extends this
     // one. A blank operand of its logic is not true (`not ＿` is `true`), and
     // a comparison with one is `false` (`evaluateLogic`).

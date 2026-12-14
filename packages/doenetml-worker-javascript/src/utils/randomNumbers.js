@@ -1156,7 +1156,7 @@ export function sampleFromNumberList({
  * shows the same draws (COPIES-1.3). It keeps them rather than drawing again.
  * Draws restored from saved state are kept the same way
  * (`justUpdatedForNewComponent`), so they are made once and never again
- * (CHOICES-1.1); a `copy` carries none and draws its own (D33).
+ * (CHOICES-1.1); a `copy` carries none and draws its own (COPIES-1.1).
  *
  * Carried draws are kept only if they were made from the parameters the
  * sampler has now (`drawnFrom`, which the source records with its draws and
