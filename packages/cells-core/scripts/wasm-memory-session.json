@@ -12,11 +12,11 @@
         "the memory of the first."
     ],
     "recorded": {
-        "pages_at_start": 31,
-        "pages_symbolic_loaded": 32,
-        "pages_after_drags": 79,
-        "pages_after_one_load_of_sir": 198,
-        "pages_after_keystrokes": 675,
+        "pages_at_start": 33,
+        "pages_symbolic_loaded": 34,
+        "pages_after_drags": 80,
+        "pages_after_one_load_of_sir": 199,
+        "pages_after_keystrokes": 677,
         "keystroke_string_bytes": 12502500
     }
 }
