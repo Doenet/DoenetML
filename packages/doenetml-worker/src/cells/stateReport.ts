@@ -39,6 +39,15 @@ export type CellsScoreAndState = {
     answerCredits: number[];
 };
 
+/**
+ * The key a document's local state is kept under (`allowLocalState`): the
+ * JavaScript core's key, `activityId|docId|attemptNumber|cid`, with the
+ * core kind in front, so neither core finds the other's.
+ */
+export function localStateKey(attempt: CellsAttempt): string {
+    return `cells|${attempt.activityId}|${attempt.docId}|${attempt.attemptNumber}`;
+}
+
 /** Who the reports are about (`initialize`'s attempt). */
 export type CellsAttempt = {
     activityId?: string;
@@ -77,7 +86,10 @@ export type StateRefusal =
     /** Another release of the cells core wrote it (ADR 0017 §6). */
     | "otherRelease"
     /** It is not a state report at all. */
-    | "malformed";
+    | "malformed"
+    /** Its core could not restore it: the document changed since in a way
+     * the state cannot follow (ADR 0017). */
+    | "unrestorable";
 
 /**
  * The state to restore from a host's `initialState`, or why it is refused.
