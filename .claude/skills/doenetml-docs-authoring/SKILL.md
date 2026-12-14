@@ -368,6 +368,8 @@ Reference pages double as a curriculum for how to write DoenetML well — so exa
 
 10. **Prefer small, single-concept examples.** Each `### Attribute Example:` or `### Property Example:` should isolate one feature. Save the kitchen-sink example for the top of the page where the component is introduced.
 
+11. **Write lists with `<list>`**, adding `type` (`type="number"`, `type="text"`, `type="point"`, …) only where the list would otherwise be read as another type. A typed list tag (`<mathList>`, `<numberList>`, `<pointList>`, …) appears only in the examples on its own reference page.
+
 ## Math in docs: `$…$` in prose, `<m>` only inside example fences
 
 Two math syntaxes, two contexts, no overlap:
