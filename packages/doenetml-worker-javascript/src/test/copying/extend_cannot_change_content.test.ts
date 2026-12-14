@@ -914,6 +914,11 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
                             `A \`<${tag}>\` makes its content itself, so it can be made only from another \`<${tag}>\`, and \`${source}\` is a value. To show it as it is, write \`${source}\`.`,
                             5,
                         ],
+                        [
+                            "doenet-w0267",
+                            '[deprecation] `<numberList>` is deprecated; use `<list type="number">` instead.',
+                            4,
+                        ],
                     ]);
                     expect(
                         await textsOf(core, resolvePathToNodeIdx, [

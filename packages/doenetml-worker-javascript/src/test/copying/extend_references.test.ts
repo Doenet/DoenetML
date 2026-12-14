@@ -18,7 +18,10 @@ import {
 } from "../utils/actions";
 import me from "math-expressions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { typeAsPresented } from "../utils/list-entries";
 import { childOfInstance } from "../utils/instance-children";
 
@@ -6948,7 +6951,14 @@ describe("Extend and references tests @group2", async () => {
             return {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
-                diagnostics: getDiagnosticsByType(core),
+                // the deprecation of each typed list tag written is checked apart
+                diagnostics: ((all) => ({
+                    ...all,
+                    warnings: besideTypedListTagDeprecations(
+                        all.warnings,
+                        doenetML,
+                    ),
+                }))(getDiagnosticsByType(core)),
             };
         }
 
@@ -7360,7 +7370,14 @@ describe("Extend and references tests @group2", async () => {
             return {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
-                diagnostics: getDiagnosticsByType(core),
+                // the deprecation of each typed list tag written is checked apart
+                diagnostics: ((all) => ({
+                    ...all,
+                    warnings: besideTypedListTagDeprecations(
+                        all.warnings,
+                        doenetML,
+                    ),
+                }))(getDiagnosticsByType(core)),
             };
         }
 
@@ -7564,7 +7581,14 @@ describe("Extend and references tests @group2", async () => {
             return {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
-                diagnostics: getDiagnosticsByType(core),
+                // the deprecation of each typed list tag written is checked apart
+                diagnostics: ((all) => ({
+                    ...all,
+                    warnings: besideTypedListTagDeprecations(
+                        all.warnings,
+                        doenetML,
+                    ),
+                }))(getDiagnosticsByType(core)),
             };
         }
 
