@@ -149,7 +149,7 @@ function build(outDir, features, { dev = false } = {}) {
 // The shipped binding (`pkg/`); with `--test-trap`, only the one the
 // worker's tests load (`pkg-test/`, `npm run build:rust:test`), which adds
 // `Core.panic_for_test` for its tests of the recovery from a trap. No
-// shipped export panics on purpose (ADR 0114).
+// shipped export panics on purpose (ADR 0114, proposed in #3117).
 //
 // The test build is a debug build, about 45 seconds from cold and not a
 // second release build: a release build links the whole program with

@@ -149,8 +149,27 @@ describe.skipIf(!wasmAvailable)("CoreWorker as a DoenetCoreWorker", () => {
 
         expect(reports.length).toBeGreaterThan(0);
         expect(typeof reports[reports.length - 1].score).toBe("number");
+        // The attempt `initialize` named reaches the JavaScript core.
         expect(events).toContainEqual(
-            expect.objectContaining({ verb: "selected" }),
+            expect.objectContaining({
+                verb: "selected",
+                activityId: "activity",
+                docId: "doc",
+                attemptNumber: 2,
+            }),
         );
+    });
+    it("loads the JavaScript core as the variant initialize requested", async () => {
+        const worker: DoenetCoreWorker = new CoreWorker();
+        worker.setCoreType("javascript");
+        const source = `<variantControl numVariants="3"/><selectFromSequence from="1" to="10"/>`;
+        await worker.setSource({
+            source,
+            dast: normalizeDocumentDast(lezerToDast(source), true),
+        });
+        await worker.initialize({ flags: FLAGS, requestedVariantIndex: 2 });
+        await worker.returnDast();
+        const variant = await worker.generatedVariant();
+        expect((variant?.variantInfo as { index: number }).index).toBe(2);
     });
 });

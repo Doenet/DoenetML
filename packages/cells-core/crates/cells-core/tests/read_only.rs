@@ -45,3 +45,20 @@ fn a_read_only_document_refuses_a_submission_and_a_drag() {
     assert!(t.changed.is_empty());
     assert_eq!(doc.cells[x.index()], before);
 }
+
+/// An `<updateValue>` pressed in a read-only document changes nothing, and
+/// does not blame its target for it (`doenet-w0223`).
+#[test]
+fn a_read_only_document_refuses_an_action_without_a_warning() {
+    let mut doc = load(
+        r#"<number name="n">1</number>
+        <updateValue name="u" target="$n" newValue="$n+1"/>"#,
+    )
+    .unwrap();
+    doc.set_read_only(true);
+    let u = doc.resolve_path("u").unwrap();
+    let t = doc.act(u, "updateValue", &[]);
+    assert_eq!(t.dropped.len(), 1);
+    assert!(t.warnings.is_empty(), "{:?}", t.warnings);
+    assert_eq!(doc.value("n", "value"), Some(1.0));
+}
