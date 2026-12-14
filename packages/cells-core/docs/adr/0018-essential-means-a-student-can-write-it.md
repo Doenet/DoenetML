@@ -1,6 +1,6 @@
 # Essential means a student can write it
 
-Status: proposed 2026-10-24. Every migration step is done; see Migration.
+Status: accepted 2026-12-14. Proposed 2026-10-24; every migration step is done; see Migration.
 Amended 2026-10-29: a literal `<number>`'s value is a value slot like any
 other literal, classed by the walk (see Settled while implementing).
 
