@@ -1,4 +1,4 @@
-//! Outlining, a `<list>` (D46 part 1, the list plan, step 1): settled as
+//! Outlining, a `<list>` (LISTS-1.8, the list plan, step 1): settled as
 //! the typed list of its entry type once every name is in the table, from
 //! its literal `type`, else the types of its element children and of what
 //! its references name, else math (the type declares how:
@@ -48,7 +48,7 @@ impl Outlining<'_> {
                         self.add_item_refs(t, e);
                     }
                     // An item whose type the load can't read: a list of
-                    // maths, with a warning suggesting `type` (D46 part 1).
+                    // maths, with a warning suggesting `type` (LISTS-1.8).
                     if self.dast.attr_peek(node, "type").is_none()
                         && let Some(at) = self.list_unreadable(t, e, &refs[k])
                     {
@@ -155,7 +155,7 @@ impl Outlining<'_> {
 
     /// Each `<sort>` or `<shuffle>` of components given by reference
     /// (`<shuffle>$l</shuffle>` of a list of components, `<sort
-    /// sortByProp="x">$a $b</sort>`, D46 part 2) with its `$ref` children,
+    /// sortByProp="x">$a $b</sort>`, LISTS-2.5) with its `$ref` children,
     /// in the order written, so it holds copies of what they name, which it
     /// shows in its order. Run once the lists are settled.
     pub(super) fn add_ordered_refs(&mut self) {
@@ -214,7 +214,7 @@ impl Outlining<'_> {
     }
 
     /// List of components `e` of template `t` with its `$ref` children
-    /// among its element children, in the order written (D46 part 2):
+    /// among its element children, in the order written (LISTS-2.5):
     /// outlining a list reads only its element children, the rest being
     /// pieces of a value list.
     fn add_item_refs(&mut self, t: TemplateId, e: ElemId) {
@@ -301,7 +301,7 @@ impl Outlining<'_> {
                         continue;
                     }
                     // A composite of several is one item, of its own tag
-                    // (a group kept whole, D46 part 2).
+                    // (a group kept whole, LISTS-2.5).
                     items.push(
                         rd.elem_author_type(t, *c)
                             .and_then(entry)
@@ -345,7 +345,7 @@ impl Outlining<'_> {
 }
 
 /// Whether a component of type `ty` is one a list of components, or a
-/// `<sort>` or `<shuffle>` of them, holds as itself (D46 part 2): an
+/// `<sort>` or `<shuffle>` of them, holds as itself (LISTS-2.5): an
 /// object or content with no value of its own, or such a list.
 fn is_component(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;

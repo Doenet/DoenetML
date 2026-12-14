@@ -8,7 +8,7 @@ vi.mock("hyperformula");
 
 /**
  * `null`, `undefined` and `[object …]` are JavaScript, not DoenetML, so none
- * of them ever reaches what an author sees (D40, VALUES-1.2, #2460): where `null`
+ * of them ever reaches what an author sees (VALUES-2.3, VALUES-1.2, #2460): where `null`
  * means "no value", the value is missing, a blank `＿`.
  *
  * For every component type, written bare (`<T name="x"/>`), every public
@@ -35,7 +35,7 @@ function javascriptShown(value: any, path: string, seen = new Set<any>()) {
     return found;
 }
 
-describe("Never shows null (D40) @group3", () => {
+describe("Never shows null (VALUES-2.3) @group3", () => {
     it(
         "shows no null, undefined or [object in a property of any component type, or what is drawn",
         { tags: [...principle("VALUES-1.2"), "internal"], timeout: 1800000 },

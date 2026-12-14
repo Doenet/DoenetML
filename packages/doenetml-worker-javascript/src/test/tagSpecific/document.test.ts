@@ -610,7 +610,7 @@ describe("Document tag tests @group4", async () => {
                     `foo="bar"`,
                 ],
                 [
-                    // in another case, not a repeat of `name` (D51)
+                    // in another case, not a repeat of `name` (NAMES-1.1)
                     `<document name="d" NAME="e"><p name="p">hi</p></document>`,
                     "doenet-e0004",
                     `NAME="e"`,

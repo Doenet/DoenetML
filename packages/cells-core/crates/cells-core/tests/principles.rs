@@ -266,9 +266,9 @@ fn values_1_2_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     assert_eq!(v(&doc, "P", "y"), 2.0);
 }
 
-/// VALUES-1.2, D40: missing is not NaN. A number made from a missing value is
+/// VALUES-1.2, VALUES-2.3: missing is not NaN. A number made from a missing value is
 /// missing; a math holds the blank; a comparison with one is false, and
-/// a boolean is never blank (D88 item 3); NaN stays for a computation that
+/// a boolean is never blank (VALUES-1.3); NaN stays for a computation that
 /// has no value.
 #[test]
 fn values_1_2_missing_propagates_and_is_not_nan() {
@@ -305,7 +305,7 @@ fn values_1_2_a_missing_value_earns_no_credit() {
     assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
 }
 
-/// VALUES-1.2, D40: a math holds the blank, a lowered one too (ADR 0005): its
+/// VALUES-1.2, VALUES-2.3: a math holds the blank, a lowered one too (ADR 0005): its
 /// expression is made, in the order written, while its value is missing,
 /// and goes when the value comes back.
 #[test]
@@ -345,7 +345,7 @@ fn types_1_1_a_text_is_never_read_as_its_string_id() {
     assert_eq!(v(&doc, "n", "value"), 3.0);
 }
 
-/// D36, TYPES-1.1: a tuple with a free symbol is a math, not a point whose
+/// REFERENCES-2.2, TYPES-1.1: a tuple with a free symbol is a math, not a point whose
 /// coordinate is a NaN.
 #[test]
 fn types_1_1_a_tuple_with_a_symbol_is_a_math() {
@@ -395,7 +395,7 @@ fn missing(doc: &Document, name: &str, prop: &str) -> bool {
     cells_core::program::is_missing(v(doc, name, prop))
 }
 
-/// D47 decision 3: a boolean is 1 or 0 only where the author asks
+/// VALUES-1.4: a boolean is 1 or 0 only where the author asks
 /// (`convertBoolean`); read as a number anywhere else it is a type mix, a
 /// blank in its place and a warning at load.
 #[test]
@@ -414,8 +414,8 @@ fn d47_a_boolean_is_not_a_number() {
     assert_eq!(warned(&doc, "doenet-w0203"), 3);
 }
 
-/// D47 decision 4, D68: a number, a math or a text is not true or false;
-/// read as one it is a type mix, reported, and false (D88 item 3). A
+/// VALUES-1.4: a number, a math or a text is not true or false;
+/// read as one it is a type mix, reported, and false (VALUES-1.3). A
 /// comparison decides a boolean.
 #[test]
 fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
@@ -438,7 +438,7 @@ fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
     assert_eq!(v(&doc, "nb", "value"), 0.0);
 }
 
-/// REFERENCES-2.2, D68 decision 4: a text shows a number, a boolean, a math or a
+/// REFERENCES-2.2, VALUES-1.4: a text shows a number, a boolean, a math or a
 /// point as its text: never the string a number's cell would be read as.
 #[test]
 fn references_2_2_a_text_shows_a_value_of_another_type() {
@@ -462,7 +462,7 @@ fn references_2_2_a_text_shows_a_value_of_another_type() {
     }
 }
 
-/// REFERENCES-2.2, D47, D68: a list's entry of another type than its entries is
+/// REFERENCES-2.2, VALUES-1.4: a list's entry of another type than its entries is
 /// converted where the principles allow (a text list shows a number, a
 /// boolean or a math), a type mix where a boolean meets a number or a
 /// number or a text meets a boolean, and refused where a text would be
@@ -486,7 +486,7 @@ fn references_2_2_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(warned(&doc, "doenet-w0203"), 6);
 }
 
-/// D81 item 1: a math is one value, so a comma outside brackets in what a
+/// LISTS-1.7: a math is one value, so a comma outside brackets in what a
 /// type reads as one math (a `<math>`, a `<number>`, a point's content or
 /// `coords`, a `<mathInput>`'s `prefill`) is `doenet-e0098` at load, saying
 /// what to write instead; that element is boxed and the rest renders.
@@ -544,7 +544,7 @@ fn d81_a_comma_in_a_math_is_an_error() {
         "(1, 2) [1, 2) {1, 2} f(1, 2) ⟨1, 2⟩ ∫ x dx 1, 2 a, b"
     );
     // A text of several values read as math is the blank, and so is
-    // typing several into a plain math input: it is refused (D81 item 3).
+    // typing several into a plain math input: it is refused (LISTS-1.7).
     assert_eq!(text(&doc, "tm"), "＿ + 1");
     let mut doc = doc;
     assert!(doc.parse_math("1, 2").is_err());
@@ -585,7 +585,7 @@ fn references_2_2_a_math_reads_a_text_as_the_expression_it_writes() {
     assert_eq!(text(&doc, "typed"), "2 (b + c)");
 }
 
-/// REFERENCES-2.2, D66 decision 6, D69: a number reads a text as the number it
+/// REFERENCES-2.2, VALUES-2.8: a number reads a text as the number it
 /// writes, as math reads text (`1/2` is 0.5, `pi` π, no JavaScript
 /// literal such as `1e3`), and a text that is no number as the missing
 /// value; in every form, and as the text changes.
@@ -627,8 +627,8 @@ fn references_2_2_a_number_reads_a_text_as_math_does() {
     assert!(missing(&doc, "nti", "value"));
 }
 
-/// D47 decision 4, D68: `hide` is true or false, so a number or a text
-/// given it is a type mix, the missing value, which hides nothing (D70).
+/// VALUES-1.4: `hide` is true or false, so a number or a text
+/// given it is a type mix, the missing value, which hides nothing (VALUES-1.3).
 #[test]
 fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
     let doc = load(
@@ -641,7 +641,7 @@ fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
 }
 
 /// LISTS-2.5: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
-/// load, a number and a math one (D44): a mix is `doenet-e0076`. Bare
+/// load, a number and a math one (LISTS-2.5): a mix is `doenet-e0076`. Bare
 /// text beside components is read as their type; with `type` written, the
 /// pieces have that type and count.
 #[test]
@@ -686,8 +686,7 @@ fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
     assert_eq!(text(&doc, "bools"), "false, true");
 }
 
-/// D58: a text ordered against a number can never hold: false (D88 item
-/// 3), with a warning of its own. `=` compares texts as before.
+/// VALUES-1.4: a text ordered against a number can never hold: false (VALUES-1.3), with a warning of its own. `=` compares texts as before.
 #[test]
 fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
     let doc = load(
@@ -700,7 +699,7 @@ fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
     assert_eq!(v(&doc, "eq", "value"), 1.0);
 }
 
-/// REFERENCES-2.2, D26: an input is not the value it holds, so one made from a value
+/// REFERENCES-2.2: an input is not the value it holds, so one made from a value
 /// is refused, suggesting `bindValueTo` or `prefill`. A value made from an
 /// input is its value (REFERENCES-1.3).
 #[test]
@@ -771,7 +770,7 @@ fn adr_0076_a_tag_over_an_extend_wants_its_type() {
     }
 }
 
-/// ADR 0076 §4, D47: an on/off attribute wants a boolean. A number or a
+/// ADR 0076 §4, VALUES-1.4: an on/off attribute wants a boolean. A number or a
 /// text bound to one is the missing value there, with a warning naming
 /// the comparison meant; a boolean, or an input that is one, binds it.
 #[test]
@@ -808,7 +807,7 @@ fn adr_0076_an_on_off_attribute_wants_a_boolean() {
     );
 }
 
-/// D47, ADR 0064's open case: a boolean among an operator's operands is no
+/// VALUES-1.4, ADR 0064's open case: a boolean among an operator's operands is no
 /// number, whether a reference names it or it is written there; it is the
 /// missing value in its place, with a warning.
 #[test]
@@ -949,7 +948,7 @@ fn adr_0064_a_text_of_a_point_is_its_tuple() {
 }
 
 /// ADR 0064 §1: a `<math>` written as a tuple holds its entries; its
-/// `value` and `expr` index them (D27).
+/// `value` and `expr` index them (NAMES-1.3).
 #[test]
 fn adr_0064_a_math_held_as_a_tuple_has_a_maths_value() {
     let doc = load(
@@ -1004,7 +1003,7 @@ fn a_reference_child_of_a_maths_value_shows_the_math() {
     assert_eq!(text(&doc, "c"), "(1, 2, 3)");
 }
 
-/// ADR 0064 §3, REFERENCES-2.2, D69: the conversion table. A text is made from a
+/// ADR 0064 §3, REFERENCES-2.2: the conversion table. A text is made from a
 /// math, a number or a boolean, the value shown (a boolean as the word);
 /// an angle from a math, a number or a text, its measure, and from
 /// nothing else; a line is made into a math, its equation, and nothing

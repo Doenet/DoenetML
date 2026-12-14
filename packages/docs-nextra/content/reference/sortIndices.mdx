@@ -32,7 +32,7 @@ list in the order determined by another.
 
 
 ```doenet-editor-horiz
-<numberList name="nl">30 10 20</numberList>
+<list type="number" name="nl">30 10 20</list>
 
 <p>Values: $nl</p>
 <p>Sorted: <sort>$nl</sort></p>
@@ -53,8 +53,8 @@ with 2.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="names">Ann Bob Cal Dee</textList>
-  <numberList name="scores">72 91 65 88</numberList>
+  <list type="text" name="names">Ann Bob Cal Dee</list>
+  <list type="number" name="scores">72 91 65 88</list>
 </setup>
 
 <sortIndices name="perm">$scores</sortIndices>

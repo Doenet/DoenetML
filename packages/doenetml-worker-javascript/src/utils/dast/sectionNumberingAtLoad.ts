@@ -332,7 +332,7 @@ export function markCompositesMakingNoSectioning({
         ) {
             return true;
         }
-        // a tag name, matched exactly (D62): one in another case was given
+        // a tag name, matched exactly (NAMES-1.1): one in another case was given
         // the tag's spelling before the document loads
         const collected = componentInfoObjects.componentTypeAsWritten(
             (written.children as string[]).join("").trim(),
