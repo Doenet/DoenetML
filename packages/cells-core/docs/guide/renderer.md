@@ -15,7 +15,8 @@ loads with the defaults. A load does not fail on an author's mistake: an
 element that cannot be built is an `_error` component where it stands,
 and [`Document::diagnostics`](crate::Document::diagnostics) lists every
 error, warning and lint finding by node (ADR 0013). A dependency cycle
-boxes the component it names. Only a failure no element can carry, a
+replaces the component it names with an error box. Only a failure that
+names no element, a
 cycle through no component the author wrote, fails the load with an
 [`Error`](crate::Error).
 
