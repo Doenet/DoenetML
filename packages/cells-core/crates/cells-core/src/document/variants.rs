@@ -20,8 +20,9 @@ impl Document {
     /// `{index, name, meta: {createdBy}, subvariants}`, a subvariant per
     /// variant component under the document. None for a document loaded
     /// at a seed, or one with a variant component whose picks this core
-    /// does not report (any but a selection from a sequence of literal
-    /// parameters, for now).
+    /// does not report yet (any but a selection from a sequence of literal
+    /// parameters, a select and a `<shuffle>`: a section's, a group's or a
+    /// `<choiceInput shuffleOrder>`'s picks, say).
     pub fn generated_variant(&self) -> Option<Value> {
         let chosen = self.session.variant.as_ref()?;
         let variants = &self.loaded.variants;

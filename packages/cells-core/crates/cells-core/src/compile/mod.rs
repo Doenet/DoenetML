@@ -110,14 +110,6 @@ pub(crate) struct CompileOutput {
     pub(crate) compiled: Arc<Compiled>,
 }
 
-/// Compile `dast`: plan it, check it (`check`), and box
-/// every element that fails until every element builds. The compile holds
-/// the source's diagnostics. A cycle boxes the component it names; only
-/// one through no component the author wrote fails it.
-///
-/// For tests, `check_cycles` off skips the cycle and count checks, and
-/// with them the structural depth, and `classify` off makes every port
-/// writable, so every value slot is essential.
 /// What a host sets at load that the compile plans: beside the source and
 /// the seed, the one input a compile has (ADR 0015). A host flag the
 /// planners read; the diagnostics and the version comparison, which are
@@ -133,6 +125,14 @@ pub(crate) struct HostSettings {
     pub(crate) words: std::sync::Arc<crate::Words>,
 }
 
+/// Compile `dast`: plan it, check it (`check`), and box
+/// every element that fails until every element builds. The compile holds
+/// the source's diagnostics. A cycle boxes the component it names; only
+/// one through no component the author wrote fails it.
+///
+/// For tests, `check_cycles` off skips the cycle and count checks, and
+/// with them the structural depth, and `classify` off makes every port
+/// writable, so every value slot is essential.
 pub(crate) fn compile(
     dast: Dast,
     check_cycles: bool,
