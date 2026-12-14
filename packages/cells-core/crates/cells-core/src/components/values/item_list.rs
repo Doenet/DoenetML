@@ -1,4 +1,4 @@
-//! A `<list>` of objects or content (D46 part 2, the list plan, step 4):
+//! A `<list>` of objects or content (LISTS-2.5, the list plan, step 4):
 //! what a `<list>` whose items have no typed list settles as (atoms,
 //! lines, `<p>`s, groups kept whole). It shows its items as a group does
 //! (`asList`), counts them (`numItems`), and `$l[k]` with a literal `k` is

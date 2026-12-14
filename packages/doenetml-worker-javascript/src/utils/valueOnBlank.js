@@ -1,9 +1,9 @@
 /**
- * `valueOnBlank` (D88 item 7): on `<math>`, `<number>`, `<integer>` and
+ * `valueOnBlank` (VALUES-2.5): on `<math>`, `<number>`, `<integer>` and
  * `<text>`, the value the tag has instead of a blank, read as the tag's type.
  * Once it is given, the tag's value is an ordinary value while it would be
  * blank: shown, compared, and not blank to `<isBlank>`. It applies only to
- * a value that is wholly `＿` (D88 item 8): a math or text holding a blank
+ * a value that is wholly `＿` (VALUES-2.5): a math or text holding a blank
  * part (`x + ＿`, `x ＿ y`) keeps what it holds. Writes are unchanged
  * (INTERACTION-1.1): a bound input writes through to the tag's sources.
  */

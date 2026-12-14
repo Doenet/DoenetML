@@ -12,11 +12,10 @@ vi.mock("hyperformula");
  * A value or an object is what it holds, so children written inside an
  * `extend` of one are an error at load; a container presents what it holds,
  * so its `extend` may be given children, which are added, and a `<title>`
- * replaces its title (D71, REFERENCES-1.9, #2668). A `<label>`, `<shortDescription>`
+ * replaces its title (REFERENCES-1.9, #2668). A `<label>`, `<shortDescription>`
  * or `<description>` may be written where the tag takes one (a `<point>`'s
  * `<label>`, an input's); on a tag that takes none (a `<number>`, a
- * `<text>`) it is an error as any other child is (user decision on D71
- * decision 5). A `copy` makes a new component, which may be given anything.
+ * `<text>`) it is an error as any other child is (user decision on REFERENCES-1.9). A `copy` makes a new component, which may be given anything.
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -83,7 +82,7 @@ function presentationError(tag: string, source: string, children: string) {
     return `doenet-e0057: A \`<${tag}>\` takes no ${children}, and an \`extend\` of \`${source}\` is the same \`<${tag}>\`, so it can't be given one. To show \`${source}\` again, remove the ${children}.`;
 }
 
-describe("Children inside an extend of a value or an object are an error at load (D71, #2668) @group4", () => {
+describe("Children inside an extend of a value or an object are an error at load (REFERENCES-1.9, #2668) @group4", () => {
     const cases: [string, string, string][] = [
         [
             "a math",
@@ -241,7 +240,7 @@ describe("Children inside an extend of a value or an object are an error at load
         },
     );
 
-    it("not a mathList, which adds entries after its source's (D71 item 8)", async () => {
+    it("not a mathList, which adds entries after its source's (REFERENCES-1.9)", async () => {
         const d = await load(
             `<mathList name="s">1 2</mathList><mathList name="x" extend="$s">3</mathList>`,
         );
@@ -293,7 +292,7 @@ describe("Children inside an extend of a value or an object are an error at load
         ]);
     });
     it(
-        "a label, a shortDescription or a description on a tag that takes none (user decision on D71 decision 5)",
+        "a label, a shortDescription or a description on a tag that takes none (user decision on REFERENCES-1.9)",
         { tags: [...principle("REFERENCES-1.9"), "internal"] },
         async () => {
             const d = await load(`
@@ -372,7 +371,7 @@ describe("Children inside an extend of a value or an object are an error at load
     );
 });
 
-describe("What an extend of a value or an object may be given (D71, #2668) @group4", () => {
+describe("What an extend of a value or an object may be given (REFERENCES-1.9, #2668) @group4", () => {
     it("a label, a shortDescription or a description, where the tag takes one", async () => {
         const d = await load(`
 <point name="P">(1,2)</point>
@@ -403,7 +402,7 @@ describe("What an extend of a value or an object may be given (D71, #2668) @grou
     });
 });
 
-describe("A copy with children stays allowed (D71, #2668), and they replace its content (D78 decision 2) @group4", () => {
+describe("A copy with children stays allowed (REFERENCES-1.9, #2668), and they replace its content (COPIES-1.10) @group4", () => {
     it("of a value and of an object", async () => {
         const d = await load(`
 <math name="m">x</math>
@@ -427,7 +426,7 @@ describe("A copy with children stays allowed (D71, #2668), and they replace its 
     });
 });
 
-describe("A container's extend may present more (D71, #2668) @group4", () => {
+describe("A container's extend may present more (REFERENCES-1.9, #2668) @group4", () => {
     it("a section, given a title and a paragraph", async () => {
         const d = await load(`
 <section name="s"><title>Old</title><p>a</p></section>

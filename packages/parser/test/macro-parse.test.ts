@@ -199,7 +199,7 @@ describe("Macro parsing of v0.7 macros", () => {
             ),
         ).toMatchObject([{ type: "text", value: "$(x{z}[5])" }]);
     });
-    describe("a `{…}` block after a reference is text (D66 decision 3)", () => {
+    describe("a `{…}` block after a reference is text (#2725)", () => {
         // v0.6 wrote attributes there; v0.7 gave them no meaning, and the
         // grammar no longer reads them, so what the author wrote stays on the
         // page instead of vanishing. `macros-v6` keeps the rule for the upgrade.

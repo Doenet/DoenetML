@@ -48,10 +48,9 @@ export class YLabel extends Label {
 
 export class MatrixRow extends MathList {
     static componentType = "matrixRow";
-    // A row of a matrix is one thing (a 1×n matrix, D27), not one of
+    // A row of a matrix is one thing (a 1×n matrix, NAMES-1.3), not one of
     // LISTS-1.3's collections, though built on `<mathList>`'s code (LISTS-2.2):
-    // a `copy` given children replaces its entries, as an object's (D78
-    // decision 2), rather than adding to them.
+    // a `copy` given children replaces its entries, as an object's (COPIES-1.10), rather than adding to them.
     static holdsItems = false;
 
     // Author-facing tag is `<row>` — `<matrixRow>` is an implementation
@@ -70,10 +69,9 @@ export class MatrixRow extends MathList {
 
 export class MatrixColumn extends MathList {
     static componentType = "matrixColumn";
-    // A column of a matrix is one thing (a n×1 matrix, D27), not one of
+    // A column of a matrix is one thing (a n×1 matrix, NAMES-1.3), not one of
     // LISTS-1.3's collections, though built on `<mathList>`'s code (LISTS-2.2):
-    // a `copy` given children replaces its entries, as an object's (D78
-    // decision 2), rather than adding to them.
+    // a `copy` given children replaces its entries, as an object's (COPIES-1.10), rather than adding to them.
     static holdsItems = false;
 
     // Author-facing tag is `<column>` — `<matrixColumn>` is an implementation
@@ -139,7 +137,7 @@ export class Placeholder extends Setup {
 
 export class Br extends InlineComponent {
     static componentType = "br";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -149,7 +147,7 @@ export class Br extends InlineComponent {
 
 export class Hr extends BlockComponent {
     static componentType = "hr";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {

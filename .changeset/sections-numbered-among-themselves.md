@@ -7,7 +7,7 @@
 "@doenet/doenetml-headless": patch
 ---
 
-Sections are numbered among themselves, and titled blocks share a counter of their own within their section (D66 decision 16, as PreTeXt does).
+Sections are numbered among themselves, and titled blocks share a counter of their own within their section (PROPERTIES-2.2, as PreTeXt does).
 
 Every numbered sectional component used to share one counter, so an `<aside>`, a `<section>`, an `<aside>` and a `<section>` were Aside 1, Section 2, Aside 3 and Section 4. Now:
 

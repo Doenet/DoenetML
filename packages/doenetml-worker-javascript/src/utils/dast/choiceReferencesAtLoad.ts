@@ -1,14 +1,14 @@
 /**
  * A bare reference to a `<choice>` written in a `<choiceInput>` adds no
  * choice (#2097). `$c1` is whether the choice was submitted, a boolean
- * (REFERENCES-1.3, D21: a `<choice>`'s implicit property is `submitted`), and a
- * choice can only be copied (D42). So `<choiceInput>$c1 $c2</choiceInput>`
+ * (REFERENCES-1.3: a `<choice>`'s implicit property is `submitted`), and a
+ * choice can only be copied (ANSWERS-2.2). So `<choiceInput>$c1 $c2</choiceInput>`
  * made a choice input holding two booleans, with no choices, and the only
  * hint was `doenet-w0107` ("Found invalid children: `<boolean>`"), which says
  * nothing about the choice.
  *
  * Each such reference is now `doenet-w0210` at the reference, suggesting
- * `<choice copy="$c1"/>` (DIAGNOSTICS-2.3), and names nothing (a blank, D37), as a
+ * `<choice copy="$c1"/>` (DIAGNOSTICS-2.3), and names nothing (a blank, REFERENCES-1.1), as a
  * reference to a `<variantControl>` does (`variantControlReferences.ts`), so
  * the misleading `w0107` is not given too.
  *
@@ -88,7 +88,7 @@ export function markChoiceReferencesInChoiceInputs({
                 sourceDoc: copy.sourceDoc,
             }),
         );
-        // a blank, as a reference that names nothing is (D37, `Copy.js`)
+        // a blank, as a reference that names nothing is (VALUES-1.2, `Copy.js`)
         copy.extending = {
             [sourceKey]: {
                 ...ref,

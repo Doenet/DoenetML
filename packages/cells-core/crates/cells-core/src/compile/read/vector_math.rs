@@ -24,7 +24,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         toks: &[Token],
     ) -> Result<Option<[ExprId; 2]>> {
-        let Ok(id) = Parser::parse(toks, &mut ar.arena) else {
+        let Ok(id) = crate::compile::ir::lower::parse(toks, &mut ar.arena) else {
             return Ok(None);
         };
         Ok(match self.part(ar, t, id)? {

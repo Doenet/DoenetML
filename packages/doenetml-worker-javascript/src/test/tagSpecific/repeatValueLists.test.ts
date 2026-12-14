@@ -127,7 +127,7 @@ describe("Repeats whose template is one value @group4", () => {
     );
 
     it(
-        "an index past the end of the list read (VALUES-1.2, D88)",
+        "an index past the end of the list read (VALUES-1.2)",
         { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             await compare({
@@ -138,9 +138,9 @@ describe("Repeats whose template is one value @group4", () => {
                 names: ["p"],
             });
             // A number computed from an entry past the end is missing
-            // (`<number>$l[3] + 1</number>`, D40, #2460), and so is the list's
+            // (`<number>$l[3] + 1</number>`, VALUES-2.3, #2460), and so is the list's
             // entry (`entriesMissing`, #2544), so the list shows a blank there,
-            // as the composite does. A comparison with it is false (D88).
+            // as the composite does. A comparison with it is false (VALUES-1.3).
             const computed = await compare({
                 doenetML: `
 <numberList name="l">10 20</numberList>
@@ -166,7 +166,7 @@ describe("Repeats whose template is one value @group4", () => {
                 listState[await asList.resolvePathToNodeIdx("r")].stateValues
                     .entriesMissing,
             ).toEqual([false, false, true]);
-            // A number that is only an entry past the end is missing too (D40),
+            // A number that is only an entry past the end is missing too (VALUES-2.3),
             // so the repeat is a list as well.
             const texts = await compare({
                 doenetML: `
@@ -279,7 +279,7 @@ describe("Repeats whose template is one value @group4", () => {
                 names: ["p", "p2", "p4"],
             });
             // An index into a scalar entry (`5`, `x`), which has no entries
-            // (D27), is a blank, as an index past an entry's end is.
+            // (NAMES-1.3), is a blank, as an index past an entry's end is.
             // (`p2` reads only tuples: a blank operand is written `＿ + 2` by the
             // list and `+2` by the repeat, as past an entry's end it already was.)
             expect(texts).toEqual({
@@ -288,7 +288,7 @@ describe("Repeats whose template is one value @group4", () => {
                 p4: "(1, (1, 2)), (＿, 5), (3, (3, 4, 7)), (＿, x)",
             });
             // A number that is only a coordinate the entry lacks is missing
-            // (D40), and so is the list's entry (`entriesMissing`, #2544).
+            // (VALUES-2.3), and so is the list's entry (`entriesMissing`, #2544).
             const numbers = await compare({
                 doenetML: `
 <mathList name="l">(1,2) 5 (3,4,7) x</mathList>
@@ -448,7 +448,7 @@ describe("Repeats whose template is one value @group4", () => {
                         component?.componentType === "_repeatValueList",
                 ).length,
             ).toBe(2);
-            // each iteration shows its `<functionIterates>`, a list (D41)
+            // each iteration shows its `<functionIterates>`, a list (LISTS-1.3)
             expect(texts.p.replace(/\s+/g, " ").trim()).toBe(
                 "(2, 2), (3, 4) 1, 2, 3, (3, 2), (4, 4) 2, 3, 4",
             );
@@ -492,7 +492,7 @@ describe("Repeats whose template is one value @group4", () => {
             });
             expect(texts).toEqual({
                 p: "0.12, (1.2, 0.0012)",
-                // an index into a scalar entry is a blank (D27)
+                // an index into a scalar entry is a blank (NAMES-1.3)
                 p2: "＿, 1.2",
                 p3: "0.12, (1.2, 0.0012)",
                 p4: "0.1, 2.0",
@@ -1506,7 +1506,7 @@ describe("Repeats whose template is one value @group4", () => {
                     p: "NaN, NaN",
                     // a math is one value, one argument, at which a function of
                     // two variables has none (option D; a math written `2, 5` is
-                    // `doenet-e0098`, D81)
+                    // `doenet-e0098`, LISTS-1.7)
                     p2: "＿ + 1, ＿ + 2",
                     p3: "|＿| + ＿ + 1, |＿| + ＿ + 2",
                 });
