@@ -7,6 +7,7 @@
  * reverse.
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import { savedStateMismatch } from "@doenet/utils/saved-state";
 
 /** One report of a document's state. */
 export type CellsStateReport = {
@@ -99,18 +100,18 @@ export type StateRefusal =
 export function readInitialState(
     initialState: unknown,
 ): { state: string } | { refused: StateRefusal } {
-    if (typeof initialState !== "object" || initialState === null) {
-        return { refused: "malformed" };
+    const mismatch = savedStateMismatch(initialState, {
+        coreKind: "cells",
+        release: Core.release_id(),
+    });
+    switch (mismatch) {
+        case null:
+            return { state: (initialState as CellsStateReport).state };
+        case "notAState":
+            return { refused: "malformed" };
+        case "otherCore":
+            return { refused: "otherCore" };
+        default:
+            return { refused: "otherRelease" };
     }
-    const report = initialState as Partial<CellsStateReport>;
-    if (report.coreKind !== "cells") {
-        return { refused: "otherCore" };
-    }
-    if (typeof report.state !== "string") {
-        return { refused: "malformed" };
-    }
-    if (report.release !== Core.release_id()) {
-        return { refused: "otherRelease" };
-    }
-    return { state: report.state };
 }
