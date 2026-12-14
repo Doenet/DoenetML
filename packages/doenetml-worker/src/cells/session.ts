@@ -27,6 +27,7 @@ import {
 } from "./loadCellsCore";
 import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
 import { cellsDiagnosticRecords } from "./diagnostics";
+import { answerNumbers } from "./events";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { cellsWords, type CellsWords } from "./words";
 
@@ -126,6 +127,16 @@ export class CellsSession {
         this.free();
         this._dast = dast;
         this._source = source;
+        this._answerNumbers = undefined;
+    }
+
+    _answerNumbers: Map<number, number> | undefined = undefined;
+
+    /** The `answerNumber` of each written `<answer>`, by DAST node
+     * (`answerNumbers`); none before a source is set. */
+    answerNumbers(): Map<number, number> {
+        if (!this._dast) return new Map();
+        return (this._answerNumbers ??= answerNumbers(this._dast));
     }
 
     /** Load the document and return its flat DAST; `variantIndex`

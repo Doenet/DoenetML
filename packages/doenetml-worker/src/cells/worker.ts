@@ -426,7 +426,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     _recordSubmissions(before: Map<number, number> | null) {
         const bridge = this._cells.bridge;
         if (!before || !bridge) return;
-        for (const event of submittedEvents(bridge, before)) {
+        for (const event of submittedEvents(
+            bridge,
+            before,
+            this._cells.answerNumbers(),
+        )) {
             this._recordEvent(event);
         }
     }

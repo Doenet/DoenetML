@@ -313,12 +313,18 @@ describe("score reports", () => {
         expect(submitted.score).toBeCloseTo(expected);
     });
 
-    it("lists the answers' credits, and numbers their events, in document order", async () => {
+    it("lists the answers' credits in document order, and numbers their events as the JavaScript core does", async () => {
         // What the repeat makes comes after the written answer in the
-        // core's table, and before it in the document.
+        // core's table, and before it in the document. The JavaScript core
+        // numbers the answers written in the source (`numberAnswers`): the
+        // repeat's share its number, and the case not taken keeps one.
         const worker = await start(`<repeatForSequence length="2">
     <answer><award><when>false</when></award></answer>
 </repeatForSequence>
+<conditionalContent condition="false">
+    <answer name="hidden"><award><when>true</when></award></answer>
+</conditionalContent>
+<answer name="copy" extend="$last"/>
 <answer name="last"><award><when>true</when></award></answer>`);
         const reports: CellsScoreAndState[] = [];
         const events: CellsEvent[] = [];
@@ -327,17 +333,23 @@ describe("score reports", () => {
         await worker.initialize({ flags: FLAGS });
         await worker.returnDast();
         await worker.submitAllAnswers();
-        expect(reports[reports.length - 1].answerCredits).toEqual([0, 0, 1]);
-        const last = events
-            .map((e) => ({
-                object: JSON.parse(e.object),
-                result: JSON.parse(e.result),
-            }))
-            .find((e) => e.object.rootName === "last");
-        expect(last).toMatchObject({
-            object: { answerNumber: 3 },
-            result: { creditAchieved: 1 },
-        });
+        const { answerCredits } = reports[reports.length - 1];
+        expect(answerCredits.slice(0, 2)).toEqual([0, 0]);
+        const submitted = events.map((e) => ({
+            object: JSON.parse(e.object),
+            result: JSON.parse(e.result),
+        }));
+        const numbers = submitted.map((e) => [
+            e.object.rootName,
+            e.object.answerNumber,
+            e.result.creditAchieved,
+        ]);
+        expect(numbers.slice(0, 2)).toEqual([
+            [null, 1, 0],
+            [null, 1, 0],
+        ]);
+        // An `<answer extend>` is a copy, which takes no number.
+        expect(numbers).toContainEqual(["last", 3, 1]);
     });
 });
 

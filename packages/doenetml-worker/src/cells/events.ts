@@ -5,7 +5,9 @@
  * each verb's `object` and `result` take the current core's shapes, so a host
  * reads both cores' events alike.
  */
+import type { DastRoot } from "@doenet/parser";
 import type { CellsBridge } from "./bridge";
+import { dastNodes } from "./diagnostics";
 
 /** One event as a host receives it: the current core's payload, `object`,
  * `result` and `context` JSON-encoded. */
@@ -96,21 +98,53 @@ export function submissionCounts(bridge: CellsBridge): Map<number, number> {
 export function submittedEvents(
     bridge: CellsBridge,
     before: Map<number, number>,
+    numbers: Map<number, number>,
 ): EventBody[] {
     const after = submissionCounts(bridge);
     const out: EventBody[] = [];
-    for (const [i, c] of bridge.answers().entries()) {
+    for (const c of bridge.answers()) {
         const n = after.get(c);
         if (n === undefined || n <= (before.get(c) ?? 0)) continue;
-        out.push(submittedEvent(bridge, c, i + 1, n));
+        out.push(
+            submittedEvent(bridge, c, numbers.get(bridge.table.node(c)), n),
+        );
     }
     return out;
+}
+
+/**
+ * The `answerNumber` of each `<answer>` written in `dast`, by its DAST node
+ * (the cells core's ids, `dastNodes`), as the JavaScript core numbers them
+ * (`numberAnswers`, on the document before it is expanded): 1, 2, … in the
+ * source's order, not counting an answer inside another. So the answers a
+ * `<repeat>` makes of one share its number, and an answer in a
+ * `<conditionalContent>` case not taken keeps its own. An
+ * `<answer extend>` is a copy there, with no number.
+ */
+export function answerNumbers(dast: DastRoot): Map<number, number> {
+    const ids = new Map<unknown, number>();
+    dastNodes(dast).forEach((n, id) => ids.set(n, id));
+    const numbers = new Map<number, number>();
+    const visit = (n: any) => {
+        if (n?.type !== "element") return;
+        if (String(n.name).toLowerCase() === "answer") {
+            const copy = Object.keys(n.attributes ?? {}).some(
+                (a) => a.toLowerCase() === "extend",
+            );
+            const id = ids.get(n);
+            if (!copy && id !== undefined) numbers.set(id, numbers.size + 1);
+            return;
+        }
+        for (const child of n.children ?? []) visit(child);
+    };
+    for (const child of dast.children) visit(child);
+    return numbers;
 }
 
 function submittedEvent(
     bridge: CellsBridge,
     c: number,
-    answerNumber: number,
+    answerNumber: number | undefined,
     numSubmissions: number,
 ): EventBody {
     const { core, table } = bridge;
@@ -154,7 +188,6 @@ function submittedEvent(
         }
     }
     const finite = (x: number) => (Number.isFinite(x) ? x : null);
-    const credit = bridge.credits().answerCredits[answerNumber - 1] ?? 0;
     return {
         verb: "submitted",
         object: {
@@ -167,7 +200,7 @@ function submittedEvent(
             response,
             responseText,
             componentTypes,
-            creditAchieved: credit,
+            creditAchieved: bridge.credit(c),
             numSubmissions,
             maxNumAttempts: finite(value("maxNumAttempts")),
             numAttemptsLeft: finite(value("numAttemptsLeft")),

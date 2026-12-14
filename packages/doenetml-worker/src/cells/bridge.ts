@@ -524,17 +524,19 @@ export class CellsBridge {
         return out;
     }
 
+    /** Component `c`'s `creditAchieved` prop, 0 when it has none. */
+    credit(c: number): number {
+        this.table.sync();
+        const cells = this.core.prop_cells(c, "creditAchieved");
+        return cells.length > 0 ? this.table.value(cells[0]) : 0;
+    }
+
     /** The document's credit and each answer's, in document order
      * (`answers`): their `creditAchieved` props. */
     credits(): { score: number; answerCredits: number[] } {
-        this.table.sync();
-        const credit = (c: number) => {
-            const cells = this.core.prop_cells(c, "creditAchieved");
-            return cells.length > 0 ? this.table.value(cells[0]) : 0;
-        };
         return {
-            score: credit(this.table.root()),
-            answerCredits: this.answers().map(credit),
+            score: this.credit(this.table.root()),
+            answerCredits: this.answers().map((c) => this.credit(c)),
         };
     }
 
