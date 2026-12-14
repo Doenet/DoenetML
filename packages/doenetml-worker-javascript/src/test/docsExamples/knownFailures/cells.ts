@@ -3182,7 +3182,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math '\\frac{ }{ }': Invalid symbol '\\' (at 0)",
     },
-    // error cells-bad-math: cannot parse math '…': unexpected token RParen (2)
+    // error cells-bad-math: cannot parse math '…': a missing operand (2)
     "reference/answer2b.mdx#f0172c7bca": {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'f()': unexpected token RParen",
