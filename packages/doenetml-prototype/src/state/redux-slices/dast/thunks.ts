@@ -5,7 +5,12 @@ import {
 } from "@doenet/parser";
 import { createLoggingAsyncThunk } from "../../hooks";
 import { _dastReducerActions } from "./slice";
-import { coreThunks, getWorker } from "../core/thunks";
+import {
+    coreThunks,
+    enterErrorState,
+    getWorker,
+    leaveErrorState,
+} from "../core/thunks";
 import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
 import { _coreReducerActions } from "../core";
@@ -53,7 +58,7 @@ export const dastThunks = {
                 await worker.setSource({ source, dast: newDast });
             } catch (e) {
                 console.error("Error when setting source in Core.", e);
-                dispatch(_coreReducerActions._setInErrorState(true));
+                enterErrorState(dispatch);
             }
         },
     ),
@@ -71,8 +76,9 @@ export const dastThunks = {
                 coreType?: CoreType;
                 attempt?: Attempt;
             },
-            { dispatch },
+            { dispatch, getState },
         ) => {
+            leaveErrorState(dispatch, getState());
             // Set the core type before `setSource` starts the worker, since
             // `_loadWorker` reads it from the store to call `setCoreType`.
             dispatch(_coreReducerActions._setCoreType(coreType));
