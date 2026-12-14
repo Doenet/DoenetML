@@ -32,13 +32,8 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type {
-    HeadlessAction,
-    HeadlessCore,
-    HeadlessCoreFactory,
-} from "@doenet/utils";
-import { createJavascriptHeadlessCoreFactory } from "../../headless";
-import { createCellsHeadlessCoreFactory } from "../../../../doenetml-worker/src/cells/headless";
+import type { HeadlessAction, HeadlessCore } from "@doenet/utils";
+import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
 import { shows, showsMatch } from "./shows";
@@ -73,8 +68,6 @@ type Step = (
 
 type ExpectedFailure = { ref: string; reason: string };
 
-type CoreName = "js" | "cells";
-
 type Case = {
     principle: PrincipleId | PrincipleId[];
     name: string;
@@ -87,7 +80,6 @@ type Case = {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const casesDir = path.resolve(here, "../../../../../docs/principles/cases");
-const packages = path.resolve(here, "../../../..");
 
 const caseFiles = fs
     .readdirSync(casesDir)
@@ -95,31 +87,6 @@ const caseFiles = fs
     .sort();
 
 // ---- The cores ---------------------------------------------------------------
-
-/** Each core's factory, made once. */
-const FACTORIES: Record<CoreName, () => Promise<HeadlessCoreFactory>> = {
-    js: async () =>
-        createJavascriptHeadlessCoreFactory({
-            wasm: fs.readFileSync(
-                path.join(
-                    packages,
-                    "doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
-                ),
-            ),
-        }),
-    cells: () =>
-        createCellsHeadlessCoreFactory({
-            wasm: fs.readFileSync(
-                path.join(packages, "cells-core/pkg/cells_wasm_bg.wasm"),
-            ),
-        }),
-};
-
-const factories = new Map<CoreName, Promise<HeadlessCoreFactory>>();
-function factory(core: CoreName) {
-    if (!factories.has(core)) factories.set(core, FACTORIES[core]());
-    return factories.get(core)!;
-}
 
 /** The action a button sends when clicked, the same on both cores: an
  * `<updateValue>`'s `updateValue`, a `<callAction>`'s `callAction`, a
@@ -382,7 +349,7 @@ async function resolve(
 
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
 async function run(c: Case, coreName: CoreName): Promise<string[]> {
-    const made = await factory(coreName);
+    const made = await headlessFactory(coreName);
     const driver = DRIVERS[coreName];
     const failures: string[] = [];
     for (const variant of c.variants ?? [undefined]) {
