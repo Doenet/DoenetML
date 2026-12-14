@@ -9,6 +9,8 @@
         "ghcr.io/devcontainers/features/node:1": {
             "version": "lts"
         },
+        // rustup; the toolchain itself is the one rust-toolchain.toml pins,
+        // which rustup installs on the first cargo command in the repository.
         "ghcr.io/devcontainers/features/rust:1": {
             "version": "latest"
         },
