@@ -1,4 +1,5 @@
 a copy's attribute is the content of the component of its name: cells 40 · essential 2 · constant 37 · instrs 1 · components 27
+a copy's attribute is read where the copy is written: cells 25 · essential 1 · constant 24 · instrs 0 · components 27
 a copy of a copy keeps what the copy was given: cells 33 · essential 0 · constant 33 · instrs 0 · components 50
 the module's own attribute is the content too: cells 13 · essential 0 · constant 13 · instrs 0 · components 13
 a math, from a value its copy names: cells 29 · essential 13 · constant 13 · instrs 3 · components 14

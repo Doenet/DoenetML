@@ -88,10 +88,13 @@ impl Parsing<'_> {
                 node,
                 ..
             } = *self.rd.elem(t, e);
-            let math = mt.and_then(|mt| {
-                self.rd
-                    .parse_math(self.ar, t, name_scope, component_type, &mt)
-            });
+            // A module's attribute that is its text (ADR 0117) is read
+            // where the attribute is written: from the module's parent.
+            let scope = match self.rd.module_attr(self.ar, t, e) {
+                Some((module, _)) => self.rd.elem(t, module).name_scope,
+                None => name_scope,
+            };
+            let math = mt.and_then(|mt| self.rd.parse_math(self.ar, t, scope, component_type, &mt));
             // The author's math that doesn't parse is a warning, and the
             // math is the blank (VALUES-1.2, DIAGNOSTICS-2.2).
             let math = match math {

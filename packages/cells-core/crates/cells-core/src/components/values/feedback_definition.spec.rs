@@ -90,10 +90,21 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "refused: feedback text given by a reference" {
+    // Before awards had feedback, such an answer loaded and was graded,
+    // the attribute unread; it still is, warning that it shows none.
+    case "feedback given by a reference warns, shows none, and the answer is graded" {
         doenet r#"<text name="t">hi</text>
-                  <answer><award feedbackText="$t"><math>x</math></award></answer>"#;
-        diagnostics["cells-unsupported"]
+                  <answer name="ans"><mathInput name="mi"/>
+                    <award name="a1" feedbackText="$t"><math>x</math></award>
+                    <award name="a2" credit="0.5" feedbackCodes="$t"><math>y</math></award>
+                  </answer>"#;
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
+        request { "mi.expr" = "x" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 1, "a1.numFeedbacks" = 0, "ans.numFeedbacks" = 0, "ans.feedback" = "" }
+        request { "mi.expr" = "y" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.5, "ans.feedback" = "" }
     }
 
     case "an answer of many awards, few of them with feedback" {

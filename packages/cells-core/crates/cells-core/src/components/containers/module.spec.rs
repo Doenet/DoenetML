@@ -33,6 +33,25 @@ spec! {
         expect { "m3.p.value" = "Hello rock!", "m2.p.value" = "Hello plant!" }
     }
 
+    // The docs' "References" concept: a copy's attribute is read where
+    // the copy is written, so `$xmin` there never finds the copy's own
+    // `xmin`, but the one nearest the copy.
+    case "a copy's attribute is read where the copy is written" {
+        doenet r#"<setup>
+                    <module name="g">
+                      <moduleAttributes><number name="xmin">-10</number><math name="f">x</math></moduleAttributes>
+                      <p><number name="shown" extend="$xmin"/> <math name="fs" extend="$f"/></p>
+                    </module>
+                  </setup>
+                  <module copy="$g" name="g1" />
+                  <section>
+                    <setup><number name="xmin">-3</number><math name="f">y</math></setup>
+                    <module copy="$g" xmin="$xmin" f="$f" name="g2" />
+                  </section>"#;
+        expect { "g1.shown.value" = -10, "g2.shown.value" = -3 }
+        expect { "g1.fs.expr" = "x", "g2.fs.expr" = "y" }
+    }
+
     // The current core's "copy module and overwrite attribute values": a
     // copy of a copy keeps what the copy was given.
     case "a copy of a copy keeps what the copy was given" {

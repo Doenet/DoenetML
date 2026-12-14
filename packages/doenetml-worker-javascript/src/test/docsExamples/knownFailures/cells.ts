@@ -2479,11 +2479,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2967",
         reason: "doenet-e0002: unsupported tag <periodicSet>",
     },
-    // does not load (1)
-    "concepts/references.mdx#7053370a6e": {
-        ref: "#2978",
-        reason: "doenet-e0002: unsupported tag <module>",
-    },
     // error cells-bad-index: bad index in '…' (1)
     "reference/indexOf.mdx#a4d5b762d5": {
         ref: "#3163",

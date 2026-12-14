@@ -655,27 +655,35 @@ impl<'a> Planning<'a> {
     /// the `<feedbackDefinition>`s of the sections around award `a` and
     /// their `<setup>`s (an inner one's over an outer's, the current
     /// core's defaults under all), then its `feedbackText`. Read when
-    /// compiled, so both are literal. It shows them while it is awarded.
+    /// compiled, so both are literal: one given by a reference warns and
+    /// gives none, and the award is graded as before it had feedback. It
+    /// shows them while it is awarded.
     fn award_feedback(
         &mut self,
         t: TemplateId,
         a: ElemId,
         els: &[NodeId],
         wiring: &mut ElemWiring,
-    ) -> Result<AwardFeedback> {
+    ) -> AwardFeedback {
         let d = self.rd.dast;
-        let literal = |name: &str| -> Result<Option<String>> {
-            match els.iter().find_map(|&el| d.attr(el, name)) {
-                None => Ok(None),
-                Some(at) => self.rd.attr_text(at).map(Some).ok_or_else(|| {
-                    Error::Unsupported(format!(
-                        "<award {name}> given by a reference: feedback is read when the document is compiled"
-                    ))
-                }),
+        let mut literal = |name: &str| -> Option<String> {
+            let (el, at) = els
+                .iter()
+                .find_map(|&el| d.attr(el, name).map(|at| (el, at)))?;
+            let text = self.rd.attr_text(at);
+            if text.is_none() {
+                self.ar.warn(
+                    el,
+                    "cells-unsupported-attribute",
+                    &format!(
+                        "attribute '{name}' given by a reference is not supported on <award> in this core: feedback is read when the document is compiled, so the award shows none"
+                    ),
+                );
             }
+            text
         };
-        let codes = literal("feedbackCodes")?;
-        let text = literal("feedbackText")?;
+        let codes = literal("feedbackCodes");
+        let text = literal("feedbackText");
         let mut texts = Vec::new();
         if let Some(codes) = &codes {
             let defined = self.feedback_definitions(t, a);
@@ -696,11 +704,11 @@ impl<'a> Planning<'a> {
             None => Source::Leaf(Leaf::GivenText(Some(empty))),
         };
         let Some(first) = texts.first() else {
-            return Ok(AwardFeedback {
+            return AwardFeedback {
                 text: text_source,
                 count: Source::constant(0.0),
                 first: Source::Leaf(Leaf::GivenText(Some(empty))),
-            });
+            };
         };
         let at = award::Props::PORTS;
         let shows = wiring.hidden(Source::op(
@@ -711,11 +719,11 @@ impl<'a> Planning<'a> {
         let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
         let first = self.ar.intern_literal(d, first);
         let first = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))));
-        Ok(AwardFeedback {
+        AwardFeedback {
             text: text_source,
             count: Source::computed_k(OpSpec::Mul, shows, texts.len() as f64),
             first: Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, first]),
-        })
+        }
     }
 
     /// The feedback definitions award `a` of template `t` reads, each a
@@ -1152,7 +1160,7 @@ impl<'a> Planning<'a> {
                     ))
                 }
             };
-            let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring)?;
+            let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
             award_wiring.set_public_sources(award::Props {
                 credit,
                 fractionSatisfied: Source::own(holds),
@@ -1307,7 +1315,7 @@ impl<'a> Planning<'a> {
                     OpSpec::Eq,
                     vec![Arg::Elem(e, ports.submitted), Arg::Own(correct)],
                 ));
-                let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring)?;
+                let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
                 award_wiring.set_public_sources(award::Props {
                     credit,
                     fractionSatisfied: Source::own(holds),
@@ -1429,7 +1437,7 @@ impl<'a> Planning<'a> {
             }
         };
         self.check_references_are_responses(t, answer_e, form, responses)?;
-        let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring)?;
+        let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring);
         wiring.set_public_sources(award::Props {
             credit,
             fractionSatisfied: Source::own(holds),

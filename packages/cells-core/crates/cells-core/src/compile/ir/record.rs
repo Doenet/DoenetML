@@ -561,7 +561,11 @@ impl Reader<'_> {
         }
         // A module's attribute naming it is its content instead (ADR 0117),
         // read where the module's attributes are: from its parent.
-        let given = self.module_attr(ar, t, e).map(|(_, a)| a);
+        let given = self.module_attr(ar, t, e);
+        let (given, given_scope) = match given {
+            Some((module, a)) => (Some(a), self.outlined(t).elems[module.index()].name_scope),
+            None => (None, scope),
+        };
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;
             let children = match given {
@@ -570,7 +574,7 @@ impl Reader<'_> {
                     self.parse_children(
                         ar,
                         t,
-                        scope,
+                        given_scope,
                         kids,
                         &planned_as.def().children,
                         planned_as.tag(),
@@ -591,7 +595,7 @@ impl Reader<'_> {
             let kids = self.dast.attr_children(a);
             let tag = self.dast.str(node);
             record.children =
-                self.parse_children(ar, t, scope, kids, &planned_as.def().children, tag)?;
+                self.parse_children(ar, t, given_scope, kids, &planned_as.def().children, tag)?;
         }
         Ok(record)
     }
