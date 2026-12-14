@@ -331,9 +331,11 @@ const COUNT_FIELDS: &[&str] = &[
 
 /// The cases to time: every case, or those `PERF_GATE_CASES` names
 /// (`refs-10000,depth-1000`), to profile one. A name that is no case's
-/// stops the run. The counts always run every case: a case run first
-/// counts the core's one-time setup too, so a case run alone counts more
-/// than it does in `perf-gate-counts.json`.
+/// stops the run. The counts always run every case: a case's counts
+/// depend on the cases run before it in the process (the first pays the
+/// core's one-time setup, and the math parser's cache of texts outlives a
+/// load), so a case run alone counts differently from
+/// `perf-gate-counts.json`.
 fn selected_cases() -> impl Iterator<Item = &'static (&'static str, usize)> {
     let only: Option<Vec<String>> = std::env::var("PERF_GATE_CASES")
         .ok()

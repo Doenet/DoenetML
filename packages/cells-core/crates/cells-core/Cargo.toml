@@ -31,8 +31,9 @@ dast-builder = []
 # What each build records of its template slots for tests to read
 # (`Structure::slot_classes`, `slot_types`, `walked_essential_slots`,
 # `BuildOutput::live_cells_walked`), with the two walks of its own the
-# record is checked against: about 1.3 KB per element and two walks at
-# every emit, so only this crate's own tests turn it on.
+# record is checked against: 0.3 to 1.3 KB per element of what a load
+# keeps in the performance gate's shapes, and two walks at every emit, so
+# only this crate's own tests turn it on.
 slot-records = ["testing"]
 
 [dev-dependencies]
