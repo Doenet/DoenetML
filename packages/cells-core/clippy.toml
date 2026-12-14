@@ -1,3 +1,11 @@
+# ADR 0114: the lints that keep the boundary from panicking on input are on
+# in the boundary's modules. Tests are not the boundary: a test may unwrap
+# what it just made.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
 # The transcendental functions go through `cells_core::fmath` (the `libm`
 # crate), so native and wasm32 builds compute the same bits. The standard
 # library's call the platform's math library, which differs in the last bit.

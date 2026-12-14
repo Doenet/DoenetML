@@ -21,9 +21,9 @@ if (!existsSync(testBuild)) {
 
 export default defineConfig({
     resolve: {
-        // The cells core's test build (`pkg-test/`, ADR 0114): the shipped
-        // binding with `Core.panic_for_test`, for the tests of the worker's
-        // recovery from a trap. Its glue serves the shipped wasm as well,
+        // The cells core's test build (`pkg-test/`, ADR 0114, proposed in
+        // #3117): the shipped binding with `Core.panic_for_test`, for the
+        // tests of the worker's recovery from a trap. Its glue serves the shipped wasm as well,
         // which lacks only that export.
         alias: {
             "@doenet/cells-core/pkg/cells_wasm.js": fileURLToPath(
