@@ -113,8 +113,8 @@ inside math (decision (d)), a `<choice>` written directly in an
   hold a free symbol (`<math>$$f(x)</math>`), where the current core
   ignores the domain; inside a `<function>` the domain would have to
   carry over, which inlining cannot.
-- A function boxed while it is planned is still inlined from its
-  source; one boxed while outlining is refused.
+- A function replaced by an error box while it is planned is still
+  inlined from its source; one replaced while outlining is refused.
 - `<choiceInput>` text of a missing `selectedIndex` is the blank `＿`
   (ADR 0046), where the current core shows nothing; the parity tests
   that show it (`Selected index: `) still differ there.
