@@ -54,15 +54,15 @@ planned as planners ask (ADR 0027, "References").
 - Whatever reads a referent's type to plan (an extend, a container copy,
   `<constrainTo>`, a line's direction, `<functionIterates function>`)
   reads it through one function (`referent_type`), which reads the type
-  outlining settled and records the read. A box has no type to plan from: a
-  reader of one is boxed in turn, its referent's box the cause, at once
-  if the referent is already a box, and otherwise when linking, which boxes
-  every recorded reader of a box in place whichever was planned first
+  outlining settled and records the read. An error box has no type to plan from: a
+  reader of one is error-boxed in turn, its referent's error box the cause, at once
+  if the referent is already an error box, and otherwise when linking, which error-boxes
+  every recorded reader of an error box in place whichever was planned first
   (`box_readers_of_boxes`). Linking then ties shared state only between
-  elements that are not boxes.
-- `box_in_place` no longer needs to restart when something under the box
+  elements that are not error boxes.
+- `box_in_place` no longer needs to restart when something under the error box
   was planned: nothing read it. It still restarts when a container copy
-  cloned something under the box, since a clone took its type.
+  cloned something under the error box, since a clone took its type.
 
 ## Considered options
 
@@ -88,7 +88,7 @@ planned as planners ask (ADR 0027, "References").
   later a point.
 - A math's `$ref`s are planned when parsing, before planning; an error among
   them is kept with the parse, and the math's planner reports it, so
-  the math is boxed while planning, as before.
+  the math is error-boxed while planning, as before.
 - Planning in parallel needs only the compiler's shared tables split, as
   ADR 0027 noted; no order between elements is left to keep.
 
@@ -110,13 +110,13 @@ Each step lands alone, with the golden diff unchanged.
    inlined math's children instead of reading its plan. Done; the
    golden diff is unchanged.
 4. **Plan independently.** Remove the accessors and the `planning` set;
-   box an extend of a box when linking; drop `box_in_place`'s restart for a
+   error-box an extend of an error box when linking; drop `box_in_place`'s restart for a
    planned subtree. Test: every test document's siblings shuffled plan
    to the same values (`tests/plan_order.rs`), with no accessor left to
    make it so. Done: `shaped_elem` (now `outlined_elem`) is outlining's own (a container copy
    expanded before what reads it), `box_extends_of_boxes` (now
    `box_readers_of_boxes`) runs first when linking, and `tests/diagnostics.rs` checks that an extend of an element
-   boxed while planning is boxed whichever comes first.
+   error-boxed while planning is error-boxed whichever comes first.
 5. **Decide and parse once.** Steps 1 and 3 decided a math's type twice
    (outlining, then the planner, checking) and parsed an inlined math twice
    (its planner, then the line). One tokenizer (`math_text`) feeds both
@@ -124,7 +124,7 @@ Each step lands alone, with the golden diff unchanged.
    the planner and the inliner read its `ParsedMath`. One reading
    of math text as a tuple (`expr::tuple_entries`) serves every caller.
    A `<collect>`'s `componentType` is parsed once, when outlining, and an
-   error in it boxes the collect there. An element's `extend` is planned once
+   error in it error-boxes the collect there. An element's `extend` is planned once
    (`plan_extend`), whichever stage needs it first; a referent's type is
-   read, and a box among referents decided, in one place
+   read, and an error box among referents decided, in one place
    (`referent_type`).
