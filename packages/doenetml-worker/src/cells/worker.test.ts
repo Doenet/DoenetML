@@ -449,7 +449,7 @@ describe("the host's display flags", () => {
         const { worker, root, of } = await loaded({});
         const text = JSON.stringify(root);
         expect(text).toContain("hint-text");
-        expect(text).toContain("solution-text");
+        expect(of("solution")).toBeDefined();
         expect(of("answer").data.props).toHaveProperty("creditAchieved");
         const updates = await answerCorrectly(worker, of);
         expect(updates).toContain("feedback-text");
@@ -611,5 +611,64 @@ describe("saved state, local and the host's", () => {
         expect(host.reports[0].state.data_format_version).not.toBe(
             data_format_version,
         );
+    });
+});
+
+describe("a solution's content, withheld until it is revealed", () => {
+    const SOURCE = `<p>question</p>
+<solution><p>solution-text</p></solution>`;
+
+    async function loaded(flags: Record<string, unknown> = {}) {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const root = await worker.returnDast();
+        const solution = (root.elements as any[]).find(
+            (e) => e?.name === "solution",
+        );
+        return { worker, root, solution };
+    }
+
+    it("sends no descendant of a closed solution, and all of it once revealed", async () => {
+        const { worker, root, solution } = await loaded();
+        expect(solution).toBeDefined();
+        expect(JSON.stringify(root)).toContain("question");
+        expect(JSON.stringify(root)).not.toContain("solution-text");
+
+        const revealed = await worker.dispatchAction({
+            component: "solution",
+            actionName: "revealSolution",
+            componentIdx: solution.data.id,
+            args: {},
+        });
+        const text = JSON.stringify(revealed);
+        expect(text).toContain("solution-text");
+        expect(revealed.payload[solution.data.id]).toMatchObject({
+            changedState: { open: true },
+        });
+        // The new children reach the renderer whole.
+        expect(
+            Object.values(revealed.payload).some(
+                (u: any) => u.newFlatDastElement !== undefined,
+            ),
+        ).toBe(true);
+    });
+
+    it("sends a solution open, with its content, under solutionDisplayMode displayed", async () => {
+        const { root, solution } = await loaded({
+            solutionDisplayMode: "displayed",
+        });
+        expect(solution.data.props.open).toBe(true);
+        expect(JSON.stringify(root)).toContain("solution-text");
+    });
+
+    it("withholds what an aside that postpones rendering holds until it is opened", async () => {
+        const worker = await start(
+            `<aside postponeRendering><title>Aside</title><p>aside-text</p></aside>`,
+        );
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const text = JSON.stringify(root);
+        expect(text).toContain("aside");
+        expect(text).not.toContain("aside-text");
     });
 });

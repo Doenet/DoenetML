@@ -201,6 +201,26 @@ export class CellsBridge {
         }
     }
 
+    /** Whether `owner`, which postpones rendering what it holds, is open,
+     * as its contract sends `open`: a solution's `open` (always, under
+     * `solutionDisplayMode` `"displayed"`), a division's when it is not
+     * collapsible or its `openState`. Any other is open. */
+    _revealed(reads: Reads, owner: number): boolean {
+        if (this.table.componentType(owner) === "solution") {
+            return (
+                this.display.solutionDisplayMode === "displayed" ||
+                reads.bool(owner, "open")
+            );
+        }
+        if (this.table.cell(owner, "openState") !== undefined) {
+            return (
+                !reads.bool(owner, "collapsible") ||
+                reads.bool(owner, "openState")
+            );
+        }
+        return true;
+    }
+
     /** An element's props under the display flags: with `showCorrectness`
      * false, no credit (an answer's, an input's or a check work's), and
      * nothing just submitted to color; a solution open for good under
@@ -776,6 +796,16 @@ export class CellsBridge {
         if (contract?.excludeChild?.(this.table, owner, k)) return;
         if (hiddenByHide(this.table, k, (cell) => reads.cell(cell))) return;
         if (this._withholds(k, type)) return;
+        // What a solution (or a proof or an aside that postpones rendering)
+        // holds is not sent until it is open (PLACEMENT-1.5): the parser
+        // wraps it in a `_postponeRenderContainer`, which the core builds
+        // with the rest. Reading the owner's `open` makes a reveal
+        // recompute the owner, which then sends what it holds.
+        if (
+            type === "_postponeRenderContainer" &&
+            !this._revealed(reads, owner)
+        )
+            return;
         if (type === "case" && reads.num(k, "active") !== 1) return;
         // A step a cascade does not show, a message it does not choose.
         if (reads.revealed(k) === 2) return;
