@@ -2,6 +2,7 @@
 //! rather than the lowering (which shares `Func` with `evaluate_f64`).
 
 use super::*;
+use crate::fmath;
 use crate::sym::Engine;
 
 /// `text`'s value, parsed and evaluated by the engine with its
@@ -24,7 +25,7 @@ fn a_signed_exponent_is_grouped() {
     assert_eq!(regroup_powers("2^-1"), "2^((-1))");
     assert_eq!(value("2^-1"), 0.5);
     assert_eq!(value("2^ - 2 + 1"), 1.25);
-    assert!((value_at("e^-x^2", 2.0) - (-4f64).exp()).abs() < 1e-15);
+    assert!((value_at("e^-x^2", 2.0) - fmath::exp(-4f64)).abs() < 1e-15);
     assert_eq!(value("2^(-1)"), 0.5);
 }
 
