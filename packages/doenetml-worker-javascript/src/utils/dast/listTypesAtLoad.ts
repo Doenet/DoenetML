@@ -1284,6 +1284,10 @@ export function decideListTypesAtLoad({
      * warning (VALUES-1.4). An item the typed list takes (`$mi` in a list of
      * points, `$t` in a list of maths) it reads as the tag does already, and
      * keeps as the entry's source; a reference to a collection is its items.
+     * The components of a `<group>` written in it are entries of the list
+     * too, so each is wrapped as a child of the list is:
+     * `<list type="vector"><group><point>(1,2)</point></group></list>`
+     * reads the point as `<vector><point>(1,2)</point></vector>` does.
      */
     function wrapEntries(
         list: SerializedComponent,
@@ -1296,6 +1300,26 @@ export function decideListTypesAtLoad({
         const writtenKey = written === "number" ? "math" : written;
         const listClass = allClasses[LIST_TYPES[written]];
         for (const { child, items } of childItems) {
+            if (child.componentType === "group" && !child.extending) {
+                wrapEntries(
+                    child,
+                    written,
+                    (child.children ?? []).flatMap((grandchild) =>
+                        typeof grandchild === "object"
+                            ? [
+                                  {
+                                      child: grandchild,
+                                      ...itemsOfChild(
+                                          grandchild,
+                                          new Set([list.componentIdx]),
+                                      ),
+                                  },
+                              ]
+                            : [],
+                    ),
+                );
+                continue;
+            }
             if (
                 items.length !== 1 ||
                 items[0].kind !== "one" ||

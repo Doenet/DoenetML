@@ -388,6 +388,7 @@ describe("list type diagnostics @group3", async () => {
     <numberList name="nl"/>
     <pointList name="pl"/>
     <p name="p1"><list name="l1"><atom symbol="C"/> $t</list></p>
+    <p name="p2"><list name="l2" type="math">$tl 1</list></p>
     <p name="p3"><list name="l3">$tl <boolean>true</boolean></list></p>
     <p name="p4"><list name="l4">$tl <point>(1,2)</point></list></p>
     <p name="p5"><list name="l5"><textList/> <point>(1,2)</point></list></p>
@@ -407,6 +408,9 @@ describe("list type diagnostics @group3", async () => {
         expect(await typeOf("l8")).eq("textList");
         expect(await typeOf("l9")).eq("textList");
         expect(await textOf("p9")).eq("a, b");
+        // with `type` written, a list of texts is read as maths (LISTS-2.8)
+        expect(await typeOf("l2")).eq("mathList");
+        expect(await textOf("p2")).eq("1");
     });
 
     it("empty lists of number and math, in either order, make a list of maths", async () => {
