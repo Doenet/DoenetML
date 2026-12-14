@@ -178,7 +178,7 @@ a generic answer that is wrong: a false error is worse than a missed one (DIAGNO
 | `<setup><module name="m"><moduleAttributes><number name="a">1</number></moduleAttributes></module></setup><module copy="$m" a="2"/>`, then any edit | no diagnostic at `a`, before and after the resolver answers again, and before the viewer updates |
 | `<point name="P"/>` (newline) `<p>$P.x</p>`, then `<p` typed at the end of the first line | no diagnostic in the second line; autocomplete after `$P.` still offers `x` and `y`, and help on `x` is the point's property |
 
-**Exceptions.** The viewer, when it updates, shows every error as a box: DIAGNOSTICS-1.2.
+**Exceptions.** The viewer, when it updates, shows every error as an error box: DIAGNOSTICS-1.2.
 
 **Related.** EDITOR-2.2, DIAGNOSTICS-1.1, DIAGNOSTICS-1.2, DIAGNOSTICS-2.7.
 

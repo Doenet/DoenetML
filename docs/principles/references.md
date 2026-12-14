@@ -8,7 +8,7 @@ Part of the [DoenetML principles](README.md). `REFERENCES-1.n` are Tier 1, autho
 
 Every example is a case in [cases/references.json](cases/references.json), run on the JavaScript
 core and the cells core, except where Coverage gaps says otherwise. A result reads "shows" for what
-the rendered document shows, "a box" for an error box, and `＿` for a blank; an input shows its
+the rendered document shows, and `＿` for a blank; an input shows its
 value in brackets, `[x]`, and a graph or an answer shows as `[graph]` or `[answer]`. "Type `x` in
 `mi`" is a reader entering `x` in the input `mi`; "check `b`" checks the boolean input `b`. A
 diagnostic is given by its level and the text it marks; its code and words are today's
@@ -48,7 +48,7 @@ info while a value decides it (DIAGNOSTICS-2.2).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p><math extend="$nothing"/></p><p>a</p>` | shows a box, then `a`; an error at `$nothing` (today `e0104`) |
+| `<p><math extend="$nothing"/></p><p>a</p>` | shows an error box, then `a`; an error at `$nothing` (today `e0104`) |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and no info |
 | `<list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<number>` |
 | `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>` | shows `1 2 [3] ＿ end`, with an info at the `<p>`. Type `1` in `i`: `1 2 [1] 1note end` |
@@ -86,10 +86,10 @@ once it has any of these it is no longer the bare form.
 | Written | Result |
 |---|---|
 | `<math name="m">x</math><p>$m</p><p><math extend="$m"/></p>` | shows `x x x` |
-| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows two boxes; an error at each `$nothing` |
+| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows two error boxes; an error at each `$nothing` |
 | `<mathInput name="mi" prefill="x"/><p>$mi <math extend="$mi"/></p>` | shows `[x] x x`. Type `y` in `mi`: `[y] y y` |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p>$l[$i]</p>` | shows `1, 2 [3] ＿`, with an info at `$l[$i]`. Type `1` in `i`: `1, 2 [1] 1` |
-| `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>` | shows `a`, then a box; an error at `$c` (today `e0061`) |
+| `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>` | shows `a`, then an error box; an error at `$c` (today `e0061`) |
 
 **Exceptions.**
 - A `<case>`, `<else>` or `<option>` can't be extended, bare `$c` included: REFERENCES-1.9.
@@ -186,14 +186,14 @@ pastes an input (COPIES-1.1): it is a new input where the copy is written, under
 **Examples.**
 | Written | Result |
 |---|---|
-| `<math><mathInput/></math><p>a</p>` | shows a box, then `a`; an error at `<mathInput/>` (today `e0100`) |
-| `<tally><group><mathInput/> <math>4</math></group></tally>` | shows a box, then `1`; an error at `<mathInput/>` |
+| `<math><mathInput/></math><p>a</p>` | shows an error box, then `a`; an error at `<mathInput/>` (today `e0100`) |
+| `<tally><group><mathInput/> <math>4</math></group></tally>` | shows an error box, then `1`; an error at `<mathInput/>` |
 | `<shuffle><group><mathInput/> text</group></shuffle>` | shows `[] text` |
 | `<choiceInput inline><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>` | an error at `<textInput prefill="alpha"/>` |
 | `<boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</choice><choice>b</choice></choiceInput>` | an error at `inline="$b"` (today `e0090`) |
 | `<mathInput name="mi" prefill="1"/><ref to="$mi">go to $mi</ref>` | shows `[1] go to 1` |
 | `<setup><mathInput name="mi" prefill="2"/></setup><p>$mi</p><p><mathInput extend="$mi"/><mathInput extend="$mi"/></p>` | shows `2 [2] [2]`. Type `3` in `mi`: `3 [3] [3]` |
-| `<mathInput name="mi" prefill="1"/><math><mathInput copy="$mi"/></math><p>a</p>` | shows `[1]`, a box, then `a`; an error at `<mathInput copy="$mi"/>` |
+| `<mathInput name="mi" prefill="1"/><math><mathInput copy="$mi"/></math><p>a</p>` | shows `[1]`, an error box, then `a`; an error at `<mathInput copy="$mi"/>` |
 
 **Why.** An input written inside something that only reads a value would be a box nobody sees, or
 an input read as a number; the error says where it belongs.
@@ -325,7 +325,7 @@ two directly, not an exception. A `<legend>` takes one `<label>` per item, and i
 
 **Rule.** An `extend` shares its source's content and state. It can have its own name and look
 different, but it can't change what the component makes or what its state can hold. Trying to is an
-error at load at the extend, which shows the box in place of its content; the rest renders, and a
+error at load at the extend, which shows the error box in place of its content; the rest renders, and a
 reference to the extend in error is a blank (DIAGNOSTICS-2.5). The message names the tag, what it
 makes, why an extend can't change it, and what to write instead.
 - **Allowed on any extend:** a name, the attributes that change only how it looks (`hide`,
@@ -361,22 +361,22 @@ in every branch.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat extend="$r" for="3"/></p>` | shows `1, 2`, then a box; an error at the extend (today `e0056`) |
-| `<number name="n">2</number><number extend="$n">5</number>` | shows `2`, then a box; an error at the extend (today `e0057`) |
-| `<number name="n">2</number><number name="e" extend="$n">5</number><p>$e</p>` | shows `2`, a box, then `＿`; one error, at the extend |
-| `<m name="e">x</m><m extend="$e">+1</m>` | shows `x`, then a box; an error at the extend |
+| `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat extend="$r" for="3"/></p>` | shows `1, 2`, then an error box; an error at the extend (today `e0056`) |
+| `<number name="n">2</number><number extend="$n">5</number>` | shows `2`, then an error box; an error at the extend (today `e0057`) |
+| `<number name="n">2</number><number name="e" extend="$n">5</number><p>$e</p>` | shows `2`, an error box, then `＿`; one error, at the extend |
+| `<m name="e">x</m><m extend="$e">+1</m>` | shows `x`, then an error box; an error at the extend |
 | `<math name="m" displayDigits="2">1.2345</math><p><math extend="$m" displayDigits="4"/></p>` | shows `1.2 1.235` |
 | `<section name="s"><title>A</title><p>hi</p></section><section name="e" extend="$s"><title>B</title><p>more</p></section><p>$s.title $e.title</p>` | shows `hi hi more A B` |
 | `<p name="p">a</p><p extend="$p">b</p>` | shows `a ab` |
 | `<tabular><row name="r"><cell>1</cell></row><row extend="$r"><cell>2</cell></row></tabular>` | shows `1 1 2` |
-| `<p><sequence name="s" from="1" to="3"/></p><p><sequence extend="$s">7</sequence></p>` | shows `1, 2, 3`, then a box; an error at the extend |
-| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | shows `I like apple.`, then a box; an error at the extend (today `e0060`) |
-| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"><choice>c</choice></choiceInput>` | shows `[]`, then a box; an error at the extend (today `e0058`) |
-| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" shuffleOrder/>` | shows `[]`, then a box; an error at the extend (today `e0059`) |
-| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" weight="2"/>` | shows `[answer]`, then a box; an error at the extend (today `e0083`) |
-| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a"><award><when>$mi = y</when></award></answer>` | shows `[answer]`, then a box; an error at the extend (today `e0084`) |
+| `<p><sequence name="s" from="1" to="3"/></p><p><sequence extend="$s">7</sequence></p>` | shows `1, 2, 3`, then an error box; an error at the extend |
+| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | shows `I like apple.`, then an error box; an error at the extend (today `e0060`) |
+| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"><choice>c</choice></choiceInput>` | shows `[]`, then an error box; an error at the extend (today `e0058`) |
+| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" shuffleOrder/>` | shows `[]`, then an error box; an error at the extend (today `e0059`) |
+| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" weight="2"/>` | shows `[answer]`, then an error box; an error at the extend (today `e0083`) |
+| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a"><award><when>$mi = y</when></award></answer>` | shows `[answer]`, then an error box; an error at the extend (today `e0084`) |
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>` | shows `[answer] [answer]` |
-| `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>` | shows `a`, then a box; an error at the extend (today `e0061`) |
+| `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>` | shows `a`, then an error box; an error at the extend (today `e0061`) |
 
 **Exceptions.** What a copy may change instead: COPIES-1.12. An attribute no tag has: DIAGNOSTICS-2.8.
 
@@ -403,7 +403,7 @@ help: name the reference to reach into it.
 |---|---|
 | `<p name="p"><text name="t">hi</text></p><p name="e" extend="$p"/><p>$e.t</p>` | shows `hi hi hi` |
 | `<list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p>$e.h</p>` | shows `x, 2 x, 2 x` |
-| `<p name="p"><text name="t">hi</text></p><section name="sec1">$p</section><p>$sec1.t</p>` | shows `hi hi`, then a box; an error at `$sec1.t` |
+| `<p name="p"><text name="t">hi</text></p><section name="sec1">$p</section><p>$sec1.t</p>` | shows `hi hi`, then an error box; an error at `$sec1.t` |
 
 **Exceptions.** An index into an extend of a `<group>`: LISTS-2.4. Names inside a copy:
 COPIES-1.13. How a name is found: NAMES-1.4.
@@ -477,24 +477,24 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<group name="g"><math>x</math></group><p><math extend="$g"/></p>` | shows `x x` |
 | `<group name="g"><math>1</math><math>x</math></group><p><list extend="$g"/></p>` | shows `1 x 1, x` |
 | `<text name="t">hello</text><p><number extend="$t"/></p>` | shows `hello ＿`, with an info at the `<number>` (today `i0053`) |
-| `<text name="t">true</text><p><boolean extend="$t"/></p>` | shows `true`, then a box; an error at the `<boolean>` (today `e0065`) |
-| `<boolean name="b">true</boolean><p><math extend="$b"/></p>` | shows `true`, then a box; an error at the `<math>` |
-| `<number name="n">1</number><p><boolean extend="$n"/></p>` | shows `1`, then a box; an error at the `<boolean>` |
-| `<textInput name="ti" prefill="true"/><boolean extend="$ti"/>` | shows `[true]`, then a box; an error at the `<boolean>` |
-| `<math name="m">x</math><mathInput extend="$m"/>` | shows `x`, then a box; an error at the `<mathInput>` (today `e0062`) |
-| `<p name="p">hi</p><text extend="$p"/>` | shows `hi`, then a box; an error at the `<text>` (today `e0063`) |
-| `<group name="g"><math>1</math><math>2</math></group><p><math extend="$g"/></p>` | shows `1 2`, then a box; an error at the `<math>` (today `e0064`) |
-| `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>` | shows `1 2`, then a box; an error at the `<math>` |
-| `<line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then a box; an error at the `<point>` |
+| `<text name="t">true</text><p><boolean extend="$t"/></p>` | shows `true`, then an error box; an error at the `<boolean>` (today `e0065`) |
+| `<boolean name="b">true</boolean><p><math extend="$b"/></p>` | shows `true`, then an error box; an error at the `<math>` |
+| `<number name="n">1</number><p><boolean extend="$n"/></p>` | shows `1`, then an error box; an error at the `<boolean>` |
+| `<textInput name="ti" prefill="true"/><boolean extend="$ti"/>` | shows `[true]`, then an error box; an error at the `<boolean>` |
+| `<math name="m">x</math><mathInput extend="$m"/>` | shows `x`, then an error box; an error at the `<mathInput>` (today `e0062`) |
+| `<p name="p">hi</p><text extend="$p"/>` | shows `hi`, then an error box; an error at the `<text>` (today `e0063`) |
+| `<group name="g"><math>1</math><math>2</math></group><p><math extend="$g"/></p>` | shows `1 2`, then an error box; an error at the `<math>` (today `e0064`) |
+| `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>` | shows `1 2`, then an error box; an error at the `<math>` |
+| `<line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then an error box; an error at the `<point>` |
 | `<line name="l" through="(0,0) (1,1)"/><p><text>$l</text></p>` | shows `＿`, with a warning at `$l` (today `w0203`) |
-| `<line name="l" through="(0,0) (1,1)"/><number extend="$l"/>` | shows a box; an error at the `<number>` |
-| `<point name="P">(1,2)</point><angle extend="$P"/>` | shows `(1, 2)`, then a box; an error at the `<angle>` |
-| `<math name="m">x</math><label extend="$m"/>` | shows `x`, then a box; an error at the `<label>` |
-| `<math name="m">x</math><group extend="$m"/>` | shows `x`, then a box; an error at the `<group>` |
-| `<list name="l">1 2</list><group extend="$l"/>` | shows `1, 2`, then a box; an error at the `<group>` |
-| `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><group extend="$r"/>` | shows `1, 2`, then a box; an error at the `<group>` |
-| `<number name="n">3</number><repeat extend="$n"/>` | shows `3`, then a box; an error at the `<repeat>` (today `e0071`) |
-| `<conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat extend="$cc.r"/></p>` | shows `1, 2`, then a box; an error at the `<repeat>` |
+| `<line name="l" through="(0,0) (1,1)"/><number extend="$l"/>` | shows an error box; an error at the `<number>` |
+| `<point name="P">(1,2)</point><angle extend="$P"/>` | shows `(1, 2)`, then an error box; an error at the `<angle>` |
+| `<math name="m">x</math><label extend="$m"/>` | shows `x`, then an error box; an error at the `<label>` |
+| `<math name="m">x</math><group extend="$m"/>` | shows `x`, then an error box; an error at the `<group>` |
+| `<list name="l">1 2</list><group extend="$l"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
+| `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><group extend="$r"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
+| `<number name="n">3</number><repeat extend="$n"/>` | shows `3`, then an error box; an error at the `<repeat>` (today `e0071`) |
+| `<conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat extend="$cc.r"/></p>` | shows `1, 2`, then an error box; an error at the `<repeat>` |
 
 **Exceptions.**
 - Reading a value of another type inside a value tag (`<math>$b</math>`): VALUES-1.4.
