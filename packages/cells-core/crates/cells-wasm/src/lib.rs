@@ -50,7 +50,7 @@ pub fn dast_positions_json(dast_json: &[u8]) -> Result<String, JsError> {
         .map(|(node, position)| (node.get(), position))
         .collect();
     pairs.sort_by_key(|(node, _)| *node);
-    Ok(serde_json::to_string(&pairs).unwrap())
+    serde_json::to_string(&pairs).map_err(|e| JsError::new(&e.to_string()))
 }
 
 /// Whether publishing the document `new` over `old` is safe for every
@@ -132,7 +132,7 @@ impl Core {
             Some(json) => cells_core::Words::from_json(&json).map_err(|e| JsError::new(&e))?,
             None => cells_core::Words::default(),
         };
-        let refused_words = serde_json::to_string(words.refused()).unwrap();
+        let refused_words = serde_json::to_string(words.refused()).unwrap_or_else(|_| "[]".into());
         // Every field is given unless a feature adds one (`testing`).
         #[allow(clippy::needless_update)]
         let (mut doc, timings) = Document::load_owned(

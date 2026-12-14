@@ -281,7 +281,7 @@ impl Document {
     /// `<feedback>`'s, which is a `<conditionalContent>`, say. None for a
     /// component made from no element (a copy).
     pub fn written_tag(&self, comp: crate::document::CompIdx) -> Option<&str> {
-        let node = self.components.dast_node[comp.index()];
+        let node = *self.components.dast_node.get(comp.index())?;
         if node == crate::dast::NodeId::NONE {
             return None;
         }
