@@ -159,7 +159,7 @@ circle is fixed (step 1): nothing a student does can change it, so there
 is no inverse to test.
 
 A test of the core's machinery rather than a component (forcing a
-repeat's count in `tests/every_count.rs`, an inversion through a
+repeat's count in `tests/load_check_is_sound.rs`, an inversion through a
 `<number>` in `tests/requests.rs`) uses `testing::request_unchecked`,
 behind the `testing` feature, as `LoadOptions::check_cycles` is: a
 request on any cell, inverted as before. It writes only essential cells,
@@ -220,7 +220,7 @@ cell is an input's.
 - A spec reaches a prop no renderer requests through a bound input; a test
   of the machinery uses `request_unchecked`. Counted when this was
   written: the requests on cells no definition marks came from
-  `tests/every_count.rs` and `tests/diagnostics.rs` (repeat and function
+  `tests/load_check_is_sound.rs` and `tests/diagnostics.rs` (repeat and function
   iterate counts), `tests/requests.rs`, `tests/evaluators.rs`,
   `tests/inverse_context.rs` and unit tests (`<number>` values and
   test-only components), and a few specs (`circle.radius`,
@@ -321,7 +321,7 @@ snapshots only.
      Consequences count move: a spec of a component through a bound
      input (`circle.radius` through `<mathInput bindValueTo=
      "$c.radius"/>`, `slider.index` and a line's `coeff0` likewise); a
-     test of the machinery (`tests/every_count.rs`,
+     test of the machinery (`tests/load_check_is_sound.rs`,
      `tests/diagnostics.rs`, `tests/requests.rs`,
      `tests/inverse_context.rs`, `tests/math.rs`'s inversions through
      lowered math, the unit tests with test-only components through
@@ -357,7 +357,7 @@ snapshots only.
      document no input reaches loads with it off rather than gain an
      input it is not about. It also gives the soundness test: for every
      golden document and fixture at counts 0 to 4 and four seeds, in
-     `tests/every_count.rs`, every build classes each template slot as
+     `tests/load_check_is_sound.rs`, every build classes each template slot as
      the record does, and a request on every interactive cell, and every
      submit and trigger, inverts with `classify` off only to cells whose
      stable key is essential with it on. That checks the walk against
@@ -440,7 +440,7 @@ Settled while implementing:
   `<number name="n">3</number><mathInput bindValueTo="$n"/>` changing `n`
   (`docs/principles-alignment.md` §3.4), and the special case had made
   the number the one literal the classing never got to see.
-- `tests/every_count.rs` and `tests/diagnostics.rs` force counts with
+- `tests/load_check_is_sound.rs` and `tests/diagnostics.rs` force counts with
   `request_unchecked`, not `request`: with the classing on, a literal
   count is fixed either way, but before it the forced ticks would have
   been refused and the tests weakened silently.
@@ -503,4 +503,4 @@ a record, since only the abstract build's loop checks are skipped. `Classes`
 is gone: `Compiled` holds the record, or none with the classing off. Under
 the `testing` feature each build still runs its own walk and keeps the keys
 it would make essential (`Structure::walked_essential_slots`), which
-`tests/every_count.rs` checks the record against.
+`tests/load_check_is_sound.rs` checks the record against.

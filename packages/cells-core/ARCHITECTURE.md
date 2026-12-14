@@ -188,7 +188,7 @@ Runs once per load and depends on the source alone.
   and was held to that build's graph, definitions, walks, warnings,
   failures and input signature on every document before the build went;
   it keeps that build's order of components, so a message names a
-  component as that build did. `tests/every_count.rs` checks that every
+  component as that build did. `tests/load_check_is_sound.rs` checks that every
   dependency of every build, at every count and seed, is one it has, with
   a label the iterations satisfy. The cycle and count checks run over it
   (`compile/graph/cycles.rs`): a Tarjan walk with a Bellman-Ford per
@@ -282,7 +282,7 @@ A build learns the document's structure from the counts it was asked for
 and so which iteration or item an index names, what a collect gathers
 and what a select draws. The cycle check reasons about the template
 graph, which stands for every count and every draw, and
-`tests/every_count.rs` holds every build to it; a structural read the
+`tests/load_check_is_sound.rs` holds every build to it; a structural read the
 graph does not model is one the cycle check cannot see.
 
 Expand and resolve read the counts; define finds a loop of aliases a gap
@@ -333,7 +333,7 @@ downstream, and report a `TickOutcome`. See
 | `Dast` | `dast/mod.rs` | The parsed source in parallel arrays indexed by `NodeId`. |
 | `ComponentType`, `ComponentDef`, `PropDef` | `components/` | The tag vocabulary: each type's props, where each prop's value comes from (an attribute, its children, an operator over its own props, or its planner), its flags and its planner. |
 | `Compiled`, `CompiledRef`, `Plans`, `Template` | `compile/ir/compiled.rs`, `compile/ir/template.rs` | The compile's output: the source and its `Plans`, one template per document, repeat body and choice branch, with a plan for every prop and reference. Made once per load. A build reads it as a `CompiledRef`. |
-| `TemplateGraph` | `compile/graph/mod.rs` | Every live template stamped once from the plans: ports and the values stamped beside them, and what each reads, labelled by how it moves through the iterations (`Coord`). Every node defined as a build's slot is (ADR 0032, step 8): what the check's stamping failures, cycle check, define, walks, refuse warnings and the input signature read; every build is held to it (`tests/every_count.rs`). |
+| `TemplateGraph` | `compile/graph/mod.rs` | Every live template stamped once from the plans: ports and the values stamped beside them, and what each reads, labelled by how it moves through the iterations (`Coord`). Every node defined as a build's slot is (ADR 0032, step 8): what the check's stamping failures, cycle check, define, walks, refuse warnings and the input signature read; every build is held to it (`tests/load_check_is_sound.rs`). |
 | `Defined` | `build/define.rs` | What define made of a build's resolved slots: the cells they will make (`SlotCells`) and each slot's class, essential and live, by the ports' attributes the compile keeps (ADR 0035). What emit reads. |
 | `BuildOutput` | `build/mod.rs` | Cells, instructions and the component table of one stamped build, before scheduling. |
 | `Session`, `Counts`, `Pool` | `session.rs` | What survives every build: scopes, essential values, strings, seed, the constant pool (ADR 0028); and the counts a build stamps. |
@@ -370,7 +370,8 @@ rustdoc (`npm run doc`, the `_guide` module), each a file under
 
 - `crates/cells-wasm`: the browser binding.
 - `crates/cells-docgen`: the synthetic DoenetML generator behind the
-  fixtures.
+  fixtures; `tests/load_check_is_sound.rs` checks a small document of each
+  of its shapes.
 - `crates/cells-bench`: fixture helpers, the `stats` binary, and the
   `golden` example behind `scripts/golden-diff.sh`. Performance across
   cores is measured in `packages/benchmark`.
@@ -398,9 +399,13 @@ rustdoc (`npm run doc`, the `_guide` module), each a file under
   spec file its definition does not include), unless
   it is in `WITHOUT_SPEC`, a list that only shrinks; writing a listed
   type's spec means taking it off the list.
-- `tests/every_count.rs` builds every golden document and fixture at
-  iteration counts 0 to 4 and four seeds, and checks that a document that
-  passed the cycle check never fails a build with a cycle or an unsettled
+- `tests/load_check_is_sound.rs` checks that the load check is sound:
+  what the compile's check finds of a document holds for every build a
+  student can reach. It builds every golden document, the regressions and
+  constructs it lists, and one small document of each shape `cells-docgen`
+  makes at iteration counts 0 to 4 and four seeds (the corpus is chosen
+  for constructs, not size), and checks that a document that passed the
+  cycle check never fails a build with a cycle or an unsettled
   structure. It also checks each build against the template graph
   (`build/coverage.rs`): every dependency must be one the template graph
   has, with a label its iterations satisfy. This tests the assumptions the
