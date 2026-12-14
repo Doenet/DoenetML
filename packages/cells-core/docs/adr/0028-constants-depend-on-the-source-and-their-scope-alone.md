@@ -1,6 +1,6 @@
 # Constants depend on the source and their scope alone
 
-Status: proposed 2026-10-30. Every migration step is done; see
+Status: accepted 2026-12-14. Proposed 2026-10-30; every migration step is done; see
 Migration. Drafted as 0026, and renumbered as `cells` took 0026 (composed
 inverses) and 0027 (the compile runs in passes) first.
 
