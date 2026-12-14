@@ -21,6 +21,15 @@ to it.
 `diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
 `attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', `values.json` VALUES', `choices.json` CHOICES', `lists.json` LISTS', `copies.json` COPIES', `names.json` NAMES', and `references.json` REFERENCES'.
 
+## Cases in spec files
+
+A case can also be written in a spec file, a tag spec `docs/tags/<tag>.md` or a principle file
+`docs/principles/<family>.md`, as YAML in a fence whose info string is `yaml case`, under the
+statement it checks. The same runner reads it, in the same format as here written as YAML, and
+takes the id of the statement heading above it (`### point-1.2: …`, `### INTERACTION-1.4: …`) as
+the case's first id, so the YAML names only other ids it checks, in `principle`. The JSON cases
+here haven't moved yet (#3250).
+
 ## A case
 
 ```json

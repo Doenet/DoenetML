@@ -1,12 +1,16 @@
 /**
- * The principle cases (`docs/principles/cases/*.json`), run on every core
+ * The principle cases (`docs/principles/cases/*.json`) and the cases of the
+ * spec files (`docs/tags/*.md`, `docs/principles/*.md`: fenced `yaml case`
+ * blocks under the statement they check, read by `./specCases.ts`), run on
+ * every core
  * through the core-neutral `HeadlessCore` interface (`@doenet/utils`): the
  * JavaScript core (`createJavascriptHeadlessCoreFactory`) and the cells core
  * (`createCellsHeadlessCoreFactory`, `packages/doenetml-worker/src/cells/
  * headless.ts`). One test per case and core, tagged with the case's
  * principles.
  *
- * The format, and what `shows` is, are in `docs/principles/cases/README.md`.
+ * The format, and what `shows` is, are in `docs/principles/cases/README.md`;
+ * the spec files' form of it is in `docs/tags/README.md`.
  *
  * - A case passes when every check after the load and after each step holds.
  * - A case listed under its core in `expectedFailures` (`js`, `cells`) must
@@ -30,61 +34,20 @@
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { HeadlessAction, HeadlessCore } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
 import { shows, showsMatch } from "./shows";
+import {
+    readCaseFiles,
+    type Case,
+    type ExpectedDiagnostic,
+    type Expectation,
+} from "./specCases";
 
-type Level = "error" | "warning" | "info";
-
-type ExpectedDiagnostic = {
-    /** Today's code, a note for the reader: not compared. */
-    code?: string;
-    level: Level;
-    marks: string;
-    /** Text the message must quote: what the author wrote. */
-    quotes?: string[];
-};
-
-type Expectation = {
-    shows?: string;
-    diagnostics?: ExpectedDiagnostic[];
-};
-
-type Step = (
-    | { do: "typeMath"; name: string; value: string }
-    | { do: "typeText"; name: string; value: string }
-    | { do: "editText"; name: string; value: string }
-    | { do: "setBoolean"; name: string; value: boolean }
-    | { do: "click"; name: string }
-    | { do: "submit"; name: string }
-    | { do: "drag"; name: string; to: number[] | number[][] }
-    | { do: "reload" }
-    | { do: "load"; doenetML?: string; variant?: number }
-) & { expect: Expectation };
-
-type ExpectedFailure = { ref: string; reason: string };
-
-type Case = {
-    principle: PrincipleId | PrincipleId[];
-    name: string;
-    doenetML: string;
-    variants?: number[];
-    expect: Expectation;
-    steps?: Step[];
-    expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
-};
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const casesDir = path.resolve(here, "../../../../../docs/principles/cases");
-
-const caseFiles = fs
-    .readdirSync(casesDir)
-    .filter((f) => f.endsWith(".json"))
-    .sort();
+// The cases, and the files they come from: `./specCases.ts`.
+const caseFiles = readCaseFiles();
 
 // ---- The cores ---------------------------------------------------------------
 
@@ -476,10 +439,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     () => {
         for (const coreName of ["js", "cells"] as CoreName[]) {
             describe(`${coreName} core`, () => {
-                for (const file of caseFiles) {
-                    const { cases } = JSON.parse(
-                        fs.readFileSync(path.join(casesDir, file), "utf8"),
-                    ) as { cases: Case[] };
+                for (const { file, cases } of caseFiles) {
                     describe(file, () => {
                         for (const c of cases) {
                             const ids = (
