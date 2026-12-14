@@ -26,7 +26,7 @@ the number of values.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="edges">-3 -2 -1 0 1 2 3</numberList>
+  <list type="number" name="edges">-3 -2 -1 0 1 2 3</list>
   <sampleRandomNumbers name="z" type="gaussian"
     mean="0" variance="4" numSamples="200" />
 </setup>
@@ -48,7 +48,7 @@ the number of values.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="pop">30 45 12 60</numberList>
+  <list type="number" name="pop">30 45 12 60</list>
   <cumulativeSum name="cum">$pop</cumulativeSum>
   <number name="total"><sum>$pop</sum></number>
   <sampleRandomNumbers name="draws" type="discreteUniform"
@@ -94,8 +94,8 @@ children, and are read the way [`<sum>{:dn}`](sum) reads them, so an expression 
 
 
 ```doenet-editor-horiz
-<numberList name="edges">0 1 2</numberList>
-<numberList name="v">0 0.5 1 1.5 2</numberList>
+<list type="number" name="edges">0 1 2</list>
+<list type="number" name="v">0 0.5 1 1.5 2</list>
 
 <p>Values: $v</p>
 <p>Cut points: $edges</p>
@@ -120,7 +120,7 @@ Right-closed they are `[0, 1]` and `(1, 2]`, so 1 is counted in the first. Both 
 
 
 ```doenet-editor-horiz
-<numberList name="edges">-3 -1 1 3</numberList>
+<list type="number" name="edges">-3 -1 1 3</list>
 <binCounts name="h" bins="$edges">-2 0 0.5 2 2.5</binCounts>
 
 <p>Cut points: $h.binEdges</p>

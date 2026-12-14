@@ -750,7 +750,7 @@ describe("List operator tag tests @group4", async () => {
             // numerically against a list that is in numerical order and gets a
             // position. The non-numeric one is ordered as `<sort>` orders
             // maths, those with a numerical value first, by it, and the others
-            // after them (D46 part 1 item 8): the list is in that order too,
+            // after them (LISTS-2.5): the list is in that order too,
             // and `b` goes after both. As text, `2 10` is out of order, and
             // `type="text"` gets 0.
             const { text, warnings } = await resultsFor(`
@@ -815,8 +815,8 @@ describe("List operator tag tests @group4", async () => {
             async () => {
                 // `i` evaluates to something that is not a real number, so, as
                 // `x`, it has no numerical value: `<sort>` puts it after the
-                // numbers, by its text (D46 part 1 item 8, amended December
-                // 2026), and `<searchSorted>` asks for that order.
+                // numbers, by its text (LISTS-2.5), and `<searchSorted>` asks
+                // for that order.
                 const { text, warnings } = await resultsFor(`
     <mathList name="ml">9 i 1</mathList>
     <p name="p"><searchSorted target="4">$ml</searchSorted></p>

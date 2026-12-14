@@ -1,4 +1,4 @@
-//! `<isBlank>` (D88 items 5, 8 and 10): whether its children are wholly
+//! `<isBlank>` (VALUES-2.5, VALUES-2.4): whether its children are wholly
 //! `＿`, never blank itself. A text is also blank when it is empty.
 
 use super::extract_math::held_math;

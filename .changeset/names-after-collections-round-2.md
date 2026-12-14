@@ -7,7 +7,7 @@
 "doenet-vscode-extension": patch
 ---
 
-A name or property after a collection (D59) is now checked in a few more cases, and a few references that were silent or reported too much now behave as the rest do:
+A name or property after a collection (LISTS-2.3) is now checked in a few more cases, and a few references that were silent or reported too much now behave as the rest do:
 
 - **Two indices into an item that holds a `<conditionalContent>` or `<select>` holding a list** (`$o3[1][1].x`) name nothing, with `doenet-w0200` suggesting `$o3[1][1][1].x`. Before, they read every entry's `x`, silently.
 - **A name from a `<repeat>` or a `<select>` of several inside a `<sort>`, a `<shuffle>` or a list** (`$so.P`, `$pl.P`) names nothing, with `doenet-w0200`. Before, it gave `doenet-w0105` "Multiple referents" after a sort or shuffle holding a repeat, nothing after a list, and the picked component after a shuffle holding a select of several. When the name is one of the collection's items itself (`$so.P`, `$pl.P`, or `$c.A` of a point `A` a `<collect componentType="point">` collects), the warning says so and suggests the index alone (`$so[1]`, `$pl[1]`, `$c[1]`). Before, it suggested `$c[1].A`, which names nothing too.

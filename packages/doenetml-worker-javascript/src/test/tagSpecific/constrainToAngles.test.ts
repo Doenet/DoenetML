@@ -354,7 +354,7 @@ ${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} nam
             // as a list (LISTS-1.6): `$a $b $l` is a, b and the items; a list
             // that is an operand within an entry (`$l + 1` between commas, or
             // `$l $m` between commas, their product) is still the mismatch
-            // (D81)
+            // (LISTS-1.7)
             const pi = Math.PI;
             const cases: [string, string, number[], string[]][] = [
                 ["listThenText", "$l, pi/4", [0, pi, pi / 4], []],

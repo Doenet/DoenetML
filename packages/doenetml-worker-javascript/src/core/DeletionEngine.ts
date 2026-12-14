@@ -84,7 +84,7 @@ export async function deleteComponents({
     });
 
     // An input deleted isn't being edited, and one made again with its index
-    // (a case shown again) enters its edit (D50, `commitUnenteredEdits`).
+    // (a case shown again) enters its edit (SAVING-2.4, `commitUnenteredEdits`).
     if (
         core.componentBeingEdited !== null &&
         core.componentBeingEdited in componentsToDelete

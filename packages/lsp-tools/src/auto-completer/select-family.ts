@@ -4,7 +4,7 @@
  *
  * The runtime renders a `<select numToSelect="1">` (or one of its siblings)
  * as a single replacement, so `$s.t` reaches the `t` in its pick. (An index
- * after it reaches into what the pick holds, D72, so `$s[1].t` is not that
+ * after it reaches into what the pick holds, CHOICES-1.8, so `$s[1].t` is not that
  * `t`.)  This module exposes a textual DAST check that the
  * autocomplete and context-help layers consult — through the shared
  * resolver-adapter — so both layers agree, by construction, on which
@@ -17,7 +17,7 @@
  * "autocomplete promises a member the runtime can't resolve" class of bug
  * that issue #1179 closed.
  *
- * Element names are matched exactly (NAMES-1.1, D51): `<SELECT>` is no component
+ * Element names are matched exactly (NAMES-1.1): `<SELECT>` is no component
  * (`doenet-e0002`). The count attribute is found without case, as for one
  * release the parser still applies one written in another case under the
  * component's spelling (`<select NumToSelect="2">` as `numToSelect`, with
@@ -122,7 +122,7 @@ export function hasImplicitSingleIndex(
  * Whether a name after `element` reaches its one item as after an index:
  * the select-family shorthand ({@link hasImplicitSingleIndex}), and a
  * `<conditionalContent>`, whose names (`$cc.x`) are the shown case's. Neither
- * is a collection (D72): an index after one reaches into what it shows.
+ * is a collection (CHOICES-1.8): an index after one reaches into what it shows.
  */
 export function hasImplicitIndex(
     element: DastElement,
@@ -135,7 +135,7 @@ export function hasImplicitIndex(
 }
 
 /**
- * Whether `element` is not a collection and has no `numItems` (D72): a
+ * Whether `element` is not a collection and has no `numItems` (CHOICES-1.8): a
  * `<conditionalContent>`, or a select-family element that picks one as the
  * load reads it (`markOnePickChoosers` in the worker): its count attribute
  * absent or a literal `1` ({@link hasImplicitSingleIndex}). One written with
