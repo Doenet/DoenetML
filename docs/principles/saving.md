@@ -118,7 +118,7 @@ different contents).
 
 **Rule.** An edit the reader typed and didn't enter (no Enter, no leaving the input) is entered once
 the input can't be the one being edited: when it is shown again after being withheld, when it
-becomes disabled, and at a reload, after which nothing is being edited. A `copyWithState` of an
+becomes hidden or disabled, and at a reload, after which nothing is being edited. A `copyWithState` of an
 input with such an edit starts with it entered. It is entered as leaving the input would enter it, and counts as the reader's answer.
 Under `readOnly`, the edit is entered so the input shows its value, and nothing is saved or
 reported.
@@ -129,15 +129,14 @@ reported.
 | `<textInput name="ti"/><p>$ti</p>` | edit `ti` to `hello`, then a reload: `[hello] hello` |
 | `<booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><textInput name="ti"/><p>$ti</p></case></conditionalContent>` | edit `cc.ti` to `hello`, uncheck `b`: `[false]`. Check `b`: `[true] [hello] hello` |
 | `<booleanInput name="b"/><textInput name="ti" disabled="$b"/><p>$ti</p>` | edit `ti` to `hello`, check `b`: `[true] [hello] hello` |
+| `<booleanInput name="b"/><textInput name="ti" hide="$b"/><p>$ti</p>` | edit `ti` to `hello`, check `b`: `[true] hello`. Uncheck `b`: `[false] [hello] hello` |
 
-**Exceptions.** An input hidden with `hide`: open, #3196.
-
-**Why.** An input that can't be focused can't be left, so an edit in it would otherwise never be
+**Why.** An input that can't be focused (hidden or disabled) can't be left, so an edit in it would otherwise never be
 entered: the reader would see a value that nothing in the document has.
 
 **Related.** SAVING-2.1, SAVING-1.1, COPIES-1.2, INTERACTION-1.1.
 
-**Status.** Holds. Open: #3196.
+**Status.** Known violations: #3196 (a hidden input keeps its edit unentered).
 
 ### SAVING-2.5: what names a component to a host is the same on every load
 
@@ -145,7 +144,8 @@ entered: the reader would see a value that nothing in the document has.
 answer's submission) is the same on every load of the same document with the same saved state. It
 comes from the component's name path, or for a component with none (an unnamed answer, one a copy
 or repeat makes), from the same place a saved value is keyed by (SAVING-2.3), never from the order
-in which the core made components.
+in which the core made components. Every event also says what kind of object it is about (an
+answer, a section, the document), so a host can record answers apart from the rest.
 
 **Examples.**
 | Written | Result |
@@ -158,8 +158,8 @@ split a student's submissions between two answers.
 **Related.** SAVING-2.3.
 
 **Status.** Known violations: #3195 (a section's or document's `submitted` event, and the events of
-other components, name their object only by its index; the viewer's DOM ids of unnamed components
-are index-based).
+other components, name their object only by its index, and the field naming its kind isn't
+added; the viewer's DOM ids of unnamed components are index-based).
 
 ---
 
@@ -186,10 +186,3 @@ edit elsewhere in the document, but the viewer restores saved state only when th
 one it was saved with, so today every edit discards saved state. Carrying state across edits that
 are safe for every student (cells-core ADR 0017) is a product decision not yet made; until then,
 tests that state survives an edit check the core, not a principle.
-
-**An action's target names one component.** Not a saving rule, kept here until ACTIONS states it:
-`target` written as one reference to a `<group>` of several components, a `<repeat>` or a
-`<repeatForSequence>` is a warning at load, naming the target and what to write instead (`$g.a`,
-`$r[1].x`; today `w0195`). A target that is a wrapper of one component (`$g` of a group holding one
-input, `$r[1]` of an iteration holding one `<number>`, a pick, a shown case) reaches it, at any
-depth.

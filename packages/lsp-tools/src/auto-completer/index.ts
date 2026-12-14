@@ -71,7 +71,7 @@ export type SchemaAttribute = {
     /**
      * `true` when `autocompleteValues` are suggestions rather than the
      * permitted set. Accompanied by an absent `values`, except on an
-     * attribute naming a `<list>`'s type (D83), whose `values` are every type
+     * attribute naming a `<list>`'s type (LISTS-2.8), whose `values` are every type
      * a list may be, too many to offer (`valueSuggestions`). Author-facing
      * surfaces read it to stay honest about the list: the help panel labels it
      * "Suggested values", and autocomplete keeps the free-text "wrap in
@@ -88,7 +88,7 @@ export type SchemaAttribute = {
      */
     isList?: boolean;
     /**
-     * On an attribute naming a `<list>`'s type (D83): the type to write for a
+     * On an attribute naming a `<list>`'s type (LISTS-2.8): the type to write for a
      * value that names none but means one (`integer` → `number`, a content
      * tag such as `p` → `content`).
      */
@@ -252,8 +252,7 @@ export type RefMemberContainerResolution = {
     /**
      * When `node` is the first of the declarations of a name in every
      * branch of a branch container, each a collection, of tags that differ
-     * (a `<repeat>` and a `<select>` of several, alike by item type, D74's
-     * amendment): the others. A property after the name is offered only
+     * (a `<repeat>` and a `<select>` of several, alike by item type, CHOICES-1.5): the others. A property after the name is offered only
      * when every one's tag has it, as one only some have is an error
      * (`doenet-e0093`, #2745 item 7).
      */
@@ -343,7 +342,7 @@ export class AutoCompleter {
     _getAdditionalRefNamesImpl?: (offset: number) => string[];
     /**
      * A map of element names (in lower case) to their canonical
-     * capitalization. Names are matched exactly (NAMES-1.1, D51), so this is not
+     * capitalization. Names are matched exactly (NAMES-1.1), so this is not
      * how a written tag is recognized (`normalizeElementName` is exact): it
      * is what suggests the spelling of one written in another case
      * (`elementNameDifferingOnlyInCase`), and what lets context help show
@@ -354,7 +353,7 @@ export class AutoCompleter {
     schemaLowerToUpper: Record<string, string | null> = {};
     /**
      * Every attribute name some element (or aliased entry) declares, as
-     * declared. Names are matched exactly (NAMES-1.1, D51).
+     * declared. Names are matched exactly (NAMES-1.1).
      */
     schemaAttributeNames: Set<string> = new Set();
     schemaTopAllowedElements: string[] = [];
@@ -835,7 +834,7 @@ export class AutoCompleter {
 
     /**
      * The schema entry of the element `name` names, matched exactly as
-     * written (NAMES-1.1, D51): `<MATH>` is no element, as the core reports it
+     * written (NAMES-1.1): `<MATH>` is no element, as the core reports it
      * (`doenet-e0002`).
      */
     findSchemaElement(name: string): ElementSchema | undefined {
@@ -1132,7 +1131,7 @@ export class AutoCompleter {
     /**
      * `name` if it is an element of the schema, as written, and
      * `"UNKNOWN_NAME"` otherwise. Tag names are matched exactly (NAMES-1.1,
-     * D51): `<MATH>` is not `<math>`.
+     * NAMES-1.1): `<MATH>` is not `<math>`.
      */
     normalizeElementName(name: string): string | "UNKNOWN_NAME" {
         return this.findSchemaElement(name) ? name : "UNKNOWN_NAME";
@@ -1141,7 +1140,7 @@ export class AutoCompleter {
     /**
      * `name` if some element of the schema has an attribute of that name, as
      * written, and `"UNKNOWN_NAME"` otherwise. Attribute names are matched
-     * exactly (NAMES-1.1, D51); one written in another case is found, for now,
+     * exactly (NAMES-1.1); one written in another case is found, for now,
      * by the schema check's `doenet-w0197` path.
      */
     normalizeAttributeName(name: string): string | "UNKNOWN_NAME" {

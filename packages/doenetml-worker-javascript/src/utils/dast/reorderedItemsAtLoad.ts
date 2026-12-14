@@ -1,6 +1,6 @@
 /**
  * The errors of a `<sort>`, `<sortIndices>` or `<shuffle>` whose items are
- * not of one type, decided when the document loads (LISTS-2.5, D41 decision 4,
+ * not of one type, decided when the document loads (LISTS-2.5,
  * DIAGNOSTICS-1.1):
  *
  * - `doenet-e0076`: items of more than one type, as a `<number>` and a
@@ -19,7 +19,7 @@
  * flattened into its items; a wrapper (a `<group>`, an iteration, a pick, a
  * case) is not, and with one component it stands for that component.
  *
- * What a type is follows D46 (`utils/componentKinds.ts`): a value (a
+ * What a type is follows LISTS-2.5 (`utils/componentKinds.ts`): a value (a
  * `<math>`, a `<text>`, an input) is of its value's type, with integer,
  * number and math one type; an object (a `<point>`, a `<line>`, an `<atom>`)
  * is of its tag, with the tags built on it; and all content (a `<p>`, a
@@ -49,7 +49,7 @@
  * once. A `<sortIndices>`, which sorts as a `<sort>` does but is not a
  * composite, becomes that error itself.
  *
- * A `<repeat>`'s `for` holds one type too (REPEATS-2.1, D44), read as a
+ * A `<repeat>`'s `for` holds one type too (REPEATS-2.1, LISTS-2.5), read as a
  * `<shuffle>`'s children are: `doenet-e0081`, reported at the `for`, for
  * items of more than one type, or, with `type` written, an item of another
  * type than it says. The repeat is marked as a `<sort>` is, and shows the
@@ -82,7 +82,7 @@ import { propertyDifferingOnlyInCase, suggestionArgs } from "./nameCase";
  * components a `<collect>` of `first` collects, if known; or an empty list
  * of content (`"emptyContent"`, `tag` `list`, `count` 0: an empty
  * `<list type="content">`, or an empty `<list>` with no `type` written in
- * one), which is content where it is an item (D46 part 1 item 16, D83).
+ * one), which is content where it is an item (LISTS-1.8, LISTS-2.8).
  */
 type Item =
     | {
@@ -213,7 +213,7 @@ function withoutSugarGroup(children: (SerializedComponent | string)[]) {
 
 /**
  * The tags of the inputs that are not built on `_input`: an input is a thing
- * an author interacts with, shown where it is written (D46, amended).
+ * an author interacts with, shown where it is written (REFERENCES-1.11).
  */
 const INPUTS_NOT_ON_INPUT = new Set([
     "slider",
@@ -385,7 +385,7 @@ const INPUTS_READING_CHILDREN = ["mathInput", "matrixInput", "textInput"];
 const OWN_PARTS_OF_INPUT = ["label", "description", "shortDescription"];
 
 /**
- * The collections that show their items (D46 part 1 item 12): an item
+ * The collections that show their items (LISTS-1.8): an item
  * that is content, a `<p>` or a wrapper of several, is shown there, so an
  * input in it is no error (REFERENCES-1.3, 98b44b0); only an input written as an
  * item, or as a wrapper's one component, is, since it would stand for a
@@ -395,7 +395,7 @@ const SHOWS_ITEMS = new Set(["list", "sort", "shuffle"]);
 
 /**
  * An input written as a child of a tag that does not show its children is
- * an error at load (`doenet-e0100`, D46 amended): an input is shown where it
+ * an error at load (`doenet-e0100`, REFERENCES-1.11): an input is shown where it
  * is written, not a value, and there it can't be shown; a reference to it
  * (`$s`) is its value (REFERENCES-1.3). A tag shows its children when its class
  * renders them (`renderChildren`): a `<p>`, a `<div>`, a section, an
@@ -889,7 +889,7 @@ export function inputsWrittenWhereNotShownAtLoad({
      * The source the `copy` `copy` pastes: one of the copy's own tag, or,
      * for a `<group>`, a `<conditionalContent>` or `<select>`. A copy
      * of another tag is made from the source's value (`<number
-     * copy="$mi"/>`, D26, REFERENCES-2.2; `<math copy="$g"/>` of a group of one,
+     * copy="$mi"/>`, COPIES-2.2, REFERENCES-2.2; `<math copy="$g"/>` of a group of one,
      * LISTS-2.4), not its DoenetML pasted, so it pastes no input.
      */
     function pastedSourceOf(copy: SerializedComponent) {
@@ -900,7 +900,7 @@ export function inputsWrittenWhereNotShownAtLoad({
         const copyType = tagOf(copy)?.type;
         const sourceType = tagOf(source)?.type;
         // A `<group>` made from a `<conditionalContent>` or a `<select>`
-        // holds what it shows (D77: a group is made from a composite), so
+        // holds what it shows (REFERENCES-2.2: a group is made from a composite), so
         // pastes what any case or option holds.
         return copyType !== undefined &&
             (copyType === sourceType ||
@@ -1252,7 +1252,7 @@ export function itemReader({
     }
 
     /**
-     * The one type an item is of (D46): a value's type (`math`, `text`,
+     * The one type an item is of (LISTS-2.5): a value's type (`math`, `text`,
      * `boolean`), an object's tag, or `content`, which an item holding
      * several components is too. `undefined` when the DoenetML doesn't say.
      */
@@ -1269,7 +1269,7 @@ export function itemReader({
 
     /**
      * The object tag a `<list>`'s literal `type` names, when it has no typed
-     * list (`type="polygon"`, D83 item 2), else `undefined`.
+     * list (`type="polygon"`, LISTS-2.8), else `undefined`.
      */
     function writtenObjectTag(list: SerializedComponent): string | undefined {
         const attribute = attributeOf(list, "type");
@@ -1290,8 +1290,8 @@ export function itemReader({
         return item.kind === "one" && inherits(item.tag, base);
     }
 
-    // Matched exactly, as a tag is (NAMES-1.1, D51), and a tag written as a
-    // value (`<collect componentType>`, D62), which was given the tag's
+    // Matched exactly, as a tag is (NAMES-1.1), and a tag written as a
+    // value (`<collect componentType>`, NAMES-1.1), which was given the tag's
     // spelling before the document loads if written in another case.
     function canonical(type: string | undefined) {
         return type === undefined
@@ -1479,7 +1479,7 @@ export function itemReader({
             // typed list when the document loads, before this is read),
             // flattened into its items; an empty one written in such a
             // collection is of its kind (#2735), as an empty typed list is
-            // of its type (every list has a type, D46)
+            // of its type (every list has a type, LISTS-1.8)
             const emptyOf = component.doenetAttributes?.emptyCollectionOf;
             if (emptyOf) {
                 return { items: [emptyOf as Item], unknown: false };
@@ -1490,7 +1490,7 @@ export function itemReader({
                 return found;
             }
             // its items are of the type written, whatever their own tags
-            // (TYPES-2.1, D83 item 2): the items of `<list type="polygon">`
+            // (TYPES-2.1, LISTS-2.8): the items of `<list type="polygon">`
             // are polygons, a `<triangle>` among them
             return {
                 ...found,
@@ -1589,7 +1589,7 @@ export function itemReader({
         }
         if (allClasses[type]?.listEntryComponentType !== undefined) {
             // a list, flattened into its entries; of its type also when it
-            // is empty (every list has a type, D46)
+            // is empty (every list has a type, LISTS-1.8)
             const tag = entryTag(component);
             return tag === undefined
                 ? UNKNOWN
@@ -1821,7 +1821,7 @@ export function itemReader({
      * written in it, read before the sugar runs, is the components the
      * sugar makes of it, so that a pass before the sugar reads the items a
      * pass after it reads (`<list>$so <text>hi</text></list>` of `<sort
-     * name="so">3 1 2</sort>`, D46). After the sugar, no text is left but
+     * name="so">3 1 2</sort>`, TYPES-2.6). After the sugar, no text is left but
      * blanks, and the children are read as they are.
      */
     function sugaredChildren(
@@ -2078,7 +2078,7 @@ export function itemReader({
 
     /**
      * The error of the `<repeat>` `repeat` whose `for` does not hold items
-     * of one type (REPEATS-2.1, D44): `doenet-e0081`, for items of more than
+     * of one type (REPEATS-2.1, LISTS-2.5): `doenet-e0081`, for items of more than
      * one type, or, with `type` written, an item of another type. Text
      * written in `for` is of the repeat's `type` (`math` if not written).
      * Only the types the DoenetML gives are compared (DIAGNOSTICS-1.1).
@@ -2126,7 +2126,7 @@ export function itemReader({
         }
         const [[, first], [, second]] = [...firstOfType.entries()];
         // Text beside a text is read as a math unless `type="text"` says
-        // otherwise (D44 decision 4).
+        // otherwise (REPEATS-2.1).
         const isPiece = (item: Item) =>
             item.kind === "one" && item.piece !== undefined;
         const suggestText =
@@ -2146,8 +2146,8 @@ export function itemReader({
 
     /**
      * The tag `$v` is, for `v` the `valueName` of the `<repeat>` `repeat`,
-     * decided from its `type` when written (D44 decision 4), else from its
-     * `for` (REPEATS-2.1, D44 decisions 2 and 3): the tag its
+     * decided from its `type` when written (REPEATS-2.1), else from its
+     * `for` (REPEATS-2.1, LISTS-2.5): the tag its
      * items share, or, for values of one type, the widest (integer, then
      * number, then math), and for objects of tags built on one, that one.
      * `undefined` when the DoenetML doesn't decide it: an item whose type
@@ -2165,7 +2165,7 @@ export function itemReader({
             // whatever `type` says
             return undefined;
         }
-        // `type`, when written, types every item (D44 decision 4), also
+        // `type`, when written, types every item (REPEATS-2.1), also
         // when the DoenetML doesn't give the items: a `<number>` item of
         // `type="math"` is a math
         const written = typeWrittenOn(repeat);
@@ -2179,7 +2179,7 @@ export function itemReader({
      * The tag the items `items`, all of one type (`typeOf`), share: the tag
      * of each, or, for values of tags built on one another, the widest
      * (integer, then number, then math), and for objects of tags built on
-     * one, that one (D44 decisions 2 and 3, D46: a `<number>` beside a
+     * one, that one (REPEATS-2.1, LISTS-2.5: a `<number>` beside a
      * `<math>` is a math). `undefined` for items of several components or
      * content of several tags, or an item whose type isn't known.
      */
@@ -2284,7 +2284,7 @@ export function itemReader({
         let [[firstKey, first], [secondKey, second]] = [
             ...firstOfType.entries(),
         ];
-        // Content an author may take for a value (D46): an `<m>` beside a
+        // Content an author may take for a value (LISTS-2.5): an `<m>` beside a
         // math, or a `<label>` beside a text, which a `<math>` or `<text>`
         // around it makes one type. Name that one, and say so.
         let wrap: "m" | "label" | "no" = "no";
@@ -2342,7 +2342,7 @@ export function itemReader({
      * The error of a `<sort>` or `<sortIndices>` `component` of items of the
      * one type `type`, first `item`, if it has nothing to compare them by:
      * content, or objects other than points and vectors, with no
-     * `sortByProp`, or one written blank (D46).
+     * `sortByProp`, or one written blank (LISTS-2.5).
      */
     function sortByPropError(
         component: SerializedComponent,
@@ -2441,11 +2441,11 @@ export function checkReorderedItemsAtLoad({
      * as text isn't checked (one written as a reference is an error,
      * `doenet-e0090`).
      *
-     * A `sortByProp` is a name, matched exactly (NAMES-1.1, D62). One that
+     * A `sortByProp` is a name, matched exactly (NAMES-1.1). One that
      * names, in another case, a property every item read has in one
      * spelling (`sortByProp="X"` of points) is applied in that spelling for
      * this release, with `doenet-w0197`, as an attribute in another case is
-     * (D51): the value is rewritten here, before the sort reads it. Where
+     * (NAMES-1.1): the value is rewritten here, before the sort reads it. Where
      * the items don't agree on one, it is `doenet-w0198`, suggesting the
      * spelling of the first item lacking it, if it has one.
      */

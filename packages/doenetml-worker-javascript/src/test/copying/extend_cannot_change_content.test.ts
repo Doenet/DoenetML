@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * and state. It can have its own name and look different, but it cannot
  * change what the component makes or what its state can hold. Trying to is
  * an error, located on the extend, which shows the error in place of the
- * content while the rest of the document renders (D32, #2404).
+ * content while the rest of the document renders (REFERENCES-1.9, #2404).
  */
 describe("An extend cannot change what a tag makes @group4", () => {
     /**
@@ -799,7 +799,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
             // an iteration holding a sequence and a text
             [`<sequence extend="$r[1]" to="5"/>`, ["doenet-e0071"], ""],
             // a property, a list of numbers (`$P.xs`; was `$s.value`, which
-            // names nothing since D59, as a list's value is not its own)
+            // names nothing since LISTS-2.3, as a list's value is not its own)
             [`<sequence extend="$P.xs" to="5"/>`, ["doenet-e0071"], ""],
             [`<sequence copy="$P.xs"/>`, ["doenet-e0071"], ""],
             [`<sequence copy="$s.value"/>`, ["doenet-w0200"], "＿"],
@@ -847,7 +847,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
 <numberList name="l">1 2</numberList>`;
 
             // (`$P.xs` for a property holding several values; `$s.value` names
-            // nothing since D59, a list's value not being its own)
+            // nothing since LISTS-2.3, a list's value not being its own)
             for (const written of [
                 `<repeat extend="$P.xs"/>`,
                 `<repeat copy="$P.xs"/>`,
@@ -906,7 +906,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
 <conditionalContent name="mixed"><case condition="$b"><sequence from="1" to="3"/></case><else><math>x</math></else></conditionalContent>`;
 
         // A tag that makes its own content is made only from a reference
-        // that always names the same written tag (D78.1): `$cc` and `$sel`
+        // that always names the same written tag (REFERENCES-2.2): `$cc` and `$sel`
         // name what the case or pick shows.
         for (const [written, codes, text] of [
             [`<sequence extend="$cc"/>`, ["doenet-e0071"], ""],

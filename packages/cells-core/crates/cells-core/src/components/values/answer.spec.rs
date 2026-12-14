@@ -22,10 +22,10 @@ spec! {
         expect { "a.credit" = 1, "a.numSubmissions" = 1 }
     }
 
-    // D88 item 2: an answer with nothing entered earns no credit, though
+    // ANSWERS-1.9: an answer with nothing entered earns no credit, though
     // its condition holds of a blank; a response partly entered is the
     // author's logic's.
-    case "nothing entered earns no credit (D88)" {
+    case "nothing entered earns no credit (ANSWERS-1.9)" {
         doenet r#"<mathInput name="mi"/><mathInput name="mj"/>
                   <answer name="a"><award><when>$mi != 1</when></award></answer>
                   <answer name="b"><award><when>not ($mi = $mj)</when></award></answer>
@@ -43,9 +43,9 @@ spec! {
         expect { "t.credit" = 1 }
     }
 
-    // D88 items 2 and 8: with `matchBlanks`, nothing entered may earn
+    // ANSWERS-1.9, VALUES-2.5: with `matchBlanks`, nothing entered may earn
     // credit, and a blank part matches a blank part.
-    case "matchBlanks (D88)" {
+    case "matchBlanks (ANSWERS-1.9)" {
         doenet r#"<mathInput name="mi"/><mathInput name="mj"/>
                   <answer name="r" matchBlanks><award><when>$mi = $mj</when></award></answer>
                   <answer name="a" matchBlanks><award><when>$mi != 1</when></award></answer>
@@ -681,7 +681,7 @@ spec! {
 
     // A text answer's response is a string id, refused inside math.
     // In math, a text answer's response is the number it writes (none
-    // for `hello`); ordered against a number it can never hold (D58).
+    // for `hello`); ordered against a number it can never hold (VALUES-1.4).
     case "a text answer's response is read as a text" {
         doenet r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
                   <number name="n">$a.response + 1</number>
@@ -826,7 +826,7 @@ spec! {
 
     // ANSWERS-1.3: what a `<when>` reads is not part of the answer's type, so its
     // inputs may be of several types where every award is a `<when>`; a
-    // text among them compares as a text (D68 decision 3), joined with
+    // text among them compares as a text (VALUES-1.4), joined with
     // `and` and `or` (types.md's example).
     case "inputs of several types, each read by a when, grade" {
         doenet r#"<answer name="a"><mathInput name="m"/><booleanInput name="b"/>

@@ -1,6 +1,6 @@
 /**
  * A math is one value; several values are a list (option D, which amends
- * D46.9). Each `<math>` child of a list of maths or numbers (`<list>`,
+ * LISTS-1.7). Each `<math>` child of a list of maths or numbers (`<list>`,
  * `<mathList>`, `<numberList>` and the lists built on them) is one entry,
  * whatever its value, so a `<math>` written there with a comma outside
  * brackets (`<list><math>1, 2</math></list>`) would show several values as
@@ -211,7 +211,7 @@ function writtenContent(
 const BLANK_WHEN_COPIED = new Set(["math", "number", "integer", "interval"]);
 
 /**
- * A math is one value (D81 item 1), so a top-level comma in any math the
+ * A math is one value (LISTS-1.7), so a top-level comma in any math the
  * author wrote is an error at load (`doenet-e0098`), decided from the text
  * (TYPES-2.1), not only in a list (above). Commas inside brackets (a tuple, an
  * interval, a set, a function's arguments, `\{…\}`, `\left(…\right)`) are
@@ -241,7 +241,7 @@ const BLANK_WHEN_COPIED = new Set(["math", "number", "integer", "interval"]);
  *   elsewhere.
  *
  * Not judged: the math of a `<mathInput list>` (its content and `prefill`
- * are a list, D81 item 3), a math in a list of maths or numbers (above),
+ * are a list, LISTS-1.7), a math in a list of maths or numbers (above),
  * and `<m>`, `<me>`, `<md>`, which show LaTeX and hold no math (LISTS-1.1).
  * Text keeps its commas (a text is one text).
  *
@@ -385,7 +385,7 @@ export function mathCommasAtLoad({
             { component: SerializedComponent; attribute?: string } | undefined,
     ) {
         // `newValue` for a `<mathInput list>` target is a list, as typed
-        // into it (D85 item 5, D81 item 3): `<updateValue target="$mi"
+        // into it (INTERACTION-1.7, LISTS-1.7): `<updateValue target="$mi"
         // newValue="1, 2">` sets two items. The target is resolved, through
         // wrappers and paths (LISTS-2.4), where its type is decided
         // (`updateValueTypesAtLoad.ts`), which marks it. Any other target
@@ -616,7 +616,7 @@ export function mathCommasAtLoad({
             created === undefined
                 ? undefined
                 : componentInfoObjects.allComponentClasses[created];
-        // a `<mathInput list>`'s maths are a list (D81 item 3), as when
+        // a `<mathInput list>`'s maths are a list (LISTS-1.7), as when
         // written plainly (`visit`)
         if (!componentClass || created === LIST_INPUT_TYPE) {
             return;

@@ -263,7 +263,7 @@ function unwrappedMacroToString(
 ): string {
     const path = macroPathToString(nodes.path, options);
     // A reference written in v0.7 never has attributes: the grammar takes no
-    // `{…}` block (D66 decision 3). The v0.6 upgrade does build such nodes
+    // `{…}` block (#2725). The v0.6 upgrade does build such nodes
     // while it works, though, and prints them with `doNotUpgradeAttributeSyntax`,
     // so they are printed rather than dropped.
     let attrsStr = "";
@@ -403,7 +403,7 @@ export function referenceWouldAbsorb(
     // `{z}` as attributes, while `$(x){z}` does not, so the parentheses are
     // load-bearing. v0.6's `FunctionMacro` wraps a macro that takes them too, so
     // `$$f{z}` and `$$(f){z}` differ in the same way. v0.7 has no brace block
-    // (D66 decision 3), so for it a `{` is ordinary text.
+    // (#2725), so for it a `{` is ordinary text.
     if (reference?.version === "0.6") {
         if (/^\.[a-zA-Z0-9_-]/.test(following)) {
             return true;

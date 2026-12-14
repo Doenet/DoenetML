@@ -82,8 +82,10 @@ decided at load, as for any reference (TYPES-1.1): a bare `$b` is `b`'s tag, an 
 holds, and a property has its type. Authors don't write `type`.
 - A `newValue` of a related type converts as REFERENCES-2.2 allows: a math written into a text
   target writes its text.
-- Booleans and numbers stay apart: `newValue="true"` for a number or math target is a type mix, a
-  warning, and writes a blank.
+- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a
+  non-integer for an `<integer>`, a math that doesn't parse for a `<math>`. There is a warning at the
+  `<updateValue>`, at load when the DoenetML settles it (a literal `newValue`), otherwise when it is
+  clicked, and nothing changes.
 - A target that may be of more than one type (a `<conditionalContent>` holding a `<number>` in one
   case and a `<boolean>` in another) is an error at load: `newValue` is one value, read one way,
   and nothing changes.
@@ -102,7 +104,7 @@ holds, and a property has its type. Authors don't write `type`.
 | `<boolean name="b">false</boolean><updateValue name="uv" target="$b" newValue="true"/>` | click `uv`: `true` |
 | `<textInput name="ti" prefill="hi"/><updateValue name="uv" target="$ti" newValue="bye now"/>` | click `uv`: the input holds `bye now` |
 | `<math name="m">x+1</math><text name="t">a</text><updateValue name="uv" target="$t" newValue="$m"/>` | click `uv`: `t` shows `x + 1` |
-| `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | a warning at the `<updateValue>` (today `w0203`); click `uv`: `＿` |
+| `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | shows `1`, a warning at the `<updateValue>` (today `w0203`); click `uv`: `1` |
 | `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), a box after it; click `uv`: nothing changes |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), a box after the tag; click `uv`: `2` |
 | the same, with `type="number"` | no diagnostic; click `uv`: `2` |
@@ -110,11 +112,15 @@ holds, and a property has its type. Authors don't write `type`.
 
 **Exceptions.** A list target: ACTIONS-1.4. Which types are related: REFERENCES-2.2.
 
-**Related.** TYPES-1.1, TYPES-2.3, REFERENCES-1.3, REFERENCES-2.2, ACTIONS-1.4, DIAGNOSTICS-1.2.
+**Why.** A value takes only what it can hold, whoever writes it: an `<updateValue>` is refused as a
+reader's entry is (INTERACTION-1.1).
+
+**Related.** TYPES-1.1, TYPES-2.3, REFERENCES-1.3, REFERENCES-2.2, ACTIONS-1.4, INTERACTION-1.1,
+DIAGNOSTICS-1.2.
 
 **Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
-errors show no box), #3190 (a blank written to a number shows `NaN`).
+errors show no box), #3190 (a `newValue` the target can't hold isn't refused: a `<number>` shows `NaN`).
 
 ### ACTIONS-1.4: a list target is set as a whole
 
@@ -153,7 +159,7 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
 | `<sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/>` | a warning at the `<updateValue>`; click `uv`: still `1, 2, 3` |
 
 **Exceptions.** An input bound to a list writes the same way, snapping back where an action warns:
-INTERACTION-1.1. A point's or vector's dimension: INTERACTION-1.1. A list's own actions:
+INTERACTION-1.7. A point's or vector's dimension: INTERACTION-1.6. A list's own actions:
 ACTIONS-1.5.
 
 **Related.** ACTIONS-1.2, ACTIONS-1.3, ACTIONS-1.5, LISTS-1.2, LISTS-1.6, LISTS-2.3, LISTS-2.5,
@@ -193,6 +199,34 @@ container, and the checks on the children added: INTERACTION-1.5.
 
 **Status.** Known violations: #2690 (no `value`, and no list actions: `deleteChildren` takes
 `number` or `numbers`, which the converter, #2457, will rewrite).
+
+### ACTIONS-1.6: an action's target names one component
+
+**Rule.** `target` names one component to change. A wrapper of one component stands for it, at
+any depth: `$g` of a `<group>` holding one `<number>`, `$r[1]` of an iteration holding one, a
+pick, a shown case (LISTS-2.4). `target` written as one reference to a wrapper of several
+components (a `<group>` of several, a `<repeat>`, a `<repeatForSequence>`) names nothing it can
+change: a warning at load at the action, naming the target and what to write instead (`$g.a`,
+`$r[1].x`), and a click changes nothing.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<group name="g"><number name="a">1</number><number name="b">2</number></group><updateValue name="uv" target="$g" newValue="7"/>` | shows `1 2`, a warning at the `<updateValue>` (today `w0195`); click `uv`: still `1 2` |
+| `<group name="g"><number name="a">1</number><number name="b">2</number></group><updateValue name="uv" target="$g.a" newValue="7"/>` | click `uv`: `7 2` |
+| `<group name="g"><number name="c">1</number></group><updateValue name="uv" target="$g" newValue="9"/>` | click `uv`: `9` |
+| `<repeatForSequence name="r" from="1" to="2"><number name="x">3</number></repeatForSequence><updateValue name="uv" target="$r[1]" newValue="8"/>` | click `uv`: `8 3` |
+
+**Exceptions.** A list named as a target is one target: ACTIONS-1.4. A name after a collection:
+LISTS-2.3.
+
+**Why.** A wrapper of several has no one value to set (LISTS-2.4); saying so at load points the
+author to the component they meant.
+
+**Related.** ACTIONS-1.2, ACTIONS-1.4, LISTS-2.3, LISTS-2.4, DIAGNOSTICS-2.1.
+
+**Status.** Known violations: #3163 (the cells core refuses a group as a target, of one component
+or several).
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before
 

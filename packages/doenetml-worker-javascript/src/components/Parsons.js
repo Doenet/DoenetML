@@ -55,7 +55,7 @@ export default class Parsons extends Input {
 
     // An input, but not one that stands for a value: `$p` is the problem
     // itself, read through its properties (`$p.correct`, …), so it is an
-    // object (D46).
+    // object (LISTS-2.5).
     static isValue = false;
 
     static componentDocs = {

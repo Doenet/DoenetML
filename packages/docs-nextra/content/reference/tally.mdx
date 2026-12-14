@@ -21,7 +21,7 @@ are in total, `<tally>{:dn}` reports how many there are of each kind.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="fruit">apple fig apple pear fig apple</textList>
+  <list type="text" name="fruit">apple fig apple pear fig apple</list>
   <tally name="t">$fruit</tally>
 </setup>
 
@@ -44,8 +44,8 @@ in sorted order.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="pop">30 45 12 60</numberList>
-  <textList name="labels">North South East West</textList>
+  <list type="number" name="pop">30 45 12 60</list>
+  <list type="text" name="labels">North South East West</list>
   <cumulativeSum name="cum">$pop</cumulativeSum>
   <number name="total"><sum>$pop</sum></number>
 </setup>
@@ -83,7 +83,7 @@ subpopulation, the counts always sum to the number of samples.
 
 
 ```doenet-editor-horiz
-<numberList name="scores">1 2 9 9</numberList>
+<list type="number" name="scores">1 2 9 9</list>
 
 <p>Counts: <tally categories="1 2">$scores</tally></p>
 ```
@@ -101,7 +101,7 @@ message.
 
 
 ```doenet-editor-horiz
-<numberList name="rolls">3 1 6 3 3 5 1</numberList>
+<list type="number" name="rolls">3 1 6 3 3 5 1</list>
 
 <p>Rolls: $rolls</p>
 <p>Counts: <tally categories="1 2 3 4 5 6">$rolls</tally></p>
@@ -158,7 +158,7 @@ no value (`NaN`) equal nothing, not even another blank, so it is counted in no c
 
 
 ```doenet-editor-horiz
-<textList name="fruit">apple fig apple pear fig apple</textList>
+<list type="text" name="fruit">apple fig apple pear fig apple</list>
 <tally name="t">$fruit</tally>
 
 <p>Categories: $t.categories</p>

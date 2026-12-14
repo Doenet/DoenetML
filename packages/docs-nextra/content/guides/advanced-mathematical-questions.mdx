@@ -107,7 +107,7 @@ To have the reader build the set on a number line instead of typing it, use the 
 
 ## A varying number of answer blanks
 
-Sometimes you don't want to reveal how many answers there should be — you want the student to determine that. Accomplishing this effect currently requires a combination of DoenetML components. Use a [`<mathInput>{:dn}`](../reference/mathInput) to ask "how many?", a [`<repeatForSequence>{:dn}`](../reference/repeatForSequence) to produce that many answer boxes, and [`<collect>{:dn}`](../reference/collect) to gather their values into a [`<mathList>{:dn}`](../reference/mathList) for grading.
+Sometimes you don't want to reveal how many answers there should be — you want the student to determine that. Accomplishing this effect currently requires a combination of DoenetML components. Use a [`<mathInput>{:dn}`](../reference/mathInput) to ask "how many?", a [`<repeatForSequence>{:dn}`](../reference/repeatForSequence) to produce that many answer boxes, and [`<collect>{:dn}`](../reference/collect) to gather their values into a [`<list>{:dn}`](../reference/list) for grading.
 
 ```doenet-editor-horiz
 <p>Let <m>f(x) = (x-2)(x+5)</m>. Solve <m>f(x) = 0</m>.</p>
@@ -125,15 +125,15 @@ Sometimes you don't want to reveal how many answers there should be — you want
 
 <setup>
   <collect from="$r" componentType="mathInput" name="c" />
-  <mathList name="values"><repeat for="$c" valueName="input">$input.value</repeat></mathList>
+  <list name="values"><repeat for="$c" valueName="input">$input.value</repeat></list>
 </setup>
 
 <answer unorderedCompare matchPartial>
-  <award><when>$values = <mathList>2 -5</mathList></when></award>
+  <award><when>$values = <list>2 -5</list></when></award>
 </answer>
 ```
 
-Typing a number into the first input creates that many solution boxes. `<collect>{:dn}` gathers them, a `<repeat>{:dn}` over the `<collect>{:dn}` reads the value of each, and the `<mathList>{:dn}` of their values is compared — `unorderedCompare{:dn}` so order doesn't matter, `matchPartial{:dn}` so a partly-right set earns partial credit — against the expected solutions `2{:dn}` and `-5{:dn}`.
+Typing a number into the first input creates that many solution boxes. `<collect>{:dn}` gathers them, a `<repeat>{:dn}` over the `<collect>{:dn}` reads the value of each, and the `<list>{:dn}` of their values is compared — `unorderedCompare{:dn}` so order doesn't matter, `matchPartial{:dn}` so a partly-right set earns partial credit — against the expected solutions `2{:dn}` and `-5{:dn}`.
 
 ---
 

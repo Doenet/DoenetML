@@ -15,7 +15,9 @@ the text it marks; its code is today's, and a maintainer may change it (DIAGNOST
 ### PROPERTIES-1.1: `$x.prop` is a new value, not the component
 
 **Rule.** `$x` is x itself; `$x.prop` is a new value that holds x's `prop`, of the type the
-property has. A property that holds several values (`$P.xs`) is one list of them. The value keeps
+property has. A property that holds several values (`$P.xs`, `$s.items`) is one list of them, and
+an index reads its entries, whether the values are written out or follow from a rule: the items of a
+`<slider>` given `from`, `to` and `step` are the values it steps through. The value keeps
 x's number display settings (`displayDigits`, `displayDecimals`, …) and none of x's other
 attributes: it is shown even when x is hidden, and it has no label and no style of its own.
 
@@ -27,6 +29,8 @@ attributes: it is shown even when x is hidden, and it has no label and no style 
 | `<point name="P" displayDigits="2">(1.2345, 2)</point><p>$P.x $P.coords</p>` | shows `(1.2, 2) 1.2 (1.2, 2)` |
 | `<point name="P" displayDigits="2">(1.2345, 2)</point><point extend="$P.coords"/>` | shows `(1.2, 2) (1.2, 2)` |
 | `<point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>` | shows `(1, 2) 1, 2 2` |
+| `<slider name="s"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>` | shows `1, 5 5` |
+| `<slider name="s" from="1" to="3" step="1"/><p>$s.items</p><p>$s.items[2] $s.numItems</p>` | shows `1, 2, 3 2 3` |
 | `<graph><vector name="v" styleNumber="2" head="(3,4)"><label>V</label></vector><point extend="$v.head" name="H"/></graph><p>label "$H.label", style $H.styleNumber</p>` | shows `[graph] label "", style 1` |
 
 **Exceptions.**
@@ -39,7 +43,8 @@ attributes: it is shown even when x is hidden, and it has no label and no style 
 **Related.** PROPERTIES-1.2, PROPERTIES-1.3, PROPERTIES-2.1, REFERENCES-1.2, VALUES-2.2,
 INHERITANCE-1.6, LISTS-1.4.
 
-**Status.** Known violation: #3180 (a point made from `$P.coords` drops the display settings).
+**Status.** Known violations: #3180 (a point made from `$P.coords` drops the display settings),
+#2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index).
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
 
@@ -110,11 +115,65 @@ or how.
 
 **Exceptions.**
 - `$ans.maxNumAttempts` is the limit that applies, which a host can lower: ANSWERS-1.4.
-- A property of a collection, such as a list's `maxNumber`, is the collection's own: LISTS-2.3.
+- A collection has as its own only the properties that describe it as a whole, such as `<tally>`'s
+  `categories` or a list's `maxNumber`: LISTS-2.3.
 - Not every attribute has a property of its name: `$l.through` of a `<line>` is an error today. One
   is added when a use for it is shown; this rule says only what such a property gives.
 
 **Related.** PROPERTIES-1.1, ATTRIBUTES-1.1, ATTRIBUTES-2.1, ANSWERS-1.4.
+
+**Status.** Holds.
+
+### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number
+
+**Rule.** A section, and every component numbered as sections are (a `<problem>`, an `<example>`,
+an item of a list of problems), has two numbers. `sectionNumber` is the number shown, a text: a
+section inside a section includes its parent's number, so the third section in section 2 has
+`sectionNumber` `2.3`. `ownNumber` is its own place among what it is numbered with, as a number:
+`3` for that section. A component that shows no number, such as a `<proof>`, has neither: both are
+blank. To compare or compute with a section's place, use `ownNumber`: as texts, `2.10` doesn't
+come after `2.9`.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<section name="a"/><section name="b"><section name="b1"/><section name="b2"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>` | shows `2.2 2 2` |
+| `<section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>` | shows `x [＿] [＿]` |
+| `<section name="s1"/><section name="s2"/><section name="s3"><section name="t1"/><section name="t2"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>` | shows `true true` |
+| `<section name="s"/><section name="t"/><p><number>$t.ownNumber + 1</number></p>` | shows `3` |
+| `<section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>` | shows `false`, with a warning at `$t.sectionNumber` that suggests `$t.ownNumber` |
+
+**Exceptions.**
+- What a section is numbered among: PROPERTIES-2.2.
+- Ordering a text against a number is a type mix: VALUES-1.4.
+
+**Why.** The number shown joins the numbers of the sections around it, so it can't be a number:
+section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
+
+**Related.** PROPERTIES-2.2, PROPERTIES-1.1, VALUES-1.2, VALUES-1.4.
+
+**Status.** Known violation: #3210 (the type mix's warning marks the whole `<boolean>`).
+
+### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
+
+**Rule.** Within a section, the sections inside it (`<section>` and its subsections, `<paragraphs>`,
+`<problems>`) are numbered among themselves, 1, 2, 3, …, and the titled blocks (`<aside>`,
+`<definition>`, `<example>`, `<problem>`, …) share another counter, also from 1, as PreTeXt numbers
+them. A block's `sectionNumber` includes its section's number only with `includeParentNumber`.
+Containers that show no number of their own (a `<div>`, a `<cascade>`) don't interrupt either count.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<section><definition name="d">x</definition><section name="t"/><example name="e">y</example><section name="u"/></section><p>$d.sectionNumber $t.sectionNumber $e.sectionNumber $u.sectionNumber</p>` | shows `x y 1 1.1 2 1.2` |
+| `<section><definition name="d" includeParentNumber>x</definition></section><p>$d.sectionNumber</p>` | shows `x 1.1` |
+| `<section name="a"/><div><section name="b"/></div><section name="c"/><p>$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>` | shows `1 2 3` |
+
+**Exceptions.** The number shown against a section's own place: PROPERTIES-1.4.
+
+**Why.** A reader looks for Example 2 among the examples, not among the sections around it.
+
+**Related.** PROPERTIES-1.4.
 
 **Status.** Holds.
 

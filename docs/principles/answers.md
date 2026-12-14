@@ -134,7 +134,9 @@ known at load), #2647 (`type` in another case has no `w0197` yet).
 **Rule.** An answer with `maxNumAttempts` takes that many submissions; one with
 `disableAfterCorrect` takes none after one with full credit. After that, a submission changes
 nothing, and the credit stays the last one recorded (ANSWERS-1.1). A container's own
-`maxNumAttempts` and `disableAfterCorrect` pass to the answers in it (INHERITANCE-1.10).
+`maxNumAttempts` and `disableAfterCorrect` pass to every answer in it, at any level, unless the
+answer writes its own (INHERITANCE-1.10); a section's `maxNumAttempts` also still limits its
+section-wide check work.
 
 **The host can lower the limit.** A host page sets the flag `maxNumAttempts` without editing the
 document:
@@ -157,6 +159,8 @@ A `"submitted"` event from an answer, a pretzel or a section-wide check work car
 |---|---|
 | `<answer name="a" maxNumAttempts="1"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.numAttemptsLeft $a.creditAchieved</p>` | shows `1 0`. Type `y` in `mi`, submit `a`: `0 0`. Type `x`, submit `a`: `0 0` |
 | `<answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.creditAchieved</p>` | type `x` in `mi`, submit `a`: `1`. Type `y`, submit `a`: `1` |
+| `<section maxNumAttempts="1"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></section><p>$a.numSubmissions $a.creditAchieved</p>` | type `y` in `mi`, submit `a`: `1 0`. Type `z`, submit `a`: `1 0` |
+| `<problem disableAfterCorrect><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></problem><p>$a.numSubmissions $a.creditAchieved</p>` | type `x` in `mi`, submit `a`: `1 1`. Type `y`, submit `a`: `1 1` |
 
 **Exceptions.** `$a.maxNumAttempts` under a host's cap is the limit that applies, not the attribute
 written: an exception to PROPERTIES-1.1 and ATTRIBUTES-1.2, which this principle covers. Where a
@@ -165,7 +169,9 @@ write lands: INTERACTION-1.2, ATTRIBUTES-1.2, ATTRIBUTES-2.4. The warnings for a
 
 **Related.** ANSWERS-1.1, INHERITANCE-1.10, PROPERTIES-1.1.
 
-**Status.** Holds.
+**Status.** Known violation: #3221 (JavaScript: `disableAfterCorrect` is an invalid attribute on
+`<section>` and `<problem>`, and a section's `maxNumAttempts` limits only its own check work, not
+the answers in it).
 
 ### ANSWERS-1.5: a part with nothing to weigh carries no weight
 
@@ -230,7 +236,7 @@ negation true, so `x ∈ x` is false.
 | `<answer name="a"><mathInput name="mi" prefill="{x}"/><award>{x}</award></answer><answer name="b"><mathInput name="mj" prefill="{x}"/><award>x</award></answer><answer name="c"><mathInput name="mk" prefill="(x)"/><award>x</award></answer><answer name="d"><mathInput name="ml" prefill="x"/><award>{x}</award></answer><p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>` | submit each: `1 0 1 0` |
 | `<answer name="a"><mathInput name="mi" prefill="{HT, TH, TH}"/><award>{HT, TH}</award></answer><answer name="b" symbolicEquality><mathInput name="mj" prefill="{HT, TH, TH}"/><award>{HT, TH}</award></answer><p>$a.creditAchieved $b.creditAchieved</p>` | submit each: `1 0` |
 
-**Related.** ANSWERS-1.3, ANSWERS-1.8, VALUES-1.2.
+**Related.** ANSWERS-1.3, ANSWERS-1.8, VALUES-1.3.
 
 **Status.** Known violations: #2830 (membership and containment still read a lone value as a set
 of one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`,
@@ -286,7 +292,7 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi != 1</when></award></answer><boolean>$mi != 1</boolean><p>$a.creditAchieved</p>` | shows `true 0`. Submit `a`: `true 0`. Type `2` in `mi`, submit `a`: `true 1` |
 | `<answer name="a" matchBlanks><mathInput name="mi"/><award><when>$mi != 1</when></award></answer><p>$a.creditAchieved</p>` | shows `0`. Submit `a`: `1` |
 
-**Related.** ANSWERS-1.1, VALUES-1.2.
+**Related.** ANSWERS-1.1, VALUES-1.3.
 
 **Status.** Holds.
 

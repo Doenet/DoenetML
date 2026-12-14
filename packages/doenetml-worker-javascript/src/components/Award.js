@@ -231,7 +231,7 @@ export default class Award extends BaseComponent {
 
         // Set by `answerTypesAtLoad.ts`, not by authors, as `_answerType`
         // is: the `<answer>` this award belongs to compares a list of maths
-        // (D81 item 4, Doenet/DoenetML#2710), so plain text with a comma
+        // (ANSWERS-1.8, Doenet/DoenetML#2710), so plain text with a comma
         // outside brackets is a `<mathList>`.
         attributes._listAnswer = {
             createPrimitiveOfType: "boolean",
@@ -378,7 +378,7 @@ export default class Award extends BaseComponent {
 
             // In an answer that compares a list of maths, content with a
             // comma outside brackets (`<award>2, -5</award>`) is a list of
-            // maths, one entry between each comma (D81 items 2 and 4), not
+            // maths, one entry between each comma (LISTS-1.7, ANSWERS-1.8), not
             // a math holding a list.
             const listAnswer = (
                 componentAttributes._listAnswer ?? parentAttributes._listAnswer
@@ -691,7 +691,7 @@ export default class Award extends BaseComponent {
 
                 // An answer with nothing entered (every response wholly blank,
                 // `Answer.nothingEntered`) earns no credit unless blanks are
-                // matched (D88 item 2). Otherwise an award credits exactly
+                // matched (ANSWERS-1.9). Otherwise an award credits exactly
                 // when its condition is true, the value it shows anywhere
                 // else: `<when>$mi != 1</when>` doesn't credit an empty `mi`,
                 // but credits `x + ＿`, or an empty `mi` beside a filled
@@ -1095,7 +1095,7 @@ function addResponsesToDescendantsWithReference(components, reference) {
         // A reference that names nothing gets the placeholder resolution every
         // unresolvable reference shares. It is a blank, which equals nothing,
         // so it marks no reference as a response, not even another one that
-        // names nothing (VALUES-1.2, D37; #1853).
+        // names nothing (VALUES-1.2; #1853).
         return;
     }
     for (let component of components) {

@@ -25,7 +25,7 @@ export default class RegularPolygon extends Polygon {
 
     static componentType = "regularPolygon";
 
-    // Missing while its center is a missing point (D40, VALUES-1.2;
+    // Missing while its center is a missing point (VALUES-2.3, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["center"];
 
@@ -420,7 +420,7 @@ export default class RegularPolygon extends Polygon {
                 let instructions = [];
 
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.specifiedCenter,
                 )) {

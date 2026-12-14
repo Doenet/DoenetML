@@ -1616,7 +1616,7 @@ describe("Answer tag tests @group4", async () => {
             expect(diagnosticsByType.warnings[0].message).contain(
                 "Invalid type for answer: bad",
             );
-            // at the `type` attribute (D67 decision 5)
+            // at the `type` attribute (ANSWERS-1.3)
             expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
             expect(diagnosticsByType.warnings[0].position.start.column).eq(14);
             expect(diagnosticsByType.warnings[0].position.end.line).eq(2);
@@ -3717,7 +3717,7 @@ Enter any letter:
             answerName: "userx",
             answers: [
                 { latex: "a", credit: 1 },
-                // a list, which a plain `<mathInput>` refuses (D81 item 3)
+                // a list, which a plain `<mathInput>` refuses (LISTS-1.7)
                 { latex: "c,d", credit: 0, overrideResponse: "\uff3f" },
                 { latex: "q", credit: 1 },
                 { latex: "1", credit: 0 },
@@ -4750,7 +4750,7 @@ Enter any letter:
 
     // `credit` on an award or a choice takes a boolean, as in 0.7: true is
     // full credit and false none. It is made as a `<number convertBoolean>`,
-    // the author asking for 1 or 0, so it is no type mix (D47 decision 3,
+    // the author asking for 1 or 0, so it is no type mix (VALUES-1.4,
     // #2582).
     it("credit takes a boolean, a boolean expression, true, or a booleanInput", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4824,7 +4824,7 @@ Enter any letter:
     // #2656): before, `$b = 1` was false, which a `<booleanInput>` answer
     // credited for "false".
     it(
-        "a boolean answer whose award holds a type mix compares a blank in its place (VALUES-1.2, D88)",
+        "a boolean answer whose award holds a type mix compares a blank in its place (VALUES-1.2, VALUES-1.3)",
         { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4855,7 +4855,7 @@ Enter any letter:
                 return stateVariables[answerIdx].stateValues.creditAchieved;
             }
 
-            // the mix is a blank, so the award is false, never blank (D88): a
+            // the mix is a blank, so the award is false, never blank (VALUES-1.3): a
             // response of false matches it
             for (const ind of [1, 2, 3]) {
                 expect(await creditFor(ind, false), `a${ind} false`).eq(1);
@@ -4869,8 +4869,8 @@ Enter any letter:
             expect(await creditFor(5, true)).eq(1);
 
             // a `<when>` holding a mix compares a blank: `$b = 1` is false, so
-            // `not ($b = 1)` is true (D88), and the award credits as its
-            // condition says; its response, `$b`, is not blank (D88 item 2)
+            // `not ($b = 1)` is true (VALUES-1.3), and the award credits as its
+            // condition says; its response, `$b`, is not blank (ANSWERS-1.9)
             const a6Idx = await resolvePathToNodeIdx("a6");
             await submitAnswer({ componentIdx: a6Idx, core });
             const stateVariables = await core.returnAllStateVariables(
@@ -4883,12 +4883,12 @@ Enter any letter:
 
     // A credit is a `<number convertBoolean>`, so a blank one counts as 0
     // (VALUES-1.2, #2656): before, a blank counted as true, full credit. A
-    // boolean is never blank, so `not $l[2]` is true, full credit (D88).
+    // boolean is never blank, so `not $l[2]` is true, full credit (VALUES-1.3).
     // The blank is an index past the end of a list, which names nothing now
     // (`$nothing`, which names nothing whatever the document does, is the
     // error in its place, DIAGNOSTICS-2.7).
     it(
-        "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VALUES-1.2, D88)",
+        "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VALUES-1.2, VALUES-1.3)",
         { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5922,29 +5922,33 @@ Enter any letter:
         },
     );
 
-    it("disable after correct", { tags: ["internal"] }, async () => {
-        const doenetML = `<answer name="answer1" disableAfterCorrect>x</answer>`;
+    it(
+        "disable after correct",
+        { tags: [...principle("INHERITANCE-1.10"), "internal"] },
+        async () => {
+            const doenetML = `<answer name="answer1" disableAfterCorrect>x</answer>`;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x", credit: 1 },
-                { latex: "y", credit: 1, submissionPrevented: true },
-                { latex: "x", credit: 1, submissionPrevented: true },
-                { latex: "y", credit: 1, submissionPrevented: true },
-            ],
-        });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x", credit: 1 },
+                    { latex: "y", credit: 1, submissionPrevented: true },
+                    { latex: "x", credit: 1, submissionPrevented: true },
+                    { latex: "y", credit: 1, submissionPrevented: true },
+                ],
+            });
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "y", credit: 0 },
-                { latex: "x", credit: 1 },
-                { latex: "y", credit: 1, submissionPrevented: true },
-                { latex: "x", credit: 1, submissionPrevented: true },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "y", credit: 0 },
+                    { latex: "x", credit: 1 },
+                    { latex: "y", credit: 1, submissionPrevented: true },
+                    { latex: "x", credit: 1, submissionPrevented: true },
+                ],
+            });
+        },
+    );
 
     it("award based on choice text", async () => {
         const doenetML = `
@@ -6349,7 +6353,7 @@ Enter any letter:
         stateVariables = await core.returnAllStateVariables(false, true);
 
         // The case shown. An index after a `<conditionalContent>` reaches
-        // into what it shows (D72), so no path names the case; it is the
+        // into what it shows (CHOICES-1.8), so no path names the case; it is the
         // same group while it is withheld below.
         const caseIdx = await instanceOf(core, resolvePathToNodeIdx, "cond");
         expect(caseIdx).not.eq(-1);
@@ -9593,7 +9597,7 @@ What is the derivative of <function name="f">x^2</function>?
     );
 
     it(
-        "answer label is applied to its one explicit input (D66 decision 2)",
+        "answer label is applied to its one explicit input (ANSWERS-1.7)",
         { tags: ["internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -11900,7 +11904,7 @@ describe("An answer's submitted responses through a reload @group4", async () =>
         { tags: ["internal"] },
         async () => {
             // A `$sor` is a value reference presenting as a math, and is
-            // recorded as the math (D13)
+            // recorded as the math (CHOICES-1.5)
             const doenetML = `
     <subsetOfReals name="sor">(0,1)</subsetOfReals>
     <answer name="ans">

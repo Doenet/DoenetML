@@ -45,8 +45,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         expect((await sv("e2")).fixed).eq(false);
         expect((await sv("p2")).text).eq("1.2, 2");
 
-        // the entries written on a copy are added after the source's (D71
-        // item 8, D78 decision 2), shown with the digits it takes
+        // the entries written on a copy are added after the source's (COPIES-1.10), shown with the digits it takes
         expect((await sv("p3")).text).eq("1.2346, 2, 7.1235");
         expect((await sv("e3")).fixed).eq(true);
 
@@ -368,8 +367,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
                 stateVariables[
                     await resolvePathToNodeIdx(name)
                 ].stateValues.maths.map((m: any) => m.tree);
-            // The entries written are added after the source's (D71 item 8, D78
-            // decision 2), and are parsed as the source parses its text: `xy`
+            // The entries written are added after the source's (REFERENCES-1.9, COPIES-1.10), and are parsed as the source parses its text: `xy`
             // is one symbol, `g` a function, 1E3 a number; only three entries
             // in all, the source's `maxNumber`, unless the copy writes its own.
             expect(await trees("e")).eqls(["a", "b", "xy"]);

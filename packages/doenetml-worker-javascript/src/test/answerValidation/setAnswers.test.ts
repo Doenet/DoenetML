@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 /**
  * A set answer (ANSWERS-1.6, #2792). A lone value never matches a set, even a set of
  * one, in any comparison: an award, a `<when>`, `=`, `≠`. Round, square and
- * angle brackets around one value group it (D82), so `(x)`, `[x]` and `⟨x⟩`
+ * angle brackets around one value group it (LISTS-2.9), so `(x)`, `[x]` and `⟨x⟩`
  * are `x` and match `x`. Sets compare as sets: order and repeated elements
  * don't matter, except under `symbolicEquality`, where order still doesn't
  * matter but each element counts as often as it is written, in the award as
@@ -244,7 +244,7 @@ describe("Set answers @group2", async () => {
             expect((await stateValues("nestedSame")).value).eq(true);
             expect((await stateValues("inTuple")).value).eq(true);
             expect((await stateValues("inTupleLone")).value).eq(false);
-            // `[[1]]` is `1` (D82), so it doesn't match `{1}` either
+            // `[[1]]` is `1` (LISTS-2.9), so it doesn't match `{1}` either
             expect((await stateValues("doubleBrackets")).value).eq(false);
         },
     );
@@ -280,7 +280,7 @@ describe("Set answers @group2", async () => {
         "a set with a blank element is compared by value, its blank equal to nothing (VALUES-1.2)",
         { tags: principle("VALUES-1.2") },
         async () => {
-            // `{x, }` typed is the set `{x, ＿}` (D88: a container with a
+            // `{x, }` typed is the set `{x, ＿}` (VALUES-1.2: a container with a
             // blank entry is compared by value)
             const { enter } = await load(`
 <answer name="a"><mathInput name="mi" />{x}</answer>

@@ -171,7 +171,7 @@ fn for_answer_inputs_are_the_answers_inputs() {
 /// An answer's inputs of more than one type are no type of the answer when
 /// every award is decided by a `<when>` (ANSWERS-1.3: what a `<when>` reads is not
 /// part of the type), as types.md's `<mathInput>` and
-/// `<textInput>` read by `$mi = x and $ti = hi` (D68 decision 3). An award
+/// `<textInput>` read by `$mi = x and $ti = hi` (VALUES-1.4). An award
 /// with content there has nothing to compare: refused.
 #[test]
 fn inputs_of_several_types_are_read_by_whens() {
@@ -208,7 +208,7 @@ fn inputs_of_several_types_are_read_by_whens() {
 }
 
 /// Text comparisons joined by `and`, `or`, `not` and parentheses in a text
-/// answer's `<when>` (D68 decision 3), each compared as a text.
+/// answer's `<when>` (VALUES-1.4), each compared as a text.
 #[test]
 fn text_comparisons_join() {
     for (when, holds) in [

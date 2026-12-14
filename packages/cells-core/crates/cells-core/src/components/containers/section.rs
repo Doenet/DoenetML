@@ -144,8 +144,12 @@ fn title_word(label: usize) -> &'static str {
 pub struct SectionTag {
     /// The tag, or a `<division>`'s `type`: `problem`.
     pub tag: &'static str,
-    /// The word its automatic title shows: "Problem 3".
+    /// The word its automatic title shows: "Problem 3", in English.
     pub title: &'static str,
+    /// The catalog message of that word in `@doenet/i18n`
+    /// (`section-name.problem`), whose rendering for the document's
+    /// language a host gives the load (`crate::words`, #2945).
+    pub word_id: &'static str,
     /// Whether it holds the weighted credit of what is inside it, unless
     /// `aggregateScores` says otherwise.
     pub aggregates_scores: bool,
@@ -168,6 +172,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "section",
         title: "Section",
+        word_id: "section-name.section",
         aggregates_scores: false,
         includes_parent_number: true,
         list_item: false,
@@ -176,6 +181,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "subsection",
         title: "Section",
+        word_id: "section-name.section",
         aggregates_scores: false,
         includes_parent_number: true,
         list_item: false,
@@ -184,6 +190,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "subsubsection",
         title: "Section",
+        word_id: "section-name.section",
         aggregates_scores: false,
         includes_parent_number: true,
         list_item: false,
@@ -192,6 +199,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "problem",
         title: "Problem",
+        word_id: "section-name.problem",
         aggregates_scores: true,
         includes_parent_number: false,
         list_item: false,
@@ -200,6 +208,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "exercise",
         title: "Exercise",
+        word_id: "section-name.exercise",
         aggregates_scores: true,
         includes_parent_number: false,
         list_item: false,
@@ -208,6 +217,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "example",
         title: "Example",
+        word_id: "section-name.example",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: false,
@@ -216,6 +226,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "question",
         title: "Question",
+        word_id: "section-name.question",
         aggregates_scores: true,
         includes_parent_number: false,
         list_item: false,
@@ -224,6 +235,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "activity",
         title: "Activity",
+        word_id: "section-name.activity",
         aggregates_scores: true,
         includes_parent_number: false,
         list_item: false,
@@ -232,6 +244,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "definition",
         title: "Definition",
+        word_id: "section-name.definition",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: false,
@@ -240,6 +253,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "note",
         title: "Note",
+        word_id: "section-name.note",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: false,
@@ -248,6 +262,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "theorem",
         title: "Theorem",
+        word_id: "section-name.theorem",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: false,
@@ -256,6 +271,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "paragraphs",
         title: "Paragraphs",
+        word_id: "section-name.paragraphs",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: false,
@@ -264,6 +280,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "objectives",
         title: "Objectives",
+        word_id: "section-name.objectives",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: false,
@@ -274,6 +291,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "part",
         title: "Part",
+        word_id: "section-name.part",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: true,
@@ -282,6 +300,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "task",
         title: "Task",
+        word_id: "section-name.task",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: true,
@@ -290,6 +309,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "problems",
         title: "Problems",
+        word_id: "section-name.problems",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: false,
@@ -298,6 +318,7 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
     SectionTag {
         tag: "exercises",
         title: "Exercises",
+        word_id: "section-name.exercises",
         aggregates_scores: false,
         includes_parent_number: false,
         list_item: false,
@@ -394,9 +415,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         )));
     }
     let section_number = section_number(ctx, &mut wiring, include != 0.0 && !section_tag.list_item);
+    // An author's `renameTo` passes through in every language; else the
+    // host's word for the document's language, else the English.
     let word = match &attrs.renameTo {
         Some(word) => word.trim().to_string(),
-        None => section_tag.title.to_string(),
+        None => ctx
+            .host_word(section_tag.word_id)
+            .unwrap_or_else(|| section_tag.title.to_string()),
     };
     let title = title(ctx, &mut wiring, &attrs, &word);
     wiring.set_planned(Planned {
@@ -494,6 +519,17 @@ fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs, word
         && !word.is_empty();
     let with_number = flag(attrs.includeAutoNumber, false)
         || (flag(attrs.includeAutoNumberIfNoTitle, true) && !no_auto);
+    // In another language the host's template orders and punctuates the
+    // name and the number (`section-title-prefix`, `crate::words`).
+    let parts = match (with_name, with_number) {
+        (false, false) => None,
+        (true, false) => Some("section-title-prefix[name]"),
+        (false, true) => Some("section-title-prefix[number]"),
+        (true, true) => Some("section-title-prefix[name-number]"),
+    };
+    if let Some(template) = parts.and_then(|id| ctx.host_word(id)) {
+        return from_template(ctx, wiring, &template, word, at.sectionNumber);
+    }
     match (with_name, with_number) {
         (false, false) => text(ctx, ""),
         (true, false) => text(ctx, word),
@@ -503,6 +539,35 @@ fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs, word
             Source::computed(join_with(2, Sep::Space), vec![word, at.sectionNumber])
         }
     }
+}
+
+/// A title from a host's `template` (`crate::words`): its text as given,
+/// `word` for the name and the section's number for the number, joined.
+fn from_template(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    template: &str,
+    word: &str,
+    number: Port,
+) -> Source {
+    use crate::words::{Piece, pieces};
+    let pieces = pieces(template);
+    let text =
+        |ctx: &mut PlanCtx<'_, '_>, s: &str| Source::Leaf(Leaf::GivenText(Some(ctx.intern(s))));
+    match pieces.as_slice() {
+        [] => return text(ctx, ""),
+        [Piece::Number] => return Source::own(number),
+        _ => {}
+    }
+    let inputs: Vec<_> = pieces
+        .iter()
+        .map(|p| match p {
+            Piece::Text(t) => wiring.hidden(text(ctx, t)),
+            Piece::Name => wiring.hidden(text(ctx, word)),
+            Piece::Number => number,
+        })
+        .collect();
+    Source::computed(join_with(inputs.len(), Sep::Empty), inputs)
 }
 
 #[cfg(all(test, feature = "testing"))]

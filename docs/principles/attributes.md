@@ -141,9 +141,9 @@ the attribute's type written the same way:
   is linear in exactly one changeable reference, the change lands on that reference. Dragging a
   point whose coordinates are an expression changes its references, and a coordinate that is
   constant text takes the new value as its text: in `($i, 0)`, the `0` becomes the new y.
-- **A boolean** takes a change as a `<boolean>` does: only when it is one reference
-  (ATTRIBUTES-2.2) or a constant. `hide="$b or false"`, `hide="not $b"` and a comparison take
-  none, and the change is refused.
+- **A boolean** takes a change as a `<boolean>` does (INTERACTION-2.2): `hide="not $b"` and
+  `hide="$b or false"` run backward and change `b`; `hide="$a or $b"` and a comparison take none,
+  and the change is refused.
 
 An input bound to an attribute that, as written, can never take a change is a warning at load, at
 the input. Its message says why the value can't change, quoting the reference and the attribute
@@ -157,10 +157,11 @@ it or inherited, is no warning: it only shows the value.
 | `<math name="a">3</math><graph name="g" xMin="$a+1"/><mathInput name="mi" bindValueTo="$g.xMin"/>` | shows `3 [graph] [4]`; typing `-10` into `mi` makes `a` `-11`: shows `-11 [graph] [-10]` |
 | `<math name="a">3</math><graph><circle name="c" radius="2$a"/></graph><mathInput name="mi" bindValueTo="$c.radius"/>` | shows `3 [graph] [6]`; typing `10` into `mi` shows `5 [graph] [10]` |
 | `<math name="a">3</math><graph><point name="P" x="2$a+1"/></graph><mathInput name="mi" bindValueTo="$P.x"/>` | shows `3 [graph] [7]`; typing `11` into `mi` shows `5 [graph] [11]` |
-| `<boolean name="b">false</boolean><p name="p" hide="$b or false">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>` | warning at `<booleanInput name="bi" bindValueTo="$p.hide"/>`, quoting `$p.hide` and `$b or false`; shows `false a [false]`; checking `bi` changes nothing: shows `false a [false]` |
-| `<boolean name="b">false</boolean><p name="p" hide="$b or false">a</p><booleanInput name="bi" bindValueTo="$p.hide" disabled/>` | shows `false a [false]`; no warning |
-| `<boolean name="b">false</boolean><p name="p" hide="$b or false">a</p><p disabled><booleanInput name="bi" bindValueTo="$p.hide"/></p>` | shows `false a [false]`; no warning: `bi` inherits `disabled` |
-| `<boolean name="b">false</boolean><p name="p" hide="$b or false">a</p><booleanInput name="bi" bindValueTo="$p.hide" fixed/>` | shows `false a [false]`; no warning |
+| `<boolean name="b">false</boolean><p name="p" hide="not $b">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>` | shows `false [true]`; no warning; unchecking `bi` makes `b` true: shows `true a [false]` |
+| `<boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>` | warning at `<booleanInput name="bi" bindValueTo="$p.hide"/>`, quoting `$p.hide` and `$a or $b`; shows `false false a [false]`; checking `bi` changes nothing: shows `false false a [false]` |
+| `<boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><booleanInput name="bi" bindValueTo="$p.hide" disabled/>` | shows `false false a [false]`; no warning |
+| `<boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><p disabled><booleanInput name="bi" bindValueTo="$p.hide"/></p>` | shows `false false a [false]`; no warning: `bi` inherits `disabled` |
+| `<boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><booleanInput name="bi" bindValueTo="$p.hide" fixed/>` | shows `false false a [false]`; no warning |
 
 **Exceptions.**
 - An expression that doesn't run backward (two changeable references, a power): INTERACTION-2.2.
@@ -171,7 +172,8 @@ can is likely a mistake; an input meant only to show a value says so with `disab
 
 **Related.** ATTRIBUTES-1.3, ATTRIBUTES-2.2, INTERACTION-1.3, INTERACTION-2.2, DIAGNOSTICS-2.3.
 
-**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
+**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
+#3208 (a boolean that reduces to `$b` or `not $b` doesn't run backward).
 
 ### ATTRIBUTES-2.4: a change to a reference's attribute lands on whoever supplied the value
 

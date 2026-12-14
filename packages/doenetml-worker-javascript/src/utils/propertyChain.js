@@ -32,7 +32,7 @@ export const PROPERTY_CHAIN = "__property_chain";
  * first step is a property, or an index into a list and a property of that
  * entry (`chainPrefixLength`). A first step that gives a list
  * (`$l.points.x`, `$P.xs.text`, no index) is not a chain: a name or property
- * after a list is the list's own (D59, LISTS-2.3), decided at load
+ * after a list is the list's own (LISTS-2.3), decided at load
  * (`namesAfterCollectionsAtLoad.ts`) where it can be.
  */
 export function propertyChainOf({
@@ -122,7 +122,7 @@ function chainOfParts(first, rest) {
 }
 
 /**
- * An index after a property (D80, generalizing D27): `$P.coords[1]` is entry
+ * An index after a property (NAMES-1.3, generalizing NAMES-1.3): `$P.coords[1]` is entry
  * 1 of the math `$P.coords` gives, as `$m[1]` is of a `<math>`. The path
  * with the index after its first property moved to a step of its own:
  * `{ prefix, rest }`, the steps up to and including that property, without
@@ -167,7 +167,7 @@ export function indexAfterPropertySplit(unresolvedPath) {
  * component object with the state variable it reads) and the types the
  * source's properties were given at load (`propertyTypes`), or `undefined`.
  * It is a chain when the property's value has entries the index selects (a
- * math or a list, D80, D27 "Values with entries"), decided by the type, never
+ * math or a list, NAMES-1.3), decided by the type, never
  * the value, as `arrayEntryNamesFromPropIndex` (`holdsEntries`) and
  * `listEntryPropertyPath` decide that the whole path names no variable: a
  * property that is not an array, whose type has entries (`typeHasEntries`),
@@ -212,7 +212,7 @@ export function indexAfterPropertyChainOf({
         } else if (name !== undefined) {
             // An entry of an array with no dimensions left, named or through
             // an alias (`x` for `x1`, `selectedValue` for `selectedValue1`):
-            // the array's type is its entries' (D80; #2518's record that
+            // the array's type is its entries' (NAMES-1.3; #2518's record that
             // `$P.x[2]` is `x2` is superseded).
             const entryPrefix = Object.keys(info?.arrayEntryPrefixes ?? {})
                 .filter(
@@ -235,7 +235,7 @@ export function indexAfterPropertyChainOf({
                 );
         }
     }
-    // The value made is read by D27's rule for its type, which reports an
+    // The value made is read by NAMES-1.3's rule for its type, which reports an
     // index into a value with no entries: a subset's (`$sri.subsetValue[1]`
     // of a `<subsetOfRealsInput>`, as `$s[1]` of a `<subsetOfReals>`). A
     // property with no value names nothing, silently.
@@ -296,7 +296,7 @@ export function chainPrefixLength(unresolvedPath) {
  * of type `componentType`, gives a list: an array with no index, unless
  * each of its dimensions is wrapped (a vector's `head` is one point; `xs`
  * and a line's `points` are lists of their entries). A name after a list is
- * the list's own (D59), so such a path is not a chain.
+ * the list's own (LISTS-2.3), so such a path is not a chain.
  */
 export function stepGivesList({ componentType, step, componentInfoObjects }) {
     if (step.index?.length > 0) {

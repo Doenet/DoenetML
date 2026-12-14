@@ -12,7 +12,7 @@ sequence), ADR 0043 (an operator is numeric or symbolic by its operands'
 types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
 `claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5, REFERENCES-2.2
-(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, ACTIONS-1.3, ANSWERS-1.3, D58, D68 and
+(REFERENCES-2.2), CHOICES-1.5, LISTS-2.5, VALUES-1.4, ACTIONS-1.3, ANSWERS-1.3 and
 DIAGNOSTICS-2.7.
 
 ## Context
@@ -62,7 +62,7 @@ the cell to decide what the value is.
 
 ### 2. The types
 
-- **A tag.** Every component type is a type, named by its tag. D46's
+- **A tag.** Every component type is a type, named by its tag. LISTS-2.5's
   three kinds are declared on it: a **value** (`math`, `number`,
   `integer`, `text`, `boolean`), an **object** (`point`, `line`,
   `function`, `answer`, an input) or **content** (`p`, `section`, `m`,
@@ -80,7 +80,7 @@ Three things are not types:
   it (§4): numbers in a `<numberList>`, maths in a `<repeat for>`,
   numbers or texts by detection in a `<sort>` (TYPES-2.6).
 - **Missing** (ADR 0046). Every type has the missing value. A reference
-  that names nothing is a missing math (D52).
+  that names nothing is a missing math (TYPES-2.2).
 - **How many entries a math has**, whether it is a number now, whether a
   student can write it. These are refinements.
 
@@ -99,7 +99,7 @@ three relations, declared by the types.
 T is a list of U when T is a U, so `<number>`s and `<math>`s in one list
 are a list of maths.
 
-**stands in as** has two forms (D69):
+**stands in as** has two forms (REFERENCES-2.2):
 
 - A type that **is its value** (an input, an `<angle>`) stands in as its
   value's type and may then convert as that type does:
@@ -115,7 +115,7 @@ A composite the DoenetML guarantees holds one component stands in as it
 other, and text from a boolean; point, vector and coords among each
 other; math from a point, vector or coords, and each of those from a
 math; a list from the matching scalar. A boolean and a number, and a
-text and a boolean, are not a pair (D47, D68).
+text and a boolean, are not a pair (VALUES-1.4).
 
 **The longest chain** from a type to a wanted type is one *stands in
 as*, then one *converts to*, each optional, with *is a* free at either
@@ -145,7 +145,7 @@ What a mismatch does is the place's kind, not the pair's:
   nothing can be put there (REFERENCES-2.2, `doenet-e0065`, `e0062`, `e0063`).
 - **A value arriving where another type is wanted** (`<boolean>$n</boolean>`,
   `hide="$n"`, `<math>$b+1</math>`) is the missing value in its place,
-  with a warning: the place is still made (D47, DIAGNOSTICS-2.7,
+  with a warning: the place is still made (VALUES-1.4, DIAGNOSTICS-2.7,
   `doenet-w0203`, `w0204`).
 
 ### 5. A composite's type
@@ -282,7 +282,7 @@ be carried back to them:
   0043), not of a tag.
 - **Number and math as two types with a conversion.** Rejected: a list
   of numbers and maths needs a second "same kind" relation beside the
-  table, which D46 already had to state.
+  table, which LISTS-2.5 already had to state.
 - **Entry count in the type** (`Math[2]`). Rejected: every rule gains a
   known-length and an unknown-length case, and what it would catch is
   DIAGNOSTICS-2.7's error, which a refinement gives.
@@ -370,7 +370,7 @@ Each step leaves the tests passing.
    without one does not compile; they move into the definitions when the
    flags go (step 5). Tests (`types.test.rs`) hold them to `reads_as`,
    `EntryKind`, `ResponseKind`, `TextKind` and each type's default prop.
-   What the tests found: an `<angle>` is its measure (D69), where today
+   What the tests found: an `<angle>` is its measure (REFERENCES-2.2), where today
    nothing reads it as one; a `<clampNumber>` declares no text; a line
    has no `equation` prop, so it declares no stand-in yet.
    Each prop's type (2026-11-25, `types.props.rs`): every single-cell,
@@ -487,7 +487,7 @@ Each step leaves the tests passing.
    (2026-12-08): a `$ti` there naming the answer's `<textInput>` is the
    answer's submitted text (`Settled::text_reads`), so its credit changes
    on submit alone; the condition is a text condition, as the
-   principles' D68 decision 3 has a `<when>` compare a text: `=` or `!=`,
+   principles' VALUES-1.4 has a `<when>` compare a text: `=` or `!=`,
    joined by `and`, `or`, `not` and parentheses, split on the text as
    written so a literal keeps its spelling, the other clauses planned as
    any condition (2026-12-09). A `<textInput>` beside other inputs in an

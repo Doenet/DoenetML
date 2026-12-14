@@ -873,7 +873,7 @@ export function isNameAlone(
  * composites made for that name (`hideMadeForName` of `CompositeComponent`),
  * for the component the name resolves to, `targetIdx`. Read only when that
  * component is itself made by one, as a shadow (`<text name="e9"
- * extend="$s"/>`), not authored inside a container (D9 (a)).
+ * extend="$s"/>`), not authored inside a container (INHERITANCE-2.4).
  */
 export function madeForNameDependencies(targetIdx: number) {
     return {

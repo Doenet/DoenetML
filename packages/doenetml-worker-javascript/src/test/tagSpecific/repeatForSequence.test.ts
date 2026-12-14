@@ -1134,8 +1134,8 @@ describe("RepeatForSequence tag tests @group3", async () => {
             );
             // The repeat is a list of its points (`RepeatPointList.js`),
             // which the math reads in brackets as a tuple of
-            // vectors (D82); outside brackets it would be a mismatch
-            // (D81 item 5).
+            // vectors (LISTS-2.9); outside brackets it would be a mismatch
+            // (LISTS-1.7).
             const value =
                 stateVariables[await resolvePathToNodeIdx("math1")].stateValues
                     .value.tree;
@@ -2935,7 +2935,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
             //
             // The reference is bare: written as a tag (`<number extend="$g[$n]"/>`),
             // an index that names nothing is an info the copy reports while it
-            // lasts, not this warning (D36).
+            // lasts, not this warning (REFERENCES-2.2).
             let { core } = await createTestCore({
                 doenetML: `
     <mathInput name="n" />

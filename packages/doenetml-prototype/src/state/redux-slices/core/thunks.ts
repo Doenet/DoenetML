@@ -1,21 +1,44 @@
 import * as Comlink from "comlink";
 import { createLoggingAsyncThunk } from "../../hooks";
-import type {
-    Action,
-    ActionResponse,
-    CoreWorker,
-} from "@doenet/doenetml-worker";
+import type { CoreAction, DoenetCoreWorker } from "@doenet/doenetml-worker";
+import type { LocaleData } from "@doenet/i18n";
 import { doenetGlobalConfig } from "../../../global-config";
 import { RootState } from "../../store";
 import { _coreReducerActions, selfSelector } from "./slice";
 import type { CoreType } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
+import {
+    getHost,
+    reportScoreAndState,
+    requestSolutionView,
+    sendEvent,
+} from "../../../host";
+
+/** The attempt a document loads as, and the state saved from it. */
+export type Attempt = {
+    activityId?: string;
+    docId?: string;
+    attemptNumber?: number;
+    requestedVariantIndex?: number;
+    initialState?: Record<string, any> | null;
+    /** The host's locale and the catalogs to render the document's words
+     * with (`DoenetML`'s `documentLocale` and `localeResources`); a
+     * `<document lang>` overrides the locale. A new one reloads. */
+    localeData?: LocaleData;
+};
+
+/** Mark the core as failed, and tell the host. */
+function enterErrorState(dispatch: (action: unknown) => unknown) {
+    dispatch(_coreReducerActions._setInErrorState(true));
+    getHost().setIsInErrorState?.(true);
+}
 
 /**
  * Create a DoenetCoreWorker that is wrapped in Comlink for a nice async API.
  * The cells core runs only in its own worker (`cells-worker.js`), which
- * answers the same calls and starts without the other two cores.
+ * answers the same calls (`DoenetCoreWorker`) and starts without the other
+ * two cores.
  */
 export function createWrappedCoreWorker(coreType?: CoreType) {
     let url = doenetGlobalConfig.doenetWorkerUrl;
@@ -31,11 +54,11 @@ export function createWrappedCoreWorker(coreType?: CoreType) {
         type: "classic",
     });
 
-    return Comlink.wrap(worker) as Comlink.Remote<CoreWorker>;
+    return Comlink.wrap<DoenetCoreWorker>(worker);
 }
 
 export const workerCache: {
-    worker: Comlink.Remote<CoreWorker>;
+    worker: Comlink.Remote<DoenetCoreWorker>;
     coreType: CoreType;
 }[] = [];
 // XXX: temporary for debugging
@@ -76,21 +99,26 @@ export const coreThunks = {
             // We need to load a new worker
 
             const worker = createWrappedCoreWorker(coreType);
-            // `CoreWorker` takes "rust" or "javascript"; the cells worker,
-            // which answers the same calls, takes "cells".
-            await (
-                worker as unknown as Comlink.Remote<{
-                    setCoreType(coreType: CoreType): void;
-                }>
-            ).setCoreType(coreType);
+            await worker.setCoreType(coreType);
             const key = workerCache.length;
             workerCache[key] = { worker, coreType };
             dispatch(_coreReducerActions._setWorkerCacheKey(key));
         },
     ),
+    /**
+     * Initialize the worker with the flags and the attempt, and give it the
+     * host's callbacks: its reports of score and state, its events, and its
+     * requests to view a solution go to the host (`../../../host`).
+     */
     setFlags: createLoggingAsyncThunk(
         "core/setFlags",
-        async (flags: DoenetMLFlags, { dispatch, getState }) => {
+        async (
+            {
+                flags,
+                attempt = {},
+            }: { flags: DoenetMLFlags; attempt?: Attempt },
+            { dispatch, getState },
+        ) => {
             dispatch(_coreReducerActions._setFlags(flags));
 
             await dispatch(coreThunks._loadWorker());
@@ -101,9 +129,16 @@ export const coreThunks = {
             }
 
             try {
-                await worker.setFlags({ flags });
+                await worker.initialize({ flags, ...attempt });
+                await worker.setStateReporter(
+                    Comlink.proxy(reportScoreAndState),
+                );
+                await worker.setEventSender(Comlink.proxy(sendEvent));
+                await worker.setSolutionViewRequester(
+                    Comlink.proxy(requestSolutionView),
+                );
             } catch (e) {
-                dispatch(_coreReducerActions._setInErrorState(true));
+                enterErrorState(dispatch);
                 console.warn("Error while setting flags", e);
             }
         },
@@ -118,7 +153,7 @@ export const coreThunks = {
             let { flags } = selfSelector(getState());
 
             if (!flags) {
-                await dispatch(coreThunks.setFlags(defaultFlags));
+                await dispatch(coreThunks.setFlags({ flags: defaultFlags }));
                 flags = defaultFlags;
             }
 
@@ -131,53 +166,60 @@ export const coreThunks = {
                 const flatDast = await worker.returnDast();
                 dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
             } catch (e) {
-                dispatch(_coreReducerActions._setInErrorState(true));
+                enterErrorState(dispatch);
                 console.warn("Error while retrieving DAST", e);
+                return;
             }
+            await dispatch(coreThunks._reportLoad());
+        },
+    ),
+    /**
+     * Hand the host what the load reported, as `DoenetViewer` does: the
+     * variant it loaded as, its structure, and that it is ready.
+     */
+    _reportLoad: createLoggingAsyncThunk(
+        "core/reportLoad",
+        async (_: void, { getState }) => {
+            const worker = getWorker(getState());
+            if (worker == null) {
+                return;
+            }
+            const host = getHost();
+            try {
+                if (host.documentStructureCallback) {
+                    const structure = await worker.documentStructure();
+                    if (structure) host.documentStructureCallback(structure);
+                }
+                if (host.generatedVariantCallback) {
+                    const variant = await worker.generatedVariant();
+                    if (variant) host.generatedVariantCallback(variant);
+                }
+            } catch (e) {
+                console.warn("Error while reporting the load to the host", e);
+            }
+            host.initializedCallback?.({
+                activityId: host.activityId,
+                docId: host.docId,
+            });
         },
     ),
     dispatchAction: createLoggingAsyncThunk(
         "core/dispatchAction",
-        async (action: Action, { dispatch, getState }) => {
+        async (action: CoreAction, { dispatch, getState }) => {
             const worker = getWorker(getState());
             if (worker == null) {
                 throw new Error("No worker loaded");
             }
 
-            const { coreType } = selfSelector(getState());
-
             try {
-                if (coreType === "javascript") {
-                    // The JavaScript core does not return renderer updates from
-                    // an action; instead it pushes them through a callback.
-                    // `dispatchActionJavascriptFlat` collects those pushed
-                    // updates and returns them as the same
-                    // `Record<componentIdx, update>` map the rust core returns
-                    // in `ActionResponse["payload"]`.
-                    const updates = await worker.dispatchActionJavascriptFlat({
-                        actionName: action.actionName,
-                        componentIdx: action.componentIdx,
-                        args: action.args ?? {},
-                    });
-                    // XXX (June 2026): dispatchActionJavascriptFlat returns
-                    // `Record<number, FlatDastElementUpdateFromJS>`, which is
-                    // shaped like ActionResponse["payload"] but is a distinct
-                    // (JS-side) type. Remove this cast once the two share a type.
-                    dispatch(
-                        _dastReducerActions.processElementUpdates(
-                            updates as unknown as ActionResponse["payload"],
-                        ),
-                    );
-                } else {
-                    const updates = await worker.dispatchAction(action);
-                    dispatch(
-                        _dastReducerActions.processElementUpdates(
-                            updates.payload,
-                        ),
-                    );
-                }
+                // Every core returns the updates an action caused; the
+                // JavaScript core's worker collects the ones that core pushes.
+                const updates = await worker.dispatchAction(action);
+                dispatch(
+                    _dastReducerActions.processElementUpdates(updates.payload),
+                );
             } catch (e) {
-                dispatch(_coreReducerActions._setInErrorState(true));
+                enterErrorState(dispatch);
                 console.warn("Error while dispatching action", e);
             }
         },

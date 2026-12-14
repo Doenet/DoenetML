@@ -16,9 +16,9 @@ that commit. Line numbers drift, so each citation also gives the test's name.
 ## The documents
 
 The principle files are the reference for reviewing a change: what a PR must keep or move
-toward. `decisions.md` is a working log. It records why each rule was chosen and the work in
-progress. Once a decision is settled, its rule is stated in a principle file, so a review never
-has to read the log.
+toward. Why each rule was chosen is in the issues and PRs that decided it, and in git history: the
+working log the rules were folded out of was retired once every rule was stated in a principle
+file (December 2026). A principle's open questions are issues, named in its Status.
 
 
 | Document | What it covers |
@@ -41,7 +41,6 @@ has to read the log.
 | [answers.md](answers.md) | ANSWERS: an answer's responses, its type, its credit, and when submission stops |
 | [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, and where it is reported |
 | [editor.md](editor.md) | EDITOR: what autocomplete and context-sensitive help offer, and what the editor shows as a document is edited |
-| [decisions.md](decisions.md) | the inconsistencies found, each with a proposed rule. Temporary: each decision is being folded into the principles it settles, and the file will then be deleted. Don't cite it |
 | [testing-principles.md](testing-principles.md) | how the suite is organized today, and how to tag, sweep and encode principles so they keep holding |
 
 ## Tiers
@@ -62,20 +61,23 @@ family, its tier `t`, and its number among the family's principles of that tier.
 
 Two more labels appear:
 
-- **Inconsistency.** Current behavior does not follow a clean rule. Each one is listed in
-  [decisions.md](decisions.md) with a proposed rule.
+- **Inconsistency.** Current behavior does not follow a clean rule. Each one is a known violation
+  in its principle's Status, with an issue.
 - **Changed.** A decision, for example in a cells-core ADR, deliberately replaces the current
   behavior. The old tests then count as expected failures, not parity gaps.
 
 ## How a principle is written
 
-Every principle has the same parts, in this order. The ids and families are in place (December
-2026); the principles take this form one family at a time, as the decisions behind them are folded
-in. [diagnostics.md](diagnostics.md) was the first in this form, [types.md](types.md) the
+Every principle has the same parts, in this order. Every family is in this form (December 2026):
+[diagnostics.md](diagnostics.md) was the first, [types.md](types.md) the
 second, [attributes.md](attributes.md) the third, [properties.md](properties.md) the fourth,
 [placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
-[actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth and
-[saving.md](saving.md) the ninth:
+[actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
+[saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
+[inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth,
+[choices.md](choices.md) the thirteenth, [lists.md](lists.md) the fourteenth,
+[copies.md](copies.md) the fifteenth, [names.md](names.md) the sixteenth,
+[references.md](references.md) the seventeenth and [editor.md](editor.md) the eighteenth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -130,15 +132,15 @@ removed.
 Every name is exact: a tag, an attribute, a property, and the `name` you give a component.
 `<math>` and `simplify` work; `<MATH>` and `SIMPLIFY` are errors that suggest the right name.
 A keyword in an attribute's value, such as `"full"` or `"true"`, can be written in any case.
-(NAMES-1.1; D51)
+(NAMES-1.1)
 
 1. `$x` means the nearest `x` around where it is written. `$a.b` is the `b` inside `a`, and
    `$r[2]` is the second item of `r`. If the nearest scope has two `x`s, the reference is
-   ambiguous: it reports a warning and shows a blank, `＿`. (NAMES-1.2, NAMES-1.3)
+   ambiguous, an error. (NAMES-1.2, NAMES-1.3)
 
    An index selects what a tag produces (entries, iterations, picks) or the entries of a value
    (coordinates, matrix entries), never a container's children: name the child instead. Nested
-   repeats take one index per level, `$r[1][2]`. (D27)
+   repeats take one index per level, `$r[1][2]`. (NAMES-1.3, REPEATS-1.2)
 
    A `<group>` shows what it holds and, when it holds one component, stands for it: a tag, a
    property or an index after the group applies to that component (`$g[2]` of a group holding a
@@ -148,15 +150,15 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 2. Names inside a copied or repeated piece are private to it. Reach them through the
    container's name: `$copy.h`, `$r[2].h`. (NAMES-1.4)
 
-   Since D6 (#2401) this holds wherever the reference is written, including in an attribute on the
+   This holds wherever the reference is written, including in an attribute on the
    copy and in a child added inside it. A reference's first name only finds components written in
-   the DoenetML, and an attribute sees what a child of its component would see.
+   the DoenetML, and an attribute sees what a child of its component would see. (NAMES-1.5,
+   NAMES-2.1)
 
    Names inside a `<conditionalContent>`, or a `<select>` with one pick, are visible, as a
    group's are: `$x` finds the `x` in the active case. But every case (and the `<else>`, if there
-   is one) must declare `x`, or `$x` is a blank with a warning; and they must declare it with the
-   same type, or `$x` is an error. Give the else its own `x`, or use different names.
-   (CHOICES-1.5; D13, D22)
+   is one) must declare `x`, with the same type, or `$x` is an error. Give the else its own `x`,
+   or use different names. (CHOICES-1.5)
 
 **References and `extend`**
 
@@ -169,7 +171,7 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    second input box tied to the first. A few other components also read as a value when
    referenced bare: an `<answer>` gives its submitted responses, an `<award>` whether it was
    awarded, and a `<choice>` whether it was submitted. These come from each class's
-   `variableForImplicitProp` (REFERENCES-1.3; [decisions.md](decisions.md), D21).
+   `variableForImplicitProp` (REFERENCES-1.3).
 4. On an `extend`:
    - an attribute you write replaces x's;
    - an attribute you don't write comes from x;
@@ -184,8 +186,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
      index past the end, `$ans.submittedResponse` before a submission. A reference that can never
      name anything, such as a typo, is an error (DIAGNOSTICS-2.7). Only what is empty shows nothing: an
      empty list, a repeat with no iterations, an empty `<group>` or case, a `<conditionalContent>`
-     with no case shown (D73). A blank never equals anything, so it never earns
-     credit. (VALUES-1.2, D37)
+     with no case shown (VALUES-1.2). A blank never equals anything, so it never earns
+     credit. (VALUES-1.2, VALUES-1.3)
 
    (REFERENCES-1.1, REFERENCES-1.5 to REFERENCES-2.2)
 
@@ -197,9 +199,9 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    work. (Through 0.7, `copy` meant `copyWithState`.) Either way the copy is on its own after
    that: changing x no longer changes it. References inside it stay live. Ones that pointed into
    x now point into the copy. Ones that pointed outside x keep their referent, wherever the copy
-   is written (D1, #2397). A child you add inside a copy draws its own random values. On
+   is written (COPIES-1.6, #2397). A child you add inside a copy draws its own random values. On
    `copyWithState`, an attribute that changes what is chosen is an error: use `copy`.
-   (COPIES-1.1 to COPIES-1.4, COPIES-1.3; D33)
+   (COPIES-1.1 to COPIES-1.4)
 6. A copy of a reference pastes what the reference points to. A copy of a property
    (`copy="$P.x"`) has no DoenetML to paste, so it holds the value. (COPIES-2.1, COPIES-1.5)
 7. A copy is independent of what it copied, but not of what that refers to. To start
@@ -215,7 +217,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 9. A reference written where a value is read (`<math>$n+1</math>`, `xMin="$n"`) acts like
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
-   (TYPES-1.1)
+   (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
+   written where the other is wanted, it is a blank with a warning. (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions;
@@ -226,7 +229,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 **Grouping, repeating and choosing**
 
 These rules are stated per tag, in terms of what the reader sees. "Composite" is an
-implementation term, and authors do not need it ([decisions.md](decisions.md), D24).
+implementation term, and authors do not need it (PLACEMENT-1.1, EDITOR-2.5; how to write about these
+tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKILL.md`).
 
 11. What a `<repeat>`, `<select>`, `<conditionalContent>`, `<collect>` or `<group>` produces is
     shown where the tag is written, as if written there. Content it repeats, picks or gathers
@@ -238,28 +242,32 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
     - **many things** (a list, a collect, a sort or shuffle, a repeat, a select of several): an
       index picks an item, and a name or property after the tag is the tag's own (`numItems`,
       `hide`), never an item's. Index an item to reach into it: `$r[2].P`, `$pl[1].x`. A
-      one-entry list is still a list (D59);
+      one-entry list is still a list (LISTS-2.3);
     - **one shown thing** (a `<conditionalContent>`, a `<select>` that picks one) stands for what
       it shows: `$cc.x`, `$s.P`;
     - **a `<group>`** holding one component stands for it; holding several, name the one you
       mean.
 
     A `<sort>` or `<shuffle>` takes one type; a shuffle of groups shuffles them as units. (LISTS-1.3
-    to LISTS-2.5, D41)
-12. Selections are made once, from the variant, and never made again: not when what they were
-    made from changes, not on a reload, not to recover from a problem. The same variant gives
+    to LISTS-2.5)
+12. Selections are made once, from the variant, and never made again: not when content is hidden
+    and shown again, not on a reload, not to recover from a problem. The same variant gives
     the same selections. A sampler is different: it draws again when what it reads changes or
     when it is resampled. (CHOICES-1.1, CHOICES-1.6)
 13. The reader can decide whether a random choice appears, but never what it chooses from: that
     comes from what you wrote, and can't read a sampler. Every choice that can appear can be made
-    as written; if DoenetML can't show that, you get an error, the same in every variant. (CHOICES-1.2,
-    D39)
+    as written; if DoenetML can't show that, you get an error, the same in every variant.
+    (CHOICES-1.2, CHOICES-2.1)
 
 **Inherited attributes**
 
-14. `hide`, `fixed`, `fixLocation`, `disabled` and `styleNumber` written on a container apply to
-    what is inside it. Something inside can opt out with its own attribute, except that nothing
-    inside a hidden container can unhide itself. (INHERITANCE-1.1 to INHERITANCE-2.3)
+14. `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings and
+    `draggable` written on a container apply to everything inside it, at every level; an item that
+    writes its own value decides for itself. A reference takes what its source writes, not what the
+    source gets from its container; a value written on the reference decides. Two exceptions: a
+    reference also takes the `fixed` and `fixLocation` its source inherits, and `false` on the
+    reference can't undo them; and nothing inside a hidden container can unhide itself.
+    (INHERITANCE-1.5)
 15. What each one does:
 
     | Attribute | Effect |
@@ -269,13 +277,14 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
     | `draggable="false"` | the reader cannot drag it; other changes still reach it |
     | `disabled` | an input or button takes no input and does not act |
 
-    The word "fixed" suggests a constant value, which is not what it means
-    ([decisions.md](decisions.md), D23). (INHERITANCE-1.1 to INHERITANCE-1.4)
+    The word "fixed" suggests a constant value, which is not what it means.
+    (INHERITANCE-1.1 to INHERITANCE-1.4)
 
 **Interaction**
 
 16. An input shows the value it is bound to. Typing into it changes that value if a formula
-    can be run backward (`2$n+1`, `($a,$b)`). Otherwise it snaps back. (INTERACTION-1.1 to INTERACTION-1.3)
+    can be run backward (`2$n+1`, `($a,$b)`). Otherwise it snaps back, and a binding that can
+    never write is a warning. (INTERACTION-1.1 to INTERACTION-1.3)
 17. A reader's work survives a reload, and survives content being hidden and shown again.
     (SAVING-2.1, SAVING-1.1)
 
@@ -283,8 +292,8 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 
 - **For a rewrite.** Port the Tier 1 and Tier 2 principles first. Use the test lists under
   each principle as the acceptance set. Treat the Tier 3 lists as tests to rewrite against
-  observable behavior, or to retire. Settle the [decisions](decisions.md) before porting the
-  tests they touch.
+  observable behavior, or to retire. Settle a principle's open questions (its `needs-discussion`
+  issues) before porting the tests they touch.
 - **For reviewers.** When a PR changes behavior, ask which principle id it touches. A change
   to a Tier 1 principle needs a maintainer decision and a changeset. A new special case
   should be recorded as an exception on its principle, or as an inconsistency.
@@ -300,5 +309,5 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 ## Status
 
 This is a first survey, not a ratified contract. The tier given to each principle is a
-proposal. The decisions in [decisions.md](decisions.md) are open questions for the
-maintainers, though each one carries a recommendation.
+proposal. Its open questions are `needs-discussion` issues, each named in
+the Status of the principle it concerns.

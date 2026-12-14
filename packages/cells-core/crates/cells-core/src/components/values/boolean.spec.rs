@@ -18,8 +18,8 @@ spec! {
     }
 
     case "a number is not true or false" {
-        // A type mix (D47 decision 4): false, a boolean never being blank
-        // (D88 item 3), with a warning that says to write `true` or `false`.
+        // A type mix (VALUES-1.4): false, a boolean never being blank
+        // (VALUES-1.3), with a warning that says to write `true` or `false`.
         doenet r#"<boolean name="one">1</boolean><boolean name="ten">10</boolean>"#;
         diagnostics["doenet-w0203", "doenet-w0203"]
         expect { "one.value" = 0, "ten.value" = 0 }
@@ -147,17 +147,17 @@ spec! {
         expect { "same.value" = 0 }
     }
 
-    // Ordered, a text can never hold (D58): missing, with a warning.
+    // Ordered, a text can never hold (VALUES-1.4): missing, with a warning.
     case "a text never compares as a number" {
         doenet r#"<textInput name="ti"/><boolean name="b">$ti < 3</boolean>"#;
         expect { "b.value" = 0 }
         diagnostics["doenet-w0204"]
     }
 
-    // D88 item 3: logic over a blank is two-valued. A comparison with a
+    // VALUES-1.3: logic over a blank is two-valued. A comparison with a
     // blank operand is false, `!=` its negation; a blank operand of `not`,
     // `and`, `or` does not hold; a boolean is never blank.
-    case "logic over a blank is two-valued (D88)" {
+    case "logic over a blank is two-valued (VALUES-1.3)" {
         doenet r#"<mathInput name="mi"><label>m</label></mathInput>
                   <boolean name="eq">$mi = 1</boolean>
                   <boolean name="ne">$mi != 1</boolean>
@@ -174,7 +174,7 @@ spec! {
         }
     }
 
-    // ANSWERS-1.6 (amended) and D88 item 9: membership and containment compare
+    // ANSWERS-1.6 (amended) and VALUES-1.3: membership and containment compare
     // elements as sets do; a lone value where a set is needed is false;
     // a negated relation is the negation of its relation, so true with a
     // blank operand.
@@ -197,9 +197,9 @@ spec! {
         }
     }
 
-    // D88 items 5 and 8: `isblank()` is true for a value that is wholly
+    // VALUES-2.5: `isblank()` is true for a value that is wholly
     // blank, false for one holding a blank part, and never blank itself.
-    case "isblank (D88)" {
+    case "isblank (VALUES-2.5)" {
         doenet r#"<mathInput name="mi"><label>m</label></mathInput>
                   <list type="number" name="l">1 2</list>
                   <boolean name="b">isblank($mi)</boolean>
@@ -211,8 +211,8 @@ spec! {
         expect { "b.value" = 0, "not.value" = 1 }
     }
 
-    // D88 item 10: for a text, `isblank()` is also true of an empty text.
-    case "isblank of a text (D88)" {
+    // VALUES-2.4: for a text, `isblank()` is also true of an empty text.
+    case "isblank of a text (VALUES-2.5)" {
         doenet r#"<textInput name="ti"><label>t</label></textInput>
                   <text name="e"></text><text name="w">hi</text>
                   <boolean name="b">isblank($ti)</boolean>
@@ -226,14 +226,14 @@ spec! {
         expect { "b.value" = 1 }
     }
 
-    // D68: a text where a boolean is wanted is a type mix, and false.
+    // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.
     case "a text element alone is a type mix" {
         doenet r#"<boolean name="b"><text>true</text></boolean>"#;
         diagnostics["doenet-w0203"]
         expect { "b.value" = 0 }
     }
 
-    // `hide` may be a condition (D88's `hide="not $selected"`).
+    // `hide` may be a condition (as in `hide="not $selected"`).
     case "hide as a condition" {
         doenet r#"<booleanInput name="s"><label>s</label></booleanInput>
                   <text name="t" hide="not $s">shown when s</text>"#;

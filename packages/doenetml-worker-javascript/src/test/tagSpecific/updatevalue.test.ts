@@ -603,7 +603,7 @@ describe("UpdateValue tag tests @group1", async () => {
     `,
         });
 
-        // An index never selects a child of a `<group>` (D27): the targets
+        // An index never selects a child of a `<group>` (NAMES-1.3): the targets
         // name nothing, so updating changes no point. (A `<collect>` of the
         // points is indexed in "update sourceIndex".)
         async function points() {
@@ -641,7 +641,7 @@ describe("UpdateValue tag tests @group1", async () => {
     });
 
     it("update target subnames of a group", async () => {
-        // An index never selects a child of a `<group>` (D27), so the
+        // An index never selects a child of a `<group>` (NAMES-1.3), so the
         // paragraphs are reached by name
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -791,7 +791,7 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eq("(3,6,6)");
     });
 
-    it("a property after a collect names nothing; an index reaches one item (D59)", async () => {
+    it("a property after a collect names nothing; an index reaches one item (LISTS-2.3)", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <group name="grp">
@@ -824,7 +824,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         expect(await latexes()).eqls(["(3,2)", "(1,5)", "(7,0)"]);
 
-        // `$col.x` was every point's x (D41); it names nothing, reported
+        // `$col.x` was every point's x (LISTS-1.3); it names nothing, reported
         // once at load (`doenet-w0200`), and the action changes nothing.
         await updateValue({
             componentIdx: await resolvePathToNodeIdx("uv1"),
@@ -3517,7 +3517,7 @@ describe("UpdateValue tag tests @group1", async () => {
     });
 
     it(
-        "set a list as a whole; a property after a list names nothing (D59)",
+        "set a list as a whole; a property after a list names nothing (LISTS-2.3)",
         { tags: principle("ACTIONS-1.4") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3549,8 +3549,8 @@ describe("UpdateValue tag tests @group1", async () => {
                     .stateValues.text;
             }
 
-            // A list is set as a whole, of any count (D85; each entry was set
-            // to the value, D41). `$pl.x` was every entry's x (D41); it names
+            // A list is set as a whole, of any count (ACTIONS-1.4; each entry was set
+            // to the value, LISTS-1.3). `$pl.x` was every entry's x (LISTS-1.3); it names
             // nothing now.
             for (const name of ["uvNumbers", "uvTexts", "uvX"]) {
                 await updateValue({
@@ -3618,7 +3618,7 @@ describe("UpdateValue tag tests @group1", async () => {
         });
         expect(await trees()).eqls([5, 3, "＿", ["+", "x", 1]]);
 
-        // the list is set as a whole (D85): four blank entries, then one
+        // the list is set as a whole (ACTIONS-1.4): four blank entries, then one
         await updateValue({
             componentIdx: await resolvePathToNodeIdx("uvReset"),
             core,
@@ -4426,7 +4426,7 @@ describe("UpdateValue tag tests @group1", async () => {
                                 (idx: number) =>
                                     r.stateVariables[idx].stateValues,
                             );
-                    // a list is set as a whole (D85): `true` is one entry
+                    // a list is set as a whole (ACTIONS-1.4): `true` is one entry
                     expect((await lists("bl")).booleans).eqls([true]);
                     expect((await lists("tl")).texts).eqls(["a", "c d"]);
                     expect(r.errors).eqls([]);
@@ -4436,7 +4436,7 @@ describe("UpdateValue tag tests @group1", async () => {
             it("a target whose content is made as the document runs is read as the written type, or as a math", async () => {
                 // what a `<collect>` holds is not known when the document
                 // loads; an item of it is a target (the whole collect takes no
-                // value, D85: `updateValueList.test.ts`)
+                // value, ACTIONS-1.4: `updateValueList.test.ts`)
                 const r = await run(
                     `
     <p name="p"><math name="m">1</math><text name="t">a</text></p>
@@ -4454,10 +4454,10 @@ describe("UpdateValue tag tests @group1", async () => {
         },
     );
 
-    describe("a target reaches the component a wrapper stands for, and an item by index (#2598 items 1 and 2, D59)", () => {
+    describe("a target reaches the component a wrapper stands for, and an item by index (#2598 items 1 and 2, LISTS-2.3)", () => {
         // A wrapper holding one component stands for it (LISTS-2.4), and a name
         // or a property after a collection is the collection's own (LISTS-2.3,
-        // D59), so anything else names nothing, reported once at load
+        // LISTS-2.3), so anything else names nothing, reported once at load
         // (`doenet-w0200`), and an index reaches one item: an action's
         // target is no exception.
         async function setup(doenetML: string) {
@@ -4698,7 +4698,7 @@ describe("UpdateValue tag tests @group1", async () => {
                         args: { previousAnimationId: "a frame" },
                     });
                 }
-                // `$r.m` names nothing (D59); it was every iteration's `m`
+                // `$r.m` names nothing (LISTS-2.3); it was every iteration's `m`
                 expect(await h.values(["n", "r[1].m", "r[2].m"])).eqls([
                     2, 0, 2,
                 ]);

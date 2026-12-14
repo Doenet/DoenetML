@@ -184,7 +184,7 @@ describe("A <proof> has no number to include @group4", () => {
 });
 
 /**
- * #1886 (D66 decision 4): a tag that only some parents use, placed where it
+ * #1886 (DIAGNOSTICS-2.1): a tag that only some parents use, placed where it
  * is taken only as any component, does nothing, and is an invalid child
  * (`doenet-w0107`), also when a composite put it there.
  */
@@ -500,7 +500,7 @@ describe("A size it can't read as written @group4", () => {
     });
 
     it("a unit is read in any case", async () => {
-        // a unit is a keyword in the value (D51 decision 3)
+        // a unit is a keyword in the value (ATTRIBUTES-1.1)
         const doenetML = `<codeEditor name="c1" width="5 PX" height="1 In"/>
 <codeEditor name="c2" width="50 %" height="2 CM"/>
 <codeEditor name="c3" width="0.5 EM"/>`;

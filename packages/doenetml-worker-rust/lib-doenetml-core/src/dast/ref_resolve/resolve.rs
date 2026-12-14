@@ -29,7 +29,7 @@ pub struct RefResolution {
     /// The index of the path that came after a `<group>` that does not hold one component
     /// (several, none, or only text)
     /// (see [`IndexKind::Children`]), if any. An index never selects a child of a
-    /// container (D27), so the path names nothing: the resolution stops at the group,
+    /// container (NAMES-1.3), so the path names nothing: the resolution stops at the group,
     /// `node_idx`, with that index left in `unresolved_path`, and the reference is reported
     /// with the child it would have selected, so that the warning can name it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -39,7 +39,7 @@ pub struct RefResolution {
 
 /// An index of a path written after a `<group>` that does not hold one component
 /// (several, none, or only text),
-/// which names nothing (D27).
+/// which names nothing (NAMES-1.3).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(test, derive(PartialEq))]
 #[cfg_attr(feature = "web", derive(Tsify))]
@@ -91,7 +91,7 @@ impl Ref {
 /// `<repeatForSequence>`, whose iterations each hold what its template declares, and a
 /// `<select>` that is not a branch container (it picks several, or a number not written as a
 /// literal), whose picks each hold what an option declares. A name after such a collection is
-/// the collection's own, never an item's (D59, LISTS-2.3), so the resolver does not resolve it,
+/// the collection's own, never an item's (LISTS-2.3), so the resolver does not resolve it,
 /// which would reach the template: it stops at the collection, and the worker reports that the
 /// name names nothing, with a suggestion of an index (`$r[1].P`). After an index
 /// (`$r[1].P`), the name is resolved in the item by the worker.
@@ -118,7 +118,7 @@ pub(super) fn names_per_item(
 /// Whether a name after `element` that is ambiguous among what it holds is left unresolved
 /// there instead: a `<collect>`, whose items are copies of the components it gathers, each
 /// holding their own names (`$c.P` for a `P` in each collected `<group>`). As after any
-/// collection, the worker reports that such a name names nothing (D59).
+/// collection, the worker reports that such a name names nothing (LISTS-2.3).
 pub(super) fn names_per_item_if_ambiguous(element: &FlatElement) -> bool {
     element.name == "collect"
         && element.extending.is_none()
@@ -173,7 +173,7 @@ const CHILDREN_INVISIBLE_TO_THEIR_GRANDPARENTS: [&str; 3] =
 /// and a `<select>` with one pick (`numToSelect` written as `1`, or left out) shows one of its `<option>`s.
 /// The names declared in those branches are visible outside the container, as a `<group>`'s are,
 /// and the same name declared in several branches is not ambiguous, since only one branch is active
-/// (D13, D22). See [`Ref::Branches`].
+/// (CHOICES-1.5). See [`Ref::Branches`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub(super) enum BranchContainerKind {
     ConditionalContent,
@@ -216,7 +216,7 @@ pub(super) fn branch_container_kind(
             let num_to_select = element
                 .attributes
                 .iter()
-                // Matched exactly (D51): one written in another case was
+                // Matched exactly (NAMES-1.1): one written in another case was
                 // given this spelling by the parser (`attribute-name-case.ts`).
                 .find(|attr| attr.name == "numToSelect");
             // A copy of a `<select>` picks as many as the one it copies,
@@ -328,7 +328,7 @@ pub struct NodeResolverData {
     /// Whether a name after the node is left unresolved there, as for a `<repeat>`,
     /// a `<repeatForSequence>` and a `<select>` that picks several (see [`names_per_item`]):
     /// a path stops at the node with the name left unresolved, and the worker decides it
-    /// (D59, LISTS-2.3, NAMES-1.4).
+    /// (LISTS-2.3, NAMES-1.4).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) names_per_item: bool,
     /// Whether a name after the node that is ambiguous among what it holds is left unresolved
@@ -657,7 +657,7 @@ impl Resolver {
 
                 loop {
                     // A `<conditionalContent>` or a one-pick `<select>` is not a collection
-                    // (D72): it stands for what it shows, its one replacement (the `<group>` of
+                    // (CHOICES-1.8): it stands for what it shows, its one replacement (the `<group>` of
                     // the case or the pick), and an index after it passes to that, whatever
                     // the index. With nothing shown (or not expanded yet) the index stays here,
                     // for the worker to decide.
@@ -729,7 +729,7 @@ impl Resolver {
                         content: ReferenceContent::Several { count },
                         ..
                     } => {
-                        // An index does not select a child of a container (D27), whatever its
+                        // An index does not select a child of a container (NAMES-1.3), whatever its
                         // value: the path names nothing. It stops here, with the child the
                         // index would have selected, for the warning to name.
                         let (first, num) = match node_data.index_kind {

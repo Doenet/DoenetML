@@ -33,48 +33,55 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     "Attribute values @group1",
     { tags: ["internal"] },
     () => {
-        it("an attribute written on an extend beats the one it would take from the referent", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "an attribute written on an extend beats the one it would take from the referent",
+            { tags: principle("REFERENCES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="k" prefill="4" />
     <number name="n" displayDigits="$k">1.234567</number>
     <number extend="$n" name="c" displayDigits="5" />
     <number extend="$n" name="d" />
     <number extend="$n" name="e" displayDecimals="1" />
     `,
-            });
-            async function texts() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                const text = async (name: string) =>
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .text;
-                return [
-                    await text("n"),
-                    await text("c"),
-                    await text("d"),
-                    await text("e"),
-                ];
-            }
+                });
+                async function texts() {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const text = async (name: string) =>
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.text;
+                    return [
+                        await text("n"),
+                        await text("c"),
+                        await text("d"),
+                        await text("e"),
+                    ];
+                }
 
-            // `c` keeps its own digits; `e`'s own displayDecimals displaces
-            // the displayDigits it would inherit
-            expect(await texts()).eqls(["1.235", "1.2346", "1.235", "1.2"]);
+                // `c` keeps its own digits; `e`'s own displayDecimals displaces
+                // the displayDigits it would inherit
+                expect(await texts()).eqls(["1.235", "1.2346", "1.235", "1.2"]);
 
-            // only the copy that takes its digits from `n` follows `k`
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: await resolvePathToNodeIdx("k"),
-                core,
-            });
-            expect(await texts()).eqls(["1.2", "1.2346", "1.2", "1.2"]);
-        });
+                // only the copy that takes its digits from `n` follows `k`
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await resolvePathToNodeIdx("k"),
+                    core,
+                });
+                expect(await texts()).eqls(["1.2", "1.2346", "1.2", "1.2"]);
+            },
+        );
 
-        it("along a chain of extends of a prop reference, each link's own attribute wins", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "along a chain of extends of a prop reference, each link's own attribute wins",
+            { tags: principle("REFERENCES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <point name="P" displayDigits="4">(1.23456,2)</point>
     <math extend="$P.x" name="c" />
     <math extend="$P.x" name="a" displayDigits="5" />
@@ -84,33 +91,35 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <math extend="$c" name="f" />
     <math extend="$e" name="g" />
     `,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
 
-            // `c` takes P's digits through the prop reference
-            expect((await sv("c")).text).eq("1.235");
-            expect((await sv("c")).displayDigits).eq(4);
-            // an attribute on the prop reference itself beats the one it
-            // takes from P, and displayDecimals displaces displayDigits
-            expect((await sv("a")).text).eq("1.2346");
-            expect((await sv("a")).displayDigits).eq(5);
-            expect((await sv("b")).text).eq("1.2");
-            expect((await sv("b")).displayDecimals).eq(1);
-            // an attribute on a later link beats what `c` took from P
-            expect((await sv("d")).text).eq("1.2346");
-            expect((await sv("d")).displayDigits).eq(5);
-            expect((await sv("e")).text).eq("1.2");
-            expect((await sv("e")).displayDecimals).eq(1);
-            // and a link without one passes on what it has
-            expect((await sv("f")).text).eq("1.235");
-            expect((await sv("g")).text).eq("1.2");
-            expect((await sv("g")).displayDecimals).eq(1);
-        });
+                // `c` takes P's digits through the prop reference
+                expect((await sv("c")).text).eq("1.235");
+                expect((await sv("c")).displayDigits).eq(4);
+                // an attribute on the prop reference itself beats the one it
+                // takes from P, and displayDecimals displaces displayDigits
+                expect((await sv("a")).text).eq("1.2346");
+                expect((await sv("a")).displayDigits).eq(5);
+                expect((await sv("b")).text).eq("1.2");
+                expect((await sv("b")).displayDecimals).eq(1);
+                // an attribute on a later link beats what `c` took from P
+                expect((await sv("d")).text).eq("1.2346");
+                expect((await sv("d")).displayDigits).eq(5);
+                expect((await sv("e")).text).eq("1.2");
+                expect((await sv("e")).displayDecimals).eq(1);
+                // and a link without one passes on what it has
+                expect((await sv("f")).text).eq("1.235");
+                expect((await sv("g")).text).eq("1.2");
+                expect((await sv("g")).displayDecimals).eq(1);
+            },
+        );
 
         it("a prop reference's fixed: its own attribute, else fixed when its source or where it sits is", async () => {
             // The rule for every linked reference (Doenet/DoenetML#2230),
@@ -272,7 +281,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             // `$g[1]`, the first number a collect finds there, is it, so `a`
             // and `b` are made from the reference itself
             // (`ValueRef.serialize`). (An index never selects a child of a
-            // group, D27.)
+            // group, NAMES-1.3.)
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="k" prefill="4" />

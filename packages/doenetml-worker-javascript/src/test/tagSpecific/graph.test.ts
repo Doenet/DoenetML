@@ -1622,7 +1622,7 @@ describe("Graph tag tests @group2", async () => {
 
     // check for bug in placeholder adapter
     it(
-        "graph with label as submitted response, createComponentOfType specified (ANSWERS-1.2, D88)",
+        "graph with label as submitted response, createComponentOfType specified (ANSWERS-1.2, VALUES-1.2)",
         { tags: [...principle("ANSWERS-1.2"), "changed", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1639,7 +1639,7 @@ describe("Graph tag tests @group2", async () => {
             // not sure what to test as don't know how to check renderer...
             // but main thing is that don't have an error
 
-            // the submitted response is a blank math before a submission (D88)
+            // the submitted response is a blank math before a submission (ANSWERS-1.2)
             let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,

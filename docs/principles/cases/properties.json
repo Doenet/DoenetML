@@ -318,6 +318,145 @@
                     "reason": "$t.hide shows 1, not true"
                 }
             }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a slider's items are a list, which an index reads",
+            "doenetML": "<slider name=\"s\"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>",
+            "expect": {
+                "shows": "1, 5 5"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a slider has no items property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a from/to/step slider's items are the values it steps through",
+            "doenetML": "<slider name=\"s\" from=\"1\" to=\"3\" step=\"1\"/><p>$s.items</p><p>$s.items[2] $s.numItems</p>",
+            "expect": {
+                "shows": "1, 2, 3 2 3"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2581",
+                    "reason": "$s.items is empty and $s.items[2] a blank"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a slider has no items or numItems property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "sectionNumber is the number shown; ownNumber is the section's own place",
+            "doenetML": "<section name=\"a\"/><section name=\"b\"><section name=\"b1\"/><section name=\"b2\"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>",
+            "expect": {
+                "shows": "2.2 2 2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#2994",
+                    "reason": "a section has no ownNumber property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "a component that shows no number has neither number",
+            "doenetML": "<section name=\"b\"><proof name=\"pr\">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>",
+            "expect": {
+                "shows": "x [＿] [＿]"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#2994",
+                    "reason": "a proof has no ownNumber or sectionNumber property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "ownNumber compares as a number",
+            "doenetML": "<section name=\"s1\"/><section name=\"s2\"/><section name=\"s3\"><section name=\"t1\"/><section name=\"t2\"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>",
+            "expect": {
+                "shows": "true true"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#2994",
+                    "reason": "a section has no ownNumber property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "ownNumber computes as a number",
+            "doenetML": "<section name=\"s\"/><section name=\"t\"/><p><number>$t.ownNumber + 1</number></p>",
+            "expect": {
+                "shows": "3"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#2994",
+                    "reason": "a section has no ownNumber property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "ordering sectionNumber against a number is a type mix",
+            "doenetML": "<section name=\"s\"/><section name=\"t\"/><p><boolean>$t.sectionNumber > 1</boolean></p>",
+            "expect": {
+                "shows": "false",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "$t.sectionNumber",
+                        "code": "doenet-w0204"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3210",
+                    "reason": "the warning marks the whole <boolean>"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.2",
+            "name": "sections and titled blocks are numbered on two counters",
+            "doenetML": "<section><definition name=\"d\">x</definition><section name=\"t\"/><example name=\"e\">y</example><section name=\"u\"/></section><p>$d.sectionNumber $t.sectionNumber $e.sectionNumber $u.sectionNumber</p>",
+            "expect": {
+                "shows": "x y 1 1.1 2 1.2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "sections and titled blocks share one counter: 1 1.2 3 1.4"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.2",
+            "name": "a titled block includes its section's number with includeParentNumber",
+            "doenetML": "<section><definition name=\"d\" includeParentNumber>x</definition></section><p>$d.sectionNumber</p>",
+            "expect": {
+                "shows": "x 1.1"
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.2",
+            "name": "a div doesn't interrupt the count",
+            "doenetML": "<section name=\"a\"/><div><section name=\"b\"/></div><section name=\"c\"/><p>$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>",
+            "expect": {
+                "shows": "1 2 3"
+            }
         }
     ]
 }

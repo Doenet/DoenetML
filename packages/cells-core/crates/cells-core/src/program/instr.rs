@@ -216,12 +216,12 @@ pub enum SymKind {
         /// What it looks for.
         find: crate::program::TextFind,
     },
-    /// 1 when input 0 is wholly blank (`isblank()`, D88 items 5 and 8):
+    /// 1 when input 0 is wholly blank (`isblank()`, VALUES-2.5):
     /// the blank, missing or NaN, or an expression that is the blank
     /// itself; 0 for anything else, `x + ＿` included. Never blank.
     IsBlank,
     /// Input 0, unless it is wholly blank, then input 1: a math's
-    /// `valueOnBlank` (D88 item 7). Input 2 is 1 when input 0 is one
+    /// `valueOnBlank` (VALUES-2.5). Input 2 is 1 when input 0 is one
     /// reference to a math, whose NaN is the blank.
     MathOnBlank,
     /// Entry `k` (input 1) of the value input 0 holds, inside the math
@@ -301,8 +301,8 @@ pub enum SymKind {
     /// list's items, else 1; 0 for the missing value.
     ListCount,
     /// The value input 0 holds, read as a list's, its first `max` items
-    /// where it has more: a list with `maxNumber` over a value (D85 item
-    /// 8). Its inverse writes a value of at most `max` entries to input 0,
+    /// where it has more: a list with `maxNumber` over a value (ACTIONS-1.4).
+    /// Its inverse writes a value of at most `max` entries to input 0,
     /// and drops one of more, so the edit snaps back.
     ListAtMost {
         /// How many items it keeps; `u32::MAX` for no limit.
@@ -310,7 +310,7 @@ pub enum SymKind {
     },
     /// A line's equation from its two points, inputs 0 to 3 (`x1`, `y1`,
     /// `x2`, `y2`), in the variables the math cells inputs 4 and 5 hold
-    /// (D69): `0 = a x + b y + c`, as the current core writes it, the
+    /// (REFERENCES-2.2): `0 = a x + b y + c`, as the current core writes it, the
     /// blank where the points are not two. One-way.
     LineEquation,
     /// The number in input 0 as an expression: what a choice's stand-in
@@ -340,7 +340,7 @@ pub enum SymKind {
         n: u8,
     },
     /// Input 0 (a string id), unless it is `＿` or the empty text, then
-    /// input 1: a text's `valueOnBlank` (D88 items 7 and 10). Reads the
+    /// input 1: a text's `valueOnBlank` (VALUES-2.5, VALUES-2.4). Reads the
     /// strings and makes none.
     TextOnBlank,
     /// The number the text of input 0 (a string id) writes, trimmed (`88`
@@ -349,10 +349,10 @@ pub enum SymKind {
     /// and makes none.
     TextNumber,
     /// The number the text of input 0 (a string id) is, read as math reads
-    /// text (D66 decision 6: `1/2` is 0.5, `pi` is π, no JavaScript
+    /// text (VALUES-2.8: `1/2` is 0.5, `pi` is π, no JavaScript
     /// literals such as `1e3` or `Infinity`), else the missing value: a
     /// `<number>` of a text, a number list's text entry (REFERENCES-2.2, ADR 0064
-    /// §3; D69: a text that is no number is missing). Reads the strings and
+    /// §3; REFERENCES-2.2: a text that is no number is missing). Reads the strings and
     /// makes none.
     TextAsNumber,
     /// The expression the text of input 0 (a string id) is, read as math
@@ -419,7 +419,7 @@ pub enum SymKind {
     },
     /// The list of its `n` inputs, as [`SymKind::Tuple`] is the tuple of
     /// them: a `<mathInput list>` bound to a `<list>`, over its entries'
-    /// cells (D85 item 5). Its inverse writes each entry a desired list of
+    /// cells (INTERACTION-1.7). Its inverse writes each entry a desired list of
     /// `n` entries changes; one of another count is dropped.
     ListOf {
         /// How many inputs.

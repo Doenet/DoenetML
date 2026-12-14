@@ -8,8 +8,7 @@ import {
 import type { SerializedComponent } from "../../utils/dast/types";
 
 /**
- * The one definition of a one-shown-thing at load (`oneShownAtLoad.ts`, D72
- * item 5): a `<conditionalContent>`, a chooser or sampler that picks one,
+ * The one definition of a one-shown-thing at load (`oneShownAtLoad.ts`, CHOICES-1.8): a `<conditionalContent>`, a chooser or sampler that picks one,
  * also written with `copy` or `extend` (LISTS-1.3), and a wrapper of one
  * (LISTS-2.4).
  */

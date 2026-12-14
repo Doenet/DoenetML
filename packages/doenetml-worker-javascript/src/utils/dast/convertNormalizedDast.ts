@@ -227,7 +227,7 @@ function hasIndexBelowOne(path: any[] | null | undefined): boolean {
  * name anything, whatever the document does: an error at load, at the
  * reference (DIAGNOSTICS-2.7, DIAGNOSTICS-2.1, DIAGNOSTICS-1.1), `doenet-e0104` or `doenet-e0105`, shown
  * in its place. A name given to none suggests a name of the document it
- * differs from only in case (`documentNames`, D51, DIAGNOSTICS-2.3). A reference the
+ * differs from only in case (`documentNames`, NAMES-1.1, DIAGNOSTICS-2.3). A reference the
  * worker resolves itself, once what it goes through is made, keeps the
  * warnings, as it may name something as the document runs
  * (`refResolutionDependencies.ts`).
@@ -279,7 +279,7 @@ function unresolvedReferenceError(
  * Whether a reference the resolver could not resolve, which it marked
  * `doenet-w0104`, may still name something as far as the load check can
  * tell (DIAGNOSTICS-2.7), so that it stays the warning, a blank in its place
- * (D37). The resolver gives `doenet-w0104` too when an index passes, through
+ * (VALUES-1.2). The resolver gives `doenet-w0104` too when an index passes, through
  * a group of one, to a reference whose tag it can't tell (`$g[1]` of `<group
  * name="g">$x</group>` while `$x` names nothing, or names `$g[1]` again):
  * the first name names something, and what the index reaches is not decided
@@ -375,7 +375,7 @@ export async function normalizedDastToSerializedComponents(
     /**
      * The placeholders made for a reference in an `extend` or `copy`
      * attribute that names nothing, or more than one thing: the tag is then
-     * missing (D37), whatever it adds. The placeholder is replaced by the
+     * missing (REFERENCES-1.1), whatever it adds. The placeholder is replaced by the
      * missing tag (`missingTag`). With the error for the reference, when it
      * is one (DIAGNOSTICS-2.7, `unresolvedReferenceError`), which is shown beside the
      * missing tag (`showReferenceErrorsAtLoad`); with nothing, when it may
@@ -432,7 +432,7 @@ export async function normalizedDastToSerializedComponents(
      * Give an attribute of `node` written in another case than its
      * component's (`<subsetOfRealsInput xmin>` for `xMin`) the component's
      * spelling, with the warning the parser gives (`doenet-w0197`), for this
-     * release (D51's migration). The parser (`attribute-name-case.ts`) has
+     * release (NAMES-1.1's migration). The parser (`attribute-name-case.ts`) has
      * renamed those the schema lists, before anything read them; this is the
      * backstop for those it does not know of, an attribute the schema hides
      * and every attribute of a tag it hides (`<embed>`), so that every
@@ -561,8 +561,8 @@ export async function normalizedDastToSerializedComponents(
      * (`valueNamesComponentType`, `<collect componentType>`), written as text
      * in another case than the tag's (`componentType="Point"`), the tag's
      * spelling, with `doenet-w0197`, for this release. A value that names a
-     * tag is a name, matched exactly (NAMES-1.1, D62), but the fallback for an
-     * attribute in another case (D51) applies to it too. Run before anything
+     * tag is a name, matched exactly (NAMES-1.1), but the fallback for an
+     * attribute in another case (NAMES-1.1) applies to it too. Run before anything
      * reads the value, so every reader can match it exactly. A value that
      * matches no tag, or two that differ only in case, or that is not
      * written as text (a reference), is left as written.
@@ -787,7 +787,7 @@ export async function normalizedDastToSerializedComponents(
                     }
                     if (inPlaceOfTag) {
                         // The tag, with what its `extend` or `copy` names
-                        // unresolved, is missing (D37), under its own index
+                        // unresolved, is missing (VALUES-1.2), under its own index
                         // and name, so a reference to it reads as missing,
                         // and the error, if it is one, is shown beside it
                         // (DIAGNOSTICS-2.7, `showReferenceErrorsAtLoad`).
@@ -917,7 +917,7 @@ export async function normalizedDastToSerializedComponents(
                             // names nothing (`$a` of `$$f($a)`), which the
                             // resolver keeps in a `<setup>` (`ref_expand.rs`).
                             // They are made as if written in a `<setup>` at
-                            // the reference's place (D40, #2489): not shown,
+                            // the reference's place (NAMES-1.5, #2489): not shown,
                             // but a component named in them is made, and a
                             // reference in them is resolved, and reported when
                             // it fails, now rather than once the function
@@ -934,7 +934,7 @@ export async function normalizedDastToSerializedComponents(
                                 );
                             }
 
-                            // A blank, as `<T extend="$l[5]"/>` is (D37,
+                            // A blank, as `<T extend="$l[5]"/>` is (REFERENCES-1.1,
                             // `Copy.js`), so what holds it is made. When the
                             // reference is an error, it is shown where what
                             // holds the blank can show one
@@ -1187,7 +1187,7 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
+    // A `<list>`'s entry type is decided from the DoenetML (LISTS-1.8), and
     // it is made the typed list of that type, before anything reads it: the
     // sugar, which splits its text by its type, and the checks after it,
     // which see the typed list. First, so an answer's type reads it typed.
@@ -1212,9 +1212,9 @@ export async function normalizedDastToSerializedComponents(
     );
 
     // A property holding a list given to a function call (`$$f($P.xs)`)
-    // gives its items as the arguments (D81). After the `<list>`s are
+    // gives its items as the arguments (LISTS-1.7). After the `<list>`s are
     // typed, which the types of properties read.
-    // A list whose items a function doesn't take is a type mix there (D47).
+    // A list whose items a function doesn't take is a type mix there (VALUES-1.4).
     diagnostics.push(
         ...spreadListArgumentsAtLoad({
             serializedComponents: expandedRoot,
@@ -1255,7 +1255,7 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // A math is one value (D81), so a `<math>` or a math attribute written
+    // A math is one value (LISTS-1.7), so a `<math>` or a math attribute written
     // with a comma outside brackets anywhere is an error too, as is one in
     // a `<number>`, or in a `<point>`, `<vector>` or `<interval>` or their
     // `coords`. After the answers' types are decided (a `<math>` is one
@@ -1382,7 +1382,7 @@ export async function normalizedDastToSerializedComponents(
         });
     }
 
-    // A chooser written to pick one is not a collection (D72): marked for the
+    // A chooser written to pick one is not a collection (CHOICES-1.8): marked for the
     // worker, which reads it as the document runs.
     markOnePickChoosers(sugarResult.components, componentInfoObjects);
     // An index right after one, or after a `<conditionalContent>`, reaches
@@ -1395,9 +1395,9 @@ export async function normalizedDastToSerializedComponents(
 
     // After sugar, which makes an `<else>` a `<case>`, and before the list
     // forms and value references, so that what a reference written as a tag
-    // is of is read as the author wrote it (D36, `typeChangeAtLoad.ts`).
+    // is of is read as the author wrote it (REFERENCES-2.2, `typeChangeAtLoad.ts`).
     // First among them: a name or a property after a collection is the
-    // collection's own, so anything else after one names nothing (D59,
+    // collection's own, so anything else after one names nothing (LISTS-2.3,
     // `doenet-w0200`, `namesAfterCollectionsAtLoad.ts`), with the
     // every-branch rule for a collection reached through branches.
     const {
@@ -1413,9 +1413,9 @@ export async function normalizedDastToSerializedComponents(
     });
     // A reference to a name the branches of a `<conditionalContent>` or a
     // one-pick `<select>` do not all declare with one tag would name
-    // something different, or nothing, with the active branch (D13, D22):
+    // something different, or nothing, with the active branch (CHOICES-1.5):
     // an error, shown in place of the reference, as it is for the reference
-    // written as a tag (D74, DIAGNOSTICS-2.5).
+    // written as a tag (CHOICES-1.5, DIAGNOSTICS-2.5).
     for (const { copy, code, args } of branchNameWarnings) {
         const ref: any = (copy.extending as any)?.Ref;
         const originalPath = ref?.originalPath;
@@ -1451,7 +1451,7 @@ export async function normalizedDastToSerializedComponents(
     // A reference to a name the branches declare as collections, the item
     // type of one of which can't be read at load: the every-branch rule
     // can't check it, a warning at the reference, which shows the collection
-    // shown (the D74 amendment, #2745 item 1), bare or on a tag.
+    // shown (CHOICES-1.5, #2745 item 1), bare or on a tag.
     for (const { copy, code, args } of itemTypeUnreadableWarnings) {
         const ref: any = copy.extending
             ? unwrapSource(copy.extending as any)
@@ -1559,7 +1559,7 @@ export async function normalizedDastToSerializedComponents(
     });
 
     // A `<sort>` or `<shuffle>` takes items of one type, decided from what
-    // is written (LISTS-2.5, D41 decision 4): one that does not is an error,
+    // is written (LISTS-2.5): one that does not is an error,
     // marked on it, and reported below, wherever it is (DIAGNOSTICS-1.1). After
     // sugar, which splits its text into the items it reads, and before the
     // list forms, which leave one in error a composite, and the cycles, as
@@ -1635,8 +1635,8 @@ export async function normalizedDastToSerializedComponents(
 
     // A boolean where a number or a math is wanted, or a number where a
     // boolean is, is a type mix: a warning at load and a blank in its place
-    // (D47 decisions 3 and 4). So is a text ordered against a number, which
-    // is only warned of (D58). After sugar, which wraps a `<number>`'s
+    // (VALUES-1.4). So is a text ordered against a number, which
+    // is only warned of (VALUES-1.4). After sugar, which wraps a `<number>`'s
     // several children in a `<math>`, and before the list forms and value
     // references, while each reference is still a `_copy`.
     const booleanNumberMix = checkBooleanNumberMixAtLoad({
@@ -1648,9 +1648,9 @@ export async function normalizedDastToSerializedComponents(
     diagnostics.push(...booleanNumberMix.diagnostics);
     nComponents = booleanNumberMix.nComponents;
 
-    // A math is one value (D81), so a list in a `<math>` outside brackets
+    // A math is one value (LISTS-1.7), so a list in a `<math>` outside brackets
     // (`<math>$l + 1</math>`, a bare `<math>$l</math>`) is a type mismatch:
-    // a warning at load and a blank in its place (D47, D81 item 5). After
+    // a warning at load and a blank in its place (VALUES-1.4, LISTS-1.7). After
     // the boolean check, which leaves a list of booleans its blank, and
     // before the list forms and value references, while each reference is
     // still a `_copy`.
@@ -1674,7 +1674,7 @@ export async function normalizedDastToSerializedComponents(
 
     // The errors of an extend that would change what it extends are decided
     // by what is written, so they are marked on it and reported now,
-    // wherever the extend is (D32, DIAGNOSTICS-1.1). After the list forms, so that
+    // wherever the extend is (REFERENCES-1.9, DIAGNOSTICS-1.1). After the list forms, so that
     // the tag extended is the one the extend's replacement has, and after
     // the type check, whose error the extend shows first.
     diagnostics.push(
@@ -1723,7 +1723,7 @@ export async function normalizedDastToSerializedComponents(
     }).nComponents;
 
     // A list whose whole content is one reference (`<list>$ml</list>`)
-    // passes a write as a whole to the list it gives (D85 amended). After
+    // passes a write as a whole to the list it gives (ACTIONS-1.4). After
     // the value references, so that the reference is still a `_copy`, a
     // composite, only where it gives a list or a component of its own.
     markWholeContentReferencesAtLoad({
@@ -1746,7 +1746,7 @@ export async function normalizedDastToSerializedComponents(
     });
 
     // A random choice whose parameter reaches what a reader can change is an
-    // error in every variant (D39, CHOICES-2.1), reported now, wherever the choice
+    // error in every variant (CHOICES-2.1), reported now, wherever the choice
     // is, and made an `_error` in place of the choice. On the final tree, as
     // the pass that finds what a reader can change reads it in `Core`, and
     // before the variants are counted, so that the choice is not one.
@@ -1758,7 +1758,7 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // Every random choice that can appear can be made as written (D39,
+    // Every random choice that can appear can be made as written (
     // CHOICES-2.5 to CHOICES-2.7): proven over every value its parameters can take, or
     // an error in every variant, reported now and made an `_error` in place
     // of the choice. After CHOICES-2.1, whose errors leave the choices reading
@@ -2058,8 +2058,7 @@ function authorGivenName(component: SerializedComponent): string | undefined {
  * or `copyWithState`, whether or not what it references is found. A document's
  * variants are decided before anything in it is made, so before what the
  * attribute references could be read: a `<variantControl>` must be written
- * out, and one made from another is an error at load (`doenet-e0088`, D47
- * decision 1).
+ * out, and one made from another is an error at load (`doenet-e0088`, CHOICES-2.9).
  */
 export function variantControlMadeFrom(
     component: UnflattenedComponent,
@@ -2121,7 +2120,7 @@ export function expandUnflattenedToSerializedComponents({
         try {
             if (componentClass === undefined) {
                 // A tag is matched exactly, with `copy` or `extend` as
-                // without (D51); one in another case suggests the tag.
+                // without (NAMES-1.1); one in another case suggests the tag.
                 throw new DiagnosticError({
                     code: "doenet-e0002",
                     args: {
@@ -2410,7 +2409,7 @@ export function expandAllUnflattenedAttributes({
     diagnostics.push(...sizesRead.diagnostics);
     unflattenedAttributes = sizesRead.attributes;
 
-    // Matched exactly (D51). One written in another case was given the
+    // Matched exactly (NAMES-1.1). One written in another case was given the
     // component's spelling already, with a warning, for now: by the parser
     // (`attribute-name-case.ts`), or, for one the schema hides, by
     // `correctAttributeNameCase`.
@@ -2431,7 +2430,7 @@ export function expandAllUnflattenedAttributes({
                 // A blank number (`<variantControl numVariants="">`) is
                 // ignored, with an error at the attribute, rather than read
                 // as 0 or made an error that replaces the component: these
-                // never stop the document (D47 decision 1).
+                // never stop the document (CHOICES-2.9).
                 if (
                     (attrDef.createPrimitiveOfType === "number" ||
                         attrDef.createPrimitiveOfType === "integer") &&
@@ -2717,7 +2716,7 @@ export function expandAttribute({
             }
 
             if (attrDef.copyComponentAttributesForCreatedComponent) {
-                // Attribute names are matched exactly (D51): one the author
+                // Attribute names are matched exactly (NAMES-1.1): one the author
                 // wrote in another case was given the declared spelling
                 // already (`attribute-name-case.ts`, `correctAttributeNameCase`).
                 for (let attrName of attrDef.copyComponentAttributesForCreatedComponent) {
@@ -3194,7 +3193,7 @@ export function convertUnresolvedAttributesForComponentType({
     const newClass = componentInfoObjects.allComponentClasses[componentType];
     const newAttributesObj = newClass.createAttributesObject();
 
-    // Attribute names are matched exactly (D51), and only as the class's
+    // Attribute names are matched exactly (NAMES-1.1), and only as the class's
     // own, so that an attribute an author names `constructor` or `toString`
     // finds nothing rather than `Object`'s.
     function ownAttribute<T>(
@@ -3405,7 +3404,7 @@ export function convertAttributeValuesForComponentType({
 
     const newAttributes: Record<string, SerializedAttribute> = {};
 
-    // Matched exactly (D51).
+    // Matched exactly (NAMES-1.1).
     for (const attrName in attributeValues) {
         const attributeVal = attributeValues[attrName];
 
@@ -3575,7 +3574,7 @@ function referenceNamingTheChild(
  * when where to put it is not known from the positions in the DoenetML.
  * After a `<select>` that picks several, only the indexed form reaches here
  * (`$s[1].P.x`): with no index, a name or a property after it names nothing
- * (`doenet-w0200`, D59).
+ * (`doenet-w0200`, LISTS-2.3).
  */
 function referenceNamingTheItem(
     ref: any,

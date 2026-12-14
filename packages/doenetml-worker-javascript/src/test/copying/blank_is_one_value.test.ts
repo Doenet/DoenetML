@@ -29,19 +29,19 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * D88: `＿` is one value, "no usable value", whatever produced it (an input
+ * VALUES-1.2 and VALUES-1.3: `＿` is one value, "no usable value", whatever produced it (an input
  * left empty, a response not yet given, a reference that names nothing, a
  * math that doesn't parse, and what is computed from one), and logic over it
- * is two-valued (D70 reversed):
+ * is two-valued:
  *
  * - a blank equals nothing, so a comparison with a blank operand is `false`,
  *   and a negated relation (`≠`, `∉`, `⊄`, `⊅`), the negation of its
- *   relation, `true` (D88 item 9);
+ *   relation, `true` (VALUES-1.3);
  * - an answer with nothing entered (every response wholly blank) earns no
  *   credit unless `matchBlanks`; otherwise an award credits exactly when its
- *   condition is true (D88 item 2);
+ *   condition is true (ANSWERS-1.9);
  * - an empty text is the empty string, which equals itself, not a blank
- *   (D88 item 10), though `<isBlank>` and `valueOnBlank` treat it as blank;
+ *   (VALUES-2.4), though `<isBlank>` and `valueOnBlank` treat it as blank;
  * - a blank operand of a boolean operator is not true (`not ＿` is `true`,
  *   `＿ and true` `false`, `＿ or true` `true`);
  * - a boolean is never blank; a number or math computed from a blank still
@@ -84,10 +84,10 @@ async function rendererTypeOf(core: Core, name: string) {
     return (core.core as any).core._components[componentIdx].rendererType;
 }
 
-describe("A blank is one value, and logic over it is two-valued (D88) @group2", () => {
+describe("A blank is one value, and logic over it is two-valued (VALUES-1.3) @group2", () => {
     it(
-        "a comparison with a blank operand is false, and ≠, which is not =, is true (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed"] },
+        "a comparison with a blank operand is false, and ≠, which is not =, is true (VALUES-1.2, VALUES-1.3)",
+        { tags: [...principle("VALUES-1.3"), "changed"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -135,7 +135,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
             ).eqls({
                 eq1: false,
                 // a blank equals nothing, so it is unequal to everything:
-                // `≠` is `not =` (D88 item 9)
+                // `≠` is `not =` (VALUES-1.3)
                 ne1: true,
                 // `<`, `>`, `≤`, `≥` with a blank are false
                 lt1: false,
@@ -172,8 +172,8 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     );
 
     it(
-        "a blank operand of a boolean operator is not true (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed"] },
+        "a blank operand of a boolean operator is not true (VALUES-1.2, VALUES-1.3)",
+        { tags: [...principle("VALUES-1.3"), "changed"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -233,15 +233,15 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
             }
             const sv2 = await stateValuesOf(core);
             // a condition reading a blank gives no credit, whatever its
-            // logic (D88 items 2 and 9)
+            // logic (ANSWERS-1.9, VALUES-1.3)
             expect((await sv2("ans")).creditAchieved).eq(0);
             expect((await sv2("ans2")).creditAchieved).eq(1);
         },
     );
 
     it(
-        "a boolean is never blank (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        "a boolean is never blank (VALUES-1.2, VALUES-1.3)",
+        { tags: [...principle("VALUES-1.3"), "changed", "internal"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -289,8 +289,8 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     );
 
     it(
-        "a number or math computed from a blank still shows a blank (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        "a number or math computed from a blank still shows a blank (VALUES-1.2)",
+        { tags: [...principle("VALUES-2.3"), "internal"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -309,8 +309,8 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     );
 
     it(
-        "logic holding a type mix has a blank in its place, and is two-valued (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed"] },
+        "logic holding a type mix has a blank in its place, and is two-valued (VALUES-1.2, VALUES-1.3)",
+        { tags: [...principle("VALUES-1.3", "VALUES-1.4"), "changed"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -329,7 +329,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
                 c3: false,
                 c4: true,
             });
-            // `c1` is `false`, which the response "false" equals (D88: what it
+            // `c1` is `false`, which the response "false" equals (VALUES-1.3: what it
             // gives back)
             await submitAnswer({
                 componentIdx: await core.resolvePathToNodeIdx("ans"),
@@ -341,8 +341,8 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     );
 
     it(
-        "every negated relation is the negation of its relation, so true with a blank operand (VALUES-1.2, D88)",
-        { tags: principle("VALUES-1.2") },
+        "every negated relation is the negation of its relation, so true with a blank operand (VALUES-1.2, VALUES-1.3)",
+        { tags: principle("VALUES-1.3") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -422,8 +422,8 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     );
 
     it(
-        "a type mix in an attribute is a blank in its place, as in a tag (VALUES-1.2, REFERENCES-2.2, D88)",
-        { tags: [...principle("VALUES-1.2", "REFERENCES-2.2"), "changed"] },
+        "a type mix in an attribute is a blank in its place, as in a tag (VALUES-1.2, REFERENCES-2.2)",
+        { tags: [...principle("VALUES-1.4", "REFERENCES-2.2"), "changed"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -452,9 +452,9 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     );
 
     it(
-        "a literal number where logic is wanted is a blank in its place (VALUES-1.2, REFERENCES-2.2, D47, D88)",
+        "a literal number where logic is wanted is a blank in its place (VALUES-1.2, REFERENCES-2.2, VALUES-1.4, VALUES-1.3)",
         {
-            tags: [...principle("VALUES-1.2", "REFERENCES-2.2"), "changed"],
+            tags: [...principle("VALUES-1.4", "REFERENCES-2.2"), "changed"],
         },
         async () => {
             const core = await createTestCore({
@@ -491,8 +491,14 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     );
 
     it(
-        "a number counting booleans decides its logic two-valued (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        "a number counting booleans decides its logic two-valued (VALUES-1.2, VALUES-1.3)",
+        {
+            tags: [
+                ...principle("VALUES-1.3", "VALUES-1.4"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -505,17 +511,17 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
             });
             expect(await shown(core, "n1")).eq("1");
             expect(await shown(core, "n2")).eq("1");
-            // `≠` with a blank is true (D88 item 9)
+            // `≠` with a blank is true (VALUES-1.3)
             expect(await shown(core, "n3")).eq("2");
             expect(await shown(core, "n4")).eq("＿");
         },
     );
 });
 
-describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
+describe("<isBlank> and isblank() (VALUES-2.5) @group2", () => {
     it(
-        "is true for a blank, false otherwise, and never blank (VALUES-1.2, D88)",
-        { tags: principle("VALUES-1.2") },
+        "is true for a blank, false otherwise, and never blank (VALUES-1.2, VALUES-1.3)",
+        { tags: principle("VALUES-2.5") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -613,11 +619,11 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
         },
     );
 
-    // D88 item 8: `<isBlank>` is true, and `valueOnBlank` applies, only for
+    // VALUES-2.5: `<isBlank>` is true, and `valueOnBlank` applies, only for
     // a value that is wholly `＿`. Each row of the issue's table.
     it(
-        "a math of an empty input or a response not yet given is blank, and takes valueOnBlank (VALUES-1.2, ANSWERS-1.2, D88)",
-        { tags: principle("VALUES-1.2", "ANSWERS-1.2") },
+        "a math of an empty input or a response not yet given is blank, and takes valueOnBlank (VALUES-1.2, ANSWERS-1.2, VALUES-2.5)",
+        { tags: principle("VALUES-2.5", "ANSWERS-1.2") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -641,8 +647,8 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     );
 
     it(
-        "a math holding a blank part is not blank, and keeps it (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        "a math holding a blank part is not blank, and keeps it (VALUES-1.2, VALUES-1.3)",
+        { tags: [...principle("VALUES-2.5"), "internal"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -669,7 +675,7 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
             });
             expect(await shown(core, "v")).eq("x + ＿");
             // not a blank operand: compared by its value, in which the blank
-            // equals nothing (D88 item 1)
+            // equals nothing (VALUES-1.2)
             expect(await valuesOf(core, ["ne", "eq", "self", "matched"])).eqls({
                 ne: true,
                 eq: false,
@@ -680,8 +686,8 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     );
 
     it(
-        "a list, tuple, set, vector, interval or matrix with a blank entry is compared entry by entry, for partial credit (VALUES-1.2, D88)",
-        { tags: principle("VALUES-1.2") },
+        "a list, tuple, set, vector, interval or matrix with a blank entry is compared entry by entry, for partial credit (VALUES-1.2, VALUES-1.3)",
+        { tags: principle("VALUES-1.3") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -774,8 +780,8 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     );
 
     it(
-        "a text holding a blank part is not blank, and keeps it (VALUES-1.2, D88)",
-        { tags: principle("VALUES-1.2") },
+        "a text holding a blank part is not blank, and keeps it (VALUES-1.2, VALUES-1.3)",
+        { tags: principle("VALUES-2.5") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -809,8 +815,8 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     );
 
     it(
-        "a text of a reference that names nothing is blank, and takes valueOnBlank (VALUES-1.2, D88)",
-        { tags: principle("VALUES-1.2") },
+        "a text of a reference that names nothing is blank, and takes valueOnBlank (VALUES-1.2, VALUES-2.5)",
+        { tags: principle("VALUES-1.2", "VALUES-2.5") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -830,8 +836,8 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     );
 
     it(
-        "a number of a math holding a blank part is blank, and takes valueOnBlank (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        "a number of a math holding a blank part is blank, and takes valueOnBlank (VALUES-1.2, VALUES-2.5)",
+        { tags: [...principle("VALUES-2.5"), "internal"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -851,10 +857,10 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     );
 });
 
-describe("valueOnBlank (D88 item 7) @group2", () => {
+describe("valueOnBlank (VALUES-2.5) @group2", () => {
     it(
-        "each of the four tags takes valueOnBlank for every kind of blank (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        "each of the four tags takes valueOnBlank for every kind of blank (VALUES-1.2, VALUES-2.5)",
+        { tags: [...principle("VALUES-2.5"), "internal"] },
         async () => {
             const doenetML = `
     <mathInput name="mi"><label>mi</label></mathInput>
@@ -977,8 +983,8 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     );
 
     it(
-        "valueOnBlank and valueOnNaN on a number, given a blank and given 0/0 (VALUES-1.2, D88)",
-        { tags: principle("VALUES-1.2") },
+        "valueOnBlank and valueOnNaN on a number, given a blank and given 0/0 (VALUES-1.2, VALUES-2.5)",
+        { tags: principle("VALUES-2.5") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -1026,8 +1032,8 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     );
 
     it(
-        "a tag showing its valueOnBlank is not blank (VALUES-1.2, D88)",
-        { tags: principle("VALUES-1.2") },
+        "a tag showing its valueOnBlank is not blank (VALUES-1.2, VALUES-2.5)",
+        { tags: principle("VALUES-2.5") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -1068,8 +1074,8 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     );
 
     it(
-        "an input bound to a tag showing its valueOnBlank writes through (INTERACTION-1.1, VALUES-1.2, D88)",
-        { tags: principle("INTERACTION-1.1", "VALUES-1.2") },
+        "an input bound to a tag showing its valueOnBlank writes through (INTERACTION-1.1, VALUES-1.2, VALUES-2.5)",
+        { tags: principle("INTERACTION-1.1", "VALUES-2.5") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -1117,9 +1123,9 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     );
 
     it(
-        "an empty text shows its valueOnBlank, and a bound input writes through and reloads (INTERACTION-1.1, VALUES-1.2, SAVING-2.1, D88)",
+        "an empty text shows its valueOnBlank, and a bound input writes through and reloads (INTERACTION-1.1, VALUES-1.2, SAVING-2.1, VALUES-2.5)",
         {
-            tags: principle("INTERACTION-1.1", "VALUES-1.2", "SAVING-2.1"),
+            tags: principle("INTERACTION-1.1", "VALUES-2.5", "SAVING-2.1"),
         },
         async () => {
             // a text with no children is blank (empty), so it is
@@ -1194,8 +1200,8 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     );
 
     it(
-        "valueOnBlank holds after a reload (VALUES-1.2, SAVING-2.1, D88)",
-        { tags: principle("VALUES-1.2", "SAVING-2.1") },
+        "valueOnBlank holds after a reload (VALUES-1.2, SAVING-2.1, VALUES-2.5)",
+        { tags: principle("VALUES-2.5", "SAVING-2.1") },
         async () => {
             const doenetML = `
     <answer name="a"><mathInput name="ami"><label>a</label></mathInput>1</answer>
@@ -1232,8 +1238,8 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
         },
     );
     it(
-        "valueOnBlank applies to an extend of an input and of its value, and reloads (VALUES-1.2, SAVING-2.1, D88)",
-        { tags: principle("VALUES-1.2", "SAVING-2.1") },
+        "valueOnBlank applies to an extend of an input and of its value, and reloads (VALUES-1.2, SAVING-2.1, VALUES-2.5)",
+        { tags: principle("VALUES-2.5", "SAVING-2.1") },
         async () => {
             // a text, math, number or integer that extends an input (or
             // the input's value) is the input's value, so it is
@@ -1330,9 +1336,9 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     );
 });
 
-describe("An answer's response is blank before the first submission (D88 item 6) @group2", () => {
+describe("An answer's response is blank before the first submission (ANSWERS-1.2) @group2", () => {
     it(
-        "submittedResponse, currentResponse and the record's fields are blank before a submission (ANSWERS-1.2, VALUES-1.2, D88)",
+        "submittedResponse, currentResponse and the record's fields are blank before a submission (ANSWERS-1.2, VALUES-1.2)",
         {
             tags: [
                 ...principle("ANSWERS-1.2", "VALUES-1.2"),
@@ -1427,15 +1433,15 @@ describe("An answer's response is blank before the first submission (D88 item 6)
         },
     );
 
-    // The author's activity behind D88: a response passed into a `<number>`
+    // The author's activity behind VALUES-1.3: a response passed into a `<number>`
     // module attribute and compared. Each door shows `Selected: false` and
     // `Not selected: true` until a door is chosen, also after a blank
     // submission, and `hide="not $selected"` hides.
     it(
-        "a door compared with a response not yet given is not selected (ANSWERS-1.2, VALUES-1.2, D88)",
+        "a door compared with a response not yet given is not selected (ANSWERS-1.2, VALUES-1.2, VALUES-1.3)",
         {
             tags: [
-                ...principle("ANSWERS-1.2", "VALUES-1.2"),
+                ...principle("ANSWERS-1.2", "VALUES-1.3"),
                 "changed",
                 "internal",
             ],
@@ -1526,10 +1532,10 @@ describe("An answer's response is blank before the first submission (D88 item 6)
     );
 });
 
-describe("An empty text is the empty string, and an answer with nothing entered earns no credit (D88 items 2, 9 and 10) @group2", () => {
+describe("An empty text is the empty string, and an answer with nothing entered earns no credit (ANSWERS-1.9, VALUES-1.3, VALUES-2.4) @group2", () => {
     it(
-        "an empty text equals itself and shows as nothing, while a blank math equals nothing (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        "an empty text equals itself and shows as nothing, while a blank math equals nothing (VALUES-1.2, VALUES-2.4)",
+        { tags: [...principle("VALUES-2.4"), "internal"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -1623,9 +1629,9 @@ describe("An empty text is the empty string, and an answer with nothing entered 
     );
 
     it(
-        "a text answer's response is blank before a submission and the empty string after an empty one (VALUES-1.2, ANSWERS-1.2, D88)",
+        "a text answer's response is blank before a submission and the empty string after an empty one (VALUES-1.2, ANSWERS-1.2, VALUES-2.4)",
         {
-            tags: [...principle("VALUES-1.2", "ANSWERS-1.2"), "changed"],
+            tags: [...principle("VALUES-2.4", "ANSWERS-1.2"), "changed"],
         },
         async () => {
             const core = await createTestCore({
@@ -1656,14 +1662,14 @@ describe("An empty text is the empty string, and an answer with nothing entered 
                 eqEmpty: true,
             });
             // but an answer with nothing entered, an empty text included,
-            // earns no credit unless matchBlanks (D88 item 2)
+            // earns no credit unless matchBlanks (ANSWERS-1.9)
             expect((await sv("ae")).creditAchieved).eq(0);
             expect((await sv("aem")).creditAchieved).eq(1);
         },
     );
 
     it(
-        "an answer with nothing entered earns no credit, unless matchBlanks; an award of no credit still triggers (VALUES-1.2, ANSWERS-1.2, D88)",
+        "an answer with nothing entered earns no credit, unless matchBlanks; an award of no credit still triggers (VALUES-1.2, ANSWERS-1.2, ANSWERS-1.9)",
         {
             tags: [
                 ...principle("VALUES-1.2", "ANSWERS-1.9"),
@@ -1762,7 +1768,7 @@ describe("An empty text is the empty string, and an answer with nothing entered 
     );
 
     it(
-        "one response empty is not nothing entered: an award credits when its condition is true (VALUES-1.2, ANSWERS-1.2, D88)",
+        "one response empty is not nothing entered: an award credits when its condition is true (VALUES-1.2, ANSWERS-1.2, ANSWERS-1.9)",
         {
             tags: [...principle("VALUES-1.2", "ANSWERS-1.9"), "changed"],
         },
@@ -1828,7 +1834,7 @@ describe("An empty text is the empty string, and an answer with nothing entered 
     );
 
     it(
-        "a change to a response un-submits an answer when its credit reads it, or when it changes whether anything is entered (ANSWERS-1.2, D88)",
+        "a change to a response un-submits an answer when its credit reads it, or when it changes whether anything is entered (ANSWERS-1.2, VALUES-1.2)",
         { tags: principle("ANSWERS-1.1", "ANSWERS-1.9") },
         async () => {
             const core = await createTestCore({

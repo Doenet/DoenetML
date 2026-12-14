@@ -558,7 +558,7 @@ impl ComponentType {
             BestFitLine => &[("points", ListOf(Point))],
             Line | EquilibriumLine => &[
                 ("basedOnDirection", Is(Boolean)),
-                // Its equation (D69).
+                // Its equation (REFERENCES-2.2).
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
@@ -753,7 +753,7 @@ impl ComponentType {
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
             ],
-            // How many items it holds (D46 part 2).
+            // How many items it holds (LISTS-2.5).
             ItemList => &[("numItems", Is(Integer))],
             // What it counts into, of its `type` (ADR 0078).
             Tally => &[("categories", ByElement)],
@@ -803,7 +803,7 @@ impl ComponentType {
 
 impl PropType {
     /// Whether a value of this type is a number (an integer is one): what
-    /// reads a text as the number it writes (REFERENCES-2.2, D69; ADR 0064 §3).
+    /// reads a text as the number it writes (REFERENCES-2.2; ADR 0064 §3).
     pub(crate) fn is_number(self) -> bool {
         matches!(self, Is(t) if super::is_a(t, C::Number))
     }

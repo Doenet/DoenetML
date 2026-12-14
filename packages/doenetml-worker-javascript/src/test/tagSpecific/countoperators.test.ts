@@ -298,7 +298,7 @@ describe("Counting operator tag tests @group4", async () => {
         });
 
         it("bare string children are maths, and words with type text", async () => {
-            // Text is maths with no `type` (D46 part 1 item 8), so numbers
+            // Text is maths with no `type` (TYPES-2.6), so numbers
             // count by value; words need `type="text"`, as in a `<list>`.
             // Both of these used to warn and count nothing.
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -481,7 +481,7 @@ describe("Counting operator tag tests @group4", async () => {
 
         it("an explicit type reaches the categories however it is spelled", async () => {
             // An attribute in another case is still applied, under the
-            // component's spelling, with a warning (D51, for one release), so
+            // component's spelling, with a warning (NAMES-1.1, for one release), so
             // the two routes `type` reaches `categories` by have to agree. The
             // type the categories are *wrapped* with is copied down from the
             // attribute, while the type they are *read back* as resolves

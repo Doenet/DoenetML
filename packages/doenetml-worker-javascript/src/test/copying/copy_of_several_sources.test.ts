@@ -31,7 +31,7 @@ describe("A copy of several sources @group1", async () => {
     );
 
     // `$g` has three sources: the first point, the repeat and the last
-    // point. (It was `$g.coords`, which names nothing since D59: a property
+    // point. (It was `$g.coords`, which names nothing since LISTS-2.3: a property
     // after a repeat is the repeat's own.) When `n` changes, the copy remakes the repeat's
     // replacements and the last point's, clearing the counts from the middle
     // source on. The old indexing cleared the first two sources' counts

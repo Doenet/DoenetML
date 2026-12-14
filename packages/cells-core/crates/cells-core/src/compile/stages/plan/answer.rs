@@ -133,7 +133,7 @@ impl<'a> Planning<'a> {
         // How its math is read (ADR 0098), refused here when not a literal.
         self.rd.answer_math_read(el)?;
         // A `<textInput>` beside other inputs is read only by `<when>`s,
-        // which compare its submitted text (D68 decision 3): an award with
+        // which compare its submitted text (VALUES-1.4): an award with
         // content compares the answer's math response.
         let whens_only = !awards.is_empty()
             && awards.iter().all(|&a| {
@@ -393,6 +393,12 @@ impl<'a> Planning<'a> {
             )?),
             None => None,
         };
+        // Under the host's cap (#2498).
+        let max = crate::components::containers::check_work::capped_max(
+            wiring,
+            max,
+            self.host.max_num_attempts,
+        );
         // Whether it was ever submitted.
         let ever = wiring.hidden(Source::op(
             OpSpec::Lt,
@@ -472,11 +478,11 @@ impl<'a> Planning<'a> {
             }
             Kind::Other => Source::own(ports.responseHasBeenSubmitted),
         };
-        // An answer with nothing entered earns no credit (D88 item 2):
+        // An answer with nothing entered earns no credit (ANSWERS-1.9):
         // every response it reads wholly blank, or never submitted. Its
         // awards still hold or not, so their feedback shows.
         let responded_port = wiring.hidden(responded);
-        // With `matchBlanks`, nothing entered may match (D88 item 2): no
+        // With `matchBlanks`, nothing entered may match (ANSWERS-1.9): no
         // guard.
         let match_blanks =
             self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
@@ -491,7 +497,7 @@ impl<'a> Planning<'a> {
                     .find(|&&(tr, er, _)| tr == t && er == r)
                     .map(|&(_, _, k)| k);
                 let one = match kind {
-                    // A text: entered when not empty (D88 item 10).
+                    // A text: entered when not empty (VALUES-2.4).
                     Some(ResponseKind::Text(_)) => {
                         let sub = wiring.hidden(Source::alias(Arg::Elem(
                             r,
@@ -657,7 +663,7 @@ impl<'a> Planning<'a> {
                     credit,
                     weight,
                     // Nothing chosen submits an empty list, its first
-                    // entry missing: nothing entered (D88 item 2).
+                    // entry missing: nothing entered (ANSWERS-1.9).
                     kind: Kind::Choice,
                     entered_by: Vec::new(),
                     own: true,
@@ -1530,7 +1536,7 @@ impl<'a> Planning<'a> {
                 Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![submitted_port]),
             )
         } else if matches!(response, ResponseKind::Text(_)) {
-            // A `<textInput>`'s submitted text (D68 decision 3).
+            // A `<textInput>`'s submitted text (VALUES-1.4).
             (
                 Source::Leaf(Leaf::GivenText(None)),
                 Source::own(submitted_port),
@@ -1825,7 +1831,7 @@ struct Formed {
     /// What its submitted response is, for whether it is blank.
     kind: Kind,
     /// The responses whose submitted values decide whether anything was
-    /// entered (D88 item 2), when its awards' `<when>`s read them; with
+    /// entered (ANSWERS-1.9), when its awards' `<when>`s read them; with
     /// `own`, its own submitted response too. Neither: no guard (its
     /// `<when>`s read no input, or read values it records, never blank).
     entered_by: Vec<ElemId>,

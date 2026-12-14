@@ -26,7 +26,7 @@ vi.mock("hyperformula");
 /**
  * The index of the component at `position` of the `k`th pick of the select
  * that `path` names. An index after a one-pick `<select>` reaches into what it
- * picked (D72), so no reference names the pick; the test reaches it this way.
+ * picked (CHOICES-1.8), so no reference names the pick; the test reaches it this way.
  */
 async function pickChild(
     core: PublicDoenetMLCore,
@@ -62,7 +62,7 @@ function pickChildAt(
  * The index of the component at `option_num` (from 0) of pick `select_num`
  * (from 0) of the select `select_name`: `${select_name}[k][j]` names it when
  * the select picks several, and `pickChild` reaches it when it picks one
- * (D72).
+ * (CHOICES-1.8).
  */
 async function optionChildOfPick(
     core: PublicDoenetMLCore,
@@ -90,7 +90,7 @@ async function optionChildOfPick(
 /**
  * The path to the name `child_name` in pick `select_num` (from 0) of the
  * select `select_name`. A name inside a one-pick select's options is reached
- * as `${select_name}.${child_name}` (D72).
+ * as `${select_name}.${child_name}` (CHOICES-1.8).
  */
 function pathInPick(
     select_name: string,
@@ -553,7 +553,7 @@ describe("Select tag tests @group2", async () => {
 
     it(
         "copies don't resample",
-        { tags: [...principle("REFERENCES-1.9"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9", "CHOICES-1.1"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -590,25 +590,25 @@ describe("Select tag tests @group2", async () => {
                 ].stateValues.value;
             expect(Number.isInteger(num1) && num1 >= 1 && num1 <= 7).eq(true);
             expect(Number.isInteger(num2) && num2 >= 1 && num2 <= 7).eq(true);
-            // an extend of a select that picks one picks one (REFERENCES-1.9, D72)
+            // an extend of a select that picks one picks one (REFERENCES-1.9, CHOICES-1.8)
             expect(
                 stateVariables[
                     await pickChild(core, resolvePathToNodeIdx, "noresample1")
                 ].stateValues.value,
             ).eq(num1);
-            // an extend of a select that picks one picks one (REFERENCES-1.9, D72)
+            // an extend of a select that picks one picks one (REFERENCES-1.9, CHOICES-1.8)
             expect(
                 stateVariables[
                     await pickChild(core, resolvePathToNodeIdx, "noresample2")
                 ].stateValues.value,
             ).eq(num2);
-            // an extend of a select that picks one picks one (REFERENCES-1.9, D72)
+            // an extend of a select that picks one picks one (REFERENCES-1.9, CHOICES-1.8)
             expect(
                 stateVariables[
                     await pickChild(core, resolvePathToNodeIdx, "noreresample1")
                 ].stateValues.value,
             ).eq(num1);
-            // an extend of a select that picks one picks one (REFERENCES-1.9, D72)
+            // an extend of a select that picks one picks one (REFERENCES-1.9, CHOICES-1.8)
             expect(
                 stateVariables[
                     await pickChild(core, resolvePathToNodeIdx, "noreresample2")
@@ -650,7 +650,7 @@ describe("Select tag tests @group2", async () => {
         "a numToSelect from an input is an error at load",
         { tags: principle("CHOICES-2.1") },
         async () => {
-            // What a selection chooses from can't come from an input (D39, CHOICES-2.1)
+            // What a selection chooses from can't come from an input (CHOICES-2.1)
             const { core } = await createTestCore({
                 doenetML: `
     <mathInput prefill="5" name="numToSelect"/>
@@ -749,7 +749,7 @@ describe("Select tag tests @group2", async () => {
 
     it(
         "select doesn't resample in dynamic repeat",
-        { tags: [...principle("REPEATS-1.3"), "internal"] },
+        { tags: [...principle("REPEATS-1.3", "CHOICES-1.1"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2653,7 +2653,7 @@ describe("Select tag tests @group2", async () => {
         },
     );
 
-    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // A reference to a hidden select is hidden with it (INHERITANCE-2.4,
     // #246), so the second paragraph shows what the first does.
     it(
         "select with hide hides replacements and references",
@@ -2706,7 +2706,7 @@ describe("Select tag tests @group2", async () => {
     );
 
     // A reference to a component named inside a hidden select is shown: the
-    // select's `hide` is a container's for it (D9, D66 decision 1, #246).
+    // select's `hide` is a container's for it (INHERITANCE-2.4, #246).
     it(
         "select with hide will hide named grandchildren replacements but not copies",
         { tags: ["internal"] },
@@ -2785,7 +2785,7 @@ describe("Select tag tests @group2", async () => {
     );
 
     // A reference to a component named inside a hidden select is shown: the
-    // select's `hide` is a container's for it (D9, D66 decision 1, #246).
+    // select's `hide` is a container's for it (INHERITANCE-2.4, #246).
     it(
         "select with hide will hide named grandchildren replacements but not copies",
         { tags: ["internal"] },
@@ -2863,7 +2863,7 @@ describe("Select tag tests @group2", async () => {
         },
     );
 
-    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // A reference to a hidden select is hidden with it (INHERITANCE-2.4,
     // #246), so the second paragraph shows what the first does.
     it("selects hide dynamically", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3026,7 +3026,7 @@ describe("Select tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("e1")].stateValues.text,
         ).eq("");
 
-        // An index after the pick that `a1` extends names nothing (D27
+        // An index after the pick that `a1` extends names nothing (NAMES-1.3
         // revised, #2517). The warning tells a component (the texts the
         // macros make) from a string, and blank strings are not counted.
         const warnings = getDiagnosticsByType(core).warnings;
@@ -3093,9 +3093,9 @@ describe("Select tag tests @group2", async () => {
         { tags: ["internal"] },
         async () => {
             // The positional form of the test above: an index after a one-pick
-            // select reaches into what the pick holds (D72), so it must hold one
+            // select reaches into what the pick holds (CHOICES-1.8), so it must hold one
             // component of one type in every option. Here the option holds two,
-            // so it is an error at load, shown in the reference's place (D74).
+            // so it is an error at load, shown in the reference's place (CHOICES-1.5).
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <select name="select1">
@@ -3566,7 +3566,7 @@ describe("Select with options written with copy @group2", async () => {
 
     it(
         "all options written with copy: the same pick through a reload",
-        { tags: ["internal"] },
+        { tags: [...principle("CHOICES-1.1"), "internal"] },
         async () => {
             for (const requestedVariantIndex of [1, 2, 3]) {
                 const first = await load(allCopied, { requestedVariantIndex });
