@@ -128,4 +128,13 @@ describe("typed list tags in the editor", () => {
             ]);
         }
     });
+
+    it("renames a closing tag with no `>`, which still closes the element", () => {
+        expect(applyFixes(`<mathList>1</mathList`)).toBe(
+            `<list type="math">1</list`,
+        );
+        expect(applyFixes(`<p><mathList>1 <mathList>2</mathList</p>`)).toBe(
+            `<p><list type="math">1 <list type="math">2</list</p>`,
+        );
+    });
 });

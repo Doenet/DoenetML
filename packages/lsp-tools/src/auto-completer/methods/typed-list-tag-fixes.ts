@@ -93,12 +93,14 @@ export function getTypedListTagFixes(
         }
         // the closing tag, if it is written: after the last child, so that
         // an unclosed element's last child, closed with the same tag
-        // (`<mathList>1 <mathList>2</mathList>`), keeps its own
+        // (`<mathList>1 <mathList>2</mathList>`), keeps its own. An error
+        // child doesn't count: a closing tag with no `>`
+        // (`<mathList>1</mathList`) is one, and still closes the element.
         const afterChildren = Math.max(
             elementStart,
-            ...element.children.map(
-                (child) => child.position?.end.offset ?? elementStart,
-            ),
+            ...element.children
+                .filter((child) => child.type !== "error")
+                .map((child) => child.position?.end.offset ?? elementStart),
         );
         const written = source.slice(afterChildren, elementEnd);
         const closeAt = written.lastIndexOf(`</${tag}`);
