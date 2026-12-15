@@ -457,9 +457,10 @@ pub type TypedOwner = (ScopeId, TemplateSlot);
 /// when its text does, as the recompute's change test and the symbolic
 /// memos need. A typed text is not in the interned index, so two equal
 /// texts may have different ids: text is compared by its content
-/// ([`SymKind::TextSame`](super::SymKind::TextSame)), never by id. A copy
-/// of a typed text into another essential cell is interned
-/// (`Document::settle_typed`): only its owner holds its id.
+/// ([`SymKind::TextEquals`](super::SymKind::TextEquals), `exact` in a
+/// condition), never by id. A copy of a typed text into another essential
+/// cell is interned (`Document::settle_typed`): only its owner holds its
+/// id.
 #[derive(Debug, Clone, Default)]
 pub struct Typed {
     /// The next id, past [`TYPED_BASE`].
