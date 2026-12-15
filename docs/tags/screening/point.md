@@ -52,28 +52,28 @@ tests by principle").
 | 1356 | point constrained to grid, default parameters, with sugared coordinates | duplicate | of the test above | point.constraints |
 | 1375 | point constrained to grid, non-integer grid | tag spec case | point.constraints: a grid with a spacing and an offset | point.constraints |
 | 1398 | point constrained to grid, default parameters, 3D | open | a constraint on a point of three dimensions: no statement; the cells core has no 3D point (#3163) |  |
-| 1464 | point constrained to two contradictory grids | spec gap now filled | its value at load is point.constraints (constraints in the order written). Its drags are point.drag-constrained: a drag writes the constrained drop point and the constraints apply again, so two grids that don't work together move a drop at (3, 2.9) to (7, 5). Checked by point.drag-constrained: two grids that don't work together move a drag twice | `point.constraints`, `point.drag-constrained` |
-| 1517 | point constrained to grid and line | tag spec case | point.constraints: a grid, then a line, in the order written | point.constraints |
-| 1653 | point constrained to graph | tag spec case | point.constraints: held inside its graph; the extends in a larger graph, each held inside its own graph and so apart from the original after a drag, are stated nowhere | point.constraints |
-| 1680 | point constrained to graph 2 | duplicate | of the test above | point.constraints |
-| 1703 | three points with one constrained to grid | duplicate | of point.constraints: constrained to a grid with point.drag: a drag moves the point the coordinates come from | point.drag, point.constraints |
-| 1796 | points constrained to grid with dynamic parameters | open | a constraint's attributes from inputs, changed while the point is held: no case (ATTRIBUTES-1.3 states it generally) |  |
-| 2025 | point attracted to grid, default parameters | tag spec case | point.attraction: attracted to a grid, near and far | point.attraction |
-| 2043 | point attracted to grid, default parameters, 3D | open | attraction in three dimensions, as for the 3D constraint above |  |
-| 2117 | point attracted to grid, including grid lines | tag spec case | point.attraction: attracted to grid lines | point.attraction |
-| 2185 | point attracted to grid with dynamic parameters | open | as for the constraint with attributes from inputs above |  |
-| 2299 | point attracted to grid, dynamic including grid lines | duplicate | of the test above, with grid lines |  |
-| 2400 | point constrained to line | duplicate | of point.constraints: constrained to a line | point.constraints |
-| 2493 | point attracted to line | tag spec case | point.attraction: attracted to a line | point.attraction |
-| 2587 | point constrained to lines and points | tag spec case | point.constraints: the nearest of several objects | point.constraints |
-| 2686 | point attracted to lines and points | tag spec case | point.attraction: attracted to a point (and a line, as point.attraction: attracted to a line) | point.attraction |
-| 2829 | point constrained to union of lines and grid | open | a constraint to a union of objects (`<constraintUnion>`): no statement yet |  |
-| 2943 | point attracted to union of lines and grid | open | an attraction to a union of objects: no statement yet |  |
-| 3122 | point attracted to union of lines and intersections | open | attraction to several lines and to their `<intersection>`s, the intersections first: no statement yet |  |
-| 3407 | point constrained to union of lines and attracted to intersections | open | constraint to a union and attraction to intersections together: no statement yet |  |
-| 3629 | point constrained to union of lines and attracted to intersections | duplicate | of the test above (the same name, a second version) |  |
-| 3852 | sugar coords with defining gap | principle case | LISTS-1.7: a list in a math, outside brackets, is a blank with a warning, whatever its count; a `<sequence>` between maths gives `＿` and `doenet-w0203`, and an input that changes its count changes nothing | LISTS-1.7 |
-| 3951 | copying via x1 and x2 | open | it reads the coordinates by entry name (`$P1.x1`, `$P1.x2`), a form #3284 proposes to retire, so point.properties no longer states it; the drags are point.drag: a coordinate copied from another point | point.drag |
+| 1464 | point constrained to two contradictory grids | spec gap now filled | its value at load is point.constraints (constraints in the order written). Its drags are point.drag-constrained: a drag writes the constrained drop point and the constraints apply again, so two grids that don't work together move a drop at (3, 2.9) to (7, 5). Checked by point.drag-constrained: two grids that don't work together move a drag twice | point.constraints, point.drag-constrained |
+| 1521 | point constrained to grid and line | tag spec case | point.constraints: a grid, then a line, in the order written | point.constraints |
+| 1657 | point constrained to graph | tag spec case | point.constraints: held inside its graph; the extends in a larger graph, each held inside its own graph and so apart from the original after a drag, are stated nowhere | point.constraints |
+| 1684 | point constrained to graph 2 | duplicate | of the test above | point.constraints |
+| 1707 | three points with one constrained to grid | duplicate | of point.constraints: constrained to a grid with point.drag: a drag moves the point the coordinates come from | point.drag, point.constraints |
+| 1800 | points constrained to grid with dynamic parameters | open | a constraint's attributes from inputs, changed while the point is held: no case (ATTRIBUTES-1.3 states it generally) |  |
+| 2029 | point attracted to grid, default parameters | tag spec case | point.attraction: attracted to a grid, near and far | point.attraction |
+| 2047 | point attracted to grid, default parameters, 3D | open | attraction in three dimensions, as for the 3D constraint above |  |
+| 2121 | point attracted to grid, including grid lines | tag spec case | point.attraction: attracted to grid lines | point.attraction |
+| 2189 | point attracted to grid with dynamic parameters | open | as for the constraint with attributes from inputs above |  |
+| 2303 | point attracted to grid, dynamic including grid lines | duplicate | of the test above, with grid lines |  |
+| 2404 | point constrained to line | duplicate | of point.constraints: constrained to a line | point.constraints |
+| 2497 | point attracted to line | tag spec case | point.attraction: attracted to a line | point.attraction |
+| 2591 | point constrained to lines and points | tag spec case | point.constraints: the nearest of several objects | point.constraints |
+| 2690 | point attracted to lines and points | tag spec case | point.attraction: attracted to a point (and a line, as point.attraction: attracted to a line) | point.attraction |
+| 2833 | point constrained to union of lines and grid | open | a constraint to a union of objects (`<constraintUnion>`): no statement yet |  |
+| 2947 | point attracted to union of lines and grid | open | an attraction to a union of objects: no statement yet |  |
+| 3126 | point attracted to union of lines and intersections | open | attraction to several lines and to their `<intersection>`s, the intersections first: no statement yet |  |
+| 3411 | point constrained to union of lines and attracted to intersections | open | constraint to a union and attraction to intersections together: no statement yet |  |
+| 3633 | point constrained to union of lines and attracted to intersections | duplicate | of the test above (the same name, a second version) |  |
+| 3856 | sugar coords with defining gap | principle case | LISTS-1.7: a list in a math, outside brackets, is a blank with a warning, whatever its count; a `<sequence>` between maths gives `＿` and `doenet-w0203`, and an input that changes its count changes nothing | LISTS-1.7 |
+| 3955 | copying via x1 and x2 | open | it reads the coordinates by entry name (`$P1.x1`, `$P1.x2`), a form #3284 proposes to retire, so point.properties no longer states it; the drags are point.drag: a coordinate copied from another point | point.drag |
 | 3968 | updating via point children | open | a point whose content is another point, and extends of each: point.coordinates states a point as content only through a reference |  |
 | 4030 | combining different components through copies | duplicate | of point.attributes: coordinates from another point's properties, through extends, with drags (point.drag) | point.attributes, point.drag |
 | 4049 | copy prop of copies | duplicate | of point.reference: an extend in another graph drags the original, and a property of the extend (point.properties) | point.properties, point.reference |

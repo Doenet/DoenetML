@@ -160,6 +160,8 @@ npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INTERA
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VALUES-* && !internal'
 ```
 
+A tag statement has no tier, so `tier1` and `tier2` select only tests that name a principle; select a tag's tests by its statements, `--tags-filter 'point.*'`.
+
 The parity dashboard (`packages/rust-parity`) has a table "by principle and tier": for each id, how many of its tests hold on the Rust core (`npm run parity -w @doenet/rust-parity`) and on the JavaScript core (`npm run parity:js-tests -w @doenet/rust-parity`, then `npm run parity:report -w @doenet/rust-parity`), with untagged tests as "unclassified".
 
 ### Common Test Commands

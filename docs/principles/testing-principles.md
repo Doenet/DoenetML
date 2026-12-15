@@ -133,7 +133,7 @@ it("a copy of an extend pastes what the extend names", { tags: principle("COPIES
 
 - **Tag existing tests in place.** Do not move the files. `copy_of_extend.test.ts` simply gains
   `{ tags: principle("COPIES-2.1") }`.
-- **Run by principle or tier.** `vitest --tags-filter tier1` or `--tags-filter COPIES-2.1`.
+- **Run by principle or tier.** `vitest --tags-filter tier1` or `--tags-filter COPIES-2.1`. Tag statements (`point.coordinates`) have no tier, so a tier selects only tests that name a principle; `--tags-filter 'point.*'` selects a tag's.
 - **Replace the core-specific skips.** Tag census and internal-structure tests `internal`. The
   `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks then become `--tags-filter '!internal'` for
   any alternative core.
