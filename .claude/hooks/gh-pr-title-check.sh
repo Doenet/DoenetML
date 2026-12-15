@@ -14,7 +14,9 @@ cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' 2>/dev/null)
 [ -n "$cmd" ] || exit 0
 
 # pr create / pr edit set a title, and so does gh api creating or editing a
-# PR (repos/<o>/<r>/pulls or .../pulls/<n>) with a `title` field.
+# PR (repos/<o>/<r>/pulls or .../pulls/<n>) with a `title` field. Editing
+# .../issues/<n> is checked too: a pull request is also an issue, so that
+# endpoint can retitle a PR, and the hook cannot tell which one <n> is.
 title=""
 case "$cmd" in
 *"gh pr create"* | *"gh pr edit"*)
@@ -26,7 +28,7 @@ case "$cmd" in
         sed -E 's/^(--title|-t)[ =]//')
     ;;
 *"gh api"*)
-    printf '%s' "$cmd" | grep -qE '/pulls(/[0-9]+)?([?[:space:]"'\'']|$)' || exit 0
+    printf '%s' "$cmd" | grep -qE '/(pulls(/[0-9]+)?|issues/[0-9]+)([?[:space:]"'\'']|$)' || exit 0
     field=$(printf '%s' "$cmd" |
         grep -oE -- '(-f|-F|--field|--raw-field)[ =]title=("[^"]*"|'\''[^'\'']*'\''|[^[:space:]]+)' |
         head -n1 |
@@ -59,7 +61,9 @@ Blocked: PR title contains an issue/PR number.
 AGENTS.md: don't put the issue number in the PR title. Squash-merge appends
 " (#<PR-number>)" automatically, so "... (#1179)" becomes "... (#1179) (#1182)"
 after merge. Drop the "#<number>" from the title and reference the issue from
-the PR body instead (e.g. "Closes #1179.").
+the PR body instead (e.g. "Closes #1179."). A gh api edit of
+repos/<owner>/<repo>/issues/<number> is checked as well, since <number> may be
+a pull request.
 EOF
     exit 2
 fi
