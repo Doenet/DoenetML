@@ -350,6 +350,76 @@ impl Subset {
     }
 }
 
+/// A subset as a number line shows it (`<subsetOfRealsInput>`, as the
+/// JavaScript core's `determinePointAndIntervalsFromSubset` reads one):
+/// its points, ascending, each in it or not, and the open intervals
+/// inside it, ascending; none for no subset.
+pub(crate) type Line = (Vec<(f64, bool)>, Vec<(f64, f64)>);
+
+impl Subset {
+    /// The subset `e` names in `var`, its pairs read as intervals.
+    pub(crate) fn of_expr(e: &Expr, var: &Expr) -> Subset {
+        Subset::read(&me::to_intervals(e), var)
+    }
+
+    /// Its points and the open intervals inside it.
+    pub(crate) fn line(&self) -> Line {
+        let Subset::Pieces(ps) = self else {
+            return (Vec::new(), Vec::new());
+        };
+        let points = match self.part(SubsetPart::Points, &Expr::sym("x"), false) {
+            Expr::Seq(SeqKind::List, xs) => xs,
+            x => vec![x],
+        };
+        let closed = match self.part(SubsetPart::PointsClosed, &Expr::sym("x"), false) {
+            Expr::Seq(SeqKind::List, xs) => xs,
+            x => vec![x],
+        };
+        let points = points
+            .iter()
+            .zip(&closed)
+            .filter_map(|(x, c)| Some((number_value(x)?, matches!(c, Expr::Bool(true)))))
+            .collect();
+        let intervals = ps
+            .iter()
+            .filter(|p| !p.is_point())
+            .map(|p| (p.lo, p.hi))
+            .collect();
+        (points, intervals)
+    }
+
+    /// The union of the open `intervals` and the `points` in it
+    /// (`SubsetOfRealsInput.js`'s `createUpdateInstructions`).
+    pub(crate) fn of_line(intervals: &[(f64, f64)], points: &[(f64, bool)]) -> Subset {
+        let mut pieces: Vec<Piece> = intervals
+            .iter()
+            .map(|&(lo, hi)| Piece {
+                lo,
+                hi,
+                lo_in: false,
+                hi_in: false,
+            })
+            .collect();
+        pieces.extend(points.iter().filter(|p| p.1).map(|p| Piece::point(p.0)));
+        Subset::of(pieces)
+    }
+}
+
+/// The numbers `e` lists (a list of numbers, or one): what a number
+/// line's extra points are held as.
+pub(crate) fn numbers_of(e: &Expr) -> Vec<f64> {
+    match e {
+        Expr::Seq(_, xs) => xs.iter().filter_map(number_value).collect(),
+        Expr::Blank => Vec::new(),
+        e => number_value(e).into_iter().collect(),
+    }
+}
+
+/// `xs` as a list of numbers.
+pub(crate) fn list_of_numbers(xs: &[f64]) -> Expr {
+    Expr::Seq(SeqKind::List, xs.iter().map(|&x| number(x)).collect())
+}
+
 /// An interval's end: a number, possibly infinite; none for anything else.
 fn end_value(e: &Expr) -> Option<f64> {
     number_value(e).filter(|x| !x.is_nan())

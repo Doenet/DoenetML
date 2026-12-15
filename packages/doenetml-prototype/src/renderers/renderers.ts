@@ -38,6 +38,8 @@ import {
     BooleanInput,
     BlockQuote,
     AsList,
+    // markup-text group
+    Lorem,
     OrbitalDiagram,
     Button,
     Table,
@@ -67,6 +69,25 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    // inputs viewer group
+    SubsetOfRealsInput,
+    CodeEditor,
+    // pretzel viewer group
+    Pretzel,
+    PretzelResponse,
+    // parsons viewer group
+    Parsons,
+    // structure viewer group
+    Paginator,
+    PaginatorControls,
+    AnimateFromSequence,
+    // graph-regions viewer group
+    CobwebPolylineInGraph,
+    PegboardInGraph,
+    RegionInGraph,
+    // values viewer group
+    Chart,
+    OrbitalDiagramInput,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -367,6 +388,37 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
 
+    // markup-text group
+    delete: passThroughWithRenamedTag("del"),
+    insert: passThroughWithRenamedTag("ins"),
+    lorem: { component: Lorem, passthroughChildren: true },
+
+    // inputs viewer group
+    subsetOfRealsInput: { component: SubsetOfRealsInput },
+    codeEditor: { component: CodeEditor },
+    // pretzel viewer group
+    pretzel: { component: Pretzel },
+    _pretzelResponse: { component: PretzelResponse },
+    // parsons viewer group
+    parsons: { component: Parsons },
+    // A block is drawn by its problem, in the column it sits in.
+    block: PassThroughWithoutTagConverter,
+    anyOrder: PassThroughWithoutTagConverter,
+    // structure viewer group
+    paginator: { component: Paginator, passthroughChildren: true },
+    paginatorControls: { component: PaginatorControls },
+    animateFromSequence: { component: AnimateFromSequence },
+    // graph-regions viewer group
+    cobwebPolyline: GraphOnly,
+    pegboard: GraphOnly,
+    regionBetweenCurves: GraphOnly,
+    regionBetweenCurveXAxis: GraphOnly,
+    // values viewer group
+    chart: { component: Chart, passthroughChildren: true },
+    orbitalDiagramInput: { component: OrbitalDiagramInput },
+    // A substitute over math (one over text is sent as a text).
+    substitute: { component: M },
+
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },
     article: { component: _Fragment, passthroughChildren: true },
@@ -479,4 +531,13 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     ...Object.fromEntries(
         VALUES_NOT_IN_A_GRAPH.map((name) => [name, OmitElementConverter]),
     ),
+    // structure viewer group
+    // Drawn as nothing wherever it is: its animation's clock.
+    animateFromSequence: { component: AnimateFromSequence },
+    paginatorControls: { component: inGraphControl(PaginatorControls) },
+    // graph-regions viewer group
+    cobwebPolyline: { component: CobwebPolylineInGraph },
+    pegboard: { component: PegboardInGraph },
+    regionBetweenCurves: { component: RegionInGraph },
+    regionBetweenCurveXAxis: { component: RegionInGraph },
 };

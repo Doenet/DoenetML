@@ -29,6 +29,10 @@ use crate::components::prop::{
 };
 use crate::limits::{MAX_CHOICES, MAX_VEC_IN};
 
+/// The most awards that may show feedback an answer joins the feedback of
+/// (`Planning::answer_feedback`); past it, the answer shows none.
+const MAX_FEEDBACK_AWARDS: usize = 40;
+
 /// Planning, `<answer>`: its response, awards and credit. Reads the record and
 /// what outlining settled, never another element's plan (ADR 0029).
 impl<'a> Planning<'a> {
@@ -527,6 +531,7 @@ impl<'a> Planning<'a> {
             Source::computed(OpSpec::Mul, vec![credit, entered])
         };
         let responded = Source::own(responded_port);
+        let (num_feedbacks, feedback) = self.answer_feedback(t, e, wiring);
         Ok(answer::Props {
             response,
             correct,
@@ -555,7 +560,228 @@ impl<'a> Planning<'a> {
                     ports.delegateCheckWorkToInput,
                 ],
             ),
+            numFeedbacks: num_feedbacks,
+            feedback,
         })
+    }
+
+    /// An answer's feedbacks (the structure-pages group): how many its
+    /// awards show, and the first, from the first award showing one, else
+    /// the empty text, as the current core's `feedbacks` joins its awards'.
+    /// It reads only the awards that may show one ([`Self::may_show_feedback`]),
+    /// two ports each, and none past [`MAX_FEEDBACK_AWARDS`] of them: an
+    /// element has fewer than 256 ports (`Port`), and the answer's own
+    /// grading takes some for each award too.
+    fn answer_feedback(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        wiring: &mut ElemWiring,
+    ) -> (Source, Source) {
+        let d = self.rd.dast;
+        let awards: Vec<ElemId> = self
+            .rd
+            .elem_children(t, e)
+            .into_iter()
+            .filter(|&k| self.rd.owned_row(t, e, k).component_type.plays(Role::Award))
+            .filter(|&k| self.may_show_feedback(t, k))
+            .collect();
+        let empty = self.ar.intern_literal(d, "");
+        if awards.is_empty() || awards.len() > MAX_FEEDBACK_AWARDS {
+            return (
+                Source::constant(0.0),
+                Source::Leaf(Leaf::GivenText(Some(empty))),
+            );
+        }
+        let at = award::Props::PORTS;
+        // How many each shows: 0 when not awarded, so the first award
+        // showing one is the first whose count is not 0.
+        let counts: Vec<Port> = awards
+            .iter()
+            .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.numFeedbacks))))
+            .collect();
+        let total = wiring.hidden(Source::vector(
+            VecOp::Reduce {
+                op: crate::program::Reduction::Sum,
+                n: byte(awards.len()),
+            },
+            counts.clone(),
+        ));
+        let first = wiring.hidden(Source::computed(
+            OpSpec::Vec(VecOp::First {
+                n: byte(awards.len()),
+            }),
+            counts,
+        ));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, first, 1.0));
+        let mut branches = vec![
+            pick,
+            wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty)))),
+        ];
+        branches.extend(
+            awards
+                .iter()
+                .map(|&a| wiring.hidden(Source::alias(Arg::Elem(a, at.feedback)))),
+        );
+        (
+            Source::own(total),
+            Source::computed(
+                OpSpec::Vec(VecOp::Choose {
+                    n: byte(awards.len() + 1),
+                }),
+                branches,
+            ),
+        )
+    }
+
+    /// Whether award `a` of template `t` may show feedback: whether it, or
+    /// an award it extends, writes `feedbackCodes` or `feedbackText`, which
+    /// [`Self::award_feedback`] reads. One that writes neither shows none.
+    /// An award whose form cannot be read is kept: its own planning
+    /// reports it.
+    fn may_show_feedback(&self, t: TemplateId, a: ElemId) -> bool {
+        let d = self.rd.dast;
+        self.rd.award_form(&self.ar, t, a).map_or(true, |form| {
+            form.attr_els().iter().any(|&el| {
+                d.attr_peek(el, "feedbackCodes").is_some()
+                    || d.attr_peek(el, "feedbackText").is_some()
+            })
+        })
+    }
+
+    /// An award's feedbacks (the structure-pages group), from its
+    /// elements `els` (its own and those of the awards it extends): the
+    /// texts its `feedbackCodes` name, matched without regard to case, in
+    /// the `<feedbackDefinition>`s of the sections around award `a` and
+    /// their `<setup>`s (an inner one's over an outer's, the current
+    /// core's defaults under all), then its `feedbackText`. Read when
+    /// compiled, so both are literal: one given by a reference warns and
+    /// gives none, and the award is graded as before it had feedback. It
+    /// shows them while it is awarded.
+    fn award_feedback(
+        &mut self,
+        t: TemplateId,
+        a: ElemId,
+        els: &[NodeId],
+        wiring: &mut ElemWiring,
+    ) -> AwardFeedback {
+        let d = self.rd.dast;
+        let mut literal = |name: &str| -> Option<String> {
+            let (el, at) = els
+                .iter()
+                .find_map(|&el| d.attr(el, name).map(|at| (el, at)))?;
+            let text = self.rd.attr_text(at);
+            if text.is_none() {
+                self.ar.warn(
+                    el,
+                    "cells-unsupported-attribute",
+                    &format!(
+                        "attribute '{name}' given by a reference is not supported on <award> in this core: feedback is read when the document is compiled, so the award shows none"
+                    ),
+                );
+            }
+            text
+        };
+        let codes = literal("feedbackCodes");
+        let text = literal("feedbackText");
+        let mut texts = Vec::new();
+        if let Some(codes) = &codes {
+            let defined = self.feedback_definitions(t, a);
+            for code in codes.split(|c: char| c.is_whitespace() || c == ',') {
+                let code = code.trim().to_lowercase();
+                if code.is_empty() {
+                    continue;
+                }
+                if let Some((_, text)) = defined.iter().rev().find(|(c, _)| *c == code) {
+                    texts.push(text.clone());
+                }
+            }
+        }
+        texts.extend(text.clone());
+        let empty = self.ar.intern_literal(d, "");
+        let text_source = match &text {
+            Some(text) => Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, text)))),
+            None => Source::Leaf(Leaf::GivenText(Some(empty))),
+        };
+        let Some(first) = texts.first() else {
+            return AwardFeedback {
+                text: text_source,
+                count: Source::constant(0.0),
+                first: Source::Leaf(Leaf::GivenText(Some(empty))),
+            };
+        };
+        let at = award::Props::PORTS;
+        let shows = wiring.hidden(Source::op(
+            OpSpec::Lt,
+            vec![Arg::Const(0.0), Arg::Own(at.awarded)],
+        ));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, shows, 1.0));
+        let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+        let first = self.ar.intern_literal(d, first);
+        let first = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(first))));
+        AwardFeedback {
+            text: text_source,
+            count: Source::computed_k(OpSpec::Mul, shows, texts.len() as f64),
+            first: Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, first]),
+        }
+    }
+
+    /// The feedback definitions award `a` of template `t` reads, each a
+    /// lower-cased code and its text, in the order they apply (a later
+    /// one over an earlier of its code): the current core's defaults, then
+    /// those of each section around it from the outermost in, each its
+    /// `<feedbackDefinition>` children and those of its `<setup>`s.
+    fn feedback_definitions(&self, t: TemplateId, a: ElemId) -> Vec<(String, String)> {
+        let d = self.rd.dast;
+        let mut scopes = Vec::new();
+        let (mut at, mut ae) = (t, a);
+        while let Some((pt, pe, row)) = self.rd.enclosing_row(at, ae) {
+            let ty = row.component_type;
+            if row.node != NodeId::NONE && (ty.plays(Role::Root) || ty.def().flags.style_scope) {
+                scopes.push(row.node);
+            }
+            (at, ae) = (pt, pe);
+        }
+        if !scopes.contains(&Dast::ROOT) {
+            scopes.push(Dast::ROOT);
+        }
+        let mut out: Vec<(String, String)> = DEFAULT_FEEDBACK
+            .iter()
+            .map(|&(c, t)| (c.to_string(), t.to_string()))
+            .collect();
+        let literal = |n: NodeId, name: &str| -> Option<String> {
+            let at = d.attr_peek(n, name)?;
+            let mut text = String::new();
+            for &c in d.attr_children(at) {
+                match d.kind(c) {
+                    NodeKind::Text => text.push_str(d.str(c)),
+                    _ => return None,
+                }
+            }
+            Some(text)
+        };
+        fn walk(d: &Dast, n: NodeId, depth: u8, take: &mut dyn FnMut(NodeId)) {
+            for &c in d.children(n) {
+                if d.kind(c) != NodeKind::Element {
+                    continue;
+                }
+                match ComponentType::from_tag(d.str(c)) {
+                    Some(ty) if ty.def().flags.style_holder && depth < 2 => {
+                        walk(d, c, depth + 1, take)
+                    }
+                    Some(ty) if ty.plays(Role::FeedbackDefinition) => take(c),
+                    _ => {}
+                }
+            }
+        }
+        for &scope in scopes.iter().rev() {
+            walk(d, scope, 0, &mut |c| {
+                if let (Some(code), Some(text)) = (literal(c, "code"), literal(c, "text")) {
+                    out.push((code.trim().to_lowercase(), text));
+                }
+            });
+        }
+        out
     }
 
     /// An answer's `weight` (1 when omitted), its references looked up from
@@ -934,10 +1160,14 @@ impl<'a> Planning<'a> {
                     ))
                 }
             };
+            let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
             award_wiring.set_public_sources(award::Props {
                 credit,
                 fractionSatisfied: Source::own(holds),
                 awarded: award_awarded(),
+                feedbackText: feedback.text,
+                numFeedbacks: feedback.count,
+                feedback: feedback.first,
             });
             self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
             planned.push(a);
@@ -1085,10 +1315,14 @@ impl<'a> Planning<'a> {
                     OpSpec::Eq,
                     vec![Arg::Elem(e, ports.submitted), Arg::Own(correct)],
                 ));
+                let feedback = self.award_feedback(t, a, &form.attr_els(), &mut award_wiring);
                 award_wiring.set_public_sources(award::Props {
                     credit,
                     fractionSatisfied: Source::own(holds),
                     awarded: award_awarded(),
+                    feedbackText: feedback.text,
+                    numFeedbacks: feedback.count,
+                    feedback: feedback.first,
                 });
                 self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
                 planned.push(a);
@@ -1203,10 +1437,14 @@ impl<'a> Planning<'a> {
             }
         };
         self.check_references_are_responses(t, answer_e, form, responses)?;
+        let feedback = self.award_feedback(t, form.e, &form.attr_els(), &mut wiring);
         wiring.set_public_sources(award::Props {
             credit,
             fractionSatisfied: Source::own(holds),
             awarded: award_awarded(),
+            feedbackText: feedback.text,
+            numFeedbacks: feedback.count,
+            feedback: feedback.first,
         });
         self.tables[t.index()].plans[form.e.index()].props = wiring.finish().0;
         Ok(reads)
@@ -1751,6 +1989,34 @@ pub(in crate::compile) fn clamp_credit(wiring: &mut ElemWiring, credit: Source) 
     let hi = wiring.hidden(Source::constant(1.0));
     Source::computed(OpSpec::Vec(VecOp::Clamp), vec![given, lo, hi])
 }
+
+/// An award's feedback props, as `Planning::award_feedback` plans them.
+struct AwardFeedback {
+    /// Its `feedbackText`, as written.
+    text: Source,
+    /// How many feedbacks it shows.
+    count: Source,
+    /// The first it shows, else the empty text.
+    first: Source,
+}
+
+/// The current core's feedback definitions, under every document's own
+/// (`returnDefaultFeedbackDefinitions`).
+const DEFAULT_FEEDBACK: &[(&str, &str)] = &[
+    (
+        "numericalerror",
+        "Credit reduced because numbers in your answer weren't quite right.  Did you round too much?",
+    ),
+    ("goodjob", "Good job!"),
+    (
+        "onesignerror",
+        "Credit reduced because it appears that you made a sign error.",
+    ),
+    (
+        "twosignerrors",
+        "Credit reduced because it appears that you made two sign errors.",
+    ),
+];
 
 /// An award's `awarded`: its `credit` times its `fractionSatisfied`.
 fn award_awarded() -> Source {

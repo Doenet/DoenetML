@@ -526,8 +526,6 @@ steps:
       name: m2.P
       to: [9, 0]
       expect: { shows: "3 5 [graph] 9 [graph]" }
-expectedFailures:
-    cells: { ref: "#3163", reason: unsupported tag <module> }
 ```
 
 ```yaml case
@@ -803,8 +801,6 @@ COPIES-1.3.
 name: a copy of a module sets its declared attributes
 doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module copy="$m" item="banana"/>
 expect: { shows: I like apple. I like banana. }
-expectedFailures:
-    cells: { ref: "#3163", reason: unsupported tag <module> }
 ```
 
 ```yaml case

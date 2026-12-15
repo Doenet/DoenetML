@@ -479,6 +479,10 @@ impl<'a> Outlining<'a> {
                 })
             })
             .typed(typed);
+        // math-operators group: a `<substitute type="text">` is its text
+        // type, told from its literal `type` (ADR 0032).
+        let component_type =
+            component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
             return Err(Error::Unsupported(component_type.free_owned_refusal()));
@@ -722,7 +726,12 @@ impl<'a> Outlining<'a> {
         {
             Some(Settle::FromMathText(settled)) => {
                 let read = self.math_read(el);
-                let mt = self.rd().own_math_text(d.children(el), read);
+                // A module's attribute naming it is its text (ADR 0117).
+                let text = match self.rd().module_attr(&self.ar, t, e) {
+                    Some((_, a)) => d.attr_children(a),
+                    None => d.children(el),
+                };
+                let mt = self.rd().own_math_text(text, read);
                 if let Ok(mt) = &mt {
                     self.outlined_mut(t).elems[e.index()].component_type = settled(mt.tokens());
                 }

@@ -1,0 +1,130 @@
+//! `<feedbackDefinition>`, and the feedback an award's `feedbackCodes`
+//! and `feedbackText` give it and its answer: the current core's
+//! `feedback.test.ts`, "feedback defined in awards".
+
+use crate::spec;
+
+spec! {
+    feedback_definition;
+
+    case "an award's codes read the definitions around it, and its answer the first awarded" {
+        doenet r#"<setup>
+                      <feedbackDefinition code="wrongTrig" text="Close, but wrong trigonometric function" />
+                  </setup>
+                  <feedbackDefinition code="lostPI" text="You lost pi" />
+                  <p><answer name="ans">
+                    <mathInput name="mi" />
+                    <award name="award1" feedbackCodes="goodJob"><math>sin(pi x)</math></award>
+                    <award name="award2" credit="0.7" feedbackCodes="wrongTRIG"><math>cos(pi x)</math></award>
+                    <award name="award3" credit="0.3" feedbackCodes="lostpi"><math>sin(x)</math></award>
+                  </answer></p>
+                  <text name="f1" extend="$award1.feedback"/>
+                  <text name="f2" extend="$award2.feedback"/>
+                  <text name="f4" extend="$ans.feedback"/>"#;
+        expect { "f1.value" = "", "f4.value" = "", "ans.numFeedbacks" = 0 }
+        request { "mi.expr" = "sin(pi x)" }
+        act("ans", "submitAnswer")
+        expect {
+            "ans.credit" = 1, "f1.value" = "Good job!", "f2.value" = "",
+            "f4.value" = "Good job!", "ans.numFeedbacks" = 1, "award1.numFeedbacks" = 1,
+        }
+        request { "mi.expr" = "cos(pi x)" }
+        act("ans", "submitAnswer")
+        expect {
+            "ans.credit" = 0.7, "f1.value" = "",
+            "f2.value" = "Close, but wrong trigonometric function",
+            "f4.value" = "Close, but wrong trigonometric function",
+        }
+        request { "mi.expr" = "sin(x)" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.3, "f4.value" = "You lost pi", "award3.feedback" = "You lost pi" }
+        request { "mi.expr" = "y" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0, "f4.value" = "", "ans.numFeedbacks" = 0 }
+    }
+
+    case "a section's definition is over its document's, and a code none defines shows nothing" {
+        doenet r#"<setup>
+                      <feedbackDefinition code="wrongTrig" text="typo here" />
+                      <feedbackDefinition code="lostPI" text="You lost pi" />
+                  </setup>
+                  <section>
+                    <setup>
+                      <feedbackDefinition code="wrongTrig" text="Close, but wrong trigonometric function" />
+                    </setup>
+                    <answer name="ans">
+                      <mathInput name="mi" />
+                      <award name="award2" credit="0.7" feedbackCodes="wrongTRIG"><math>cos(pi x)</math></award>
+                      <award name="award3" credit="0.3" feedbackCodes="lostpi"><math>sin(x)</math></award>
+                      <award name="award4" credit="0.1" feedbackCodes="noSuchCode"><math>y</math></award>
+                    </answer>
+                  </section>"#;
+        request { "mi.expr" = "cos(pi x)" }
+        act("ans", "submitAnswer")
+        expect { "ans.feedback" = "Close, but wrong trigonometric function" }
+        request { "mi.expr" = "sin(x)" }
+        act("ans", "submitAnswer")
+        expect { "ans.feedback" = "You lost pi" }
+        request { "mi.expr" = "y" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.1, "ans.feedback" = "", "award4.numFeedbacks" = 0 }
+    }
+
+    case "feedbackText is shown after the codes' feedback" {
+        doenet r#"<answer name="ans">
+                    <mathInput name="mi" />
+                    <award name="a1" feedbackText="Exactly"><math>x</math></award>
+                    <award name="a2" credit="0.5" feedbackCodes="goodjob" feedbackText="Almost"><math>y</math></award>
+                  </answer>"#;
+        expect { "a1.feedbackText" = "Exactly", "a1.feedback" = "" }
+        request { "mi.expr" = "x" }
+        act("ans", "submitAnswer")
+        expect { "a1.feedback" = "Exactly", "ans.feedback" = "Exactly" }
+        request { "mi.expr" = "y" }
+        act("ans", "submitAnswer")
+        expect { "a2.feedback" = "Good job!", "a2.numFeedbacks" = 2, "ans.numFeedbacks" = 2 }
+    }
+
+    case "refused: a definition given by a reference" {
+        doenet r#"<text name="t">hi</text><feedbackDefinition code="c" text="$t"/>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // Before awards had feedback, such an answer loaded and was graded,
+    // the attribute unread; it still is, warning that it shows none.
+    case "feedback given by a reference warns, shows none, and the answer is graded" {
+        doenet r#"<text name="t">hi</text>
+                  <answer name="ans"><mathInput name="mi"/>
+                    <award name="a1" feedbackText="$t"><math>x</math></award>
+                    <award name="a2" credit="0.5" feedbackCodes="$t"><math>y</math></award>
+                  </answer>"#;
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
+        request { "mi.expr" = "x" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 1, "a1.numFeedbacks" = 0, "ans.numFeedbacks" = 0, "ans.feedback" = "" }
+        request { "mi.expr" = "y" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.5, "ans.feedback" = "" }
+    }
+
+    case "an answer of many awards, few of them with feedback" {
+        doenet r#"<answer name="ans"><mathInput name="mi"/><award credit="0.1"><math>x+1</math></award><award credit="0.1"><math>x+2</math></award><award credit="0.1"><math>x+3</math></award><award credit="0.1"><math>x+4</math></award><award credit="0.1"><math>x+5</math></award><award credit="0.1"><math>x+6</math></award><award credit="0.1"><math>x+7</math></award><award credit="0.1"><math>x+8</math></award><award credit="0.1"><math>x+9</math></award><award credit="0.1"><math>x+10</math></award><award credit="0.1"><math>x+11</math></award><award credit="0.1"><math>x+12</math></award><award credit="0.1"><math>x+13</math></award><award credit="0.1"><math>x+14</math></award><award credit="0.1"><math>x+15</math></award><award credit="0.1"><math>x+16</math></award><award credit="0.1"><math>x+17</math></award><award credit="0.1"><math>x+18</math></award><award credit="0.1"><math>x+19</math></award><award credit="0.1"><math>x+20</math></award><award credit="0.1"><math>x+21</math></award><award credit="0.1"><math>x+22</math></award><award credit="0.1"><math>x+23</math></award><award credit="0.1"><math>x+24</math></award><award credit="0.1"><math>x+25</math></award><award credit="0.1"><math>x+26</math></award><award credit="0.1"><math>x+27</math></award><award credit="0.1"><math>x+28</math></award><award credit="0.1"><math>x+29</math></award><award credit="0.1"><math>x+30</math></award><award credit="0.1"><math>x+31</math></award><award credit="0.1"><math>x+32</math></award><award credit="0.1"><math>x+33</math></award><award credit="0.1"><math>x+34</math></award><award credit="0.1"><math>x+35</math></award><award credit="0.1"><math>x+36</math></award><award credit="0.1"><math>x+37</math></award><award credit="0.1"><math>x+38</math></award><award credit="0.1"><math>x+39</math></award><award credit="0.1"><math>x+40</math></award><award feedbackText="right"><math>x</math></award></answer>"#;
+        request { "mi.expr" = "x" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 1, "ans.numFeedbacks" = 1, "ans.feedback" = "right" }
+    }
+
+    case "the most awards with feedback an answer joins" {
+        doenet r#"<answer name="ans"><mathInput name="mi"/><award credit="0.1" feedbackText="f1"><math>x+1</math></award><award credit="0.1" feedbackText="f2"><math>x+2</math></award><award credit="0.1" feedbackText="f3"><math>x+3</math></award><award credit="0.1" feedbackText="f4"><math>x+4</math></award><award credit="0.1" feedbackText="f5"><math>x+5</math></award><award credit="0.1" feedbackText="f6"><math>x+6</math></award><award credit="0.1" feedbackText="f7"><math>x+7</math></award><award credit="0.1" feedbackText="f8"><math>x+8</math></award><award credit="0.1" feedbackText="f9"><math>x+9</math></award><award credit="0.1" feedbackText="f10"><math>x+10</math></award><award credit="0.1" feedbackText="f11"><math>x+11</math></award><award credit="0.1" feedbackText="f12"><math>x+12</math></award><award credit="0.1" feedbackText="f13"><math>x+13</math></award><award credit="0.1" feedbackText="f14"><math>x+14</math></award><award credit="0.1" feedbackText="f15"><math>x+15</math></award><award credit="0.1" feedbackText="f16"><math>x+16</math></award><award credit="0.1" feedbackText="f17"><math>x+17</math></award><award credit="0.1" feedbackText="f18"><math>x+18</math></award><award credit="0.1" feedbackText="f19"><math>x+19</math></award><award credit="0.1" feedbackText="f20"><math>x+20</math></award><award credit="0.1" feedbackText="f21"><math>x+21</math></award><award credit="0.1" feedbackText="f22"><math>x+22</math></award><award credit="0.1" feedbackText="f23"><math>x+23</math></award><award credit="0.1" feedbackText="f24"><math>x+24</math></award><award credit="0.1" feedbackText="f25"><math>x+25</math></award><award credit="0.1" feedbackText="f26"><math>x+26</math></award><award credit="0.1" feedbackText="f27"><math>x+27</math></award><award credit="0.1" feedbackText="f28"><math>x+28</math></award><award credit="0.1" feedbackText="f29"><math>x+29</math></award><award credit="0.1" feedbackText="f30"><math>x+30</math></award><award credit="0.1" feedbackText="f31"><math>x+31</math></award><award credit="0.1" feedbackText="f32"><math>x+32</math></award><award credit="0.1" feedbackText="f33"><math>x+33</math></award><award credit="0.1" feedbackText="f34"><math>x+34</math></award><award credit="0.1" feedbackText="f35"><math>x+35</math></award><award credit="0.1" feedbackText="f36"><math>x+36</math></award><award credit="0.1" feedbackText="f37"><math>x+37</math></award><award credit="0.1" feedbackText="f38"><math>x+38</math></award><award credit="0.1" feedbackText="f39"><math>x+39</math></award><award credit="0.1" feedbackText="f40"><math>x+40</math></award></answer>"#;
+        request { "mi.expr" = "x+40" }
+        act("ans", "submitAnswer")
+        expect { "ans.numFeedbacks" = 1, "ans.feedback" = "f40" }
+    }
+
+    case "an answer of more awards with feedback shows none" {
+        doenet r#"<answer name="ans"><mathInput name="mi"/><award credit="0.1" feedbackText="f1"><math>x+1</math></award><award credit="0.1" feedbackText="f2"><math>x+2</math></award><award credit="0.1" feedbackText="f3"><math>x+3</math></award><award credit="0.1" feedbackText="f4"><math>x+4</math></award><award credit="0.1" feedbackText="f5"><math>x+5</math></award><award credit="0.1" feedbackText="f6"><math>x+6</math></award><award credit="0.1" feedbackText="f7"><math>x+7</math></award><award credit="0.1" feedbackText="f8"><math>x+8</math></award><award credit="0.1" feedbackText="f9"><math>x+9</math></award><award credit="0.1" feedbackText="f10"><math>x+10</math></award><award credit="0.1" feedbackText="f11"><math>x+11</math></award><award credit="0.1" feedbackText="f12"><math>x+12</math></award><award credit="0.1" feedbackText="f13"><math>x+13</math></award><award credit="0.1" feedbackText="f14"><math>x+14</math></award><award credit="0.1" feedbackText="f15"><math>x+15</math></award><award credit="0.1" feedbackText="f16"><math>x+16</math></award><award credit="0.1" feedbackText="f17"><math>x+17</math></award><award credit="0.1" feedbackText="f18"><math>x+18</math></award><award credit="0.1" feedbackText="f19"><math>x+19</math></award><award credit="0.1" feedbackText="f20"><math>x+20</math></award><award credit="0.1" feedbackText="f21"><math>x+21</math></award><award credit="0.1" feedbackText="f22"><math>x+22</math></award><award credit="0.1" feedbackText="f23"><math>x+23</math></award><award credit="0.1" feedbackText="f24"><math>x+24</math></award><award credit="0.1" feedbackText="f25"><math>x+25</math></award><award credit="0.1" feedbackText="f26"><math>x+26</math></award><award credit="0.1" feedbackText="f27"><math>x+27</math></award><award credit="0.1" feedbackText="f28"><math>x+28</math></award><award credit="0.1" feedbackText="f29"><math>x+29</math></award><award credit="0.1" feedbackText="f30"><math>x+30</math></award><award credit="0.1" feedbackText="f31"><math>x+31</math></award><award credit="0.1" feedbackText="f32"><math>x+32</math></award><award credit="0.1" feedbackText="f33"><math>x+33</math></award><award credit="0.1" feedbackText="f34"><math>x+34</math></award><award credit="0.1" feedbackText="f35"><math>x+35</math></award><award credit="0.1" feedbackText="f36"><math>x+36</math></award><award credit="0.1" feedbackText="f37"><math>x+37</math></award><award credit="0.1" feedbackText="f38"><math>x+38</math></award><award credit="0.1" feedbackText="f39"><math>x+39</math></award><award credit="0.1" feedbackText="f40"><math>x+40</math></award><award credit="0.1" feedbackText="f41"><math>x+41</math></award></answer>"#;
+        request { "mi.expr" = "x+41" }
+        act("ans", "submitAnswer")
+        expect { "ans.credit" = 0.1, "ans.numFeedbacks" = 0, "ans.feedback" = "" }
+    }
+}
