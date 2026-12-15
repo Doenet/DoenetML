@@ -75,6 +75,23 @@ export interface HeadlessCore {
     getFlatDast(): Promise<HeadlessFlatDast>;
 
     /**
+     * What the reference `ref` (`$P.x`, `$m.x[3].y`) would show if an author
+     * wrote it at `at`, a path from the root naming where it is written
+     * (`$sec2`, `$r[2]`), or at the document's end without one, in the
+     * document as it stands now: the flat DAST it would render (as
+     * `getFlatDast`'s, with `children` the reference's), and the
+     * components it would make, each with its `value` property where it has
+     * one (read as `readProperties` reads it). It means the same as writing
+     * the reference inside that component, as its last child, so `$x` can
+     * be one thing in one scope and another in another.
+     *
+     * The document is not changed: no component is added to it, and no
+     * action is run. `at` names an element written in the document whose
+     * content may hold a `<span>`.
+     */
+    showReference(ref: string, at?: string): Promise<HeadlessReferenceShown>;
+
+    /**
      * The document's scored parts, in the order a reader meets them (a
      * repeat's iteration by iteration, a select's in the order selected):
      * each `<answer>`, and each component scored as a whole, such as a
@@ -302,4 +319,15 @@ export type HeadlessFlatDast = {
         HeadlessFlatDastElement | HeadlessFlatDastError | null | undefined
     )[];
     warnings?: unknown[];
+};
+
+/** What `HeadlessCore.showReference` gives: the flat DAST the reference
+ * renders, its `children` the reference's, and the components it makes. */
+export type HeadlessReferenceShown = HeadlessFlatDast & {
+    components: (HeadlessComponent & {
+        /** The component's `value` property, where it has one (a point's
+         * `coords`), as `readProperties` reads it (so as the core writes
+         * it). */
+        value?: unknown;
+    })[];
 };

@@ -112,7 +112,7 @@ const CASE_KEYS = new Set([
     "steps",
     "expectedFailures",
 ]);
-const EXPECT_KEYS = new Set(["shows", "diagnostics"]);
+const EXPECT_KEYS = new Set(["shows", "diagnostics", "references"]);
 const REFERENCE_KEYS = new Set(["ref", "at", "shows", "value"]);
 
 /** What is wrong with a case's form, as sentences; none when it is

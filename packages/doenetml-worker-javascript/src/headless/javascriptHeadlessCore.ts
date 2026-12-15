@@ -26,6 +26,7 @@ import {
     type HeadlessFlatDast,
     type HeadlessSavedState,
     serializedComponentsReviver,
+    showReferenceInRewrittenSource,
 } from "@doenet/utils";
 import { PublicDoenetMLCore } from "../CoreWorker";
 import { flatDastFromJS } from "../flatDast/flatDastFromJS";
@@ -363,11 +364,11 @@ export async function createJavascriptHeadlessCore({
     function toComponent(child: any): HeadlessComponent {
         return {
             componentIdx: child.componentIdx,
-            componentType: child.componentType,
+            componentType: publicComponentType(child),
         };
     }
 
-    return {
+    const headlessCore: HeadlessCore = {
         capabilities: { loadState: false, grading: true },
         variantIndex:
             typeof generatedVariant.index === "number"
@@ -418,7 +419,14 @@ export async function createJavascriptHeadlessCore({
             for (const name of propertyNames) {
                 // A property is a state variable its class marks public; any
                 // other is the core's own, and is absent like an unknown name.
-                if (target.state[name]?.public === true) {
+                // A value reference's value is its referent's, and public as
+                // the value of the type it presents as.
+                if (
+                    target.state[name]?.public === true ||
+                    (target.componentType === VALUE_REFERENCE &&
+                        name === "value" &&
+                        target.state.value)
+                ) {
                     values[name] = removeFunctionsMathExpressionClass(
                         await target.stateValues[name],
                     );
@@ -437,6 +445,23 @@ export async function createJavascriptHeadlessCore({
             // does nothing.
             await core.flushPendingRenderers();
             return flatDastNow() as HeadlessFlatDast;
+        },
+
+        async showReference(ref, at) {
+            if (terminated) {
+                throw Error("This headless core has been terminated.");
+            }
+            // As an author would write it: in the source, in a second core
+            // made from this one's saved state (`@doenet/utils`).
+            return showReferenceInRewrittenSource({
+                core: headlessCore,
+                doenetML,
+                dast: lezerToDast(doenetML),
+                ref,
+                at,
+                create: (options) =>
+                    createJavascriptHeadlessCore({ ...options, flags, wasm }),
+            });
         },
 
         async getAnswers() {
@@ -529,6 +554,7 @@ export async function createJavascriptHeadlessCore({
             await release();
         },
     };
+    return headlessCore;
 }
 
 /**
@@ -597,6 +623,21 @@ function savedStateForCore(savedState: HeadlessSavedState | null | undefined) {
         stateVariableChanges: savedState.coreState,
         initializeCounters,
     };
+}
+
+/**
+ * The component a value reference (`$P.x` drawn where only its value is
+ * read, `components/abstract/ValueRef.js`) is: the JavaScript core's own
+ * stand-in for a component of the type it presents as.
+ */
+const VALUE_REFERENCE = "_ref";
+
+/** A component's type as an author knows it: a value reference is a
+ * component of the type it presents as (`presentedComponentType`). */
+function publicComponentType(component: any): string {
+    return component.componentType === VALUE_REFERENCE
+        ? (component.presentedComponentType ?? component.componentType)
+        : component.componentType;
 }
 
 /** Compare two numbers, either of which may be `Infinity`, for a sort. */

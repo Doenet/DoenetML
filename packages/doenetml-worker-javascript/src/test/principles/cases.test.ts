@@ -18,8 +18,11 @@
  *
  * What a check reads is what the interface gives any caller: the flat DAST
  * a renderer would hold (`getFlatDast`, turned into `shows` by `./shows.ts`,
- * the same function for both cores) and the diagnostics (`getDiagnostics`,
- * each marked by its source position). A step is the action a core's
+ * the same function for both cores), the diagnostics (`getDiagnostics`,
+ * each marked by its source position), and what a reference would show
+ * written where the document doesn't have it (`showReference`: its flat
+ * DAST, turned into `shows` the same way, and the values of what it makes,
+ * compared by `./values.ts`). A step is the action a core's
  * renderer sends (`DRIVERS`); a reload saves the state (`serializeState`)
  * and creates a new core from it; a load creates a new core with no saved
  * state, from the case's DoenetML or the one the step gives. A case states
@@ -39,6 +42,7 @@ import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
 import { shows, showsMatch } from "./shows";
+import { describeMade, valueMatches } from "./values";
 import {
     readCaseFiles,
     type Case,
@@ -269,6 +273,25 @@ async function check(
         if (!showsMatch(expectation.shows, got, bound)) {
             failures.push(
                 `${when}: shows ${JSON.stringify(got)}, expected ${JSON.stringify(expectation.shows)}`,
+            );
+        }
+    }
+    // What a reference shows, written where the document doesn't have it
+    // (`showReference`): the same `shows`, and its exact value.
+    for (const r of expectation.references ?? []) {
+        const what = `${when}: ${r.ref}${r.at ? ` at ${r.at}` : ""}`;
+        const shown = await core.showReference(r.ref, r.at);
+        if (r.shows !== undefined) {
+            const got = shows(shown);
+            if (!showsMatch(r.shows, got, bound)) {
+                failures.push(
+                    `${what} shows ${JSON.stringify(got)}, expected ${JSON.stringify(r.shows)}`,
+                );
+            }
+        }
+        if (r.value !== undefined && !valueMatches(r.value, shown.components)) {
+            failures.push(
+                `${what} is ${describeMade(shown.components)}, expected ${JSON.stringify(r.value)}`,
             );
         }
     }

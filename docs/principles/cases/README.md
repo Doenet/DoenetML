@@ -105,6 +105,25 @@ An `expect` has any of:
   left out on both sides: no case says anything about them. A diagnostic's `marks` is the source
   text between the offsets of the `position` the core reports with it (`getDiagnostics`).
 
+- `references`: what references show, written where the document doesn't have them, each
+  `{ "ref", "at", "shows", "value" }`:
+    - `ref`: the reference, as an author writes it (`$P.x`, `$m.x[3].y`).
+    - `at` (optional): where it is written, a path from the root (`$sec2`, `$r[2]`). It means
+      the same as writing the reference as the last child of that component, so one case can
+      check that `$x` is one thing in one scope and another in another. Without it, the reference
+      is written at the end of the document. `at` names a component whose content may hold a
+      `<span>`.
+    - `shows` (optional): what the reference shows, in the form below.
+    - `value` (optional): what it is, exactly, compared in a form both cores share: a number at
+      full precision (`32.252609`, where `shows` would read `32`); a math, written as text,
+      compared as math through math-expressions (`"(2,3)"`); a boolean or a text as it is; a
+      list, entry by entry (`[2, 3]`).
+
+  The check doesn't change the document: the core reads it through `HeadlessCore.showReference`,
+  which writes the reference into the source and loads that in a second core from the first
+  one's saved state. So what a reload doesn't keep, an edit typed and not entered, a reference
+  check doesn't see.
+
 ### `shows`
 
 The rendered document as one line of text, in document order:

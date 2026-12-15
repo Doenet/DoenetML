@@ -37,6 +37,7 @@ import {
     type HeadlessCoreOptions,
     type HeadlessFlatDast,
     type Position,
+    showReferenceInRewrittenSource,
 } from "@doenet/utils";
 import { doenetSchema } from "@doenet/static-assets/schema";
 import { CellsBridge } from "./bridge";
@@ -254,7 +255,7 @@ async function createCellsHeadlessCore(
             : ({ ...base, type: d.kind } as DiagnosticRecord);
     }
 
-    return {
+    const headlessCore: HeadlessCore = {
         capabilities: { loadState: false, grading: false },
         variantIndex:
             typeof variant?.index === "number" ? variant.index : variantIndex,
@@ -344,6 +345,21 @@ async function createCellsHeadlessCore(
             return bridge.flatDast() as unknown as HeadlessFlatDast;
         },
 
+        async showReference(ref, at) {
+            live();
+            // As an author would write it: in the source, in a second core
+            // made from this one's saved state (`@doenet/utils`).
+            return showReferenceInRewrittenSource({
+                core: headlessCore,
+                doenetML,
+                dast: lezerToDast(doenetML),
+                ref,
+                at,
+                create: (options) =>
+                    createCellsHeadlessCore(options, memory, dataFormatVersion),
+            });
+        },
+
         async getAnswers() {
             throw Error(
                 "getAnswers is not supported by the cells core (capabilities.grading is false): it keeps an answer's credit as last submitted, not the credit it would get if submitted now.",
@@ -387,6 +403,7 @@ async function createCellsHeadlessCore(
             core.free();
         },
     };
+    return headlessCore;
 }
 
 function readCoreInfo(coreInfo: unknown): CellsCoreInfo {
