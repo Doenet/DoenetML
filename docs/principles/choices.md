@@ -351,6 +351,8 @@ steps:
     - do: load
       doenetML: <mathInput name="n" prefill="3"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
       expect: { shows: "[3] |«a», |«b», |«c»" }
+expectedFailures:
+    cells: { ref: "#3298", reason: "an iteration with plain text beside another child is split into items: `|, 323`" }
 ```
 
 ### CHOICES-2.4: a selection never fails by chance

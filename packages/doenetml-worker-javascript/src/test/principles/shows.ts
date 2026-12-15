@@ -236,7 +236,7 @@ export function canonicalShows(s: string): string {
  * for any text: the text bound to that name in `bound` if there is one, and
  * otherwise the same text wherever it appears, which is then bound. Both
  * are compared as `canonicalShows` gives them, so a bound text keeps its
- * commas. */
+ * commas, but it never starts or ends with one. */
 export function showsMatch(
     expected: string,
     got: string,
@@ -257,7 +257,9 @@ export function showsMatch(
         else if (seen.has(part)) pattern += `\\k<${part}>`;
         else {
             seen.add(part);
-            pattern += `(?<${part}>.+?)`;
+            // Never starting or ending with a comma: a comma between
+            // values is checked, not absorbed into a value.
+            pattern += `(?<${part}>[^,](?:.*?[^,])?)`;
         }
     }
     const match = new RegExp(`^${pattern}$`, "u").exec(have);

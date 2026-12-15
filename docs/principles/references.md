@@ -1361,7 +1361,7 @@ name: a list from a group of maths
 doenetML: <group name="g"><math>1</math><math>x</math></group><p><list extend="$g"/></p>
 expect: { shows: "1 x 1, x" }
 expectedFailures:
-    js: { ref: "#3250", reason: "the list shows its entries with no commas: `1x`" }
+    js: { ref: "#3299", reason: "the list shows its entries with no commas: `1x`" }
     cells: { ref: "#3163", reason: a <list> from a <group> is refused }
 ```
 

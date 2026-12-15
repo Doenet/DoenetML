@@ -192,7 +192,7 @@ outward. If that scope holds two, the reference is ambiguous: an error at the re
 | `<p name="x">a $x.hidden</p><p name="x">b</p>` | shows `a false b` |
 | `<group name="y"><math name="y">1</math><math>2</math></group><p>$y</p>` | shows `1 2 1 2` |
 | `<repeat name="r" for="1 2" valueName="v"><math name="x">$v</math></repeat><p>$r[2].x</p><p>$x</p>` | shows `1 2 2`, then an error box; an error at `$x` |
-| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>` | shows `«a» «b» «a»`, then an error box; an error at `$x` |
+| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>` | shows `«a», «b» «a»`, then an error box; an error at `$x` |
 
 **Exceptions.**
 - Names in a `<conditionalContent>`'s cases, or in the options of a selection that picks one, are
@@ -250,7 +250,7 @@ expect:
 name: what a select that picks several makes is reached only through the select
 doenetML: <select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>
 expect:
-    shows: «a» «b» «a» ⟦e0104⟧
+    shows: «a», «b» «a» ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0104 }
 ```

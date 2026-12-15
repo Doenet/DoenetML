@@ -299,4 +299,11 @@ describe("showsMatch", () => {
         expect(showsMatch("x «a»", "x 12", bound)).toBe(false);
         expect(showsMatch("[«b»] |«b»|", "[1, 2] |12|", new Map())).toBe(false);
     });
+
+    it("never binds «a» to text starting or ending with a comma", () => {
+        expect(showsMatch("|«a», |«b»", "|5, |7", new Map())).toBe(true);
+        expect(showsMatch("|«a», |«b»", "|, 5, |, 7", new Map())).toBe(false);
+        expect(showsMatch("«a» x", "5, x", new Map())).toBe(false);
+        expect(showsMatch("x «a»", "x 1, 2", new Map())).toBe(true);
+    });
 });

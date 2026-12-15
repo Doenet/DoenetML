@@ -285,7 +285,7 @@ win: `k` itself takes the written value.
 | `<p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copyWithState="$s"/></p>` | shows `«a» «a»`; the same after a reload |
 | `<group name="g"><div><p><selectFromSequence from="1" to="1000"/></p></div></group><group copyWithState="$g"/>` | shows `«a» «a»`, in every variant |
 | `<group name="g"><p><selectFromSequence from="1" to="1000"/></p></group><group copyWithState="$g"><p><selectFromSequence from="1" to="1000"/></p></group>` | shows `«a» «a» «b»`; the same after a reload |
-| `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>` | an error at the copy (`e0068`): shows `«a» «b»`, then an error box |
+| `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>` | an error at the copy (`e0068`): shows `«a», «b»`, then an error box |
 | the same with `numToSelect="2"` on the copy | the same error |
 | `<p><select name="s"><option><text>a</text></option><option><text>b</text></option></select></p><p><select copyWithState="$s"><option><text>c</text></option></select></p>` | an error at the copy (`e0069`): shows `«a»`, then an error box |
 | `<module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="100" numToSelect="$k"/></p></module><module copyWithState="$m" k="4"/>` | shows `«a» «b» «a» «b»`, with a warning at the copy (`w0186`) and an info at the inner `<selectFromSequence>` (`i0023`: no unique variants for a computed `numToSelect`) |
@@ -332,7 +332,7 @@ steps:
 name: an attribute deciding what is chosen, written on a copyWithState, is an error
 doenetML: <p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>
 expect:
-    shows: «a» «b» ⟦e0068⟧
+    shows: «a», «b» ⟦e0068⟧
     diagnostics:
         - level: error
           marks: <selectFromSequence copyWithState="$s" numToSelect="4"/>
@@ -343,7 +343,7 @@ expect:
 name: "the same attribute with the same value is an error too: the check is by name"
 doenetML: <p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="2"/></p>
 expect:
-    shows: «a» «b» ⟦e0068⟧
+    shows: «a», «b» ⟦e0068⟧
     diagnostics:
         - level: error
           marks: <selectFromSequence copyWithState="$s" numToSelect="2"/>
