@@ -294,7 +294,9 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     textInput: {
         updateImmediateValue: (t, c, { text }) => ({
             kind: "request",
-            pairs: [[cellOf(t, c, "value"), t.core.intern(String(text))]],
+            // Typed, not interned: the core holds the input's current text
+            // and drops the one before the last.
+            pairs: [[cellOf(t, c, "value"), t.core.typed_text(String(text))]],
         }),
         // The cells core keeps no separate immediate value: every keystroke
         // was already the value.

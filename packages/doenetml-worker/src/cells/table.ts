@@ -37,6 +37,11 @@ type Columns = {
 const MISSING_LOW = 0x0000_0d37;
 const MISSING_HIGH = 0x7ff8_0000;
 
+/** The first id of a typed text: what a student typed into a text input,
+ * which the core holds under an id of its own instead of interning it
+ * (`program::texts::TYPED_BASE`, 2^40, past every id of the string table). */
+export const TYPED_BASE = 2 ** 40;
+
 export class CellsTable {
     core: Core;
     memory: WebAssembly.Memory;
@@ -47,10 +52,11 @@ export class CellsTable {
     nodeAttrs: Record<string, Record<string, string>>;
     _cols: Columns;
     _decoder = new TextDecoder();
+    /** The decoded text of each string of the core's table read so far. The
+     * table only grows and an id keeps its text, so an entry stays right;
+     * a typed text (`core.is_typed`) is never cached, since the input's next
+     * keystroke replaces it. */
     _strings = new Map<number, string>();
-    /** The size of the core's string bytes at the last view, which only
-     * falls when the core frees runtime strings (#3151). */
-    _stringBytesLen = 0;
 
     constructor(core: Core, memory: WebAssembly.Memory) {
         this.core = core;
@@ -66,7 +72,6 @@ export class CellsTable {
 
     _view(): Columns {
         const { core, memory } = this;
-        this._stringBytesLen = core.string_bytes_len();
         const n = core.n_components();
         const u32 = (ptr: number, len: number) =>
             new Uint32Array(memory.buffer, ptr, len);
@@ -125,9 +130,7 @@ export class CellsTable {
     sync() {
         const c = this._cols;
         const core = this.core;
-        const freed = core.string_bytes_len() < this._stringBytesLen;
         if (
-            freed ||
             c.cells.buffer !== this.memory.buffer ||
             c.cells.byteOffset !== core.cells_ptr() ||
             c.cells.length !== core.cells_len() ||
@@ -136,32 +139,13 @@ export class CellsTable {
         ) {
             this._cols = this._view();
         }
-        if (freed) this._dropFreedStrings();
     }
 
     /** After a rebuild every component and cell index is new. String ids
-     * are stable, so the decoded strings stay, but those the core freed. */
+     * are stable, so the decoded strings stay. */
     reload() {
-        const freed = this.core.string_bytes_len() < this._stringBytesLen;
         this._cols = this._view();
         this.settingsChains.clear();
-        if (freed) this._dropFreedStrings();
-    }
-
-    /**
-     * Forget the decoded text of every string the core freed (#3151): a
-     * freed runtime string keeps its id, which is never reused, and its
-     * bytes leave the table, so its id now decodes to the empty string.
-     * Without this, a long typing session would keep the text of every
-     * string it ever read here though the core let it go. Asked only when
-     * the string bytes shrank, which only a reclaim does, so the scan of
-     * the cache is paid as often as the core's own.
-     */
-    _dropFreedStrings() {
-        const o = this._cols.stringOffsets;
-        for (const id of this._strings.keys()) {
-            if (o[id] === o[id + 1]) this._strings.delete(id);
-        }
     }
 
     /** Each component's display-settings chain (`settingsChain` in
@@ -214,7 +198,12 @@ export class CellsTable {
         return this.cols.scope[c];
     }
 
+    /** The text of text cell value `id`: a string of the core's table, or
+     * a typed text, read from the core each time (`core.typed_string`). */
     string(id: number): string {
+        if (id >= TYPED_BASE) {
+            return this.core.typed_string(id) ?? "";
+        }
         let s = this._strings.get(id);
         if (s === undefined) {
             const { stringOffsets: o, stringBytes: b } = this.cols;
