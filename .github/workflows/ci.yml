@@ -679,6 +679,11 @@ jobs:
             - name: Prettier Check
               run: npx prettier . --check --ignore-path ./.prettierignore --ignore-path ./.prettierignoreci
 
+            # Every test, benchmark and check file belongs to a kind listed in
+            # docs/TEST_INVENTORY.md.
+            - name: Check the test inventory
+              run: node scripts/check-test-inventory.mjs
+
             # Two TypeScript/JavaScript source paths that differ only by letter
             # case and/or extension are ambiguous on case-insensitive file
             # systems (macOS, Windows) and to the module resolver: an import

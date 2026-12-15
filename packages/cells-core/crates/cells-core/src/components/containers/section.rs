@@ -499,7 +499,14 @@ fn title(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs, word
         |ctx: &mut PlanCtx<'_, '_>, s: &str| Source::Leaf(Leaf::GivenText(Some(ctx.intern(s))));
     match ctx.last_child_text(ComponentType::Title) {
         Some(Some(child)) => return text(ctx, &child),
-        Some(None) => return Source::absent(),
+        // A title holding a reference or an element (`<title>Part
+        // $v</title>`): its text joined in the tick, as text.
+        Some(None) => {
+            return match ctx.last_child(ComponentType::Title) {
+                Some(title) => title.port(super::title::VALUE),
+                None => Source::absent(),
+            };
+        }
         None => {}
     }
     let flags = [
