@@ -9,7 +9,7 @@
  * - a math, written as text, compared as math through math-expressions
  *   (a point's coordinates as a tuple, whether a core gives them as a tree
  *   or one entry each);
- * - a boolean, and a text, as they are;
+ * - a boolean, and a text (or a label's), as they are;
  * - a list entry by entry: each component the reference makes, or each
  *   entry of the one value it makes.
  */
@@ -79,7 +79,11 @@ function sameValue(
         );
     }
     if (typeof expected === "string") {
-        if (componentType === "text" || typeof actual === "boolean") {
+        if (
+            componentType === "text" ||
+            componentType === "label" ||
+            typeof actual === "boolean"
+        ) {
             return String(actual) === expected;
         }
         const want = asMath(expected);
