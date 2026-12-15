@@ -23,7 +23,7 @@
     ],
     "peak_heap_bytes_per_element": {
         "refs-10000": 4440,
-        "breadth-10000": 2640
+        "breadth-10000": 2590
     },
     "load_ms": {
         "refs-10000": 500
