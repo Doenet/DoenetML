@@ -52,6 +52,25 @@ spec! {
         expect { "g1.fs.expr" = "x", "g2.fs.expr" = "y" }
     }
 
+    // A copy inside a copied module reads its attribute in the copy that
+    // holds it: `$a` in `o2` is `o2`'s `a`, not `o`'s.
+    case "a module copied inside a copied module reads its attribute in that copy" {
+        doenet r#"<module name="in">
+                    <moduleAttributes><text name="item">who?</text><math name="f">x</math></moduleAttributes>
+                    <text name="p">Hello $item!</text>
+                    <math name="g">$f^2</math>
+                  </module>
+                  <module name="o">
+                    <moduleAttributes><text name="a">A</text><math name="h">y</math></moduleAttributes>
+                    <module copy="$in" item="$a" f="$h+1" name="c" />
+                  </module>
+                  <module copy="$o" a="Z" h="z" name="o2" />"#;
+        expect {
+            "o.c.p.value" = "Hello A!", "o2.c.p.value" = "Hello Z!",
+            "o.c.g.expr" = "(y + 1)^2", "o2.c.g.expr" = "(z + 1)^2",
+        }
+    }
+
     // The current core's "copy module and overwrite attribute values": a
     // copy of a copy keeps what the copy was given.
     case "a copy of a copy keeps what the copy was given" {

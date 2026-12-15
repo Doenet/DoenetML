@@ -31,7 +31,10 @@ is planned as its original was (ADR 0056).
    attribute of its name, matched exactly. Its record's children are
    parsed from the attribute's nodes instead of the element's, with the
    element's own attributes kept; a `<math>`'s text is the attribute's,
-   read when outlining settles its type. Nothing else changes: the
+   read when outlining settles its type. Its references are resolved
+   where it is written, from the parent of the module (or of the clone of
+   it that holds the element): `xmin="$xmin"` on a copy finds the `xmin`
+   nearest the copy, never the copy's own. Nothing else changes: the
    component is planned by its type's planner from that record, so any
    value type works whose planner reads its content from the record (a
    text, a number, a boolean, a math, a point).

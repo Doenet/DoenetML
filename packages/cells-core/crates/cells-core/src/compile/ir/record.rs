@@ -561,10 +561,10 @@ impl Reader<'_> {
         }
         // A module's attribute naming it is its content instead (ADR 0117),
         // read where the module's attributes are: from its parent.
-        let given = self.module_attr(ar, t, e);
-        let (given, given_scope) = match given {
-            Some((module, a)) => (Some(a), self.outlined(t).elems[module.index()].name_scope),
-            None => (None, scope),
+        let given = self.module_attr(ar, t, e).map(|(_, a)| a);
+        let given_scope = match given {
+            Some(_) => self.module_attr_scope(t, e),
+            None => scope,
         };
         if node == NodeId::NONE {
             let decls = planned_as.def().attributes;

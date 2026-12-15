@@ -172,9 +172,9 @@ The rest of the current core's tags:
   placeholder matched. `hasSameFactoring` compares two maths' factoring, also
   inside a `when`. `split` breaks a text into `text` pieces by letter, word or
   comma. `series` holds a data group's values and five-number summary.
-- Geometry. `pegboard`, `regionHalfPlane`, `regionBetweenCurves` and
-  `regionBetweenCurveXAxis` are drawn, and a point may be constrained to a
-  region. `attractToConstraint` and `constraintUnion` combine a point's
+- Geometry. `pegboard`, `regionBetweenCurves` and `regionBetweenCurveXAxis`
+  are drawn, and `regionHalfPlane` is not, as in the current core; a point
+  may be constrained to a region. `attractToConstraint` and `constraintUnion` combine a point's
   constraints. `cobwebPolyline` draws the cobweb of iterating a function, its
   vertices snapping to the cobweb and graded (at most 18 vertices).
   `periodicSet` is the set of `offset + k·period`, equal to the same set

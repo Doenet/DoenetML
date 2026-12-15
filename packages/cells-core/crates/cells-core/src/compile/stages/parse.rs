@@ -91,7 +91,7 @@ impl Parsing<'_> {
             // A module's attribute that is its text (ADR 0117) is read
             // where the attribute is written: from the module's parent.
             let scope = match self.rd.module_attr(self.ar, t, e) {
-                Some((module, _)) => self.rd.elem(t, module).name_scope,
+                Some(_) => self.rd.module_attr_scope(t, e),
                 None => name_scope,
             };
             let math = mt.and_then(|mt| self.rd.parse_math(self.ar, t, scope, component_type, &mt));

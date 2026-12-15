@@ -70,5 +70,6 @@ cells core lacked:
 - A `<subsetOfRealsInput>`'s point and interval indices count from 0
   along the shown line, as the renderer sends them. The shown points and
   intervals are worked out inside the action and are not props.
-- The bridge renders neither a `<codeEditor>` nor a
-  `<subsetOfRealsInput>` yet.
+- The bridge renders both: a `<subsetOfRealsInput>` as its number line,
+  and a `<codeEditor>` without results, since the core runs no DoenetML it
+  holds.

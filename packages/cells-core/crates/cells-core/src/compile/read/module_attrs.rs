@@ -74,6 +74,28 @@ impl Reader<'_> {
         }
     }
 
+    /// Where the module attribute that is element `e`'s content is read
+    /// (ADR 0117): from the parent of the module `e` is in, the one written
+    /// or the clone of it that holds `e`, so a reference there finds
+    /// neither that module's own components nor another copy's. A clone of
+    /// an unnamed module is not on `e`'s scope chain, so when the module
+    /// around it is itself a module, that one's parent is read instead.
+    pub(in crate::compile) fn module_attr_scope(&self, t: TemplateId, e: ElemId) -> ElemId {
+        let elems = &self.outlined(t).elems;
+        let mut s = elems[e.index()].name_scope;
+        while s != ROOT_SCOPE
+            && elems[s.index()]
+                .component_type
+                .plays(Role::ModuleAttributes)
+        {
+            s = elems[s.index()].name_scope;
+        }
+        if s != ROOT_SCOPE && elems[s.index()].component_type.plays(Role::Module) {
+            s = elems[s.index()].name_scope;
+        }
+        s
+    }
+
     /// Whether element `e` is a named child of a `<moduleAttributes>`
     /// directly in a `<module>`, or a clone of one.
     fn declares_module_attr(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
