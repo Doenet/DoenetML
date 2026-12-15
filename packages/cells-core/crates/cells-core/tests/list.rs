@@ -79,21 +79,22 @@ fn a_type_is_a_tag_name() {
     );
 }
 
-/// The typed lists' tags are gone (LISTS-1.8): each is
-/// `doenet-e0002`, naming the `<list>` to write instead.
+/// The typed lists' tags are deprecated (LISTS-1.8): the parser reads
+/// each as the `<list>` of its type, with `doenet-w0267` naming the
+/// `<list>` to write instead.
 #[test]
 fn a_typed_lists_tag_names_the_list_to_write() {
     for (tag, written) in [
-        ("mathList", "<list>"),
+        ("mathList", r#"<list type="math">"#),
         ("numberList", r#"<list type="number">"#),
         ("pointList", r#"<list type="point">"#),
-        ("tupleList", "<list>"),
+        ("tupleList", r#"<list type="math">"#),
     ] {
         let doc = load(&format!("<{tag}>1 2</{tag}>")).unwrap();
         let d = doc
             .diagnostics()
             .iter()
-            .find(|d| d.code == "doenet-e0002")
+            .find(|d| d.code == "doenet-w0267")
             .unwrap_or_else(|| panic!("{tag}: {:?}", doc.diagnostics()));
         assert!(d.message.contains(written), "{tag}: {}", d.message);
     }
