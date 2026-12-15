@@ -77,6 +77,19 @@ export default class ControlVectors extends VectorListComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
+        // Not a list (LISTS-1.3), so its number of dimensions is its own
+        // property (`$cv.numDimensions`), as it was of a `<vectorList>`.
+        stateVariableDefinitions.numDimensions = {
+            ...stateVariableDefinitions.numDimensions,
+            description:
+                "The number of dimensions of the items, the largest among them.",
+            public: true,
+            shadowVariable: true,
+            shadowingInstructions: {
+                createComponentOfType: "integer",
+            },
+        };
+
         // Control vectors are interactive editing handles for jsxgraph and have
         // no meaning in the prefigure (static) renderer. Overriding hidden to
         // always be true ensures they propagate parentHidden=true to their

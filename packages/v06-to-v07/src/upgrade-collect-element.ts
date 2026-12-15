@@ -96,7 +96,7 @@ export const upgradeCollectElement: Plugin<
         });
 
         // If the `<collect>` has a `prop` attribute, it needs to be hoisted into a `<setup>` tag
-        // and a `mathList` needs to extend the hoisted tag. E.g.
+        // and a `<list>` of the prop's type holds the prop of each component collected. E.g.
         // ```xml
         //   <collect componentType="point" name="points" from="$panel1"
         //     prop="x" assignNames="q1 q2 q3 q4 q5" />
@@ -106,7 +106,7 @@ export const upgradeCollectElement: Plugin<
         //   <setup>
         //     <collect componentType="point" name="collect_points" from="$panel1" />
         //   </setup>
-        //   <mathList name="points" extend="$collect_points.x" />
+        //   <list type="math" name="points"><repeat for="$collect_points" valueName="item">$item.x</repeat></list>
         // ```
         replaceNode(tree, (node, info) => {
             if (!isDastElement(node) || node.name !== "collect") {
@@ -139,7 +139,7 @@ export const upgradeCollectElement: Plugin<
             ).trim();
             // v0.6 matched prop names however they were capitalized; v0.7 does not.
             const propName = canonicalPropName(componentType, authoredPropName);
-            // The `mathList` will have the name originally given to the `collect`
+            // The `<list>` will have the name originally given to the `collect`
             // We need a new name for the collect.
 
             // Read the name the way every other pass does — trimmed — and generate one
@@ -204,33 +204,59 @@ export const upgradeCollectElement: Plugin<
                 );
                 listType = "math";
             }
+            // A property after a `<collect>` does not reach into what it
+            // collects in v0.7, so the list holds the property of each
+            // collected component, one iteration of a `<repeat>` each.
+            const itemName = context.uniqueName("item");
             const list: DastElement = {
                 type: "element",
-                // We assume there is a corresponding `*List` type. (E.g., `mathList`, `pointList`, etc.)
-                // If there is not, it is the author's responsibility to fix it.
-                name: `${listType}List`,
+                name: "list",
                 attributes: {
+                    type: {
+                        type: "attribute",
+                        name: "type",
+                        children: [{ type: "text", value: listType }],
+                    },
                     name: {
                         type: "attribute",
                         name: "name",
                         children: [{ type: "text", value: listName }],
                     },
-                    extend: {
-                        type: "attribute",
-                        name: "extend",
+                },
+                children: [
+                    {
+                        type: "element",
+                        name: "repeat",
+                        attributes: {
+                            for: {
+                                type: "attribute",
+                                name: "for",
+                                children: [
+                                    {
+                                        type: "macro",
+                                        path: parseReferencePath(collectName),
+                                        attributes: {},
+                                    },
+                                ],
+                            },
+                            valueName: {
+                                type: "attribute",
+                                name: "valueName",
+                                children: [{ type: "text", value: itemName }],
+                            },
+                        },
                         children: [
                             {
                                 type: "macro",
                                 path: [
-                                    ...parseReferencePath(collectName),
+                                    ...parseReferencePath(itemName),
                                     ...propPathParts(propName, node, file),
                                 ],
                                 attributes: {},
                             },
                         ],
                     },
-                },
-                children: [],
+                ],
             };
             return [setup, list];
         });

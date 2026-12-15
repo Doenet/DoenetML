@@ -167,6 +167,36 @@ describe("Point and vector lists as list components @group4", async () => {
     );
 
     it(
+        "a list of points or vectors has no number of dimensions of its own: an item's is read by its index",
+        { tags: principle("LISTS-2.3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <list type="point" name="pl">(1,2) (3,4,5)</list>
+    <list type="vector" name="vl">(1,2)</list>
+    <p name="p">$pl.numDimensions; $vl.numDimensions; $pl[2].numDimensions; $vl[1].numDimensions</p>
+    `,
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
+                p: "＿; ＿; 3; 2",
+            });
+            // after a list, `w0200` is an error (LISTS-2.3)
+            expect(
+                core
+                    .core!.diagnostics.filter(
+                        (d: any) => d.code === "doenet-w0200",
+                    )
+                    .map((d: any) => [d.type, d.message]),
+            ).eqls(
+                ["pl", "vl"].map((name) => [
+                    "error",
+                    `\`$${name}.numDimensions\` names nothing: a \`<list>\` has no property \`numDimensions\` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as \`$${name}[1].numDimensions\`.`,
+                ]),
+            );
+        },
+    );
+
+    it(
         "the points are drawn in a graph and dragged one by one",
         { tags: ["internal"] },
         async () => {
@@ -483,7 +513,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <pointList name="mixed">(1,2) (3,4,5)</pointList>
     <p name="ppl">$pl</p>
     <p name="pz">$pl[2].z <repeat for="$pl" valueName="ev">$ev.z</repeat></p>
-    <p name="pdims">$pl.numDimensions</p>
+    <p name="pdims"><repeat for="$pl" valueName="ev">$ev.numDimensions</repeat></p>
     <p name="pmixed2">$mixed[2]</p>
     `,
         });
@@ -690,7 +720,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <pointList name="pl">(1,2) (3,4,5) $P</pointList>
     <p name="ppl">$pl</p>
     <p name="pz"><repeat for="$pl" valueName="ev">$ev.z</repeat></p>
-    <p name="pdims">$pl.numDimensions</p>
+    <p name="pdims"><repeat for="$pl" valueName="ev">$ev.numDimensions</repeat></p>
     <p name="p1">$pl[1]</p>
     <p name="pPz">$P.z</p>
     `,

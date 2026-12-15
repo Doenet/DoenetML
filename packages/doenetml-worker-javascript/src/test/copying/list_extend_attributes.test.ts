@@ -277,7 +277,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
     <mathList copy="$g" name="c" />
     <mathList copy="$c" name="cc" />
     <group name="gh" hide><math>1</math></group>
-    <list type="math" name="eh">$gh</list>
+    <mathList extend="$gh" name="eh" />
     <mathList copy="$gh" name="ch" />
     <mathList copy="$ch" name="cch" />
     `,
