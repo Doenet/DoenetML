@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/cells-core", "crates/cells-docgen", "crates/cells-bench", "crates/cells-wasm"]
+members = ["crates/cells-core", "crates/cells-docgen", "crates/cells-bench", "crates/cells-gate", "crates/cells-wasm"]
 
 [workspace.package]
 edition = "2024"
