@@ -217,7 +217,6 @@ impl ComponentType {
             | StylePalette
             | StyleDefinitions
             | VariantControl
-            | Title
             | List
             | ListItem
             | InlineMath
@@ -435,6 +434,7 @@ impl ComponentType {
                 ("unit", Code),
                 ("seed", Code),
             ],
+            Title => &[("value", Is(Text))],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),

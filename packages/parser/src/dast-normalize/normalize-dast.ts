@@ -16,6 +16,7 @@ import { isDastElement } from "../types-util";
 import { repeatSugar } from "./component-sugar/repeat";
 import { conditionalContentSugar } from "./component-sugar/conditionalContent";
 import { selectSugar } from "./component-sugar/select";
+import { listSugar } from "./component-sugar/list";
 import { postponeRenderSugar } from "./component-sugar/postponeRender";
 import { pluginEnforceValidNames } from "./enforce-valid-names";
 import { pretzelSugar } from "./component-sugar/pretzel";
@@ -240,6 +241,9 @@ const pluginComponentSugar: Plugin<[], DastRoot, DastRoot> = () => {
                     break;
                 case "select":
                     selectSugar(node);
+                    break;
+                case "list":
+                    listSugar(node);
                     break;
                 case "solution":
                 case "givenAnswer":

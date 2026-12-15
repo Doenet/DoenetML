@@ -41,6 +41,28 @@
             }
         },
         {
+            "principle": "VALUES-1.1",
+            "name": "a point in a text is its coordinates",
+            "doenetML": "<point name=\"P\">(1,2)</point><text>$P</text>",
+            "expect": {
+                "shows": "(1, 2) (1, 2)"
+            }
+        },
+        {
+            "principle": "VALUES-1.1",
+            "name": "a vector in a text is its displacement, shown as a tuple",
+            "doenetML": "<vector name=\"v\" tail=\"(1,1)\" head=\"(2,4)\"/><text>$v</text>",
+            "expect": {
+                "shows": "(1, 3) (1, 3)"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3254",
+                    "reason": "the `<text>` leaves the vector out (`w0107`)"
+                }
+            }
+        },
+        {
             "principle": "VALUES-1.5",
             "name": "numbers written inside a math or a number are part of its value; a collect finds only the numbers on the page",
             "doenetML": "<section name=\"s\"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from=\"$s\" componentType=\"number\"/></p>",
@@ -748,6 +770,36 @@
                     "ref": "#3210",
                     "reason": "the warning marks the whole <boolean>"
                 }
+            }
+        },
+        {
+            "principle": "VALUES-1.4",
+            "name": "a point in a boolean is a type mix",
+            "doenetML": "<point name=\"P\">(1,2)</point><boolean>$P</boolean>",
+            "expect": {
+                "shows": "(1, 2) false",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "$P",
+                        "code": "doenet-w0203"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "VALUES-1.4",
+            "name": "a vector in a boolean is a type mix",
+            "doenetML": "<vector name=\"v\" tail=\"(1,1)\" head=\"(2,4)\"/><boolean>$v</boolean>",
+            "expect": {
+                "shows": "(1, 3) false",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "$v",
+                        "code": "doenet-w0203"
+                    }
+                ]
             }
         },
         {

@@ -394,6 +394,21 @@ const OWN_PARTS_OF_INPUT = ["label", "description", "shortDescription"];
 const SHOWS_ITEMS = new Set(["list", "sort", "shuffle"]);
 
 /**
+ * Whether `list`, a `<list>`, has a literal `type` naming a value type, a
+ * point, a vector or an interval (LISTS-2.8): it is made that typed list,
+ * which shows no children.
+ */
+function namesListOfValues(list: SerializedComponent) {
+    const attribute = attributeOf(list, "type");
+    const value = attribute === undefined ? undefined : literalText(attribute);
+    if (value === undefined) {
+        return false;
+    }
+    // matched exactly, as a tag is (TYPES-2.5)
+    return Object.prototype.hasOwnProperty.call(LIST_TYPES, value);
+}
+
+/**
  * An input written as a child of a tag that does not show its children is
  * an error at load (`doenet-e0100`, REFERENCES-1.11): an input is shown where it
  * is written, not a value, and there it can't be shown; a reference to it
@@ -800,7 +815,13 @@ export function inputsWrittenWhereNotShownAtLoad({
                         : !allClasses[tag.type].renderChildren
                           ? "notShown"
                           : undefined;
-                if (SHOWS_ITEMS.has(tag.type)) {
+                // a `<list>` whose `type` names a value, a point, a vector
+                // or an interval is the typed list, which shows no children
+                const listOfValues =
+                    tag.type === "list" && namesListOfValues(component);
+                if (listOfValues) {
+                    aroundChildren = { tag: tag.written, reason: "notShown" };
+                } else if (SHOWS_ITEMS.has(tag.type)) {
                     // its items: an input, or a wrapper's one component
                     report(
                         inputsWrittenAsItems(

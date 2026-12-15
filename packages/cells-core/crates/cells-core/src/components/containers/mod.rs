@@ -37,6 +37,7 @@ pub(crate) mod markup;
 pub(crate) mod media;
 pub(crate) mod reference;
 pub mod section;
+pub(crate) mod title;
 pub(crate) mod video;
 
 pub(crate) mod blocks;
@@ -57,10 +58,6 @@ mod document_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "short_description.spec.rs"]
 mod short_description_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "title.spec.rs"]
-mod title_spec;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "inline_math.spec.rs"]
@@ -294,11 +291,6 @@ pub mod sticky_group {
 // element's attributes (`Document::attr_text`), not state.
 
 containers! {
-    /// `<title>`: the heading of the document or of the section it sits in.
-    title: ["title"] {
-        list_item: Title,
-    };
-
     /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
     /// shows the referent's value.
     inline_math: ["m"] {

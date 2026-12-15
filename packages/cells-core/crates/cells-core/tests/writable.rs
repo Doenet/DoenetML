@@ -97,9 +97,12 @@ fn census() {
     // action writes: `sir.doenet`'s six rows count one each here. An
     // award's feedback (`feedbackText`, its first feedback) is a given
     // text no student's action writes: the golden set's six answers count
-    // one each here.
+    // one each here. A `<title>`'s `value` (ADR 0058, amended 2026-12-14)
+    // is its text joined, a given text where the title is literal, which
+    // no student's action writes: `sir.doenet`'s three titles count one
+    // each here.
     assert_eq!(golden.0, 474, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1898, "sir.doenet as Context counted it");
+    assert_eq!(sir.0, 1901, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each.

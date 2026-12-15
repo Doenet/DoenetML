@@ -1,5 +1,5 @@
 S	
-! Expression too deeply nested (at 25): deeper than math is re	( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( 
+! Expression too deeply nested: deeper than math is read; spli	( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( 
 S	( ( ( ( ( ( ( ( x + 1 ) ) ) ) ) ) ) )
 N	( ( ( ( 2 ) ^ 2 ) ) ^ 2 )
 S	( ( 2 ) + x )
@@ -30,7 +30,7 @@ S	( 0 , 1 )
 S	( 0 , 1 ]
 S	( 0 , 4 )
 N	( 1 )
-! Expecting ) (at 7)	( 1 + 2
+! Expecting )	( 1 + 2
 S	( 1 , 2 )
 S	( 1 , 2 ) + ( 3 , 4 )
 S	( 1 , 2 ) cellN0
@@ -90,9 +90,9 @@ S	( x , 3 ]
 S	( x , x ^ 2 )
 S	( y , - x )
 N	+ e
-! Expression too deeply nested (at 63): deeper than math is re	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
-! Expression too deeply nested (at 63): deeper than math is re	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
-! Expression too deeply nested (at 63): deeper than math is re	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+! Expression too deeply nested: deeper than math is read; spli	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+! Expression too deeply nested: deeper than math is read; spli	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+! Expression too deeply nested: deeper than math is read; spli	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 N	- 0.5
 N	- 1
 N	- 1 / 0
@@ -261,7 +261,7 @@ N	2 / 3
 N	2 / 7
 N	2 E
 N	2 E + 3 + 3 E + 2
-! Expression too deeply nested (at 73): deeper than math is re	2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 
+! Expression too deeply nested: deeper than math is read; spli	2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 
 N	2 ^ - 1
 N	2 ^ 3
 N	2 ^ 3 ^ 2
@@ -1249,7 +1249,7 @@ N	max( cellN13 , cellN14 )
 N	max( cellN14 , cellN15 )
 N	max( cellN16 , cellN17 )
 N	max( cellN16 , cellN17 )8
-! Expecting ) (at 15)	max( cellN4 , 1
+! Expecting )	max( cellN4 , 1
 N	max( cellN4 , 2 cellN5 )
 N	max( cellN4 , cellN5 )
 N	max( cellN5 , cellN6 )
@@ -1372,7 +1372,7 @@ S	sin( cellN17 x ) e ^ ( cellN18 x / 10 ) + sqrt( x ) + x ^ ( 1 / 3 )
 N	sin( cellN2 )
 S	sin( cellN2 x )
 N	sin( infinity )
-! Expression too deeply nested (at 63): deeper than math is re	sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( 
+! Expression too deeply nested: deeper than math is read; spli	sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( 
 N	sinh( - 0.5 )
 N	sinh( - 0.7 )
 N	sinh( - 1 )
@@ -1485,7 +1485,7 @@ S	x ^ 2x ^ 2
 S	x ^ 3
 S	x ^ 4 - 8 x ^ 2 + 8
 S	x ^ 4 - 8 x ^ 2 + cellN19
-! Expression too deeply nested (at 38): deeper than math is re	x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ 
+! Expression too deeply nested: deeper than math is read; spli	x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ 
 S	x cellN0
 S	x cellN0 + cellN1
 S	x elementof R

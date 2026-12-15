@@ -1812,6 +1812,8 @@ mod tests {
         // flag, which a section-wide check work's limit is under.
         // #2945 added `host_word`, a word of the document's language the
         // host gave the load (a section's name and title template).
+        // `last_child` came with a section's title that is not literal
+        // text, which reads its `<title>` child's `value`.
         // The markup-text group (ADR 0119) added `children_doenetml`, a
         // `<displayDoenetML>`'s children as DoenetML; the parsons group
         // added `children_through`, a parsons's blocks read through its
@@ -1821,7 +1823,7 @@ mod tests {
         // `inner_expr`, a child's prop as a math cell (an ODE's right-hand
         // side), and `children_source`, the children written back as
         // DoenetML (a code editor's prefill).
-        const PLAN_CTX_METHODS: usize = 73;
+        const PLAN_CTX_METHODS: usize = 74;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

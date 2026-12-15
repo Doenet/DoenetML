@@ -378,8 +378,10 @@ but some ADRs and comments still mention it.
 collection (`Flow::Aggregate`, declared in a type's table as
 `aggregate(op, collection)`). Examples are the document's and a section's
 credit, a section's number, and the count of a collect or a polyline. The
-build computes it from the tree it stamped (`build/expand/aggregate.rs`).
-Nothing overrides an aggregate, and a copy gets its own. An aggregate over
+build computes it from the tree it stamped (`build/expand/aggregate.rs`),
+and the template graph makes it over its templates
+(`compile/graph/aggregate.rs`), by the same walks (`src/aggregate.rs`,
+`AggregateTree`). Nothing overrides an aggregate, and a copy gets its own. An aggregate over
 a collection that crosses a repeat is a counted value.
 
 **Alternate name** — The current core's spelling of a prop, accepted in

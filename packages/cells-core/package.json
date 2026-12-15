@@ -75,6 +75,8 @@
                 "scripts/**",
                 "fixtures/sir.doenet",
                 "../static-assets/src/data/atom-database.csv",
+                "fuzz/seeds/**",
+                "fuzz/regressions/**",
                 "Cargo.toml",
                 "Cargo.lock"
             ],
