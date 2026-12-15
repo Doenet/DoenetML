@@ -30,6 +30,10 @@ component! {
     flags: [copyable, symbolic],
     renders: InGraph,
     roles: [Function],
+    // inputs-ode group
+    // `<function extend="$ode.numericalSolution"/>`: the math it extends
+    // is its one child, its formula (ADR 0118).
+    extend_value: Children,
     default_prop: expr,
     props {
         // Rendered: a renderer writes it in math notation (`<me>$f</me>`).

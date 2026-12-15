@@ -88,10 +88,13 @@ impl Parsing<'_> {
                 node,
                 ..
             } = *self.rd.elem(t, e);
-            let math = mt.and_then(|mt| {
-                self.rd
-                    .parse_math(self.ar, t, name_scope, component_type, &mt)
-            });
+            // A module's attribute that is its text (ADR 0117) is read
+            // where the attribute is written: from the module's parent.
+            let scope = match self.rd.module_attr(self.ar, t, e) {
+                Some(_) => self.rd.module_attr_scope(self.ar, t, e),
+                None => name_scope,
+            };
+            let math = mt.and_then(|mt| self.rd.parse_math(self.ar, t, scope, component_type, &mt));
             // The author's math that doesn't parse is a warning, and the
             // math is the blank (VALUES-1.2, DIAGNOSTICS-2.2).
             let math = match math {
@@ -117,7 +120,16 @@ impl Parsing<'_> {
     /// its children as the type reads them, parsed where the element sits.
     fn parse_records(&mut self, to_plan: &[(TemplateId, ElemId)], parsed: &mut Parsed) {
         for &(t, e) in to_plan {
-            if self.tables[t.index()].is_box(e) || self.rd.elem(t, e).cloned {
+            if self.tables[t.index()].is_box(e) {
+                continue;
+            }
+            // A clone has its original's record, unless a module's
+            // attribute is its content (ADR 0117).
+            if self.rd.elem(t, e).cloned {
+                if self.rd.module_attr(self.ar, t, e).is_some() {
+                    let record = self.rd.parse_record(self.ar, t, e);
+                    parsed.records.insert((t, e), record);
+                }
                 continue;
             }
             let def = self.rd.elem(t, e).planned_as.def();

@@ -46,8 +46,8 @@
       "instructions": 1000,
       "kept_bytes": 217335,
       "load_allocs": 61368,
-      "load_bytes": 17698471,
-      "load_peak_bytes": 4079196,
+      "load_bytes": 17699671,
+      "load_peak_bytes": 4080396,
       "tick_bytes": 8788
     },
     "depth-10000": {
@@ -125,9 +125,9 @@
       "changed": 1003,
       "instructions": 2002,
       "kept_bytes": 912028,
-      "load_allocs": 582631,
-      "load_bytes": 67436841,
-      "load_peak_bytes": 7368095,
+      "load_allocs": 582633,
+      "load_bytes": 67437025,
+      "load_peak_bytes": 7368159,
       "tick_bytes": 51508999
     },
     "symbolic-10000": {
@@ -135,29 +135,29 @@
       "changed": 10003,
       "instructions": 20002,
       "kept_bytes": 8648388,
-      "load_allocs": 5874509,
-      "load_bytes": 692486686,
-      "load_peak_bytes": 73684808,
+      "load_allocs": 5874511,
+      "load_bytes": 692486870,
+      "load_peak_bytes": 73684872,
       "tick_bytes": 515172975
     },
     "symrepeat-1000": {
       "cells": 3029,
       "changed": 1003,
       "instructions": 2002,
-      "kept_bytes": 3478135,
-      "load_allocs": 378179,
-      "load_bytes": 46234236,
-      "load_peak_bytes": 5721053,
+      "kept_bytes": 3478399,
+      "load_allocs": 378183,
+      "load_bytes": 46234516,
+      "load_peak_bytes": 5721317,
       "tick_bytes": 47966944
     },
     "symrepeat-10000": {
       "cells": 30028,
       "changed": 10003,
       "instructions": 20002,
-      "kept_bytes": 34785384,
-      "load_allocs": 3771281,
-      "load_bytes": 454261401,
-      "load_peak_bytes": 52675660,
+      "kept_bytes": 34785648,
+      "load_allocs": 3771285,
+      "load_bytes": 454261681,
+      "load_peak_bytes": 52675924,
       "tick_bytes": 479946823
     }
   }

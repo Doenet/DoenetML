@@ -1,0 +1,43 @@
+.doenet-document .code-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 100%;
+    margin: 8px 0;
+
+    /* Beside the results note, the editor and the note share the row. */
+    &.code-editor-start {
+        flex-direction: row-reverse;
+    }
+
+    &.code-editor-end {
+        flex-direction: row;
+    }
+
+    &.code-editor-start > *,
+    &.code-editor-end > * {
+        flex: 1 1 0;
+    }
+
+    & .code-editor-source {
+        flex: none;
+        min-width: 0;
+        overflow: auto;
+        border: 1px solid var(--canvasText);
+        border-radius: 4px;
+    }
+
+    & .code-editor-plain {
+        margin: 0;
+        padding: 4px;
+        font-family: monospace;
+        white-space: pre-wrap;
+    }
+
+    & .code-editor-results {
+        padding: 8px;
+        border: 1px dashed var(--canvasText);
+        border-radius: 4px;
+        font-style: italic;
+    }
+}

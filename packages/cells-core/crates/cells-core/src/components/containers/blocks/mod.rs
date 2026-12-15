@@ -119,6 +119,22 @@ containers! {
     };
 }
 
+// markup-text group
+containers! {
+    /// `<givenAnswer>`: a `<solution>` the reader reveals under the name
+    /// "Answer" (the current core's `GivenAnswer` extends `Solution`);
+    /// `open` is its own state (0 or 1).
+    given_answer: ["givenAnswer"] {
+        props {
+            open: attr(0.0) { interactive, rendered },
+        }
+    };
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "given_answer.spec.rs"]
+mod given_answer_spec;
+
 /// `<proof>`: its definition and its planner.
 pub(crate) mod proof {
     use crate::compile::api::*;

@@ -16,10 +16,14 @@ impl SourceReader<'_> {
     }
 
     /// Whether a child node is presentation a renderer reads rather than
-    /// content a planner does: a `<label>` or `<shortDescription>` element.
+    /// content a planner does: a `<label>`, `<shortDescription>` or
+    /// `<description>` element (the last added by the markup-text group).
     pub(in crate::compile) fn is_presentation_child(&self, n: NodeId) -> bool {
         self.dast.kind(n) == NodeKind::Element
-            && matches!(self.dast.str(n), "label" | "shortDescription")
+            && matches!(
+                self.dast.str(n),
+                "label" | "shortDescription" | "description"
+            )
     }
 
     /// Whether a child node is an input its element owns (ADR 0045): an

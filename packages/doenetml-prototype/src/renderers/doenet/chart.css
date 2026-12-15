@@ -1,0 +1,21 @@
+/* A chart's data, as a table: its categories over its values, captioned
+   by its type. */
+.doenet-document .chart-data {
+    margin: 12px 0;
+
+    & caption {
+        text-align: start;
+        padding-bottom: 3px;
+        font-style: italic;
+    }
+
+    & th,
+    & td {
+        padding: 3px 10px;
+        text-align: end;
+    }
+
+    & th {
+        border-bottom: thin solid var(--canvasText);
+    }
+}

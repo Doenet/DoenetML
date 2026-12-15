@@ -1,0 +1,87 @@
+//! `<substitute>` (`substitute.test.ts`): what it holds with a match
+//! replaced, in a math or a text.
+
+use crate::spec;
+
+spec! {
+    substitute;
+
+    case "in a math, everywhere, nested" {
+        doenet r#"<substitute name="one" match="x" replacement="b">alpha+x^2</substitute>
+                  <substitute name="two" type="math" match="x" replacement="b">
+                    <substitute type="math" match="alpha" replacement="d"><math>x^2+alpha + x/alpha</math></substitute>
+                  </substitute>
+                  <substitute name="num" match="1" replacement="2">x+1</substitute>"#;
+        expect { "one.expr" = "α + b^2", "two.expr" = "b^2 + d + b/d", "num.expr" = "x + 1" }
+    }
+
+    case "simplify, and parameters that follow values" {
+        doenet r#"<substitute name="s" match="x" replacement="y" simplify>x+y</substitute>
+                  <substitute name="n" match="x" replacement="y">x+y</substitute>
+                  <mathInput name="original" prefill="y+x^2"/>
+                  <mathInput name="m" prefill="x"/>
+                  <mathInput name="r" prefill="b"/>
+                  <substitute name="d" match="$m" replacement="$r">$original</substitute>"#;
+        expect { "s.expr" = "2 y", "n.expr" = "y + y", "d.expr" = "y + b^2" }
+        request { "original.expr" = "q/x" }
+        expect { "d.expr" = "q/b" }
+        request { "m.expr" = "c" }
+        expect { "d.expr" = "q/x" }
+        request { "m.expr" = "q", "r.expr" = "m^2" }
+        expect { "d.expr" = "m^2/x" }
+    }
+
+    case "without a match or a replacement, the math as it is" {
+        doenet r#"<substitute name="s" match="x">x+1</substitute>
+                  <substitute name="t" type="text" replacement="y">x+1</substitute>"#;
+        expect { "s.expr" = "x + 1", "t.value" = "x+1" }
+    }
+
+    case "a request writes the math back" {
+        doenet r#"<mathInput name="orig" prefill="x+y"/>
+                  <substitute name="s" match="x" replacement="z">$orig</substitute>
+                  <mathInput name="orig2" prefill="x+y"/>
+                  <substitute name="bad" match="x" replacement="y">$orig2</substitute>
+                  <mathInput name="mi" bindValueTo="$s"/>
+                  <mathInput name="mb" bindValueTo="$bad"/>"#;
+        expect { "s.expr" = "z + y" }
+        request { "mi.expr" = "2 z" }
+        expect { "orig.expr" = "2 x", "s.expr" = "2 z" }
+        request { "mi.expr" = "x + z" }
+        dropped(1)
+        expect { "orig.expr" = "2 x" }
+        request { "mb.expr" = "y" }
+        dropped(1)
+        expect { "orig2.expr" = "x + y" }
+    }
+
+    case "in a text, by each setting" {
+        doenet r#"<substitute name="one" type="text" match="Be" replacement="cHe">Big banana BerAtes brown bErry.</substitute>
+                  <substitute name="mc" type="text" match="Be" replacement="cHe" matchCase>Big banana BerAtes brown bErry.</substitute>
+                  <substitute name="pc" type="text" match="Be" replacement="cHe" preserveCase>Big banana BerAtes brown bErry.</substitute>
+                  <substitute name="ww" type="text" match="a" replacement="the" matchWholeWord>a banana, a cat</substitute>
+                  <substitute name="up" type="TEXT" match="x" replacement="y">xz</substitute>"#;
+        expect {
+            "one.value" = "Big banana cHerAtes brown cHerry.",
+            "mc.value" = "Big banana cHerAtes brown bErry.",
+            "pc.value" = "Big banana CHerAtes brown cHerry.",
+            "ww.value" = "the banana, the cat",
+            "up.value" = "yz"
+        }
+    }
+
+    case "a text that follows a value" {
+        doenet r#"<textInput name="ti" prefill="hello there"/>
+                  <textInput name="m" prefill="e"/>
+                  <substitute name="s" type="text" match="$m" replacement="a">$ti</substitute>"#;
+        expect { "s.value" = "hallo thara" }
+        request { "ti.value" = "bee", "m.value" = "b" }
+        expect { "s.value" = "aee" }
+    }
+
+    case "a type it does not take is math" {
+        doenet r#"<substitute name="s" type="banana" match="x" replacement="y">x+1</substitute>"#;
+        expect { "s.expr" = "y + 1" }
+        diagnostics["cells-invalid-attribute-value"]
+    }
+}
