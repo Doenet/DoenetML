@@ -30,21 +30,21 @@ must still change from elsewhere, so `disabled` cannot be a hold.
 
 ## Decision
 
-1. **`disabled` is a third flag every type ends its table with**
-   (`HOLD_PROPS`, `PropFrom::Hold`), planned by `plan_hold` as `fixed` is:
+1. **`disabled` is a third flag the types that take it end their table
+   with** (`HOLD_PROPS`, `PropFrom::Hold`): what a reader works (`flags:
+   [worked]`) and containers (`ComponentDef::has_disabled`). It is planned
+   by `plan_hold` as `fixed` is:
    the element's own attribute, else the nearest container's, else the
    referent's of a copy, else 0 (a value a request may set where the
    source names `disabled` in a reference). It holds nothing
    (`HoldAttr::holds` is no type).
 2. **Only some types take it** (`ComponentType::takes_disabled`): what a
-   reader works (`reader_works`: an input, an input another type makes,
-   ADR 0045, or a type with an action of its own, so a button, an answer,
-   a Parsons problem, a pretzel, a paginator's controls), and a container
-   (`<ref>` and `<solution>` among them), but not a `<choice>`, whose own
-   `disabled` is not modelled. A container's `submitAllAnswers` is its
-   answers' check work, not something a reader works it by. On any other
-   type the attribute is not read, so the unread check refuses it (ADR
-   0021), and the flag is the constant 0. The types that had a `disabled`
+   reader works, which its definition says (`flags: [worked]`: an input,
+   an input another type makes, ADR 0045, a button, an answer, a Parsons
+   problem, a pretzel, a paginator's controls), and a container (`<ref>`
+   and `<solution>` among them), but not a `<choice>`, whose own
+   `disabled` is not modelled. Any other type has no `disabled`: the
+   attribute is not read, so the unread check refuses it (ADR 0021). The types that had a `disabled`
    of their own (the Parsons problem, the pretzel and its boxes, the
    paginator's controls) now have this one; what else stops them is
    their `closed`, below. An input another type plans (a pretzel's box, a
@@ -92,8 +92,19 @@ fixed button, or one in a fixed section, still acts.
 
 ## Consequences
 
-- Every element has one more slot. A flag the source decides is a pooled
-  constant (ADR 0028): most cost snapshots do not change. A fraction
+- **Why only these types have the slot.** A first version gave every type
+  the flag, as `fixed`. Even as a pooled constant, a slot costs every
+  element a plan port, a graph node and a prop-cell entry through the
+  compile: the performance gate's shapes, mostly numbers and points, kept
+  about 30 B more per element (depth-10000 +15.5%), and their peak heap
+  rose 3–6%, refs-10000 +28.6% (its copies and aliases each carry the
+  slot). With the slot only on what a reader works and on containers,
+  the shapes' peak heap is within 0.3% of before and the kept bytes 36 B
+  per document. A container's slot still costs the long session's load
+  of `sir.doenet` 12 pages (216 against 204 recorded; 207 without
+  containers'), which is open.
+- A flag the source decides is a pooled constant (ADR 0028): most cost
+  snapshots do not change. A fraction
   input in an answer has a cell more, its boxes' reference to the
   answer's `disabled`; a pretzel two cells and two instructions more; a
   `<conditionalContent>` whose cases hold an input one, the stand-in

@@ -12,7 +12,7 @@ component! {
     /// is an essential math cell (typing writes a parsed handle) and `value`
     /// evaluates it; a request on `value` writes a constant expression.
     tags: ["mathInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Math,
     roles: [ImplicitInput],
     response: Math(expr),

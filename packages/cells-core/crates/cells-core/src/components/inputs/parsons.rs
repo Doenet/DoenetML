@@ -53,7 +53,7 @@ component! {
     /// accepts, and `partialCredit` (1 exactly when correct) how close it
     /// is. `$p` is the problem itself, read through its props (D46).
     tags: ["parsons"],
-    flags: [container],
+    flags: [container, worked],
     sequence: [initialOrder, solutionOrder, solutionIndents],
     props {
         numBlocks: by_planner,

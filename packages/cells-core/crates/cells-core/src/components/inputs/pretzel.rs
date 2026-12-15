@@ -52,7 +52,7 @@ component! {
     /// mark each distractor `x`, else 0; `credit` is what the last submit
     /// took of it (0 when hand graded).
     tags: ["pretzel"],
-    flags: [container],
+    flags: [container, worked],
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(creditAchievedIfSubmit, credit),
     sequence: [problemOrder, answerProblems, currentResponses, submittedResponses]
@@ -203,7 +203,7 @@ pub(crate) mod response {
         /// The box a student types a problem's number into, or `x`: a
         /// text input its problem plans.
         tags: ["_pretzelResponse"],
-        flags: [owned],
+        flags: [owned, worked],
         props {
             value: by_planner { text, interactive, rendered },
             // A circuit's first box, which takes nothing: its `disabled`

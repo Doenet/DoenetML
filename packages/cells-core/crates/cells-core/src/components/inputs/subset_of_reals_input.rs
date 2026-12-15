@@ -33,7 +33,7 @@ component! {
     /// the subset, rounded to `dx`. `xMin`, `xMax` (-10, 10) bound where a
     /// point goes; `width`, `height` and `xLabel` are presentation.
     tags: ["subsetOfRealsInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: SubsetOfReals,
     text: Math(subsetValue, subsetValue),
     default_prop: subsetValue,

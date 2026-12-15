@@ -1298,6 +1298,9 @@ pub struct Flags {
     pub copyable: bool,
     /// The children are rendered; `extend` copies them deeply.
     pub container: bool,
+    /// A reader works it: an input, a button, an answer. With a
+    /// container, it has `disabled` (ADR 0122).
+    pub worked: bool,
     /// Planned as math cells; not allowed in a branch interface.
     pub symbolic: bool,
     /// Made by the builder, never by a tag in the source.

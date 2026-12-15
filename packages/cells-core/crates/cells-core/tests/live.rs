@@ -253,10 +253,10 @@ fn census() {
     // (ANSWERS-1.5, amended): 2 more. A polygon's and a triangle's perimeter and
     // area are one `PolygonMeasures` each (ADR 0107): `polygons.doenet`'s
     // two and `sticky.doenet`'s two have 4 more, the sticky group's live
-    // since it reads its members whole. Every type's `disabled` (ADR 0122),
-    // which a choice's interface stand-in chooses among the cases' as it
-    // does `fixed`: `choices.doenet`'s three have 3 more, all dead.
-    assert!(golden[0] <= 200 && golden[1] == 349, "{golden:?}");
+    // since it reads its members whole. `disabled` (ADR 0122), which a
+    // choice's interface stand-in of a type that has it chooses among the
+    // cases' as it does `fixed`: `choices.doenet`'s one has 1 more, dead.
+    assert!(golden[0] <= 200 && golden[1] == 347, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

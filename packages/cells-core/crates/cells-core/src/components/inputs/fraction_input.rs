@@ -21,7 +21,7 @@ component! {
     /// numeric `<math>`) shows over 1, and typing into it is dropped: a
     /// number cell holds no expression (ADR 0005).
     tags: ["fractionInput"],
-    flags: [copyable, not_extendable],
+    flags: [copyable, not_extendable, worked],
     reads_as: Math,
     response: Math(expr),
     text: Math(expr, value),
@@ -64,7 +64,7 @@ pub(crate) mod part {
         /// A box of a `<fractionInput>`, its numerator or its denominator:
         /// a math input, planned with its fraction input.
         tags: ["_fractionInputComponent"],
-        flags: [owned],
+        flags: [owned, worked],
         props {
             value: by_planner { interactive, rendered, expr_of: expr },
             expr: by_planner { interactive, rendered, expr_of: expr },

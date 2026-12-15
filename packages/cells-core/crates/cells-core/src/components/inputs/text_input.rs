@@ -11,7 +11,7 @@ component! {
     /// to another text cell. Typing interns the text and requests the id.
     /// `immediateValue` is the same cell.
     tags: ["textInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Text,
     roles: [ImplicitTextInput],
     response: Text(value),

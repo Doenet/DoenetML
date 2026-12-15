@@ -429,7 +429,13 @@ impl Planning<'_> {
         let closed = component_type
             .prop_index("closed")
             .map(|pi| Source::own(Port::table(pi)));
-        let in_answer = if component_type.is_input() || component_type.is_inner_input() {
+        // What a reader enters into: not a button, an answer, or a
+        // container of what it works (a Parsons problem).
+        let enters = component_type.reader_works()
+            && !component_type.is_button()
+            && !component_type.takes_submissions()
+            && !component_type.container();
+        let in_answer = if enters {
             self.answer_disabled(t, e)?
         } else {
             None

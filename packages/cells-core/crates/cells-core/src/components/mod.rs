@@ -90,15 +90,14 @@ pub(crate) const BOOLEAN_INPUT_LABEL_POSITIONS: &[&str] =
 pub const ANCHOR_PRESENTATION_ATTRS: &[&str] = &["positionFromAnchor", "draggable"];
 /// A point the core makes (a point list's, a reference child's of two
 /// cells): its props that no element gives, each a constant: shown, not
-/// constrained, draggable, not held and not disabled (ADR 0080, ADR 0070,
-/// ADR 0087, ADR 0122). Not state, so a made point has no essential key.
-pub const MADE_POINT: [(&str, f64); 6] = [
+/// constrained, draggable and not held (ADR 0080, ADR 0070, ADR 0087). Not
+/// state, so a made point has no essential key.
+pub const MADE_POINT: [(&str, f64); 5] = [
     ("hide", 0.0),
     ("constraintUsed", 0.0),
     ("draggable", 1.0),
     ("fixed", 0.0),
     ("fixLocation", 0.0),
-    ("disabled", 0.0),
 ];
 pub use geometry::{MAX_RIGID_VERTICES, MAX_VERTICES};
 pub use values::MAX_TUPLE;
@@ -1294,19 +1293,11 @@ impl ComponentType {
         self.def().flags.symbolic
     }
 
-    /// Whether a reader works a component of the type: an input (one
-    /// another type makes included), or a type with an action of its own,
-    /// a button, an answer, a Parsons problem.
+    /// Whether a reader works a component of the type (`flags: [worked]`):
+    /// an input (one another type makes included), a button, an answer,
+    /// a Parsons problem, a paginator's controls.
     pub fn reader_works(self) -> bool {
-        // A container's `submitAllAnswers` is its answers' check work
-        // (ADR 0097), not something a reader works it by.
-        self.is_input()
-            || self.is_inner_input()
-            || self
-                .def()
-                .actions
-                .iter()
-                .any(|a| a.event == Event::Act && a.name != "submitAllAnswers")
+        self.def().flags.worked
     }
 
     /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
@@ -1314,7 +1305,7 @@ impl ComponentType {
     /// inside (`<ref>`, `<solution>` and the spreadsheet among them). A
     /// `<choice>`'s is not modelled.
     pub fn takes_disabled(self) -> bool {
-        self.reader_works() || (self.container() && self != ComponentType::Choice)
+        self.def().has_disabled() && self != ComponentType::Choice
     }
 
     /// The position of the type's `disabled`: one it declares itself (a
@@ -1343,14 +1334,12 @@ impl ComponentType {
         self.def().submit.is_some() && !self.def().flags.internal
     }
 
-    /// Whether the type is an input another type makes: one it owns
-    /// ([`InnerInput`], ADR 0045), a fraction input's box, or an internal
-    /// type a reader types into, a matrix input's entry.
+    /// Whether the type is an input another type owns ([`InnerInput`],
+    /// ADR 0045): a fraction input's box, a pretzel's.
     pub fn is_inner_input(self) -> bool {
         ComponentType::ALL
             .iter()
             .any(|owner| owner.inner().iter().any(|i| i.ty == self))
-            || (self.def().flags.internal && self.prop_defs().iter().any(|d| d.interactive))
     }
 
     /// Whether the type is a button: a reader presses it, and it acts.
@@ -1378,8 +1367,14 @@ impl ComponentType {
     /// a type with no props (the refused box).
     pub fn hold_prop(self, k: usize) -> Option<usize> {
         debug_assert!(k < HOLD_PROPS.len());
+        // A type with no `disabled` ends with the other two (ADR 0122).
+        let flags = if self.def().has_disabled() {
+            HOLD_PROPS.len()
+        } else {
+            DISABLED
+        };
         let n = self.prop_defs().len();
-        (n >= HOLD_PROPS.len()).then(|| n - HOLD_PROPS.len() + k)
+        (k < flags && n >= flags).then(|| n - flags + k)
     }
 
     /// The type a bare reference to a component of this type reads as.
@@ -1971,6 +1966,24 @@ mod tests {
     /// No file outside `components/` names a type or reads a prop's
     /// position (ADR 0038): what the core needs of a type it reads from the
     /// type's definition, a role, a declaration or a machinery.
+    /// What a reader works says so (`worked`, ADR 0122): an input, one a
+    /// type makes, a button and an answer have `disabled`.
+    #[test]
+    fn an_input_a_button_and_an_answer_have_disabled() {
+        for t in ComponentType::ALL {
+            let works =
+                t.is_input() || t.is_inner_input() || t.is_button() || t.takes_submissions();
+            if works {
+                assert!(t.reader_works(), "<{}> is worked: flags: [worked]", t.tag());
+                assert!(
+                    t.hold_prop(super::DISABLED).is_some(),
+                    "<{}> has disabled",
+                    t.tag()
+                );
+            }
+        }
+    }
+
     #[test]
     fn the_core_names_no_type() {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");

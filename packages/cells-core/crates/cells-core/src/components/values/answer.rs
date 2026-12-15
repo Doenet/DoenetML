@@ -19,7 +19,7 @@ component! {
     /// and `submitted` are then their first entries. Every other answer's
     /// are empty.
     tags: ["answer"],
-    flags: [copyable, symbolic],
+    flags: [copyable, symbolic, worked],
     list_item: Answer,
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     submit: Copies(response, submitted, responseIndices, submittedIndices),

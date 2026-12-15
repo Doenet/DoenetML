@@ -95,6 +95,7 @@ pub(crate) mod controls {
         /// `nextLabel` and `pageLabel`, as written, else the renderer's
         /// words in the document's language.
         tags: ["paginatorControls"],
+        flags: [worked],
         props {
             currentPage: by_planner { rendered },
             numPages: by_planner { rendered },

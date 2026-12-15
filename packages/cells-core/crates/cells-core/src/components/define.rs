@@ -159,6 +159,10 @@ pub(super) const HOLD_FLAGS: [Prop; 3] = [
 /// The table of a type that declares no props: the flags alone.
 pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
 
+/// The table of a type that declares no props and has no `disabled`:
+/// `fixed` and `fixLocation` alone (ADR 0122).
+pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(2).0;
+
 /// A number display setting of the same name ([`PropFrom::Display`]): an
 /// output the renderer reads, so `rendered`; not given without the
 /// attribute.
@@ -355,6 +359,7 @@ pub(super) const fn definition(
         flags: Flags {
             copyable: false,
             container: false,
+            worked: false,
             symbolic: false,
             internal: false,
             owned: false,
@@ -421,6 +426,17 @@ impl ComponentDef {
     pub(super) const fn container(mut self) -> Self {
         self.flags.container = true;
         self
+    }
+    /// A reader works it (an input, a button, an answer): it has
+    /// `disabled` (ADR 0122).
+    pub(super) const fn worked(mut self) -> Self {
+        self.flags.worked = true;
+        self
+    }
+    /// Whether its table ends with `disabled` (ADR 0122): what a reader
+    /// works, and a container, which passes it on.
+    pub(super) const fn has_disabled(&self) -> bool {
+        self.flags.worked || self.flags.container
     }
     pub(super) const fn symbolic(mut self) -> Self {
         self.flags.symbolic = true;
@@ -1176,7 +1192,14 @@ macro_rules! component {
         pub(crate) const DEFINITION: $crate::components::ComponentDef =
             $crate::components::define::definition(
                 &[$($tag),+],
-                $crate::components::define::ONLY_HOLD_FLAGS,
+                if $crate::components::define::definition(&[], &[])
+                    $($(.$flag())*)?
+                    .has_disabled()
+                {
+                    $crate::components::define::ONLY_HOLD_FLAGS
+                } else {
+                    $crate::components::define::ONLY_FIXED_FLAGS
+                },
             )
                 $(.planner_argument({
                     const ARGUMENT: &$crate::components::PlannerArgument = &$argument;
@@ -1440,7 +1463,9 @@ macro_rules! component {
                 $(.owner($crate::components::ComponentType::$owner))?
                 .planner($crate::components::define::component!(@planner [$($argument)?] $($pkind $(($pfn))?)?));
 
-        const PROPS: &[$crate::components::PropDef] = &$crate::components::define::props([
+        /// The table with every flag; a type with no `disabled` (ADR 0122)
+        /// leaves the last out.
+        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] = &$crate::components::define::props([
             $(
                 $crate::components::define::component!(@prop $kind $pname $(($($karg)*))?)
                     $($(.$opt($(stringify!($oval))?))*)?,
@@ -1454,6 +1479,15 @@ macro_rules! component {
             $crate::components::define::HOLD_FLAGS[1],
             $crate::components::define::HOLD_FLAGS[2],
         ]);
+        const PROPS: &[$crate::components::PropDef] =
+            if $crate::components::define::definition(&[], &[])
+                $($(.$flag())*)?
+                .has_disabled()
+            {
+                PROPS_WITH_DISABLED
+            } else {
+                PROPS_WITH_DISABLED.split_at(PROPS_WITH_DISABLED.len() - 1).0
+            };
 
         $(
             /// The parameters this type's planner introduces that no
@@ -1486,7 +1520,7 @@ macro_rules! component {
             /// The props in table order, then the flags that hold the
             /// element absent, for the compile to plan (ADR 0087).
             pub(crate) fn into_vec(self) -> Vec<T> {
-                vec![
+                let mut v = vec![
                     $(self.$pname,)*
                     $(
                         $crate::components::define::component!(@with $anch self.anchorX),
@@ -1494,15 +1528,19 @@ macro_rules! component {
                     )?
                     T::absent(),
                     T::absent(),
-                    T::absent(),
-                ]
+                ];
+                if PROPS.len() > v.len() {
+                    v.push(T::absent());
+                }
+                v
             }
         }
 
         /// The table's declared props, without the hold flags every table
         /// ends with (ADR 0087), which no planner writes.
         #[allow(dead_code)]
-        const PROPS_LEN: usize = PROPS.len() - $crate::components::define::HOLD_FLAGS.len();
+        const PROPS_LEN: usize =
+            PROPS_WITH_DISABLED.len() - $crate::components::define::HOLD_FLAGS.len();
 
         /// The props in table order, with no allocation.
         impl<T> IntoIterator for Props<T> {
