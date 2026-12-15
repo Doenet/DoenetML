@@ -87,6 +87,33 @@ export function tagSpecFiles(dir = tagsDocsDir): string[] {
 }
 
 /**
+ * The opening of a fenced code block, as CommonMark reads one: three or more
+ * backticks or tildes, then the info string, which after backticks holds
+ * none (so ```` ```doenet ```` in a paragraph is inline code, not a fence).
+ * Null when `line` opens none.
+ */
+export function fenceOpening(
+    line: string,
+): { marker: string; info: string } | null {
+    const match = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+    if (!match) return null;
+    const [, marker, rest] = match;
+    if (marker[0] === "`" && rest.includes("`")) return null;
+    return { marker, info: rest.trim() };
+}
+
+/** Whether `line` closes the fenced block `marker` opened: the same
+ * character, at least as many of it, and nothing after. */
+export function closesFence(line: string, marker: string): boolean {
+    const match = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+    return (
+        match !== null &&
+        match[1][0] === marker[0] &&
+        match[1].length >= marker.length
+    );
+}
+
+/**
  * The lines of each `*.md` of `dir` (or of the files given), sorted by file
  * name, with the lines inside fenced code blocks blanked.
  */
@@ -98,15 +125,17 @@ function docLines(
         .filter((file) => file.endsWith(".md"))
         .sort()
         .map((doc) => {
-            let fenced = false;
+            // The marker of the fenced block the line is in, if any.
+            let fence: string | undefined;
             const lines = readFileSync(path.join(dir, doc), "utf8")
                 .split("\n")
                 .map((line) => {
-                    if (/^\s*```/.test(line)) {
-                        fenced = !fenced;
-                        return "";
+                    if (fence === undefined) {
+                        fence = fenceOpening(line)?.marker;
+                        return fence === undefined ? line : "";
                     }
-                    return fenced ? "" : line;
+                    if (closesFence(line, fence)) fence = undefined;
+                    return "";
                 });
             return { doc, lines };
         });

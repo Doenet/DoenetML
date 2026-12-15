@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { valueMatches } from "./values";
+import { describeMade, valueMatches } from "./values";
 
 const made = (componentType: string, value?: unknown) => ({
     componentIdx: 1,
@@ -38,6 +38,19 @@ describe("A reference check's value", () => {
         );
         expect(valueMatches([2, 3], [made("mathList", [2, 3])])).eq(true);
         expect(valueMatches([2, 3], [made("math", 2)])).eq(false);
+    });
+
+    it("a failure writes NaN and the infinities as themselves, not as null", () => {
+        expect(
+            describeMade([
+                made("number", NaN),
+                made("number", -Infinity),
+                made("math", ["vector", Infinity, 2]),
+                made("mathList"),
+            ]),
+        ).eq(
+            '["NaN","-Infinity",["vector","Infinity",2],"<mathList> with no value"]',
+        );
     });
 
     it("nothing made, or no value, is no match", () => {

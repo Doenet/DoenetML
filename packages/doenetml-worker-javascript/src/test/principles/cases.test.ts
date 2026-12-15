@@ -42,7 +42,7 @@ import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
 import { shows, showsMatch } from "./shows";
-import { describeMade, valueMatches } from "./values";
+import { describeMade, describeValue, valueMatches } from "./values";
 import {
     readCaseFiles,
     type Case,
@@ -291,7 +291,7 @@ async function check(
         }
         if (r.value !== undefined && !valueMatches(r.value, shown.components)) {
             failures.push(
-                `${what} is ${describeMade(shown.components)}, expected ${JSON.stringify(r.value)}`,
+                `${what} is ${describeMade(shown.components)}, expected ${describeValue(r.value)}`,
             );
         }
     }

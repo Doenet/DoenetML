@@ -32,6 +32,8 @@ import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { CoreName } from "../utils/headless-cores";
 import {
+    closesFence,
+    fenceOpening,
     headingRegex,
     principlesDocsDir,
     tagHeadingRegex,
@@ -199,18 +201,13 @@ export function casesFromMarkdown(markdown: string, doc: string): Case[] {
     let i = 0;
     while (i < lines.length) {
         const line = lines[i];
-        const fence = /^(\s*)(`{3,}|~{3,})\s*(.*?)\s*$/.exec(line);
+        const fence = fenceOpening(line);
         if (fence) {
-            const [, , marker, info] = fence;
+            const { marker, info } = fence;
             const start = i;
             const body: string[] = [];
             i++;
-            while (
-                i < lines.length &&
-                !new RegExp(`^\\s*${marker[0]}{${marker.length},}\\s*$`).test(
-                    lines[i],
-                )
-            ) {
+            while (i < lines.length && !closesFence(lines[i], marker)) {
                 body.push(lines[i]);
                 i++;
             }

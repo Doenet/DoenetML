@@ -21,6 +21,9 @@ import type {
  * (the document's end when there is no `at`). Saved state is keyed by where
  * an element is written (a name, or a position among its parent's
  * children), so the elements written before it keep their saved values.
+ * One exception is known: with `at` in a repeat, the span is in every
+ * iteration, and the JavaScript core's second core loses what was done in
+ * the iterations after the first; the cells core keeps it.
  */
 
 /** The name of the span the reference is written in. A document that

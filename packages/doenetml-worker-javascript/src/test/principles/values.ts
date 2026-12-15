@@ -93,9 +93,17 @@ function sameValue(
     return false;
 }
 
+/** A value as text for a failure: JSON, but with `NaN` and the infinities
+ * written as themselves, not as JSON's `null`. */
+export function describeValue(value: unknown): string {
+    return JSON.stringify(value, (_key, v) =>
+        typeof v === "number" && !Number.isFinite(v) ? String(v) : v,
+    );
+}
+
 /** What the reference made, as text for a failure. */
 export function describeMade(made: Made[]): string {
-    return JSON.stringify(
+    return describeValue(
         made.map((m) =>
             m.value === undefined
                 ? `<${m.componentType}> with no value`

@@ -146,12 +146,19 @@ describe("The principle registry", () => {
                 "### Notes",
                 "### point-1.x: misspelled",
                 "### POINT-1.2: an uppercase id",
+                // Inline code, not a fence: the heading after it is read.
+                '  ```` ```doenet test="point-2.1" ````, in a paragraph',
+                "### point-2.2: after inline code",
+                "~~~",
+                "### point-1.8: inside a fence of tildes",
+                "~~~",
             ].join("\n"),
         );
         writeFileSync(path.join(dir, "README.md"), "### point-1.5: no\n");
         expect(readTagStatements(dir).map((s) => [s.id, s.tier])).eqls([
             ["point-1.1", 1],
             ["point-2.1", 2],
+            ["point-2.2", 2],
         ]);
         expect(malformedTagHeadings(dir)).eqls([
             "point.md:8: ### point-1.x: misspelled",

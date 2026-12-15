@@ -114,6 +114,9 @@ and not entered) isn't seen by a reference check.
 
 - A reference check costs a load: each one makes a second core. Keep them to what `shows` can't
   say.
+- With `at` in a repeat (`at: $r[2]`), the reference is written in the repeat's template, so in
+  every iteration, and on the JavaScript core the second core loses what was done in the
+  iterations after the first (a drag of `$r[2].P` reads as not done). The cells core keeps it.
 - `shows` reads the text a component shows. Math shown as LaTeX the comparison can't read (a
   `\frac`) and a label held only in a property (`labelIsName`) aren't seen: check a `value`
   instead.

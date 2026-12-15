@@ -114,6 +114,44 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     }
                 });
 
+                // Written in a repeat's template, the span is in every
+                // iteration, and the JavaScript core's second core loses what
+                // was done in the iterations after the first (the first
+                // keeps it): a known gap, in `docs/tags/README.md`'s limits.
+                // The cells core keeps it.
+                (coreName === "js" ? it.fails : it)(
+                    "keeps the state of a repeat's iterations when `at` is in the repeat",
+                    async () => {
+                        const core = await load(
+                            '<repeatForSequence name="r" from="1" to="3" valueName="v"><graph><point name="P">($v, 0)</point></graph></repeatForSequence>',
+                        );
+                        try {
+                            const P = await core.resolvePath("r[3].P");
+                            if (P.status !== "resolved") throw Error("no P");
+                            await core.dispatchAction({
+                                componentIdx: P.component.componentIdx,
+                                actionName:
+                                    coreName === "js" ? "movePoint" : "move",
+                                args: { x: 3, y: 8 },
+                            });
+                            expect(
+                                canonicalShows(
+                                    shows(await core.showReference("$r[3].P")),
+                                ),
+                            ).eq("(38)");
+                            expect(
+                                canonicalShows(
+                                    shows(
+                                        await core.showReference("$P", "$r[3]"),
+                                    ),
+                                ),
+                            ).eq("(38)");
+                        } finally {
+                            await core.terminate();
+                        }
+                    },
+                );
+
                 it("resolves the reference from `at`", async () => {
                     const core = await load(
                         '<section name="a"><number name="n">1</number></section><section name="b"><number name="n">2</number></section>',

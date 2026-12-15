@@ -64,6 +64,32 @@ describe("Spec-file cases", () => {
         expect(cases[2].doenetML).eq("<p>```</p>");
     });
 
+    it("reads backticks in a paragraph, with backticks after them, as inline code, not a fence", () => {
+        // `docs/principles/testing-principles.md` has such a line: read as
+        // a fence, it hid every case and heading after it.
+        const markdown = [
+            "### point-1.1: a statement",
+            "",
+            "- an annotation such as",
+            '  ```` ```doenet test="point-1.1" ````, in a paragraph',
+            "",
+            "```yaml case",
+            "name: after the paragraph",
+            "doenetML: <p/>",
+            "expect: {}",
+            "```",
+            "",
+            "~~~yaml case",
+            "name: in tildes",
+            "doenetML: <p>```</p>",
+            "expect: {}",
+            "~~~",
+        ].join("\n");
+        expect(
+            casesFromMarkdown(markdown, "tags/point.md").map((c) => c.name),
+        ).eqls(["after the paragraph", "in tildes"]);
+    });
+
     it("refuses a case under no statement, naming its line", () => {
         expect(() =>
             casesFromMarkdown(
