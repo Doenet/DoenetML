@@ -49,6 +49,11 @@ pub struct TickOutcome {
     /// request asked for the structure (the size budget, `cells-too-large`),
     /// or an error when the core failed (`cells-unchecked`, a core bug).
     pub rebuild_failure: Option<crate::Diagnostic>,
+    /// Where the failed rebuild's error box goes, in the build the document
+    /// kept: at the input instance whose change was refused
+    /// ([`crate::Document::rebuild_failure`]'s). None without a failure or
+    /// without such an input.
+    pub rebuild_failure_box: Option<crate::RebuildBox>,
     /// How many build passes the rebuild took to settle; 0 without one.
     pub rebuild_passes: u32,
     /// How many follow-up ticks it ran: a button pressed because a

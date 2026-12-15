@@ -1103,13 +1103,12 @@ describe("a failed rebuild, shown where the change was made", () => {
         ).toBe(false);
     });
 
-    // The tick after a failure takes its error box away before it re-reads the
-    // table. If that tick rebuilt, the table still views the arrays the core
-    // freed, and their memory may hold anything, a parent cycle included:
-    // once, after a refused rebuild, the next one grew the wasm memory and the
-    // walk up from the error box's component spun forever. The error box's
-    // element is found while the failure is recorded, and a walk up ends.
-    it("takes the error box away when the table it was found in has gone stale", async () => {
+    // The core places the error box (DIAGNOSTICS-1.2) and the bridge finds
+    // its element by the component, from what it computed: it reads none of
+    // the core's tables to do it. Once, a walk up the parents of a table the
+    // next rebuild had made stale spun forever (#3268); here any read of
+    // them while a failure is recorded or taken away throws.
+    it("places the error box without reading the core's tables", async () => {
         const worker = await start(SOURCE);
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
@@ -1123,35 +1122,71 @@ describe("a failed rebuild, shown where the change was made", () => {
                 componentIdx: input.data.id,
                 args: { value },
             });
-        const refused = await set(3000);
-        const errorBox = (
-            Object.values(refused.payload).find(
-                (u: any) => u.newFlatDastElement?.type === "error",
-            ) as any
-        ).newFlatDastElement;
-
-        // While the next tick takes the error box away, the stale table's
-        // parents lead to a component no element stands for, which is its own
-        // parent.
         const bridge = (worker as any)._cells.bridge;
         const { table } = bridge;
         const setRebuildFailure = bridge._setRebuildFailure;
         let calls = 0;
         bridge._setRebuildFailure = function (...args: unknown[]) {
             calls++;
-            table.parent = (c: number) => (c < 0 ? c : -1 - c);
+            const no = () => {
+                throw Error("read the core's tables");
+            };
+            table.parent = no;
+            table.node = no;
             try {
                 return setRebuildFailure.apply(bridge, args);
             } finally {
                 delete table.parent;
+                delete table.node;
             }
         };
+        const refused = await set(3000);
+        const errorBox = (
+            Object.values(refused.payload).find(
+                (u: any) => u.newFlatDastElement?.type === "error",
+            ) as any
+        ).newFlatDastElement;
         const accepted = await set(3);
-        expect(calls).toBe(1);
+        expect(calls).toBe(2);
         const after = Object.values(accepted.payload).find(
             (u: any) => u.newChildren,
         ) as any;
         expect(after.newChildren.map((c: any) => c.id)).not.toContain(
+            errorBox.data.id,
+        );
+    });
+
+    it("follows the input of the repeat's iteration whose change was refused", async () => {
+        const worker = await start(
+            `<repeatForSequence name="r" length="3"><numberInput name="k" value="1"><label>k</label></numberInput>` +
+                `<repeatForSequence length="$k" maxNumber="1e9"><repeatForSequence length="$k" maxNumber="1e9"><number>1</number></repeatForSequence></repeatForSequence>` +
+                `</repeatForSequence>`,
+        );
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const inputs = (root.elements as any[]).filter(
+            (e) => e?.name === "numberInput",
+        );
+        expect(inputs).toHaveLength(3);
+        const refused = await worker.dispatchAction({
+            component: "numberInput",
+            actionName: "updateValue",
+            componentIdx: inputs[1].data.id,
+            args: { value: 3000 },
+        });
+        const errorBox = (
+            Object.values(refused.payload).find(
+                (u: any) => u.newFlatDastElement?.type === "error",
+            ) as any
+        ).newFlatDastElement;
+        const owner = Object.values(refused.payload).find(
+            (u: any) => u.newChildren,
+        ) as any;
+        const ids = owner.newChildren.map((c: any) => c.id);
+        // After the second iteration's input, not the first's, which the
+        // same source wrote.
+        expect(ids[ids.indexOf(inputs[1].data.id) + 1]).toBe(errorBox.data.id);
+        expect(ids[ids.indexOf(inputs[0].data.id) + 1]).not.toBe(
             errorBox.data.id,
         );
     });

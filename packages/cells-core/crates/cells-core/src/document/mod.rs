@@ -41,7 +41,7 @@ mod variants;
 
 pub use act::ActionView;
 pub use cascade::Revealed;
-pub use error_boxes::{BoxPlace, ErrorBox};
+pub use error_boxes::{BoxPlace, ErrorBox, RebuildBox};
 pub use list_items::LeadChild;
 pub use load::{LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
