@@ -608,7 +608,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p1"><math extend="$h"/></p>
 <p name="p2"><math extend="$cc"/></p>
 <p name="p3"><math name="m3" extend="$h2"/></p>
-<p name="p4"><mathList extend="$h"/></p>
+<p name="p4"><list type="math">$h</list></p>
 <p name="p5"><mathList extend="$h3"/></p>
 `);
             for (const p of ["p1", "p2"]) {
@@ -710,7 +710,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <conditionalContent name="cc"><case condition="$b"><integer>3</integer></case><else><number>0.5</number></else></conditionalContent>
 <group name="g"><integer>3</integer><number>0.5</number></group>
 <p name="p1"><number extend="$cc"/></p>
-<p name="p2"><numberList extend="$g"/></p>
+<p name="p2"><list type="number">$g</list></p>
 <p name="p3"><integer extend="$cc"/></p>
 `);
         // An `<integer>` is a `<number>`, so both hold numbers only.
@@ -1042,7 +1042,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <group name="h"><math>1</math>$P.x</group>
 <p name="p1"><mathList extend="$g"/></p>
 <p name="p2"><math extend="$cc"/></p>
-<p name="p3"><mathList extend="$h"/></p>
+<p name="p3"><list type="math">$h</list></p>
 `);
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 6],
@@ -1120,7 +1120,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <repeat name="r" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat>
 <repeat name="r2" for="1 2" valueName="v"><math>$v</math><math>2</math></repeat>
 <p name="p1"><mathList extend="$r[1]"/></p>
-<p name="p2"><mathList extend="$r2[2]"/></p>
+<p name="p2"><list type="math">$r2[2]</list></p>
 `);
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 4],

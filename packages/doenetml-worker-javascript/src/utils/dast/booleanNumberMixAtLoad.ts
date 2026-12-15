@@ -2104,6 +2104,16 @@ export function checkBooleanNumberMixAtLoad({
         if (offset === undefined) {
             return false;
         }
+        // A component made from what is written, with no tag of its own
+        // (a `<point>` a `<list type="point">` makes of its entry `$b`),
+        // starts where what it holds starts: what it holds is written as
+        // content, not in an attribute of a tag.
+        if (
+            owner.childrenPosition === undefined &&
+            owner.position?.start?.offset === offset
+        ) {
+            return false;
+        }
         const start = owner.childrenPosition?.start?.offset;
         const end = owner.childrenPosition?.end?.offset;
         return !(

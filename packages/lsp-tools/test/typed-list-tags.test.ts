@@ -46,8 +46,15 @@ describe("typed list tags in the editor", () => {
             [
                 "doenet-w0267",
                 DiagnosticSeverity.Warning,
-                { args: { tag: "pointList", type: "point", extend: "true" } },
-                "[deprecation] `<pointList>` is deprecated; use `<list>` instead, which takes its type from the list it extends.",
+                {
+                    args: {
+                        tag: "pointList",
+                        type: "point",
+                        extend: "true",
+                        source: "$pl",
+                    },
+                },
+                '[deprecation] `<pointList>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn\'t a list, write `<list type="point">$pl</list>`.',
             ],
         ]);
         // the whole element, as the parser's warning

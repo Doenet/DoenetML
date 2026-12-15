@@ -2515,7 +2515,7 @@ deprecated-attribute-modify-indirectly = [deprecation] Attribute `modifyIndirect
 
 deprecated-typed-list-tag =
     { $extend ->
-        [true] [deprecation] `<{ $tag }>` is deprecated; use `<list>` instead, which takes its type from the list it extends.
+        [true] [deprecation] `<{ $tag }>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn't a list, write `<list type="{ $type }">{ $source }</list>`.
        *[other] [deprecation] `<{ $tag }>` is deprecated; use `<list type="{ $type }">` instead.
     }
 

@@ -194,7 +194,9 @@ describe("Booleans and numbers kept apart @group2", () => {
             }
             expect((await sv("t1")).hidden).eq(false);
             expect((await sv("t2")).hidden).eq(false);
-            expect((await sv("pbl")).text).eq("＿, true");
+            // a number among booleans is false, as in a `<boolean>`, with
+            // the warning (VALUES-1.4, LISTS-2.8)
+            expect((await sv("pbl")).text).eq("false, true");
             expect((await sv("a")).value).eq(false);
             // a comparison decides a boolean from a number
             expect((await sv("c1")).value).eq(true);
@@ -1300,4 +1302,24 @@ describe("Booleans and numbers kept apart @group2", () => {
             ]);
         },
     );
+
+    it("a boolean written as an entry of a list of points is content, not an attribute", async () => {
+        // The point a `<list type="point">` makes of the entry `$b` holds it
+        // as written in the list's content, so the warning suggests a
+        // `<number convertBoolean>` there, as for a `<point>` holding it, and
+        // only a boolean written in an attribute is told to go outside it.
+        const { core } = await createTestCore({
+            doenetML: `
+    <boolean name="b">true</boolean>
+    <list type="point" name="l">(1,2) $b</list>
+    <point name="P">$b</point>
+    <point name="Q" x="$b"/>
+    `,
+        });
+        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+            [3, booleanAsNumber("$b")],
+            [4, booleanAsNumber("$b")],
+            [5, booleanAsNumberInAttribute("$b")],
+        ]);
+    });
 });

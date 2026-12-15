@@ -564,12 +564,17 @@ describe("Normalize dast", async () => {
                 '[deprecation] `<mathList>` is deprecated; use `<list type="math">` instead.',
             ],
             [
-                { tag: "pointList", type: "point", extend: "true" },
-                "[deprecation] `<pointList>` is deprecated; use `<list>` instead, which takes its type from the list it extends.",
+                {
+                    tag: "pointList",
+                    type: "point",
+                    extend: "true",
+                    source: "$b",
+                },
+                '[deprecation] `<pointList>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn\'t a list, write `<list type="point">$b</list>`.',
             ],
             [
-                { tag: "textList", type: "text", extend: "true" },
-                "[deprecation] `<textList>` is deprecated; use `<list>` instead, which takes its type from the list it extends.",
+                { tag: "textList", type: "text", extend: "true", source: "$c" },
+                '[deprecation] `<textList>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn\'t a list, write `<list type="text">$c</list>`.',
             ],
         ]);
     });

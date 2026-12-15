@@ -7,6 +7,7 @@ import {
     TYPED_LIST_TAGS,
     isTypedListTag,
     typedListTagDeprecation,
+    extendSourceText,
 } from "../typed-list-tags";
 
 /**
@@ -702,7 +703,11 @@ function applyTypedListTagRewrite(node: DastElement, warnings: DastError[]) {
     }
     const tag = node.name;
     const type = TYPED_LIST_TAGS[tag];
-    const isExtend = findAttributeKey(node, "extend") !== undefined;
+    const extendKey = findAttributeKey(node, "extend");
+    const isExtend = extendKey !== undefined;
+    const extendSource = isExtend
+        ? extendSourceText(node.attributes[extendKey])
+        : undefined;
 
     const typeKey = findAttributeKey(node, "type");
     if (typeKey !== undefined) {
@@ -723,7 +728,7 @@ function applyTypedListTagRewrite(node: DastElement, warnings: DastError[]) {
 
     warnings.push(
         deprecationWarning({
-            ...typedListTagDeprecation(tag, isExtend),
+            ...typedListTagDeprecation(tag, extendSource),
             position: node.position,
             source_doc: node.source_doc,
         }),

@@ -273,11 +273,11 @@ describe("Attributes of an extend or copy of a list @group4", () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <group name="g"><math hide displayDigits="2">1.2345</math><math>2.3456</math></group>
-    <mathList extend="$g" name="e" />
+    <list type="math" name="e">$g</list>
     <mathList copy="$g" name="c" />
     <mathList copy="$c" name="cc" />
     <group name="gh" hide><math>1</math></group>
-    <mathList extend="$gh" name="eh" />
+    <list type="math" name="eh">$gh</list>
     <mathList copy="$gh" name="ch" />
     <mathList copy="$ch" name="cch" />
     `,

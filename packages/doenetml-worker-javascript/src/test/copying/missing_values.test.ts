@@ -2247,7 +2247,9 @@ describe("A value computed from a missing input (VALUES-2.3) @group2", () => {
             // the list's text read as a text, and each entry's LaTeX: a list's
             // text and LaTeX are not properties of its own (LISTS-2.3), so
             // `$nl.text` and `$ml.latex` name nothing
-            expect(texts.p).eq("[1, ＿, 3][true, ＿][a, ＿][1, ＿, 3][＿]");
+            // a math among booleans is false, as in a `<boolean>` (VALUES-1.4,
+            // LISTS-2.8)
+            expect(texts.p).eq("[1, ＿, 3][true, false][a, ＿][1, ＿, 3][＿]");
             expect(texts.pOld).eq("[＿][＿]");
             // each entry's by index: `$ml.matrixSize` was every entry's (LISTS-1.3); a
             // property after a list is its own (LISTS-2.3)

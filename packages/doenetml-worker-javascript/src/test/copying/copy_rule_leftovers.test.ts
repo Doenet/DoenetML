@@ -472,11 +472,9 @@ describe(
 <pointList name="pl">(1,2)</pointList>
 <pointList name="c2" copy="$pl"><vector>(3,4)</vector></pointList>
 `);
-                // as `<vectorList><point/></vectorList>` written alone, the point is
-                // an invalid child, so the copy keeps its source's entries
-                expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<vectorList>`: Found invalid children: `<point>`",
-                ]);
+                // a list of vectors converts each entry (LISTS-2.8), so the
+                // point is an entry after its source's, as a vector
+                expect(d.diagnostics()).eqls([]);
                 expect(
                     (await d.stateValue("c", "vectors")).map((v: any) =>
                         v.map((x: any) => x.tree),
@@ -484,6 +482,7 @@ describe(
                 ).eqls([
                     [1, 2],
                     [5, 6],
+                    [3, 4],
                 ]);
                 // a `<pointList>` takes a `<vector>` (as its displacement), as alone
                 expect(
@@ -564,14 +563,19 @@ describe(
                 expect(
                     (await d.stateValue("c3", "maths")).map((m: any) => m.tree),
                 ).eqls([1, 2, 8, 9]);
-                // a `<pointList>` takes no number: it is left out
+                // a list of points reads the sequence as a `<point>` reads it
+                // (LISTS-2.8): a list is no coordinates, so a blank point,
+                // with the warning a `<point>` gives
                 expect(
                     (await d.stateValue("c4", "points")).map((v: any) =>
                         v.map((x: any) => x.tree),
                     ),
-                ).eqls([[1, 2]]);
+                ).eqls([
+                    [1, 2],
+                    ["＿", 0],
+                ]);
                 expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<pointList>`: Found invalid children: `<sequence>`",
+                    "doenet-w0203: This `<sequence>` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write it in brackets.",
                 ]);
             },
         );

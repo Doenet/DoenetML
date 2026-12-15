@@ -8,6 +8,7 @@ import {
     isTypedListTag,
     splitListText,
     typedListTagDeprecation,
+    extendSourceText,
     toXml,
     visit,
 } from "@doenet/parser";
@@ -110,12 +111,16 @@ export async function getSchemaViolations(
                 // normalized, so the parser's own is not among
                 // `extractDastErrors`. A quick fix rewrites the tag
                 // (`typedListTagFixes`).
-                const isExtend = Object.keys(node.attributes).some(
+                const extendKey = Object.keys(node.attributes).find(
                     (a) => a.toLowerCase() === "extend",
                 );
+                const extendSource =
+                    extendKey === undefined
+                        ? undefined
+                        : extendSourceText(node.attributes[extendKey]);
                 ret.push(
                     codedLspDiagnostic({
-                        ...typedListTagDeprecation(node.name, isExtend),
+                        ...typedListTagDeprecation(node.name, extendSource),
                         range: offsetRange(
                             node.position?.start.offset || 0,
                             node.position?.end.offset || 0,
