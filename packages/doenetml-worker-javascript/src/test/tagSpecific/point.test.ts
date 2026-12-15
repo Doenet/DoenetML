@@ -99,7 +99,7 @@ describe("Point tag tests @group4", async () => {
         await check_items({ x1, y1, x2, labels });
     }
 
-    it("point sugar a copy", async () => {
+    it("point sugar a copy", { tags: principle("point-1.1") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -126,7 +126,7 @@ describe("Point tag tests @group4", async () => {
         await test_points_copy_y(core, resolvePathToNodeIdx, labels);
     });
 
-    it("coords use a copy", async () => {
+    it("coords use a copy", { tags: principle("point-1.2") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -517,9 +517,12 @@ describe("Point tag tests @group4", async () => {
         await test_2d_from_3d(core, resolvePathToNodeIdx);
     });
 
-    it("define 2D point from 3D point, copying xj", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "define 2D point from 3D point, copying xj",
+        { tags: principle("point-1.5") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
   <point name="P">
     ($source.x2,$source.x3)
@@ -530,14 +533,18 @@ describe("Point tag tests @group4", async () => {
     (a,2,3)
   </point>
   `,
-        });
+            });
 
-        await test_2d_from_3d(core, resolvePathToNodeIdx);
-    });
+            await test_2d_from_3d(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("define 2D point from 3D point, separate coordinates", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "define 2D point from 3D point, separate coordinates",
+        { tags: principle("point-1.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P" x="$(source.y)" y = "$(source.z)" />
   </graph>
@@ -546,10 +553,11 @@ describe("Point tag tests @group4", async () => {
     (a,2,3)
   </point>
   `,
-        });
+            });
 
-        await test_2d_from_3d(core, resolvePathToNodeIdx);
-    });
+            await test_2d_from_3d(core, resolvePathToNodeIdx);
+        },
+    );
 
     it("define 2D point from double-copied 3D point, separate coordinates", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -569,9 +577,12 @@ describe("Point tag tests @group4", async () => {
         await test_2d_from_3d(core, resolvePathToNodeIdx);
     });
 
-    it("point on graph that is copied in two ways", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point on graph that is copied in two ways",
+        { tags: principle("point-2.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph name="g1">
     <point name="P">(1,2)</point>
 </graph>
@@ -580,216 +591,229 @@ describe("Point tag tests @group4", async () => {
     <point extend="$g1.P" name="P3" />
 </graph>
   `,
-        });
+            });
 
-        async function check_items(x, y) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("g1.P")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([x, y]);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("g2.P")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([x, y]);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("P3")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([x, y]);
-        }
+            async function check_items(x, y) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("g1.P")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([x, y]);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("g2.P")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([x, y]);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("P3")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([x, y]);
+            }
 
-        let x = 1,
-            y = 2;
-        await check_items(x, y);
+            let x = 1,
+                y = 2;
+            await check_items(x, y);
 
-        // move point 1 to (4,6)
-        x = 4;
-        y = 6;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g1.P"),
-            x,
-            y,
-            core,
-        });
-        await check_items(x, y);
+            // move point 1 to (4,6)
+            x = 4;
+            y = 6;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g1.P"),
+                x,
+                y,
+                core,
+            });
+            await check_items(x, y);
 
-        // move point 2 to (-3,-7)
-        x = -3;
-        y = -7;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g2.P"),
-            x,
-            y,
-            core,
-        });
-        await check_items(x, y);
+            // move point 2 to (-3,-7)
+            x = -3;
+            y = -7;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g2.P"),
+                x,
+                y,
+                core,
+            });
+            await check_items(x, y);
 
-        // move point 3 to (9,-2)
-        x = 9;
-        y = -2;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P3"),
-            x,
-            y,
-            core,
-        });
-        await check_items(x, y);
-    });
+            // move point 3 to (9,-2)
+            x = 9;
+            y = -2;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P3"),
+                x,
+                y,
+                core,
+            });
+            await check_items(x, y);
+        },
+    );
 
-    it("point draggable but constrained to x = y^2/10", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point draggable but constrained to x = y^2/10",
+        { tags: principle("point-1.6") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">
         ($y^2/10, <math name="y">1</math>)
     </point>
   </graph>
   `,
-        });
+            });
 
-        async function check_items(y) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[0].tree,
-            ).eqls(me.fromText(`(${y})^2/10`).simplify().tree);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[1].tree,
-            ).eq(y);
-        }
+            async function check_items(y) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[0].tree,
+                ).eqls(me.fromText(`(${y})^2/10`).simplify().tree);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[1].tree,
+                ).eq(y);
+            }
 
-        await check_items(1);
+            await check_items(1);
 
-        // move point to (-9,6)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -9,
-            y: 6,
-            core,
-        });
-        await check_items(6);
+            // move point to (-9,6)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -9,
+                y: 6,
+                core,
+            });
+            await check_items(6);
 
-        // move point to (9,-3)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 9,
-            y: -3,
-            core,
-        });
-        await check_items(-3);
-    });
+            // move point to (9,-3)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 9,
+                y: -3,
+                core,
+            });
+            await check_items(-3);
+        },
+    );
 
-    it("point draggable but constrained to y = sin(x)", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point draggable but constrained to y = sin(x)",
+        { tags: principle("point-1.6") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">
         (<math name="x">1</math>, sin($x))
     </point>
   </graph>
   `,
-        });
+            });
 
-        async function check_items(x) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[0].tree,
-            ).eq(x);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[1].tree,
-            ).eqls(["apply", "sin", x]);
-        }
+            async function check_items(x) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[0].tree,
+                ).eq(x);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[1].tree,
+                ).eqls(["apply", "sin", x]);
+            }
 
-        await check_items(1);
+            await check_items(1);
 
-        // move point1 to (-9,6)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -9,
-            y: 6,
-            core,
-        });
-        await check_items(-9);
+            // move point1 to (-9,6)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -9,
+                y: 6,
+                core,
+            });
+            await check_items(-9);
 
-        // move point1 to (9,-3)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 9,
-            y: -3,
-            core,
-        });
-        await check_items(9);
-    });
+            // move point1 to (9,-3)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 9,
+                y: -3,
+                core,
+            });
+            await check_items(9);
+        },
+    );
 
-    it("point reflected across line", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point reflected across line",
+        { tags: principle("point-1.6") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P1">(1,2)</point>
     <point name="P2">($P1.y, $P1.x)</point>
     <line draggable="false">x=y</line>
   </graph>
   `,
-        });
+            });
 
-        async function check_items(x, y) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                    .xs[0].tree,
-            ).eq(x);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                    .xs[1].tree,
-            ).eq(y);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P2")].stateValues
-                    .xs[0].tree,
-            ).eq(y);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P2")].stateValues
-                    .xs[1].tree,
-            ).eq(x);
-        }
+            async function check_items(x, y) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[0].tree,
+                ).eq(x);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[1].tree,
+                ).eq(y);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P2")].stateValues
+                        .xs[0].tree,
+                ).eq(y);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P2")].stateValues
+                        .xs[1].tree,
+                ).eq(x);
+            }
 
-        await check_items(1, 2);
+            await check_items(1, 2);
 
-        // move point1 to (-9,6)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: -9,
-            y: 6,
-            core,
-        });
-        await check_items(-9, 6);
+            // move point1 to (-9,6)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: -9,
+                y: 6,
+                core,
+            });
+            await check_items(-9, 6);
 
-        // move point2 to (0,-3)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P2"),
-            x: 0,
-            y: -3,
-            core,
-        });
-        await check_items(-3, 0);
-    });
+            // move point2 to (0,-3)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P2"),
+                x: 0,
+                y: -3,
+                core,
+            });
+            await check_items(-3, 0);
+        },
+    );
 
     it(
         "point not draggable",
@@ -1207,23 +1231,30 @@ describe("Point tag tests @group4", async () => {
         await check_items(-1.3e-14, 2.5e-12);
     }
 
-    it("point constrained to grid, default parameters", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to grid, default parameters",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P" x="1" y="2">
         <constrainToGrid/>
     </point>
 </graph>
   `,
-        });
+            });
 
-        await test_constrained_to_grid(core, resolvePathToNodeIdx);
-    });
+            await test_constrained_to_grid(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("point constrained to grid, default parameters, with sugared coordinates", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to grid, default parameters, with sugared coordinates",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P">
         (1,2)
@@ -1231,24 +1262,34 @@ describe("Point tag tests @group4", async () => {
     </point>
 </graph>
   `,
-        });
+            });
 
-        await test_constrained_to_grid(core, resolvePathToNodeIdx);
-    });
+            await test_constrained_to_grid(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("point constrained to grid, non-integer grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to grid, non-integer grid",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P" x="1" y="2">
         <constrainToGrid dx="1.04" dy="1.04"/>
     </point>
 </graph>
   `,
-        });
+            });
 
-        await test_constrained_to_grid(core, resolvePathToNodeIdx, 1.04, 1.04);
-    });
+            await test_constrained_to_grid(
+                core,
+                resolvePathToNodeIdx,
+                1.04,
+                1.04,
+            );
+        },
+    );
 
     it("point constrained to grid, default parameters, 3D", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1316,9 +1357,12 @@ describe("Point tag tests @group4", async () => {
         await check_items(-1.3e-14, 2.5e-12, 7.1e-121);
     });
 
-    it("point constrained to two contradictory grids", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to two contradictory grids",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
 
   <point name="P" xs="1 3.1">
@@ -1329,49 +1373,53 @@ describe("Point tag tests @group4", async () => {
   </graph>
 
   `,
-        });
+            });
 
-        async function check_items(x, y) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[0].tree,
-            ).eq(x);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[1].tree,
-            ).eq(y);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .constraintUsed,
-            ).eq(true);
-        }
+            async function check_items(x, y) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[0].tree,
+                ).eq(x);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[1].tree,
+                ).eq(y);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .constraintUsed,
+                ).eq(true);
+            }
 
-        // second constraint wins, but first constraint affects result
-        await check_items(3, 5);
+            // second constraint wins, but first constraint affects result
+            await check_items(3, 5);
 
-        // Unexpected results when moving since constraints applied twice
+            // Unexpected results when moving since constraints applied twice
 
-        // Note: the behavior isn't necessarily desired, but it is a consequence
-        // of applying the constraints in the inverse direction, and then
-        // again in the normal direction.
-        // If one can find a way to avoid this strange behavior, we can change this test
+            // Note: the behavior isn't necessarily desired, but it is a consequence
+            // of applying the constraints in the inverse direction, and then
+            // again in the normal direction.
+            // If one can find a way to avoid this strange behavior, we can change this test
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 3,
-            y: 2.9,
-            core,
-        });
-        await check_items(7, 5);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 3,
+                y: 2.9,
+                core,
+            });
+            await check_items(7, 5);
+        },
+    );
 
-    it("point constrained to grid and line", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to grid and line",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
   <line name="PhaseLine" equation="y=0" fixed styleNumber="3"/>
     <point name="P" x="-1.5" y="7.9">
@@ -1381,38 +1429,39 @@ describe("Point tag tests @group4", async () => {
   </graph>
 
   `,
-        });
+            });
 
-        async function check_items(x, y) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[0].tree,
-            ).eq(x);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[1].tree,
-            ).eq(y);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .constraintUsed,
-            ).eq(true);
-        }
+            async function check_items(x, y) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[0].tree,
+                ).eq(x);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[1].tree,
+                ).eq(y);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .constraintUsed,
+                ).eq(true);
+            }
 
-        await check_items(-1, 0);
+            await check_items(-1, 0);
 
-        // move point
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 8.5,
-            y: -6.2,
-            core,
-        });
-        await check_items(9, 0);
-    });
+            // move point
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 8.5,
+                y: -6.2,
+                core,
+            });
+            await check_items(9, 0);
+        },
+    );
 
     async function test_constrained_to_graph(
         core: PublicDoenetMLCore,
@@ -1501,9 +1550,12 @@ describe("Point tag tests @group4", async () => {
         );
     }
 
-    it("point constrained to graph", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to graph",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point x="1" y="2" name="A">
       <constrainToGraph/>
@@ -1519,14 +1571,18 @@ describe("Point tag tests @group4", async () => {
   </graph>
 
   `,
-        });
+            });
 
-        await test_constrained_to_graph(core, resolvePathToNodeIdx, 0.01);
-    });
+            await test_constrained_to_graph(core, resolvePathToNodeIdx, 0.01);
+        },
+    );
 
-    it("point constrained to graph 2", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to graph 2",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point x="1" y="2" name="A">
       <constrainToGraph buffer="0.025" />
@@ -1538,10 +1594,11 @@ describe("Point tag tests @group4", async () => {
   </graph>
 
   `,
-        });
+            });
 
-        await test_constrained_to_graph(core, resolvePathToNodeIdx, 0.025);
-    });
+            await test_constrained_to_graph(core, resolvePathToNodeIdx, 0.025);
+        },
+    );
 
     it("three points with one constrained to grid", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1861,19 +1918,23 @@ describe("Point tag tests @group4", async () => {
         await check_items(0, 0, true);
     }
 
-    it("point attracted to grid, default parameters", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point attracted to grid, default parameters",
+        { tags: principle("point-1.10") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P" xs="-7.1 8.9">
         <attractToGrid/>
     </point>
 </graph>
   `,
-        });
+            });
 
-        await test_attract_to_grid(core, resolvePathToNodeIdx);
-    });
+            await test_attract_to_grid(core, resolvePathToNodeIdx);
+        },
+    );
 
     it("point attracted to grid, default parameters, 3D", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1949,69 +2010,73 @@ describe("Point tag tests @group4", async () => {
         await check_items(0, 0, 0, true);
     });
 
-    it("point attracted to grid, including grid lines", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point attracted to grid, including grid lines",
+        { tags: principle("point-1.10") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P" xs="3.1 -3.4">
         <attractToGrid includeGridlines/>
     </point>
 </graph>
   `,
-        });
+            });
 
-        async function check_items(
-            x: number,
-            y: number,
-            constraintUsed: boolean,
-        ) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[0].tree,
-            ).eq(x);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[1].tree,
-            ).eq(y);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .constraintUsed,
-            ).eq(constraintUsed);
-        }
+            async function check_items(
+                x: number,
+                y: number,
+                constraintUsed: boolean,
+            ) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[0].tree,
+                ).eq(x);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[1].tree,
+                ).eq(y);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .constraintUsed,
+                ).eq(constraintUsed);
+            }
 
-        await check_items(3, -3.4, true);
+            await check_items(3, -3.4, true);
 
-        // move point to (1.3,3.9)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 1.3,
-            y: 3.9,
-            core,
-        });
-        await check_items(1.3, 4, true);
+            // move point to (1.3,3.9)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 1.3,
+                y: 3.9,
+                core,
+            });
+            await check_items(1.3, 4, true);
 
-        // move point to (1.1,3.9)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 1.1,
-            y: 3.9,
-            core,
-        });
-        await check_items(1, 4, true);
+            // move point to (1.1,3.9)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 1.1,
+                y: 3.9,
+                core,
+            });
+            await check_items(1, 4, true);
 
-        // move point to (1.3,3.7)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 1.3,
-            y: 3.7,
-            core,
-        });
-        await check_items(1.3, 3.7, false);
-    });
+            // move point to (1.3,3.7)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 1.3,
+                y: 3.7,
+                core,
+            });
+            await check_items(1.3, 3.7, false);
+        },
+    );
 
     it("point attracted to grid with dynamic parameters", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2228,9 +2293,12 @@ describe("Point tag tests @group4", async () => {
         await check_items(-4.2, 7.5, false);
     });
 
-    it("point constrained to line", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to line",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P1">(0,2)</point>
     <point name="P2">(2,0)</point>
@@ -2240,83 +2308,90 @@ describe("Point tag tests @group4", async () => {
     </point>
 </graph>
   `,
-        });
+            });
 
-        // point is on line
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree +
+            // point is on line
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
                 stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                    .xs[1].tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .constraintUsed,
-        ).eq(true);
-
-        // move point
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 9,
-            y: -3,
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree +
+                    .xs[0].tree +
+                    stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                        .xs[1].tree,
+            ).eq(2);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                    .xs[1].tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .constraintUsed,
-        ).eq(true);
+                    .constraintUsed,
+            ).eq(true);
 
-        // change line
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: 3,
-            y: 1,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree -
+            // move point
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 9,
+                y: -3,
+                core,
+            });
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                    .xs[1].tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .constraintUsed,
-        ).eq(true);
-
-        // move point
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 9,
-            y: -3,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree -
+                    .xs[0].tree +
+                    stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                        .xs[1].tree,
+            ).eq(2);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                    .xs[1].tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .constraintUsed,
-        ).eq(true);
-    });
+                    .constraintUsed,
+            ).eq(true);
 
-    it("point attracted to line", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // change line
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: 3,
+                y: 1,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree -
+                    stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                        .xs[1].tree,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .constraintUsed,
+            ).eq(true);
+
+            // move point
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 9,
+                y: -3,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree -
+                    stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                        .xs[1].tree,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .constraintUsed,
+            ).eq(true);
+        },
+    );
+
+    it(
+        "point attracted to line",
+        { tags: principle("point-1.10") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P1">(0,2)</point>
     <point name="P2">(2,0)</point>
@@ -2326,84 +2401,91 @@ describe("Point tag tests @group4", async () => {
     </point>
 </graph>
   `,
-        });
+            });
 
-        // point is not on line
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree,
-        ).eq(-1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[1]
-                .tree,
-        ).eq(-5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .constraintUsed,
-        ).eq(false);
-
-        // move point near line
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 9.1,
-            y: -6.8,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree +
+            // point is not on line
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree,
+            ).eq(-1);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("A")].stateValues
                     .xs[1].tree,
-        ).closeTo(2, 1e-14);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .constraintUsed,
-        ).eq(true);
-
-        // change line, point not on line
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: 3,
-            y: 1,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree +
+            ).eq(-5);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                    .xs[1].tree,
-        ).closeTo(2, 1e-14);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .constraintUsed,
-        ).eq(false);
+                    .constraintUsed,
+            ).eq(false);
 
-        // move point
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: -5.1,
-            y: -6.8,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree -
+            // move point near line
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 9.1,
+                y: -6.8,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                    .xs[1].tree,
-        ).closeTo(2, 1e-14);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues
-                .constraintUsed,
-        ).eq(true);
-    });
+                    .xs[0].tree +
+                    stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                        .xs[1].tree,
+            ).closeTo(2, 1e-14);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .constraintUsed,
+            ).eq(true);
 
-    it("point constrained to lines and points", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // change line, point not on line
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: 3,
+                y: 1,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree +
+                    stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                        .xs[1].tree,
+            ).closeTo(2, 1e-14);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .constraintUsed,
+            ).eq(false);
+
+            // move point
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: -5.1,
+                y: -6.8,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree -
+                    stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                        .xs[1].tree,
+            ).closeTo(2, 1e-14);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .constraintUsed,
+            ).eq(true);
+        },
+    );
+
+    it(
+        "point constrained to lines and points",
+        { tags: principle("point-1.9") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <line name="l1" hide>y = x + 7</line>
     <line name="l2" hide>y = x - 3</line>
@@ -2418,84 +2500,91 @@ describe("Point tag tests @group4", async () => {
 </graph>
 
   `,
-        });
+            });
 
-        // point is on line
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree -
+            // point is on line
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree -
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[0].tree,
+            ).eq(-3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(true);
+
+            // move point to lower right
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: 9,
+                y: -5,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree -
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[0].tree,
+            ).eq(-3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(true);
+
+            // move point near points
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: 3.5,
+                y: 5.5,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("P1")].stateValues
                     .xs[0].tree,
-        ).eq(-3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(true);
-
-        // move point to lower right
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: 9,
-            y: -5,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree -
+            ).eq(3);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                    .xs[0].tree,
-        ).eq(-3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(true);
-
-        // move point near points
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: 3.5,
-            y: 5.5,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[0]
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(true);
-
-        // move point to upper left
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: -9,
-            y: 8,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree -
+                    .xs[1].tree,
+            ).eq(5);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                    .xs[0].tree,
-        ).eq(7);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(true);
-    });
+                    .constraintUsed,
+            ).eq(true);
 
-    it("point attracted to lines and points", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // move point to upper left
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: -9,
+                y: 8,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree -
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[0].tree,
+            ).eq(7);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(true);
+        },
+    );
+
+    it(
+        "point attracted to lines and points",
+        { tags: principle("point-1.10") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <line name="l1" hide>y = x + 7</line>
     <line name="l2" hide>y = x - 3</line>
@@ -2509,125 +2598,129 @@ describe("Point tag tests @group4", async () => {
     </point>
 </graph>
   `,
-        });
+            });
 
-        // point is in original location
+            // point is in original location
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[0]
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(false);
-
-        // point is on line
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: 3.1,
-            y: 0.5,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree -
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
                 stateVariables[await resolvePathToNodeIdx("P1")].stateValues
                     .xs[0].tree,
-        ).eq(-3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(true);
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(false);
 
-        // move point to lower right
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: 9,
-            y: -5,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[0]
-                .tree,
-        ).eq(9);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree,
-        ).eq(-5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(false);
+            // point is on line
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: 3.1,
+                y: 0.5,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree -
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[0].tree,
+            ).eq(-3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(true);
 
-        // move point near points
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: 3.1,
-            y: 5.1,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[0]
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(true);
-
-        // move point to upper left
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: -9,
-            y: 8,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[0]
-                .tree,
-        ).eq(-9);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree,
-        ).eq(8);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(false);
-
-        // move point near upper line
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: -8.8,
-            y: -2.3,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues.xs[1]
-                .tree -
+            // move point to lower right
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: 9,
+                y: -5,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
                 stateVariables[await resolvePathToNodeIdx("P1")].stateValues
                     .xs[0].tree,
-        ).eq(7);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                .constraintUsed,
-        ).eq(true);
-    });
+            ).eq(9);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree,
+            ).eq(-5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(false);
+
+            // move point near points
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: 3.1,
+                y: 5.1,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[0].tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(true);
+
+            // move point to upper left
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: -9,
+                y: 8,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[0].tree,
+            ).eq(-9);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree,
+            ).eq(8);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(false);
+
+            // move point near upper line
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: -8.8,
+                y: -2.3,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .xs[1].tree -
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[0].tree,
+            ).eq(7);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                    .constraintUsed,
+            ).eq(true);
+        },
+    );
 
     it("point constrained to union of lines and grid", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3747,7 +3840,7 @@ describe("Point tag tests @group4", async () => {
         await check_items(x, y);
     }
 
-    it("copying via x1 and x2", async () => {
+    it("copying via x1 and x2", { tags: principle("point-1.5") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -3999,36 +4092,47 @@ describe("Point tag tests @group4", async () => {
         await check_items(x, y);
     });
 
-    it("points depending on each other", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "points depending on each other",
+        { tags: principle("point-1.7") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P1" x="$(P2.y)" y="2" />
     <point name="P2" x="$(P1.y)" y="1" />
 </graph>
 
 `,
-        });
+            });
 
-        await test_reciprocal_points(core, resolvePathToNodeIdx);
-    });
+            await test_reciprocal_points(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("points depending on each other 2", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "points depending on each other 2",
+        { tags: principle("point-1.7") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P1">($P2.y, 2)</point>
     <point name="P2">($P1.y, 1)</point>
 </graph>
   `,
-        });
+            });
 
-        await test_reciprocal_points(core, resolvePathToNodeIdx);
-    });
+            await test_reciprocal_points(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("points depending on each other through intermediaries", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "points depending on each other through intermediaries",
+        { tags: principle("point-1.7") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P1" x="$(P2a.y)" y="2" />
     <point name="P2" x="$(P1a.y)" y="1" />
@@ -4040,14 +4144,18 @@ describe("Point tag tests @group4", async () => {
 </graph>
 
   `,
-        });
+            });
 
-        await test_reciprocal_points(core, resolvePathToNodeIdx);
-    });
+            await test_reciprocal_points(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("points depending on each other through intermediaries 2", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "points depending on each other through intermediaries 2",
+        { tags: principle("point-1.7") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P1">($P2a.y, 2)</point>
     <point name="P2">($P1a.y, 1)</point>
@@ -4060,14 +4168,18 @@ describe("Point tag tests @group4", async () => {
 
 
   `,
-        });
+            });
 
-        await test_reciprocal_points(core, resolvePathToNodeIdx);
-    });
+            await test_reciprocal_points(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("points depending on each other, one using coords", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "points depending on each other, one using coords",
+        { tags: principle("point-1.7") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P1" coords="($(P2.y), 2)" />
     <point name="P2" x="$(P1.y)" y="1" />
@@ -4075,75 +4187,80 @@ describe("Point tag tests @group4", async () => {
 
 
   `,
-        });
+            });
 
-        await test_reciprocal_points(core, resolvePathToNodeIdx);
-    });
+            await test_reciprocal_points(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("points depending on themselves", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "points depending on themselves",
+        { tags: principle("point-1.7") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
     <point name="P1">(3, 2$P1.x+1)</point>
     <point name="P2">(2$P2.y+1, 3)</point>
 </graph>
   `,
-        });
+            });
 
-        async function check_items(x1: number, y2: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const y1 = 2 * x1 + 1;
-            const x2 = 2 * y2 + 1;
+            async function check_items(x1: number, y2: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const y1 = 2 * x1 + 1;
+                const x2 = 2 * y2 + 1;
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                    .xs[0].tree,
-            ).eq(x1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P1")].stateValues
-                    .xs[1].tree,
-            ).eq(y1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[0].tree,
+                ).eq(x1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P1")].stateValues
+                        .xs[1].tree,
+                ).eq(y1);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P2")].stateValues
-                    .xs[0].tree,
-            ).eq(x2);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P2")].stateValues
-                    .xs[1].tree,
-            ).eq(y2);
-        }
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P2")].stateValues
+                        .xs[0].tree,
+                ).eq(x2);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P2")].stateValues
+                        .xs[1].tree,
+                ).eq(y2);
+            }
 
-        // initial values
-        await check_items(3, 3);
+            // initial values
+            await check_items(3, 3);
 
-        // move points
-        let x1 = -3;
-        let y1try = 5;
+            // move points
+            let x1 = -3;
+            let y1try = 5;
 
-        let x2 = 9;
-        let y2try = -7;
+            let x2 = 9;
+            let y2try = -7;
 
-        let y2 = (x2 - 1) / 2;
+            let y2 = (x2 - 1) / 2;
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P1"),
-            x: x1,
-            y: y1try,
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P2"),
-            x: x2,
-            y: y2try,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P1"),
+                x: x1,
+                y: y1try,
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P2"),
+                x: x2,
+                y: y2try,
+                core,
+            });
 
-        await check_items(x1, y2);
-    });
+            await check_items(x1, y2);
+        },
+    );
 
     it("points depending original graph axis limit", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4316,9 +4433,12 @@ describe("Point tag tests @group4", async () => {
         await check_items(x1, y1, x2, y2);
     }
 
-    it("label points by combining coordinates with other point", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "label points by combining coordinates with other point",
+        { tags: principle("point-1.11") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P1">
       <label><text>$P1.x, $P2.x</text></label>
@@ -4333,14 +4453,18 @@ describe("Point tag tests @group4", async () => {
   <p>Label 1: $P1.label</p>
   <p>Label 2: $P2.label</p>
   `,
-        });
+            });
 
-        await test_label_points_other_coords(core, resolvePathToNodeIdx);
-    });
+            await test_label_points_other_coords(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("label points by combining coordinates with other point 2", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "label points by combining coordinates with other point 2",
+        { tags: principle("point-1.11") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P1">
       <label>$P1.x, $P2.x</label>
@@ -4355,10 +4479,15 @@ describe("Point tag tests @group4", async () => {
   <p>Label 1: $P1.label</p>
   <p>Label 2: $P2.label</p>
   `,
-        });
+            });
 
-        await test_label_points_other_coords(core, resolvePathToNodeIdx, true);
-    });
+            await test_label_points_other_coords(
+                core,
+                resolvePathToNodeIdx,
+                true,
+            );
+        },
+    );
 
     it("update point with constraints", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5245,9 +5374,12 @@ describe("Point tag tests @group4", async () => {
         await check({ Ax, Ay, Bx, By, Cy, A1x, B1y, A2z, C3z, n, Al, Bl, Cl });
     }
 
-    it("copy and overwrite coordinates, initial individual components", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy and overwrite coordinates, initial individual components",
+        { tags: principle("point-2.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <point name="A" labelIsName x="1" y="2" />
       <point name="B" labelIsName x="3" y="4">
@@ -5269,14 +5401,18 @@ describe("Point tag tests @group4", async () => {
     <number name="n">1</number>
 
     `,
-        });
+            });
 
-        await test_copy_overwrite_coordinates(core, resolvePathToNodeIdx);
-    });
+            await test_copy_overwrite_coordinates(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("copy and overwrite coordinates, initial xs", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy and overwrite coordinates, initial xs",
+        { tags: principle("point-2.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <point name="A" labelIsName xs="1 2" />
       <point name="B" labelIsName xs="3 4">
@@ -5298,14 +5434,18 @@ describe("Point tag tests @group4", async () => {
     <number name="n">1</number>
 
     `,
-        });
+            });
 
-        await test_copy_overwrite_coordinates(core, resolvePathToNodeIdx);
-    });
+            await test_copy_overwrite_coordinates(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("copy and overwrite coordinates, initial coords", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy and overwrite coordinates, initial coords",
+        { tags: principle("point-2.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <point name="A" labelIsName coords="(1,2)" />
       <point name="B" labelIsName coords="(3,4)">
@@ -5327,10 +5467,11 @@ describe("Point tag tests @group4", async () => {
     <number name="n">1</number>
 
     `,
-        });
+            });
 
-        await test_copy_overwrite_coordinates(core, resolvePathToNodeIdx);
-    });
+            await test_copy_overwrite_coordinates(core, resolvePathToNodeIdx);
+        },
+    );
 
     it("copy and overwrite each coordinate in sequence, initial sugar", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -5735,9 +5876,12 @@ describe("Point tag tests @group4", async () => {
         expect(diagnosticsByType.warnings[1].position.end.column).eq(21);
     });
 
-    it("copy point with no arguments, specify individual coordinates", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy point with no arguments, specify individual coordinates",
+        { tags: principle("point-1.1", "point-2.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <point name="A" labelIsName />
       <point extend="$A" name="B" labelIsName x="1" />
@@ -5747,193 +5891,204 @@ describe("Point tag tests @group4", async () => {
 
     <graph extend="$g" name="g2" />
     `,
-        });
+            });
 
-        async function check_items({
-            Ax,
-            Ay,
-            Bx,
-            Cy,
-            Dy,
-        }: {
-            Ax: number;
-            Ay: number;
-            Bx: number;
-            Cy: number;
-            Dy: number;
-        }) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function check_items({
+                Ax,
+                Ay,
+                Bx,
+                Cy,
+                Dy,
+            }: {
+                Ax: number;
+                Ay: number;
+                Bx: number;
+                Cy: number;
+                Dy: number;
+            }) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("A")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([Ax, Ay]);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("B")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([Bx, Ay]);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("C")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([Ax, Cy]);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("D")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([Bx, Dy]);
-        }
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("A")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([Ax, Ay]);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("B")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([Bx, Ay]);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("C")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([Ax, Cy]);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("D")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([Bx, Dy]);
+            }
 
-        let Ax = 0,
-            Ay = 0,
-            Bx = 1,
-            Cy = 1,
-            Dy = 2;
+            let Ax = 0,
+                Ay = 0,
+                Bx = 1,
+                Cy = 1,
+                Dy = 2;
 
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
 
-        Ax = 3;
-        Ay = 4;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: Ax,
-            y: Ay,
-            core,
-        });
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
+            Ax = 3;
+            Ay = 4;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: Ax,
+                y: Ay,
+                core,
+            });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
 
-        Bx = 5;
-        Ay = 6;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("B"),
-            x: Bx,
-            y: Ay,
-            core,
-        });
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
+            Bx = 5;
+            Ay = 6;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("B"),
+                x: Bx,
+                y: Ay,
+                core,
+            });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
 
-        Ax = 7;
-        Cy = 8;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("C"),
-            x: Ax,
-            y: Cy,
-            core,
-        });
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
+            Ax = 7;
+            Cy = 8;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("C"),
+                x: Ax,
+                y: Cy,
+                core,
+            });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
 
-        Bx = 9;
-        Dy = 10;
+            Bx = 9;
+            Dy = 10;
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("D"),
-            x: Bx,
-            y: Dy,
-            core,
-        });
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("D"),
+                x: Bx,
+                y: Dy,
+                core,
+            });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
 
-        Bx = -1;
-        Dy = -2;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g2.D"),
-            x: Bx,
-            y: Dy,
-            core,
-        });
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
+            Bx = -1;
+            Dy = -2;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g2.D"),
+                x: Bx,
+                y: Dy,
+                core,
+            });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
 
-        Ax = -3;
-        Cy = -4;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g2.C"),
-            x: Ax,
-            y: Cy,
-            core,
-        });
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
+            Ax = -3;
+            Cy = -4;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g2.C"),
+                x: Ax,
+                y: Cy,
+                core,
+            });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
 
-        Bx = -5;
-        Ay = -6;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g2.B"),
-            x: Bx,
-            y: Ay,
-            core,
-        });
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
+            Bx = -5;
+            Ay = -6;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g2.B"),
+                x: Bx,
+                y: Ay,
+                core,
+            });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
 
-        Ax = -7;
-        Ay = -8;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g2.A"),
-            x: Ax,
-            y: Ay,
-            core,
-        });
-        await check_items({ Ax, Ay, Bx, Cy, Dy });
-    });
+            Ax = -7;
+            Ay = -8;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g2.A"),
+                x: Ax,
+                y: Ay,
+                core,
+            });
+            await check_items({ Ax, Ay, Bx, Cy, Dy });
+        },
+    );
 
-    it("1D point from string, xs, coords, not x", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "1D point from string, xs, coords, not x",
+        { tags: principle("point-1.1", "point-1.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <point name="oneDa">1</point>
     <point name="oneDb" xs="1"/>
     <point name="oneDc" coords="1"/>
     <point name="twoD" x="1" />
 
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("oneDa")].stateValues
-                .numDimensions,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("oneDb")].stateValues
-                .numDimensions,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("oneDc")].stateValues
-                .numDimensions,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("twoD")].stateValues
-                .numDimensions,
-        ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("oneDa")].stateValues
+                    .numDimensions,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("oneDb")].stateValues
+                    .numDimensions,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("oneDc")].stateValues
+                    .numDimensions,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("twoD")].stateValues
+                    .numDimensions,
+            ).eq(2);
 
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("oneDa")
-            ].stateValues.xs.map((v) => v.tree),
-        ).eqls([1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("oneDb")
-            ].stateValues.xs.map((v) => v.tree),
-        ).eqls([1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("oneDc")
-            ].stateValues.xs.map((v) => v.tree),
-        ).eqls([1]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("twoD")
-            ].stateValues.xs.map((v) => v.tree),
-        ).eqls([1, 0]);
-    });
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("oneDa")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("oneDb")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("oneDc")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("twoD")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([1, 0]);
+        },
+    );
 
-    it("points from vector operations", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "points from vector operations",
+        { tags: principle("point-1.1", "point-1.6") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <math name="m" fixed>(6,3)</math>
     <graph>
       <point name="P">(3,4) + 2(1,-1)</point>
@@ -5941,59 +6096,63 @@ describe("Point tag tests @group4", async () => {
     </graph>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
-                (v) => v.tree,
-            ),
-        ).eqls([5, 2]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Q")].stateValues.xs.map(
-                (v) => v.tree,
-            ),
-        ).eqls([-3, 0]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([5, 2]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Q")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([-3, 0]);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 1,
-            y: 4,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 1,
+                y: 4,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
-                (v) => v.tree,
-            ),
-        ).eqls([1, 4]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Q")].stateValues.xs.map(
-                (v) => v.tree,
-            ),
-        ).eqls([9, -6]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([1, 4]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Q")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([9, -6]);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("Q"),
-            x: -9,
-            y: 9,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("Q"),
+                x: -9,
+                y: 9,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
-                (v) => v.tree,
-            ),
-        ).eqls([7, -1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Q")].stateValues.xs.map(
-                (v) => v.tree,
-            ),
-        ).eqls([-9, 9]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([7, -1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Q")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([-9, 9]);
+        },
+    );
 
     it("handle invalid layer", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6433,9 +6592,12 @@ describe("Point tag tests @group4", async () => {
         },
     );
 
-    it("fixLocation written on an extend or copy of a point takes precedence", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fixLocation written on an extend or copy of a point takes precedence",
+        { tags: principle("INHERITANCE-1.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="F" fixLocation>(5,6)</point>
       <point name="H">(1,1)</point>
@@ -6448,85 +6610,92 @@ describe("Point tag tests @group4", async () => {
       <point name="CF2" copy="$F" />
     </graph>
     `,
-        });
+            });
 
-        async function check_items(positions: Record<string, number[]>) {
+            async function check_items(positions: Record<string, number[]>) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const [name, xs] of Object.entries(positions)) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.xs.map((v) => v.tree),
+                        name,
+                    ).eqls(xs);
+                }
+            }
+
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            for (const [name, xs] of Object.entries(positions)) {
-                expect(
+            const fixLocations: Record<string, boolean> = {};
+            for (const name of ["F", "H", "XF", "CF", "XH", "XF2", "CF2"]) {
+                fixLocations[name] =
                     stateVariables[
                         await resolvePathToNodeIdx(name)
-                    ].stateValues.xs.map((v) => v.tree),
-                    name,
-                ).eqls(xs);
+                    ].stateValues.fixLocation;
             }
-        }
+            expect(fixLocations).eqls({
+                F: true,
+                H: false,
+                XF: false,
+                CF: false,
+                XH: true,
+                XF2: true,
+                CF2: true,
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const fixLocations: Record<string, boolean> = {};
-        for (const name of ["F", "H", "XF", "CF", "XH", "XF2", "CF2"]) {
-            fixLocations[name] =
-                stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.fixLocation;
-        }
-        expect(fixLocations).eqls({
-            F: true,
-            H: false,
-            XF: false,
-            CF: false,
-            XH: true,
-            XF2: true,
-            CF2: true,
-        });
+            const positions = {
+                F: [5, 6],
+                H: [1, 1],
+                XF: [5, 6],
+                CF: [5, 6],
+                XH: [1, 1],
+                XF2: [5, 6],
+                CF2: [5, 6],
+            };
+            await check_items(positions);
 
-        const positions = {
-            F: [5, 6],
-            H: [1, 1],
-            XF: [5, 6],
-            CF: [5, 6],
-            XH: [1, 1],
-            XF2: [5, 6],
-            CF2: [5, 6],
-        };
-        await check_items(positions);
+            // The unlinked copy is its own point, so it moves.
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("CF"),
+                x: 9,
+                y: 9,
+                core,
+            });
+            positions.CF = [9, 9];
+            await check_items(positions);
 
-        // The unlinked copy is its own point, so it moves.
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("CF"),
-            x: 9,
-            y: 9,
-            core,
-        });
-        positions.CF = [9, 9];
-        await check_items(positions);
+            // A drag of the extend lands on `F`, whose `fixLocation` refuses it,
+            // as `fixed="false"` on an extend of a fixed point does.
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("XF"),
+                x: 9,
+                y: 9,
+                core,
+            });
+            await check_items(positions);
 
-        // A drag of the extend lands on `F`, whose `fixLocation` refuses it,
-        // as `fixed="false"` on an extend of a fixed point does.
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("XF"),
-            x: 9,
-            y: 9,
-            core,
-        });
-        await check_items(positions);
+            // The extend of `H` has its own `fixLocation`.
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("XH"),
+                x: 9,
+                y: 9,
+                core,
+            });
+            await check_items(positions);
+        },
+    );
 
-        // The extend of `H` has its own `fixLocation`.
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("XH"),
-            x: 9,
-            y: 9,
-            core,
-        });
-        await check_items(positions);
-    });
-
-    it("fixLocation written on a copy or extend takes precedence over an enclosing group's", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fixLocation written on a copy or extend takes precedence over an enclosing group's",
+        { tags: principle("INHERITANCE-1.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="Q">(1,2)</point>
     </graph>
@@ -6539,79 +6708,83 @@ describe("Point tag tests @group4", async () => {
       </graph>
     </group>
     `,
-        });
+            });
 
-        async function check_items(positions: Record<string, number[]>) {
+            async function check_items(positions: Record<string, number[]>) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const [name, xs] of Object.entries(positions)) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.xs.map((v) => v.tree),
+                        name,
+                    ).eqls(xs);
+                }
+            }
+
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            for (const [name, xs] of Object.entries(positions)) {
-                expect(
+            const fixLocations: Record<string, boolean> = {};
+            for (const name of ["Q", "GC", "GX", "GP", "GD"]) {
+                fixLocations[name] =
                     stateVariables[
                         await resolvePathToNodeIdx(name)
-                    ].stateValues.xs.map((v) => v.tree),
-                    name,
-                ).eqls(xs);
+                    ].stateValues.fixLocation;
             }
-        }
+            // As on `GD`, written directly, the copy's and extend's own
+            // `fixLocation="false"` wins over the group's. A copy with none
+            // inherits the group's.
+            expect(fixLocations).eqls({
+                Q: false,
+                GC: false,
+                GX: false,
+                GP: true,
+                GD: false,
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const fixLocations: Record<string, boolean> = {};
-        for (const name of ["Q", "GC", "GX", "GP", "GD"]) {
-            fixLocations[name] =
-                stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.fixLocation;
-        }
-        // As on `GD`, written directly, the copy's and extend's own
-        // `fixLocation="false"` wins over the group's. A copy with none
-        // inherits the group's.
-        expect(fixLocations).eqls({
-            Q: false,
-            GC: false,
-            GX: false,
-            GP: true,
-            GD: false,
-        });
+            const positions = {
+                Q: [1, 2],
+                GC: [1, 2],
+                GX: [1, 2],
+                GP: [1, 2],
+                GD: [3, 4],
+            };
+            await check_items(positions);
 
-        const positions = {
-            Q: [1, 2],
-            GC: [1, 2],
-            GX: [1, 2],
-            GP: [1, 2],
-            GD: [3, 4],
-        };
-        await check_items(positions);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("GC"),
+                x: 5,
+                y: 6,
+                core,
+            });
+            positions.GC = [5, 6];
+            await check_items(positions);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("GC"),
-            x: 5,
-            y: 6,
-            core,
-        });
-        positions.GC = [5, 6];
-        await check_items(positions);
+            // A drag of the extend lands on `Q`, which is not location-fixed.
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("GX"),
+                x: 7,
+                y: 8,
+                core,
+            });
+            positions.Q = [7, 8];
+            positions.GX = [7, 8];
+            await check_items(positions);
 
-        // A drag of the extend lands on `Q`, which is not location-fixed.
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("GX"),
-            x: 7,
-            y: 8,
-            core,
-        });
-        positions.Q = [7, 8];
-        positions.GX = [7, 8];
-        await check_items(positions);
-
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("GP"),
-            x: 9,
-            y: 9,
-            core,
-        });
-        await check_items(positions);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("GP"),
+                x: 9,
+                y: 9,
+                core,
+            });
+            await check_items(positions);
+        },
+    );
 
     it("fixLocation written on an extend or copy of a list entry takes precedence", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6716,9 +6889,12 @@ describe("Point tag tests @group4", async () => {
         await check_items(positions);
     });
 
-    it("fix location or fixed is communicated so know math from point can't be changed", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fix location or fixed is communicated so know math from point can't be changed",
+        { tags: principle("INHERITANCE-1.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="P" fixLocation="$fl" fixed="$fx" draggable="$dg">(3,4)</point>
       <point name="Q">(5,6)</point>
@@ -6730,134 +6906,135 @@ describe("Point tag tests @group4", async () => {
     <p>Draggable: <booleanInput name="dg" prefill="true" /></p>
     <p>Midpoint: <math name="Ma" extend="$M" /></p>
     `,
-        });
+            });
 
-        async function check_items(
-            P: number[],
-            Q: number[],
-            fixLocation: boolean,
-            fixed: boolean,
-            draggable: boolean,
-        ) {
-            let M = P.map((v, i) => (v + Q[i]) / 2);
+            async function check_items(
+                P: number[],
+                Q: number[],
+                fixLocation: boolean,
+                fixed: boolean,
+                draggable: boolean,
+            ) {
+                let M = P.map((v, i) => (v + Q[i]) / 2);
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("P")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls(P);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("Q")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls(Q);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("M")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls(M);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("P")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls(P);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("Q")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls(Q);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("M")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls(M);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .fixLocation,
-            ).eq(fixLocation);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .fixed,
-            ).eq(fixed);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .draggable,
-            ).eq(draggable);
-        }
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .fixLocation,
+                ).eq(fixLocation);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .fixed,
+                ).eq(fixed);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .draggable,
+                ).eq(draggable);
+            }
 
-        let P = [3, 4];
-        let Q = [5, 6];
-        let fixLocation = false;
-        let fixed = false;
-        let draggable = true;
+            let P = [3, 4];
+            let Q = [5, 6];
+            let fixLocation = false;
+            let fixed = false;
+            let draggable = true;
 
-        await check_items(P, Q, fixLocation, fixed, draggable);
+            await check_items(P, Q, fixLocation, fixed, draggable);
 
-        // cannot move midpoint point by dragging
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("M"),
-            x: 5,
-            y: 6,
-            core,
-        });
-        await check_items(P, Q, fixLocation, fixed, draggable);
+            // cannot move midpoint point by dragging
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("M"),
+                x: 5,
+                y: 6,
+                core,
+            });
+            await check_items(P, Q, fixLocation, fixed, draggable);
 
-        // fix location of P
-        fixLocation = true;
-        await updateBooleanInputValue({
-            boolean: fixLocation,
-            componentIdx: await resolvePathToNodeIdx("fl"),
-            core,
-        });
+            // fix location of P
+            fixLocation = true;
+            await updateBooleanInputValue({
+                boolean: fixLocation,
+                componentIdx: await resolvePathToNodeIdx("fl"),
+                core,
+            });
 
-        // now can move midpoint point by dragging
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("M"),
-            x: 5,
-            y: 6,
-            core,
-        });
-        Q = [7, 8];
-        await check_items(P, Q, fixLocation, fixed, draggable);
+            // now can move midpoint point by dragging
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("M"),
+                x: 5,
+                y: 6,
+                core,
+            });
+            Q = [7, 8];
+            await check_items(P, Q, fixLocation, fixed, draggable);
 
-        // unfix location of P and make not draggable
-        fixLocation = false;
-        await updateBooleanInputValue({
-            boolean: fixLocation,
-            componentIdx: await resolvePathToNodeIdx("fl"),
-            core,
-        });
-        draggable = false;
-        await updateBooleanInputValue({
-            boolean: draggable,
-            componentIdx: await resolvePathToNodeIdx("dg"),
-            core,
-        });
+            // unfix location of P and make not draggable
+            fixLocation = false;
+            await updateBooleanInputValue({
+                boolean: fixLocation,
+                componentIdx: await resolvePathToNodeIdx("fl"),
+                core,
+            });
+            draggable = false;
+            await updateBooleanInputValue({
+                boolean: draggable,
+                componentIdx: await resolvePathToNodeIdx("dg"),
+                core,
+            });
 
-        // cannot move midpoint point by dragging again
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("M"),
-            x: -1,
-            y: -2,
-            core,
-        });
-        await check_items(P, Q, fixLocation, fixed, draggable);
+            // cannot move midpoint point by dragging again
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("M"),
+                x: -1,
+                y: -2,
+                core,
+            });
+            await check_items(P, Q, fixLocation, fixed, draggable);
 
-        // fix P and make draggable
-        fixed = true;
-        await updateBooleanInputValue({
-            boolean: fixed,
-            componentIdx: await resolvePathToNodeIdx("fx"),
-            core,
-        });
-        draggable = true;
-        await updateBooleanInputValue({
-            boolean: draggable,
-            componentIdx: await resolvePathToNodeIdx("dg"),
-            core,
-        });
+            // fix P and make draggable
+            fixed = true;
+            await updateBooleanInputValue({
+                boolean: fixed,
+                componentIdx: await resolvePathToNodeIdx("fx"),
+                core,
+            });
+            draggable = true;
+            await updateBooleanInputValue({
+                boolean: draggable,
+                componentIdx: await resolvePathToNodeIdx("dg"),
+                core,
+            });
 
-        // now can move midpoint point by dragging again
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("M"),
-            x: 4,
-            y: 3,
-            core,
-        });
-        Q = [5, 2];
-        await check_items(P, Q, fixLocation, fixed, draggable);
-    });
+            // now can move midpoint point by dragging again
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("M"),
+                x: 4,
+                y: 3,
+                core,
+            });
+            Q = [5, 2];
+            await check_items(P, Q, fixLocation, fixed, draggable);
+        },
+    );
 
     it("hideOffGraphIndicator", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6924,9 +7101,12 @@ describe("Point tag tests @group4", async () => {
         ).eq(false);
     });
 
-    it("point can handle matrix-vector multiplication", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point can handle matrix-vector multiplication",
+        { tags: principle("point-1.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <matrix name="A">
       <row>3 -1</row>
       <row>1 2</row>
@@ -6936,42 +7116,43 @@ describe("Point tag tests @group4", async () => {
       <point name="Q">$A$P</point>
     </graph>
     `,
-        });
+            });
 
-        async function check_items(Px: number, Py: number) {
-            let Qx = 3 * Px - Py;
-            let Qy = Px + 2 * Py;
+            async function check_items(Px: number, Py: number) {
+                let Qx = 3 * Px - Py;
+                let Qy = Px + 2 * Py;
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("P")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([Px, Py]);
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("Q")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([Qx, Qy]);
-        }
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("P")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([Px, Py]);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("Q")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([Qx, Qy]);
+            }
 
-        let Px = 1,
-            Py = 2;
-        await check_items(Px, Py);
+            let Px = 1,
+                Py = 2;
+            await check_items(Px, Py);
 
-        Px = 4;
-        Py = -3;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: Px,
-            y: Py,
-            core,
-        });
-        await check_items(Px, Py);
-    });
+            Px = 4;
+            Py = -3;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: Px,
+                y: Py,
+                core,
+            });
+            await check_items(Px, Py);
+        },
+    );
 
     it(
         "point with matrix for coords correctly gives NaN numerical xs",
@@ -7175,15 +7356,18 @@ describe("Point tag tests @group4", async () => {
         expect(p2Latex).contain("2000000000000000000000");
     });
 
-    it("referencing a point directly in its own label works", async () => {
-        // Regression test for: https://github.com/Doenet/DoenetML/issues/1333
-        // `<label>$a</label>` inside point `a` should display the point's
-        // coordinates (same as `$a.coords`), not an error.
-        // Also covers context-aware fallback selection:
-        // - $a directly in <label>
-        // - $a via transparent <group> inside <label>
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "referencing a point directly in its own label works",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            // Regression test for: https://github.com/Doenet/DoenetML/issues/1333
+            // `<label>$a</label>` inside point `a` should display the point's
+            // coordinates (same as `$a.coords`), not an error.
+            // Also covers context-aware fallback selection:
+            // - $a directly in <label>
+            // - $a via transparent <group> inside <label>
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <point name="a">(2,3)
     <label>$a</label>
@@ -7196,64 +7380,68 @@ describe("Point tag tests @group4", async () => {
   </point>
 </graph>
 `,
-        });
+            });
 
-        const aIdx = await resolvePathToNodeIdx("a");
-        const refIdx = await resolvePathToNodeIdx("ref");
-        const viaGroupIdx = await resolvePathToNodeIdx("viaGroup");
+            const aIdx = await resolvePathToNodeIdx("a");
+            const refIdx = await resolvePathToNodeIdx("ref");
+            const viaGroupIdx = await resolvePathToNodeIdx("viaGroup");
 
-        async function check_labels(x: number, y: number) {
-            const stateVariables = await core.returnAllStateVariables(
+            async function check_labels(x: number, y: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const aLabel = stateVariables[aIdx].stateValues.label;
+                const refLabel = stateVariables[refIdx].stateValues.label;
+                const viaGroupLabel =
+                    stateVariables[viaGroupIdx].stateValues.label;
+
+                // $a (self-reference) should give same result as $ref.coords
+                expect(aLabel).eq(refLabel);
+                // $viaGroup inside a transparent <group> should also match
+                expect(viaGroupLabel).eq(refLabel);
+
+                expect(
+                    stateVariables[aIdx].stateValues.xs.map((v: any) => v.tree),
+                ).eqls([x, y]);
+                expect(
+                    stateVariables[refIdx].stateValues.xs.map(
+                        (v: any) => v.tree,
+                    ),
+                ).eqls([x, y]);
+                expect(
+                    stateVariables[viaGroupIdx].stateValues.xs.map(
+                        (v: any) => v.tree,
+                    ),
+                ).eqls([x, y]);
+            }
+
+            const diagnostics = getDiagnosticsByType(core);
+            expect(diagnostics.errors.length).eq(0);
+
+            // Initial state: all points at (2, 3), labels non-empty
+            const initialStateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const aLabel = stateVariables[aIdx].stateValues.label;
-            const refLabel = stateVariables[refIdx].stateValues.label;
-            const viaGroupLabel = stateVariables[viaGroupIdx].stateValues.label;
+            const initialLabel = initialStateVariables[aIdx].stateValues.label;
+            expect(typeof initialLabel).eq("string");
+            expect(initialLabel.length).greaterThan(0);
+            await check_labels(2, 3);
 
-            // $a (self-reference) should give same result as $ref.coords
-            expect(aLabel).eq(refLabel);
-            // $viaGroup inside a transparent <group> should also match
-            expect(viaGroupLabel).eq(refLabel);
+            // Move point a and verify its label updates
+            await movePoint({ componentIdx: aIdx, x: -4, y: 7, core });
+            await movePoint({ componentIdx: refIdx, x: -4, y: 7, core });
+            await movePoint({ componentIdx: viaGroupIdx, x: -4, y: 7, core });
+            await check_labels(-4, 7);
 
-            expect(
-                stateVariables[aIdx].stateValues.xs.map((v: any) => v.tree),
-            ).eqls([x, y]);
-            expect(
-                stateVariables[refIdx].stateValues.xs.map((v: any) => v.tree),
-            ).eqls([x, y]);
-            expect(
-                stateVariables[viaGroupIdx].stateValues.xs.map(
-                    (v: any) => v.tree,
-                ),
-            ).eqls([x, y]);
-        }
-
-        const diagnostics = getDiagnosticsByType(core);
-        expect(diagnostics.errors.length).eq(0);
-
-        // Initial state: all points at (2, 3), labels non-empty
-        const initialStateVariables = await core.returnAllStateVariables(
-            false,
-            true,
-        );
-        const initialLabel = initialStateVariables[aIdx].stateValues.label;
-        expect(typeof initialLabel).eq("string");
-        expect(initialLabel.length).greaterThan(0);
-        await check_labels(2, 3);
-
-        // Move point a and verify its label updates
-        await movePoint({ componentIdx: aIdx, x: -4, y: 7, core });
-        await movePoint({ componentIdx: refIdx, x: -4, y: 7, core });
-        await movePoint({ componentIdx: viaGroupIdx, x: -4, y: 7, core });
-        await check_labels(-4, 7);
-
-        // Move again
-        await movePoint({ componentIdx: aIdx, x: 0, y: -1, core });
-        await movePoint({ componentIdx: refIdx, x: 0, y: -1, core });
-        await movePoint({ componentIdx: viaGroupIdx, x: 0, y: -1, core });
-        await check_labels(0, -1);
-    });
+            // Move again
+            await movePoint({ componentIdx: aIdx, x: 0, y: -1, core });
+            await movePoint({ componentIdx: refIdx, x: 0, y: -1, core });
+            await movePoint({ componentIdx: viaGroupIdx, x: 0, y: -1, core });
+            await check_labels(0, -1);
+        },
+    );
 
     it("self-referential point in label works via m, math, boolean contexts", async () => {
         // <m>, <math>, and <boolean> are all recognized contexts, so a
@@ -7478,40 +7666,48 @@ describe("Point tag tests @group4", async () => {
         return { movedTo, reloadedTo };
     }
 
-    it("a dragged point constrained to a function survives a reload", async () => {
-        const { movedTo, reloadedTo } = await dragThenReload(`
+    it(
+        "a dragged point constrained to a function survives a reload",
+        { tags: principle("point-2.3") },
+        async () => {
+            const { movedTo, reloadedTo } = await dragThenReload(`
 <graph>
   <function name="f">-0.25*x^3+1.5*x+1</function>
   <point name="P"><constrainTo>$f</constrainTo></point>
 </graph>
 `);
 
-        // Dragging to x=1.7 puts the point on the curve, not where the pointer
-        // went, and the reload has to land in the same place.
-        expect(movedTo[0]).closeTo(1.7, 1e-12);
-        expect(movedTo[1]).closeTo(2.32175, 1e-12);
-        expect(reloadedTo[0]).closeTo(movedTo[0], 1e-12);
-        expect(reloadedTo[1]).closeTo(movedTo[1], 1e-12);
-    });
+            // Dragging to x=1.7 puts the point on the curve, not where the pointer
+            // went, and the reload has to land in the same place.
+            expect(movedTo[0]).closeTo(1.7, 1e-12);
+            expect(movedTo[1]).closeTo(2.32175, 1e-12);
+            expect(reloadedTo[0]).closeTo(movedTo[0], 1e-12);
+            expect(reloadedTo[1]).closeTo(movedTo[1], 1e-12);
+        },
+    );
 
-    it("a dragged point attracted to a function survives a reload", async () => {
-        // `attractTo` reaches the same nearest-point code by a different route,
-        // and unlike `constrainTo` it leaves the point where it was dragged.
-        const { movedTo, reloadedTo } = await dragThenReload(`
+    it(
+        "a dragged point attracted to a function survives a reload",
+        { tags: principle("point-2.3") },
+        async () => {
+            // `attractTo` reaches the same nearest-point code by a different route,
+            // and unlike `constrainTo` it leaves the point where it was dragged.
+            const { movedTo, reloadedTo } = await dragThenReload(`
 <graph>
   <function name="f">-0.25*x^3+1.5*x+1</function>
   <point name="P"><attractTo>$f</attractTo></point>
 </graph>
 `);
 
-        // The drag is pinned to a literal as well as compared with the reload:
-        // `set` also runs on the ordinary drag path, so a hook that mangled the
-        // position on both paths alike would satisfy the comparison on its own.
-        expect(movedTo[0]).closeTo(1.7, 1e-12);
-        expect(movedTo[1]).closeTo(0.4, 1e-12);
-        expect(reloadedTo[0]).closeTo(movedTo[0], 1e-12);
-        expect(reloadedTo[1]).closeTo(movedTo[1], 1e-12);
-    });
+            // The drag is pinned to a literal as well as compared with the reload:
+            // `set` also runs on the ordinary drag path, so a hook that mangled the
+            // position on both paths alike would satisfy the comparison on its own.
+            expect(movedTo[0]).closeTo(1.7, 1e-12);
+            expect(movedTo[1]).closeTo(0.4, 1e-12);
+            expect(reloadedTo[0]).closeTo(movedTo[0], 1e-12);
+            expect(reloadedTo[1]).closeTo(movedTo[1], 1e-12);
+        },
+    );
 
     it("a dragged endpoint constrained to a function survives a reload", async () => {
         // `<endpoint>` extends `<point>`, so it inherits both the essential
@@ -7562,16 +7758,19 @@ describe("Point tag tests @group4", async () => {
         expect(reloadedTo[1]).closeTo(movedTo[1], 1e-12);
     });
 
-    it("coordinates written as a child of a copy set its coordinates, as `xs` does", async () => {
-        // The child `(3,4)` is sugar for `xs="3 4"`, also on a `copy`,
-        // which it takes precedence over the source with (#2395), whether
-        // the source wrote its coordinates as a child or as `xs`. On an
-        // `extend` it is an error at load (REFERENCES-1.9): an extend of a point is
-        // the same point, and can't be given more. A written `xs` comes
-        // before the content (VALUES-2.6), so `plain`'s content isn't used, with a
-        // warning.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "coordinates written as a child of a copy set its coordinates, as `xs` does",
+        { tags: principle("COPIES-1.10") },
+        async () => {
+            // The child `(3,4)` is sugar for `xs="3 4"`, also on a `copy`,
+            // which it takes precedence over the source with (#2395), whether
+            // the source wrote its coordinates as a child or as `xs`. On an
+            // `extend` it is an error at load (REFERENCES-1.9): an extend of a point is
+            // the same point, and can't be given more. A written `xs` comes
+            // before the content (VALUES-2.6), so `plain`'s content isn't used, with a
+            // warning.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="show"/>
     <graph>
       <point name="P">(1,2)</point>
@@ -7598,85 +7797,96 @@ describe("Point tag tests @group4", async () => {
       </graph>
     </conditionalContent>
     `,
-        });
+            });
 
-        async function coordsOf(names: string[]) {
+            async function coordsOf(names: string[]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const coords: Record<string, any[]> = {};
+                for (const name of names) {
+                    coords[name] = stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.xs.map((x: any) => x.tree);
+                }
+                return coords;
+            }
+
+            const atLoad = ["C0", "CQ0", "X0", "XE0", "L0"];
+            const expected = Object.fromEntries(
+                atLoad.map((name) => [name, [3, 4]]),
+            );
+
+            expect(await coordsOf(atLoad)).eqls(expected);
+            expect(await coordsOf(["R0", "plain", "T0"])).eqls({
+                R0: [3, 1],
+                plain: [5, 6],
+                T0: [3, 4, 5],
+            });
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const coords: Record<string, any[]> = {};
-            for (const name of names) {
-                coords[name] = stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.xs.map((x: any) => x.tree);
-            }
-            return coords;
-        }
-
-        const atLoad = ["C0", "CQ0", "X0", "XE0", "L0"];
-        const expected = Object.fromEntries(
-            atLoad.map((name) => [name, [3, 4]]),
-        );
-
-        expect(await coordsOf(atLoad)).eqls(expected);
-        expect(await coordsOf(["R0", "plain", "T0"])).eqls({
-            R0: [3, 1],
-            plain: [5, 6],
-            T0: [3, 4, 5],
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("L0")].stateValues.label,
-        ).eq("L");
-        const { errors, warnings } = getDiagnosticsByType(core);
-        expect(warnings.map((e: any) => [e.code, e.position?.start.line])).eqls(
-            [["doenet-w0202", 15]],
-        );
-        expect(errors.map((e: any) => [e.code, e.position?.start.line])).eqls([
-            ["doenet-e0057", 7],
-            ["doenet-e0057", 9],
-            ["doenet-e0057", 14],
-            ["doenet-e0057", 21],
-            ["doenet-e0057", 23],
-        ]);
-        for (const name of ["E0", "EQ0", "W0"]) {
             expect(
-                stateVariables[await resolvePathToNodeIdx(name)]?.componentType,
-                name,
-            ).not.eq("point");
-        }
+                stateVariables[await resolvePathToNodeIdx("L0")].stateValues
+                    .label,
+            ).eq("L");
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect(
+                warnings.map((e: any) => [e.code, e.position?.start.line]),
+            ).eqls([["doenet-w0202", 15]]);
+            expect(
+                errors.map((e: any) => [e.code, e.position?.start.line]),
+            ).eqls([
+                ["doenet-e0057", 7],
+                ["doenet-e0057", 9],
+                ["doenet-e0057", 14],
+                ["doenet-e0057", 21],
+                ["doenet-e0057", 23],
+            ]);
+            for (const name of ["E0", "EQ0", "W0"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        ?.componentType,
+                    name,
+                ).not.eq("point");
+            }
 
-        // after the sources are dragged, and for copies made afterwards
-        for (const name of ["P", "Q"]) {
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx(name),
-                x: 7,
-                y: 8,
+            // after the sources are dragged, and for copies made afterwards
+            for (const name of ["P", "Q"]) {
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    x: 7,
+                    y: 8,
+                    core,
+                });
+            }
+            expect(await coordsOf(atLoad)).eqls(expected);
+            expect((await coordsOf(["R0"])).R0).eqls([3, 7]);
+
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("show"),
                 core,
             });
-        }
-        expect(await coordsOf(atLoad)).eqls(expected);
-        expect((await coordsOf(["R0"])).R0).eqls([3, 7]);
-
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("show"),
-            core,
-        });
-        const later = ["C1", "CQ1", "X1"];
-        expect(await coordsOf([...atLoad, ...later])).eqls({
-            ...expected,
-            ...Object.fromEntries(later.map((name) => [name, [3, 4]])),
-        });
-    });
+            const later = ["C1", "CQ1", "X1"];
+            expect(await coordsOf([...atLoad, ...later])).eqls({
+                ...expected,
+                ...Object.fromEntries(later.map((name) => [name, [3, 4]])),
+            });
+        },
+    );
 
     // A coordinate `z` adds past those of a short `xs` or content holds its
     // own value, so a drag keeps what it writes to the middle coordinate,
     // as for a vector (VALUES-2.6).
-    it("a drag keeps a coordinate past those of xs or the content", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a drag keeps a coordinate past those of xs or the content",
+        { tags: principle("point-2.1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <graph>
   <point name="A" z="7" xs="1" />
   <point name="B" z="7">(1)</point>
@@ -7686,54 +7896,55 @@ describe("Point tag tests @group4", async () => {
   <vector name="W" z="7">(1)</vector>
 </graph>
   `,
-        });
+            });
 
-        const points = ["A", "B", "C", "D"];
-        const vectors = ["V", "W"];
-        const values = async () => {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+            const points = ["A", "B", "C", "D"];
+            const vectors = ["V", "W"];
+            const values = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result: Record<string, any> = {};
+                for (const name of points) {
+                    result[name] = stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.xs.map((v) => v.tree);
+                }
+                for (const name of vectors) {
+                    result[name] = stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.displacement.map((v) => v.tree);
+                }
+                return result;
+            };
+
+            expect(await values()).eqls(
+                Object.fromEntries(
+                    [...points, ...vectors].map((name) => [name, [1, 0, 7]]),
+                ),
             );
-            const result: Record<string, any> = {};
+
             for (const name of points) {
-                result[name] = stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.xs.map((v) => v.tree);
+                await movePoint({
+                    core,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    x: -1,
+                    y: -2,
+                });
             }
             for (const name of vectors) {
-                result[name] = stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.displacement.map((v) => v.tree);
+                await moveVector({
+                    core,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    headcoords: [-1, -2],
+                });
             }
-            return result;
-        };
-
-        expect(await values()).eqls(
-            Object.fromEntries(
-                [...points, ...vectors].map((name) => [name, [1, 0, 7]]),
-            ),
-        );
-
-        for (const name of points) {
-            await movePoint({
-                core,
-                componentIdx: await resolvePathToNodeIdx(name),
-                x: -1,
-                y: -2,
-            });
-        }
-        for (const name of vectors) {
-            await moveVector({
-                core,
-                componentIdx: await resolvePathToNodeIdx(name),
-                headcoords: [-1, -2],
-            });
-        }
-        expect(await values()).eqls(
-            Object.fromEntries(
-                [...points, ...vectors].map((name) => [name, [-1, -2, 7]]),
-            ),
-        );
-    });
+            expect(await values()).eqls(
+                Object.fromEntries(
+                    [...points, ...vectors].map((name) => [name, [-1, -2, 7]]),
+                ),
+            );
+        },
+    );
 });
