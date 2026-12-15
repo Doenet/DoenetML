@@ -52,7 +52,7 @@ info while a value decides it (DIAGNOSTICS-2.2).
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and no info |
 | `<list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<number>` |
 | `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>` | shows `1 2 [3] ＿ end`, with an info at the `<p>`. Type `1` in `i`: `1 2 [1] 1note end` |
-| `<repeat name="r" for="1 2"><mathInput name="mi"/></repeat><mathInput name="i" prefill="3"/><p><mathInput extend="$r[$i].mi"/></p>` | shows `[] [] [3] ＿`, with an info at the extend. Type `2` in `i`: `[] [] [2] []` |
+| `<repeat name="r" for="1 2"><mathInput name="mi"/></repeat><mathInput name="i" prefill="3"/><p><mathInput extend="$r[$i].mi"/></p>` | shows `[], [] [3] ＿`, with an info at the extend. Type `2` in `i`: `[], [] [2] []` |
 | `<mathInput name="mi" prefill="(1,2)"/><graph><point name="P" extend="$mi"/></graph><p>$P.x</p>` | shows `[(1, 2)] [graph] 1`. Type `x` in `mi`: `[x] [graph] ＿`, P not drawn, with an info at the `<point>` (today `i0053`) |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case></conditionalContent><p><math extend="$cc"/></p>` | shows `[false] ＿`, with an info at the `<math>` (today `i0055`). Check `b`: `[true] 1 1` |
 | `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math name="m" extend="$l[$i]"/> $m.value</p>` | shows `1, 2 [3] ＿ ＿`, with an info at the `<math>` |
@@ -141,7 +141,7 @@ expectedFailures:
 name: a missing input has no box
 doenetML: <repeat name="r" for="1 2"><mathInput name="mi"/></repeat><mathInput name="i" prefill="3"/><p><mathInput extend="$r[$i].mi"/></p>
 expect:
-    shows: "[] [] [3] ＿"
+    shows: "[], [] [3] ＿"
     diagnostics:
         - { level: info, marks: '<mathInput extend="$r[$i].mi"/>', code: doenet-i0054 }
 steps:
@@ -149,7 +149,7 @@ steps:
       name: i
       value: "2"
       expect:
-          shows: "[] [] [2] []"
+          shows: "[], [] [2] []"
           diagnostics: []
 expectedFailures:
     js: { ref: "#3235", reason: the flat document shows the missing input as a box }
@@ -1221,8 +1221,10 @@ value conversion is checked as values change, and while it fails the tag is miss
   selection with `numToSelect` left out or written `1`; a `<group>`, `<sort>` or `<shuffle>` holding
   at most one. A part's type is its tag (TYPES-2.1); a `<number>` beside a `<math>` is one type, the
   math. While it holds none, the tag is missing (REFERENCES-1.1);
-- **a list from what holds any number of components** whose type matches its entries: a `<group>`, a
-  `<collect>`, a selection of several, a `<conditionalContent>` with no `<else>`.
+- **a list from what holds any number of components:** a `<group>`, a `<collect>`, a selection of
+  several, a `<conditionalContent>` with no `<else>`. Its items are found as when the source is
+  written in the list (LISTS-2.5): `<list extend="$g"/>` is `<list>$g</list>`, so a `<group>` of
+  several is one item, the group, and a collection is its items.
 
 Any other pair is an error at load at the tag, whose message gives the clearer form:
 - **a boolean is not a number or a math**, and a number or a text is not a boolean: the error
@@ -1255,7 +1257,8 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<text name="t">x</text><p><angle extend="$t"/></p>` | shows `x x` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p><math extend="$cc"/></p>` | shows `[false] 2 2`. Check `b`: `[true] 1 1` |
 | `<group name="g"><math>x</math></group><p><math extend="$g"/></p>` | shows `x x` |
-| `<group name="g"><math>1</math><math>x</math></group><p><list extend="$g"/></p>` | shows `1 x 1, x` |
+| `<group name="g"><math>1</math><math>x</math></group><p><list name="l" extend="$g"/></p><p>$l.numItems</p>` | shows `1 x 1 x 1`: one item, the group |
+| `<p name="q"><math>1</math><math>x</math></p><p><collect name="c" from="$q" componentType="math"/></p><p><list name="l" extend="$c"/></p><p>$l.numItems</p>` | shows `1x 1, x 1, x 2`: the collection's items |
 | `<text name="t">hello</text><p><number extend="$t"/></p>` | shows `hello ＿`, with an info at the `<number>` (today `i0053`) |
 | `<text name="t">true</text><p><boolean extend="$t"/></p>` | shows `true`, then an error box; an error at the `<boolean>` (today `e0065`) |
 | `<boolean name="b">true</boolean><p><math extend="$b"/></p>` | shows `true`, then an error box; an error at the `<math>` |
@@ -1264,7 +1267,7 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<math name="m">x</math><mathInput extend="$m"/>` | shows `x`, then an error box; an error at the `<mathInput>` (today `e0062`) |
 | `<p name="p">hi</p><text extend="$p"/>` | shows `hi`, then an error box; an error at the `<text>` (today `e0063`) |
 | `<group name="g"><math>1</math><math>2</math></group><p><math extend="$g"/></p>` | shows `1 2`, then an error box; an error at the `<math>` (today `e0064`) |
-| `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>` | shows `1 2`, then an error box; an error at the `<math>` |
+| `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>` | shows `1, 2`, then an error box; an error at the `<math>` |
 | `<line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then an error box; an error at the `<point>` |
 | `<line name="l" through="(0,0) (1,1)"/><p><text>$l</text></p>` | shows `＿`, with a warning at `$l` (today `w0203`) |
 | `<line name="l" through="(0,0) (1,1)"/><number extend="$l"/>` | shows an error box; an error at the `<number>` |
@@ -1357,11 +1360,19 @@ expect: { shows: x x }
 ```
 
 ```yaml case
-name: a list from a group of maths
-doenetML: <group name="g"><math>1</math><math>x</math></group><p><list extend="$g"/></p>
-expect: { shows: "1 x 1, x" }
+name: a list from a group of several is one item, the group
+doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" extend="$g"/></p><p>$l.numItems</p>
+expect: { shows: "1 x 1 x 1" }
 expectedFailures:
     cells: { ref: "#3163", reason: a <list> from a <group> is refused }
+```
+
+```yaml case
+name: a list from a collection is its items
+doenetML: <p name="q"><math>1</math><math>x</math></p><p><collect name="c" from="$q" componentType="math"/></p><p><list name="l" extend="$c"/></p><p>$l.numItems</p>
+expect: { shows: "1x 1, x 1, x 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <list> from a <collect> is refused }
 ```
 
 ```yaml case
@@ -1443,7 +1454,7 @@ expect:
 name: a selection of two as a single tag is an error
 doenetML: <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>
 expect:
-    shows: 1 2 ⟦e0064⟧
+    shows: 1, 2 ⟦e0064⟧
     diagnostics:
         - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
 ```

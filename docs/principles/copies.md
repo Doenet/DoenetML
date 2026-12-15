@@ -285,7 +285,7 @@ win: `k` itself takes the written value.
 | `<p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copyWithState="$s"/></p>` | shows `«a» «a»`; the same after a reload |
 | `<group name="g"><div><p><selectFromSequence from="1" to="1000"/></p></div></group><group copyWithState="$g"/>` | shows `«a» «a»`, in every variant |
 | `<group name="g"><p><selectFromSequence from="1" to="1000"/></p></group><group copyWithState="$g"><p><selectFromSequence from="1" to="1000"/></p></group>` | shows `«a» «a» «b»`; the same after a reload |
-| `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>` | an error at the copy (`e0068`): shows `«a» «b»`, then an error box |
+| `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>` | an error at the copy (`e0068`): shows `«a», «b»`, then an error box |
 | the same with `numToSelect="2"` on the copy | the same error |
 | `<p><select name="s"><option><text>a</text></option><option><text>b</text></option></select></p><p><select copyWithState="$s"><option><text>c</text></option></select></p>` | an error at the copy (`e0069`): shows `«a»`, then an error box |
 | `<module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="100" numToSelect="$k"/></p></module><module copyWithState="$m" k="4"/>` | shows `«a» «b» «a» «b»`, with a warning at the copy (`w0186`) and an info at the inner `<selectFromSequence>` (`i0023`: no unique variants for a computed `numToSelect`) |
@@ -332,7 +332,7 @@ steps:
 name: an attribute deciding what is chosen, written on a copyWithState, is an error
 doenetML: <p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>
 expect:
-    shows: «a» «b» ⟦e0068⟧
+    shows: «a», «b» ⟦e0068⟧
     diagnostics:
         - level: error
           marks: <selectFromSequence copyWithState="$s" numToSelect="4"/>
@@ -343,7 +343,7 @@ expect:
 name: "the same attribute with the same value is an error too: the check is by name"
 doenetML: <p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="2"/></p>
 expect:
-    shows: «a» «b» ⟦e0068⟧
+    shows: «a», «b» ⟦e0068⟧
     diagnostics:
         - level: error
           marks: <selectFromSequence copyWithState="$s" numToSelect="2"/>
@@ -570,7 +570,7 @@ settings the value showed, and attributes written on the copy still apply.
 | Written | Result |
 |---|---|
 | `<graph><point name="P">(1,2)</point></graph><p><math copy="$P.x"/></p>` | shows `[graph] 1` |
-| `<list name="l" type="number" displayDigits="2">3.14159 2.71828</list><p><number copy="$l[2]"/></p>` | shows `3.1 2.7 2.7` |
+| `<list name="l" type="number" displayDigits="2">3.14159 2.71828</list><p><number copy="$l[2]"/></p>` | shows `3.1, 2.7 2.7` |
 | `<number name="n">3.14159</number><p><number copy="$n.value" displayDigits="2"/></p>` | shows `3.14 3.1` |
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
@@ -590,7 +590,7 @@ expectedFailures:
 ```yaml case
 name: a copy of a list entry holds the entry's value, with the list's display settings
 doenetML: <list name="l" type="number" displayDigits="2">3.14159 2.71828</list><p><number copy="$l[2]"/></p>
-expect: { shows: 3.1 2.7 2.7 }
+expect: { shows: "3.1, 2.7 2.7" }
 ```
 
 ```yaml case
@@ -809,7 +809,7 @@ expect: { shows: I like apple. I like banana. }
 ```yaml case
 name: an attribute deciding a repeat's iterations applies on a copy
 doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence></p><p><repeatForSequence copy="$r" to="3"/></p>
-expect: { shows: 1 2 1 2 3 }
+expect: { shows: "1, 2 1, 2, 3" }
 expectedFailures:
     cells: { ref: "#3163", reason: a copy of a repeat is banned }
 ```
@@ -1001,7 +1001,7 @@ case shows, `$cc[1].r`).
 ```yaml case
 name: a repeat is copied from a repeat
 doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat copy="$r"/></p>
-expect: { shows: 1 2 1 2 }
+expect: { shows: "1, 2 1, 2" }
 expectedFailures:
     cells: { ref: "#3163", reason: a copy of a repeat is banned }
 ```
@@ -1010,7 +1010,7 @@ expectedFailures:
 name: a repeat copied through what a case shows is an error at load
 doenetML: <conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat copy="$cc.r"/></p>
 expect:
-    shows: 1 2 ⟦e0071⟧
+    shows: 1, 2 ⟦e0071⟧
     diagnostics:
         - { level: error, marks: <repeat copy="$cc.r"/>, code: doenet-e0071 }
 ```
