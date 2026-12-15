@@ -257,8 +257,9 @@ export function showsMatch(
         else if (seen.has(part)) pattern += `\\k<${part}>`;
         else {
             seen.add(part);
-            // Never starting or ending with a comma: a comma between
-            // values is checked, not absorbed into a value.
+            // Never starting or ending with a comma, so a comma written
+            // next to a «name» is checked, not absorbed into its value. It
+            // can still stand for several values and the commas between.
             pattern += `(?<${part}>[^,](?:.*?[^,])?)`;
         }
     }
