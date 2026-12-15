@@ -11,6 +11,9 @@ export default defineConfig({
         lib: {
             entry: {
                 index: "./src/index.ts",
+                // For a worker that renders catalogs it was sent: no locale
+                // loaders and no bundled English (`src/worker.ts`).
+                worker: "./src/worker.ts",
             },
             formats: ["es"],
         },
