@@ -31,7 +31,7 @@ jobs:
         outputs:
             prefigure: ${{ steps.filter.outputs.prefigure }}
             # `true` unless this is a pull request whose every changed file is
-            # in packages/cells-core or is Markdown. Such a PR can't change
+            # in packages/cells-core. Such a PR can't change
             # what the JavaScript core, the viewers or the docs do, so the
             # suites that test only those (most of CI's runner time) skip it.
             # The cells core still runs in its own workflow, and here in
@@ -45,8 +45,7 @@ jobs:
               id: filter
               with:
                   # A file counts for a filter only if it matches every pattern
-                  # in it, so `beyond_cells` matches a file outside cells-core
-                  # that isn't Markdown.
+                  # in it, so `beyond_cells` matches any file outside cells-core.
                   predicate-quantifier: "every"
                   filters: |
                       prefigure:
@@ -54,7 +53,6 @@ jobs:
                       beyond_cells:
                         - '**'
                         - '!packages/cells-core/**'
-                        - '!**/*.md'
             # Test Worker JS's groups for this run: all of them, or only
             # docs-examples (which loads every docs example on the cells core
             # too) when the change is cells-only.
