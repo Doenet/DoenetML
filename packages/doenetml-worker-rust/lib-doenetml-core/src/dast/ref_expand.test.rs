@@ -733,7 +733,7 @@ fn errors_of(flat_root: &FlatRoot) -> Vec<&FlatError> {
 #[test]
 fn an_index_that_names_nothing_is_coded_as_no_referent() {
     for written in ["$l[0]", "$l[-1]", "$l[0].x", "$nothing.x[2]"] {
-        let source = format!(r#"<mathList name="l">1 2</mathList>{written}"#);
+        let source = format!(r#"<list type="math" name="l">1 2</list>{written}"#);
         let dast_root = dast_root(&source);
         let mut flat_root = FlatRoot::from_dast(&dast_root);
         Expander::expand(&mut flat_root);
@@ -774,7 +774,7 @@ fn a_reference_with_more_than_one_referent_is_coded() {
 #[test]
 fn an_index_that_names_nothing_in_an_extend_attribute_is_coded() {
     for attribute in ["extend", "copy", "copyWithState"] {
-        let source = format!(r#"<mathList name="l">1 2</mathList><math {attribute}="$l[0]" />"#);
+        let source = format!(r#"<list type="math" name="l">1 2</list><math {attribute}="$l[0]" />"#);
         let dast_root = dast_root(&source);
         let mut flat_root = FlatRoot::from_dast(&dast_root);
         Expander::expand(&mut flat_root);
