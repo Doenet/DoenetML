@@ -86,7 +86,8 @@ export interface HeadlessCore {
      * be one thing in one scope and another in another.
      *
      * It is read from the document's saved state, so as a reload would
-     * restore it: an edit typed and not entered reads as entered.
+     * restore it: an edit typed and not entered reads as entered, even
+     * while the document itself doesn't show it entered.
      *
      * The document is not changed: no component is added to it, and no
      * action is run. `at` names an element written in the document whose

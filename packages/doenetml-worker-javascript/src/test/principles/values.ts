@@ -5,7 +5,8 @@
  * core writes its own way (the JavaScript core a math as a tree, the cells
  * core as text):
  *
- * - a number at full precision (a relative difference of at most 1e-12);
+ * - a number at full precision (a difference of at most 1e-12, or 1e-12
+ *   of its size when that is more than 1);
  * - a math, written as text, compared as math through math-expressions
  *   (a point's coordinates as a tuple, whether a core gives them as a tree
  *   or one entry each);

@@ -22,10 +22,10 @@ import type {
  * an element is written (a name, or a position among its parent's
  * children), so the elements written before it keep their saved values.
  * What it reads is what a reload would restore, so an edit typed and not
- * entered reads as entered. One exception is known: with `at` in a repeat,
- * the span is in every iteration, and the JavaScript core's second core
- * loses what was done in the iterations after the first; the cells core
- * keeps it.
+ * entered reads as entered, even while the document itself doesn't show it
+ * entered. One exception is known: with `at` in a repeat, the span is in
+ * every iteration, and the JavaScript core's second core loses what was
+ * done in the iterations after the first; the cells core keeps it.
  */
 
 /** The name of the span the reference is written in. A document that
