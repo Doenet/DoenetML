@@ -564,7 +564,7 @@ function inputPresentation(r: Reads, c: number) {
         labelHasLatex: labelHasLatex(text),
         labelPosition: position === "start" ? "start" : "end",
         shortDescription: inputShortDescription(table, c),
-        // Whether it takes a reader's input (INHERITANCE-1.4, ADR 0116):
+        // Whether it takes a reader's input (INHERITANCE-1.4, ADR 0122):
         // the core refuses what a disabled input is sent.
         disabled: r.bool(c, "disabled"),
     };

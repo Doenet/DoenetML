@@ -34,7 +34,7 @@ impl Document {
     }
 
     /// Requests a reader made of component `comp`, an input: refused, all
-    /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0116),
+    /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122),
     /// else applied as [`Self::request`] applies them. Two inputs may show
     /// one cell (`$n` bound to both), so the cell alone does not say whose
     /// entry it is.
@@ -131,7 +131,7 @@ impl Document {
     ) -> TickOutcome {
         let mut tick = TickOutcome::default();
         // A request on a cell that is not an input's is refused (ADR 0018),
-        // as is a reader's on a disabled input's (ADR 0116),
+        // as is a reader's on a disabled input's (ADR 0122),
         // and one whose inverse would write a value reaching its cell along
         // more than one path, where it cannot land (ADR 0026).
         // An infinite ask is never meaningful state (NaN is: an emptied

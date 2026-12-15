@@ -164,9 +164,9 @@ pub(crate) fn refuse_warnings(
     let cells = Cells::new(g, d);
     for (ci, comp) in g.comps.iter().enumerate() {
         let (ty, np) = (comp.component_type, comp.n_public as usize);
-        // A reader asks nothing of an input disabled for good (ADR 0116).
+        // A reader asks nothing of an input disabled for good (ADR 0122).
         let disabled = ty
-            .hold_prop(crate::components::DISABLED)
+            .disabled_prop()
             .filter(|&hp| hp < comp.n_ports as usize)
             .is_some_and(|hp| cells.constant(d.cell_of(comp.base.offset(hp))) == Some(1.0));
         if disabled {

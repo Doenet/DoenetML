@@ -113,7 +113,7 @@ parity adapter kept one beside the core), no `maxNumAttempts`, and scored
   at the attribute's position; the cells core's warnings name elements.
 - ~~A disabled answer's inputs still take a student's change (the current
   core disables them too): `answer.test.ts`'s "maximum number of
-  attempts".~~ Done by ADR 0116: an answer's own `disabled` is now
+  attempts".~~ Done by ADR 0122: an answer's own `disabled` is now
   `closed`, and its `disabled` and its inputs' are set while it is.
 - An answer in an inactive case is submitted by `submitAllAnswers` too
   (the current core's descendants are its active ones).

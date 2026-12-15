@@ -1125,12 +1125,16 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Plans owned input `inner` with `wiring`: the one plan a planner
-    /// writes besides its element's, since nothing else plans it.
-    pub(crate) fn plan_inner(&mut self, inner: Inner, wiring: ElemWiring) {
+    /// writes besides its element's, since nothing else plans it; and its
+    /// flags (`fixed`, `fixLocation`, `disabled`), as every element's.
+    pub(crate) fn plan_inner(&mut self, inner: Inner, wiring: ElemWiring) -> Result<()> {
         let (props, list) = wiring.finish();
         let plan = &mut self.p.tables[self.t.index()].plans[inner.0.index()];
         plan.props = props;
         plan.list = list;
+        let hold = self.p.plan_hold(self.t, inner.0)?;
+        self.p.tables[self.t.index()].plans[inner.0.index()].hold = hold;
+        Ok(())
     }
 
     /// The expression `num / den` over two expressions the owned inputs

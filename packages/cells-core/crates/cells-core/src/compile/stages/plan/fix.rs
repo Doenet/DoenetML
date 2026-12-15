@@ -49,7 +49,7 @@ pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
         prop: Some(1),
     },
     // What a reader works (an input, a button, an answer) refuses the
-    // reader's input (ADR 0116): a value read by the document's entry
+    // reader's input (ADR 0122): a value read by the document's entry
     // points, which holds no cell, so a change from elsewhere still lands.
     HoldAttr {
         name: "disabled",
@@ -112,7 +112,10 @@ impl<'a> Planning<'a> {
                 // and of what holds it (INHERITANCE-1.4): elsewhere it is
                 // not read, so the unread check refuses it (ADR 0021),
                 // and the flag is off.
-                if k == DISABLED && !component_type.takes_disabled() {
+                // A type with a `disabled` of its own plans it itself.
+                if k == DISABLED
+                    && (!component_type.takes_disabled() || !component_type.disabled_is_flag())
+                {
                     self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
                     continue;
                 }
@@ -408,13 +411,14 @@ impl<'a> Planning<'a> {
     }
 }
 
-/// Planning, `disabled` (ADR 0116): what closes an answer to submissions
+/// Planning, `disabled` (ADR 0122): what closes an answer to submissions
 /// disables it, and the inputs in it.
 impl Planning<'_> {
     /// Element `e`'s `disabled`, given `flag`, what its attribute, its
-    /// containers and its referent make it: for an answer, set too while
-    /// it takes no more submissions (its `closed`); for an input inside an
-    /// answer, set too while that answer is disabled (INHERITANCE-1.10).
+    /// containers and its referent make it: set too while a type that
+    /// declares `closed` (an answer out of submissions, a circuit's first
+    /// box) is closed, and for an input inside an answer, while that
+    /// answer is disabled (INHERITANCE-1.10).
     fn disabled_closed(
         &mut self,
         t: TemplateId,
@@ -422,17 +426,22 @@ impl Planning<'_> {
         component_type: ComponentType,
         flag: Source,
     ) -> Result<Source> {
-        let also = if component_type.takes_submissions() {
-            component_type
-                .prop_index("closed")
-                .map(|pi| Source::own(Port::table(pi)))
-        } else if component_type.is_input() || component_type.is_inner_input() {
+        let closed = component_type
+            .prop_index("closed")
+            .map(|pi| Source::own(Port::table(pi)));
+        let in_answer = if component_type.is_input() || component_type.is_inner_input() {
             self.answer_disabled(t, e)?
         } else {
             None
         };
-        let Some(also) = also else {
-            return Ok(flag);
+        let also = match (closed, in_answer) {
+            (Some(c), Some(a)) => {
+                let c = self.flag_arg(t, e, component_type, c);
+                let a = self.flag_arg(t, e, component_type, a);
+                Source::Flow(Flow::Op(OpSpec::Max, vec![c, a]))
+            }
+            (Some(x), None) | (None, Some(x)) => x,
+            (None, None) => return Ok(flag),
         };
         if is_constant(&flag, 1.0) {
             return Ok(flag);
@@ -651,7 +660,7 @@ mod tests {
         }
     }
 
-    /// `disabled` (ADR 0116) is an attribute of an input, a button, an
+    /// `disabled` (ADR 0122) is an attribute of an input, a button, an
     /// answer and a container, which gives it to what is inside, and of
     /// nothing else; it holds nothing.
     #[test]

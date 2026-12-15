@@ -127,7 +127,7 @@ pub struct Built {
     /// One bit per interactive cell whose requests are refused.
     refused: Vec<u64>,
     /// Each interactive cell of a component that may be disabled, with
-    /// that component's `disabled` cell, by cell (ADR 0116).
+    /// that component's `disabled` cell, by cell (ADR 0122).
     disabled_by: Vec<(CellIdx, CellIdx)>,
     /// Which cells the document computes.
     live: crate::build::Live,

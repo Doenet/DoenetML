@@ -242,6 +242,11 @@ impl ActionView<'_> {
         out
     }
 
+    /// Whether the component is disabled (ADR 0122).
+    pub fn disabled(&self) -> bool {
+        self.doc.comp_disabled(self.comp)
+    }
+
     /// The component its `target` names (a `Component` attribute), when
     /// that resolved to one.
     pub fn target(&self) -> Option<CompIdx> {
@@ -660,7 +665,7 @@ impl Document {
             return None;
         }
         let action = self.action(comp, name)?;
-        // A disabled component does not act (INHERITANCE-1.4, ADR 0116):
+        // A disabled component does not act (INHERITANCE-1.4, ADR 0122):
         // what a reader does to it, and a press of a button or a submit
         // of an answer from anywhere. An input's part in its answer's
         // submit (`submit`) is the answer's act, not the input's.

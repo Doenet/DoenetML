@@ -47,7 +47,7 @@ component! {
         numAttemptsLeft: by_planner { rendered, read_by_action },
         // Whether it has no submission left; with `disableAfterCorrect`,
         // or once a submission was correct. Its `disabled` holds this too
-        // (ADR 0116).
+        // (ADR 0122).
         closed: by_planner { boolean },
         delegateCheckWorkToAncestor: by_planner { rendered, boolean },
         delegateCheckWorkToInput: by_planner { rendered, boolean },

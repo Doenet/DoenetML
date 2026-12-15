@@ -385,7 +385,7 @@ export class CellsBridge {
                 const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
                 const values = Float64Array.from(effect.pairs, (p) => p[1]);
                 // A reader's entry names its component, so the core
-                // refuses it while that input is disabled (ADR 0116).
+                // refuses it while that input is disabled (ADR 0122).
                 changed =
                     effect.kind === "points"
                         ? this.core.request_points(cells, values)

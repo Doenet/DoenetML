@@ -436,7 +436,7 @@ impl<'a> Planning<'a> {
             }
             _ => (Source::constant(0.0), own_left),
         };
-        // Whether it takes no more submissions (ADR 0116): none left, or,
+        // Whether it takes no more submissions (ADR 0122): none left, or,
         // with `disableAfterCorrect`, a submission earned full credit
         // (INHERITANCE-1.10).
         let after_correct = match d.attr(el, "disableAfterCorrect") {

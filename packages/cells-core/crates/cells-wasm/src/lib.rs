@@ -417,7 +417,7 @@ impl Core {
     }
 
     /// `request`, made by a reader of component `comp`, an input: refused
-    /// while `comp` is disabled (ADR 0116), whichever cells it names.
+    /// while `comp` is disabled (ADR 0122), whichever cells it names.
     pub fn request_from(&mut self, comp: u32, cells: &[u32], values: &[f64]) -> Vec<u32> {
         let reqs: Vec<Request> = cells
             .iter()

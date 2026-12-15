@@ -150,6 +150,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("createSubmitAllButton", Is(C::Boolean)),
     ("justSubmitted", Is(C::Boolean)),
     ("disabled", Is(C::Boolean)),
+    // Whether it takes no more input: an answer out of submissions, a
+    // circuit's first box (ADR 0122).
+    ("closed", Is(C::Boolean)),
     ("delegateCheckWork", Is(C::Boolean)),
     ("delegateCheckWorkToAncestor", Is(C::Boolean)),
     ("delegateCheckWorkToInput", Is(C::Boolean)),
@@ -674,8 +677,6 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
-                // Whether it takes no more submissions (ADR 0116).
-                ("closed", Is(Boolean)),
                 // A list response, live and as submitted: the places a
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),

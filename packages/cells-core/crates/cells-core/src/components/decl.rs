@@ -1418,7 +1418,7 @@ pub enum PropFrom {
 /// ([`PropFrom::Hold`], ADR 0087): `fixed`, which holds every cell of the
 /// element but itself; `fixLocation`, which holds a located element's
 /// location; and `disabled`, which holds nothing but stops a reader
-/// working the element, an input, a button or an answer (ADR 0116).
+/// working the element, an input, a button or an answer (ADR 0122).
 pub const HOLD_PROPS: [&str; 3] = ["fixed", "fixLocation", "disabled"];
 
 /// The position of `disabled` among [`HOLD_PROPS`].

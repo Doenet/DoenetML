@@ -91,7 +91,7 @@ pub const ANCHOR_PRESENTATION_ATTRS: &[&str] = &["positionFromAnchor", "draggabl
 /// A point the core makes (a point list's, a reference child's of two
 /// cells): its props that no element gives, each a constant: shown, not
 /// constrained, draggable, not held and not disabled (ADR 0080, ADR 0070,
-/// ADR 0087, ADR 0116). Not state, so a made point has no essential key.
+/// ADR 0087, ADR 0122). Not state, so a made point has no essential key.
 pub const MADE_POINT: [(&str, f64); 6] = [
     ("hide", 0.0),
     ("constraintUsed", 0.0),
@@ -1165,6 +1165,9 @@ impl ComponentType {
     /// Whether prop `pi` is one an action reads.
     pub fn is_read_by_action_prop(self, pi: usize) -> bool {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
+            // What a reader works reads its `disabled` when it acts (ADR
+            // 0122).
+            || (self.reader_works() && self.disabled_is_flag() && self.hold_prop(DISABLED) == Some(pi))
     }
 
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
@@ -1291,23 +1294,47 @@ impl ComponentType {
         self.def().flags.symbolic
     }
 
-    /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
-    /// an input, a button, an answer, or a container, which passes it to
-    /// what is inside (`<ref>`, `<solution>` and the spreadsheet among
-    /// them). A `<choice>`'s is not modelled.
-    pub fn takes_disabled(self) -> bool {
+    /// Whether a reader works a component of the type: an input (one
+    /// another type makes included), or a type with an action of its own,
+    /// a button, an answer, a Parsons problem.
+    pub fn reader_works(self) -> bool {
+        // A container's `submitAllAnswers` is its answers' check work
+        // (ADR 0097), not something a reader works it by.
         self.is_input()
             || self.is_inner_input()
-            || self.is_button()
-            || self.takes_submissions()
-            || (self.container() && self != ComponentType::Choice)
+            || self
+                .def()
+                .actions
+                .iter()
+                .any(|a| a.event == Event::Act && a.name != "submitAllAnswers")
     }
 
-    /// Whether a renderer draws the type's `disabled` (ADR 0116): an
-    /// input, a button or an answer, which a reader works. A container's
-    /// is what it passes on, which nothing draws.
+    /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
+    /// what a reader works, or a container, which passes it to what is
+    /// inside (`<ref>`, `<solution>` and the spreadsheet among them). A
+    /// `<choice>`'s is not modelled.
+    pub fn takes_disabled(self) -> bool {
+        self.reader_works() || (self.container() && self != ComponentType::Choice)
+    }
+
+    /// The position of the type's `disabled`: one it declares itself (a
+    /// Parsons problem's, a paginator's), which its planner plans, else
+    /// the flag every table ends with (ADR 0122).
+    pub fn disabled_prop(self) -> Option<usize> {
+        self.prop_index("disabled")
+    }
+
+    /// Whether the flag every table ends with is the type's `disabled`:
+    /// it declares none of its own.
+    pub fn disabled_is_flag(self) -> bool {
+        self.hold_prop(DISABLED).is_some() && self.disabled_prop() == self.hold_prop(DISABLED)
+    }
+
+    /// Whether a renderer draws the type's `disabled` flag (ADR 0122):
+    /// what a reader works, but not a type that declares a `disabled` of
+    /// its own. A container's is what it passes on, which nothing draws.
     pub fn draws_disabled(self) -> bool {
-        self.is_input() || self.is_inner_input() || self.is_button() || self.takes_submissions()
+        self.reader_works() && self.disabled_is_flag()
     }
 
     /// Whether a reader submits to a component of the type: an answer,

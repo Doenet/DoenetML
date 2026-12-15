@@ -48,14 +48,13 @@ impl Built {
     }
 
     /// Each interactive cell of a component whose `disabled` is not the
-    /// constant 0, with that `disabled` cell, sorted by cell (ADR 0116).
+    /// constant 0, with that `disabled` cell, sorted by cell (ADR 0122).
     pub(crate) fn disabled_inputs(&self) -> Vec<(CellIdx, CellIdx)> {
-        let k = crate::components::DISABLED;
         let mut out = Vec::new();
         for c in CompIdx::below(self.components.len()) {
             let component_type = self.component_type(c);
             let cells = self.comp_cells(c);
-            let Some(&flag) = component_type.hold_prop(k).and_then(|pi| cells.get(pi)) else {
+            let Some(&flag) = component_type.disabled_prop().and_then(|pi| cells.get(pi)) else {
                 continue;
             };
             if flag.index() < self.n_const && self.cells[flag.index()] == 0.0 {
@@ -72,7 +71,7 @@ impl Built {
     }
 
     /// Whether a reader's request on `cell` is refused because every
-    /// component it is an input of is disabled (ADR 0116). A cell an
+    /// component it is an input of is disabled (ADR 0122). A cell an
     /// enabled copy shares (`<mathInput extend="$mi"/>` of a disabled
     /// `mi`) takes the copy's entry.
     pub(crate) fn is_disabled(&self, cell: CellIdx) -> bool {
@@ -101,10 +100,9 @@ impl Built {
 
     /// Whether component `c` is disabled: its `disabled` cell is set.
     pub(crate) fn comp_disabled(&self, c: CompIdx) -> bool {
-        let k = crate::components::DISABLED;
         let cells = self.comp_cells(c);
         self.component_type(c)
-            .hold_prop(k)
+            .disabled_prop()
             .and_then(|pi| cells.get(pi))
             .is_some_and(|&flag| self.flag_set(flag))
     }

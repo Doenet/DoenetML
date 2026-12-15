@@ -99,13 +99,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let id = ctx
                 .operand_expr(&source)
                 .expect("a reference has an expression");
-            ctx.plan_inner(num, bound_box(id, false));
-            ctx.plan_inner(den, bound_box(id, true));
+            ctx.plan_inner(num, bound_box(id, false))?;
+            ctx.plan_inner(den, bound_box(id, true))?;
             Source::sym_expr(id, Post::Fraction)
         }
         None => {
-            ctx.plan_inner(num, owned_box(attrs.prefillNumerator.as_ref())?);
-            ctx.plan_inner(den, owned_box(attrs.prefillDenominator.as_ref())?);
+            ctx.plan_inner(num, owned_box(attrs.prefillNumerator.as_ref())?)?;
+            ctx.plan_inner(den, owned_box(attrs.prefillDenominator.as_ref())?)?;
             ctx.inner_quotient((num, at.expr), (den, at.expr))
         }
     };

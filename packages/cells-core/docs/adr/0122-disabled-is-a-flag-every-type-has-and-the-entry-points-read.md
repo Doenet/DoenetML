@@ -36,19 +36,27 @@ must still change from elsewhere, so `disabled` cannot be a hold.
    referent's of a copy, else 0 (a value a request may set where the
    source names `disabled` in a reference). It holds nothing
    (`HoldAttr::holds` is no type).
-2. **Only some types take it** (`ComponentType::takes_disabled`): an input,
-   an input another type owns (ADR 0045), a button (`<updateValue>`,
-   `<callAction>`, `<triggerSet>`), an answer, and a container (`<ref>` and
-   `<solution>` among them), but not a `<choice>`, whose own `disabled` is
-   not modelled. On any other type the attribute is not read, so the
-   unread check refuses it (ADR 0021), and the flag is the constant 0.
+2. **Only some types take it** (`ComponentType::takes_disabled`): what a
+   reader works (`reader_works`: an input, an input another type makes,
+   ADR 0045, or a type with an action of its own, so a button, an answer,
+   a Parsons problem, a pretzel, a paginator's controls), and a container
+   (`<ref>` and `<solution>` among them), but not a `<choice>`, whose own
+   `disabled` is not modelled. A container's `submitAllAnswers` is its
+   answers' check work, not something a reader works it by. On any other
+   type the attribute is not read, so the unread check refuses it (ADR
+   0021), and the flag is the constant 0. The types that had a `disabled`
+   of their own (the Parsons problem, the pretzel and its boxes, the
+   paginator's controls) now have this one; what else stops them is
+   their `closed`, below. An input another type plans (a pretzel's box, a
+   fraction input's) has its flags planned when its owner plans it.
 3. **A copy takes its referent's own `disabled`**, not its referent's
    containers' (`static_flag` reads no container for it), unless it writes
    its own.
-4. **An answer's `disabled` is set too while it is `closed`**: it has no
-   attempt left, or `disableAfterCorrect` (a literal) is on and a
-   submission earned full credit. Its own computed `disabled` becomes
-   `closed`. **An input inside an answer** (the input it makes included)
+4. **A type's `disabled` is set too while it is `closed`**, a 0/1 prop a
+   type may declare: an answer's when it has no attempt left, or
+   `disableAfterCorrect` (a literal) is on and a submission earned full
+   credit; a pretzel's when it has no attempt left; a circuit's first box,
+   always. The computed `disabled` each had becomes `closed`. **An input inside an answer** (the input it makes included)
    is disabled too while that answer is: its flag is the larger of its own
    and a reference to the answer's.
 5. **The entry points read it.** A reader's request made of a component
@@ -60,9 +68,9 @@ must still change from elsewhere, so `disabled` cannot be a hold.
    component is refused when a reader does it (depth 0, a follow-up's
    press included) and, at any depth, when it is a button's or an
    answer's; an input's part in its answer's submit is the answer's act.
-6. **A renderer draws it** on what a reader works (`draws_disabled`: an
-   input, a button, an answer): there it is rendered; a container's is
-   what it passes on, which nothing draws.
+6. **A renderer draws it** on what a reader works (`draws_disabled`):
+   there it is rendered, and read by an action, so a pruned document
+   keeps it live; a container's is what it passes on, which nothing draws.
 7. **A reader asks nothing of an input disabled for good**: the load-time
    refuse analysis (`refuse_warnings`) skips an input whose `disabled` is
    the constant 1, as it skips a held one.
@@ -85,8 +93,11 @@ fixed button, or one in a fixed section, still acts.
 ## Consequences
 
 - Every element has one more slot. A flag the source decides is a pooled
-  constant (ADR 0028): the cost snapshots do not change, but for an
-  answer's `closed` and its inputs' reference to it. A choice's interface
+  constant (ADR 0028): most cost snapshots do not change. A fraction
+  input in an answer has a cell more, its boxes' reference to the
+  answer's `disabled`; a pretzel two cells and two instructions more; a
+  `<conditionalContent>` whose cases hold an input one, the stand-in
+  choosing among the cases' `disabled`. A choice's interface
   stand-in chooses among its cases' flags as among every port:
   `choices.doenet`'s three have 3 more instructions, all dead.
 - `<p disabled>` and `<section disabled>` now load; `<point disabled>` is
