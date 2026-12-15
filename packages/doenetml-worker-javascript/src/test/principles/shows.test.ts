@@ -183,10 +183,54 @@ describe("shows", () => {
         ).toBe("⟦e0002⟧");
     });
 
-    it("compares without whitespace or commas, and every box as ⟦⟧", () => {
+    it("shows a list the JavaScript core wraps (`asList`) with `, ` between its children, as its renderer draws it", () => {
+        expect(
+            shows(
+                flat({
+                    name: "p",
+                    children: [
+                        {
+                            name: "asList",
+                            children: [
+                                { name: "number", props: { value: 1 } },
+                                { name: "number", props: { value: 2 } },
+                                { name: "number", props: { value: 3 } },
+                            ],
+                        },
+                    ],
+                }),
+            ),
+        ).toBe("1, 2, 3");
+        // An item that is more than one element shows as one item, and a
+        // child that draws nothing still takes its comma, as in
+        // `as-list.tsx`.
+        expect(
+            shows(
+                flat({
+                    name: "asList",
+                    children: [
+                        {
+                            name: "_fragment",
+                            children: [
+                                "|",
+                                { name: "number", props: { value: 5 } },
+                            ],
+                        },
+                        { name: "text", props: { text: "x", hidden: true } },
+                        { name: "text", props: { text: "y" } },
+                    ],
+                }),
+            ),
+        ).toBe("|5, , y");
+    });
+
+    it("compares without whitespace, with commas, and every box as ⟦⟧", () => {
         expect(canonicalShows("1, 2,  3 [0] ＿ ⟦e0104⟧")).toBe(
-            canonicalShows("123[0]＿⟦⟧"),
+            canonicalShows("1,2,3[0]＿⟦⟧"),
         );
+        expect(canonicalShows("1, 2, 3")).not.toBe(canonicalShows("1 2 3"));
+        expect(showsMatch("1, 23", "12, 3", new Map())).toBe(false);
+        expect(showsMatch("(1, 23)", "( 1,23 )", new Map())).toBe(true);
         expect(canonicalShows("a ⟦e0002⟧ b")).not.toBe(canonicalShows("a b"));
     });
 });
@@ -245,5 +289,21 @@ describe("showsMatch", () => {
         expect(showsMatch("(«a», «b») |«b»|", "( 3, 4 )|4|", new Map())).toBe(
             true,
         );
+    });
+
+    it("binds «a» to text with its commas, and compares it with them", () => {
+        const bound = new Map<string, string>();
+        expect(showsMatch("[«a»] |«a»|", "[1, 2] |1, 2|", bound)).toBe(true);
+        expect(bound.get("a")).toBe("1,2");
+        expect(showsMatch("x «a»", "x 1, 2", bound)).toBe(true);
+        expect(showsMatch("x «a»", "x 12", bound)).toBe(false);
+        expect(showsMatch("[«b»] |«b»|", "[1, 2] |12|", new Map())).toBe(false);
+    });
+
+    it("never binds «a» to text starting or ending with a comma", () => {
+        expect(showsMatch("|«a», |«b»", "|5, |7", new Map())).toBe(true);
+        expect(showsMatch("|«a», |«b»", "|, 5, |, 7", new Map())).toBe(false);
+        expect(showsMatch("«a» x", "5, x", new Map())).toBe(false);
+        expect(showsMatch("x «a»", "x 1, 2", new Map())).toBe(true);
     });
 });

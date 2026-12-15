@@ -582,7 +582,7 @@ authors ask for one.
 | `<group styleNumber="3"><text name="t">a</text><group styleNumber="4"><text name="u">b</text></group><text name="v" styleNumber="2">c</text></group><p>$t.styleNumber $u.styleNumber $v.styleNumber</p>` | shows `a b c 3 4 2` |
 | `<text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>` | shows `a [graph] 0 1` |
 | `<graph><point name="P" styleNumber="2"><label name="l">A</label></point><point><label name="m">B</label></point></graph><p>$l.styleNumber $m.styleNumber</p>` | shows `[graph] 2 1` |
-| `<group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>` | shows `x y x y 3 2` |
+| `<group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>` | shows `x y x, y 3 2` |
 | `<list hide="false"><math hide>1</math><math>2</math></list>` | shows `2` |
 | `<graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>` | shows `[graph] (1, 2) [graph] 2 3` |
 
@@ -736,7 +736,7 @@ expectedFailures:
 ```yaml case
 name: a list's styleNumber fills in what an entry's source doesn't set
 doenetML: <group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>
-expect: { shows: x y x y 3 2 }
+expect: { shows: "x y x, y 3 2" }
 expectedFailures:
     cells: { ref: "#3163", reason: "styleNumber isn't a property: $c[1].styleNumber is an error" }
 ```
@@ -770,9 +770,9 @@ that list's entry and takes a change.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<sequence name="s" from="1" to="2"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>` | shows `1 2 [graph] (1, 0)`. Drag `P` to (3, 4): `1 2 [graph] (1, 4)` |
-| `<sequence name="s" from="1" to="2" fixed="false"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>` | shows `1 2 [graph] (1, 0)`. Drag `P` to (3, 4): `3 2 [graph] (3, 4)` |
-| `<list name="l">1 2</list><graph><point name="P">($l[1], 0)</point></graph><p>$P</p>` | shows `1 2 [graph] (1, 0)`. Drag `P` to (3, 4): `3 2 [graph] (3, 4)` |
+| `<sequence name="s" from="1" to="2"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>` | shows `1, 2 [graph] (1, 0)`. Drag `P` to (3, 4): `1, 2 [graph] (1, 4)` |
+| `<sequence name="s" from="1" to="2" fixed="false"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>` | shows `1, 2 [graph] (1, 0)`. Drag `P` to (3, 4): `3, 2 [graph] (3, 4)` |
+| `<list name="l">1 2</list><graph><point name="P">($l[1], 0)</point></graph><p>$P</p>` | shows `1, 2 [graph] (1, 0)`. Drag `P` to (3, 4): `3, 2 [graph] (3, 4)` |
 
 **Exceptions.** A drag that some of an object's coordinates can't take: INTERACTION-1.4. A change to
 a sequence entry's `fixed` through a reference is refused: ATTRIBUTES-2.4.
@@ -789,23 +789,23 @@ nowhere to go that the author chose.
 ```yaml case
 name: "a sequence's entry is fixed: a drag leaves it"
 doenetML: <sequence name="s" from="1" to="2"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>
-expect: { shows: "1 2 [graph] (1,0)" }
+expect: { shows: "1, 2 [graph] (1,0)" }
 steps:
     - do: drag
       name: P
       to: [3, 4]
-      expect: { shows: "1 2 [graph] (1,4)" }
+      expect: { shows: "1, 2 [graph] (1,4)" }
 ```
 
 ```yaml case
 name: a sequence with fixed="false" takes a drag
 doenetML: <sequence name="s" from="1" to="2" fixed="false"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>
-expect: { shows: "1 2 [graph] (1,0)" }
+expect: { shows: "1, 2 [graph] (1,0)" }
 steps:
     - do: drag
       name: P
       to: [3, 4]
-      expect: { shows: "3 2 [graph] (3,4)" }
+      expect: { shows: "3, 2 [graph] (3,4)" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -815,12 +815,12 @@ expectedFailures:
 ```yaml case
 name: an authored list is not fixed
 doenetML: <list name="l">1 2</list><graph><point name="P">($l[1], 0)</point></graph><p>$P</p>
-expect: { shows: "1 2 [graph] (1,0)" }
+expect: { shows: "1, 2 [graph] (1,0)" }
 steps:
     - do: drag
       name: P
       to: [3, 4]
-      expect: { shows: "3 2 [graph] (3,4)" }
+      expect: { shows: "3, 2 [graph] (3,4)" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -846,7 +846,7 @@ unfix a fixed source, and the reference reports `true`. The same holds for `fixL
 | `<graph fixLocation><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P"/></graph><p>$P $Q.fixLocation</p>` | shows `[graph] [graph] (1, 2) true`. Drag `Q` to (3, 4): the same |
 | `<graph fixed><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P" fixed="false"/></graph><p>$P $Q.fixed</p>` | shows `[graph] [graph] (1, 2) true`. Drag `Q` to (3, 4): the same |
 | `<math name="m" fixed>1</math><math name="r" extend="$m" fixed="false"/><mathInput name="mi">$r</mathInput>` | shows `1 1 [1]`, a warning at the `<mathInput>` (INTERACTION-1.1). Type `5` in `mi`: the same |
-| `<sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>` | shows `1 2 1 true` |
+| `<sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>` | shows `1, 2 1 true` |
 | `<math name="m" fixed>1</math><math name="r" extend="$m.value"/><p>$r.fixed</p>` | shows `1 1 true` |
 
 **Exceptions.** A `copy` is a new component: INHERITANCE-1.7. Where a change to a reference's
@@ -924,7 +924,7 @@ expectedFailures:
 ```yaml case
 name: an extend of a sequence's entry is fixed
 doenetML: <sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>
-expect: { shows: 1 2 1 true }
+expect: { shows: "1, 2 1 true" }
 expectedFailures:
     cells: { ref: "#3163", reason: the extend of a sequence entry reports fixed false }
 ```

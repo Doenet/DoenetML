@@ -120,7 +120,8 @@ expectedFailures:
   group's items stay without them;
 - an inner list, and each iteration of a repeat, is one item of the outer list: a repeat whose
   template holds a list of two shows `1, 9, 2, 9`;
-- one item that can't sit in a list (a block such as a `<p>`) turns the list's commas off;
+- one item that can't sit in a list (a block such as a `<p>`) turns the list's commas off; an
+  error box is inline when what it marks is, so in an inline item it leaves the commas on;
 - an empty item and a hidden item are skipped, so no comma is doubled;
 - whitespace between items becomes the comma;
 - a reference to a list keeps its commas;
@@ -138,7 +139,8 @@ expectedFailures:
 
 **Related.** LISTS-1.1, LISTS-1.5.
 
-**Status.** Holds.
+**Status.** Known violations: #3303 (the JavaScript core: an error box in an item turns the
+list's commas off).
 
 **Cases.**
 
@@ -159,6 +161,17 @@ principle: LISTS-1.5
 name: a hidden item is skipped
 doenetML: <p><list><number hide>1</number><number>2</number><number>3</number></list></p>
 expect: { shows: "2, 3" }
+```
+
+```yaml case
+name: an error box is inline where what it marks is, so the commas stay
+doenetML: <repeat for="1 2" valueName="v"><bogus/>$v</repeat>
+expect:
+    shows: ⟦e0002⟧ 1, ⟦e0002⟧ 2
+    diagnostics:
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+expectedFailures:
+    js: { ref: "#3303", reason: "the error box turns the commas off: `⟦e0002⟧1⟦e0002⟧2`" }
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
@@ -421,8 +434,8 @@ name or property after a collection free for the collection's own.
 
 | Written                                                                                                         | Result                                                                                    |
 | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0) (2, 0) 2 2`                                                                 |
-| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>`                  | shows `(1, 0) (2, 0)` and an error box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0), (2, 0) 2 2`                                                                 |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>`                  | shows `(1, 0), (2, 0)` and an error box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
 | `<list name="l">x y</list><p>$l.text</p>`                                                                       | shows `x, y` and an error box; an error at `$l.text`                                             |
 | `<list name="l">1 2 3</list><p>$l.numComponents</p>`                                                            | shows `1, 2, 3` and an error box; an error at `$l.numComponents`, suggesting `$l.numItems`       |
 | `<list name="l" hide>1 2</list><p>$l.hide</p>`                                                                  | shows `true`                                                                              |
@@ -446,7 +459,7 @@ through a group holding a list, and `$r[2].g.P` from outside a repeat, are silen
 ```yaml case
 name: an index then a name reaches into an item
 doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>
-expect: { shows: "(1, 0) (2, 0) 2 2" }
+expect: { shows: "(1, 0), (2, 0) 2 2" }
 expectedFailures:
     cells: { ref: "#3163", reason: no `numItems` there }
 ```
@@ -455,7 +468,7 @@ expectedFailures:
 name: a name after a collection is an error
 doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>
 expect:
-    shows: (1, 0) (2, 0) ⟦w0200⟧
+    shows: (1, 0), (2, 0) ⟦w0200⟧
     diagnostics:
         - { level: error, marks: $r.P, code: doenet-w0200 }
 expectedFailures:
@@ -1173,7 +1186,8 @@ expect:
 
 With a value type, `point`, `vector` or `interval`, an entry of another type is read as if wrapped
 in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what that tag reads
-(VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`). An entry of
+(VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`). A `<group>`
+of several, as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
 the type keeps its identity, with its properties, and a change made through an entry, such as a
 drag, goes back through the tag. Only a `type` written on the list converts: with no `type`, the
 type is decided from the items, and items of more than one type are an error (LISTS-2.5).
@@ -1610,7 +1624,7 @@ expectedFailures:
 principle: REFERENCES-1.6
 name: an extend in a `<repeat>` takes the type written on its source, whose entries name the repeat's value
 doenetML: <repeat for="1 2" valueName="v"><p><list name="ml" type="math">$v</list> <list extend="$ml"><text>a</text></list></p></repeat>
-expect: { shows: 1 1a2 2a }
+expect: { shows: "1 1, a 2 2, a" }
 expectedFailures:
     cells: { ref: "#3163", reason: the extend shows only its own entries }
 ```
@@ -1824,9 +1838,14 @@ reference:
   selection of several);
 - a `<group>` holding text the list would split into several entries (`<group>a, b, c</group>`);
 - a collection each of whose items holds one collection: `<list>$r</list>` of a repeat whose
-  iterations each hold a repeat or a list, and likewise picks.
+  iterations each hold a repeat or a list, and likewise picks;
+- a `<group>` of several components as an item of a list whose `type` converts its entries (a
+  value type, `point`, `vector` or `interval`: LISTS-2.8). Read as one entry or as several, its
+  meaning would change once a group is kept whole. In a list with no `type`, or with
+  `type="content"`, a group of several stays one content item.
 
-The message says lists of lists aren't supported yet, and to write the list without the `<group>`.
+The message says lists of lists aren't supported yet, and to write the list, or the values,
+without the `<group>`.
 Two-dimensional data is a repeat, or groups of several named components (`$l[2].x`).
 
 **Examples.**
@@ -1836,13 +1855,19 @@ Two-dimensional data is a repeat, or groups of several named components (`$l[2].
 | `<list name="a">1 2</list><list>$a 3</list>`                                            | shows `1, 2 1, 2, 3`                                  |
 | `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two error boxes, then `c`; an error at each `<group>` |
 | `<list><group>a, b, c</group></list>`                                                   | shows an error box; an error at the `<group>`                |
+| `<repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list>` | shows `4, 5, 5, 6`, then an error box; an error at `$r` |
+| `<list type="math"><group><math>1</math><math>x</math></group></list>`                  | shows an error box; an error at the `<group>`                |
+| `<list name="l"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>`   | shows `1 x 1`: one content item                              |
 
 **Why.** Joining a list inside a group would surprise whoever meant two dimensions, and treating it
 as one item would decide a question not decided yet. As errors, nothing relies on either.
 
 **Related.** LISTS-2.4, LISTS-2.5, LISTS-1.8.
 
-**Status.** Known violations: #2847 (these forms are joined, with no error). Open: #2846
+**Status.** Known violations: #2847 (these forms are joined, with no error; in a list with a
+`type`, a group of several is read as separate entries), #3163 (the cells core: a reference to a
+group or a repeat in a list, and a group in a list with a value type, are an error for another reason,
+and a repeat of repeats written in a list is one item, with no error). Open: #2846
 (two-dimensional lists: a `<group>` kept whole as one item).
 
 **Cases.**
@@ -1876,6 +1901,68 @@ expect:
 expectedFailures:
     js: { ref: "#2847", reason: "split and joined, with no error" }
     cells: { ref: "#3163", reason: "split and joined, with no error" }
+```
+
+```yaml case
+name: a list of a repeat of repeats is an error
+doenetML: <repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list><p>c</p>
+expect:
+    shows: 4, 5, 5, 6 ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $r }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "an error for another reason: the repeat has no default prop" }
+```
+
+```yaml case
+name: a repeat of repeats written in a list is an error
+doenetML: <list><repeat for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat></list><p>c</p>
+expect:
+    shows: ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: '<repeat for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat>' }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "one item, with no error" }
+```
+
+```yaml case
+name: a group of several, as an item of a list with a value type, is an error
+doenetML: <list type="math"><group><math>1</math><math>x</math></group></list><p>c</p>
+expect:
+    shows: ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: <group><math>1</math><math>x</math></group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "read as two entries, with no error" }
+    cells: { ref: "#3163", reason: "an error for another reason: the group has no default prop" }
+```
+
+```yaml case
+name: a group of several by reference, in a list of points, is an error
+doenetML: <group name="g"><math>1</math><math>2</math></group><list type="point">$g</list><p>c</p>
+expect:
+    shows: 1 2 ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $g }
+expectedFailures:
+    js: { ref: "#2847", reason: "read as two entries, with no error" }
+    cells: { ref: "#3163", reason: "an error for another reason: the group has no default prop" }
+```
+
+```yaml case
+name: a group of several in a list with no type is one content item
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>
+expect: { shows: 1 x 1 }
+```
+
+```yaml case
+name: a group of several in a list of content is one content item
+doenetML: <list name="l" type="content"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>
+expect: { shows: 1 x 1 }
+expectedFailures:
+    cells: { ref: "#3163", reason: '`type="content"` is e0099' }
 ```
 
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry

@@ -191,8 +191,8 @@ outward. If that scope holds two, the reference is ambiguous: an error at the re
 | `<div><number name="n">10</number><p>$n</p></div><div><number name="n">20</number></div><p>$n</p>` | shows `10 10 20`, then an error box; an error at the last `$n` (`e0105`) |
 | `<p name="x">a $x.hidden</p><p name="x">b</p>` | shows `a false b` |
 | `<group name="y"><math name="y">1</math><math>2</math></group><p>$y</p>` | shows `1 2 1 2` |
-| `<repeat name="r" for="1 2" valueName="v"><math name="x">$v</math></repeat><p>$r[2].x</p><p>$x</p>` | shows `1 2 2`, then an error box; an error at `$x` |
-| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>` | shows `«a» «b» «a»`, then an error box; an error at `$x` |
+| `<repeat name="r" for="1 2" valueName="v"><math name="x">$v</math></repeat><p>$r[2].x</p><p>$x</p>` | shows `1, 2 2`, then an error box; an error at `$x` |
+| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>` | shows `«a», «b» «a»`, then an error box; an error at `$x` |
 
 **Exceptions.**
 - Names in a `<conditionalContent>`'s cases, or in the options of a selection that picks one, are
@@ -241,7 +241,7 @@ expectedFailures:
 name: what a repeat makes is reached only through the repeat
 doenetML: <repeat name="r" for="1 2" valueName="v"><math name="x">$v</math></repeat><p>$r[2].x</p><p>$x</p>
 expect:
-    shows: 1 2 2 ⟦e0104⟧
+    shows: 1, 2 2 ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0104 }
 ```
@@ -250,7 +250,7 @@ expect:
 name: what a select that picks several makes is reached only through the select
 doenetML: <select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>
 expect:
-    shows: «a» «b» «a» ⟦e0104⟧
+    shows: «a», «b» «a» ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0104 }
 ```
@@ -320,7 +320,7 @@ DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7)
 |---|---|
 | `<p name="p">a <math name="m">x</math></p><p>$p.m</p>` | shows `a x x` |
 | `<list name="l">10 20 30</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>` | shows `10, 20, 30 [1] 10`. Type `2.6` in `i`: `… [2.6] 30`; then `1.5`: `… [1.5] 20` |
-| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point></repeat><p>$r[2].P[1]</p>` | shows `(1, 0) (2, 0) 2` |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point></repeat><p>$r[2].P[1]</p>` | shows `(1, 0), (2, 0) 2` |
 | `<point name="P">(3,4)</point><math name="m">((1,2),(3,4))</math><p>$P[2] $m[2][1]</p>` | shows `(3, 4) ((1, 2), (3, 4)) 4 3` |
 | `<mathInput name="mi" prefill="(5,6)"/><p>$mi[2] $mi.value[2]</p>` | shows `[(5, 6)] 6 6` |
 | `<point name="P">(3,4)</point><p>$P.coords[1]</p>` | shows `(3, 4) 3` |
@@ -449,7 +449,7 @@ expectedFailures:
 ```yaml case
 name: an index and a name chain
 doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point></repeat><p>$r[2].P[1]</p>
-expect: { shows: "(1, 0) (2, 0) 2" }
+expect: { shows: "(1, 0), (2, 0) 2" }
 ```
 
 ---
@@ -523,7 +523,7 @@ makes it ambiguous.
 | `<boolean name="h">false</boolean><p name="orig">hi</p><p copy="$orig" hide="$h"><boolean name="h">true</boolean></p>` | shows `false`: the copy is hidden by its own `h` |
 | `<p name="S"><mathInput name="h" prefill="x"/></p><p copy="$S" name="S3"><math>$h+1</math></p>` | shows `[x] [x] x + 1`. Type `y` in `h`: `[y] [x] y + 1` |
 | `<p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r"><number>2$v</number></repeat></p>` | an error at `$v` in the copy |
-| `<p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>` | shows `1, 2 1, 2, 2, 4` |
+| `<p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>` | shows `1, 2 1 2, 2 4` |
 | `<module name="g" xmin="$xmin"><moduleAttributes><number name="xmin">1</number></moduleAttributes><p>$xmin</p></module><p>a</p>` | shows `1 a`; an error at `$xmin` in the attribute |
 | `<p>$$f(<math name="m">x</math>)</p><p>$m</p>` | shows an error box, then `x`; an error at the function reference |
 
@@ -577,7 +577,7 @@ expectedFailures:
 ```yaml case
 name: a copy of a repeat writes its own valueName
 doenetML: <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>
-expect: { shows: "1, 2 1, 2, 2, 4" }
+expect: { shows: "1, 2 12, 24" }
 expectedFailures:
     cells: { ref: "#3163", reason: a copy of a repeat is not allowed (`cells-banned`) }
 ```
