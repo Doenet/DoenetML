@@ -224,9 +224,30 @@ The consumer fetches them however it likes and loads again with
 document with no external references loads in one call.
 
 PreTeXt export takes the evaluated flat DAST from the API instead of parsing
-itself. Its two rewrites of the source tree (every `<graph>` rendered as
-PreFigure, every `<cascade>` revealed) become flags it loads with, since a
-consumer no longer edits a DAST.
+itself. Today it rewrites the source tree before loading
+(`addPrefigureRendererToGraphs` and `addCascadeRevealAll` in
+`doenetml-to-pretext/src/utils/pretext/preprocess-dast.ts`): every `<graph>`
+gets `renderer="prefigure"` and every `<cascade>` gets `revealAll`. A
+consumer no longer edits a DAST, and the API offers no way to inject
+attributes or set per-tag attribute defaults, since that would let a
+consumer make the core's output differ from what the DoenetML alone says.
+Instead there are two display flags beside `showSolutions`, `showFeedback`
+and `solutionDisplayMode`:
+
+- `graphRenderer`: `"prefigure"` draws every graph as PreFigure;
+- `revealCascades`: `true` shows every step of every cascade.
+
+When set, such a flag wins over the author's attribute, since PreTeXt needs
+every graph as PreFigure. When unset, as in normal viewing, the authors'
+attributes apply as usual. `doenetml-print` uses the same flags, and the two
+rewrites go away once PreTeXt export is on the API.
+
+**What a flag may do.** A flag may change only how a document is presented:
+what is shown, hidden or revealed, and how it is drawn. It never changes a
+document's values, its credit or its structure. Every flag, present and
+future, is judged against this rule. Two existing flags do not meet it:
+`autoSubmit` and `maxNumAttempts` change when credit is taken and how much
+(Open question 4).
 
 The editor's Lezer syntax highlighting is not a core consumer and stays as
 it is.
@@ -617,7 +638,9 @@ these change:
   of whole values.
 - A consumer passes DoenetML source, never a DAST, and fetches external
   references when a load asks for them. PreTeXt export's rewrites of the
-  source tree become flags.
+  source tree become two display flags, `graphRenderer` and
+  `revealCascades`, which win over the author's attributes when set.
+- Flags change only presentation, never values, credit or structure.
 - There is no credit if submitted now. Grading uses the credit as last
   submitted.
 - The core produces no events. The browser viewer's wrapper builds them
@@ -722,8 +745,9 @@ a re-export). The cut-over starts at step 4, once the API is ready.
    call's reply is its `CallResult`, and its renderers to property requests
    and the verbs. Remove `cells/actions.ts`.
 8. **PreTeXt export and printing.** Call the cells API in process, with
-   source and the two new flags, when the cells core's props meet the
-   PreTeXt renderers' contract (#2952).
+   source and the `graphRenderer` and `revealCascades` flags, when the cells
+   core's props meet the PreTeXt renderers' contract (#2952). Remove
+   `preprocessDastForPretext` and its two rewrites.
 9. **Language server.** Add `analyze` to the cells core and measure it on
    a keystroke's worth of change in large documents. Check it against
    the JavaScript core's resolver on the #3047 corpus, then switch the
@@ -739,8 +763,9 @@ Decided since the first draft, and no longer open: the action vocabulary
 source, Decision 2), credit if submitted (dropped, Decision 5), which events
 are the core's (none, Decision 3), a rebuild's diff (the ordinary diff, over
 stable ids, Decision 3), a WebAssembly trap (a fatal result, Decision 3),
-`render` (per document, Decision 3) and where the implementation lives (a
-new package, Decision 10).
+`render` (per document, Decision 3), where the implementation lives (a new
+package, Decision 10) and PreTeXt export's rewrites (two display flags,
+Decision 2).
 
 1. **Analysis cost.** The cells core resolves names during its compile. Can
    that resolution run without the later stages, fast enough for every
@@ -753,7 +778,9 @@ new package, Decision 10).
    name if the API is meant to be the core's for good. The types'
    names (`DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange`,
    `DocumentAnalysis`) are working names too.
-4. **PreTeXt export's rewrites as flags.** PreTeXt export rewrites the source
-   tree today (every `<graph>` rendered as PreFigure, every `<cascade>`
-   revealed). With source as the only input, Decision 2 makes these two load
-   flags. Is that acceptable, or should they be something else?
+4. **Flags that change credit.** `autoSubmit` (an answer is submitted as
+   its response changes) and `maxNumAttempts` (a cap the host sets on top of
+   the author's) change credit, so under the rule in Decision 2 they are not
+   flags. Should they become load options of the attempt, beside
+   `attemptNumber`, which a host sets the same way but which the rule does
+   not cover, or stay flags as a named exception?
