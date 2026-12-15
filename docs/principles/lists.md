@@ -1173,7 +1173,8 @@ expect:
 
 With a value type, `point`, `vector` or `interval`, an entry of another type is read as if wrapped
 in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what that tag reads
-(VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`). An entry of
+(VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`). A `<group>`
+of several, as an item, is an error too, until a group can be kept whole as a row (LISTS-2.11). An entry of
 the type keeps its identity, with its properties, and a change made through an entry, such as a
 drag, goes back through the tag. Only a `type` written on the list converts: with no `type`, the
 type is decided from the items, and items of more than one type are an error (LISTS-2.5).
@@ -1824,9 +1825,14 @@ reference:
   selection of several);
 - a `<group>` holding text the list would split into several entries (`<group>a, b, c</group>`);
 - a collection each of whose items holds one collection: `<list>$r</list>` of a repeat whose
-  iterations each hold a repeat or a list, and likewise picks.
+  iterations each hold a repeat or a list, and likewise picks;
+- a `<group>` of several components as an item of a list whose `type` converts its entries (a
+  value type, `point`, `vector` or `interval`: LISTS-2.8). Read as one entry or as several, its
+  meaning would change once a group is kept whole. In a list with no `type`, or with
+  `type="content"`, a group of several stays one content item.
 
-The message says lists of lists aren't supported yet, and to write the list without the `<group>`.
+The message says lists of lists aren't supported yet, and to write the list, or the values,
+without the `<group>`.
 Two-dimensional data is a repeat, or groups of several named components (`$l[2].x`).
 
 **Examples.**
@@ -1836,13 +1842,19 @@ Two-dimensional data is a repeat, or groups of several named components (`$l[2].
 | `<list name="a">1 2</list><list>$a 3</list>`                                            | shows `1, 2 1, 2, 3`                                  |
 | `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two error boxes, then `c`; an error at each `<group>` |
 | `<list><group>a, b, c</group></list>`                                                   | shows an error box; an error at the `<group>`                |
+| `<repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list>` | shows `4, 5, 5, 6`, then an error box; an error at `$r` |
+| `<list type="math"><group><math>1</math><math>x</math></group></list>`                  | shows an error box; an error at the `<group>`                |
+| `<list name="l"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>`   | shows `1 x 1`: one content item                              |
 
 **Why.** Joining a list inside a group would surprise whoever meant two dimensions, and treating it
 as one item would decide a question not decided yet. As errors, nothing relies on either.
 
 **Related.** LISTS-2.4, LISTS-2.5, LISTS-1.8.
 
-**Status.** Known violations: #2847 (these forms are joined, with no error). Open: #2846
+**Status.** Known violations: #2847 (these forms are joined, with no error; in a list with a
+`type`, a group of several is read as separate entries), #3163 (the cells core: a reference to a
+group or a repeat in a list is an error for another reason, and a repeat of repeats written in a
+list is one item, with no error). Open: #2846
 (two-dimensional lists: a `<group>` kept whole as one item).
 
 **Cases.**
@@ -1876,6 +1888,60 @@ expect:
 expectedFailures:
     js: { ref: "#2847", reason: "split and joined, with no error" }
     cells: { ref: "#3163", reason: "split and joined, with no error" }
+```
+
+```yaml case
+name: a list of a repeat of repeats is an error
+doenetML: <repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list><p>c</p>
+expect:
+    shows: 4, 5, 5, 6 ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $r }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "an error for another reason: the repeat has no default prop" }
+```
+
+```yaml case
+name: a repeat of repeats written in a list is an error
+doenetML: <list><repeat for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat></list><p>c</p>
+expect:
+    shows: ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: '<repeat for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat>' }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "one item, with no error" }
+```
+
+```yaml case
+name: a group of several, as an item of a list with a value type, is an error
+doenetML: <list type="math"><group><math>1</math><math>x</math></group></list><p>c</p>
+expect:
+    shows: ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: <group><math>1</math><math>x</math></group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "read as two entries, with no error" }
+    cells: { ref: "#3163", reason: "an error for another reason: the group has no default prop" }
+```
+
+```yaml case
+name: a group of several by reference, in a list of points, is an error
+doenetML: <group name="g"><math>1</math><math>2</math></group><list type="point">$g</list><p>c</p>
+expect:
+    shows: 1 2 ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $g }
+expectedFailures:
+    js: { ref: "#2847", reason: "read as two entries, with no error" }
+    cells: { ref: "#3163", reason: "an error for another reason: the group has no default prop" }
+```
+
+```yaml case
+name: a group of several in a list with no type is one content item
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>
+expect: { shows: 1 x 1 }
 ```
 
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry
