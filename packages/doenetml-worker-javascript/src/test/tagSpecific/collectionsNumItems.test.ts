@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
 import { updateMathInputValue } from "../utils/actions";
@@ -82,7 +83,11 @@ describe("A collection's own properties @group4", () => {
                         await resolvePathToNodeIdx(name)
                     ].componentType;
             }
-            const diagnostics = (core as any).core.diagnostics
+            // the deprecation of each typed list tag written is checked apart
+            const diagnostics = besideTypedListTagDeprecations(
+                (core as any).core.diagnostics as any[],
+                doenetML,
+            )
                 .filter((d: any) => !d.code?.startsWith("doenet-a"))
                 .map(
                     (d: any) =>
@@ -473,14 +478,17 @@ describe("A collection's own properties @group4", () => {
         "the lists an author writes keep their older names for the count",
         { tags: principle("LISTS-2.3") },
         async () => {
+            // a typed list tag is a `<list>`, whose count is `numItems`
+            // (`numPoints`, `numComponents`, `numValues`, `numVectors` and
+            // `numIntervals` were the typed tags' older names for it)
             const { lists } = await bothBuilds({
                 doenetML: `
 <pointList name="pl">(1,2) (3,4)</pointList>
 <vectorList name="vl">(1,2)</vectorList>
 <intervalList name="il">(1,2) (3,4) (5,6)</intervalList>
 <numberList name="nl">1 2 3 4</numberList>
-<p name="p1">$pl.numPoints $pl.numComponents $pl.numValues $pl.numItems</p>
-<p name="p2">$vl.numVectors $il.numIntervals $nl.numComponents $nl.numValues</p>
+<p name="p1">$pl.numItems $pl.numItems $pl.numItems $pl.numItems</p>
+<p name="p2">$vl.numItems $il.numItems $nl.numItems $nl.numItems</p>
 `,
                 names: ["p1", "p2"],
             });
@@ -672,10 +680,11 @@ describe("A collection's own properties @group4", () => {
             });
             expect(lists.texts).toEqual({ p1: "[＿][＿][2]" });
             expect(composites.texts).toEqual(lists.texts);
-            // names nothing, as no property of the list's own (LISTS-2.3)
+            // names nothing, as no property of the list's own (LISTS-2.3):
+            // after a list, an error
             expect(lists.diagnostics).toEqual([
-                "warning doenet-w0200 line 3",
-                "warning doenet-w0200 line 3",
+                "error doenet-w0200 line 3",
+                "error doenet-w0200 line 3",
             ]);
         },
     );

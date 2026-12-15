@@ -4,7 +4,8 @@
  * an `AutoCompleter` with the Rust name resolver wired in.
  *
  * EDITOR's principles are about what the editor offers and shows, which the
- * principle cases (`docs/principles/cases/`, run on the cores) can't check, so
+ * principle cases (under the principles in `docs/principles/*.md`, run on the
+ * cores) can't check, so
  * its examples are tested here. Where today's editor differs from the
  * principle, the test still asserts the principle and is marked `it.fails`,
  * with the issue that tracks the gap in its name.
@@ -160,6 +161,19 @@ const declaringModule = `<setup><module name="m"><moduleAttributes><point name="
                     `<list name="l">x y</list><p>$l.‸</p>`,
                 );
                 expect(labels).toContain("numItems");
+                expect(labels).not.toContain("text");
+            },
+        );
+
+        it(
+            "offers a <list>'s properties after a deprecated typed list tag, read as a <list>",
+            { tags: principle("EDITOR-2.1", "LISTS-1.8") },
+            async () => {
+                const labels = await offered(
+                    `<mathList name="l">x y</mathList><p>$l.‸</p>`,
+                );
+                expect(labels).toContain("numItems");
+                expect(labels).not.toContain("numComponents");
                 expect(labels).not.toContain("text");
             },
         );

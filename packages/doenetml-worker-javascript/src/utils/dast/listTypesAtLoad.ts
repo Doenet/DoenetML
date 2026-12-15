@@ -51,7 +51,12 @@
  *
  * A `<list>` made with `extend` or `copy` (`<list extend="$P.xs"/>`) holds
  * what it is made from as a child (`convertRefsToCopies`), so takes its
- * type, where the DoenetML decides it, as it takes any child's.
+ * type, where the DoenetML decides it, as it takes any child's. An extend
+ * of a list whose type is written takes that type, and reads its added
+ * children with it (`typeOfSource`, LISTS-2.8); `type` on an extend is an
+ * error at the attribute, whatever its value (`doenet-e0056`,
+ * REFERENCES-1.9), as an extend holds its source's entries as the source
+ * reads them.
  *
  * The `<list>` is then made the typed list of that type (`<mathList>`,
  * `<pointList>`, …), marked `doenetAttributes.writtenAs` `list`, so that
@@ -59,9 +64,21 @@
  * A `<list>` it holds or names is decided first, so that it is read as the
  * typed list it is made.
  *
+ * With a value, point, vector or interval `type` written, an item of
+ * another type is read as if wrapped in the type's tag (LISTS-2.8): a value
+ * (an input as its value), a point, a vector or an interval, and an object
+ * the tag reads as it does its child (`tagReads`: an `<angle>`, or a
+ * `<label>`, `<line>` or `<m>` in a value tag that takes what it stands in
+ * as). One the typed list doesn't take as it is (a point in a list of
+ * vectors) is wrapped here in the tag (`wrapEntries`), so that it is what
+ * the tag makes of it; the parser has wrapped a point written in a list of
+ * vectors already (its `<list>` sugar).
+ *
  * An error making the `<list>` an `_error` in its place: `doenet-e0076`,
- * items of more than one type (LISTS-2.5), or, with `type` written, an item of
- * another type.
+ * items of more than one type (LISTS-2.5), or, with `type` written, an item
+ * the type's tag can't read: another object, or content, or one the tag
+ * leaves out or makes a blank as what it can't read
+ * (`<number>$line</number>`).
  *
  * An attribute that the list of the decided type doesn't take (DIAGNOSTICS-2.8), such
  * as `displayDigits` on a text list, is `doenet-e0004` at the attribute, and
@@ -114,10 +131,16 @@ import {
 } from "../listTypes";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { splitListEntries } from "../../components/commonsugar/lists";
+import {
+    bracketsBalance,
+    LIST_CLOSERS,
+    LIST_OPENERS,
+} from "@doenet/parser/list-separation";
 import { textToAst } from "../math";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
+import { adapterTypesOf, standsInAsValueOnly } from "../typeChange";
 
-/** The type of each typed list tag (`textList` is `text`). */
+/** The type of each typed list class (`textList` is `text`). */
 const TYPE_OF_LIST_TAG: ReadonlyMap<string, string> = new Map(
     Object.entries(LIST_TYPES).map(([type, tag]) => [tag, type]),
 );
@@ -134,11 +157,14 @@ export function decideListTypesAtLoad({
     serializedComponents,
     componentInfoObjects,
     sources,
+    nComponents,
 }: {
     serializedComponents: (SerializedComponent | string)[];
     componentInfoObjects: ComponentInfoObjects;
     /** the DoenetML of each source, to name a reference as written */
     sources?: readonly string[];
+    /** the number of components so far, to number those made here */
+    nComponents: number;
 }) {
     const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
 
@@ -146,7 +172,7 @@ export function decideListTypesAtLoad({
         (component) => component.componentType === "list",
     );
     if (lists.length === 0) {
-        return diagnostics;
+        return { diagnostics, nComponents };
     }
 
     const referents = documentReferents({
@@ -229,6 +255,15 @@ export function decideListTypesAtLoad({
         SerializedComponent,
         Parameters<typeof reader.typeOf>[0]
     >();
+    /**
+     * The type of each list decided whose type is written (LISTS-2.8): a
+     * literal `type` naming a value type, `point`, `vector` or `interval`,
+     * a typed list the core made (`mathList`), or, for an extend, its source's
+     * (`typeOfSource`). Its entries of another type are read as if wrapped
+     * in the type's tag; a list whose type is decided from its items reads
+     * none.
+     */
+    const writtenTypes = new Map<SerializedComponent, string>();
     /** The components whose lists, and the lists they name, are decided. */
     const walked = new Set<SerializedComponent>();
     /**
@@ -1236,6 +1271,300 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * Whether a child of `componentType` is taken by a component of class
+     * `parentClass`, as `ChildMatcher`'s `findChildGroup` decides: as its
+     * own type, or as the type of one of its adapters.
+     */
+    function takes(parentClass: any, componentType: string) {
+        const takesAs = (type: string) =>
+            (parentClass?.childGroups ?? []).some((group: any) =>
+                group.componentTypes.some((base: string) =>
+                    inherits(type, base),
+                ),
+            );
+        if (takesAs(componentType)) {
+            return true;
+        }
+        const childClass = allClasses[componentType];
+        for (let n = 0; n < (childClass?.numAdapters ?? 0); n++) {
+            const adapterType = childClass.getAdapterComponentType(
+                n,
+                componentInfoObjects.publicStateVariableInfo,
+            );
+            if (adapterType && takesAs(adapterType)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether `child`, one of `parent`'s children, is written inside
+     * brackets opened in the text before it (`(` in `($mi, 5)`, `⟨` in
+     * `⟨$x, 1⟩`): a part of the one entry the brackets hold. The brackets
+     * are those of the one rule for lists (`splitListItems`), any closer
+     * closing any opener, as an interval's do (`(1, 2]`); when the text's
+     * brackets don't balance, the rule ignores them, so they hold nothing.
+     */
+    function inBrackets(
+        parent: SerializedComponent,
+        child: SerializedComponent,
+    ): boolean {
+        const children = parent.children ?? [];
+        const texts = children.filter(
+            (sibling): sibling is string => typeof sibling === "string",
+        );
+        if (!bracketsBalance(texts)) {
+            return false;
+        }
+        let depth = 0;
+        for (const sibling of children.slice(0, children.indexOf(child))) {
+            if (typeof sibling !== "string") {
+                continue;
+            }
+            for (const character of sibling) {
+                if (LIST_OPENERS.includes(character)) {
+                    depth++;
+                } else if (LIST_CLOSERS.includes(character)) {
+                    depth--;
+                }
+            }
+        }
+        return depth > 0;
+    }
+
+    /**
+     * Wrap each child of `list`, of written `type` `written`, that is one
+     * item of another type the typed list it is made doesn't take as it is
+     * in the type's tag, as if written in it (LISTS-2.8): `<list
+     * type="vector">$P</list>` reads `$P` as `<vector>$P</vector>` does,
+     * its displacement, and writes back through it, and `<list
+     * type="boolean">$P</list>` as `<boolean>$P</boolean>`, a blank with a
+     * warning (VALUES-1.4). An item the typed list takes (`$mi` in a list of
+     * points, `$t` in a list of maths) it reads as the tag does already, and
+     * keeps as the entry's source; a reference to a collection is its items.
+     * The components of a `<group>` written in it are entries of the list
+     * too, so each is wrapped as a child of the list is:
+     * `<list type="vector"><group><point>(1,2)</point></group></list>`
+     * reads the point as `<vector><point>(1,2)</point></vector>` does.
+     */
+    function wrapEntries(
+        list: SerializedComponent,
+        written: string,
+        childItems: {
+            child: SerializedComponent;
+            items: Item[];
+        }[],
+    ) {
+        const writtenKey = written === "number" ? "math" : written;
+        const listClass = allClasses[LIST_TYPES[written]];
+        for (const { child, items } of childItems) {
+            if (child.componentType === "group" && !child.extending) {
+                wrapEntries(
+                    child,
+                    written,
+                    (child.children ?? []).flatMap((grandchild) =>
+                        typeof grandchild === "object"
+                            ? [
+                                  {
+                                      child: grandchild,
+                                      ...itemsOfChild(
+                                          grandchild,
+                                          new Set([list.componentIdx]),
+                                      ),
+                                  },
+                              ]
+                            : [],
+                    ),
+                );
+                continue;
+            }
+            if (
+                items.length !== 1 ||
+                items[0].kind !== "one" ||
+                child.componentType === "group" ||
+                (child.componentType === "_copy" &&
+                    (!child.extending ||
+                        !("Ref" in (child.extending as any)) ||
+                        description.namesList(child)))
+            ) {
+                continue;
+            }
+            if (inBrackets(list, child)) {
+                // a part of an entry the list's sugar makes of its text
+                // in brackets (`($mi, 5)` in a list of intervals), not an
+                // entry of its own
+                continue;
+            }
+            const item = items[0];
+            const key = reader.typeOf(item);
+            if (
+                // a whole list, such as a list-valued property
+                // (`$g[1].list`), is its entries, not one entry
+                typeof allClasses[item.tag]?.listEntryComponentType ===
+                    "string" ||
+                key === undefined ||
+                key === writtenKey ||
+                inherits(item.tag, written) ||
+                takes(listClass, item.tag)
+            ) {
+                continue;
+            }
+            const wrapper: SerializedComponent = {
+                type: "serialized",
+                componentType: written,
+                componentIdx: nComponents++,
+                attributes: {},
+                children: [child],
+                state: {},
+                doenetAttributes: {},
+                position: child.position,
+                sourceDoc: child.sourceDoc,
+            };
+            const children = list.children ?? [];
+            children[children.indexOf(child)] = wrapper;
+        }
+    }
+
+    /**
+     * Whether the tag of the type `written` (`<math>`, `<text>`, …) reads a
+     * component of tag `tag` that is neither a value nor a point, a vector
+     * or an interval, as it does when the component is its child
+     * (LISTS-2.8): `writtenHere` when written there, else as a reference.
+     * - An `<angle>` is the math of its measure, read wherever a math is
+     *   (`<math>$a</math>`, `<point>$a</point>`), but a `<text>` leaves one
+     *   written in it out.
+     * - In a value tag, what stands in as a value only through its adapters
+     *   is read as one of those, and nothing further (REFERENCES-2.2): a
+     *   `<label>` in a `<text>`, a `<line>` (its equation) or an `<m>` in a
+     *   `<math>`, an `<m>` in a `<text>`. A `<boolean>` reads none as true
+     *   or false, so each (a `<label>`, an `<atom>`, a `<line>`, an `<m>`)
+     *   is a blank with a warning there (VALUES-1.4). Where a math, number
+     *   or text tag doesn't read it (`<number>$k</number>`,
+     *   `<math>$L</math>`, `<number><m>3</m></number>`) the tag makes it a
+     *   blank with a warning that it can't read it
+     *   (`booleanNumberMixAtLoad.ts`), so in a list it is `doenet-e0076`. A
+     *   `<label>` written in a value tag is read as the tag takes its
+     *   child: in a `<text>` or a `<number>`, not in a `<math>`.
+     * - A value tag leaves out a child it doesn't take (`w0107`), so one
+     *   written in it is read only if the tag takes it (`takes`).
+     * - Anything else is not read: in a list, `doenet-e0076`. A list of
+     *   points, vectors or intervals reads no `<line>`, `<label>`, `<atom>`
+     *   or `<m>` for now (`<point>$k</point>` makes a point of one
+     *   coordinate, the line's equation; #3263 is to make each a blank with
+     *   a warning in the tag, and so in the list).
+     * A tag built on a value, a point, a vector or an interval (a `<matrix>`
+     * is a math) is read as that type is, not here.
+     */
+    function tagReads(written: string, tag: string, writtenHere: boolean) {
+        const isValueType = LIST_VALUE_TYPES.includes(written);
+        if (writtenHere && isValueType && !takes(allClasses[written], tag)) {
+            return false;
+        }
+        if (inherits(tag, "angle")) {
+            return true;
+        }
+        if (!isValueType || !standsInAsValueOnly(tag, componentInfoObjects)) {
+            return false;
+        }
+        if (writtenHere && inherits(tag, "label")) {
+            return true;
+        }
+        if (written === "boolean") {
+            // a `<boolean>` reads none as true or false: a blank, with a
+            // warning that it is read only as values it doesn't take
+            return true;
+        }
+        const standsInAs: string[] = adapterTypesOf(tag, componentInfoObjects);
+        return standsInAs.some((type) => inherits(type, written));
+    }
+
+    /**
+     * The written type of the list `list` extends (`<list extend="$ml">`),
+     * which its added children (REFERENCES-1.6) are read with (LISTS-2.8):
+     * `undefined` when `list` is no extend, or its source is no list whose
+     * type is written (a list whose type is decided from its items, or what
+     * isn't a list, `$P.xs`), so that the type of its source's items and
+     * its own is decided from them together, as in `<list>$ml
+     * <point/></list>`.
+     *
+     * A source still being decided (`list` reached while walking its
+     * entries, as an extend beside it in a `<repeat>` is through `$v`) has
+     * recorded no type yet: the type written on it is read
+     * (`typeWrittenOn`). `seen` holds the extends asked already, against a
+     * cycle of them.
+     */
+    function typeOfSource(
+        list: SerializedComponent,
+        seen = new Set<SerializedComponent>(),
+    ): string | undefined {
+        if (seen.has(list)) {
+            return undefined;
+        }
+        seen.add(list);
+        const sourceIdx = list.doenetAttributes?.extendsList;
+        if (
+            list.doenetAttributes?.extendListViaComposite === undefined ||
+            typeof sourceIdx !== "number"
+        ) {
+            return undefined;
+        }
+        const source =
+            componentsByIdx.get(sourceIdx) ?? copiesByCreatedIdx.get(sourceIdx);
+        if (source === undefined) {
+            return undefined;
+        }
+        if (source.componentType === "list") {
+            decide(source);
+        }
+        if (
+            TYPE_OF_LIST_TAG.has(source.componentType) &&
+            source.doenetAttributes?.writtenAs !== "list"
+        ) {
+            // a typed list the core made itself names its type (an author
+            // writes none: the parser rewrites a typed list tag to a
+            // `<list>`)
+            return TYPE_OF_LIST_TAG.get(source.componentType);
+        }
+        if (source.componentType === "list" && decided.get(source) !== "done") {
+            return typeWrittenOn(source, seen);
+        }
+        return writtenTypes.get(source);
+    }
+
+    /**
+     * The type written on `list`, a `<list>` not yet decided, as
+     * `decideType` will record it in `writtenTypes`: a literal `type` naming
+     * a value type, `point`, `vector` or `interval`, or, with no `type`,
+     * its source's (`typeOfSource`). `undefined` for any other `type`, and
+     * on an extend (an error, `doenet-e0056`).
+     */
+    function typeWrittenOn(
+        list: SerializedComponent,
+        seen: Set<SerializedComponent>,
+    ): string | undefined {
+        const typeAttribute = attributeOf(list, "type");
+        if (typeAttribute === undefined) {
+            return typeOfSource(list, seen);
+        }
+        const value = literalText(typeAttribute);
+        if (
+            value === undefined ||
+            list.doenetAttributes?.extendListViaComposite !== undefined
+        ) {
+            return undefined;
+        }
+        const named = listTypeNamed(value, componentInfoObjects);
+        if (named.kind === "value") {
+            return named.type;
+        }
+        return named.kind === "object" &&
+            Object.prototype.hasOwnProperty.call(LIST_TYPES, named.tag)
+            ? named.tag
+            : undefined;
+    }
+
+    /**
      * Decide the type of `list`, whose lists are decided (see above), and
      * make it the typed list of it, or its error. With `mayWait`, a list
      * whose items are only text and items of lists being decided that hold
@@ -1250,7 +1579,71 @@ export function decideListTypesAtLoad({
         // a literal `type`, a tag name matched exactly (TYPES-2.5), naming a
         // value type, an object tag or `content` (LISTS-2.8)
         const typeAttribute = attributeOf(list, "type");
+        if (
+            typeAttribute !== undefined &&
+            list.doenetAttributes?.extendListViaComposite !== undefined
+        ) {
+            // An extend holds its source's entries, read and held as its
+            // source holds them, so it can't change how they are read
+            // (REFERENCES-1.9): `type` on it is an error, whatever its
+            // value, at the attribute.
+            const ref: any = (list.children ?? []).flatMap((child) =>
+                typeof child === "object" &&
+                child.componentIdx ===
+                    list.doenetAttributes?.extendListViaComposite &&
+                child.extending
+                    ? [unwrapSource(child.extending as any)]
+                    : [],
+            )[0];
+            makeError(
+                list,
+                new DiagnosticError({
+                    code: "doenet-e0056",
+                    args: {
+                        attribute: "type",
+                        componentType: "list",
+                        // write `type` on the source only where it can be:
+                        // a `<list>` (made a typed list if decided first),
+                        // not a typed list the core made, nor an extend
+                        // itself
+                        sourceIsList:
+                            typeof list.doenetAttributes?.extendsList ===
+                                "number" &&
+                            [
+                                componentsByIdx.get(
+                                    list.doenetAttributes.extendsList,
+                                ),
+                            ].some(
+                                (source) =>
+                                    source !== undefined &&
+                                    (source.componentType === "list" ||
+                                        (TYPE_OF_LIST_TAG.has(
+                                            source.componentType,
+                                        ) &&
+                                            source.doenetAttributes
+                                                ?.writtenAs === "list")) &&
+                                    source.doenetAttributes
+                                        ?.extendListViaComposite === undefined,
+                            )
+                                ? "yes"
+                                : "no",
+                        source:
+                            ref?.originalPath === undefined
+                                ? ""
+                                : doenetMLReferenceAsWritten(
+                                      ref.originalPath,
+                                      sources,
+                                  ),
+                    },
+                    position: (typeAttribute as any).position ?? list.position,
+                }),
+            );
+            return;
+        }
         let written: string | undefined;
+        // whether `written` is the type of the list this one extends
+        // (`typeOfSource`), not written on it
+        let writtenOnSource = false;
         let writtenCollection: WrittenCollection | undefined;
         if (typeAttribute !== undefined) {
             let value = literalText(typeAttribute);
@@ -1330,6 +1723,10 @@ export function decideListTypesAtLoad({
         }
 
         if (typeAttribute === undefined) {
+            written = typeOfSource(list);
+            writtenOnSource = written !== undefined;
+        }
+        if (typeAttribute === undefined && written === undefined) {
             const taken = typeFromEnclosingList(list, mayWait);
             if (taken !== undefined && "waits" in taken) {
                 return taken.waits;
@@ -1375,7 +1772,87 @@ export function decideListTypesAtLoad({
         if (written !== undefined) {
             // a number is a math (LISTS-2.5)
             const writtenKey = written === "number" ? "math" : written;
-            const other = typed.find(({ key }) => key !== writtenKey);
+            // an item of another type is read as if wrapped in the type's
+            // tag (LISTS-2.8): a value, a point, a vector or an interval,
+            // and an object the tag reads (`tagReads`); any other is an
+            // error
+            const readAsEntry = Object.keys(LIST_TYPES);
+            // what the typed list takes beside its entries (a point list's
+            // constraints), and the components of a group, each an entry
+            // of the typed list
+            const otherChildTypes: string[] = (
+                allClasses[LIST_TYPES[written as keyof typeof LIST_TYPES]]
+                    ?.listOtherChildGroups ?? []
+            ).flatMap((group: any) => group.componentTypes);
+            // and a list (`$g[1].list`), each of its entries; text in a
+            // group or an iteration the list reads as its type (LISTS-1.6)
+            const seen = new Set([list.componentIdx]);
+            // each entry, and whether it is written in the list (or in a
+            // group written there), not a reference
+            type Entry = { item: Item; writtenHere: boolean };
+            const entriesOfComponents = (
+                components: (SerializedComponent | string)[],
+                writtenHere: boolean,
+            ): Entry[] =>
+                components.flatMap((component) =>
+                    typeof component !== "object"
+                        ? []
+                        : component.componentType === "group" &&
+                            !component.extending
+                          ? entriesOfComponents(
+                                component.children ?? [],
+                                writtenHere,
+                            )
+                          : reader
+                                .itemsOf(component, seen)
+                                .items.flatMap((item) =>
+                                    entriesOf(
+                                        item,
+                                        writtenHere &&
+                                            component.componentType !== "_copy",
+                                    ),
+                                ),
+                );
+            const entriesOf = (item: Item, writtenHere: boolean): Entry[] => {
+                if (item.kind === "several") {
+                    return item.how === "emptyContent"
+                        ? [{ item, writtenHere }]
+                        : entriesOfComponents(item.children, false);
+                }
+                const entryTag = allClasses[item.tag]?.listEntryComponentType;
+                return typeof entryTag === "string"
+                    ? [{ item: { kind: "one", tag: entryTag }, writtenHere }]
+                    : [{ item, writtenHere }];
+            };
+            const other = childItems
+                .flatMap(({ child, items }) =>
+                    child.componentType === "group" && !child.extending
+                        ? entriesOfComponents(child.children ?? [], true)
+                        : items.flatMap((item) =>
+                              entriesOf(item, child.componentType !== "_copy"),
+                          ),
+                )
+                .flatMap(({ item, writtenHere }) => {
+                    const key = reader.typeOf(item);
+                    return key === undefined
+                        ? []
+                        : [{ item, key, writtenHere }];
+                })
+                .find(
+                    ({ item, key, writtenHere }) =>
+                        key !== writtenKey &&
+                        !readAsEntry.includes(key) &&
+                        !(
+                            item.kind === "one" &&
+                            // a tag built on a type read as an entry (a
+                            // `<matrix>` is a math), or one the typed list
+                            // takes
+                            ([...readAsEntry, ...otherChildTypes].some((type) =>
+                                inherits(item.tag, type),
+                            ) ||
+                                tagReads(written!, item.tag, writtenHere))
+                        ),
+                );
             if (other) {
                 makeError(
                     list,
@@ -1383,7 +1860,9 @@ export function decideListTypesAtLoad({
                         code: "doenet-e0076",
                         args: {
                             component: "list",
-                            firstKind: "type",
+                            // the type of the list it extends, not written
+                            // on it, is that of the source's entries
+                            firstKind: writtenOnSource ? "one" : "type",
                             first: written,
                             firstCount: 1,
                             firstPiece: "",
@@ -1402,6 +1881,10 @@ export function decideListTypesAtLoad({
                 return;
             }
             type = written;
+            wrapEntries(list, written, childItems);
+            if (typeAttribute !== undefined || writtenOnSource) {
+                writtenTypes.set(list, written);
+            }
         } else {
             const firstOfType = new Map<string, (typeof typed)[number]>();
             for (const found of typed) {
@@ -1581,5 +2064,5 @@ export function decideListTypesAtLoad({
         }
     }
 
-    return diagnostics;
+    return { diagnostics, nComponents };
 }

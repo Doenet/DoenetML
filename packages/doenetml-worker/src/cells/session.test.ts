@@ -1,6 +1,8 @@
 /**
- * A move that a newer one of the same kind superseded while it waited is
- * answered with no updates; any other action runs (ADR 0020).
+ * `CellsSession`: a move that a newer one of the same kind superseded while
+ * it waited is answered with no updates, and any other action runs (ADR
+ * 0020); recovery from a trap in the core, for the session and for those
+ * sharing its instance; and the debug dump.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
@@ -12,7 +14,7 @@ import { CellsSession } from "./session";
 
 /** Panic in the core, in a method that holds it mutably borrowed, as a bug
  * in a tick would: `Core.panic_for_test`, which only the test build has
- * (test-trap, ADR 0114), so the shipped binding's types lack it. */
+ * (test-trap, ADR 0114, proposed in #3117), so the shipped binding's types lack it. */
 function trap(core: object, message: string) {
     (core as { panic_for_test(message: string): void }).panic_for_test(message);
 }
@@ -139,7 +141,9 @@ describe("recovery from a trap", () => {
         expect(session.bridge).toBeDefined();
     });
 
-    it("reports a document whose load traps", async () => {
+    it("reports a trap just after a load, and loads again", async () => {
+        // The trap comes after `load` resolves, in the outer `_recovering`;
+        // nothing in a load can be made to trap on purpose.
         const session = new CellsSession();
         session.setSource(normalizeDocumentDast(lezerToDast(`<p/>`)));
         await expect(
@@ -152,6 +156,31 @@ describe("recovery from a trap", () => {
             message: expect.stringContaining("boom at load"),
         });
         // The same session loads again, on the new instance.
+        const root = await session.load();
+        expect(root.type).toBe("root");
+    });
+
+    it("recovers from a trap that recorded no panic message", async () => {
+        // A trap that is not a panic (an abort, an allocation failure) runs
+        // no hook, so it is told apart by its type alone.
+        const { session } = await open(`<p>no message</p>`);
+        let thrown: any;
+        try {
+            session._recovering(() => {
+                throw new WebAssembly.RuntimeError("unreachable");
+            });
+        } catch (e) {
+            thrown = e;
+        }
+        expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
+        expect(thrown.message).toBe("unreachable");
+        expect(session.bridge).toBeUndefined();
+        // Until the next load, a call is refused, not sent to the new
+        // instance with the old one's indices.
+        expect(() =>
+            session.resolvePath([{ name: "p", index: [] }] as any),
+        ).toThrow(/before returning dast/);
+        expect(session.submitAllAnswers()).toBeUndefined();
         const root = await session.load();
         expect(root.type).toBe("root");
     });
@@ -222,6 +251,14 @@ describe("the debug dump (#2948)", () => {
             (c: any) => c.componentType === "document",
         ) as any;
         expect(root.activeChildren).toContain(n.componentIdx);
+    });
+
+    it("lists a list prop's values under list", async () => {
+        const { session } = await open(
+            `<graph><polygon name="q" vertices="(0,0) (1,0) (0,1)"/></graph>`,
+        );
+        const dump = await session.allStateVariables();
+        expect(byName(dump, "q").stateValues.list).toHaveLength(6);
     });
 
     it("computes every prop unpruned, at the state the document is in, and leaves it as it was", async () => {

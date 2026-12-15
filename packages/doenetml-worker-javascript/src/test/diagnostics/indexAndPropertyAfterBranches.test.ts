@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -26,7 +29,11 @@ async function setup(doenetML: string) {
 
     /** The diagnostics other than accessibility ones, as code, type, line and message. */
     function diagnostics() {
-        return (core as any).core.diagnostics
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            (core as any).core.diagnostics as any[],
+            doenetML,
+        )
             .filter((d: any) => !d.code?.startsWith("doenet-a"))
             .map((d: any) => ({
                 code: d.code,

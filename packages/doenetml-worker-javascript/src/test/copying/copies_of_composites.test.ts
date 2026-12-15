@@ -625,7 +625,10 @@ describe("Children a copy or extend does not use @group3", () => {
                 `<pointList name="pl">(1,2) (3,4)</pointList>
 <point name="P" copy="$pl[1]">(7,8)</point>`,
             );
-            expect([...errors, ...warnings]).eqls([]);
+            // but the `<pointList>`'s deprecation
+            expect([...errors, ...warnings].map((d: any) => d.code)).eqls([
+                "doenet-w0267",
+            ]);
             expect((await sv("P")).xs.map((x: any) => x.tree)).eqls([7, 8]);
         },
     );

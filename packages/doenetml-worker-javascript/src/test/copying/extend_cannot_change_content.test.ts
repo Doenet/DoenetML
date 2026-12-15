@@ -541,6 +541,38 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
     });
 
     it(
+        "`type` on a list's extend suggests writing it on the source only where it can be written",
+        { tags: principle("REFERENCES-1.9") },
+        async () => {
+            // the source, and whether `type` can be written on it: on a
+            // `<list>` or a `copy` of one, not on an extend or a property; a
+            // typed list tag is a `<list type>`, so it can be written there
+            const sources: [string, boolean][] = [
+                [`<list name="x" type="math">1</list>`, true],
+                [`<list name="ml">1</list><list name="x" copy="$ml"/>`, true],
+                [
+                    `<list name="ml" type="math">1</list><list name="x" extend="$ml"/>`,
+                    false,
+                ],
+                [`<mathList name="x">1</mathList>`, true],
+            ];
+            for (const [source, canWrite] of sources) {
+                const { core } = await createTestCore({
+                    doenetML: `${source}<list extend="$x" type="math"/>`,
+                });
+                const errors = getDiagnosticsByType(core).errors;
+                expect(errors.map((error) => error.code)).eqls([
+                    "doenet-e0056",
+                ]);
+                expect(errors[0].message.includes("write `type` on")).eq(
+                    canWrite,
+                );
+                expect(errors[0].message).contains("use `copy`");
+            }
+        },
+    );
+
+    it(
         "a module attribute on an extend of a <module> is an error, while the extend itself is not",
         { tags: principle("PLACEMENT-1.3") },
         async () => {
@@ -881,6 +913,11 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
                             "doenet-e0071",
                             `A \`<${tag}>\` makes its content itself, so it can be made only from another \`<${tag}>\`, and \`${source}\` is a value. To show it as it is, write \`${source}\`.`,
                             5,
+                        ],
+                        [
+                            "doenet-w0267",
+                            '[deprecation] `<numberList>` is deprecated; use `<list type="number">` instead.',
+                            4,
                         ],
                     ]);
                     expect(

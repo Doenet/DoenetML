@@ -41,9 +41,16 @@ def main() -> int:
         f.write("Fix lists (#12)")
     with open(title_plain, "w") as f:
         f.write("Fix lists")
+    payload_with_footer = os.path.join(tmp, "payload-footer.json")
+    payload_without_footer = os.path.join(tmp, "payload.json")
+    with open(payload_with_footer, "w") as f:
+        json.dump({"title": "x", "body": f"Description.\n\n{FOOTER}\n"}, f)
+    with open(payload_without_footer, "w") as f:
+        json.dump({"title": "x", "body": "Description."}, f)
 
     pr = "repos/Doenet/DoenetML/pulls/2714"
     issue = "repos/o/r/issues/1 -f state=closed"
+    issue_n = "repos/Doenet/DoenetML/issues/3278"
     B = "block-dangerous-commands.py"
     ALLOW, BLOCK = 0, 2
     cases = [
@@ -56,6 +63,18 @@ def main() -> int:
         (B, f"gh api -XPATCH {pr} -F body=@{with_footer} --jq .html_url", ALLOW),
         # single spaces, absolute plain paths, each field once
         (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@~/desc.md", BLOCK),
+        # the same exception covers an issue's title and description
+        (B, f"gh api -X PATCH {issue_n} -F body=@{with_footer}", ALLOW),
+        (B, f"gh api -X PATCH {issue_n} -F title=@{title_plain} -F body=@{with_footer}", ALLOW),
+        (B, f"gh api -X PATCH {issue_n} -F body=@{with_footer} -f state=closed", BLOCK),
+        (B, f"gh api -X PATCH {issue_n} -F state=@{with_footer}", BLOCK),
+        (B, f"gh api -X PATCH {issue_n} -F body=@{with_footer} -F body=@{without_footer}", BLOCK),
+        (B, f"gh api -X PATCH {issue_n} -F body=@desc.md", BLOCK),
+        (B, f"gh api -X PATCH repos/o/r/issues/5/lock -F body=@{with_footer}", BLOCK),
+        (B, f"gh api -X PATCH repos/o/r/issues/comments/5 -F body=@{with_footer}", BLOCK),
+        (B, f"gh api -X DELETE {issue_n}", BLOCK),
+        ("gh-footer-check.sh", f"gh api -X PATCH {issue_n} -F body=@{with_footer}", ALLOW),
+        ("gh-footer-check.sh", f"gh api -X PATCH {issue_n} -F body=@{without_footer}", BLOCK),
         (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@desc.md", BLOCK),
         (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@-", BLOCK),
         (B, f"gh  api -X PATCH {pr} -F body=@{with_footer}", BLOCK),
@@ -127,12 +146,35 @@ def main() -> int:
         ("gh-footer-check.sh", f"gh api -X PATCH {pr} -F title=@{title_plain}", ALLOW),
         ("gh-footer-check.sh", f"gh api {pr}", ALLOW),
         ("gh-footer-check.sh", "gh api repos/o/r/pulls?state=open", ALLOW),
+        # gh-footer-check.sh: an issue opened or edited with gh api needs the footer
+        ("gh-footer-check.sh", f"gh api repos/o/r/issues -f title=x -F body=@{without_footer}", BLOCK),
+        ("gh-footer-check.sh", f"gh api repos/o/r/issues -f title=x -F body=@{with_footer}", ALLOW),
+        ("gh-footer-check.sh", "gh api repos/o/r/issues -f title=x -f body=hello", BLOCK),
+        ("gh-footer-check.sh", f"gh api -X PATCH repos/o/r/issues/5 -F body=@{without_footer}", BLOCK),
+        ("gh-footer-check.sh", "gh api -X PATCH repos/o/r/issues/5 -f state=closed", ALLOW),
+        ("gh-footer-check.sh", "gh api repos/o/r/issues?state=open", ALLOW),
+        ("gh-footer-check.sh", "gh api repos/o/r/issues/5", ALLOW),
+        # ... also with a quoted body field or a JSON payload from --input
+        ("gh-footer-check.sh", 'gh api repos/o/r/issues -f title=x -f "body=hello"', BLOCK),
+        ("gh-footer-check.sh", f'gh api repos/o/r/issues -f title=x -F "body=@{without_footer}"', BLOCK),
+        ("gh-footer-check.sh", f'gh api repos/o/r/issues -f title=x -F "body=@{with_footer}"', ALLOW),
+        ("gh-footer-check.sh", f"gh api repos/o/r/issues --input {payload_without_footer}", BLOCK),
+        ("gh-footer-check.sh", f"gh api repos/o/r/issues --input {payload_with_footer}", ALLOW),
+        ("gh-footer-check.sh", f"gh api repos/o/r/pulls --input {payload_without_footer}", BLOCK),
+        # ... but not other issue endpoints or searches
+        ("gh-footer-check.sh", "gh api repos/o/r/issues/5/labels -f labels[]=bug", ALLOW),
+        ("gh-footer-check.sh", "gh api search/issues -f q=repo:o/r", ALLOW),
         # gh-pr-title-check.sh: no issue number in a title written with gh api
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -F title=@{title_with_number}", BLOCK),
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -F title=@{title_plain}", ALLOW),
         ("gh-pr-title-check.sh", f"gh api -X POST repos/o/r/pulls -F title=@{title_with_number} -F body=@{with_footer}", BLOCK),
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -f title='Fix lists (#12)'", BLOCK),
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -F body=@{with_footer}", ALLOW),
+        # a PR is also an issue, so .../issues/<n> can retitle one
+        ("gh-pr-title-check.sh", f"gh api -X PATCH {issue_n} -F title=@{title_with_number}", BLOCK),
+        ("gh-pr-title-check.sh", f"gh api -X PATCH {issue_n} -F title=@{title_plain}", ALLOW),
+        # opening an issue is not a PR title
+        ("gh-pr-title-check.sh", "gh api repos/o/r/issues -f title='Fix lists (#12)'", ALLOW),
         ("gh-pr-title-check.sh", 'gh pr create --title "Fix #3"', BLOCK),
         ("gh-pr-title-check.sh", 'gh pr create --title "Fix lists"', ALLOW),
     ]

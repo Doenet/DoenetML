@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -28,7 +31,7 @@ describe("Separating the entries of a list @group4", async () => {
                     await resolvePathToNodeIdx(name)
                 ].stateValues.text;
         }
-        return { texts, core, stateVariables, resolvePathToNodeIdx };
+        return { texts, core, stateVariables, resolvePathToNodeIdx, doenetML };
     }
 
     it(
@@ -314,7 +317,7 @@ describe("Separating the entries of a list @group4", async () => {
         "brackets that don't balance are ignored, with an info for texts and a warning otherwise",
         { tags: [...principle("DIAGNOSTICS-2.1", "LISTS-1.6"), "internal"] },
         async () => {
-            const { stateVariables, resolvePathToNodeIdx, core } =
+            const { doenetML, stateVariables, resolvePathToNodeIdx, core } =
                 await textsOf(
                     `
     <textList name="tl">a) apple, b) banana</textList>
@@ -337,25 +340,29 @@ describe("Separating the entries of a list @group4", async () => {
             // An info for the list of texts, where an unbalanced bracket is valid
             // text and the list reads as written; a warning for the others,
             // whose entries can't hold one (DIAGNOSTICS-2.1).
-            const diagnostics = getDiagnosticsByType(core);
+            // the deprecation of each typed list tag written is checked apart
+            const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            );
             const infos = diagnostics.infos.filter(
                 (d) => d.code === "doenet-i0058",
             );
             expect(infos.length).eq(1);
-            expect(infos[0].message).contains("<textList>");
+            expect(infos[0].message).contains("<list>");
             const warnings = diagnostics.warnings.filter(
                 (w) => w.code === "doenet-i0058",
             );
             // each names the component whose text it is, not that component's
-            // parent
+            // parent (a typed list tag is a `<list>`)
             expect(warnings.length).eq(5);
-            expect(warnings[0].message).contains("<mathList>");
+            expect(warnings[0].message).contains("<list>");
             expect(warnings[1].message).contains("<sum>");
             expect(warnings[2].message).contains("<and>");
             expect(warnings[3].message).contains("<bezierControls>");
             // a tuple list, whose own sugar needs balanced brackets, reads its
             // text with them ignored and explains it too
-            expect(warnings[4].message).contains("<tupleList>");
+            expect(warnings[4].message).contains("<list>");
             expect(
                 stateVariables[await resolvePathToNodeIdx("tpl")].stateValues
                     .numComponents,
@@ -371,7 +378,7 @@ describe("Separating the entries of a list @group4", async () => {
             // function and the lists of `excludeCombinations` are then not
             // usable, which their own warning says; the bracket warning says
             // why. The variant names are texts, so theirs is an info.
-            const { core } = await textsOf(
+            const { doenetML, core } = await textsOf(
                 `
     <variantControl numVariants="2" variantNames="(a b" />
     <graph grid="(1 2" />
@@ -383,7 +390,11 @@ describe("Separating the entries of a list @group4", async () => {
     `,
                 [],
             );
-            const diagnostics = getDiagnosticsByType(core);
+            // the deprecation of each typed list tag written is checked apart
+            const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            );
             const names = (level: { code?: string; message: string }[]) =>
                 level
                     .filter((d) => d.code === "doenet-i0058")
@@ -442,14 +453,18 @@ describe("Separating the entries of a list @group4", async () => {
             // The entries are maths (the default type), which can't hold an
             // unbalanced bracket, so the author should change it (DIAGNOSTICS-2.1), as
             // for a `<mathList>`; only a list of texts gives an info.
-            const { core } = await textsOf(
+            const { doenetML, core } = await textsOf(
                 `
     <select numToSelect="2">(a b</select>
     <p name="r"><repeat for="(1, 2" valueName="v">[$v]</repeat></p>
     `,
                 [],
             );
-            const diagnostics = getDiagnosticsByType(core);
+            // the deprecation of each typed list tag written is checked apart
+            const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            );
             const names = (level: { code?: string; message: string }[]) =>
                 level
                     .filter((d) => d.code === "doenet-i0058")

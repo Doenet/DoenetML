@@ -194,7 +194,9 @@ describe("Booleans and numbers kept apart @group2", () => {
             }
             expect((await sv("t1")).hidden).eq(false);
             expect((await sv("t2")).hidden).eq(false);
-            expect((await sv("pbl")).text).eq("＿, true");
+            // a number among booleans is false, as in a `<boolean>`, with
+            // the warning (VALUES-1.4, LISTS-2.8)
+            expect((await sv("pbl")).text).eq("false, true");
             expect((await sv("a")).value).eq(false);
             // a comparison decides a boolean from a number
             expect((await sv("c1")).value).eq(true);
@@ -491,6 +493,36 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
             [4, booleanListAsNumbers("$bl")],
             [5, numberListAsBooleans("$ml")],
+        ]);
+    });
+
+    it("a list of points or vectors in a boolean suggests a comparison", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+    <list name="pl"><point>(1,2)</point><point>(3,4)</point></list>
+    <list name="vl"><vector>(1,2)</vector></list>
+    <boolean name="b1">$pl</boolean>
+    <boolean name="b2">$vl</boolean>
+    <list name="pl2"><point>(1,2)</point><point>(3,4)</point></list>
+    <boolean name="b3">$pl = $pl2</boolean>
+    `,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const value = async (name: string) =>
+            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value;
+        expect(await value("b1")).eq(false);
+        expect(await value("b2")).eq(false);
+        // what it suggests works
+        expect(await value("b3")).eq(true);
+        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+            [
+                4,
+                "`$pl` holds points, not values that are true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.",
+            ],
+            [
+                5,
+                "`$vl` holds vectors, not values that are true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.",
+            ],
         ]);
     });
 
@@ -1270,4 +1302,30 @@ describe("Booleans and numbers kept apart @group2", () => {
             ]);
         },
     );
+
+    it("a boolean written as an entry of a list of points is content, not an attribute", async () => {
+        // The point a `<list type="point">` makes of the entry `$b` holds it
+        // as written in the list's content, so the warning suggests a
+        // `<number convertBoolean>` there, as for a `<point>` holding it, and
+        // only a boolean written in an attribute is told to go outside it.
+        const { core } = await createTestCore({
+            doenetML: `
+    <boolean name="b">true</boolean>
+    <list type="point" name="l">(1,2) $b</list>
+    <point name="P">$b</point>
+    <point name="Q" x="$b"/>
+    <list type="point" name="l2">(1,2) ($b, 1)</list>
+    <point name="R">($b, 1)</point>
+    <polygon name="pg" vertices="(1,2) ($b, 1) (3,4)"/>
+    `,
+        });
+        expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
+            [3, booleanAsNumber("$b")],
+            [4, booleanAsNumber("$b")],
+            [5, booleanAsNumberInAttribute("$b")],
+            [6, booleanAsNumber("$b")],
+            [7, booleanAsNumber("$b")],
+            [8, booleanAsNumberInAttribute("$b")],
+        ]);
+    });
 });

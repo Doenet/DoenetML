@@ -4,7 +4,7 @@
 import type { KnownFailure } from "./knownFailure";
 
 export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
-    // error doenet-e0002: unsupported tag <…> (285)
+    // error doenet-e0002: unsupported tag <…> (278)
     "concepts/essentialConcepts.mdx#45ca5c1413": {
         ref: "#2975",
         reason: "doenet-e0002: unsupported tag <codeEditor>",
@@ -985,19 +985,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2963",
         reason: "doenet-e0002: unsupported tag <annotations>",
     },
+    "reference/solveEquations.mdx#3ad28c1668": {
+        ref: "#2964",
+        reason: "doenet-e0002: unsupported tag <solveEquations>",
+    },
     "reference/solveEquations.mdx#7ccd6372c9": {
         ref: "#2964",
         reason: "doenet-e0002: unsupported tag <solveEquations>",
     },
-    "reference/solveEquations.mdx#c8c68caa97": {
+    "reference/solveEquations.mdx#cb5f141b61": {
         ref: "#2964",
         reason: "doenet-e0002: unsupported tag <solveEquations>",
     },
-    "reference/solveEquations.mdx#e0f8f86a88": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <solveEquations>",
-    },
-    "reference/solveEquations.mdx#e97452425f": {
+    "reference/solveEquations.mdx#ce77da5d42": {
         ref: "#2964",
         reason: "doenet-e0002: unsupported tag <solveEquations>",
     },
@@ -1116,34 +1116,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/vectorField.mdx#f0cfcba2dc": {
         ref: "#2963",
         reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/vectorList.mdx#20699f62c0": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#47a0e007ce": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#4ce8cf7143": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#6c5a39d387": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#8613a937d1": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#87d643492d": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#fd7a9d983b": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
     },
     // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (225)
     "concepts/references.mdx#7860ba108f": {
@@ -1654,6 +1626,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'showCoordsWhenDragging' is not supported on <lineSegment> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/list.mdx#29b988282c": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'unordered' is not supported on <list> in this core: nothing reads it, so the tag is made without it",
+    },
     "reference/list.mdx#97592105dc": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <polygon> in this core: nothing reads it, so the tag is made without it",
@@ -1717,10 +1693,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/number.mdx#ab345b96c0": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'renderAsMath' is not supported on <number> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/numberList.mdx#c5c780ea71": {
-        ref: "#2996",
-        reason: "cells-unsupported-attribute: attribute 'minWidth' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/odeSystem.mdx#205ffc96aa": {
         ref: "#2996",
@@ -2611,103 +2583,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line2' has no prop 'points'",
     },
-    // error doenet-e0002: <…> is no longer a tag: write <list type="…"> (24)
-    "reference/booleanList.mdx#1fcfad1616": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#26b76d21eb": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#365b068439": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#42cbfd178e": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#7175ef5d06": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#a29eab9b66": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/intervalList.mdx#8f3030e6f6": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <intervalList> is no longer a tag: write <list type="interval">',
-    },
-    "reference/numberList.mdx#81f9a48cef": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/numberList.mdx#829591f136": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/numberList.mdx#83628cebd7": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/numberList.mdx#9d4b035349": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/numberList.mdx#9f6606fe18": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/pointList.mdx#040cd466c5": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#14d24a2956": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#2304913836": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#56c3139c94": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#66025ea9f2": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#7947f4b620": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#df5fb91a1a": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#eab977749b": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/textList.mdx#2eca941ae7": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
-    },
-    "reference/textList.mdx#5212a855bb": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
-    },
-    "reference/textList.mdx#772b430707": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
-    },
-    "reference/textList.mdx#8052a14d98": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
-    },
     // error cells-arity-mismatch: prop '…' of <…> expects N cell(s) but the reference supplies N (17)
     "guides/charting-a-simulation.mdx#c10eea1402": {
         ref: "#3163",
@@ -2776,75 +2651,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "tutorials/intermediateTutorial/iT2-2-points.mdx#e8d9f18728": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
-    },
-    // error doenet-e0002: <…> is no longer a tag: write <…> (17)
-    "reference/mathList.mdx#00e13bb9d5": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#15408aa55a": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#1674f5161a": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#25cf5d3ac1": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#35ce79a3d5": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#6cd50c0d29": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#98929aa362": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#d8322a5a3a": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#e19a6bc185": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#e8881da4cb": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/mathList.mdx#f174a850c0": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/numberList.mdx#6c3441d88d": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
-    },
-    "reference/tupleList.mdx#0ff626fc76": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
-    },
-    "reference/tupleList.mdx#4ab73479c1": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
-    },
-    "reference/tupleList.mdx#bd382aed30": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
-    },
-    "reference/tupleList.mdx#d4a299f18d": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
-    },
-    "reference/tupleList.mdx#ff2d14f459": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
     },
     // error cells-no-default-prop: '…' has no default prop, so a bare reference to it cannot supply a value (9)
     "guides/charting-a-simulation.mdx#5b1ba133eb": {
@@ -2953,7 +2759,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <span>",
     },
-    // error doenet-w0104: unknown reference '…' (8)
+    // error doenet-w0104: unknown reference '…' (7)
     "concepts/references.mdx#91cf3dc735": {
         ref: "#3163",
         reason: "doenet-w0104: unknown reference '$x'",
@@ -2977,10 +2783,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/mrow.mdx#f8d8ecb053": {
         ref: "#3163",
         reason: "doenet-w0104: unknown reference '$_mrow1'",
-    },
-    "reference/regularPolygon2.mdx#7e622b634f": {
-        ref: "#3163",
-        reason: "doenet-w0104: unknown reference '$largePoly.vertices.y'",
     },
     "reference/select.mdx#62d04124cb": {
         ref: "#3163",
@@ -3182,7 +2984,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math '\\frac{ }{ }': Invalid symbol '\\' (at 0)",
     },
-    // error cells-bad-math: cannot parse math '…': unexpected token RParen (2)
+    // error cells-bad-math: cannot parse math '…': a missing operand (2)
     "reference/answer2b.mdx#f0172c7bca": {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'f()': unexpected token RParen",
@@ -3334,6 +3136,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/feedback.mdx#737d45c2eb": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: the children of <feedback> must be <case> or <else> elements",
+    },
+    // error doenet-e0065: cannot extend a <…> (extend="…") as a <…>: a <…> is not a <…>, and this core cannot make one of it yet (1)
+    "reference/regularPolygon2.mdx#1654d616a5": {
+        ref: "#3163",
+        reason: 'doenet-e0065: cannot extend a <regularPolygon> (extend="$largePoly.vertices") as a <group>: a <regularPolygon> is not a <group>, and this core cannot make one of it yet',
     },
     // error doenet-e0099: type="…" names no type of list; the type is decided from the items (1)
     "reference/list.mdx#1a43e90b45": {

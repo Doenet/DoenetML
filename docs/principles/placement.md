@@ -7,7 +7,7 @@ documents: [lists.md](lists.md), [repeats.md](repeats.md), [choices.md](choices.
 Part of the [DoenetML principles](README.md). `PLACEMENT-1.n` are Tier 1, author guarantees;
 `PLACEMENT-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/placement.json](cases/placement.json), run on the JavaScript
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript
 core and the cells core. A result reads "shows" for what the rendered document shows, `[…]` for an
 input's value and `＿` for a blank. A diagnostic is given by its level and
 the text it marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
@@ -51,6 +51,77 @@ is its content, with or without commas.
 
 **Status.** Known violation: #2747 (`asList` makes a `<group>` in a `<math>` a list).
 
+**Cases.**
+
+```yaml case
+name: what a group holds shows in its place
+doenetML: <p>a<group><text>b</text> <math>x</math></group>c</p>
+expect: { shows: ab xc }
+```
+
+```yaml case
+name: a group in a math is read as part of its expression
+doenetML: <math>1 + <group>2 3</group></math>
+expect: { shows: 1 + 2 3 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a <group> inside a math is cells-unsupported: an error box" }
+```
+
+```yaml case
+name: a pick in a math is read as part of its expression
+doenetML: <math>1 + <select><option><math>2</math></option></select></math>
+expect: { shows: 1 + 2 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a <select> inside a math is cells-unsupported: an error box" }
+```
+
+```yaml case
+name: a repeat in brackets in a math is its items
+doenetML: <math>(<repeat for="1 2 3" valueName="v">$v</repeat>)</math>
+expect: { shows: "(1, 2, 3)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a <repeat> inside a math is cells-unsupported: an error box" }
+```
+
+```yaml case
+name: a repeat in a list is its items
+doenetML: <list type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>
+expect: { shows: "1, 2, 5" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a <repeat> in a typed <list> is cells-no-default-prop: an error box"
+```
+
+```yaml case
+name: the case shown appears where the conditionalContent is written
+doenetML: <booleanInput name="b"/><p>a<conditionalContent><case condition="$b"><text>b</text></case></conditionalContent>c</p>
+expect: { shows: "[false] ac" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] abc" }
+```
+
+```yaml case
+name: asList does not change a group's value in a math
+doenetML: <math>(<group asList><math>x</math><math>t</math></group>)</math>
+expect: { shows: x t }
+expectedFailures:
+    js: { ref: "#2747", reason: "the group is the list x, t: shows (x, t)" }
+    cells: { ref: "#3163", reason: "a <group> inside a math is cells-unsupported: an error box" }
+```
+
+```yaml case
+principle: PLACEMENT-1.4
+name: a setup in a math adds nothing to it
+doenetML: <math>1+<setup><number name="n">5</number></setup>2</math>
+expect: { shows: 1 + 2 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a <setup> inside a math is cells-unsupported: an error box" }
+```
+
 ### PLACEMENT-1.2: a `<group>` is its children
 
 **Rule.** A `<group>` shows what is written in it, in its place, and adds nothing of its own:
@@ -75,6 +146,39 @@ after them.
 **Related.** PLACEMENT-1.1, PLACEMENT-1.3, LISTS-2.4, REFERENCES-1.6, SAVING-1.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an extend of a group adds its children after the group's
+doenetML: <group name="g"><text>a</text></group><group extend="$g"><text>b</text></group>
+expect: { shows: a a b }
+```
+
+```yaml case
+name: a group not rendered withholds its children
+doenetML: <booleanInput name="r"/><group rendered="$r"><p>a</p></group><p>b</p>
+expect: { shows: "[false] b" }
+```
+
+```yaml case
+name: children withheld come back as they were
+doenetML: <booleanInput name="r" prefill="true"/><group rendered="$r"><mathInput name="mi"/></group>
+expect: { shows: "[true] []" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[true] [5]" }
+    - do: setBoolean
+      name: r
+      value: false
+      expect: { shows: "[false]" }
+    - do: setBoolean
+      name: r
+      value: true
+      expect: { shows: "[true] [5]" }
+```
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
 
@@ -116,6 +220,90 @@ component written there is a default, and its name is an attribute of the module
 **Status.** Known violation: #2013 (a declared boolean written with no value is `false`, and an
 empty number is `NaN`, with no diagnostic).
 
+**Cases.**
+
+```yaml case
+name: a copy sets a module's attribute
+doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module copy="$m" item="banana"/>
+expect: { shows: I like apple. I like banana. }
+expectedFailures:
+    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+```
+
+```yaml case
+name: a reference in a supplied attribute resolves where the copy is written
+doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>$item</p></module><text name="fruit">pear</text><module copy="$m" item="$fruit"/>
+expect: { shows: apple pear pear }
+expectedFailures:
+    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+```
+
+```yaml case
+name: a supplied value replaces the default's whole value, keeping its other attributes
+doenetML: <module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>
+expect: { shows: "(1, 2) (3.1, 4)" }
+expectedFailures:
+    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+```
+
+```yaml case
+name: a declared boolean written with no value is true
+doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b/>
+expect: { shows: false true }
+expectedFailures:
+    js: { ref: "#2013", reason: the bare boolean is false }
+    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a declared number left empty is an error
+doenetML: <module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>
+expect:
+    shows: 1 1 ⟦⟧
+    diagnostics:
+        - { level: error, marks: n="", code: doenet-e0072 }
+expectedFailures:
+    js: { ref: "#2013", reason: "the empty number is NaN, with no diagnostic" }
+    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+```
+
+```yaml case
+principle: REFERENCES-1.9
+name: a declared attribute on an extend is an error
+doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>
+expect:
+    shows: I like apple. ⟦e0060⟧
+    diagnostics:
+        - { level: error, marks: <module extend="$m" item="banana"/>, code: doenet-e0060 }
+expectedFailures:
+    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+```
+
+```yaml case
+principle: REFERENCES-1.6
+name: an extend of a module adds children after the module's
+doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m"><p>Me too.</p></module>
+expect: { shows: I like apple. I like apple. Me too. }
+expectedFailures:
+    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+```
+
+```yaml case
+principle: COPIES-1.3
+name: "a module in a setup: a copy chooses again, copyWithState keeps the choices"
+doenetML: <setup><module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="$k" numToSelect="$k" sort/></p></module></setup><module copy="$m" k="4"/><module copyWithState="$m" k="4"/>
+expect:
+    shows: 1, 2, 3, 4 1, 2
+    diagnostics:
+        - { level: warning, marks: <module copyWithState="$m" k="4"/>, code: doenet-w0186 }
+        - level: info
+          marks: <selectFromSequence from="1" to="$k" numToSelect="$k" sort/>
+          code: doenet-i0023
+expectedFailures:
+    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+```
+
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown
 
 **Rule.** What is written in a `<setup>` is made, and a reference reaches it as it reaches
@@ -135,6 +323,20 @@ tag around it.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: setup content can be referenced
+doenetML: <setup><number name="n">5</number></setup><p>$n</p>
+expect: { shows: "5" }
+```
+
+```yaml case
+name: setup content is not shown
+doenetML: <p>a<setup><text>b</text></setup>c</p>
+expect: { shows: ac }
+```
+
 ### PLACEMENT-1.5: a `<solution>`'s content is not sent to the reader until revealed
 
 **Rule.** Until a reader opens a `<solution>` (or the host shows it), what it holds is not sent to
@@ -150,6 +352,14 @@ the reader's page at all: it is not drawn, and it can't be found in the page.
 **Related.** SAVING-1.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a solution's content is not sent until revealed
+doenetML: <solution><p>secret</p></solution><p>after</p>
+expect: { shows: after }
+```
 
 ---
 

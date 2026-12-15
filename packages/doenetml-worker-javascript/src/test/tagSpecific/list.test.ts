@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -37,7 +40,11 @@ describe("list tag tests @group3", async () => {
             );
             return stateVariables[await resolvePathToNodeIdx(name)];
         }
-        const diagnostics = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+            core,
+            doenetML,
+        );
         return {
             core,
             resolvePathToNodeIdx,
@@ -252,7 +259,7 @@ describe("list tag tests @group3", async () => {
     it("items of more than one type are e0076", async () => {
         const { component, diagnostics } = await load(`
     <list name="l1"><point/><text>a</text></list>
-    <list name="l2" type="text"><math>x</math></list>
+    <list name="l2" type="point"><line through="(0,0) (1,1)"/></list>
     `);
         expect((await component("l1")).componentType).eq("_error");
         expect((await component("l2")).componentType).eq("_error");
@@ -265,7 +272,7 @@ describe("list tag tests @group3", async () => {
             "`<list>` takes items of one type, but it has a `<point>` and a `<text>`. Give each type a `<list>` of its own.",
         );
         expect(messages[1]).eq(
-            '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own.',
+            '`<list>` takes items of one type, but it has `type="point"` and a `<line>`. Give each type a `<list>` of its own.',
         );
     });
 
@@ -343,7 +350,7 @@ describe("list tag tests @group3", async () => {
     <mathList name="ml">a b c</mathList>
     <p name="p1">$l.numItems</p>
     <p name="p2">$l.numComponents</p>
-    <p name="p3">$ml.numComponents $ml.numValues</p>
+    <p name="p3">$ml.numItems $ml.numItems</p>
     <p name="p4">$l.xs</p>
     `);
         expect(await textOf("p1")).eq("3");
@@ -599,8 +606,9 @@ describe("list tag tests @group3", async () => {
                 `<${tag} name="l"><math>1, 2</math></${tag}><p name="q">rest</p>`,
             );
             expect(codes(diagnostics.errors), tag).eqls(["doenet-e0098"]);
+            // a typed list tag is a `<list>`, which the message names
             expect(diagnostics.errors[0].message, tag).toContain(
-                `\`<${tag}>1, 2</${tag}>\``,
+                "`<list>1, 2</list>`",
             );
         }
         // with a reference among the items, and beside other children

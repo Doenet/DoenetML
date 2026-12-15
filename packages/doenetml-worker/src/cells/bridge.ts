@@ -445,8 +445,6 @@ export class CellsBridge {
         return this._idByComponent.get(c) ?? -1;
     }
 
-    /** The document's credit and each answer's, in document order: their
-     * `creditAchieved` props. */
     /**
      * Every component and the value of each of its props, for a developer
      * (#2948): a number as itself, text as its string, math as its LaTeX,
@@ -496,19 +494,50 @@ export class CellsBridge {
         return out;
     }
 
-    credits(): { score: number; answerCredits: number[] } {
-        this.table.sync();
-        const credit = (c: number) => {
-            const cells = this.core.prop_cells(c, "creditAchieved");
-            return cells.length > 0 ? this.table.value(cells[0]) : 0;
-        };
-        const answerCredits: number[] = [];
-        for (let c = 0; c < this.table.length; c++) {
-            if (this.table.componentType(c) === "answer") {
-                answerCredits.push(credit(c));
+    /**
+     * The document's answers, in document order: a depth-first walk of the
+     * tree from the root. The table's order is not the document's: what a
+     * `<repeat>`, a `<select>` or a `<conditionalContent>` makes is added to
+     * the table after the elements written in the source. An answer the
+     * walk does not reach comes last, in the table's order.
+     */
+    answers(): number[] {
+        const t = this.table;
+        t.sync();
+        const out: number[] = [];
+        const seen = new Set<number>();
+        const stack = [t.root()];
+        while (stack.length > 0) {
+            const c = stack.pop()!;
+            if (seen.has(c)) continue;
+            seen.add(c);
+            if (t.componentType(c) === "answer") out.push(c);
+            const children = t.children(c);
+            for (let i = children.length - 1; i >= 0; i--) {
+                const child = children[i];
+                if ("component" in child) stack.push(child.component);
             }
         }
-        return { score: credit(this.table.root()), answerCredits };
+        for (let c = 0; c < t.length; c++) {
+            if (!seen.has(c) && t.componentType(c) === "answer") out.push(c);
+        }
+        return out;
+    }
+
+    /** Component `c`'s `creditAchieved` prop, 0 when it has none. */
+    credit(c: number): number {
+        this.table.sync();
+        const cells = this.core.prop_cells(c, "creditAchieved");
+        return cells.length > 0 ? this.table.value(cells[0]) : 0;
+    }
+
+    /** The document's credit and each answer's, in document order
+     * (`answers`): their `creditAchieved` props. */
+    credits(): { score: number; answerCredits: number[] } {
+        return {
+            score: this.credit(this.table.root()),
+            answerCredits: this.answers().map((c) => this.credit(c)),
+        };
     }
 
     /** Submit every answer, one tick each. */
@@ -529,12 +558,15 @@ export class CellsBridge {
         // tick, and the failure is shown at the input that asked for it,
         // until the next tick.
         const failure = this.core.last_rebuild_diagnostic_json();
+        const errorBox = this.core.last_rebuild_failure_box_json();
+        const rebuilt = this.core.last_rebuilt();
         const shownAt = this._setRebuildFailure(
             failure ? (JSON.parse(failure) as Diagnostic) : null,
+            errorBox ? JSON.parse(errorBox) : null,
+            rebuilt,
         );
         // The elements this tick recomputes, as they were sent before it.
         const before = new Map<number, Element | undefined>();
-        const rebuilt = this.core.last_rebuilt();
         if (rebuilt) {
             // Every element is recomputed: what was sent is the before.
             for (const [id, element] of this._sent) before.set(id, element);
@@ -555,7 +587,7 @@ export class CellsBridge {
         } else {
             this.table.sync();
             this._before = before;
-            // The elements a failure's box goes in or leaves.
+            // The elements a failure's error box goes in or leaves.
             const affected = new Set<number>(shownAt);
             for (const cell of changed) {
                 for (const id of this._readers.get(cell) ?? []) {
@@ -575,53 +607,57 @@ export class CellsBridge {
         return this._diff(before, rebuilt);
     }
 
-    /** The last tick's failed rebuild, as a diagnostic, and the component
-     * its box follows: the input whose change was refused. Null when the
-     * last tick's rebuild did not fail. */
-    rebuildFailure: { diagnostic: Diagnostic; at: number } | null = null;
+    /** The last tick's failed rebuild, as a diagnostic, and where the core
+     * placed its error box: before or after component `at`, the input whose
+     * change was refused, or the place of what hides it (DIAGNOSTICS-1.2).
+     * Null when the last tick's rebuild did not fail, or its failure has no
+     * input to show it at. */
+    rebuildFailure: {
+        diagnostic: Diagnostic;
+        at: number;
+        place: "before" | "after";
+    } | null = null;
 
     /**
      * Record the tick's failed rebuild, `d` (null when its rebuild did not
-     * fail), and return the elements whose children change: those holding
-     * the box it adds and the box it takes away.
+     * fail) and where the core placed its error box, and return the
+     * elements whose children change: those holding the error box it adds
+     * and the one it takes away. Neither is looked for in the core's
+     * tables: the element is the one that showed the component
+     * (`_shownIn`). After a rebuild every element is recomputed, and the
+     * last failure's component index names nothing.
      */
-    _setRebuildFailure(d: Diagnostic | null): number[] {
+    _setRebuildFailure(
+        d: Diagnostic | null,
+        errorBox: { at: number; place: "before" | "after" } | null,
+        rebuilt: boolean,
+    ): number[] {
         const owners: number[] = [];
-        if (this.rebuildFailure) {
-            const owner = this._ownerElement(this.rebuildFailure.at);
+        if (this.rebuildFailure && !rebuilt) {
+            const owner = this._shownBy(this.rebuildFailure.at);
             if (owner !== null) owners.push(owner);
         }
         this.rebuildFailure = null;
-        if (d && d.node !== undefined) {
-            let at: number | null = null;
-            for (let c = 0; c < this.table.length; c++) {
-                if (this.table.node(c) === d.node) {
-                    at = c;
-                    break;
-                }
-            }
-            if (at !== null) {
-                this.rebuildFailure = { diagnostic: d, at };
-                const owner = this._ownerElement(at);
-                if (owner !== null) owners.push(owner);
-            }
+        if (d && errorBox) {
+            this.rebuildFailure = { diagnostic: d, ...errorBox };
+            const owner = this._shownBy(errorBox.at);
+            if (owner !== null) owners.push(owner);
         }
         return owners;
     }
 
-    /** The id of the element whose children show component `c`: its own
-     * element's parent's, through components that stand as their
-     * children. */
-    _ownerElement(c: number): number | null {
-        for (
-            let p = this.table.parent(c);
-            p !== null;
-            p = this.table.parent(p)
-        ) {
-            const id = this._idByComponent.get(p);
-            if (id !== undefined && this._sent.has(id)) return id;
-        }
-        return null;
+    /** For each component, the component whose element showed it among its
+     * children when it was last computed (`_child`), or -1: where a
+     * refused rebuild's error box beside it goes. Per build. */
+    _shownIn = new Int32Array(0);
+
+    /** The id of the element that shows component `c` among its children,
+     * or null when none has. */
+    _shownBy(c: number): number | null {
+        const owner = this._shownIn[c] ?? -1;
+        if (owner < 0) return null;
+        const id = this._idByComponent.get(owner);
+        return id !== undefined && this._sent.has(id) ? id : null;
     }
 
     /** What each element recomputed this tick was before it, kept while a
@@ -676,6 +712,7 @@ export class CellsBridge {
     /** Give every component reachable from the root an element id, by its
      * stable key: a new key gets a new id, a known one keeps its own. */
     _assignIds() {
+        this._shownIn = new Int32Array(this.table.length).fill(-1);
         const visit = (c: number, key: string) => {
             let id = this._idByKey.get(key);
             if (id === undefined) {
@@ -850,6 +887,8 @@ export class CellsBridge {
             out.push(child.text);
             return;
         }
+        this._shownIn[child.component] = owner;
+        this._pushRebuildFailure(child.component, "before", out);
         // The boxes of errors placed at this child (DIAGNOSTICS-1.2) go around what
         // it shows, or in its place; the core has placed a box at a child
         // shown nothing (a `<setup>`, a hidden one) before it, and none in
@@ -857,7 +896,7 @@ export class CellsBridge {
         const boxes = this._boxes.get(child.component);
         if (!boxes) {
             this._childBody(reads, child.component, out, owner);
-            this._pushRebuildFailure(child.component, out);
+            this._pushRebuildFailure(child.component, "after", out);
             return;
         }
         this._pushBoxes(child.component, "before", boxes.before, out);
@@ -867,15 +906,19 @@ export class CellsBridge {
             this._childBody(reads, child.component, out, owner);
         }
         this._pushBoxes(child.component, "after", boxes.after, out);
-        this._pushRebuildFailure(child.component, out);
+        this._pushRebuildFailure(child.component, "after", out);
     }
 
-    /** The box of the last tick's failed rebuild, after the input whose
-     * change it refused: a warning when the change asked for more than the
-     * core builds, an error otherwise (#3042). */
-    _pushRebuildFailure(at: number, out: FlatDastElementContent[]) {
+    /** The error box of the last tick's failed rebuild, where the core
+     * placed it: a warning when the change asked for more than the core
+     * builds, an error otherwise (#3042). */
+    _pushRebuildFailure(
+        at: number,
+        place: "before" | "after",
+        out: FlatDastElementContent[],
+    ) {
         const failure = this.rebuildFailure;
-        if (!failure || failure.at !== at) return;
+        if (!failure || failure.at !== at || failure.place !== place) return;
         const d = failure.diagnostic;
         const key = `rebuild:${d.code}:${d.node ?? ""}:${d.message}`;
         let id = this._idByKey.get(key);

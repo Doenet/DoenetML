@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
@@ -37,7 +40,11 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
             component,
             textOf,
             typeOf,
-            diagnostics: getDiagnosticsByType(core),
+            // the deprecation of each typed list tag written is checked apart
+            diagnostics: getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            ),
         };
     }
 
@@ -166,7 +173,7 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
             const { typeOf, diagnostics } = await load(`
     <text name="a">x</text><text name="b">y</text>
     <list name="l">$a $b $e</list>
-    <list name="lt" type="text">$a $e</list>
+    <list name="lt" type="line">$e</list>
     <list name="e"/>
     `);
             expect(await typeOf("e")).eq("mathList");
@@ -180,7 +187,7 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
                 '`<list>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<list>` of its own. `$e` is an empty `<list>` with no `type`, so a list of `<math>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<text>`s, write `type="text"` on it.',
             );
             expect(diagnostics.errors[1].message).eq(
-                '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own. `$e` is an empty `<list>` with no `type`, so a list of `<math>`s: an empty `<list>` takes the type of a list it is written in, not of one that names it. To give it `<text>`s, write `type="text"` on it.',
+                '`<list>` takes items of one type, but it has `type="line"` and a `<math>`. Give each type a `<list>` of its own.',
             );
         },
     );
@@ -209,7 +216,7 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
         async () => {
             const { typeOf, diagnostics } = await load(`
     <text name="a">x</text>
-    <list name="l" type="text"><list name="l1" type="math"/></list>
+    <list name="l" type="line"><list name="l1" type="math"/></list>
     <list name="k">$a <list name="k1" type="math"/></list>
     <list name="s">$a <list name="s1"><sequence length="0"/></list></list>
     `);
@@ -222,7 +229,7 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
                 "doenet-e0076",
             ]);
             expect(diagnostics.errors[0].message).eq(
-                '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own.',
+                '`<list>` takes items of one type, but it has `type="line"` and a `<math>`. Give each type a `<list>` of its own.',
             );
             expect(diagnostics.errors[1].message).eq(
                 "`<list>` takes items of one type, but it has a `<text>` and a `<math>`. Give each type a `<list>` of its own.",

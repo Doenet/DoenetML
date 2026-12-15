@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -37,7 +40,11 @@ describe("list type diagnostics @group3", async () => {
         async function typeOf(name: string) {
             return (await component(name)).componentType;
         }
-        const diagnostics = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+            core,
+            doenetML,
+        );
         return { component, textOf, typeOf, diagnostics };
     }
 
@@ -203,8 +210,9 @@ describe("list type diagnostics @group3", async () => {
             ["choiceInput", "list"],
             ["mathInput", "list"],
             ["textInput", "list"],
-            ["mathInput", "mathList"],
-            ["slider", "numberList"],
+            // a typed list tag is a `<list>`
+            ["mathInput", "list"],
+            ["slider", "list"],
             ["mathInput", "sort"],
             ["textInput", "shuffle"],
             ["booleanInput", "list"],
@@ -398,8 +406,8 @@ describe("list type diagnostics @group3", async () => {
     <p name="p9"><list name="l9">a b $tl</list></p>
     <repeat name="r" for="$tl" valueName="v"><text>$v</text></repeat>
     `);
-        expect(codes(diagnostics.errors)).eqls(Array(7).fill("doenet-e0076"));
-        for (const name of ["l1", "l2", "l3", "l4", "l5", "l6", "l7"]) {
+        expect(codes(diagnostics.errors)).eqls(Array(6).fill("doenet-e0076"));
+        for (const name of ["l1", "l3", "l4", "l5", "l6", "l7"]) {
             expect(await typeOf(name), name).eq("_error");
         }
         // not a blank, nor "Invalid children", as the document runs
@@ -408,6 +416,9 @@ describe("list type diagnostics @group3", async () => {
         expect(await typeOf("l8")).eq("textList");
         expect(await typeOf("l9")).eq("textList");
         expect(await textOf("p9")).eq("a, b");
+        // with `type` written, a list of texts is read as maths (LISTS-2.8)
+        expect(await typeOf("l2")).eq("mathList");
+        expect(await textOf("p2")).eq("1");
     });
 
     it("empty lists of number and math, in either order, make a list of maths", async () => {

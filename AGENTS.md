@@ -13,7 +13,7 @@ The **parser** (`packages/parser`) converts DoenetML XML into a **DAST** (Docume
 The **worker** (`packages/doenetml-worker`) runs in a Web Worker and manages document state and computation. It combines:
 - **JavaScript logic** (`packages/doenetml-worker-javascript`) for component evaluation, dependency tracking, and state updates
 - **Rust/WASM logic** (`packages/doenetml-worker-rust/lib-js-wasm-binding`). Reference-resolution paths run in Rust today; the rest of the worker is slowly being transitioned over.
-- **Cells core** (`packages/cells-core`, behind the prototype's renderers as its `"cells"` core type, through the bridge in `packages/doenetml-worker/src/cells`, which runs in a worker of its own, `cells-worker.js`, built into `packages/doenetml-worker/dist-cells/` so the published packages do not carry it): a candidate replacement core organized around a flat array of cells, Rust compiled to wasm. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it.
+- **Cells core** (`packages/cells-core`, behind the prototype's renderers as its `"cells"` core type, through the bridge in `packages/doenetml-worker/src/cells`, which runs in a worker of its own, `cells-worker.js`, built into `packages/doenetml-worker/dist-cells/` so the published packages do not carry it): a candidate replacement core organized around a flat array of cells, Rust compiled to wasm. Its own `ARCHITECTURE.md`, `GLOSSARY.md` and `docs/adr/` describe it; `npm run adr-index -w @doenet/cells-core` prints the ADRs with their statuses.
 
 Communication between main thread and worker uses structured messages. The worker is responsible for evaluating components, tracking dependencies (DAG), and managing variants.
 
@@ -95,6 +95,10 @@ Two extra traps:
 
 Commonly edited packages that others consume: `utils`, `parser`, `i18n`, `static-assets`, `lsp-tools`, `doenetml-worker-javascript`, `ui-components`. When in doubt about the graph, `npm run build:all` is the blunt instrument.
 
+### What tests exist
+
+[docs/TEST_INVENTORY.md](docs/TEST_INVENTORY.md) lists every kind of test, benchmark and check, grouped by what it guards. The page is edited by hand, and CI reads its tables: it fails when a test file belongs to no kind there. Before adding a new kind of test, check that page's Overlaps; to add one, add a row to the right table and run `npm run check:test-inventory`.
+
 ### Running the tests
 
 Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) before running tests. Highlights:
@@ -146,7 +150,7 @@ it("drags a polygon rigidly", { tags: principle("INTERACTION-1.4") }, async () =
 - A test of behavior that was deliberately changed from what the JavaScript core did before (an older core fails it by design) also gets `changed`. A `D…` decision is never a tag: tag the principle that states the behavior now.
 - Tags are strict: an unknown id throws when the file loads.
 - The EDITOR principles are tested in `packages/lsp-tools` (`test/editor-principles.test.ts`), tagged the same way with `principle` from `test/principle.ts`; its `vite.config.ts` registers the same tags.
-- The registry is read from the headings of `docs/principles/*.md`, `### FAMILY-t.n: statement`, so a principle added, renamed or re-tiered there is a tag at once. `src/test/principles/registry.test.ts` checks the headings (each id once, numbered 1, 2, 3, … per family and tier) and every `principle()` call in a test file, and prints how many calls name each id.
+- The registry is read from the headings of `docs/principles/*.md`, `### FAMILY-t.n: statement`, so a principle added, renamed or re-tiered there is a tag at once. The tag specs' statements, `### tag.slug: statement` in `docs/tags/<tag>.md` (`point.coordinates`, under `##` group headings that carry no id), are read the same way and tagged the same way: `principle("point.coordinates")`. A tag statement has no tier, so naming only tag statements adds no `tierN` tag ([`docs/tags/README.md`](docs/tags/README.md)). `src/test/principles/registry.test.ts` checks the headings (each principle id once, numbered 1, 2, 3, … per family and tier; each tag statement id once, in its tag's file) and every `principle()` call in a test file, and prints how many calls name each id.
 
 Run by tag with `--tags-filter`, which takes `!`, `&&`, `||` and `*`:
 
@@ -155,6 +159,8 @@ npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter tier1
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INTERACTION-1.4
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VALUES-* && !internal'
 ```
+
+A tag statement has no tier, so `tier1` and `tier2` select only tests that name a principle; select a tag's tests by its statements, `--tags-filter 'point.*'`.
 
 The parity dashboard (`packages/rust-parity`) has a table "by principle and tier": for each id, how many of its tests hold on the Rust core (`npm run parity -w @doenet/rust-parity`) and on the JavaScript core (`npm run parity:js-tests -w @doenet/rust-parity`, then `npm run parity:report -w @doenet/rust-parity`), with untagged tests as "unclassified".
 
@@ -238,7 +244,7 @@ When an agent posts a PR comment, opens an issue, or comments on an issue, end t
 
 Match the footer to the agent that authored the content (and update the link/label accordingly for any other agent system).
 
-This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget. A PR description written with `gh api` (creating a PR, or editing one with `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`, the one PATCH the safety hook allows) needs the footer too.
+This includes review-comment replies posted via `gh api ... /replies`, full reviews (their summary body and any inline comments) posted via `gh api ... /reviews`, top-level PR comments, and any `gh issue create` / `gh issue comment` invocations. PR and issue *descriptions* created via `gh pr create` / `gh issue create` already get the footer through their templated body — this rule is the catch for the smaller surfaces where it's easy to forget. A PR description written with `gh api` (creating a PR, or editing one with `gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@<file>`, the one kind of PATCH the safety hook allows, which also works on `.../issues/<number>`) needs the footer too, and so does an issue opened with `gh api repos/<owner>/<repo>/issues`, which is how cloud sessions open issues, since they cannot run `gh issue create`. Cloud sessions may also see a second footer, `_Generated by [Claude Code](https://claude.ai/code)_`, appended to what they post; that is added by the hosting environment, not by this rule. On issues and comments it is added after the footer above; on pull request descriptions the environment removes the footer above and leaves only its own. Neither can be prevented from the repository, so include the footer above anyway and don't try to remove the second one.
 
 ## Agent Skills
 

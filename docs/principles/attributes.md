@@ -10,7 +10,7 @@ An attribute's value is written in one of three forms: plain text (`displayDigit
 one reference (`hide="$b"`), or an expression (`hide="$a > 2"`). Each form has its own rule, and
 an author can learn all three. An attribute's **name** is matched exactly (NAMES-1.1).
 
-Every example is a case in [cases/attributes.json](cases/attributes.json), run on the JavaScript
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript
 core and the cells core. A result reads "shows" for what the rendered document shows, and `[…]` for
 an input's value. A diagnostic is given by its level and the text it
 marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
@@ -55,6 +55,74 @@ weren't written.
 default, silently or with a warning or info at the whole tag), #2825 (no error box after a tag with
 an attribute in error).
 
+**Cases.**
+
+```yaml case
+name: a number attribute written as text is read as math
+doenetML: <number displayDigits="2+2">1.23456</number>
+expect: { shows: "1.235" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: 'displayDigits="2+2" is not read as 4: shows the default digits'
+```
+
+```yaml case
+name: spaces around a number attribute are ignored
+doenetML: <number displayDigits=" 4 ">1.23456</number>
+expect: { shows: "1.235" }
+```
+
+```yaml case
+name: an integer attribute rounds
+doenetML: <number displayDigits="4.6">1.23456</number>
+expect: { shows: "1.2346" }
+```
+
+```yaml case
+name: a keyword attribute with no value is its value for true
+doenetML: <math simplify>x+x</math>
+expect: { shows: 2x }
+```
+
+```yaml case
+name: a keyword is read without case
+doenetML: <math simplify="FULL">x+x</math><p hide="TRUE">a</p><p>b</p>
+expect: { shows: 2x b }
+```
+
+```yaml case
+name: a list attribute is a list of its type
+doenetML: <point name="P" xs="1 2"/><p>$P.x $P.y</p>
+expect: { shows: "(1,2) 1 2" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: text that isn't a number in a number attribute is an error, and the tag is made without it
+doenetML: <number displayDigits="bad">1.23456</number>
+expect:
+    shows: 1.23 ⟦⟧
+    diagnostics:
+        - { level: error, marks: displayDigits="bad" }
+expectedFailures:
+    js: { ref: "#3072", reason: "silent; the digits read as NaN, so no rounding" }
+    cells: { ref: "#3163", reason: silent; shows the default digits with no box }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a keyword the attribute doesn't take is an error, and the tag is made without it
+doenetML: <math simplify="nonsense">x+x</math>
+expect:
+    shows: x+x ⟦⟧
+    diagnostics:
+        - { level: error, marks: simplify="nonsense" }
+expectedFailures:
+    js: { ref: "#3072", reason: "info i0048 at the whole tag, simplify read as none, no box" }
+    cells: { ref: "#3075", reason: "cells-unsupported at the whole tag, and the math is not shown" }
+```
+
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept
 
 **Rule.** A value a reader gives an attribute written as plain text, or not written at all,
@@ -73,6 +141,36 @@ not one that writes the attribute itself (ATTRIBUTES-2.4).
 **Related.** ATTRIBUTES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.7, SAVING-2.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a reader's change to a hide written as text is kept through a reload
+doenetML: <p name="p" hide="false">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>
+expect: { shows: "a [false]" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true]" }
+    - do: reload
+      expect: { shows: "[true]" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the change to hide is dropped }
+```
+
+```yaml case
+name: a reader's change to a graph's xMin written as text is kept through a reload
+doenetML: <graph name="g" xMin="-4"/><mathInput name="mi" bindValueTo="$g.xMin"/><p>$g.xMin</p>
+expect: { shows: "[graph] [-4] -4" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-8"
+      expect: { shows: "[graph] [-8] -8" }
+    - do: reload
+      expect: { shows: "[graph] [-8] -8" }
+```
 
 ### ATTRIBUTES-1.2: an attribute that is exactly one reference reads as that reference
 
@@ -95,6 +193,25 @@ of what it references, read as the attribute's type, and follows it as it change
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a hide that is one reference follows it
+doenetML: <booleanInput name="b"/><p hide="$b">a</p>
+expect: { shows: "[false] a" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true]" }
+```
+
+```yaml case
+name: a number attribute that is one reference is its value
+doenetML: <number name="n">-3</number><graph name="g" xMin="$n"/><p>$g.xMin</p>
+expect: { shows: "-3 [graph] -3" }
+```
+
 ### ATTRIBUTES-2.2: a change to an attribute that is one reference goes to what it references
 
 **Rule.** A change to an attribute written as exactly one reference, from an input bound to it or
@@ -114,6 +231,32 @@ component, a value computed from others): INHERITANCE-1.1, INTERACTION-2.2.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a change to a hide that is one reference changes what it references
+doenetML: <boolean name="b">false</boolean><p hide="$b" name="p">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>
+expect: { shows: "false a [false]" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "true [true]" }
+    - do: reload
+      expect: { shows: "true [true]" }
+```
+
+```yaml case
+name: a change to an xMin that is one reference changes what it references
+doenetML: <number name="n">-3</number><graph name="g" xMin="$n"/><mathInput name="mi" bindValueTo="$g.xMin"/>
+expect: { shows: "-3 [graph] [-3]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-7"
+      expect: { shows: "-7 [graph] [-7]" }
+```
+
 ### ATTRIBUTES-1.3: an attribute written as an expression is recomputed from its references
 
 **Rule.** An attribute written as an expression of references and text (`hide="$a > 2"`,
@@ -132,6 +275,41 @@ of the attribute's type would be, and is recomputed whenever a reference changes
 **Related.** ATTRIBUTES-1.2, ATTRIBUTES-2.3, VALUES-1.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a hide written as a comparison is recomputed
+doenetML: <mathInput name="a" prefill="1"/><p hide="$a > 2">a</p>
+expect: { shows: "[1] a" }
+steps:
+    - do: typeMath
+      name: a
+      value: "3"
+      expect: { shows: "[3]" }
+```
+
+```yaml case
+name: a case's condition written as an equation is recomputed
+doenetML: <mathInput name="x" prefill="1"/><conditionalContent><case condition="$x = 3">three</case><else>other</else></conditionalContent>
+expect: { shows: "[1] other" }
+steps:
+    - do: typeMath
+      name: x
+      value: "3"
+      expect: { shows: "[3] three" }
+```
+
+```yaml case
+name: a point's coordinates written as expressions are recomputed
+doenetML: <mathInput name="a" prefill="1"/><point>($a, 2$a)</point>
+expect: { shows: "[1] (1,2)" }
+steps:
+    - do: typeMath
+      name: a
+      value: "3"
+      expect: { shows: "[3] (3,6)" }
+```
 
 ### ATTRIBUTES-2.3: a change to an attribute written as an expression goes back through it as for a value of its type
 
@@ -175,6 +353,114 @@ can is likely a mistake; an input meant only to show a value says so with `disab
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
 #3208 (a boolean that reduces to `$b` or `not $b` doesn't run backward).
 
+**Cases.**
+
+```yaml case
+name: a change to an xMin written as a sum lands on its reference
+doenetML: <math name="a">3</math><graph name="g" xMin="$a+1"/><mathInput name="mi" bindValueTo="$g.xMin"/>
+expect: { shows: "3 [graph] [4]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "-10"
+      expect: { shows: "-11 [graph] [-10]" }
+```
+
+```yaml case
+name: a change to a radius written as a product lands on its reference
+doenetML: <math name="a">3</math><graph><circle name="c" radius="2$a"/></graph><mathInput name="mi" bindValueTo="$c.radius"/>
+expect: { shows: "3 [graph] [6]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "10"
+      expect: { shows: "5 [graph] [10]" }
+```
+
+```yaml case
+name: a change to a coordinate written as an expression lands on its reference
+doenetML: <math name="a">3</math><graph><point name="P" x="2$a+1"/></graph><mathInput name="mi" bindValueTo="$P.x"/>
+expect: { shows: "3 [graph] [7]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "11"
+      expect: { shows: "5 [graph] [11]" }
+```
+
+```yaml case
+principle: INTERACTION-2.2
+name: a hide written as not a reference runs backward
+doenetML: <boolean name="b">false</boolean><p name="p" hide="not $b">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>
+expect: { shows: "false [true]" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "true a [false]" }
+expectedFailures:
+    js: { ref: "#3208", reason: "not in an attribute doesn't run backward: the input snaps back" }
+    cells:
+        ref: "#3208"
+        reason: "not in an attribute doesn't run backward: an info at the input, and it snaps back"
+```
+
+```yaml case
+name: a hide written as a boolean expression of two references takes no change, and its binding is a warning
+doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>
+expect:
+    shows: false false a [false]
+    diagnostics:
+        - level: warning
+          marks: <booleanInput name="bi" bindValueTo="$p.hide"/>
+          quotes: [$p.hide, $a or $b]
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: false false a [false]
+          diagnostics:
+              - level: warning
+                marks: <booleanInput name="bi" bindValueTo="$p.hide"/>
+                quotes: [$p.hide, $a or $b]
+expectedFailures:
+    js: { ref: "#3178", reason: "no warning: the input snaps back silently" }
+    cells: { ref: "#3178", reason: "an info at the bound input, not a warning" }
+```
+
+```yaml case
+name: a disabled input bound to a hide written as a boolean expression is no warning
+doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><booleanInput name="bi" bindValueTo="$p.hide" disabled/>
+expect:
+    shows: false false a [false]
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "`disabled` on a `<booleanInput>` is unsupported, an error, and the binding is an info"
+```
+
+```yaml case
+name: an input that inherits disabled, bound to a hide written as a boolean expression, is no warning
+doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><p disabled><booleanInput name="bi" bindValueTo="$p.hide"/></p>
+expect:
+    shows: false false a [false]
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "`disabled` on a `<p>` is unsupported, an error, and the binding is an info"
+```
+
+```yaml case
+name: a fixed input bound to a hide written as a boolean expression is no warning
+doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><booleanInput name="bi" bindValueTo="$p.hide" fixed/>
+expect:
+    shows: false false a [false]
+    diagnostics: []
+```
+
 ### ATTRIBUTES-2.4: a change to a reference's attribute lands on whoever supplied the value
 
 **Rule.** A change to an attribute of a reference (an `extend`, `$x`) lands where the value came
@@ -207,6 +493,86 @@ and every reference that reads it agrees.
 **Related.** ATTRIBUTES-2.1, ATTRIBUTES-2.2, INHERITANCE-1.6, INHERITANCE-1.7, COPIES-1.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a change to a reference's hide it doesn't write lands on its source
+doenetML: <text name="t">a</text> <text extend="$t" name="r"/><booleanInput name="bi" bindValueTo="$r.hide"/>
+expect: { shows: "a a [false]" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true]" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the change to hide is dropped }
+```
+
+```yaml case
+name: a change to a reference's hide it writes stays on it
+doenetML: <text name="t">a</text> <text extend="$t" name="r" hide="false"/><booleanInput name="bi" bindValueTo="$r.hide"/>
+expect: { shows: "a a [false]" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "a [true]" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the change to hide is dropped }
+```
+
+```yaml case
+name: a change to a reference's fixed lands on its source
+doenetML: <math name="m">1</math><math extend="$m" name="r"/><booleanInput name="bi" bindValueTo="$r.fixed"/><p>$m.fixed</p>
+expect: { shows: "1 1 [false] false" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "1 1 [true] true" }
+```
+
+```yaml case
+name: a change to a reference's own fixLocation stays on it
+doenetML: <point name="A">(1,2)</point><point extend="$A" name="B" fixLocation="false"/><booleanInput name="bi" bindValueTo="$B.fixLocation"/><p>$A.fixLocation</p>
+expect: { shows: "(1,2) (1,2) [false] false" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "(1,2) (1,2) [true] false" }
+    - do: reload
+      expect: { shows: "(1,2) (1,2) [true] false" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the change to fixLocation is dropped }
+```
+
+```yaml case
+name: a copy's fixed is its own
+doenetML: <math name="m">1</math><math copy="$m" name="r"/><booleanInput name="bi" bindValueTo="$r.fixed"/><p>$m.fixed</p>
+expect: { shows: "1 1 [false] false" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "1 1 [true] false" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the change lands on the source }
+```
+
+```yaml case
+name: a change to fixed through a property is refused
+doenetML: <math name="m">1</math><math extend="$m.value" name="r"/><booleanInput name="bi" bindValueTo="$r.fixed"/><p>$m.fixed</p>
+expect: { shows: "1 1 [false] false" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "1 1 [false] false" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the change lands on the source }
+```
 
 ---
 

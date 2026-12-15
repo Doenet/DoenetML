@@ -99,7 +99,10 @@ export function listTypeNamed(
 
 /**
  * The count properties of the typed lists that `<list>` doesn't have: it has
- * only `numItems` (LISTS-1.8). The typed tags keep them.
+ * only `numItems` (LISTS-1.8). A typed list class still defines them, for
+ * the lists the core makes itself (an attribute's, such as a `<polyline>`'s
+ * `vertices`), but after a `<list>` made one (`writtenComponentType`), and
+ * so after every list an author writes, they name nothing.
  */
 export const COUNT_PROPERTIES_NOT_ON_LIST: readonly string[] = Object.freeze([
     "numComponents",

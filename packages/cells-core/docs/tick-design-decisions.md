@@ -1,5 +1,20 @@
 # Why the tick is fast
 
+**Status:** a measurement report, built on the benchmark comparison of 2026-10-19. The alternatives it measured are at the tag `cells-tick-alternatives` (commit `8daf609`). Its numbers describe the core as it was then; the design it measures still holds. It calls a constant *fixed*, the word used before ADR 0028.
+
+**Contents**
+
+- [What makes the tick fast](#what-makes-the-tick-fast)
+- [Where the design costs time](#where-the-design-costs-time)
+- [What was not measured](#what-was-not-measured)
+- [How the tick works](#how-the-tick-works)
+- [How it was measured](#how-it-was-measured)
+- [The decisions in detail](#the-decisions-in-detail)
+- [Appendix: how the decisions depend on each other](#appendix-how-the-decisions-depend-on-each-other)
+- [Appendix: all results](#appendix-all-results)
+- [Appendix: notes on particular measurements](#appendix-notes-on-particular-measurements)
+- [Appendix: files](#appendix-files)
+
 The cells core answers a drag in a document of 10,000 numbers in 0.40 ms,
 where the JavaScript core takes 8.5 s (the benchmark comparison of
 2026-10-19, `packages/benchmark/results/runs/2026-10-19-claude-cloud-b686555cd/`).

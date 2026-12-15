@@ -708,6 +708,22 @@ pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
 /// operator's characters to each other.
 pub(crate) fn spelled(toks: &[Token]) -> String {
     let mut text = String::new();
+    spell_into(toks, &mut text, |t| match t {
+        Token::Cell(r) => Some(r.get()),
+        _ => None,
+    });
+    text
+}
+
+/// [`spelled`] into `text`, but a token `leaf` numbers (a reference, or
+/// whatever else the caller stands in for) spelled as the leaf of that
+/// number, `cellN<k>`.
+pub(crate) fn spell_into(
+    toks: &[Token],
+    text: &mut String,
+    mut leaf: impl FnMut(&Token) -> Option<u32>,
+) {
+    use std::fmt::Write;
     for (k, tok) in toks.iter().enumerate() {
         let before = k.checked_sub(1).map(|j| &toks[j]);
         // A call's parenthesis, and an operator of two characters (`**`,
@@ -719,9 +735,15 @@ pub(crate) fn spelled(toks: &[Token]) -> String {
         if k > 0 && !glued {
             text.push(' ');
         }
+        if let Some(n) = leaf(tok) {
+            let _ = write!(text, "cellN{n}");
+            continue;
+        }
         match tok {
             Token::Num(v) if *v == std::f64::consts::PI => text.push_str("pi"),
-            Token::Num(v) => text.push_str(&format!("{v}")),
+            Token::Num(v) => {
+                let _ = write!(text, "{v}");
+            }
             Token::Ident(name) => text.push_str(name),
             Token::Cell(r) => text.push_str(&crate::sym::engine::leaf_name(r.get(), false)),
             Token::Op(c) => text.push(*c),
@@ -735,7 +757,6 @@ pub(crate) fn spelled(toks: &[Token]) -> String {
             Token::Opaque(_) => text.push('\u{ff3f}'),
         }
     }
-    text
 }
 
 /// Why math text longer than the core walks is refused: a sum, a product

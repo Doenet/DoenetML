@@ -82,6 +82,9 @@ export function attemptsCap(flag: unknown): number | undefined {
     return Number.isNaN(n) ? undefined : n;
 }
 
+/** What became of the state a load was to restore (`stateRestore`). */
+type RestoreOutcome = "none" | "restored" | StateRefusal;
+
 export class CellsCoreWorker implements DoenetCoreWorker {
     _cells = new CellsSession();
     /** Who the reports are about, from `initialize`. */
@@ -93,7 +96,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * reported again. */
     _lastReported: string | undefined;
     /** What became of `initialize`'s `initialState`. */
-    _restore: "none" | "restored" | StateRefusal = "none";
+    _restore: RestoreOutcome = "none";
     /** The host's `allowSaveState` and `allowLocalState`: whether reports
      * go to the host, and whether they are kept locally too. */
     _saveState = true;
@@ -147,43 +150,65 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             this._saveEvents = flags.allowSaveEvents !== false;
             this._solutionDisplayMode = displayFlags(flags).solutionDisplayMode;
             this._localState = flags.allowLocalState === true;
-            let state: string | undefined;
             // As the JavaScript viewer: the state kept locally first, then
             // the host's, which `allowLoadState` false refuses to load. A
             // local state that does not read is ignored, unannounced.
             const local = this._localState
                 ? readInitialState(await this._readLocal())
                 : undefined;
-            this._fromLocal = false;
-            if (local && "state" in local) {
-                state = local.state;
-                this._restore = "restored";
-                this._fromLocal = true;
-            } else if (initialState == null || flags.allowLoadState === false) {
-                this._restore = "none";
+            let host: { state?: string; restore: RestoreOutcome };
+            if (initialState == null || flags.allowLoadState === false) {
+                host = { restore: "none" };
             } else {
                 const read = readInitialState(initialState);
-                if ("refused" in read) {
-                    // Never applied: the document loads fresh.
-                    console.warn(
-                        `the cells worker did not restore the saved state: ${read.refused}`,
-                    );
-                    this._restore = read.refused;
-                } else {
-                    state = read.state;
-                    this._restore = "restored";
-                }
+                host =
+                    "refused" in read
+                        ? { restore: read.refused }
+                        : { state: read.state, restore: "restored" };
             }
-            this._cells.initialize({
+            this._hostState = host;
+            this._loadOptions = {
                 variant: requestedVariantIndex,
-                state,
                 readOnly: flags.readOnly === true,
                 autoSubmit: flags.autoSubmit === true,
                 maxNumAttempts: attemptsCap(flags.maxNumAttempts),
                 display: displayFlags(flags),
                 localeData,
-            });
+            };
+            this._fromLocal = false;
+            if (local && "state" in local) {
+                this._fromLocal = true;
+                this._useState(local.state, "restored");
+            } else {
+                this._useHostState();
+            }
         });
+    }
+
+    /** What `initialize` made of the host's `initialState`: the state to
+     * restore, or why there is none. */
+    _hostState: { state?: string; restore: RestoreOutcome } = {
+        restore: "none",
+    };
+    /** The load options `initialize` gave, but the state. */
+    _loadOptions: Omit<Parameters<CellsSession["initialize"]>[0], "state"> = {};
+
+    /** Load with `state` (none when undefined) from the next load on. */
+    _useState(state: string | undefined, restore: RestoreOutcome) {
+        this._restore = restore;
+        this._cells.initialize({ ...this._loadOptions, state });
+    }
+
+    /** Load with the host's state from the next load on. */
+    _useHostState() {
+        const { state, restore } = this._hostState;
+        if (restore !== "none" && restore !== "restored") {
+            // Never applied: the document loads fresh.
+            console.warn(
+                `the cells worker did not restore the saved state: ${restore}`,
+            );
+        }
+        this._useState(state, restore);
     }
 
     /**
@@ -193,7 +218,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * could not follow into the document as it now is), for the viewer to
      * tell the reader their saved work could not be loaded. A local state
      * that cannot be restored is ignored, as the JavaScript viewer ignores
-     * its own, and the load then reports `"none"`.
+     * its own: the load then restores the host's state, as if there were
+     * no local one.
      */
     stateRestore() {
         return this._run(() => this._restore);
@@ -276,9 +302,20 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     returnDast(args?: { variantIndex?: number }) {
         return this._run(async () => {
             this._cancelReport();
-            const root = await this._cells.load(args?.variantIndex);
-            if (this._cells.unrestorable !== null) {
-                this._restore = this._fromLocal ? "none" : "unrestorable";
+            let root = await this._cells.load(args?.variantIndex);
+            if (this._cells.unrestorable !== null && this._fromLocal) {
+                // The local state is ignored: the host's is loaded instead,
+                // as when there is no local one.
+                this._fromLocal = false;
+                this._useHostState();
+                if (this._hostState.state !== undefined) {
+                    root = await this._cells.load(args?.variantIndex);
+                    if (this._cells.unrestorable !== null) {
+                        this._restore = "unrestorable";
+                    }
+                }
+            } else if (this._cells.unrestorable !== null) {
+                this._restore = "unrestorable";
             }
             this._lastReported = this._cells.saveState();
             return root;
@@ -319,8 +356,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * Send every event the document records to `send`, as the viewer's
      * `sendEvent` (a `Comlink.proxy` from the main thread): an
-     * `interacted` for a point dragged, a `submitted` for each answer
-     * submitted (by its button, a check work or `autoSubmit`), in the
+     * `interacted` for each move of a point, a `submitted` for each answer
+     * submitted (by its button, a check work, `autoSubmit` or
+     * `submitAllAnswers`), a `viewed` for a solution opened, in the
      * current core's payload. None under `allowSaveEvents` false, nor for
      * what a read-only document refused.
      */
@@ -389,7 +427,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     _recordSubmissions(before: Map<number, number> | null) {
         const bridge = this._cells.bridge;
         if (!before || !bridge) return;
-        for (const event of submittedEvents(bridge, before)) {
+        for (const event of submittedEvents(
+            bridge,
+            before,
+            this._cells.answerNumbers(),
+        )) {
             this._recordEvent(event);
         }
     }
@@ -487,7 +529,6 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         return this._run(() => this._cells.timings());
     }
 
-    /** Report any change not yet reported, now. */
     /**
      * Every component's props, for a developer (#2948), as the JavaScript
      * worker's `returnAllStateVariables` gives a debugging page. With

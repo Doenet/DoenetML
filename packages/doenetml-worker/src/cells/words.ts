@@ -17,12 +17,16 @@
  * nested `<document lang>` is not read: its subtree shows the root's
  * words. A locale change is a new load.
  */
+
 import {
-    createTranslatorFromLocaleData,
+    FluentBundle,
+    FluentResource,
+    intlLocale,
+    negotiateLocales,
     resolveDocumentLocale,
     type LocaleData,
     type Translator,
-} from "@doenet/i18n";
+} from "@doenet/i18n/worker";
 import type { DastRoot } from "@doenet/parser";
 
 /** Stands for the name in a template (`cells_core::words::NAME`). */
@@ -104,6 +108,47 @@ function readable(text: string, template: boolean): boolean {
 }
 
 /**
+ * A translator over the catalogs the host sent, for `locale`'s chain, with
+ * no English of its own: each word above carries its English. Built on
+ * `@fluent/bundle` directly rather than `createTranslatorFromLocaleData`,
+ * which bundles every English catalog (300 kB of diagnostics), as it looks
+ * up a message: a key `id.attribute` names a message's attribute, and the
+ * bundle formats under the locale with its numbering system pinned
+ * (`intlLocale`).
+ */
+function catalogTranslator(
+    locale: string,
+    resources: Record<string, string>,
+): Translator {
+    const bundles: FluentBundle[] = [];
+    for (const tag of negotiateLocales([locale], Object.keys(resources))) {
+        const source = resources[tag];
+        if (source === undefined) continue;
+        const bundle = new FluentBundle(intlLocale(tag), {
+            useIsolating: false,
+        });
+        bundle.addResource(new FluentResource(source));
+        bundles.push(bundle);
+    }
+    return (key, args, fallback) => {
+        const dot = key.indexOf(".");
+        const id = dot === -1 ? key : key.slice(0, dot);
+        const attribute = dot === -1 ? null : key.slice(dot + 1);
+        for (const bundle of bundles) {
+            const message = bundle.getMessage(id);
+            const pattern =
+                message === undefined
+                    ? null
+                    : attribute === null
+                      ? message.value
+                      : (message.attributes[attribute] ?? null);
+            if (pattern !== null) return bundle.formatPattern(pattern, args);
+        }
+        return fallback ?? key;
+    };
+}
+
+/**
  * The words for a document in `dast`'s language, from the catalogs in
  * `localeData`; empty in English, which the core and the bridge hold.
  */
@@ -117,10 +162,7 @@ export function cellsWords(
     );
     const words: CellsWords = { locale, core: {}, bridge: {} };
     if (locale.split("-")[0].toLowerCase() === "en") return words;
-    const t = createTranslatorFromLocaleData(
-        localeData ?? { locale, resources: {} },
-        locale,
-    );
+    const t = catalogTranslator(locale, localeData?.resources ?? {});
     for (const [tag, word] of Object.entries(SECTION_NAMES)) {
         const text = word(t);
         if (readable(text, false)) {

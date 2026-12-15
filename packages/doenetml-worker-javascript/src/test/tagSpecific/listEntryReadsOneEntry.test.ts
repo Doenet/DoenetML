@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import { updateMathInputValue } from "../utils/actions";
 
@@ -22,7 +25,11 @@ async function textsOf(doenetML: string, names: string[]) {
         }
         return result;
     }
-    const diagnostics = getDiagnosticsByType(core);
+    // the deprecation of each typed list tag written is checked apart
+    const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+        core,
+        doenetML,
+    );
     return {
         core,
         resolvePathToNodeIdx,
@@ -655,7 +662,7 @@ describe("A list placing an entry by the counts of the children before it @group
         const { texts, errors } = await textsOf(
             `<convertSetToList name="m">{2, 3}</convertSetToList>
 <mathList name="l"><math>1</math>$m<math simplify>$l[1]+5</math></mathList>
-<p name="p">$l</p><p name="q">$l[3]</p><p name="r">$l[2]</p><p name="n">$l.numComponents</p>`,
+<p name="p">$l</p><p name="q">$l[3]</p><p name="r">$l[2]</p><p name="n">$l.numItems</p>`,
             ["p", "q", "r", "n"],
         );
         expect(errors).eqls([]);
@@ -676,7 +683,7 @@ describe("A list placing an entry by the counts of the children before it @group
         const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
             `<mathList name="l"><math>1</math>$mi<math simplify>$l[1]+5</math></mathList>
 <mathInput name="mi" prefill="$l[1]"/>
-<p name="p">$l</p><p name="q">$l[3]</p><p name="n">$l.numComponents</p>`,
+<p name="p">$l</p><p name="q">$l[3]</p><p name="n">$l.numItems</p>`,
             ["p", "q", "n"],
         );
         expect(errors).eqls([]);

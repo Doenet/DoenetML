@@ -286,7 +286,6 @@ const COMPOSITES = [
 /** Lists, whose items are their entries. */
 const LISTS = [
     "binCounts",
-    "booleanList",
     "controlVectors",
     "cumulativeMax",
     "cumulativeMin",
@@ -295,11 +294,7 @@ const LISTS = [
     "differences",
     "functionIterates",
     "indexOf",
-    "intervalList",
     "list",
-    "mathList",
-    "numberList",
-    "pointList",
     "sampleMultivariateRandomNumber",
     "samplePrimeNumbers",
     "sampleRandomNumbers",
@@ -310,6 +305,19 @@ const LISTS = [
     "sequence",
     "sortIndices",
     "tally",
+];
+
+/**
+ * The typed list classes, which are no longer author tags: the parser
+ * rewrites `<mathList>` and the rest to a `<list type>`. They are still
+ * lists, as the implementation of `<list>`.
+ */
+const TYPED_LIST_CLASSES = [
+    "booleanList",
+    "intervalList",
+    "mathList",
+    "numberList",
+    "pointList",
     "textList",
     "tupleList",
     "vectorList",
@@ -407,7 +415,11 @@ describe("every author tag has a kind (LISTS-2.5) @group4", () => {
             for (const tag of VALUE_TYPE_DECIDED_AS_IT_RUNS) {
                 expect(classes[tag].isValue, tag).eq(true);
             }
-            for (const tag of [...COMPOSITES, ...LISTS]) {
+            for (const tag of [
+                ...COMPOSITES,
+                ...LISTS,
+                ...TYPED_LIST_CLASSES,
+            ]) {
                 expect(
                     componentInfoObjects.isCompositeComponent({
                         componentType: tag,
@@ -481,6 +493,7 @@ describe("every author tag has a kind (LISTS-2.5) @group4", () => {
                 ...VALUE_TYPE_DECIDED_AS_IT_RUNS,
                 ...COMPOSITES,
                 ...LISTS,
+                ...TYPED_LIST_CLASSES,
                 "_base",
                 "banana",
                 "Point",

@@ -1,7 +1,7 @@
 /**
  * The `shows` serializer (`./shows.ts`) on flat DAST written by hand: each
- * rule of `shows` in `docs/principles/cases/README.md`, apart from any core.
- * The cases run it on both cores' own flat DAST.
+ * rule of `shows` in `docs/principles/README.md` ("Cases"), apart from any
+ * core. The cases run it on both cores' own flat DAST.
  */
 import { describe, expect, it } from "vitest";
 import type {
@@ -10,7 +10,13 @@ import type {
     HeadlessFlatDastElement,
     HeadlessFlatDastError,
 } from "@doenet/utils";
-import { canonicalShows, latexToText, shows, showsMatch } from "./shows";
+import {
+    canonicalShows,
+    latexToText,
+    shows,
+    showsMatch,
+    showsOf,
+} from "./shows";
 
 type Node =
     | string
@@ -182,6 +188,46 @@ describe("shows", () => {
             canonicalShows("123[0]＿⟦⟧"),
         );
         expect(canonicalShows("a ⟦e0002⟧ b")).not.toBe(canonicalShows("a b"));
+    });
+});
+
+describe("showsOf", () => {
+    // Each element's id, and its `data.id`, is its place in the order
+    // written: the first `p` is 0.
+    const doc = flat(
+        {
+            name: "p",
+            children: [
+                "a ",
+                { name: "math", props: { latex: "x+1" } },
+                { name: "text", props: { text: "gone", hidden: true } },
+            ],
+        },
+        { name: "setup", children: [{ name: "text", props: { text: "s" } }] },
+        {
+            name: "graph",
+            children: [{ name: "point", props: { latex: "(1,2)" } }],
+        },
+        {
+            name: "p",
+            props: { hidden: true },
+            children: [{ name: "text", props: { text: "h" } }],
+        },
+    );
+
+    it("shows what one drawn component shows, read as the document is", () => {
+        expect(shows(doc)).toBe("a x+1[graph]");
+        expect(showsOf(doc, 0)).toBe("a x+1");
+        expect(showsOf(doc, 1)).toBe("x+1");
+        // Inside a graph, drawn as one piece in the document.
+        expect(showsOf(doc, 6)).toBe("(1,2)");
+    });
+
+    it("gives null for a component not drawn: hidden, in a setup or in something hidden, or with no element", () => {
+        expect(showsOf(doc, 2)).toBe(null);
+        expect(showsOf(doc, 4)).toBe(null);
+        expect(showsOf(doc, 8)).toBe(null);
+        expect(showsOf(doc, 99)).toBe(null);
     });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import {
     submitAnswer,
     updateMathInputValue,
@@ -44,9 +45,13 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         }
         const text = async (name: string) => (await sv(name)).text;
         const tree = async (name: string) => (await sv(name)).value.tree;
+        // the deprecation of each typed list tag written is checked apart
         const codes = (type?: string) =>
-            core
-                .core!.diagnostics.filter(
+            besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter(
                     (diagnostic: any) =>
                         diagnostic.type !== "accessibility" &&
                         (type === undefined || diagnostic.type === type),

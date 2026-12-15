@@ -14,7 +14,10 @@ import {
 } from "../utils/actions";
 import me from "math-expressions";
 import { test_in_graph } from "../utils/in-graph";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsByType,
+    withoutTypedListTagDeprecations,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -3581,10 +3584,8 @@ describe("UpdateValue tag tests @group1", async () => {
             expect(await text("pAB")).eq("(1, 6) (3, 4)");
 
             expect(
-                core
-                    .core!.diagnostics.filter(
-                        (d: any) => !d.code?.startsWith("doenet-a"),
-                    )
+                withoutTypedListTagDeprecations(core.core!.diagnostics)
+                    .filter((d: any) => !d.code?.startsWith("doenet-a"))
                     .map((d: any) => d.code),
             ).eqls(["doenet-w0200", "doenet-w0200", "doenet-w0200"]);
         },

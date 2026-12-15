@@ -84,6 +84,13 @@ jobs:
             - name: Check standalone bundle size
               run: npm run check:size -w packages/standalone
 
+            # The cells core's worker (dist-cells/: its wasm and script) is
+            # built beside the published worker but shipped on its own, so the
+            # standalone budgets do not see it. Each file is held raw and at
+            # brotli 11 to 8% above its last observation.
+            - name: Check cells worker size
+              run: npm run check:size -w packages/doenetml-worker
+
             # The language server ships embedded in the code editor as well as
             # in the VS Code extension, so its size is editor startup cost. It
             # also has no locale, so a message catalog reaching it is always a
@@ -99,6 +106,16 @@ jobs:
             # @doenet/i18n can hit it.
             - name: Check for duplicate i18n instances
               run: npm run check:i18n-instances
+
+            # The cells core's session memory only grows (Doenet/DoenetML#3022):
+            # 10,000 symbolic drags, 100 reloads and 5,000 keystrokes in one
+            # wasm instance of the build above. Linear memory, in 64 KiB pages,
+            # must be within 2% (at least 2 pages) of what
+            # packages/cells-core/scripts/wasm-memory-session.json records, the
+            # runtime strings' bytes must equal it, and the 100th reload must
+            # hold what the first does. A few seconds.
+            - name: Check cells core long-session memory
+              run: node packages/cells-core/scripts/wasm-memory.mjs --session --check
 
             - name: Debug Build Artifacts
               run: |
@@ -213,8 +230,9 @@ jobs:
             - name: Test doenetml-worker-javascript
               run: npm run test:${{ matrix.test-group }} -w packages/doenetml-worker-javascript
 
-    # The principle cases (docs/principles/cases/*.json), run on the JavaScript
-    # core and the cells core by one runner
+    # The principle cases: the `yaml case` blocks of the spec files
+    # (docs/principles/*.md, docs/tags/*.md), run on the JavaScript core and
+    # the cells core by one runner
     # (packages/doenetml-worker-javascript/src/test/principles/), with the
     # principle registry's checks. A check of its own, so it can be required;
     # group4 of Test Worker JS leaves this directory out. The summary lists each
@@ -661,6 +679,11 @@ jobs:
 
             - name: Prettier Check
               run: npx prettier . --check --ignore-path ./.prettierignore --ignore-path ./.prettierignoreci
+
+            # Every test, benchmark and check file belongs to a kind listed in
+            # docs/TEST_INVENTORY.md.
+            - name: Check the test inventory
+              run: node scripts/check-test-inventory.mjs
 
             # Two TypeScript/JavaScript source paths that differ only by letter
             # case and/or extension are ambiguous on case-insensitive file

@@ -134,6 +134,25 @@ export function listBracketsUnmatchedError(
 }
 
 /**
+ * A new element `name` holding `children`, an entry of a list, with the
+ * position of what it holds, so that a diagnostic about it marks what the
+ * author wrote.
+ */
+export function wrapInElement(
+    name: string,
+    children: DastElementContent[],
+    source_doc?: number,
+): DastElement {
+    return createElementFromChildren(
+        name,
+        children as (DastText | DastMacro | DastFunctionMacro | DastElement)[],
+        true,
+        children.find((child) => child.source_doc !== undefined)?.source_doc ??
+            source_doc,
+    ) as DastElement;
+}
+
+/**
  * Create a new dast element with `name` and `children`.
  *
  * If `wrapSingleNonTextNodes` is `true` and `children` is a single node that isn't a text node,

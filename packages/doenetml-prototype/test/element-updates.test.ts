@@ -104,4 +104,26 @@ describe("processElementUpdates", () => {
         }
         expect(elementsOf(store)).toEqual(before);
     });
+
+    it("still refuses to update an error", () => {
+        const store = storeWith(1);
+        store.dispatch(
+            _dastReducerActions.processElementUpdates({
+                1: {
+                    newFlatDastElement: {
+                        type: "error",
+                        message: "m",
+                        data: { id: 1 },
+                    },
+                },
+            } as any),
+        );
+        expect(() =>
+            store.dispatch(
+                _dastReducerActions.processElementUpdates({
+                    1: { type: "elementUpdate", changedState: { x: 1 } },
+                } as any),
+            ),
+        ).toThrow("Updating errors is not yet implemented");
+    });
 });

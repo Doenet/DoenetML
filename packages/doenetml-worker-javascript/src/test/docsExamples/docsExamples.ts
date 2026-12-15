@@ -9,6 +9,7 @@ import {
     type HeadlessCore,
 } from "@doenet/utils";
 import { doenetSchema } from "@doenet/static-assets/schema";
+import { isTypedListTag } from "@doenet/parser";
 import { createTestCore } from "../utils/test-core";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import type { KnownFailure } from "./knownFailures/knownFailure";
@@ -348,7 +349,13 @@ function propertyNamesOf(componentType: string) {
             ]),
         );
     }
-    return schemaProperties.get(componentType) ?? [];
+    // A typed list (`numberList`, …) is not a tag: the parser rewrites a
+    // typed list tag to a `<list>`, whose properties it has.
+    return (
+        schemaProperties.get(componentType) ??
+        (isTypedListTag(componentType) ? schemaProperties.get("list") : []) ??
+        []
+    );
 }
 
 /**

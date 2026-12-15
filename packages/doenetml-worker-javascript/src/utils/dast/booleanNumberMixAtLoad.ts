@@ -18,6 +18,9 @@
  *   `<booleanList>` or a boolean operator (`<and>`). It is a blank, which
  *   is not true (VALUES-1.3), and the warning suggests the comparison meant
  *   (`$n != 0`).
+ * - **A point or a vector where a boolean is wanted** (`pointAsBoolean`):
+ *   `<boolean>$P</boolean>`, in a `<boolean>`'s content or a boolean
+ *   attribute's, or an operand of its logic. It is a blank, as a number is.
  * - **A boolean compared with a number** (`comparedWithNumber`):
  *   `<boolean>$b = 1</boolean>`. The boolean is a blank, so the comparison
  *   is `false` (VALUES-1.3). `$b = true` compares booleans.
@@ -99,6 +102,7 @@ type MixReason =
     | "booleanInputBoundToNumber"
     | "textAsBoolean"
     | "booleanInputBoundToText"
+    | "pointAsBoolean"
     | "standsInAs";
 
 /** The relations that order (VALUES-1.4); `=` and `≠` don't. */
@@ -173,6 +177,19 @@ export function checkBooleanNumberMixAtLoad({
         return inherits(tag, "math") || inherits(tag, "mathInput")
             ? "math"
             : "number";
+    }
+
+    /**
+     * `point` or `vector` when `child` is one point or vector, or a list
+     * of them (`summaryOf`), else `undefined`.
+     */
+    function pointOrVectorOf(child: SerializedComponent): string | undefined {
+        const value = summaryOf(child);
+        return value !== "none" &&
+            value !== undefined &&
+            (value.type === "point" || value.type === "vector")
+            ? value.type
+            : undefined;
     }
 
     /**
@@ -1028,6 +1045,7 @@ export function checkBooleanNumberMixAtLoad({
         inAttribute,
         standsIn,
         valueKind,
+        objectType,
     }: {
         reason: MixReason;
         source: string;
@@ -1040,6 +1058,8 @@ export function checkBooleanNumberMixAtLoad({
         standsIn?: StandsIn & { componentType: string };
         /** what a number or a math is called (`a number`, `a math`) */
         valueKind?: "number" | "math";
+        /** for `pointAsBoolean`, `point` or `vector` */
+        objectType?: string;
     }) {
         if (quiet > 0) {
             return;
@@ -1055,6 +1075,7 @@ export function checkBooleanNumberMixAtLoad({
                     place: inAttribute ? "attribute" : "content",
                     literal: literal ?? "",
                     valueKind: valueKind ?? "number",
+                    objectType: objectType ?? "point",
                     ...(standsIn && {
                         sourceType: standsIn.type,
                         componentType: standsIn.componentType,
@@ -1205,6 +1226,8 @@ export function checkBooleanNumberMixAtLoad({
             children: SerializedComponent[];
             standsIn?: StandsIn & { componentType: string };
             valueKind?: "number" | "math";
+            /** for `pointAsBoolean`, `point` or `vector` */
+            objectType?: string;
         }[] = [];
         const orderings: {
             source: string;
@@ -1374,6 +1397,16 @@ export function checkBooleanNumberMixAtLoad({
                     ...asWrittenOrList(child!),
                     written: fullyAsWritten(child!),
                     children: [child!],
+                });
+            } else if (child && pointOrVectorOf(child) !== undefined) {
+                // A point or a vector is not true or false (VALUES-1.4): a
+                // blank, as a number is
+                found.push({
+                    reason: "pointAsBoolean",
+                    ...asWrittenOrList(child),
+                    written: fullyAsWritten(child),
+                    children: [child],
+                    objectType: pointOrVectorOf(child),
                 });
             } else if (type === "math") {
                 const { source, form } = describe(tree, child);
@@ -1596,17 +1629,24 @@ export function checkBooleanNumberMixAtLoad({
             literal,
             standsIn,
             valueKind,
+            objectType,
+            children,
         } of found) {
             warn({
                 reason,
                 source,
                 form,
                 literal,
-                position,
+                // a point or a vector is marked where it is written
+                position:
+                    reason === "pointAsBoolean"
+                        ? (children[0]?.position ?? position)
+                        : position,
                 sourceDoc,
                 inAttribute,
                 standsIn,
                 valueKind,
+                objectType,
             });
         }
         for (const { source, operator, sectionOf } of orderings) {
@@ -1780,6 +1820,14 @@ export function checkBooleanNumberMixAtLoad({
                     holder: SerializedComponent,
                     child: SerializedComponent,
                 ) {
+                    // A reference to what it is written in
+                    // (`<list type="boolean" name="x">$x.numItems</list>`)
+                    // is circular, the error the document reports when it
+                    // runs (DIAGNOSTICS-2.5): left as written, not made a
+                    // blank, which would hide it.
+                    if (refersTo(child, component)) {
+                        return;
+                    }
                     const value = valueOf(child);
                     if (value === undefined) {
                         if (
@@ -2064,6 +2112,18 @@ export function checkBooleanNumberMixAtLoad({
         if (offset === undefined) {
             return false;
         }
+        // A component made from what is written, with no tag of its own,
+        // holds what is written as content, not in an attribute of a tag:
+        // one sugar made (the `<point>` a `<list type="point">` makes of
+        // its entry `($b, 1)`), or one wrapped around an entry, which
+        // starts where what it holds starts (the `<point>` made of `$b`).
+        if (
+            owner.childrenPosition === undefined &&
+            (owner.doenetAttributes?.createdFromSugar ||
+                owner.position?.start?.offset === offset)
+        ) {
+            return false;
+        }
         const start = owner.childrenPosition?.start?.offset;
         const end = owner.childrenPosition?.end?.offset;
         return !(
@@ -2072,6 +2132,18 @@ export function checkBooleanNumberMixAtLoad({
             offset >= start &&
             offset <= end
         );
+    }
+
+    /** Whether `child` is a reference that names `component`. */
+    function refersTo(
+        child: SerializedComponent,
+        component: SerializedComponent,
+    ): boolean {
+        if (child.componentType !== "_copy" || !child.extending) {
+            return false;
+        }
+        const ref: any = unwrapSource(child.extending as any);
+        return ref?.nodeIdx === component.componentIdx;
     }
 
     /** The offset in the source of the first thing in `component` written. */

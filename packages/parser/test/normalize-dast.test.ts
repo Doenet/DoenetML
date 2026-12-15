@@ -508,6 +508,77 @@ describe("Normalize dast", async () => {
         expect(warnings[0].position).toBeDefined();
     });
 
+    it("rewrites each typed list tag to a <list> of its type, with a deprecation warning", () => {
+        const source = `<mathList name="ml">1 2</mathList><numberList>1</numberList><textList>a</textList><booleanList>true</booleanList><pointList>(1,2)</pointList><vectorList>(1,2)</vectorList><intervalList>(1,2)</intervalList><tupleList>(1,2)</tupleList>`;
+        const normalized = normalizeDocumentDast(lezerToDast(source));
+
+        expect(toXml(normalized)).toEqual(
+            '<document><list type="math" name="ml">1 2</list><list type="number">1</list><list type="text">a</list><list type="boolean">true</list><list type="point">(1,2)</list><list type="vector">(1,2)</list><list type="interval">(1,2)</list><list type="math">(1,2)</list></document>',
+        );
+
+        const warnings = extractDastErrors(normalized).filter(
+            (error) => error.error_type === "warning",
+        );
+        expect(warnings.map((w) => w.args)).toEqual(
+            [
+                ["mathList", "math"],
+                ["numberList", "number"],
+                ["textList", "text"],
+                ["booleanList", "boolean"],
+                ["pointList", "point"],
+                ["vectorList", "vector"],
+                ["intervalList", "interval"],
+                ["tupleList", "math"],
+            ].map(([tag, type]) => ({ tag, type, extend: "false" })),
+        );
+        expect(warnings[0]).toMatchObject({
+            code: "doenet-w0267",
+            message:
+                '[deprecation] `<mathList>` is deprecated; use `<list type="math">` instead.',
+        });
+        // at the tag
+        expect(warnings[0].position?.start.offset).toBe(0);
+        expect(warnings[0].position?.end.offset).toBe(
+            source.indexOf("</mathList>") + "</mathList>".length,
+        );
+    });
+
+    it("rewrites a typed list tag with a copy to a <list> of its type, and one with an extend to a <list> with no type", () => {
+        const source = `<mathList copy="$a" /><pointList extend="$b" /><textList Extend="$c" type="text" />`;
+        const normalized = normalizeDocumentDast(lezerToDast(source));
+
+        expect(toXml(normalized)).toEqual(
+            '<document><list type="math" copy="$a" /><list extend="$b" /><list extend="$c" /></document>',
+        );
+
+        const warnings = extractDastErrors(normalized).filter(
+            (error) => error.error_type === "warning",
+        );
+        expect(
+            warnings
+                .filter((w) => w.code === "doenet-w0267")
+                .map((w) => [w.args, w.message]),
+        ).toEqual([
+            [
+                { tag: "mathList", type: "math", extend: "false" },
+                '[deprecation] `<mathList>` is deprecated; use `<list type="math">` instead.',
+            ],
+            [
+                {
+                    tag: "pointList",
+                    type: "point",
+                    extend: "true",
+                    source: "$b",
+                },
+                '[deprecation] `<pointList>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn\'t a list, write `<list type="point">$b</list>`.',
+            ],
+            [
+                { tag: "textList", type: "text", extend: "true", source: "$c" },
+                '[deprecation] `<textList>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn\'t a list, write `<list type="text">$c</list>`.',
+            ],
+        ]);
+    });
+
     it("drops the section attributes a cascade no longer has", () => {
         const source = `<cascade name="c" boxed weight="2" forceIndividualAnswerColoring hideFutureSections><p>x</p></cascade>`;
         const dast = lezerToDast(source);
@@ -810,6 +881,76 @@ describe("Normalize dast", async () => {
                 expected,
             );
         }
+    });
+
+    it("Wraps a point in a list of vectors in a vector", () => {
+        for (const [source, expected] of [
+            // a point written in a list of vectors, which a vector list
+            // would leave out, read as `<vector>` reads it
+            [
+                `<list type="vector"><point>(1,2)</point> (3,4)</list>`,
+                `<document><list type="vector"><vector><point>(1,2)</point></vector> (3,4)</list></document>`,
+            ],
+            // the text and references around it kept as written
+            [
+                `<list type="vector">$a, <point>(1,2)</point>, ($b, 3)</list>`,
+                `<document><list type="vector">$a, <vector><point>(1,2)</point></vector>, ($b, 3)</list></document>`,
+            ],
+            // a type in another letter case, applied by the core
+            [
+                `<list type="Vector"><point>(1,2)</point></list>`,
+                `<document><list type="Vector"><vector><point>(1,2)</point></vector></list></document>`,
+            ],
+        ]) {
+            expect(
+                toXml(normalizeDocumentDast(lezerToDast(source))),
+                source,
+            ).toEqual(expected);
+        }
+    });
+
+    it("Leaves a list with a type alone when the list it is made reads its entries", () => {
+        for (const source of [
+            // references alone, whatever their type
+            `<list type="vector">$P (3,4)</list>`,
+            `<list type="point">$mi, $Q</list>`,
+            // components of its type, or of another type the typed list
+            // reads as its tag does
+            `<list type="vector"><vector>(1,2)</vector> <math>(3,4)</math></list>`,
+            `<list type="point"><math>(1,2)</math> <vector>(3,4)</vector></list>`,
+            `<list type="math"><number>1</number> <text>x</text></list>`,
+            `<list type="text"><math>x</math> <boolean>true</boolean></list>`,
+            `<list type="boolean"><number>1</number> true</list>`,
+            // text with references, which the list reads itself
+            `<list type="point">($a, 3) (3,4)</list>`,
+            // a component with no conversion, an error the core reports
+            `<list type="point"><text>a</text></list>`,
+            // no type, or a type of no wrapped tag
+            `<list><point>(1,2)</point> $a+1</list>`,
+            `<list type="polygon"><triangle/></list>`,
+            `<list type="content"><p>a</p></list>`,
+        ]) {
+            expect(
+                toXml(normalizeDocumentDast(lezerToDast(source))),
+                source,
+            ).toEqual(`<document>${toXml(lezerToDast(source))}</document>`);
+        }
+    });
+
+    it("Gives the wrapper of a list entry the position of what it wraps", () => {
+        const source = `<list type="vector">(3,4) <point>(1,2)</point></list>`;
+        const list = (
+            normalizeDocumentDast(lezerToDast(source))
+                .children[0] as DastElement
+        ).children[0] as DastElement;
+        const wrapper = list.children[1] as DastElement;
+        expect(wrapper.name).toEqual("vector");
+        expect(
+            source.slice(
+                wrapper.position!.start.offset,
+                wrapper.position!.end.offset,
+            ),
+        ).toEqual("<point>(1,2)</point>");
     });
 
     it("Sugars in options and component wrapper of select", () => {

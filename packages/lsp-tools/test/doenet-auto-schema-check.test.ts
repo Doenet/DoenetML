@@ -1317,13 +1317,15 @@ describe("Content-transparent composites in typed containers", () => {
     }
 
     it("Still rejects a composite with a fixed replacement type in the wrong container", async () => {
-        // `<booleanList>` expands to `boolean`, which `<math>` doesn't take.
+        // `<intersection>` expands to `point`, which `<text>` doesn't take.
         // Widening the transparent composites must leave these checks intact.
-        const source = `<math><booleanList>true false</booleanList></math>`;
+        // (No composite of a fixed replacement type is refused in a `<math>`
+        // now that a `<booleanList>` is a `<list>`, which a `<math>` takes.)
+        const source = `<text><intersection><line through="(0,0) (1,1)"/><line through="(0,1) (1,0)"/></intersection></text>`;
         const ac = new AutoCompleter(source, doenetSchema.elements);
         const messages = (await ac.getSchemaViolations()).map((d) => d.message);
         expect(messages).toContain(
-            "Element `<booleanList>` is not allowed inside of `<math>`.",
+            "Element `<intersection>` is not allowed inside of `<text>`.",
         );
     });
 
@@ -1369,7 +1371,9 @@ describe("Content-transparent composites in typed containers", () => {
         );
         expect(
             (await inNumberList.getSchemaViolations()).map((d) => d.message),
-        ).toEqual([]);
+        ).toEqual([
+            '[deprecation] `<numberList>` is deprecated; use `<list type="number">` instead.',
+        ]);
     });
 
     it("Doesn't offer a composite as a child of a childless element", async () => {

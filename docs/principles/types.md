@@ -5,7 +5,7 @@ This document covers the type of every value a reference reaches: what decides i
 Part of the [DoenetML principles](README.md). `TYPES-1.n` are Tier 1, author guarantees;
 `TYPES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/types.json](cases/types.json), run on the JavaScript core and
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript core and
 the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a blank. A
 diagnostic is given by its level and the text it marks; its code is
 today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
@@ -39,6 +39,38 @@ in any variant, meets one (DIAGNOSTICS-1.1). That needs every type to be known a
 **Related.** TYPES-2.1, TYPES-2.3, TYPES-2.4, REFERENCES-2.2, DIAGNOSTICS-1.1.
 
 **Status.** Known violations: #2646 (some types the DoenetML decides are still `e0091`, TYPES-2.3).
+
+**Cases.**
+
+```yaml case
+name: a select's type decides, in every variant, that a point can't be made from it
+doenetML: <select name="s" type="text">a b</select><point extend="$s"/>
+variants: [1, 2, 3]
+expect:
+    diagnostics:
+        - { level: error, marks: <point extend="$s"/>, code: doenet-e0065 }
+```
+
+```yaml case
+principle: TYPES-2.2
+name: a text response can't make a point, decided before anything is typed
+doenetML: <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><point extend="$a.currentResponses.ti"/>
+expect:
+    shows: "[answer] ⟦e0065⟧"
+    diagnostics:
+        - level: error
+          marks: <point extend="$a.currentResponses.ti"/>
+          code: doenet-e0065
+```
+
+```yaml case
+principle: TYPES-2.1
+name: a choice input with a text choice has text values, whichever is selected
+doenetML: <choiceInput name="c"><choice><math>(1,2)</math></choice><choice>cat</choice></choiceInput><point extend="$c.selectedValue"/>
+expect:
+    diagnostics:
+        - { level: error, marks: <point extend="$c.selectedValue"/>, code: doenet-e0065 }
+```
 
 ---
 
@@ -77,6 +109,41 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 **Status.** Known violations: #2646 (`<text extend="$pl.vertices"/>` of all a polyline's vertices
 is an empty text with no error).
 
+**Cases.**
+
+```yaml case
+name: "a circle's center is a point: a point can be made from it, a text can't"
+doenetML: <circle name="c" center="(1,2)"/><point extend="$c.center"/><text extend="$c.center"/>
+expect:
+    shows: (1, 2) ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <text extend="$c.center"/>, code: doenet-e0065 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a text is made from a point, with no error" }
+```
+
+```yaml case
+name: a choice input whose choices are all maths has math values
+doenetML: <choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>
+expect:
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a point from a choice input's selected value is an error (one cell for two coordinates)
+```
+
+```yaml case
+name: a graph's grid is not a property
+doenetML: <graph name="g"/><p>$g.grid</p>
+expect:
+    shows: "[graph] ⟦e0106⟧"
+    diagnostics:
+        - { level: error, marks: $g.grid, code: doenet-e0106 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "`$g.grid` reads the grid" }
+```
+
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
 
 **Rule.** An answer's responses are reached by name, and each has its own type, decided at load:
@@ -105,6 +172,64 @@ its error box in place of it.
 reached through an index, and a response from a `<conditionalContent>` whose cases are all maths
 are `e0091` though written; a missing list response isn't given its entry type).
 
+**Cases.**
+
+```yaml case
+name: a math response and a text response, each reached by name with its own type
+doenetML: <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><answer name="a"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <text extend="$a.currentResponses.ti"/></p>
+expect: { shows: "[x] [hi] [answer] x hi" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a text response reached by name shows nothing }
+```
+
+```yaml case
+principle: VALUES-1.2
+name: "a missing response has the type of its entry: a missing text can't make a boolean"
+doenetML: <list name="l" type="text">a b</list><answer name="a"><award><when>$l[3] = c</when></award></answer><p><boolean extend="$a.currentResponse"/></p>
+expect:
+    shows: a, b [answer] ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <boolean extend="$a.currentResponse"/>, code: doenet-e0065 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a text list entry in a condition is unsupported }
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: a response that is a math in one case and a text in another is an error at the conditional
+doenetML: <booleanInput name="b"/><answer name="a"><award><when><conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent> = x</when></award></answer>
+expect:
+    shows: "[false] ⟦e0082⟧ = x"
+    diagnostics:
+        - level: error
+          marks: <conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent>
+          code: doenet-e0082
+expectedFailures:
+    cells: { ref: "#3163", reason: a <conditionalContent> inside a <when> is unsupported }
+```
+
+```yaml case
+name: a response from a conditional whose cases are all maths is a math, decided at load
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name="a"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p><text extend="$a.currentResponse"/></p>
+expect:
+    shows: "[false] y [answer] y"
+    diagnostics: []
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] x [answer] x"
+          diagnostics: []
+expectedFailures:
+    js:
+        ref: "#2646"
+        reason: "`$a.currentResponse` is `e0091` at the `<text extend>`, a type the DoenetML decides"
+    cells:
+        ref: "#3163"
+        reason: a `<considerAsResponses>` naming a `<conditionalContent>` is unsupported, an error at the answer
+```
+
 ### TYPES-2.3: a type that can't be decided is an error at load
 
 **Rule.** Where what is written doesn't decide a type, a reference that needs it is an error at
@@ -128,6 +253,19 @@ in an expression; the answer still grades, and its inputs can still be read.
 **Status.** Known violations: #2646 (some of these errors are for types the DoenetML decides; a
 reference to an undecided type that only the run time finds makes nothing, with no diagnostic).
 
+**Cases.**
+
+```yaml case
+name: "responses of two types in places known only as the document runs: the reference is the error"
+doenetML: <mathInput name="mi"/><textInput name="ti"/><answer name="a"><award><when><repeat for="1 2" valueName="v"><math isResponse>$v$mi</math></repeat><text isResponse>$ti</text></when></award></answer><p>$a.currentResponses</p>
+expect:
+    shows: "[] [] [answer] ⟦e0091⟧"
+    diagnostics:
+        - { level: error, marks: $a.currentResponses, code: doenet-e0091 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <repeat> inside a <when> is unsupported }
+```
+
 ### TYPES-2.4: saved state never decides a type
 
 **Rule.** A type is the DoenetML's, so a reload gives the type the DoenetML gives, whatever was
@@ -141,6 +279,36 @@ saved, and saved state carries no type (SAVING-2.3).
 **Related.** TYPES-1.1, SAVING-2.1, SAVING-2.3.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a reload gives the types the DoenetML gives
+doenetML: <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/></p><point extend="$a.currentResponses.ti"/>
+expect:
+    shows: "[answer] ＿ ⟦e0065⟧"
+    diagnostics:
+        - level: error
+          marks: <point extend="$a.currentResponses.ti"/>
+          code: doenet-e0065
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect:
+          shows: "[answer] x ⟦e0065⟧"
+          diagnostics:
+              - level: error
+                marks: <point extend="$a.currentResponses.ti"/>
+                code: doenet-e0065
+    - do: reload
+      expect:
+          shows: "[answer] x ⟦e0065⟧"
+          diagnostics:
+              - level: error
+                marks: <point extend="$a.currentResponses.ti"/>
+                code: doenet-e0065
+```
 
 ### TYPES-2.5: a type, tag or property named in an attribute is written literally
 
@@ -175,6 +343,67 @@ type is named.
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take
 a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
 takes a reference).
+
+**Cases.**
+
+```yaml case
+name: a select's type written with a reference is an error at the attribute
+doenetML: <text name="t">text</text><select type="$t">a b</select>
+expect:
+    diagnostics:
+        - { level: error, marks: type="$t", code: doenet-e0090 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "no error: the reference is read" }
+```
+
+```yaml case
+name: a sort's sortByProp written with a reference is an error at the attribute
+doenetML: <text name="p">x</text><sort sortByProp="$p"><point>(2,1)</point><point>(1,2)</point></sort>
+expect:
+    diagnostics:
+        - { level: error, marks: sortByProp="$p", code: doenet-e0090 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the error is at the whole tag, not the attribute" }
+```
+
+```yaml case
+name: a collect's componentType written with a reference is an error at the attribute
+doenetML: <group name="g"><math>x</math></group><text name="t">math</text><collect componentType="$t" from="$g"/>
+expect:
+    diagnostics:
+        - { level: error, marks: componentType="$t", code: doenet-e0090 }
+expectedFailures:
+    js: { ref: "#2647", reason: "componentType takes a reference, matched as the document runs" }
+    cells: { ref: "#3163", reason: "the error is at the whole tag, not the attribute" }
+```
+
+```yaml case
+name: a choice input's selectMultiple written with a reference is an error at the attribute
+doenetML: <boolean name="b">true</boolean><choiceInput selectMultiple="$b"><choice>a</choice><choice>b</choice></choiceInput>
+expect:
+    diagnostics:
+        - { level: error, marks: selectMultiple="$b", code: doenet-e0090 }
+expectedFailures:
+    js: { ref: "#2756", reason: selectMultiple takes a reference }
+    cells: { ref: "#3163", reason: "the error is at the whole tag, not the attribute" }
+```
+
+```yaml case
+principle: NAMES-1.1
+name: a type in another case is applied, with a warning
+doenetML: <select name="s" type="Text">a b</select><point extend="$s"/>
+expect:
+    diagnostics:
+        - { level: warning, marks: type="Text", code: doenet-w0197 }
+        - { level: error, marks: <point extend="$s"/>, code: doenet-e0065 }
+expectedFailures:
+    js:
+        ref: "#2647"
+        reason: type="Text" is w0145 and read as no type, so the values are maths
+    cells:
+        ref: "#3163"
+        reason: type="Text" is w0145 and read as no type, so the values are maths
+```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load
 
@@ -217,6 +446,82 @@ never such a mix.
 **Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core reads the pieces
 in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<indexOf>` of them
 shows nothing; a number beside a text in a `<tally>` is counted, not an error).
+
+**Cases.**
+
+```yaml case
+name: plain text in a sort is maths, which sort by value
+doenetML: <sort>10 2 1</sort>
+expect: { shows: "1, 2, 10" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a piece that is no number leaves the others maths, sorted by value before it
+doenetML: <sort>10 9 x</sort>
+expect: { shows: "9, 10, x" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the pieces are read as texts, so the sort shows 10, 9, x" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: maths with no numerical value sort by their text, after those with one
+doenetML: <sort>b 10 a</sort>
+expect: { shows: "10, a, b" }
+```
+
+```yaml case
+name: plain text in an index operator is maths, like its target
+doenetML: <indexOf target="b">a b c</indexOf>
+expect: { shows: "2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: shows nothing }
+```
+
+```yaml case
+name: words in a sort need type text
+doenetML: <sort type="text">banana apple</sort>
+expect: { shows: "apple, banana" }
+```
+
+```yaml case
+name: a written type wins
+doenetML: <sort type="text">10 2 1</sort>
+expect: { shows: "1, 10, 2" }
+```
+
+```yaml case
+name: a math keeps its value only
+doenetML: <sort>007 3</sort>
+expect: { shows: "3, 7" }
+```
+
+```yaml case
+name: a text keeps what is written
+doenetML: <sort type="text">007 3</sort>
+expect: { shows: "007, 3" }
+```
+
+```yaml case
+name: a repeat's text is math
+doenetML: <repeat for="1 x" valueName="v"><math>2$v</math></repeat>
+expect: { shows: "2 1, 2 x" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a number beside a text in a tally is an error at the tally
+doenetML: <tally><number>1</number><text>a</text></tally>
+expect:
+    shows: ⟦e0076⟧
+    diagnostics:
+        - level: error
+          marks: <tally><number>1</number><text>a</text></tally>
+          code: doenet-e0076
+expectedFailures:
+    cells: { ref: "#3163", reason: "no error: the tally counts both" }
+```
 
 ---
 

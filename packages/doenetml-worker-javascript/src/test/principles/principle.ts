@@ -12,10 +12,16 @@ import { principles, type PrincipleId, type PrincipleTier } from "./registry";
  *   `principle("ATTRIBUTES-2.2", "INTERACTION-1.4")` is
  *   `["ATTRIBUTES-2.2", "INTERACTION-1.4", "tier1"]`.
  *
+ * A tag statement of `docs/tags/` is named the same way, and adds no tier,
+ * as it has none: `principle("point.coordinates")` is
+ * `["point.coordinates"]`, and `principle("point.drag", "INTERACTION-1.2")`
+ * is `["point.drag", "INTERACTION-1.2", "tier1"]`.
+ *
  * Name only what the test checks, not every id its name mentions in passing.
  * A test of a Tier 3 note, which has no id, is tagged `"tier3"` alone.
  *
- * Throws on an id the docs don't have, so a typo fails as the test file
+ * Throws on an id the docs don't have, so a typo, or an id in the numbered
+ * form tag statements had before (`point-2.9`), fails as the test file
  * loads.
  */
 export function principle(...ids: [PrincipleId, ...PrincipleId[]]): string[] {
@@ -23,18 +29,23 @@ export function principle(...ids: [PrincipleId, ...PrincipleId[]]): string[] {
         throw new Error("principle(): name at least one principle");
     }
     const tags: string[] = [];
-    let tier: PrincipleTier = 3;
+    let tier: PrincipleTier | undefined;
     for (const id of ids) {
         if (!Object.prototype.hasOwnProperty.call(principles, id)) {
             throw new Error(
-                `principle(): "${id}" is not a principle in docs/principles`,
+                `principle(): "${id}" is not a principle in docs/principles or a tag statement in docs/tags`,
             );
         }
         if (!tags.includes(id)) {
             tags.push(id);
         }
-        tier = Math.min(tier, principles[id].tier) as PrincipleTier;
+        const entry = principles[id];
+        if (entry.kind === "principle") {
+            tier = Math.min(tier ?? 3, entry.tier) as PrincipleTier;
+        }
     }
-    tags.push(`tier${tier}`);
+    if (tier !== undefined) {
+        tags.push(`tier${tier}`);
+    }
     return tags;
 }

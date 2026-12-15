@@ -5,6 +5,16 @@
 //! tick runs the sticky pre-pass, inversion and recompute, then a rebuild if
 //! a structural cell changed.
 
+// The boundary of ADR 0114: what comes from outside the core is checked
+// here, so nothing in it may panic on input.
+#![warn(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::indexing_slicing
+)]
+
 use std::sync::Arc;
 
 use super::{CellIdx, Document};
@@ -75,7 +85,9 @@ impl Document {
     /// `autoSubmit` flag does: after a tick that changes an answer's
     /// response to other than what it last submitted, the answer is
     /// submitted, in the same tick. The current core waits a second for
-    /// more changes first; a grade is the same.
+    /// more changes and then submits once; here each such tick submits, so
+    /// a point dragged over several ticks counts several submissions, and
+    /// under a `maxNumAttempts` can use them up before it stops.
     pub fn set_auto_submit(&mut self, auto_submit: bool) {
         self.auto_submit = auto_submit;
     }
@@ -182,17 +194,19 @@ impl Document {
         // started put it there.
         let mut newly_touched = Vec::new();
         for &(cell, _) in &writes {
-            if essentials.contains(&cell.index()) {
-                let at = self.built.structure.essential_slots[cell.index() - essentials.start];
-                if Arc::make_mut(&mut self.session.touched).insert(at) {
-                    newly_touched.push(at);
-                }
+            let slot = (cell.index().checked_sub(essentials.start))
+                .filter(|_| essentials.contains(&cell.index()))
+                .and_then(|k| self.built.structure.essential_slots.get(k));
+            if let Some(&at) = slot
+                && Arc::make_mut(&mut self.session.touched).insert(at)
+            {
+                newly_touched.push(at);
             }
         }
         for (cell, value) in writes {
-            let old = self.built.cells[cell.index()];
+            let old = cell_value(&self.built.cells, cell);
             if value != old && !(value.is_nan() && old.is_nan()) {
-                self.built.cells[cell.index()] = value;
+                write_cell(&mut self.built.cells, cell, value);
                 before.push((cell, old));
                 tick.changed.push(cell);
             }
@@ -230,7 +244,7 @@ impl Document {
                         // shows a count its iterations do not match, and
                         // report every request of the tick as dropped.
                         for &(cell, old) in &before {
-                            self.built.cells[cell.index()] = old;
+                            write_cell(&mut self.built.cells, cell, old);
                         }
                         let touched = Arc::make_mut(&mut self.session.touched);
                         for at in &newly_touched {
@@ -244,8 +258,9 @@ impl Document {
                                 cell: p.cells[0],
                                 value: p.values[0],
                             }));
-                        tick.rebuild_failure = Some(self.rebuild_failure(&e, &tick.dropped));
-                        tick.rebuild_error = Some(e.to_string());
+                        let refused = std::mem::take(&mut tick.dropped);
+                        self.refuse(&mut tick, &e, &refused);
+                        tick.dropped = refused;
                     }
                 }
             }
@@ -269,7 +284,7 @@ impl Document {
     /// `<feedback>`'s, which is a `<conditionalContent>`, say. None for a
     /// component made from no element (a copy).
     pub fn written_tag(&self, comp: crate::document::CompIdx) -> Option<&str> {
-        let node = self.components.dast_node[comp.index()];
+        let node = *self.components.dast_node.get(comp.index())?;
         if node == crate::dast::NodeId::NONE {
             return None;
         }
@@ -282,7 +297,7 @@ impl Document {
     /// decimals to display, a width). None for a copy, which has no
     /// element, and for an attribute holding a reference.
     pub fn attr_text(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
-        let node = self.components.dast_node[comp.index()];
+        let node = *self.components.dast_node.get(comp.index())?;
         if node == crate::dast::NodeId::NONE {
             return None;
         }
@@ -325,4 +340,24 @@ impl Document {
             })
             .collect()
     }
+}
+
+/// The tick's reads and writes of the cells the inverse chose, which are
+/// this build's: the core's invariant, past the boundary's checks (ADR
+/// 0114), so a broken one is a core bug.
+#[allow(
+    clippy::indexing_slicing,
+    reason = "the inverse writes only this build's cells"
+)]
+fn cell_value(cells: &[f64], cell: CellIdx) -> f64 {
+    cells[cell.index()]
+}
+
+/// See [`cell_value`].
+#[allow(
+    clippy::indexing_slicing,
+    reason = "the inverse writes only this build's cells"
+)]
+fn write_cell(cells: &mut [f64], cell: CellIdx, value: f64) {
+    cells[cell.index()] = value;
 }

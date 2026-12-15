@@ -362,7 +362,10 @@ describe(
                 `${sameTypeGroupCases}<p name="p">[<group extend="$x"/>][<group extend="$cc.x"/>][<mathList extend="$x"/>]</p>`,
             );
             expect(await text()).eq("[2][2][2]");
-            expect([...diagnostics.warnings, ...diagnostics.errors]).eqls([]);
+            // but the `<mathList>`'s deprecation
+            expect(
+                codes([...diagnostics.warnings, ...diagnostics.errors]),
+            ).eqls(["doenet-w0267"]);
             await toggle(true);
             expect(await text()).eq("[1][1][1]");
         });
@@ -415,7 +418,8 @@ describe(
             expect(await text()).eq("[]");
             // as `<mathList>$x</mathList>` is (CHOICES-1.5, #2731 item 12)
             expect(codes(diagnostics.errors)).eqls(["doenet-e0094"]);
-            expect(diagnostics.warnings).eqls([]);
+            // but the `<mathList>`'s deprecation
+            expect(codes(diagnostics.warnings)).eqls(["doenet-w0267"]);
         });
 
         it("a list of numbers in one case and of maths in another is one type, as the case changes", async () => {
@@ -433,7 +437,10 @@ describe(
             expect(await text()).eq("[1, 2][1, 2][1, 2][1][2²]");
             await toggle(false);
             expect(await text()).eq("[x, y][x, y][x, y][x][y²]");
-            expect([...diagnostics.warnings, ...diagnostics.errors]).eqls([]);
+            // but each typed list tag's deprecation
+            expect(
+                codes([...diagnostics.warnings, ...diagnostics.errors]),
+            ).eqls(Array(3).fill("doenet-w0267"));
         });
 
         it("finds a name in a nested conditionalContent that satisfies the rule", async () => {

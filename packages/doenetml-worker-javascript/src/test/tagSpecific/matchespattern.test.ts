@@ -7,7 +7,10 @@ import {
     updateBooleanInputValue,
     updateMathInputValue,
 } from "../utils/actions";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsByType,
+    withoutTypedListTagDeprecations,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -1093,7 +1096,11 @@ describe("MatchesPattern tag tests @group3", async () => {
                 stateVariables[await resolvePathToNodeIdx("m")].stateValues
                     .numMatches,
             ).eq(2);
-            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(
+                withoutTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                ).length,
+            ).eq(0);
         },
     );
 
@@ -1247,7 +1254,9 @@ describe("MatchesPattern tag tests @group3", async () => {
             expected: { "g(x)+g(y)": false, "f'(x)+f'(y)": [] },
         });
 
-        const { warnings } = getDiagnosticsByType(core);
+        const warnings = withoutTypedListTagDeprecations(
+            getDiagnosticsByType(core).warnings,
+        );
         expect(warnings.length).eq(1);
         expect(warnings[0].code).eq("doenet-w0017");
         expect(warnings[0].args).eqls({ value: "f'" });
@@ -1471,7 +1480,9 @@ describe("MatchesPattern tag tests @group3", async () => {
                     .numMatches,
             ).eq(2);
 
-            const { warnings } = getDiagnosticsByType(core);
+            const warnings = withoutTypedListTagDeprecations(
+                getDiagnosticsByType(core).warnings,
+            );
             expect(warnings.length).eq(1);
             expect(warnings[0].code).eq("doenet-w0117");
             expect(warnings[0].args).eqls({ parameters: ["b"] });
@@ -1501,7 +1512,9 @@ describe("MatchesPattern tag tests @group3", async () => {
             });
 
             // `<_variableNameList>` reports each entry it refused.
-            const { warnings } = getDiagnosticsByType(core);
+            const warnings = withoutTypedListTagDeprecations(
+                getDiagnosticsByType(core).warnings,
+            );
             expect(warnings.map((w) => [w.code, w.args])).eqls([
                 ["doenet-w0017", { value: "2" }],
                 ["doenet-w0017", { value: "x^2" }],
@@ -1574,7 +1587,11 @@ describe("MatchesPattern tag tests @group3", async () => {
                 numMatches: 1,
                 expected: { "3x+3": ["3"], "3x+4": false },
             });
-            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(
+                withoutTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                ).length,
+            ).eq(0);
 
             // `b` does not occur in the pattern, so nothing is a placeholder any
             // more and only the literal `ax+a` matches.
@@ -1593,7 +1610,11 @@ describe("MatchesPattern tag tests @group3", async () => {
 
             // The parameters come from an input, so a parameter the pattern
             // lacks is an info, there while it lasts (DIAGNOSTICS-2.2, B33).
-            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(
+                withoutTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                ).length,
+            ).eq(0);
             let infos = getDiagnosticsByType(core).infos;
             expect(infos.length).eq(1);
             expect(infos[0].code).eq("doenet-w0117");
@@ -1624,7 +1645,11 @@ describe("MatchesPattern tag tests @group3", async () => {
                 numMatches: 1,
                 expected: { "3x+3": false },
             });
-            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(
+                withoutTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                ).length,
+            ).eq(0);
             expect(getDiagnosticsByType(core).infos.length).eq(1);
         },
     );
@@ -1648,7 +1673,11 @@ describe("MatchesPattern tag tests @group3", async () => {
                 numMatches: 1,
                 expected: { "3x+3": ["3"], "3x+4": false },
             });
-            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(
+                withoutTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                ).length,
+            ).eq(0);
 
             await updateMathInputValue({
                 latex: "ax^2+a",
@@ -1676,7 +1705,11 @@ describe("MatchesPattern tag tests @group3", async () => {
                 numMatches: 1,
                 expected: { "3x+3": false },
             });
-            expect(getDiagnosticsByType(core).warnings.length).eq(0);
+            expect(
+                withoutTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                ).length,
+            ).eq(0);
             expect(getDiagnosticsByType(core).infos.length).eq(1);
             expect(getDiagnosticsByType(core).infos[0].code).eq("doenet-w0117");
 

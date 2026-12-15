@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -28,17 +31,21 @@ async function load(doenetML: string) {
     /** Every diagnostic, as `code: message`, errors first. */
     function diagnostics() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => `${d.code}: ${d.message}`,
-        );
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => `${d.code}: ${d.message}`);
     }
 
     /** The codes of every diagnostic, errors first. */
     function codes() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => d.code,
-        );
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => d.code);
     }
 
     /** The type of the component `name` names, `_error` for an error. */
@@ -879,21 +886,9 @@ describe(
     () => {
         for (const [what, doenetML, written, sourceType] of [
             [
-                "<booleanList> of a mathList",
-                `<mathList name="s">1 2</mathList><booleanList name="x" extend="$s"/>`,
-                "booleanList",
-                "mathList",
-            ],
-            [
-                "<mathList> of a booleanList",
-                `<booleanList name="s">true</booleanList><mathList name="x" extend="$s"/>`,
-                "mathList",
-                "booleanList",
-            ],
-            [
                 "<booleanList> of a textList",
                 `<textList name="s">true</textList><booleanList name="x" copy="$s"/>`,
-                "booleanList",
+                "list",
                 "textList",
             ],
         ]) {
@@ -906,6 +901,48 @@ describe(
                 await d.reload();
                 expect(d.diagnostics()).eqls(expected);
             });
+        }
+
+        // A typed list tag with `extend` is a `<list extend>`, which takes
+        // its type from its source (REFERENCES-1.9), so it is no error: it
+        // is the list it extends.
+        for (const [what, doenetML, variable, entries] of [
+            [
+                "<booleanList> of a mathList",
+                `<mathList name="s">1 2</mathList><booleanList name="x" extend="$s"/>`,
+                "maths",
+                [1, 2],
+            ],
+            [
+                "<mathList> of a booleanList",
+                `<booleanList name="s">true</booleanList><mathList name="x" extend="$s"/>`,
+                "booleans",
+                [true],
+            ],
+        ]) {
+            const entriesOf = async (
+                d: Awaited<ReturnType<typeof load>>,
+                variable: string,
+            ) =>
+                ((await d.stateValue("x", variable)) as any[]).map(
+                    (entry: any) => entry?.tree ?? entry,
+                );
+            it(
+                what as string,
+                { tags: principle("DIAGNOSTICS-2.6") },
+                async () => {
+                    const d = await load(doenetML as string);
+                    expect(d.diagnostics()).eqls([]);
+                    expect(await entriesOf(d, variable as string)).eqls(
+                        entries,
+                    );
+                    await d.reload();
+                    expect(d.diagnostics()).eqls([]);
+                    expect(await entriesOf(d, variable as string)).eqls(
+                        entries,
+                    );
+                },
+            );
         }
 
         it("list pairs that convert stay allowed", async () => {

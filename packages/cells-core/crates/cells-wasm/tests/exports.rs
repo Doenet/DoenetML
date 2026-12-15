@@ -95,6 +95,7 @@ fn every_export_takes_any_component_index() {
         let _ = core.answer_submitted_list(idx);
         let _ = core.answer_recorded_inputs(idx);
         let _ = core.component_tag(idx);
+        let _ = core.written_tag(idx);
         let _ = core.prop_cells(idx, "value");
         let _ = core.prop_cells(idx, "points");
         let _ = core.prop_cells(idx, "nope");
@@ -180,6 +181,7 @@ fn the_exports_without_an_index_answer() {
     let mut core = core();
     let _ = core.variant_json();
     let _ = core.generated_variant_json();
+    let _ = (core.all_possible_variants_json(), core.refused_words_json());
     let _ = Core::release_id();
     let _ = core.n_samples();
     let _ = core.save_state();
@@ -206,6 +208,7 @@ fn the_exports_without_an_index_answer() {
     let _ = (core.interactive_cells(), core.output_cells());
     let _ = (core.last_rebuilt(), core.last_rebuild_error());
     let _ = core.last_rebuild_diagnostic_json();
+    let _ = core.last_rebuild_failure_box_json();
     let _ = core.last_warnings();
     for v in [0.0, f64::NAN, f64::INFINITY, -1e300, 1e-300] {
         let _ = core.number_display_latex(v, DISPLAY);
@@ -256,7 +259,13 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
     );
     assert!(d["node"].is_number(), "located: {json}");
     assert!(core.last_rebuild_error().is_some());
+    // Its error box follows the input in the build the document kept.
+    let placed = core.last_rebuild_failure_box_json().expect("an error box");
+    let b: serde_json::Value = serde_json::from_str(&placed).unwrap();
+    assert_eq!(b["at"], n, "{placed}");
+    assert_eq!(b["place"], "after", "{placed}");
     core.request(&[cell], &[3.0]);
     assert!(core.last_rebuilt());
     assert_eq!(core.last_rebuild_diagnostic_json(), None);
+    assert_eq!(core.last_rebuild_failure_box_json(), None);
 }

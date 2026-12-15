@@ -1,0 +1,335 @@
+/**
+ * The cases the case runner (`./cases.test.ts`) runs, and where it reads
+ * them: the spec files, Markdown, the principle files `docs/principles/*.md`
+ * and the tag specs `docs/tags/*.md`. A case there is a fenced block whose
+ * info string is `yaml case`, under the statement it checks:
+ *
+ * ````markdown
+ * ### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
+ *
+ * ```yaml case
+ * name: x overrides the content's first coordinate
+ * doenetML: <point name="P" x="3">(5,6)</point>
+ * expect: { shows: "(3,6)" }
+ * ```
+ * ````
+ *
+ * The case checks the statement whose heading is the nearest above it
+ * (`### point.attribute-order: …`, `### INTERACTION-1.4: …`): its id is
+ * the case's first, so the YAML doesn't repeat it. `principle`, if given,
+ * names more ids the case checks too. A case under no statement heading
+ * (before the first, or after a heading that isn't one, such as a `##`
+ * heading that groups statements and carries no id) is an error.
+ *
+ * The YAML is read as YAML 1.2 (`yaml`). The format is described in
+ * `docs/principles/README.md` ("Cases"), and the tag specs' use of it in
+ * `docs/tags/README.md`.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { parse as parseYaml } from "yaml";
+import type { CoreName } from "../utils/headless-cores";
+import {
+    closesFence,
+    fenceOpening,
+    headingRegex,
+    principlesDocsDir,
+    tagHeadingRegex,
+    tagSpecFiles,
+    tagsDocsDir,
+} from "./docHeadings";
+import type { PrincipleId } from "./registry";
+
+type Level = "error" | "warning" | "info";
+
+export type ExpectedDiagnostic = {
+    /** Today's code, a note for the reader: not compared. */
+    code?: string;
+    level: Level;
+    marks: string;
+    /** Text the message must quote: what the author wrote. */
+    quotes?: string[];
+};
+
+/** A check of what a reference is, written where the case's document
+ * doesn't have it: in a `<setup>` the runner writes into the source
+ * (`./referenceChecks.ts`). Content in a setup isn't drawn, so a reference
+ * check has a `value` and no `shows`. */
+export type ReferenceCheck = {
+    /** The reference, as an author writes it: `$P.x`, `$m.x[3].y`. */
+    ref: string;
+    /** Where it is written, as a path from the root (`$sec2`, `$r[2]`);
+     * the document's end when left out. */
+    at?: string;
+    /** Its value, exactly: a number, a math (as text, compared as math),
+     * a boolean or a text, or a list of them, entry by entry. */
+    value: unknown;
+};
+
+/** A check of what one drawn component shows. */
+export type ShowsOfCheck = {
+    /** The component, as a path from the root (`p`, `$sec.p`, `r[2].m`). */
+    name: string;
+    /** What it shows, as `shows` is written. */
+    shows: string;
+};
+
+export type Expectation = {
+    shows?: string;
+    showsOf?: ShowsOfCheck[];
+    diagnostics?: ExpectedDiagnostic[];
+    references?: ReferenceCheck[];
+};
+
+export type Step = (
+    | { do: "typeMath"; name: string; value: string }
+    | { do: "typeText"; name: string; value: string }
+    | { do: "editText"; name: string; value: string }
+    | { do: "setBoolean"; name: string; value: boolean }
+    | { do: "click"; name: string }
+    | { do: "submit"; name: string }
+    | { do: "drag"; name: string; to: number[] | number[][] }
+    | { do: "reload" }
+    | { do: "load"; doenetML?: string; variant?: number }
+) & { expect: Expectation };
+
+export type ExpectedFailure = { ref: string; reason: string };
+
+export type Case = {
+    /** The ids it checks: its statement's first, then those its
+     * `principle` names. */
+    principle: PrincipleId[];
+    name: string;
+    doenetML: string;
+    variants?: number[];
+    expect: Expectation;
+    steps?: Step[];
+    expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
+};
+
+/** A file of cases: its name as the runner reports it
+ * (`principles/interaction.md`, `tags/point.md`) and its cases. */
+export type CaseFile = { file: string; cases: Case[] };
+
+/** The info string of a fenced case in a spec file. */
+export const CASE_FENCE_INFO = "yaml case";
+
+const CASE_KEYS = new Set([
+    "principle",
+    "name",
+    "doenetML",
+    "variants",
+    "expect",
+    "steps",
+    "expectedFailures",
+]);
+const EXPECT_KEYS = new Set(["shows", "showsOf", "diagnostics", "references"]);
+const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
+const SHOWS_OF_KEYS = new Set(["name", "shows"]);
+
+/** What is wrong with a case's form, as sentences; none when it is
+ * well formed. */
+export function caseProblems(c: any): string[] {
+    const problems: string[] = [];
+    if (typeof c !== "object" || c === null || Array.isArray(c)) {
+        return ["a case is a mapping"];
+    }
+    for (const key of Object.keys(c)) {
+        if (!CASE_KEYS.has(key)) problems.push(`unknown key "${key}"`);
+    }
+    if (typeof c.name !== "string" || c.name === "") {
+        problems.push("no name");
+    }
+    if (typeof c.doenetML !== "string") problems.push("no doenetML");
+    if (
+        c.principle !== undefined &&
+        typeof c.principle !== "string" &&
+        !(
+            Array.isArray(c.principle) &&
+            c.principle.every((id: unknown) => typeof id === "string")
+        )
+    ) {
+        problems.push("principle is not an id or a list of ids");
+    }
+    const expectations: [string, any][] = [["expect", c.expect]];
+    if (c.steps !== undefined && !Array.isArray(c.steps)) {
+        problems.push("steps is not a list");
+    }
+    for (const [i, step] of (Array.isArray(c.steps) ? c.steps : []).entries()) {
+        if (typeof step?.do !== "string") {
+            problems.push(`step ${i + 1} has no "do"`);
+        }
+        expectations.push([`step ${i + 1}'s expect`, step?.expect]);
+    }
+    for (const [where, e] of expectations) {
+        if (typeof e !== "object" || e === null || Array.isArray(e)) {
+            problems.push(`${where} is not a mapping`);
+            continue;
+        }
+        for (const key of Object.keys(e)) {
+            if (!EXPECT_KEYS.has(key)) {
+                problems.push(`${where}: unknown key "${key}"`);
+            }
+        }
+        if (e.shows !== undefined && typeof e.shows !== "string") {
+            // `shows: [graph]` is a YAML list: quote it.
+            problems.push(`${where}: shows is not text (quote it)`);
+        }
+        if (e.references !== undefined) {
+            if (!Array.isArray(e.references)) {
+                problems.push(`${where}: references is not a list`);
+                continue;
+            }
+            for (const r of e.references) {
+                if (typeof r?.ref !== "string") {
+                    problems.push(`${where}: a reference check has no ref`);
+                    continue;
+                }
+                for (const key of Object.keys(r)) {
+                    if (key === "shows") {
+                        problems.push(
+                            `${where}: ${r.ref}: a reference check has no shows (it is written in a <setup>, which isn't drawn): check its value, or write the reference in the document and check what it shows with shows or showsOf`,
+                        );
+                    } else if (!REFERENCE_KEYS.has(key)) {
+                        problems.push(
+                            `${where}: ${r.ref}: unknown key "${key}"`,
+                        );
+                    }
+                }
+                if (r.value === undefined) {
+                    problems.push(`${where}: ${r.ref} checks no value`);
+                }
+            }
+        }
+        if (e.showsOf !== undefined) {
+            if (!Array.isArray(e.showsOf)) {
+                problems.push(`${where}: showsOf is not a list`);
+                continue;
+            }
+            for (const s of e.showsOf) {
+                if (typeof s?.name !== "string" || s.name === "") {
+                    problems.push(`${where}: a showsOf check has no name`);
+                    continue;
+                }
+                for (const key of Object.keys(s)) {
+                    if (!SHOWS_OF_KEYS.has(key)) {
+                        problems.push(
+                            `${where}: showsOf ${s.name}: unknown key "${key}"`,
+                        );
+                    }
+                }
+                if (typeof s.shows !== "string") {
+                    problems.push(
+                        `${where}: showsOf ${s.name}: shows is not text (quote it)`,
+                    );
+                }
+            }
+        }
+    }
+    return problems;
+}
+
+/**
+ * The cases of a spec file's Markdown, each with the id of the statement
+ * it sits under first among its `principle`. Throws, naming the line, on a
+ * case under no statement, a case that isn't valid YAML, or one that isn't
+ * well formed (`caseProblems`).
+ */
+export function casesFromMarkdown(markdown: string, doc: string): Case[] {
+    const lines = markdown.split("\n");
+    const cases: Case[] = [];
+    let statement: string | undefined;
+    let i = 0;
+    while (i < lines.length) {
+        const line = lines[i];
+        const fence = fenceOpening(line);
+        if (fence) {
+            const { marker, info } = fence;
+            const start = i;
+            const body: string[] = [];
+            i++;
+            while (i < lines.length && !closesFence(lines[i], marker)) {
+                body.push(lines[i]);
+                i++;
+            }
+            i++;
+            const where = `${doc}:${start + 1}`;
+            if (info !== CASE_FENCE_INFO) {
+                // a fence that was meant as a case but is mistyped would
+                // otherwise be skipped with no word
+                if (/\bcases?\b/i.test(info)) {
+                    throw Error(
+                        `${where}: a fence "${info}" that isn't a case; a case's fence is \`${CASE_FENCE_INFO}\``,
+                    );
+                }
+                continue;
+            }
+            if (!statement) {
+                throw Error(
+                    `${where}: a case under no statement heading ("### id: statement")`,
+                );
+            }
+            let c: any;
+            try {
+                c = parseYaml(body.join("\n"));
+            } catch (e) {
+                throw Error(`${where}: the case isn't valid YAML: ${e}`);
+            }
+            const problems = caseProblems(c);
+            if (problems.length > 0) {
+                throw Error(`${where}: ${problems.join("; ")}`);
+            }
+            const more =
+                c.principle === undefined
+                    ? []
+                    : Array.isArray(c.principle)
+                      ? c.principle
+                      : [c.principle];
+            c.principle = [statement, ...more].filter(
+                (id, k, all) => all.indexOf(id) === k,
+            );
+            cases.push(c as Case);
+            continue;
+        }
+        if (/^#{1,6}\s/.test(line)) {
+            const principleHeading = headingRegex.exec(line);
+            const tagHeading = tagHeadingRegex.exec(line);
+            statement = principleHeading
+                ? `${principleHeading[1]}-${principleHeading[2]}.${principleHeading[3]}`
+                : tagHeading
+                  ? `${tagHeading[1]}.${tagHeading[2]}`
+                  : undefined;
+        }
+        i++;
+    }
+    return cases;
+}
+
+/** Every file of cases, in the order the runner runs them: the cases of
+ * the principle files, then those of the tag specs (a file with no case is
+ * left out). */
+export function readCaseFiles(): CaseFile[] {
+    const files: CaseFile[] = [];
+    const markdown: [string, string, string[]][] = [
+        [
+            principlesDocsDir,
+            "principles",
+            fs
+                .readdirSync(principlesDocsDir)
+                .filter((f) => f.endsWith(".md"))
+                .sort(),
+        ],
+        [tagsDocsDir, "tags", tagSpecFiles()],
+    ];
+    for (const [dir, label, names] of markdown) {
+        for (const name of names) {
+            const file = `${label}/${name}`;
+            const cases = casesFromMarkdown(
+                fs.readFileSync(path.join(dir, name), "utf8"),
+                file,
+            );
+            if (cases.length > 0) files.push({ file, cases });
+        }
+    }
+    return files;
+}

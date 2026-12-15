@@ -1046,7 +1046,9 @@ math-input-invalid-function-names = <mathInput>: ignored invalid function name(s
 
 # $suggestion (when $hasSuggestion is `true`) is the tag the one written
 # differs from only in case: tags are case-sensitive, with `copy` or `extend`
-# as without (NAMES-1.1). Tag names stay in English.
+# as without (NAMES-1.1). For a deprecated typed list tag in another case
+# (`mathlist`), it is the `<list>` that tag is read as, with its attribute
+# (`list type="math"`), or `list` for an extend. Tag names stay in English.
 component-type-invalid = Invalid component type: `<{ $componentType }>`{ $hasSuggestion ->
         [true] . Did you mean `<{ $suggestion }>`?
        *[other] {""}
@@ -1370,6 +1372,11 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 # - `textAsBoolean`: a text, or what stands in as one (a `<label>`), where
 #   true or false is wanted; a comparison such as `= true` decides a boolean
 #   from a text (VALUES-1.4).
+# - `pointAsBoolean`: a point or a vector ($objectType, `point` or `vector`),
+#   or a list of them, where true or false is wanted (`<boolean>$P</boolean>`,
+#   VALUES-1.4). Each form ends with the same general suggestion, a
+#   comparison with `=`, and gives no example; for a list, comparing whole
+#   lists with `=` is valid (`$pl1 = $pl2`).
 # - `standsInAs`: a component that stands in as a value only through what it
 #   is read as (a `<line>` as a `<math>`, its equation) in a value tag that
 #   doesn't take that (`<number>$line</number>`, REFERENCES-2.2). $sourceType is its
@@ -1452,6 +1459,20 @@ boolean-number-mix = { $reason ->
             [tag] This `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison, such as one with `= true`.
             [list] `{ $source }` holds texts, not values that are true or false, so it is a blank here. To test one, write a comparison such as `{ $source }[1] = true`.
            *[other] `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = true`.
+        }
+        [pointAsBoolean] { $form ->
+            [tag] This `{ $source }` is { $objectType ->
+                [vector] a vector
+               *[other] a point
+            }, not true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.
+            [list] `{ $source }` holds { $objectType ->
+                [vector] vectors
+               *[other] points
+            }, not values that are true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.
+           *[other] `{ $source }` is { $objectType ->
+                [vector] a vector
+               *[other] a point
+            }, not true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.
         }
         [standsInAs] { $form ->
             [shown] { $standsInAsCount ->
@@ -1766,8 +1787,19 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 # change it, and what to write instead. $componentType and $attribute are an
 # element name and an attribute name, and $source is the reference the extend
 # is of, as written (`$r`); all three are DoenetML, so they stay in English,
-# as do `extend` and `copy`.
-extend-attribute-changes-content = A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
+# as do `extend` and `copy`. A `<list>` ($componentType `list`, $attribute
+# `type`) holds its source's entries, read and held as its source holds them,
+# so `type` on its extend is an error whatever its value (REFERENCES-1.9,
+# LISTS-2.8): the message suggests writing `type` on the source, when
+# $sourceIsList is `yes` (`$source` names a `<list>` that is no extend
+# itself), or a `copy`.
+extend-attribute-changes-content = { $componentType ->
+        [list] An `extend` of `{ $source }` holds the same entries as `{ $source }`, read as `{ $source }` reads them, so it can't be given `{ $attribute }`. To read the entries as another type, { $sourceIsList ->
+            [yes] write `{ $attribute }` on the `<list>` `{ $source }` names, or use `copy` to make a new `<list>`.
+           *[other] use `copy` to make a new `<list>`.
+        }
+       *[other] A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
+    }
 
 # $kind says what the children would be: the template of a repeat, the options
 # of a select, the cases of a conditionalContent, the problems of a pretzel,
@@ -1960,8 +1992,9 @@ type-change-from-container = A `<{ $componentType }>` can't be made from `{ $sou
 # `<text>` from a `<collect>` of `<p>`s), so the message suggests no index
 # or name, which would be an error too. To keep several, the message
 # suggests a `<list>` made from `$source`, since a list in a tag of one value
-# is a mismatch (LISTS-1.7), with the `type` of the tag for an `<intersection>`,
-# whose type the load can't read; only a case, option or iteration, or a `<group>`
+# is a mismatch (LISTS-1.7): its extend, or, for an `<intersection>`, whose
+# type the load can't read, a `<list>` with the `type` of the tag holding
+# `$source` (`type` on an extend is an error, REFERENCES-1.9); only a case, option or iteration, or a `<group>`
 # ($sourceType `group`), whose components are content, not a list, is read
 # as one value by the tag holding it. `numToSelect`, `<else>`
 # and the tags are DoenetML and stay in English.
@@ -1978,14 +2011,14 @@ type-change-composite-not-one =
                         [intersection] an
                        *[other] a
                     } `<{ $sourceType }>` can hold any number. To use the first, write `{ $source }[1]`. { $sourceType ->
-                        [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
+                        [intersection] To keep them all, write `<list type="{ $componentType }">{ $source }</list>`.
                        *[other] To keep them all, write `<list extend="{ $source }"/>`.
                     }
                    *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and { $sourceType ->
                         [intersection] an
                        *[other] a
                     } `<{ $sourceType }>` can hold any number. { $sourceType ->
-                        [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
+                        [intersection] To keep them all, write `<list type="{ $componentType }">{ $source }</list>`.
                        *[other] To keep them all, write `<list extend="{ $source }"/>`.
                     }
                 }
@@ -2475,6 +2508,20 @@ deprecated-attribute-value-renamed = [deprecation] Value `{ $value }` of attribu
 # on those, not on the component the warning names.
 
 deprecated-attribute-modify-indirectly = [deprecation] Attribute `modifyIndirectly` on `<{ $component }>` is deprecated and ignored. To keep the components that use this value from changing it, add `fixed` to them. To keep users from changing an input, use `disabled`.
+
+# A typed list tag ($tag: `mathList`, `pointList`, …) is rewritten to a
+# `<list>`. $type is the value of the `type` attribute written instead
+# (`math`, `point`, …); `list` and `type` stay as written. When $extend is
+# `true`, the tag has `extend`, and the `<list>` written instead takes its
+# source's type, so it has no `type`; $source is the extend's target as
+# written (`$g`), for the `<list>` to write to make a list from something
+# that isn't a list.
+
+deprecated-typed-list-tag =
+    { $extend ->
+        [true] [deprecation] `<{ $tag }>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn't a list, write `<list type="{ $type }">{ $source }</list>`.
+       *[other] [deprecation] `<{ $tag }>` is deprecated; use `<list type="{ $type }">` instead.
+    }
 
 # An index that selects a child of a container, rather than one of the items a
 # component makes, which an index is for: `$g[2]` on a `<group>`, or `$r[2][1]`

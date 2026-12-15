@@ -2,10 +2,14 @@
  * Which core, and which release of it, wrote a saved state: what a host
  * reads to decide where a resumed attempt runs (#2940).
  *
- * Saved state is never carried across DoenetML releases, nor between cores
+ * Saved state is never migrated across DoenetML releases, nor between cores
  * (ADR 0017 §6 in `packages/cells-core`): an attempt stays on the core and
- * release it started with, and a state from another is refused, never
- * migrated. The cells core starts only new attempts.
+ * release it started with. The cells worker refuses a state written by
+ * another core or by another release of the cells core. A JavaScript-core
+ * state names no release, so `DoenetViewer` refuses it only when its format
+ * (`data_format_version`) is not its own; it cannot tell another release's
+ * state in the same format, which is why the host has to keep each attempt
+ * on its release. The cells core starts only new attempts.
  *
  * Its own entry (`@doenet/utils/saved-state`), so the cells worker reads it
  * without the root barrel.

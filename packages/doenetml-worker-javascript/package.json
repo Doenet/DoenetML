@@ -82,5 +82,7 @@
         "math-expressions": "file:../math",
         "suffix-thumb": "5.0.2"
     },
-    "devDependencies": {}
+    "devDependencies": {
+        "yaml": "^2.9.0"
+    }
 }

@@ -5,7 +5,7 @@ What a reload restores, what is saved, and how saved state is keyed.
 Part of the [DoenetML principles](README.md). `SAVING-1.n` are Tier 1, author guarantees;
 `SAVING-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/saving.json](cases/saving.json), run on the JavaScript core and
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript core and
 the cells core, except SAVING-2.5's, which a case can't see (it is about what a host is sent, not
 what the document shows). A result reads "shows" for what the rendered document shows, and `＿`
 for a blank; an input shows its value in brackets, `[x]`. "Type `x` in `mi`" is a reader entering
@@ -42,6 +42,98 @@ back.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: an iteration removed and brought back keeps what was typed in it
+doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>
+expect: { shows: "[2] [] []" }
+steps:
+    - do: typeMath
+      name: r[2].mi
+      value: x
+      expect: { shows: "[2] [] [x]" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] []" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] [] [x]" }
+```
+
+```yaml case
+name: a case switched away and back keeps what was typed in it
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent>
+expect: { shows: "[false]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] []" }
+    - do: typeMath
+      name: cc.mi
+      value: x
+      expect: { shows: "[true] [x]" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [x]" }
+```
+
+```yaml case
+name: hidden content keeps what was typed in it
+doenetML: <booleanInput name="b"/><mathInput name="mi" hide="$b"/><p>$mi</p>
+expect: { shows: "[false] [] ＿" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[false] [x] x" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] x" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [x] x" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "hide on a <mathInput> is an unsupported attribute: an error box, and the input stays shown"
+```
+
+```yaml case
+name: a case withheld at a reload comes back with what was typed in it
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent>
+expect: { shows: "[false]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] []" }
+    - do: typeMath
+      name: cc.mi
+      value: x
+      expect: { shows: "[true] [x]" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false]" }
+    - do: reload
+      expect: { shows: "[false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [x]" }
+```
+
 ### SAVING-2.1: a reload restores exactly what the reader saw
 
 **Rule.** A document loaded again with its saved state shows what the reader saw when it was saved:
@@ -73,6 +165,60 @@ COPIES-1.2.
 `$cc.r[2].p`, is made again at a reload from the case shown then, and copies' saved ids can
 collide).
 
+**Cases.**
+
+```yaml case
+name: a reload restores what the reader entered
+doenetML: <mathInput name="mi"/><textInput name="ti"/><booleanInput name="bi"/><p>$mi, $ti, $bi</p>
+expect: { shows: "[] [] [false] ＿, , false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x+1
+      expect: { shows: "[x+1] [] [false] x+1, , false" }
+    - do: typeText
+      name: ti
+      value: hello
+      expect: { shows: "[x+1] [hello] [false] x+1 hello false" }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[x+1] [hello] [true] x+1 hello true" }
+    - do: reload
+      expect: { shows: "[x+1] [hello] [true] x+1 hello true" }
+```
+
+```yaml case
+name: a reload restores a value an action changed
+doenetML: <number name="n">1</number><updateValue name="u" target="$n" newValue="$n+1"/>
+expect: { shows: "1" }
+steps:
+    - do: click
+      name: u
+      expect: { shows: "2" }
+    - do: click
+      name: u
+      expect: { shows: "3" }
+    - do: reload
+      expect: { shows: "3" }
+    - do: click
+      name: u
+      expect: { shows: "4" }
+```
+
+```yaml case
+name: a reload restores what the reader saw, values computed from the work included
+doenetML: <mathInput name="mi" prefill="1"/><p>$mi + 1 = <math simplify>$mi + 1</math></p>
+expect: { shows: "[1] 1 + 1 = 2" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect: { shows: "[3] 3 + 1 = 4" }
+    - do: reload
+      expect: { shows: "[3] 3 + 1 = 4" }
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares
@@ -92,6 +238,25 @@ their own state: COPIES-1.2.
 **Related.** SAVING-2.1, COPIES-1.2, REFERENCES-2.3.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an input shown twice is one input, before and after a reload
+doenetML: <mathInput name="mi"/><mathInput name="mi2" extend="$mi"/><p>$mi</p>
+expect: { shows: "[] [] ＿" }
+steps:
+    - do: typeMath
+      name: mi2
+      value: x
+      expect: { shows: "[x] [x] x" }
+    - do: reload
+      expect: { shows: "[x] [x] x" }
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[y] [y] y" }
+```
 
 ### SAVING-2.3: saved state is keyed by what is written, not by build order
 
@@ -113,6 +278,25 @@ the core happens to build it.
 
 **Status.** Known violations: #2485 (the keys a copy gives what it makes can collide across its
 different contents).
+
+**Cases.**
+
+```yaml case
+name: each iteration's work comes back to that iteration
+doenetML: <repeatForSequence name="r" length="3"><mathInput name="mi"/></repeatForSequence>
+expect: { shows: "[] [] []" }
+steps:
+    - do: typeMath
+      name: r[2].mi
+      value: x
+      expect: { shows: "[] [x] []" }
+    - do: typeMath
+      name: r[3].mi
+      value: y
+      expect: { shows: "[] [x] [y]" }
+    - do: reload
+      expect: { shows: "[] [x] [y]" }
+```
 
 ### SAVING-2.4: an input that isn't being edited shows its edit entered
 
@@ -137,6 +321,81 @@ entered: the reader would see a value that nothing in the document has.
 **Related.** SAVING-2.1, SAVING-1.1, COPIES-1.2, INTERACTION-1.1.
 
 **Status.** Known violations: #3196 (a hidden input keeps its edit unentered).
+
+**Cases.**
+
+```yaml case
+name: an edit not entered is entered at a reload
+doenetML: <textInput name="ti"/><p>$ti</p>
+expect: { shows: "[]" }
+steps:
+    - do: editText
+      name: ti
+      value: hello
+      expect: {}
+    - do: reload
+      expect: { shows: "[hello] hello" }
+```
+
+```yaml case
+name: an edit not entered is entered when its input is shown again
+doenetML: <booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><textInput name="ti"/><p>$ti</p></case></conditionalContent>
+expect: { shows: "[true] []" }
+steps:
+    - do: editText
+      name: cc.ti
+      value: hello
+      expect: {}
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [hello] hello" }
+```
+
+```yaml case
+name: an edit not entered is entered when its input is disabled
+doenetML: <booleanInput name="b"/><textInput name="ti" disabled="$b"/><p>$ti</p>
+expect: { shows: "[false] []" }
+steps:
+    - do: editText
+      name: ti
+      value: hello
+      expect: {}
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [hello] hello" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "disabled on a <textInput> is an unsupported attribute: an error box"
+```
+
+```yaml case
+name: an edit not entered is entered when its input is hidden
+doenetML: <booleanInput name="b"/><textInput name="ti" hide="$b"/><p>$ti</p>
+expect: { shows: "[false] []" }
+steps:
+    - do: editText
+      name: ti
+      value: hello
+      expect: {}
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] hello" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [hello] hello" }
+expectedFailures:
+    js: { ref: "#3196", reason: "a hidden input keeps its edit unentered: $ti stays blank" }
+    cells: { ref: "#3163", reason: "hide on a <textInput> is an unsupported attribute: an error box" }
+```
 
 ### SAVING-2.5: what names a component to a host is the same on every load
 

@@ -34,10 +34,10 @@ describe("list reference hints", () => {
         expect(found).toHaveLength(1);
         expect(found[0].severity).toBe(DiagnosticSeverity.Hint);
         expect(found[0].message).toBe(
-            "`2$a` is one entry of the `<mathList>`: a reference written with no space beside the text around it is part of the same entry. To make them separate entries, put a space between them.",
+            "`2$a` is one entry of the `<list>`: a reference written with no space beside the text around it is part of the same entry. To make them separate entries, put a space between them.",
         );
         expect(found[0].data).toEqual({
-            args: { entry: "2$a", componentType: "mathList" },
+            args: { entry: "2$a", componentType: "list" },
         });
         expect(await hintedText(source)).toEqual(["2$a"]);
     });

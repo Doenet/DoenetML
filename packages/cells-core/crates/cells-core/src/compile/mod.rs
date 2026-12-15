@@ -110,18 +110,10 @@ pub(crate) struct CompileOutput {
     pub(crate) compiled: Arc<Compiled>,
 }
 
-/// Compile `dast`: plan it, check it (`check`), and box
-/// every element that fails until every element builds. The compile holds
-/// the source's diagnostics. A cycle boxes the component it names; only
-/// one through no component the author wrote fails it.
-///
-/// For tests, `check_cycles` off skips the cycle and count checks, and
-/// with them the structural depth, and `classify` off makes every port
-/// writable, so every value slot is essential.
-/// What a host sets at load that the compile plans: beside the source and
-/// the seed, the one input a compile has (ADR 0015). A host flag the
-/// planners read; the diagnostics and the version comparison, which are
-/// about the source, plan without one.
+/// What a host sets at load that the planners read, its cap on
+/// submissions and the document's words: the compile's one input beside
+/// the source (ADR 0015, amended). The diagnostics and the version
+/// comparison, which are about the source, plan without it.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct HostSettings {
     /// The host's `maxNumAttempts`, normalized (`LoadOptions`): each answer
@@ -133,6 +125,14 @@ pub(crate) struct HostSettings {
     pub(crate) words: std::sync::Arc<crate::Words>,
 }
 
+/// Compile `dast`: plan it, check it (`check`), and box
+/// every element that fails until every element builds. The compile holds
+/// the source's diagnostics. A cycle boxes the component it names; only
+/// one through no component the author wrote fails it.
+///
+/// For tests, `check_cycles` off skips the cycle and count checks, and
+/// with them the structural depth, and `classify` off makes every port
+/// writable, so every value slot is essential.
 pub(crate) fn compile(
     dast: Dast,
     check_cycles: bool,
@@ -142,6 +142,8 @@ pub(crate) fn compile(
     share: bool,
     host: HostSettings,
 ) -> Result<CompileOutput> {
+    // What every stage reads of a reference, its first part, exists.
+    dast.check_references()?;
     let mut list = {
         let _s = crate::trace::span("lint");
         stages::lint::lint(&dast)
@@ -190,6 +192,9 @@ pub(crate) fn compile(
 /// Every diagnostic of the document, from the DAST alone: the same list a
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
+    if let Err(error) = dast.check_references() {
+        return vec![Diagnostic::error(None, &error)];
+    }
     let mut list = stages::lint::lint(dast);
     list.extend(crate::style::settle(dast).1);
     // The build is not wanted, but its warnings are, with the planners'.
@@ -216,6 +221,7 @@ pub(crate) fn signature_renamed(
     dast: &Dast,
     rename: &dyn Fn(&str) -> String,
 ) -> Result<crate::compile::compare::signature::Signature> {
+    dast.check_references()?;
     let (_, signature) = plan_and_check(
         dast,
         &mut Vec::new(),

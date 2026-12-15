@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -32,7 +35,10 @@ describe("Counting operator tag tests @group4", async () => {
         await core.returnAllStateVariables(false, true);
         const d = getDiagnosticsByType(core);
         return {
-            warnings: d.warnings.map((w) => w.message),
+            // the deprecation of each typed list tag written is checked apart
+            warnings: besideTypedListTagDeprecations(d.warnings, doenetML).map(
+                (w) => w.message,
+            ),
             infos: d.infos.map((i) => i.message),
         };
     }
@@ -492,13 +498,14 @@ describe("Counting operator tag tests @group4", async () => {
             // spurious repeated-category warning, and counts that no longer
             // describe the data.
             for (const spelling of ["type", "Type", "TYPE"]) {
-                let { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+                const doenetML = `
     <booleanList name="b">true false true</booleanList>
     <tally name="t" ${spelling}="boolean" categories="true false">$b</tally>
     <p name="pCounts">$t</p>
     <p name="pCategories">$t.categories</p>
-    `,
+    `;
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
                 });
 
                 await expectText({
@@ -514,7 +521,10 @@ describe("Counting operator tag tests @group4", async () => {
                     text: "true, false",
                 });
                 expect(
-                    getDiagnosticsByType(core).warnings.map((w) => w.code),
+                    besideTypedListTagDeprecations(
+                        getDiagnosticsByType(core).warnings,
+                        doenetML,
+                    ).map((w) => w.code),
                 ).eqls(spelling === "type" ? [] : ["doenet-w0197"]);
             }
         });

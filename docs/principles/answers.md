@@ -5,7 +5,7 @@ An answer's responses, its type, its credit, and when submission stops.
 Part of the [DoenetML principles](README.md). `ANSWERS-1.n` are Tier 1, author guarantees;
 `ANSWERS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/answers.json](cases/answers.json), run on the JavaScript core
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript core
 and the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a
 blank. An answer shows nothing in a result: what it holds is reached
 through its properties (`$a.creditAchieved`). "Type `x` in `mi`" is a reader entering `x` in the
@@ -39,6 +39,28 @@ When submission stops: ANSWERS-1.4.
 
 **Status.** Known violations: #2581 (an HTML5 `<video source>` records no viewing, so its
 `videoWatched` answer can never give credit).
+
+**Cases.**
+
+```yaml case
+name: credit stays after what is correct changes, and through a reload
+doenetML: <mathInput name="m" prefill="x"/><answer name="a"><mathInput name="mi"/><award><when>$mi = $m</when></award></answer><p>$a.creditAchieved $a.justSubmitted</p>
+expect: { shows: "[x] [answer] 0 false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[x] [answer] 0 false" }
+    - do: submit
+      name: a
+      expect: { shows: "[x] [answer] 1 true" }
+    - do: typeMath
+      name: m
+      value: y
+      expect: { shows: "[y] [answer] 1 false" }
+    - do: reload
+      expect: { shows: "[y] [answer] 1 false" }
+```
 
 ### ANSWERS-1.2: an answer's responses are its inputs, reached by name
 
@@ -79,6 +101,114 @@ TYPES-2.2.
 
 **Status.** Known violations: #2756 (an input in a repeat or case in the answer isn't a response,
 and the fields of an extended or copied answer with content of its own name nothing). Open: #3192.
+
+**Cases.**
+
+```yaml case
+name: the one response, before and after a submission
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[answer] ＿ 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] ＿ 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] x 1" }
+```
+
+```yaml case
+name: a bare $a of an answer with one response is the response
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a</p>
+expect: { shows: "[answer] ＿" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] ＿" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] x" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a bare $a is a copy of the answer, not its response" }
+```
+
+```yaml case
+name: a forAnswer input is a response
+doenetML: <mathInput name="mi" forAnswer="$a"/><answer name="a"><award><when>$mi = x</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[] [answer] ＿ 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[x] [answer] ＿ 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[x] [answer] x 1" }
+```
+
+```yaml case
+name: each response is reached by its input's name
+doenetML: <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hello</when></award></answer><p>$a.submittedResponses.mi $a.submittedResponses.ti</p>
+expect: { shows: "[answer] ＿ ＿" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] ＿ ＿" }
+    - do: typeText
+      name: ti
+      value: hello
+      expect: { shows: "[answer] ＿ ＿" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] x hello" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a text response before the first submission is an empty text, not ＿
+```
+
+```yaml case
+name: an input in a repeat in the answer is a response, reached by its path
+doenetML: <answer name="a"><repeatForSequence name="r" from="1" to="2"><mathInput name="ri"/></repeatForSequence><award><when>$r[1].ri = x and $r[2].ri = y</when></award></answer><p>$a.submittedResponses.r[2].ri $a.creditAchieved</p>
+expect: { shows: "[answer] ＿ 0" }
+steps:
+    - do: typeMath
+      name: r[1].ri
+      value: x
+      expect: { shows: "[answer] ＿ 0" }
+    - do: typeMath
+      name: r[2].ri
+      value: y
+      expect: { shows: "[answer] ＿ 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] y 1" }
+expectedFailures:
+    js:
+        ref: "#2756"
+        reason: "an input in a repeat in the answer is not a response: its field reads ＿ and the answer earns nothing"
+```
+
+```yaml case
+name: the singular with several responses is an error
+doenetML: <answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = x and $m2 = y</when></award></answer><p>$a.submittedResponse</p>
+expect:
+    shows: "[answer] ⟦e0102⟧"
+    diagnostics:
+        - { level: error, marks: $a.submittedResponse, code: doenet-e0102 }
+```
+
+```yaml case
+name: an index right after the record is an error
+doenetML: <answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = x and $m2 = y</when></award></answer><p>$a.submittedResponses[1]</p>
+expect:
+    shows: "[answer] ⟦w0188⟧"
+    diagnostics:
+        - { level: error, marks: "$a.submittedResponses[1]", code: doenet-w0188 }
+```
 
 ### ANSWERS-1.3: an answer's type comes from its input
 
@@ -129,6 +259,134 @@ DIAGNOSTICS-2.4.
 error, has no input), #2580 (an answer adds a `<mathInput>` for a copied award whose source isn't
 known at load), #2647 (`type` in another case has no `w0197` yet).
 
+**Cases.**
+
+```yaml case
+name: a textInput makes a text answer
+doenetML: <answer name="a"><textInput name="ti"/>hello there</answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - do: typeText
+      name: ti
+      value: hello there
+      expect: { shows: "[answer] 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1" }
+```
+
+```yaml case
+name: a booleanInput makes a boolean answer
+doenetML: <answer name="a"><booleanInput name="bi"/>true</answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[answer] 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1" }
+```
+
+```yaml case
+name: a copied award's plain text is read as the answer's type
+doenetML: <setup><award name="aw">hello</award></setup><answer name="a"><textInput name="ti"/><award copy="$aw"/></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - do: typeText
+      name: ti
+      value: hello
+      expect: { shows: "[answer] 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: an <award> outside an <answer> is cells-unsupported, so its copy is boxed
+```
+
+```yaml case
+name: typed award content decides, and plain text follows it
+doenetML: <answer><award><text>hello</text></award><award credit="0.5">hi</award></answer>
+expect: { shows: "[answer]" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a <text> award reads the answer as math: cells-unsupported" }
+```
+
+```yaml case
+name: a reference's type decides
+doenetML: <text name="t">hello</text><answer>$t</answer>
+expect: { shows: "hello [answer]" }
+```
+
+```yaml case
+name: type is written when nothing else decides
+doenetML: <answer type="text">hello there</answer>
+expect: { shows: "[answer]" }
+```
+
+```yaml case
+name: a type that disagrees with the input is an error at type
+doenetML: <answer type="math"><textInput/>hello</answer>
+expect:
+    shows: "[answer]"
+    diagnostics:
+        - { level: error, marks: type="math", code: doenet-e0092 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "cells-unsupported at the whole answer, not an error at type" }
+```
+
+```yaml case
+name: award content of another type is a warning
+doenetML: <answer><textInput/><award><math>2</math></award></answer>
+expect:
+    shows: "[answer]"
+    diagnostics:
+        - { level: warning, marks: <math>2</math>, code: doenet-w0205 }
+expectedFailures:
+    cells: { ref: "#3163", reason: no warning }
+```
+
+```yaml case
+name: a warning about a reference names it
+doenetML: <textInput name="t"/><answer><mathInput/><award>$t</award></answer>
+expect:
+    shows: "[] [answer]"
+    diagnostics:
+        - level: warning
+          marks: $t
+          quotes: [$t]
+          code: doenet-w0205
+expectedFailures:
+    cells: { ref: "#3163", reason: no warning }
+```
+
+```yaml case
+name: with several inputs, award content is compared with nothing
+doenetML: <answer><mathInput/><mathInput/><award>x</award></answer>
+expect:
+    shows: "[answer]"
+    diagnostics:
+        - { level: warning, marks: <award>x</award>, code: doenet-w0206 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: cells-unsupported at the whole answer, not a warning at the award
+```
+
+```yaml case
+name: with a forAnswer input, award content gets an input of its own
+doenetML: <mathInput forAnswer="$a"/><answer name="a"><award>x</award></answer>
+expect:
+    shows: "[] [answer]"
+    diagnostics:
+        - { level: warning, marks: <award>x</award>, code: doenet-w0207 }
+expectedFailures:
+    cells: { ref: "#3163", reason: no warning }
+```
+
 ### ANSWERS-1.4: `maxNumAttempts` and `disableAfterCorrect` stop submission
 
 **Rule.** An answer with `maxNumAttempts` takes that many submissions; one with
@@ -173,6 +431,110 @@ write lands: INTERACTION-1.2, ATTRIBUTES-1.2, ATTRIBUTES-2.4. The warnings for a
 `<section>` and `<problem>`, and a section's `maxNumAttempts` limits only its own check work, not
 the answers in it).
 
+**Cases.**
+
+```yaml case
+name: maxNumAttempts stops submission
+doenetML: <answer name="a" maxNumAttempts="1"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.numAttemptsLeft $a.creditAchieved</p>
+expect: { shows: "[answer] 1 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[answer] 1 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 0 0" }
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] 0 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 0 0" }
+```
+
+```yaml case
+name: disableAfterCorrect stops submission after full credit
+doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1" }
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[answer] 1" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades
+```
+
+```yaml case
+name: a section's maxNumAttempts passes to the answers in it
+doenetML: <section maxNumAttempts="1"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></section><p>$a.numSubmissions $a.creditAchieved</p>
+expect: { shows: "[answer] 0 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[answer] 0 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1 0" }
+    - do: typeMath
+      name: mi
+      value: z
+      expect: { shows: "[answer] 1 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1 0" }
+expectedFailures:
+    js:
+        ref: "#3221"
+        reason: "the section's maxNumAttempts limits only its own check work: the second submission is taken"
+    cells:
+        ref: "#3221"
+        reason: "the section's maxNumAttempts limits only its own check work: the second submission is taken"
+```
+
+```yaml case
+name: a problem's disableAfterCorrect passes to the answers in it
+doenetML: <problem disableAfterCorrect><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></problem><p>$a.numSubmissions $a.creditAchieved</p>
+expect: { shows: "[answer] 0 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] 0 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1 1" }
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[answer] 1 1" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1 1" }
+expectedFailures:
+    js:
+        ref: "#3221"
+        reason: disableAfterCorrect is an invalid attribute on <problem> (an error), and the answer takes the next submission
+    cells:
+        ref: "#3221"
+        reason: disableAfterCorrect is cells-unsupported-attribute on <problem>, and the answer takes the next submission
+```
+
 ### ANSWERS-1.5: a part with nothing to weigh carries no weight
 
 **Rule.** A scored section with no answers, or with only `weight="0"` answers, behaves exactly as
@@ -214,6 +576,70 @@ nothing to answer shouldn't change the score around it.
 **Status.** Known violations: #2811 (a section that doesn't aggregate reads `creditAchieved` `0`),
 #2757 (`colorCorrectness="false"` doesn't turn off a section title's completion color).
 
+**Cases.**
+
+```yaml case
+name: a problem with nothing to score adds no weight
+doenetML: <document name="d"><problem><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></problem><problem><p>Read this.</p></problem><p>$d.creditAchieved</p></document>
+expect: { shows: "[answer] Read this. 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] Read this. 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] Read this. 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "an empty problem is a part: the document starts at 0.5" }
+```
+
+```yaml case
+name: a document with nothing to score has full credit
+doenetML: <document name="d"><p>Read this. $d.creditAchieved</p></document>
+expect: { shows: Read this. 1 }
+```
+
+```yaml case
+name: weight reports the weight carried
+doenetML: <section name="s"><p>hi</p></section><problem name="p"><p>text</p></problem><p>$s.weight $p.weight</p>
+expect: { shows: hi text 0 0 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: weight reads 1 for a section that doesn't aggregate and a problem with nothing to weigh
+```
+
+```yaml case
+name: a weight on a container that doesn't aggregate is a warning
+doenetML: <section weight="2"><answer><mathInput/><award><when>true</when></award></answer></section>
+expect:
+    shows: "[answer]"
+    diagnostics:
+        - level: warning
+          marks: <section weight="2"><answer><mathInput/><award><when>true</when></award></answer></section>
+          code: doenet-w0254
+expectedFailures:
+    cells: { ref: "#3163", reason: no warning }
+```
+
+```yaml case
+name: a section's creditAchieved whether or not it aggregates
+doenetML: <section name="s"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer name="b"><mathInput name="mj"/><award><when>$mj = y</when></award></answer></section><p>$s.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] [answer] 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 0.5" }
+expectedFailures:
+    js: { ref: "#2811", reason: a section that doesn't aggregate reads creditAchieved 0 }
+    cells: { ref: "#3163", reason: a section that doesn't aggregate reads creditAchieved 0 }
+```
+
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
 
 **Rule.** A value compares as written, in any comparison of maths: an award, a `<when>`, `=` and
@@ -242,6 +668,40 @@ negation true, so `x ∈ x` is false.
 of one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`,
 `numSignErrorsMatched` makes `x = x` false).
 
+**Cases.**
+
+```yaml case
+name: a lone value never matches a set; brackets only group
+doenetML: <answer name="a"><mathInput name="mi" prefill="{x}"/><award>{x}</award></answer><answer name="b"><mathInput name="mj" prefill="{x}"/><award>x</award></answer><answer name="c"><mathInput name="mk" prefill="(x)"/><award>x</award></answer><answer name="d"><mathInput name="ml" prefill="x"/><award>{x}</award></answer><p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" }
+    - do: submit
+      name: c
+      expect: { shows: "[answer] [answer] [answer] [answer] 1 0 1 0" }
+    - do: submit
+      name: d
+      expect: { shows: "[answer] [answer] [answer] [answer] 1 0 1 0" }
+```
+
+```yaml case
+name: sets compare as sets, except under symbolicEquality
+doenetML: <answer name="a"><mathInput name="mi" prefill="{HT, TH, TH}"/><award>{HT, TH}</award></answer><answer name="b" symbolicEquality><mathInput name="mj" prefill="{HT, TH, TH}"/><award>{HT, TH}</award></answer><p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 1 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] 1 0" }
+```
+
 ### ANSWERS-1.7: an answer's `<label>` labels its one written input
 
 **Rule.** A `<label>` written in an answer labels the one input written in it, when that input has
@@ -259,6 +719,30 @@ warning at load at the `<label>`. A copied or extended answer's own `<label>` la
 **Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
 `copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
 through to the source's).
+
+**Cases.**
+
+```yaml case
+name: with several inputs, the answer's label labels none
+doenetML: <answer><label>Speed</label><mathInput/><mathInput/><award><when>true</when></award></answer>
+expect:
+    shows: "[answer]"
+    diagnostics:
+        - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
+expectedFailures:
+    cells: { ref: "#3163", reason: no warning }
+```
+
+```yaml case
+name: an input with a label of its own isn't labeled by the answer
+doenetML: <answer><label>Speed</label><mathInput><label>v</label></mathInput><award><when>true</when></award></answer>
+expect:
+    shows: "[answer]"
+    diagnostics:
+        - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
+expectedFailures:
+    cells: { ref: "#3163", reason: no warning }
+```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise
 
@@ -278,6 +762,38 @@ award is a warning at load.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a list answer compares in order, unless unorderedCompare
+doenetML: <answer name="a"><mathInput name="mi" list/><award><list>1 2</list></award></answer><answer name="b" unorderedCompare><mathInput name="mj" list/><award><list>1 2</list></award></answer><p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: 2, 1
+      expect: { shows: "[answer] [answer] 0 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 0 0" }
+    - do: typeMath
+      name: mj
+      value: 2, 1
+      expect: { shows: "[answer] [answer] 0 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] 0 1" }
+    - do: typeMath
+      name: mi
+      value: 1, 2
+      expect: { shows: "[answer] [answer] 0 1" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 1 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <list> in an <award> is cells-unsupported }
+```
+
 ### ANSWERS-1.9: an answer with nothing entered earns no credit
 
 **Rule.** An award credits exactly when its condition is true, the same value the condition shows
@@ -296,6 +812,37 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: nothing entered earns no credit, though the condition is true
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi != 1</when></award></answer><boolean>$mi != 1</boolean><p>$a.creditAchieved</p>
+expect: { shows: "[answer] true 0" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[answer] true 0" }
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "[answer] true 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] true 1" }
+```
+
+```yaml case
+name: matchBlanks credits a blank
+doenetML: <answer name="a" matchBlanks><mathInput name="mi"/><award><when>$mi != 1</when></award></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1" }
+expectedFailures:
+    cells: { ref: "#3009", reason: "credit is derived, not recorded: 1 before any submission" }
+```
+
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
 
 **Rule.** An answer with no input of its own records, as its responses, the references in its
@@ -313,6 +860,44 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 **Related.** ANSWERS-1.2, ANSWERS-1.3.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: with no input, a reference in an award is the response
+doenetML: <mathInput name="mi"/><answer name="a"><award><when>$mi = x</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[] [answer] ＿ 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[x] [answer] ＿ 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[x] [answer] x 1" }
+```
+
+```yaml case
+name: referencesAreResponses selects the responses
+doenetML: <mathInput name="mi"/><mathInput name="m2"/><answer name="a"><award referencesAreResponses="$mi"><when>$mi = x and $m2 = y</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[] [] [answer] ＿ 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[x] [] [answer] ＿ 0" }
+    - do: typeMath
+      name: m2
+      value: y
+      expect: { shows: "[x] [y] [answer] ＿ 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[x] [y] [answer] x 1" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: every reference in the award is a response, so the singular is e0102
+```
 
 ### ANSWERS-2.2: an award or a choice can only be copied
 
@@ -334,6 +919,46 @@ allowed.
 **Related.** ANSWERS-1.1, REFERENCES-1.3, REFERENCES-2.3, COPIES-1.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an award can't be extended
+doenetML: <answer><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><answer><mathInput/><award extend="$aw"/></answer>
+expect:
+    shows: "[answer] ⟦e0078⟧ [answer]"
+    diagnostics:
+        - { level: error, marks: <award extend="$aw"/>, code: doenet-e0078 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: cells-unsupported at the answer holding it, not e0078 at the award
+```
+
+```yaml case
+name: a copied award is the new answer's own
+doenetML: <answer name="a"><mathInput name="mi"/><award name="aw">x</award></answer><answer name="b"><mathInput name="mj"/><award copy="$aw"/></answer><p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - do: typeMath
+      name: mj
+      value: x
+      expect: { shows: "[answer] [answer] 0 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] 0 1" }
+```
+
+```yaml case
+name: a choice can't be extended
+doenetML: <choiceInput><choice name="c">a</choice><choice>b</choice></choiceInput><choiceInput><choice extend="$c"/><choice>d</choice></choiceInput>
+expect:
+    shows: "[] ⟦e0078⟧ []"
+    diagnostics:
+        - { level: error, marks: <choice extend="$c"/>, code: doenet-e0078 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "no error: the extended choice is made" }
+```
 
 ---
 

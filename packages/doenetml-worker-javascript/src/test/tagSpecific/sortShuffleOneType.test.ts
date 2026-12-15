@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateMathInputValue,
     updateSelectedIndices,
@@ -79,7 +82,11 @@ describe("sort and shuffle take one type @group4", () => {
                         await resolvePathToNodeIdx(name)
                     ].stateValues.text;
             }
-            const diagnostics = getDiagnosticsByType(core);
+            // the deprecation of each typed list tag written is checked apart
+            const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            );
             results.push({
                 texts,
                 errors: diagnostics.errors.map(
