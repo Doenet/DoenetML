@@ -44,7 +44,10 @@ is planned as its original was (ADR 0056).
    original's plan; the clones around it read it as they read any clone.
    A copy that writes none keeps what its referent was given: a copy of
    a copy keeps the attribute the first copy wrote, as in the current
-   core.
+   core, and so does the clone of a module copy that a copy of the
+   group or module around it makes, read in that copy. Only the module
+   that holds the element gives it an attribute: a copy of the module
+   around it gives that module's components theirs.
 3. **An attribute nothing takes is reported as any unread attribute is**
    (`cells-unsupported-attribute`): one naming no component of the
    `<moduleAttributes>`, one on an `extend` of a module, and one naming a

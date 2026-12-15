@@ -563,7 +563,7 @@ impl Reader<'_> {
         // read where the module's attributes are: from its parent.
         let given = self.module_attr(ar, t, e).map(|(_, a)| a);
         let given_scope = match given {
-            Some(_) => self.module_attr_scope(t, e),
+            Some(_) => self.module_attr_scope(ar, t, e),
             None => scope,
         };
         if node == NodeId::NONE {

@@ -71,6 +71,61 @@ spec! {
         }
     }
 
+    // An unnamed copy names its clones in the scope around it, so when
+    // the module around it is copied, its attribute is read in that copy.
+    case "an unnamed module copy inside a module that is copied" {
+        doenet r#"<module name="in">
+                    <moduleAttributes><text name="item">who?</text><math name="f">x</math></moduleAttributes>
+                    <text name="p">Hello $item!</text>
+                    <math name="g">$f^2</math>
+                  </module>
+                  <text name="a">top</text>
+                  <module name="o">
+                    <moduleAttributes><text name="a">A</text><math name="h">y</math></moduleAttributes>
+                    <module copy="$in" item="$a" f="$h+1" />
+                  </module>
+                  <module copy="$o" a="Z" h="z" name="o2" />"#;
+        expect {
+            "o.p.value" = "Hello A!", "o2.p.value" = "Hello Z!",
+            "o.g.expr" = "(y + 1)^2", "o2.g.expr" = "(z + 1)^2",
+        }
+    }
+
+    // A copy of the outer module gives the outer module's component, not
+    // the inner copy's of the same name.
+    case "an attribute of the same name on the module around a copy" {
+        doenet r#"<module name="in">
+                    <moduleAttributes><text name="item">who?</text></moduleAttributes>
+                    <text name="p">Hello $item!</text>
+                  </module>
+                  <module name="o">
+                    <moduleAttributes><text name="item">OI</text></moduleAttributes>
+                    <text name="t">outer $item</text>
+                    <module copy="$in" item="X" name="c" />
+                  </module>
+                  <module copy="$o" item="Z" name="o2" />"#;
+        expect {
+            "o.c.p.value" = "Hello X!", "o2.c.p.value" = "Hello X!",
+            "o.t.value" = "outer OI", "o2.t.value" = "outer Z",
+        }
+    }
+
+    // A module copy inside a group that is copied keeps its attribute,
+    // read in the group's copy.
+    case "a module copy inside a copied group" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><text name="item">who?</text></moduleAttributes>
+                    <text name="p">Hello $item!</text>
+                  </module>
+                  <text name="w">top</text>
+                  <group name="g">
+                    <text name="w">W</text>
+                    <module copy="$m" item="$w" name="m2" />
+                  </group>
+                  <group copy="$g" name="g2" />"#;
+        expect { "g.m2.p.value" = "Hello W!", "g2.m2.p.value" = "Hello W!" }
+    }
+
     // The current core's "copy module and overwrite attribute values": a
     // copy of a copy keeps what the copy was given.
     case "a copy of a copy keeps what the copy was given" {
