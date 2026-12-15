@@ -15,10 +15,10 @@
     ],
     "recorded": {
         "pages_at_start": 33,
-        "pages_symbolic_loaded": 34,
+        "pages_symbolic_loaded": 33,
         "pages_after_drags": 81,
-        "pages_after_one_load_of_sir": 200,
-        "pages_after_keystrokes": 676,
+        "pages_after_one_load_of_sir": 89,
+        "pages_after_keystrokes": 679,
         "keystroke_string_bytes": 12502500
     }
 }
