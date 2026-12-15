@@ -27,3 +27,8 @@ packages/doenetml-print/python/pretext_wasm/core
 
 # Benchmark runs: machine-written records, pages and index (scripts/render.mjs).
 packages/benchmark/results
+
+# Fuzz inputs: compact DAST the fuzzer reads byte for byte (seeds from
+# packages/cells-core/scripts/fuzz-seeds.sh, regressions kept as found).
+packages/cells-core/fuzz/seeds
+packages/cells-core/fuzz/regressions

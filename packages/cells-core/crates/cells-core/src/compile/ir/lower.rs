@@ -16,7 +16,7 @@ use math_expressions as me;
 use me::{MathConst, TextToAst};
 
 use super::RefId;
-use super::expr::{Arena, Expr, ExprId, Func, Token, spelled, too_deep};
+use super::expr::{Arena, Expr, ExprId, Func, Token, spell_into, too_deep};
 use crate::limits::MAX_MATH_DEPTH;
 use crate::sym::engine::{compile_text_options, has_blank, leaf_of};
 use crate::sym::workarounds::{longest_chain, regroup_powers};
@@ -26,11 +26,34 @@ thread_local! {
     /// costs several parses (ADR 0115), so a thread keeps one.
     static PARSER: RefCell<TextToAst> = RefCell::new(TextToAst::new(compile_text_options()));
     /// What the engine parsed each text to, the text spelled with its
-    /// references numbered by where they first appear (`cellN0 + 1`): a
-    /// repeat's or a generated document's elements write the same text
-    /// over other references (`$c3 + 1`, `$c4 + 1`), parsed once.
+    /// references and its numbers each a leaf, numbered by where they first
+    /// appear (`cellN0 + cellN1`): a repeat's or a generated document's
+    /// elements write the same text over other references and numbers
+    /// (`$c3 + 3`, `$c4 + 4`), parsed once.
     static PARSED: RefCell<HashMap<String, Result<me::Expr, String>>> =
         RefCell::new(HashMap::new());
+}
+
+thread_local! {
+    /// What a parse fills and empties again, kept so that a parse
+    /// allocates none of it.
+    static SCRATCH: RefCell<Scratch> = RefCell::new(Scratch::default());
+}
+
+/// A parse's working buffers: the text as [`PARSED`] keys it, what each of
+/// its leaves stands for, and how deep each node lowered is.
+#[derive(Default)]
+struct Scratch {
+    text: String,
+    leaves: Vec<Leaf>,
+    depths: Vec<u32>,
+}
+
+/// What a leaf `cellN<k>` of a text as [`PARSED`] keys it stands for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Leaf {
+    Ref(RefId),
+    Num(f64),
 }
 
 /// How many texts [`PARSED`] holds before it starts over.
@@ -54,39 +77,52 @@ pub(crate) fn parse(toks: &[Token], arena: &mut Arena<RefId>) -> Result<ExprId, 
     if let Some(Token::Opaque(reason)) = toks.iter().find(|t| matches!(t, Token::Opaque(_))) {
         return Err(reason.clone());
     }
-    // The references numbered by where they first appear.
-    let mut refs: Vec<RefId> = Vec::new();
-    let numbered: Vec<Token> = toks
-        .iter()
-        .map(|t| match t {
-            Token::Cell(r) => {
-                let k = refs.iter().position(|x| x == r).unwrap_or_else(|| {
-                    refs.push(*r);
-                    refs.len() - 1
-                });
-                Token::Cell(RefId::from_index(k))
+    SCRATCH.with(|scratch| {
+        let mut scratch = scratch.borrow_mut();
+        let Scratch {
+            text,
+            leaves,
+            depths,
+        } = &mut *scratch;
+        text.clear();
+        leaves.clear();
+        depths.clear();
+        // The references and numbers, each a leaf numbered by where it
+        // first appears: equal ones share a leaf.
+        spell_into(toks, text, |t| {
+            let leaf = match t {
+                Token::Cell(r) => Leaf::Ref(*r),
+                Token::Num(v) => Leaf::Num(*v),
+                _ => return None,
+            };
+            let same = |l: &Leaf| match (l, leaf) {
+                (Leaf::Num(a), Leaf::Num(b)) => a.to_bits() == b.to_bits(),
+                (a, b) => *a == b,
+            };
+            let k = leaves.iter().position(same).unwrap_or_else(|| {
+                leaves.push(leaf);
+                leaves.len() - 1
+            });
+            Some(k as u32)
+        });
+        PARSED.with(|parsed| {
+            let mut parsed = parsed.borrow_mut();
+            if !parsed.contains_key(text.as_str()) {
+                if parsed.len() >= PARSED_TEXTS {
+                    parsed.clear();
+                }
+                let e = engine_parse(text);
+                parsed.insert(text.clone(), e);
             }
-            t => t.clone(),
+            let e = parsed[text.as_str()].as_ref().map_err(String::clone)?;
+            let mut lower = Lower {
+                base: arena.nodes.len(),
+                arena,
+                leaves,
+                depths,
+            };
+            lower.expr(e)
         })
-        .collect();
-    let text = spelled(&numbered);
-    PARSED.with(|parsed| {
-        let mut parsed = parsed.borrow_mut();
-        if !parsed.contains_key(&text) {
-            if parsed.len() >= PARSED_TEXTS {
-                parsed.clear();
-            }
-            let e = engine_parse(&text);
-            parsed.insert(text.clone(), e);
-        }
-        let e = parsed[&text].as_ref().map_err(String::clone)?;
-        let mut lower = Lower {
-            base: arena.nodes.len(),
-            arena,
-            refs: &refs,
-            depths: Vec::new(),
-        };
-        lower.expr(e)
     })
 }
 
@@ -106,7 +142,13 @@ fn engine_parse(text: &str) -> Result<me::Expr, String> {
 /// The engine's reason a text does not parse, as the compile gives it: its
 /// own words, but for nesting past its limit, which is
 /// [`too_deep`]'s.
+/// Its position (` (at 17)`) is left out: it counts characters of the text
+/// as the compile spelled it, not as the author wrote it.
 fn engine_reason(reason: &str) -> String {
+    let reason = match reason.rfind(" (at ") {
+        Some(at) if reason.ends_with(')') => &reason[..at],
+        _ => reason,
+    };
     if reason.contains("too deeply nested") {
         format!("{reason}: deeper than math is read; split it into smaller maths")
     } else {
@@ -119,11 +161,11 @@ fn engine_reason(reason: &str) -> String {
 /// the arena recurses through).
 struct Lower<'a> {
     arena: &'a mut Arena<RefId>,
-    /// The reference each leaf `cellN<k>` of the text stands for.
-    refs: &'a [RefId],
+    /// The reference or number each leaf `cellN<k>` of the text stands for.
+    leaves: &'a [Leaf],
     /// The first node this lowering made, and the depth of each one since.
     base: usize,
-    depths: Vec<u32>,
+    depths: &'a mut Vec<u32>,
 }
 
 impl Lower<'_> {
@@ -155,14 +197,42 @@ impl Lower<'_> {
         Ok(id)
     }
 
-    /// The reference leaf `cellN<k>` stands for. The text is spelled from
-    /// tokens, whose author words never spell a leaf (`expr::tokenize`
-    /// refuses them), so every leaf is one of [`Self::refs`].
-    fn leaf(&self, k: u32) -> Result<RefId, String> {
-        self.refs
-            .get(k as usize)
-            .copied()
-            .ok_or_else(|| format!("no reference {k} in the text"))
+    /// What the leaf `cellN<k>` stands for, as a node: a reference or a
+    /// number. The text is spelled from tokens, whose author words never
+    /// spell a leaf (`expr::tokenize` refuses them), so every leaf is one of
+    /// [`Self::leaves`].
+    fn leaf(&self, k: u32) -> Result<Expr<RefId>, String> {
+        match self.leaves.get(k as usize) {
+            Some(Leaf::Ref(r)) => Ok(Expr::Cell(*r)),
+            Some(Leaf::Num(v)) => Ok(Expr::Num(*v)),
+            None => Err(format!("no leaf {k} in the text")),
+        }
+    }
+
+    /// A symbol's name with each number leaf in it spelled as its number:
+    /// the engine reads a trailing sign as part of a symbol (a letter grade,
+    /// `A+`), so `2+` is the symbol `cellN0+` as parsed, and `2+` here.
+    fn numbers_spelled(&self, name: String) -> String {
+        if !name.contains("cellN") {
+            return name;
+        }
+        let mut out = String::with_capacity(name.len());
+        let mut rest = name.as_str();
+        while let Some(at) = rest.find("cellN") {
+            out.push_str(&rest[..at]);
+            let digits = rest[at + 5..]
+                .bytes()
+                .take_while(u8::is_ascii_digit)
+                .count();
+            let word = &rest[at..at + 5 + digits];
+            match leaf_of(word).and_then(|(k, _)| self.leaves.get(k as usize)) {
+                Some(Leaf::Num(v)) => out.push_str(&crate::sym::engine::number_text(*v)),
+                _ => out.push_str(word),
+            }
+            rest = &rest[at + 5 + digits..];
+        }
+        out.push_str(rest);
+        out
     }
 
     fn expr(&mut self, e: &me::Expr) -> Result<ExprId, String> {
@@ -172,10 +242,10 @@ impl Lower<'_> {
             E::Sym(s) => {
                 let name = s.name();
                 self.push(match leaf_of(&name) {
-                    Some((k, _)) => Expr::Cell(self.leaf(k)?),
+                    Some((k, _)) => self.leaf(k)?,
                     // π, which the parser reads as a symbol.
                     None if name == "pi" => Expr::Num(std::f64::consts::PI),
-                    None => Expr::Sym(name),
+                    None => Expr::Sym(self.numbers_spelled(name)),
                 })
             }
             E::Const(MathConst::Pi) => self.push(Expr::Num(std::f64::consts::PI)),
@@ -286,10 +356,15 @@ impl Lower<'_> {
         }
         let mut args = Vec::new();
         for name in me::variables(e) {
-            args.push(self.push(match leaf_of(&name) {
-                Some((k, _)) => Expr::Cell(self.leaf(k)?),
+            let arg = match leaf_of(&name) {
+                Some((k, _)) => match self.leaf(k)? {
+                    // A number is neither a reference nor a symbol.
+                    Expr::Num(_) => continue,
+                    leaf => leaf,
+                },
                 None => Expr::Sym(name),
-            })?);
+            };
+            args.push(self.push(arg)?);
         }
         self.push(Expr::Written(args))
     }

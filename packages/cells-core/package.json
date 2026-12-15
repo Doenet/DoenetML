@@ -73,6 +73,8 @@
                 "docs/guide/**",
                 "scripts/**",
                 "fixtures/sir.doenet",
+                "fuzz/seeds/**",
+                "fuzz/regressions/**",
                 "Cargo.toml",
                 "Cargo.lock"
             ],

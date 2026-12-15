@@ -173,3 +173,13 @@ gave nothing it took from its own referent.
     leave hidden steps scored and their values computed. Either is a
     decision this ADR does not take. Its numbering, a pass-through of
     both sequences, is `passes_both` when it comes.
+
+## Amendment: a title that holds a reference, 2026-12-14
+
+A section's `title` from a `<title>` that holds a reference or an
+element (`<title>Part $v</title>`) is no longer the missing value: it is
+the title's `value`, its children's text joined in the tick, as a
+`<label>`'s is, blank text when an element child has no value (an
+`<m>`). The missing value was a number, so anything that read the title
+as text (`$sec.title`, a `<ref>`'s `linkText`) tripped the compile's
+type check in a debug build and showed blank text in a release one.

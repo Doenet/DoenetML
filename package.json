@@ -50,6 +50,7 @@
         "check:i18n-instances": "npm run check:instances -w @doenet/i18n",
         "prettier:check": "prettier --check .",
         "typecheck": "node scripts/typecheck.mjs",
+        "check:test-inventory": "node scripts/check-test-inventory.mjs",
         "prettier:format": "prettier --write .",
         "publish": "npm run publish -w packages/doenetml -w packages/standalone -w packages/doenetml-iframe -w packages/v06-to-v07 -w packages/doenetml-headless",
         "test": "npm run test -ws --if-present -- run",

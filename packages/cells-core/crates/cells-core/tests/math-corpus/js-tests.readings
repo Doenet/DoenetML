@@ -15,7 +15,7 @@ S	( cellN0  and true) + 1
 S	( cellN0  cellN1  != 1) +  cellN2
 S	( cellN0  cellN1  = 1) + 1
 S	( cellN0  cellN1 ,  cellN2  cellN3 )
-! Invalid location of ')' (at 39)	( cellN0  cellN1 ,  cellN2  cellN3 +0])
+! Invalid location of ')'	( cellN0  cellN1 ,  cellN2  cellN3 +0])
 S	( cellN0  cellN1 ,  cellN2  cellN3 ,  cellN4  cellN5 )
 S	( cellN0  cellN1 , -7)
 S	( cellN0  cellN1 , 0)
@@ -39,7 +39,7 @@ S	( cellN0 +1, cellN1 +2)
 S	( cellN0 +10,  cellN1 )
 S	( cellN0 +2* cellN1 ,  cellN2 )
 S	( cellN0 +4,  cellN1 -1)
-! Expecting ) or ] (at 17)	( cellN0 ,  cellN1
+! Expecting ) or ]	( cellN0 ,  cellN1
 S	( cellN0 ,  cellN1   cellN2 )
 S	( cellN0 ,  cellN1  - 1)
 S	( cellN0 ,  cellN1  cellN2 )
@@ -164,9 +164,9 @@ S	(1+i)(1-i)
 S	(1,  cellN0  cellN1  + 2)
 S	(1,  cellN0 )
 S	(1,  cellN0 ,  cellN1 , 2)
-! Expecting ) or ] (at 7)	(1, 2
+! Expecting ) or ]	(1, 2
 S	(1, 2)
-! Expecting ) (at 17)	(1, 2, 3, 4]
+! Expecting )	(1, 2, 3, 4]
 S	(1, 5)
 S	(1, sqrt(-1))
 S	(1,-1)
@@ -322,7 +322,7 @@ S	(9,0)
 S	(9,10)
 S	(9,3)
 S	(9,9)
-! Expecting ) (at 16)	([ cellN0 , 7)
+! Expecting )	([ cellN0 , 7)
 ! unexpected '\'	(\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}, 5)
 S	(a+bi)(a-bi)
 S	(a+bi)(c+di)
@@ -372,7 +372,7 @@ S	(x-3)(2x+4)
 S	(x-3)(2x+4) - (3x+5)(7-x)
 S	(x^2, x^3)
 S	(⟨1,2,3⟩,⟨4,5⟩,[6,7],(8,9],[10,11))
-! Invalid location of ')' (at 1)	)
+! Invalid location of ')'	)
 N	+ cellN0
 S	+++
 N	+1
@@ -693,7 +693,7 @@ S	P/3
 S	[ cellN0 , 7)
 S	[0, 1)
 S	[1, 2)
-! Expecting ] (at 13)	[1, 2, 7)
+! Expecting ]	[1, 2, 7)
 S	[1, 2, 7]
 S	[1, 7)
 S	[1,2)
@@ -906,9 +906,9 @@ N	cellN0  cellN1  cellN2  cellN3  cellN4  cellN5
 N	cellN0  cellN1 (2)
 N	cellN0  cellN1 *0.01
 N	cellN0  cellN1 +10
-! Invalid location of ']' (at 19)	cellN0  cellN1 +1]
-! Invalid location of ']' (at 23)	cellN0  cellN1 -1+1]
-! Invalid location of ']' (at 19)	cellN0  cellN1 -1]
+! Invalid location of ']'	cellN0  cellN1 +1]
+! Invalid location of ']'	cellN0  cellN1 -1+1]
+! Invalid location of ']'	cellN0  cellN1 -1]
 ! unexpected '.'	cellN0  cellN1 -1].m + 1
 S	cellN0  elementof {1,2}
 S	cellN0  m

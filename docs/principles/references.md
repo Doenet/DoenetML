@@ -341,7 +341,10 @@ makes, why an extend can't change it, and what to write instead.
   Its properties that describe how it presents itself (`.title`, `.text`, its credit over what it
   holds) are the extend's own, as `hide` is. A `<list>` and a `<spreadsheet>` add in the same way:
   the source's entries or rows, shared, then the extend's own. A `<list>` made from any collection
-  adds too. A `<matrix>`'s `<row>` is part of one value, and can't.
+  adds too. A `<matrix>`'s `<row>` is part of one value, and can't. A `<list>`'s `type` decides how
+  its entries are read and held, so `type` on its extend is an error at the attribute, whatever its
+  value, even the source's; the message suggests writing `type` on the source, or a `copy`. Its
+  added children are read with its source's type (LISTS-2.8).
 - **A tag that makes its own content** (a repeat, a selection or sampler, `<shuffle>`, `<sort>`,
   `<sortIndices>`, `<collect>`, `<sequence>`, `<conditionalContent>`, `<intersection>`,
   `<substitute>`, `<split>`, `<lorem>`, `<idx>`, `<pretzel>`): an attribute that decides the content
@@ -377,6 +380,7 @@ in every branch.
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a"><award><when>$mi = y</when></award></answer>` | shows `[answer]`, then an error box; an error at the extend (today `e0084`) |
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>` | shows `[answer] [answer]` |
 | `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>` | shows `a`, then an error box; an error at the extend (today `e0061`) |
+| `<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>` | shows `1`, an error box, then `＿`; an error at `type="math"` (today `e0056`) |
 
 **Exceptions.** What a copy may change instead: COPIES-1.12. An attribute no tag has: DIAGNOSTICS-2.8.
 
@@ -389,7 +393,8 @@ thing again: that is a `copy`.
 PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 
 **Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
-makes its content, through a copy or an index into what a case shows).
+makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
+on a `<list>`'s extend is no error).
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
@@ -609,8 +614,13 @@ content. An extend of a property is the property's value.
 - **One child of each kind** is picked per class today (`utils/label.ts` for a `<label>`, each class
   for its `<title>`); in the cells core it should be one mechanism, each component declaring which
   child groups take one child.
-- **The typed list tags** (`<mathList>`, `<numberList>`, …), being phased out, follow the same rules
-  under `extend` as `<list type="…">`; a typed list from a list of another kind is an error.
+- **The typed list tags** (`<mathList>`, `<numberList>`, …), being phased out, name their type in
+  the tag, so they are not `<list type="…">` under `extend`, where `type` is an error. A typed
+  list extending a list of another kind is not checked at load on the JavaScript core today
+  (`<mathList extend="$tl"/>` shows the texts, with no diagnostic). Their deprecation rewrite to
+  `<list>` drops the type for a tag with `extend` (`<mathList extend="$ml">` becomes `<list
+  extend="$ml">`). `type` on a `<list>`'s extend is `e0056`, decided at load in
+  `listTypesAtLoad.ts`.
 - **Incidental behavior that tests pin**: a load-without-crashing check of an internal naming quirk
   in a copy of an extend (`essentialVarName` of a vector's `tail2`), two internal representations of
   expression attributes compared, module attributes named `constructor` or `toString`, and the

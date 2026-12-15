@@ -188,11 +188,13 @@ terms, dropped.
   and a parse the compile only reads need not be stored.
 - **Cache parses by text.** Done: a real document parses a few dozen texts,
   but a generated one parses one per element, mostly the same text over
-  other references (`$c3 + 1`, `$c4 + 1`). The text is spelled with its
-  references numbered by where they first appear (`cellN0 + 1`), so it
-  repeats, and a thread keeps what the engine parsed each text to (up to
-  4,096 texts, then it starts over). Without it, the engine's parse made
-  the generated shapes below 25–60% slower to load.
+  other references and numbers (`$c3 + 3`, `$c4 + 4`). The text is
+  spelled with its references and its numbers each a leaf, numbered by
+  where they first appear (`cellN0 + cellN1`), so it repeats, and a thread
+  keeps what the engine parsed each text to (up to 4,096 texts, then it
+  starts over). Without it, the engine's parse made the generated shapes
+  below 25–60% slower to load. (Numbers joined the key on 2026-12-14; see
+  Migration.)
 
 ## Consequences
 
@@ -242,3 +244,27 @@ median of six rounds of five loads (21 for `sir`):
 
 `poly` writes two references in each text, which the lowering maps back
 one by one; its median is 1% slower. The wasm's size was not measured.
+
+*Amended 2026-12-14.* The performance gate of #3098 (exact counts from a
+counting allocator) found the cost the timings above missed: the cache's
+key kept the text's numbers, so a document whose elements differ by a
+constant (the `breadth` and `refs` shapes, `$p.x + i`) missed it every time,
+parsed every text with the engine and held up to 4,096 parses through the
+load. Against the commit before this ADR's implementation, `breadth` at
+10,000 elements peaked 54 bytes an element higher (4,732 against 4,678) and
+`refs` at 10,000 made 1,233,774 allocations against 992,774. Two changes
+take that back:
+
+- **Numbers are leaves of the key too**, spelled back as numbers when
+  lowered (and inside a symbol the engine makes of a trailing sign, `2+`).
+  Every corpus text reads as it did; only the engine's messages lose their
+  positions (`Expecting ) (at 17)` is now `Expecting )`), which counted
+  characters of the compile's spelling, not the author's text.
+- **A parse's buffers are kept** (the key, its leaves, the depths of what is
+  lowered) rather than allocated each time.
+
+Now, against the same commit: peak heap is the same in every shape at
+10,000 (breadth 4,678 and refs 7,176 bytes an element), the bytes a load
+allocates are fewer (4 to 76 an element), and a load makes one allocation
+more per element (refs-10k 1,002,774), the engine's owned name of each
+leaf symbol (`Sym::name`).

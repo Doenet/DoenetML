@@ -252,7 +252,7 @@ describe("list tag tests @group3", async () => {
     it("items of more than one type are e0076", async () => {
         const { component, diagnostics } = await load(`
     <list name="l1"><point/><text>a</text></list>
-    <list name="l2" type="text"><math>x</math></list>
+    <list name="l2" type="point"><line through="(0,0) (1,1)"/></list>
     `);
         expect((await component("l1")).componentType).eq("_error");
         expect((await component("l2")).componentType).eq("_error");
@@ -265,7 +265,7 @@ describe("list tag tests @group3", async () => {
             "`<list>` takes items of one type, but it has a `<point>` and a `<text>`. Give each type a `<list>` of its own.",
         );
         expect(messages[1]).eq(
-            '`<list>` takes items of one type, but it has `type="text"` and a `<math>`. Give each type a `<list>` of its own.',
+            '`<list>` takes items of one type, but it has `type="point"` and a `<line>`. Give each type a `<list>` of its own.',
         );
     });
 

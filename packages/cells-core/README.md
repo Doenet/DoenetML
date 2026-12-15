@@ -166,11 +166,15 @@ its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
 @doenet/doenetml-prototype`, core `cells`) shows a document.
   wasm-pack then runs `wasm-opt`, from its PATH or the binaryen it
   downloads once; a system binaryen older than 110 breaks the build's
-  output, as `crates/cells-wasm/Cargo.toml` explains.
+  output, as `crates/cells-wasm/Cargo.toml` explains. CI holds
+  `dist-cells/` to `packages/doenetml-worker/cells-size-budgets.json`
+  (`npm run check:size -w packages/doenetml-worker`): a file more than 8%
+  over its last observation, raw or brotli, fails the build.
 - `node scripts/wasm-memory.mjs --session` (after `npm run build`): a long
   session in one wasm instance (symbolic drags, reloads, keystrokes) and
-  the linear memory after each; `--check` compares it, in 64 KiB pages,
-  with `scripts/wasm-memory-session.json`, as CI does, and
+  the linear memory after each; `--check` compares it, in 64 KiB pages
+  (within 2% or 2 pages), with `scripts/wasm-memory-session.json`, as CI
+  does, and
   `SPEC_UPDATE=1` records it. Its native half,
   `crates/cells-bench/tests/long_session.rs`, records the engine's and
   the runtime strings' growth in `tests/long_session.json` the same way.
