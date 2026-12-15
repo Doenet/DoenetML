@@ -110,8 +110,8 @@ Each item was checked against the code on main.
 11. **Worker only.** Trap recovery, superseding of drag moves, the
     solution-view permission, events, debounced state reports and local
     IndexedDB state have no headless counterpart. Most of these belong to a
-    viewer running in a worker (Decision 6); events and trap recovery are
-    open (Open questions 2 and 3).
+    viewer running in a worker (Decision 6), events included (Decision 3);
+    trap recovery is open (Open question 2).
 
 **JavaScript core**, headless path against `CoreWorker`:
 
@@ -262,13 +262,29 @@ One value carries everything a call produced:
 interface CallResult {
     ok: boolean; // false: the call was refused or failed; see diagnostics
     diff?: FlatDastDiff; // absent when the document was created with render: false
-    events: DocumentEvent[]; // interacted, submitted, ...
     requests: HostRequest[]; // e.g. permission to show a solution
     stateChanged: boolean; // the saved state is now out of date
-    credit?: { score: number; answerCredits: number[] }; // when it changed
+    score?: number; // the document's credit, when it changed
+    answers?: AnswerChange[]; // each answer whose credit or submission changed
     diagnostics?: DiagnosticRecord[]; // the whole list, when it changed
     refusedChanges: RefusedChange[]; // requested writes the core refused, with why
     unresolvedExternals?: ExternalReference[]; // load only; section 2
+}
+
+interface AnswerChange {
+    component: ComponentIdx;
+    answerNumber?: number; // its place among the answers written in the source
+    name?: string;
+    creditAchieved: number; // as last submitted
+    numSubmissions: number;
+    maxNumAttempts?: number;
+    numAttemptsLeft?: number;
+    submitted?: {
+        // present when this call submitted it
+        response: unknown[];
+        responseText: string[];
+        componentTypes: string[];
+    };
 }
 
 interface FlatDastDiff {
@@ -289,6 +305,40 @@ with another call (`grantSolutionView`). The core never waits.
 
 `stateChanged` tells the consumer that `saveState()` would now give
 something new. When to save, and how often, is the consumer's choice.
+
+**The core produces no events.** Statements in the xAPI style (`interacted`,
+`submitted`, `viewed`, and the JavaScript core's others) are built by the
+consumer that wants them, from the call it made and the result it got. Only
+the browser viewer's worker wrapper wants them; headless grading, PreTeXt
+export, the language server and the tests never see one. That works because
+every field the cells worker's events put in a statement (`cells/events.ts`)
+is in a call or its result:
+
+| Statement | Field | From |
+| --- | --- | --- |
+| `submitted` | `object.componentIdx`, `answerNumber`, `rootName` | `AnswerChange` `component`, `answerNumber`, `name` |
+| | `result.response`, `responseText`, `componentTypes` | `AnswerChange.submitted` |
+| | `result.creditAchieved`, `numSubmissions`, `maxNumAttempts`, `numAttemptsLeft` | `AnswerChange` |
+| `interacted` (a point moved) | `object.componentIdx`, the coordinates | the `request` the consumer made, and the diff for where the point landed |
+| `viewed` (a solution opened) | `object.componentIdx` | the `revealSolution` call, with `ok` true |
+
+Which answers a call submitted is in the result: those with `submitted`.
+The cells worker learns it today by comparing every answer's
+`numSubmissions` before and after a tick (`submissionCounts`). Whether a
+statement is sent at all (`allowSaveEvents`, a read-only document, a refused
+change) is the wrapper's decision, from its flags and the result's `ok` and
+`refusedChanges`.
+
+**Element ids are stable.** An element's id follows its component's stable
+identity (its DAST node and its scope) for the life of the document, across
+every call, rebuild included. The API guarantees this. So a rebuild's call
+returns the ordinary diff, never "replace the tree": the implementation
+computes every element again, compares each with what it last returned, and
+the diff holds only what differs. The bridge already works this way
+(`_assignIds`, `_afterTick`, `_diff`). The cost is the computation, which is
+over the whole document because the cells core rebuilds whole (ADR 0004).
+The gain is a diff the size of the change, and renderers that keep their
+focus and their own state across a rebuild.
 
 A failure is also a result, never a later event. A refused call, a failed
 rebuild and a document that cannot go on (a cycle found after load, which
@@ -403,7 +453,7 @@ document as it was (`savedStateMismatch`, as the cells worker does now).
 ### 6. A web worker is the consumer's business
 
 The core API has no worker concepts: no ports, no hosted cores, no
-visibility, no save scheduling, no event transport. Headless grading,
+visibility, no save scheduling, no events. Headless grading,
 PreTeXt export, the language server and the tests call the API directly, in
 their own thread.
 
@@ -419,7 +469,8 @@ everything that exists only because there is a worker or a host:
 - superseding rapid drag moves, so a drag does not queue without bound;
 - save scheduling (the 1-second debounce, immediate on submission), local
   IndexedDB state, and `flushState`;
-- sending events to the host, and visibility tracking;
+- building events from its calls and their results (today's
+  `cells/events.ts`), sending them to the host, and visibility tracking;
 - the solution-view permission round trip.
 
 These are the parts of today's `CellsCoreWorker` and `CellsSession` that are
@@ -493,7 +544,7 @@ These stay outside the API, in the cells core's own test utilities:
   `packages/doenetml/src/flags.ts`, so the core's defaults are the viewer's.
 - The cells implementation is today's bridge and the document parts of
   `CellsSession` and `loadCellsDocument`, joined. It moves out of
-  `@doenet/doenetml-worker`, since it is not a worker (Open question 6).
+  `@doenet/doenetml-worker`, since it is not a worker (Open question 4).
 - The cells worker wrapper stays where the viewer can use it, built on the
   API like any other consumer.
 - A consumer picks a core by which module it imports. With the JavaScript
@@ -532,6 +583,11 @@ these change:
   source tree become flags.
 - There is no credit if submitted now. Grading uses the credit as last
   submitted.
+- The core produces no events. The browser viewer's wrapper builds them
+  from its calls and their results, which say which answers changed and
+  what each submitted.
+- Element ids are stable for the life of a document, and a rebuild returns
+  only what differs.
 - Host changes (flags, locale, variant, a loaded state, a solution
   permission) are calls that return diffs, not options that take effect at
   the next load.
@@ -608,9 +664,10 @@ Each step is one PR and leaves every consumer working.
    The cells worker calls it and keeps its behaviour, translating renderer
    actions into requests for now.
 3. **Cells worker as a consumer.** Move the worker-only parts (animation
-   clock, superseded moves, save scheduling, IndexedDB, events, visibility,
-   the permission round trip) into the worker wrapper, which now uses only
-   the public API.
+   clock, superseded moves, save scheduling, IndexedDB, visibility, the
+   permission round trip) into the worker wrapper, which now uses only the
+   public API. `cells/events.ts` moves with them, and builds its statements
+   from the calls and their results instead of reading the bridge.
 4. **Cells headless.** Make `headless.ts` a thin `HeadlessCore` wrapper over
    the API, for the comparison tests. This fixes drift 1–11.
 5. **Headless grading.** Let `doenetml-headless` call the cells API
@@ -635,29 +692,28 @@ Each step is one PR and leaves every consumer working.
 
 Decided since the first draft, and no longer open: the action vocabulary
 (property requests and four verbs, Decision 4), who parses (the API, from
-source, Decision 2) and credit if submitted (dropped, Decision 5).
+source, Decision 2), credit if submitted (dropped, Decision 5), which events
+are the core's (none, Decision 3) and a rebuild's diff (the ordinary diff,
+over stable ids, Decision 3).
 
 1. **Analysis cost.** The cells core resolves names during its compile. Can
    that resolution run without the later stages, fast enough for every
-   keystroke? Measured in migration step 8.
+   keystroke? Deferred: measured in migration step 8.
 2. **A WebAssembly trap.** The cells worker recovers by reinstantiating the
    module and reloading. Is that the API's job, done synchronously inside
    the call that trapped, or does the call report a fatal result and the
    consumer recreate the document from its last saved state?
-3. **Which events are the core's.** `submitted` and `interacted` follow from
-   a call and belong in `CallResult.events`. Is `viewed`, which follows from
-   visibility, the wrapper's alone, or should the core take visibility as a
-   call?
-4. **The diff when `render` is false.** Is `render` fixed per document, or a
+3. **The diff when `render` is false.** Is `render` fixed per document, or a
    per-call option, so a consumer can stop rendering after load?
-5. **A rebuild's diff.** A rebuild comes back today as a diff of every
-   element (`bridge.ts` 564–616). Should the diff say "replace the tree"
-   instead?
-6. **Where the cells implementation lives.** In a new package, or in
+4. **Where the cells implementation lives.** In a new package, or in
    `@doenet/cells-core` beside its WebAssembly, so the API ships with the
    core?
-7. **The JavaScript core in comparison tests.** Is keeping `HeadlessCore`
+5. **The JavaScript core in comparison tests.** Is keeping `HeadlessCore`
    for the comparison tests enough, or should they stop comparing cores
    before the JavaScript core is retired?
-8. **Names.** `DoenetDocument`, `CallResult`, `PropChange` and
-   `DocumentAnalysis` are working names.
+6. **Names.** `DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange`
+   and `DocumentAnalysis` are working names.
+7. **PreTeXt export's rewrites as flags.** PreTeXt export rewrites the source
+   tree today (every `<graph>` rendered as PreFigure, every `<cascade>`
+   revealed). With source as the only input, Decision 2 makes these two load
+   flags. Is that acceptable, or should they be something else?
