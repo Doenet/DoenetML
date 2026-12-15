@@ -96,6 +96,8 @@ pub struct Core {
     last_rebuild_error: Option<String>,
     /// The last tick's failed rebuild as a diagnostic, as JSON.
     last_rebuild_diagnostic: Option<String>,
+    /// Where the last tick's failed rebuild shows its error box, as JSON.
+    last_rebuild_failure_box: Option<String>,
     /// The last tick's warnings as it ran (`doenet-w0223`), as JSON.
     last_warnings: String,
     /// The ids of the load's `words` that were refused, as JSON.
@@ -158,6 +160,7 @@ impl Core {
             last_rebuilt: false,
             last_rebuild_error: None,
             last_rebuild_diagnostic: None,
+            last_rebuild_failure_box: None,
             last_warnings: "[]".into(),
             refused_words,
         })
@@ -570,6 +573,9 @@ impl Core {
         self.last_rebuild_diagnostic = tick
             .rebuild_failure
             .map(|d| serde_json::to_string(&d).unwrap_or_default());
+        self.last_rebuild_failure_box = tick
+            .rebuild_failure_box
+            .map(|b| serde_json::to_string(&b).unwrap_or_default());
         self.last_warnings = serde_json::to_string(&tick.warnings).unwrap_or_else(|_| "[]".into());
         raw_cells(tick.changed)
     }
@@ -586,6 +592,17 @@ impl Core {
     /// (`"g.Ps[2]"`), or `u32::MAX`.
     pub fn resolve_path(&self, path: &str) -> u32 {
         self.doc.resolve_path(path).map_or(u32::MAX, CompIdx::get)
+    }
+
+    /// Component index of a dotted path as the component `origin` sees
+    /// it, as a reference written there resolves (a `<ref>` in a repeat
+    /// names its own iteration's section, #2947), or `u32::MAX`. An
+    /// `origin` past the table resolves from the document.
+    pub fn resolve_path_from(&self, path: &str, origin: u32) -> u32 {
+        let origin = ((origin as usize) < self.doc.n_components()).then(|| CompIdx::new(origin));
+        self.doc
+            .resolve_path_from(path, origin)
+            .map_or(u32::MAX, CompIdx::get)
     }
 
     pub fn component_tag(&self, idx: u32) -> Option<String> {
@@ -660,6 +677,15 @@ impl Core {
     /// document is as it was before the tick.
     pub fn last_rebuild_diagnostic_json(&self) -> Option<String> {
         self.last_rebuild_diagnostic.clone()
+    }
+
+    /// Where the last tick's failed rebuild shows its error box, as JSON
+    /// `{"at": component, "place": "before" | "after"}`: at the input whose
+    /// change was refused, in the build the document kept (DIAGNOSTICS-1.2
+    /// places it as an error's box). None when the last tick's rebuild did
+    /// not fail, or the failure has no input to show it at.
+    pub fn last_rebuild_failure_box_json(&self) -> Option<String> {
+        self.last_rebuild_failure_box.clone()
     }
 
     /// The last tick's warnings as the document ran, a JSON array of
@@ -884,6 +910,20 @@ impl Core {
             return String::new();
         }
         self.doc.selected_style(CompIdx::new(idx)).0
+    }
+
+    /// The component `idx`'s `Link` attribute names: a `<ref to="$sec">`'s
+    /// target, resolved in its scope as its `linkText` reads it (#2947);
+    /// `u32::MAX` for a link written as text, one that names nothing, or
+    /// an index past the table.
+    pub fn link_target(&self, idx: u32) -> u32 {
+        if (idx as usize) >= self.doc.n_components() {
+            return u32::MAX;
+        }
+        self.doc
+            .components
+            .link_target(CompIdx::new(idx))
+            .map_or(u32::MAX, |c| c.get())
     }
 
     /// The children component `idx` forwards a list item's lead to (ADR
