@@ -599,7 +599,7 @@
     <section class="block" id="principles">
         <div class="section-head">
             <h2>By principle and tier</h2>
-            <span class="muted">Tests tagged with each principle of <code>docs/principles/</code>, and how many hold</span>
+            <span class="muted">Tests tagged with each principle of <code>docs/principles/</code> and statement of <code>docs/tags/</code>, and how many hold</span>
         </div>
         <div id="principles-body"></div>
     </section>
@@ -651,7 +651,8 @@
             <li>
                 <b>By principle and tier</b> counts the tests tagged with each principle id
                 (<code>principle("VALUES-1.2")</code>, read from the headings of
-                <code>docs/principles/</code> by <code>src/test/principles/registry.ts</code>). A
+                <code>docs/principles/</code> by <code>src/test/principles/registry.ts</code>),
+                and each tag statement id (<code>point-1.2</code>, from <code>docs/tags/</code>). A
                 test's tier is the lowest its tags name.
                 <i>Holds</i> is a test that passes; an <code>it.fails</code> test whose gap is still
                 there is a <i>known gap</i>, and one whose body now passes holds. A test whose

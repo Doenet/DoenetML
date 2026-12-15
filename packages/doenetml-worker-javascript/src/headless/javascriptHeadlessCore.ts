@@ -363,7 +363,7 @@ export async function createJavascriptHeadlessCore({
     function toComponent(child: any): HeadlessComponent {
         return {
             componentIdx: child.componentIdx,
-            componentType: child.componentType,
+            componentType: publicComponentType(child),
         };
     }
 
@@ -418,7 +418,14 @@ export async function createJavascriptHeadlessCore({
             for (const name of propertyNames) {
                 // A property is a state variable its class marks public; any
                 // other is the core's own, and is absent like an unknown name.
-                if (target.state[name]?.public === true) {
+                // A value reference's value is its referent's, and public as
+                // the value of the type it presents as.
+                if (
+                    target.state[name]?.public === true ||
+                    (target.componentType === VALUE_REFERENCE &&
+                        name === "value" &&
+                        target.state.value)
+                ) {
                     values[name] = removeFunctionsMathExpressionClass(
                         await target.stateValues[name],
                     );
@@ -597,6 +604,21 @@ function savedStateForCore(savedState: HeadlessSavedState | null | undefined) {
         stateVariableChanges: savedState.coreState,
         initializeCounters,
     };
+}
+
+/**
+ * The component a value reference (`$P.x` drawn where only its value is
+ * read, `components/abstract/ValueRef.js`) is: the JavaScript core's own
+ * stand-in for a component of the type it presents as.
+ */
+const VALUE_REFERENCE = "_ref";
+
+/** A component's type as an author knows it: a value reference is a
+ * component of the type it presents as (`presentedComponentType`). */
+function publicComponentType(component: any): string {
+    return component.componentType === VALUE_REFERENCE
+        ? (component.presentedComponentType ?? component.componentType)
+        : component.componentType;
 }
 
 /** Compare two numbers, either of which may be `Infinity`, for a sort. */

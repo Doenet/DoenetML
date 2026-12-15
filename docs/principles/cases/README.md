@@ -21,6 +21,15 @@ to it.
 `diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
 `attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', `values.json` VALUES', `choices.json` CHOICES', `lists.json` LISTS', `copies.json` COPIES', `names.json` NAMES', and `references.json` REFERENCES'.
 
+## Cases in spec files
+
+A case can also be written in a spec file, a tag spec `docs/tags/<tag>.md` or a principle file
+`docs/principles/<family>.md`, as YAML in a fence whose info string is `yaml case`, under the
+statement it checks. The same runner reads it, in the same format as here written as YAML, and
+takes the id of the statement heading above it (`### point-1.2: …`, `### INTERACTION-1.4: …`) as
+the case's first id, so the YAML names only other ids it checks, in `principle`. The JSON cases
+here haven't moved yet (#3250).
+
 ## A case
 
 ```json
@@ -95,6 +104,40 @@ An `expect` has any of:
   Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
   left out on both sides: no case says anything about them. A diagnostic's `marks` is the source
   text between the offsets of the `position` the core reports with it (`getDiagnostics`).
+
+- `showsOf`: what single drawn components show, each `{ "name", "shows" }`: `name` the
+  component, a path from the root as a step's name is (`p`, `sec.p`, `r[2].m`); `shows` what that
+  component's part of the document shows, in the form below. A component the document draws no
+  element for (in a `<setup>`, hidden, inside something hidden, or drawing only its children, as
+  a `<group>` does) fails the check. A component inside a graph is read from what its element is
+  sent with, which the cores don't send alike: check its value instead.
+
+- `references`: what references are, written where the document doesn't have them, each
+  `{ "ref", "at", "value" }`:
+    - `ref`: the reference, as an author writes it (`$P.x`, `$m.x[3].y`).
+    - `at` (optional): where it is written, a path from the root (`$sec2`, `$r[2]`). It means
+      the same as writing the reference as the last child of that component, so one case can
+      check that `$x` is one thing in one scope and another in another. Without it, the reference
+      is written at the end of the document. `at` names an element written in the document, a
+      container (a section, a `<p>`, a graph, a repeat): a setup in a component made from its
+      content may change it with no diagnostic (on the cells core a `<text>`'s value takes in the
+      setup's text; on the JavaScript core a self-closing `<point>` loses its coordinates). In a
+      repeat, the reference is written in the template and read
+      in the iteration the path names.
+    - `value`: what it is, exactly, compared in a form both cores share: a number at
+      full precision (`32.252609`, where `shows` would read `32`); a math, written as text,
+      compared as math through math-expressions (`"(2,3)"`); a boolean or a text as it is; a
+      list, entry by entry (`[2, 3]`).
+
+  Before the document is loaded, the runner writes each of the case's reference checks into the
+  source, in a `<setup>` that is the last child of the element `at` names, or at the document's
+  end (`<setup><span name="referenceCheck_1">$P.x</span></setup>`), and loads that source; a check
+  reads the values of what the span holds (`getChildren`, `readProperties`), after the load and
+  after each step. A setup isn't drawn, so a reference check has no `shows` (the runner refuses
+  one): write the reference in the document and check `shows` or `showsOf`. The injected setup is
+  part of the source the core loads: what it saves on a `reload` is that source's state, a
+  reference in error draws its error box at the setup's place, and the diagnostics the injected
+  text causes are left out of `diagnostics`, the others marked in the case's own source.
 
 ### `shows`
 

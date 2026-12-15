@@ -1,11 +1,14 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
     malformedIdHeadings,
+    malformedTagHeadings,
     principleFamilies,
     readDocPrinciples,
+    readTagStatements,
 } from "./docHeadings";
 import { principles, principleTagDefinitions } from "./registry";
 import { principle } from "./principle";
@@ -70,7 +73,10 @@ describe("The principle registry", () => {
         expect(docPrinciples.length).toBeGreaterThan(100);
         const ids = docPrinciples.map((p) => p.id);
         expect(ids.filter((id, i) => ids.indexOf(id) !== i)).eqls([]);
-        expect(Object.keys(principles).length).eq(ids.length);
+        expect(
+            Object.values(principles).filter((p) => p.kind === "principle")
+                .length,
+        ).eq(ids.length);
     });
 
     it("reads every heading that looks like an id", () => {
@@ -98,6 +104,66 @@ describe("The principle registry", () => {
         for (const [family, files] of docs) {
             expect([...files], family).toHaveLength(1);
         }
+    });
+
+    it("finds the tag statements in docs/tags, each id once, numbered 1, 2, 3, … per tag and tier in the tag's own file", () => {
+        const statements = readTagStatements();
+        const ids = statements.map((s) => s.id);
+        expect(ids.filter((id, i) => ids.indexOf(id) !== i)).eqls([]);
+        // A tag statement's id is not a principle's.
+        for (const id of ids) {
+            expect(principles[id]?.kind, id).eq("tag");
+        }
+        expect(
+            Object.values(principles).filter((p) => p.kind === "tag").length,
+        ).eq(ids.length);
+        const numbers = new Map<string, number[]>();
+        for (const s of statements) {
+            expect(s.doc, `${s.id} (${s.doc}:${s.line})`).eq(`${s.tag}.md`);
+            const key = `${s.tag}-${s.tier}`;
+            numbers.set(key, [...(numbers.get(key) ?? []), s.number]);
+        }
+        for (const [key, list] of numbers) {
+            expect(
+                [...list].sort((a, b) => a - b),
+                `${key}.n`,
+            ).eqls(list.map((_, i) => i + 1));
+        }
+        expect(malformedTagHeadings()).eqls([]);
+    });
+
+    it("reads a tag spec's headings, and only its statements' (a fixture)", () => {
+        const dir = mkdtempSync(path.join(os.tmpdir(), "tag-specs-"));
+        writeFileSync(
+            path.join(dir, "point.md"),
+            [
+                "# `<point>`",
+                "### point-1.1: a point's coordinates come from its content",
+                "```yaml case",
+                "### point-1.9: inside a fence, not a heading",
+                "```",
+                "### point-2.1: an invariant",
+                "### Notes",
+                "### point-1.x: misspelled",
+                "### POINT-1.2: an uppercase id",
+                // Inline code, not a fence: the heading after it is read.
+                '  ```` ```doenet test="point-2.1" ````, in a paragraph',
+                "### point-2.2: after inline code",
+                "~~~",
+                "### point-1.8: inside a fence of tildes",
+                "~~~",
+            ].join("\n"),
+        );
+        writeFileSync(path.join(dir, "README.md"), "### point-1.5: no\n");
+        expect(readTagStatements(dir).map((s) => [s.id, s.tier])).eqls([
+            ["point-1.1", 1],
+            ["point-2.1", 2],
+            ["point-2.2", 2],
+        ]);
+        expect(malformedTagHeadings(dir)).eqls([
+            "point.md:8: ### point-1.x: misspelled",
+            "point.md:9: ### POINT-1.2: an uppercase id",
+        ]);
     });
 
     it("registers a tag for every tag principle() gives", () => {
@@ -130,6 +196,9 @@ describe("The principle registry", () => {
     it("principle() refuses an id the docs don't have", () => {
         expect(() => principle("INTERACTION-1.99")).toThrow(
             /"INTERACTION-1.99" is not a principle/,
+        );
+        expect(() => principle("nosuchtag-1.1")).toThrow(
+            /"nosuchtag-1.1" is not a principle .* or a tag statement/,
         );
         expect(() => principle("interaction-1.4" as any)).toThrow(
             /not a principle/,
@@ -165,7 +234,9 @@ describe("The principle registry", () => {
         const lines: string[] = [];
         for (const tier of [1, 2]) {
             const ids = [...counts.keys()].filter(
-                (id) => principles[id].tier === tier,
+                (id) =>
+                    principles[id].tier === tier &&
+                    principles[id].kind === "principle",
             );
             const named = ids.filter((id) => counts.get(id)! > 0);
             const unnamed = ids.filter((id) => counts.get(id) === 0);
@@ -184,6 +255,12 @@ describe("The principle registry", () => {
                 lines.push(`  none yet: ${unnamed.join(", ")}`);
             }
         }
+        const tagIds = [...counts.keys()].filter(
+            (id) => principles[id].kind === "tag",
+        );
+        lines.push(
+            `Tag statements: ${tagIds.filter((id) => counts.get(id)! > 0).length} of ${tagIds.length} named by a principle() call`,
+        );
         console.log(
             `principle() calls in ${new Set(calls.map((c) => c.file)).size} test files:\n` +
                 lines.join("\n"),

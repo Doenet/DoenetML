@@ -12,6 +12,9 @@ import { principles, type PrincipleId, type PrincipleTier } from "./registry";
  *   `principle("ATTRIBUTES-2.2", "INTERACTION-1.4")` is
  *   `["ATTRIBUTES-2.2", "INTERACTION-1.4", "tier1"]`.
  *
+ * A tag statement of `docs/tags/` is named the same way:
+ * `principle("point-1.2")`.
+ *
  * Name only what the test checks, not every id its name mentions in passing.
  * A test of a Tier 3 note, which has no id, is tagged `"tier3"` alone.
  *
@@ -27,7 +30,7 @@ export function principle(...ids: [PrincipleId, ...PrincipleId[]]): string[] {
     for (const id of ids) {
         if (!Object.prototype.hasOwnProperty.call(principles, id)) {
             throw new Error(
-                `principle(): "${id}" is not a principle in docs/principles`,
+                `principle(): "${id}" is not a principle in docs/principles or a tag statement in docs/tags`,
             );
         }
         if (!tags.includes(id)) {
