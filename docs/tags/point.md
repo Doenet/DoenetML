@@ -800,6 +800,16 @@ expect:
 ```
 
 ```yaml case
+name: a label written from another point's label
+doenetML: |
+    <graph><point name="P1"><label>P</label>(5,6)</point><point name="P2">(1,3)<label>$P1.label'</label></point></graph>
+expect:
+    references:
+        - { ref: $P1.label, value: "P" }
+        - { ref: $P2.label, value: "P'" }
+```
+
+```yaml case
 name: labelIsName
 doenetML: <graph><point name="A" labelIsName>(1,2)</point></graph>
 expect:
