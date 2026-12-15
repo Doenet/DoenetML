@@ -6,7 +6,7 @@ and what a variant decides.
 Part of the [DoenetML principles](README.md). `CHOICES-1.n` are Tier 1, author guarantees;
 `CHOICES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/choices.json](cases/choices.json), run on the JavaScript core and
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript core and
 the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a blank; an
 input shows its value in brackets, `[x]`. A value the DoenetML
 leaves to chance is written `«a»`: whatever the selection draws, the same wherever `«a»` appears
@@ -56,6 +56,61 @@ brings back the draws it had.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: an extend and a copyWithState show the same pick, and a reload keeps it
+doenetML: <selectFromSequence name="s" from="1" to="1000"/><p>|$s|<selectFromSequence extend="$s"/>|<selectFromSequence copyWithState="$s"/>|</p>
+variants: [1, 2]
+expect: { shows: «a» |«a»|«a»|«a»| }
+steps:
+    - do: reload
+      expect: { shows: «a» |«a»|«a»|«a»| }
+```
+
+```yaml case
+name: what a picked option holds stays live
+doenetML: <mathInput name="mi" prefill="x"/><select><option><p>a $mi</p></option><option><p>b $mi</p></option></select>
+variants: [1, 2]
+expect: { shows: "[x] «o» x" }
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[y] «o» y" }
+```
+
+```yaml case
+principle: CHOICES-2.2
+name: a selection in a case hidden and shown again is not made again
+doenetML: <booleanInput name="b"/><conditionalContent condition="$b"><selectFromSequence from="1" to="1000"/></conditionalContent>
+expect: { shows: "[false]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] «a»" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] «a»" }
+    - do: reload
+      expect: { shows: "[true] «a»" }
+```
+
+```yaml case
+name: a reload brings back a sampler's draws
+doenetML: <sampleRandomNumbers from="1" to="1000" type="discreteUniform"/>
+expect: { shows: «a» }
+steps:
+    - do: reload
+      expect: { shows: «a» }
+```
+
 ### CHOICES-1.2: the reader decides whether a selection appears, never what it chooses from, and every selection can be made
 
 **Rule.** What a selection chooses from comes from what the author wrote, never from what the
@@ -91,6 +146,45 @@ an error does.
 **Status.** Known violations: #2563 (failures still an error in some variants only, and false
 errors), #2578 (what counts as changeable by a reader), #2506 (a warning decided once content is
 made).
+
+**Cases.**
+
+```yaml case
+principle: CHOICES-2.1
+name: a selection can't read an input
+doenetML: <mathInput name="n" prefill="3"/><selectFromSequence from="1" to="$n"/>
+expect:
+    shows: "[3] ⟦e0070⟧"
+    diagnostics:
+        - { level: error, marks: to="$n", code: doenet-e0070 }
+expectedFailures:
+    cells: { ref: "#3163", reason: 'the error marks the whole <selectFromSequence>, not to="$n"' }
+```
+
+```yaml case
+principle: CHOICES-2.2
+name: a reader can make a selection appear
+doenetML: <booleanInput name="b"/><conditionalContent condition="$b"><selectFromSequence from="5" to="5"/></conditionalContent>
+expect: { shows: "[false]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 5" }
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: a selection that can't always be made is an error in every variant
+doenetML: <selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a" numToSelect="3"/>
+variants: [1, 2, 3]
+expect:
+    shows: «a» ⟦e0073⟧
+    diagnostics:
+        - level: error
+          marks: <selectFromSequence from="1" to="$a" numToSelect="3"/>
+          code: doenet-e0073
+```
 
 ### CHOICES-2.1: what a selection chooses from comes from the DoenetML, the variant and its position
 
@@ -130,6 +224,62 @@ parameter may take: CHOICES-2.6. What "can change by a reader" means is DIAGNOST
 
 **Status.** Known violations: #2578.
 
+**Cases.**
+
+```yaml case
+name: a selection may exclude what another selected
+doenetML: <selectFromSequence name="a" from="1" to="2" hide/><selectFromSequence name="b" from="1" to="2" exclude="$a" hide/><number>$a+$b</number>
+variants: [1, 2, 3]
+expect:
+    shows: "3"
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence name="b" from="1" to="2" exclude="$a" hide/>
+          code: doenet-i0034
+expectedFailures:
+    cells: { ref: "#3222", reason: no info that some variants may repeat }
+```
+
+```yaml case
+name: a selection may read the iteration's index
+doenetML: <repeatForSequence from="1" to="3" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>
+expect:
+    shows: 1 2 3
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence from="$i" to="$i"/>
+          code: doenet-i0027
+expectedFailures:
+    cells:
+        ref: "#3012"
+        reason: 'an index in from and to: "its sequence can be empty", an error in each iteration'
+```
+
+```yaml case
+name: a selection can't read what a reader can drag
+doenetML: <graph><point name="P">(3,2)</point></graph><selectFromSequence from="1" to="$P.x"/>
+expect:
+    shows: "[graph] ⟦e0070⟧"
+    diagnostics:
+        - { level: error, marks: to="$P.x", code: doenet-e0070 }
+expectedFailures:
+    cells: { ref: "#3163", reason: 'the error marks the whole <selectFromSequence>, not to="$P.x"' }
+```
+
+```yaml case
+name: a selection can't read a sampler
+doenetML: <sampleRandomNumbers name="r" from="1" to="5" type="discreteUniform"/><selectFromSequence from="1" to="$r"/>
+expect:
+    shows: «r» ⟦e0070⟧
+    diagnostics:
+        - level: error
+          marks: to="$r"
+          quotes: [$r]
+          code: doenet-e0070
+expectedFailures:
+    cells: { ref: "#3011", reason: "no error: the selection reads the sampler's draw" }
+```
+
 ### CHOICES-2.2: whether a selection exists may depend on the reader
 
 **Rule.** A selection in a case whose condition reads an input, or in an iteration of a
@@ -144,6 +294,19 @@ The condition and the count are not parameters of the selection.
 **Related.** CHOICES-1.2, CHOICES-2.3.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: iterations an input adds make their selections
+doenetML: <mathInput name="n" prefill="1"/><repeatForSequence to="$n"><selectFromSequence from="7" to="7"/></repeatForSequence>
+expect: { shows: "[1] 7" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] 7 7 7" }
+```
 
 ### CHOICES-2.3: a selection made later is the one its position gives
 
@@ -163,6 +326,33 @@ changed, as a sampler should.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+principle: CHOICES-1.7
+name: an iteration's selection depends only on its position
+doenetML: <mathInput name="n" prefill="1"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
+expect: { shows: "[1] |«a»" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] |«a»|«b»|«c»" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] |«a»" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] |«a»|«b»|«c»" }
+    - do: reload
+      expect: { shows: "[3] |«a»|«b»|«c»" }
+    - do: load
+      doenetML: <mathInput name="n" prefill="3"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
+      expect: { shows: "[3] |«a»|«b»|«c»" }
+```
+
 ### CHOICES-2.4: a selection never fails by chance
 
 **Rule.** If a valid choice exists, the selection finds one, drawing among the valid choices
@@ -179,6 +369,40 @@ at load (CHOICES-2.5).
 **Related.** CHOICES-1.2, CHOICES-2.5.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a selection finds its one valid combination
+doenetML: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
+variants: [1, 2, 3, 4]
+expect:
+    shows: 2 3
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
+          code: doenet-i0032
+expectedFailures:
+    cells: { ref: "#3222", reason: no info that some variants may repeat }
+```
+
+```yaml case
+principle: CHOICES-2.5
+name: a coprime request with no coprime values is an error at load
+doenetML: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
+variants: [1, 2]
+expect:
+    shows: ⟦e0042⟧
+    diagnostics:
+        - level: error
+          marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
+          code: doenet-e0042
+        - level: info
+          marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
+          code: doenet-i0026
+expectedFailures:
+    cells: { ref: "#3222", reason: no info that some variants may repeat }
+```
 
 ### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
 
@@ -207,6 +431,43 @@ rounded up ends at `to` exactly.
 **Status.** Known violations: #2563 (a `<selectRandomNumbers>`'s parameters aren't checked; a
 selection whose parameters read nothing from the variant, or a `copy` with parameters of its own,
 fails when it is made, in some variants only; false errors).
+
+**Cases.**
+
+```yaml case
+name: a selection proven possible over the range it reads
+doenetML: <selectFromSequence name="a" from="5" to="10"/><selectFromSequence from="1" to="$a" numToSelect="3"/>
+variants: [1, 2, 3]
+expect:
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence from="1" to="$a" numToSelect="3"/>
+          code: doenet-i0027
+expectedFailures:
+    cells: { ref: "#3222", reason: no info that some variants may repeat }
+```
+
+```yaml case
+name: an iteration index ranges over every iteration
+doenetML: <repeatForSequence from="1" to="10" indexName="i"><selectFromSequence from="1" to="$i" numToSelect="3"/></repeatForSequence>
+expect:
+    diagnostics:
+        - level: error
+          marks: <selectFromSequence from="1" to="$i" numToSelect="3"/>
+          code: doenet-e0073
+```
+
+```yaml case
+name: one value from 1 to the index can always be drawn
+doenetML: <repeatForSequence from="1" to="10" indexName="i"><selectFromSequence from="1" to="$i"/></repeatForSequence>
+expect:
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence from="1" to="$i"/>
+          code: doenet-i0027
+expectedFailures:
+    cells: { ref: "#3222", reason: no info that some variants may repeat }
+```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check
 
@@ -238,6 +499,37 @@ as `selectWeight`, isn't held to this rule. The list of forms may grow.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a parameter the load can't analyse is an error at it
+doenetML: <selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a^2+5"/>
+expect:
+    shows: «a» ⟦e0074⟧
+    diagnostics:
+        - level: error
+          marks: to="$a^2+5"
+          quotes: [$a^2]
+          code: doenet-e0074
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: the error marks the whole <selectFromSequence>, and doesn't quote $a^2
+```
+
+```yaml case
+name: a parameter may read a number holding analysable content
+doenetML: <selectFromSequence name="a" from="3" to="3" hide/><number name="m">$a + 2</number><selectFromSequence from="1" to="$m" numToSelect="5" sort/>
+expect:
+    shows: 5 1 2 3 4 5
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence from="1" to="$m" numToSelect="5" sort/>
+          code: doenet-i0027
+expectedFailures:
+    cells: { ref: "#3222", reason: no info that some variants may repeat }
+```
+
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
 
 **Rule.** Selections that read each other form an order, and ranges flow forward through it: a
@@ -253,6 +545,38 @@ an error at a component on it, and the rest renders (DIAGNOSTICS-2.5).
 **Related.** CHOICES-2.5, DIAGNOSTICS-2.5, NAMES-1.7.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a selection may read one written after it
+doenetML: <selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>
+expect:
+    shows: 1 2 3 3
+    diagnostics:
+        - level: info
+          marks: <selectFromSequence from="1" to="$a" numToSelect="3" sort/>
+          code: doenet-i0027
+expectedFailures:
+    cells: { ref: "#3222", reason: no info that some variants may repeat }
+```
+
+```yaml case
+name: selections reading each other in a cycle are an error
+doenetML: <selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>
+expect:
+    shows: ⟦e0005⟧ ⟦e0005⟧
+    diagnostics:
+        - { level: error, marks: $b, code: doenet-e0005 }
+        - { level: error, marks: $a, code: doenet-e0005 }
+        - level: info
+          marks: <selectFromSequence name="a" from="1" to="$b"/>
+          code: doenet-i0027
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: e0005 marks the first tag, and the second is a separate cells-choice-domain error
+```
 
 ### CHOICES-2.8: every option, case and template is checked, picked or not
 
@@ -272,6 +596,26 @@ whichever is picked or shown, in every variant.
 
 **Status.** Known violations: #2506 (a warning a component decides is reported only once its
 content is made).
+
+**Cases.**
+
+```yaml case
+name: an error in an option not picked is reported
+doenetML: <select><option><p>$nothing</p></option><option><p>b</p></option></select>
+variants: [1, 2]
+expect:
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+```
+
+```yaml case
+name: a warning in an option not picked is reported
+doenetML: <select><option><p><math simplify simplify="none">x+x</math></p></option><option><p>b</p></option></select>
+variants: [1, 2]
+expect:
+    diagnostics:
+        - { level: warning, marks: simplify="none", code: doenet-w0201 }
+```
 
 ---
 
@@ -294,6 +638,34 @@ condition as it changes.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: the first case whose condition is true is shown, else the else
+doenetML: <mathInput name="n" prefill="2"/><conditionalContent><case condition="$n > 1">big</case><case condition="$n > 0">positive</case><else>other</else></conditionalContent>
+expect: { shows: "[2] big" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] positive" }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "[-1] other" }
+```
+
+```yaml case
+name: the single-case form shows its children or nothing
+doenetML: <booleanInput name="b"/><conditionalContent condition="$b"><p>shown</p></conditionalContent>
+expect: { shows: "[false]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] shown" }
+```
+
 ### CHOICES-1.4: what a reader entered in a case stays with that case, through switches and reloads
 
 **Rule.** A case that is hidden and shown again comes back with what the reader entered in it,
@@ -307,6 +679,37 @@ and so does each case after a reload. Its selections are the ones it made (CHOIC
 **Related.** CHOICES-1.1, SAVING-1.1, SAVING-2.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: what was entered in a case comes back with it, and after a reload
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="m"/></case><else><mathInput name="m"/></else></conditionalContent>
+expect: { shows: "[false] []" }
+steps:
+    - do: typeMath
+      name: m
+      value: x
+      expect: { shows: "[false] [x]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] []" }
+    - do: typeMath
+      name: m
+      value: y
+      expect: { shows: "[true] [y]" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [x]" }
+    - do: reload
+      expect: { shows: "[false] [x]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [y]" }
+```
 
 ### CHOICES-1.5: a name inside a choice is visible when every branch declares it, with one type
 
@@ -363,6 +766,150 @@ branch holds a text.
 **Status.** Known violations: #2686 (a container reached through a case, `$cc[1].r`), #2851 (a
 `<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes).
 
+**Cases.**
+
+```yaml case
+name: a name every case declares is visible, bare and through the conditional
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>$x $cc.x</p>
+expect: { shows: "[false] 2 2 2" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a name the else lacks is an error at the reference
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$x</p>
+expect:
+    shows: "[false] no ⟦e0093⟧"
+    diagnostics:
+        - { level: error, marks: $x, code: doenet-e0093 }
+```
+
+```yaml case
+name: a name of different types in the cases is an error, bare and on a tag
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><text name="x">a</text></else></conditionalContent><p>$x</p><math extend="$x"/>
+expect:
+    shows: "[false] a ⟦e0094⟧ ⟦e0094⟧"
+    diagnostics:
+        - { level: error, marks: $x, code: doenet-e0094 }
+        - { level: error, marks: <math extend="$x"/>, code: doenet-e0094 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "names inside a choice are private there: both are an unknown reference, the tag's marked at $x"
+```
+
+```yaml case
+name: with no else, the name is a blank while no case is shown
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case></conditionalContent><p>[$x]</p>
+expect: { shows: "[false] [＿]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 1 [1]" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+```
+
+```yaml case
+name: a number in one case and a math in another are one type
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><number name="x">1</number></case><else><math name="x">y</math></else></conditionalContent><p>$x</p>
+expect: { shows: "[false] y y" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+```
+
+```yaml case
+name: a group of one math in one case and a math in another match
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><group name="x"><math>1</math></group></case><else><math name="x">2</math></else></conditionalContent><p>|$x|</p>
+expect: { shows: "[false] 2 |2|" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 1 |1|" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+```
+
+```yaml case
+name: a repeat of maths and a select of several maths are both a collection of maths
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p>$x[2]</p>
+expect: { shows: "[false] 3 3 3" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 1 2 2" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+```
+
+```yaml case
+name: an index into cases holding several components is an error
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent><p>$cc[1]</p>
+expect:
+    shows: "[false] 3 ⟦e0095⟧"
+    diagnostics:
+        - { level: error, marks: "$cc[1]", code: doenet-e0095 }
+```
+
+```yaml case
+principle: NAMES-1.2
+name: a name beside the conditional makes it ambiguous
+doenetML: <math name="x">3</math><booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>$x</p>
+expect:
+    shows: 3 [false] 2 ⟦e0105⟧
+    diagnostics:
+        - { level: error, marks: $x, code: doenet-e0105 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "names inside a choice are private there: $x is the x beside it, with no error"
+```
+
+```yaml case
+name: a name every option of a one-pick select declares is visible
+doenetML: <select name="s"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>|$x|$s.x|</p>
+variants: [1, 2]
+expect: { shows: «a» |«a»|«a»| }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+```
+
+```yaml case
+name: names in a select of several stay private
+doenetML: <select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">1</math></option></select><p>|$x|$s[2].x|</p>
+expect:
+    shows: 1 1 |⟦e0104⟧|1|
+    diagnostics:
+        - { level: error, marks: $x, code: doenet-e0104 }
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
@@ -394,6 +941,94 @@ only says how bare text becomes options.
 
 **Status.** Known violations: #2674 (`$cc.numItems` is a warning and a blank).
 
+**Cases.**
+
+```yaml case
+name: an index after a conditional reaches into what it shows
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point></else></conditionalContent><p>$cc[2]</p>
+expect: { shows: "[false] (3, 4) 4" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] (1, 2) 2" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: an index after a <conditionalContent> is an error (cells-not-indexable)
+```
+
+```yaml case
+name: an index after a conditional showing nothing is a blank
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case></conditionalContent><p>|$cc[2]|</p>
+expect:
+    shows: "[false] |＿|"
+    diagnostics:
+        - { level: info, marks: "$cc[2]", code: doenet-w0104 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] (1, 2) |2|" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: an index after a <conditionalContent> is an error (cells-not-indexable)
+```
+
+```yaml case
+name: an index after a select that picks one reaches into its pick
+doenetML: <select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p>|$s[2]|</p>
+variants: [1, 2]
+expect: { shows: "(«a», «b») |«b»|" }
+expectedFailures:
+    cells: { ref: "#3163", reason: an index after a one-pick select is a blank }
+```
+
+```yaml case
+name: an index after a select of several picks an item
+doenetML: <select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p>|$s[2]|</p>
+expect: { shows: "(1, 2) (1, 2) |(1, 2)|" }
+```
+
+```yaml case
+name: an extend of a select that picks one picks one
+doenetML: <select name="s"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><select name="t" extend="$s"/><p>|$t[2]|</p>
+expect: { shows: "(1, 2) (1, 2) |2|" }
+expectedFailures:
+    cells: { ref: "#3163", reason: an extend of a <select> is refused (cells-banned) }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a conditional has no numItems
+doenetML: <conditionalContent name="cc" condition="true"><math>1</math></conditionalContent><p>$cc.numItems</p>
+expect:
+    shows: 1 ⟦e0106⟧
+    diagnostics:
+        - { level: error, marks: $cc.numItems, code: doenet-e0106 }
+expectedFailures:
+    js: { ref: "#2674", reason: a warning w0104 and a blank }
+```
+
+```yaml case
+name: a select between unlike options works
+doenetML: <select><option><math>x</math></option><option><text>hi</text></option></select>
+variants: [1, 2]
+expect: { shows: «a» }
+```
+
+```yaml case
+principle: REFERENCES-2.2
+name: a tag made from a select of unlike options is an error
+doenetML: <select name="s"><option><math>x</math></option><option><text>hi</text></option></select><math extend="$s"/>
+variants: [1, 2]
+expect:
+    shows: «a» ⟦e0066⟧
+    diagnostics:
+        - { level: error, marks: <math extend="$s"/>, code: doenet-e0066 }
+```
+
 ---
 
 ## Variants
@@ -412,6 +1047,18 @@ variant, on any device.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: the same variant gives the same selection
+doenetML: <selectFromSequence from="1" to="1000"/>
+variants: [1, 2, 3]
+expect: { shows: «a» }
+steps:
+    - do: load
+      expect: { shows: «a» }
+```
+
 ### CHOICES-1.7: adding content that isn't random doesn't change a variant's selections
 
 **Rule.** Adding, removing or changing content that makes no random choice, anywhere in the
@@ -429,6 +1076,22 @@ document, leaves every selection of every variant as it was.
 **Related.** CHOICES-1.6, CHOICES-2.11.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: content that isn't random, added before or after, keeps the selection
+doenetML: <selectFromSequence from="1" to="1000"/>
+variants: [1, 2, 3]
+expect: { shows: «a» }
+steps:
+    - do: load
+      doenetML: <p>new</p><selectFromSequence from="1" to="1000"/>
+      expect: { shows: new «a» }
+    - do: load
+      doenetML: <selectFromSequence from="1" to="1000"/><p>new</p>
+      expect: { shows: «a» new }
+```
 
 ### CHOICES-2.9: a `<variantControl>` that can't be honored is an error at its attribute, and the document still loads
 
@@ -454,6 +1117,41 @@ and the document loads with a fallback:
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: an empty variantsToInclude is an error at it
+doenetML: <variantControl numVariants="3" variantsToInclude=""/><p>hi</p>
+expect:
+    shows: hi
+    diagnostics:
+        - { level: error, marks: variantsToInclude="", code: doenet-e0072 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the cells core ignores <variantControl>: no error" }
+```
+
+```yaml case
+name: a variant name written twice is an error at variantNames
+doenetML: <variantControl numVariants="3" variantNames="a b a"/><p>hi</p>
+expect:
+    shows: hi
+    diagnostics:
+        - { level: error, marks: variantNames="a b a", code: doenet-e0086 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the cells core ignores <variantControl>: no error" }
+```
+
+```yaml case
+name: a reference in numVariants is an error at it
+doenetML: <variantControl numVariants="$n"/><number name="n">3</number><p>hi</p>
+expect:
+    shows: 3 hi
+    diagnostics:
+        - { level: error, marks: numVariants="$n", code: doenet-e0085 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the cells core ignores <variantControl>: no error" }
+```
+
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
 
 **Rule.** With unique variants (the default), each variant is a different combination of the
@@ -478,6 +1176,23 @@ page on unique variants (DIAGNOSTICS-2.1).
 **Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
 whose options depend on another selection claims more variants than it has), #3222 (the info's
 wording and link).
+
+**Cases.**
+
+```yaml case
+name: variants named without numVariants
+doenetML: <variantControl variantNames="apple banana cherry"/><select><option selectForVariants="apple">a</option><option selectForVariants="banana">b</option><option selectForVariants="cherry">c</option></select>
+variants: [1, 2, 3]
+expect:
+    shows: «v»
+    diagnostics:
+        - level: info
+          marks: <select><option selectForVariants="apple">a</option><option selectForVariants="banana">b</option><option selectForVariants="cherry">c</option></select>
+          code: doenet-i0025
+expectedFailures:
+    js: { ref: "#2653", reason: error e0033 (no options for a fourth variant name) }
+    cells: { ref: "#3222", reason: no info that some variants may repeat }
+```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them
 
@@ -510,6 +1225,32 @@ section's variants can rely on what each of them is, wherever the section is use
 **Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core ignores
 `<variantControl>` and reports one variant; it seeds each selection from the variant and the
 selection's stable key, which isn't this scheme).
+
+**Cases.**
+
+```yaml case
+name: a section with its own one variant makes the same selection in every document variant
+doenetML: <section><variantControl numVariants="1"/><p>|<selectFromSequence from="1" to="1000"/>|</p></section><selectFromSequence from="1" to="1000"/>
+expect: { shows: "|«a»| «b»" }
+steps:
+    - do: load
+      variant: 2
+      expect: { shows: "|«a»| «c»" }
+    - do: load
+      variant: 3
+      expect: { shows: "|«a»| «d»" }
+```
+
+```yaml case
+name: adding a random component outside a section with its own variants keeps the section's selection
+doenetML: <section><variantControl numVariants="1"/><p>|<selectFromSequence from="1" to="1000"/>|</p></section>
+variants: [1, 2, 3]
+expect: { shows: "|«a»|" }
+steps:
+    - do: load
+      doenetML: <selectFromSequence from="1" to="1000"/><section><variantControl numVariants="1"/><p>|<selectFromSequence from="1" to="1000"/>|</p></section>
+      expect: { shows: «b» |«a»| }
+```
 
 ---
 

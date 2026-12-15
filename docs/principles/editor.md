@@ -7,7 +7,7 @@ Part of the [DoenetML principles](README.md). Every principle here is Tier 2, `E
 govern authoring, not what a document computes. Tier 3 behavior has no id.
 
 These principles are about the editor, which the principle cases (run on the cores) can't
-check, so there is no `cases/editor.json`. Every example is a test in
+check, so its principles have no **Cases.** Every example is a test in
 `packages/lsp-tools/test/editor-principles.test.ts`, run through the language server's tools with
 the Rust name resolver, as the editor runs them. In an example, `‸` marks the cursor. Where the
 editor differs from a principle today, its test is an expected failure that names the issue.

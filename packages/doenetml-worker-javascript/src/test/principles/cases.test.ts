@@ -1,16 +1,15 @@
 /**
- * The principle cases (`docs/principles/cases/*.json`) and the cases of the
- * spec files (`docs/tags/*.md`, `docs/principles/*.md`: fenced `yaml case`
- * blocks under the statement they check, read by `./specCases.ts`), run on
- * every core
+ * The cases of the spec files, the principle files (`docs/principles/*.md`)
+ * and the tag specs (`docs/tags/*.md`): fenced `yaml case` blocks under the
+ * statement they check, read by `./specCases.ts`. They run on every core
  * through the core-neutral `HeadlessCore` interface (`@doenet/utils`): the
  * JavaScript core (`createJavascriptHeadlessCoreFactory`) and the cells core
  * (`createCellsHeadlessCoreFactory`, `packages/doenetml-worker/src/cells/
  * headless.ts`). One test per case and core, tagged with the case's
  * principles.
  *
- * The format, and what `shows` is, are in `docs/principles/cases/README.md`;
- * the spec files' form of it is in `docs/tags/README.md`.
+ * The format, and what `shows` is, are in `docs/principles/README.md`
+ * ("Cases"); the tag specs' use of it is in `docs/tags/README.md`.
  *
  * - A case passes when every check after the load and after each step holds.
  * - A case listed under its core in `expectedFailures` (`js`, `cells`) must
@@ -499,11 +498,10 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 for (const { file, cases } of caseFiles) {
                     describe(file, () => {
                         for (const c of cases) {
-                            const ids = (
-                                Array.isArray(c.principle)
-                                    ? c.principle
-                                    : [c.principle]
-                            ) as [PrincipleId, ...PrincipleId[]];
+                            const ids = c.principle as [
+                                PrincipleId,
+                                ...PrincipleId[],
+                            ];
                             const expected = c.expectedFailures?.[coreName];
                             it(
                                 `${ids.join(", ")}: ${c.name}`,

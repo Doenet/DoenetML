@@ -6,7 +6,7 @@ is found in [names.md](names.md).
 Part of the [DoenetML principles](README.md). `REFERENCES-1.n` are Tier 1, author guarantees;
 `REFERENCES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/references.json](cases/references.json), run on the JavaScript
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript
 core and the cells core, except where Coverage gaps says otherwise. A result reads "shows" for what
 the rendered document shows, and `＿` for a blank; an input shows its
 value in brackets, `[x]`, and a graph or an answer shows as `[graph]` or `[answer]`. "Type `x` in
@@ -75,6 +75,145 @@ DIAGNOSTICS-2.7, CHOICES-1.5.
 type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`
 or a repeat's iteration lack their info).
 
+**Cases.**
+
+```yaml case
+name: a tag whose referent can never be found is an error at the reference
+doenetML: <p><math extend="$nothing"/></p><p>a</p>
+expect:
+    shows: ⟦e0104⟧ a
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    cells: { ref: "#3075", reason: "a blank and the box, the error not marked as the bare one's" }
+```
+
+```yaml case
+name: a tag of an index that names nothing now is missing, with an info, until it names one
+doenetML: <list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>
+expect:
+    shows: 1, 2 [3] ＿
+    diagnostics:
+        - { level: info, marks: '<math extend="$l[$i]"/>', code: doenet-i0054 }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          shows: 1, 2 [1] 1
+          diagnostics: []
+expectedFailures:
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: a missing number is a blank, not NaN
+doenetML: <list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>
+expect:
+    shows: 1, 2 [3] ＿
+    diagnostics:
+        - { level: info, marks: '<number extend="$l[$i]"/>', code: doenet-i0054 }
+expectedFailures:
+    js: { ref: "#3235", reason: the flat document shows the missing <number> as NaN }
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: a missing container is a blank, and comes back with its own children
+doenetML: <repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>
+expect:
+    shows: 1 2 [3] ＿ end
+    diagnostics:
+        - { level: info, marks: '<p extend="$r[$i]">note</p>', code: doenet-i0054 }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          shows: 1 2 [1] 1note end
+          diagnostics: []
+expectedFailures:
+    js: { ref: "#3235", reason: the flat document shows the missing <p> as nothing }
+    cells: { ref: "#3163", reason: a <p> extend through an index is refused }
+```
+
+```yaml case
+name: a missing input has no box
+doenetML: <repeat name="r" for="1 2"><mathInput name="mi"/></repeat><mathInput name="i" prefill="3"/><p><mathInput extend="$r[$i].mi"/></p>
+expect:
+    shows: "[] [] [3] ＿"
+    diagnostics:
+        - { level: info, marks: '<mathInput extend="$r[$i].mi"/>', code: doenet-i0054 }
+steps:
+    - do: typeMath
+      name: i
+      value: "2"
+      expect:
+          shows: "[] [] [2] []"
+          diagnostics: []
+expectedFailures:
+    js: { ref: "#3235", reason: the flat document shows the missing input as a box }
+    cells: { ref: "#3163", reason: an input extend through an index is refused }
+```
+
+```yaml case
+name: a point from a value that isn't a tuple is missing, with an info, and not drawn
+doenetML: <mathInput name="mi" prefill="(1,2)"/><graph><point name="P" extend="$mi"/></graph><p>$P.x</p>
+expect:
+    shows: "[(1, 2)] [graph] 1"
+    diagnostics: []
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect:
+          shows: "[x] [graph] ＿"
+          diagnostics:
+              - { level: info, marks: <point name="P" extend="$mi"/>, code: doenet-i0053 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <point> from a <mathInput> is refused }
+```
+
+```yaml case
+name: a tag of a conditionalContent holding nothing now is missing, with an info
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case></conditionalContent><p><math extend="$cc"/></p>
+expect:
+    shows: "[false] ＿"
+    diagnostics:
+        - { level: info, marks: <math extend="$cc"/>, code: doenet-i0055 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 1 1"
+          diagnostics: []
+expectedFailures:
+    cells: { ref: "#3163", reason: a <math> from a <conditionalContent> is refused }
+```
+
+```yaml case
+name: a name on a missing tag reads it as missing
+doenetML: <list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math name="m" extend="$l[$i]"/> $m.value</p>
+expect:
+    shows: 1, 2 [3] ＿ ＿
+    diagnostics:
+        - { level: info, marks: '<math name="m" extend="$l[$i]"/>', code: doenet-i0054 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: hide still hides a missing tag
+doenetML: <list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]" hide/>a</p>
+expect:
+    shows: 1, 2 [3] a
+    diagnostics:
+        - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no info }
+```
+
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
 
 **Rule.** `$x` means `<T extend="$x"/>`, where T is the tag `$x` stands for: x's own tag, or an
@@ -101,6 +240,67 @@ once it has any of these it is no longer the bare form.
 
 **Status.** Known violations: #1499 (a bare index that names nothing now has no info).
 
+**Cases.**
+
+```yaml case
+name: $m and <math extend="$m"/> show the same
+doenetML: <math name="m">x</math><p>$m</p><p><math extend="$m"/></p>
+expect: { shows: x x x }
+```
+
+```yaml case
+name: with no referent, the bare form and the tag report the same error
+doenetML: <p>$nothing</p><p><math extend="$nothing"/></p>
+expect:
+    shows: ⟦e0104⟧ ⟦e0104⟧
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the tag shows a blank beside its box }
+```
+
+```yaml case
+name: a bare reference to an input and a math made from it agree
+doenetML: <mathInput name="mi" prefill="x"/><p>$mi <math extend="$mi"/></p>
+expect: { shows: "[x] x x" }
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[y] y y" }
+```
+
+```yaml case
+name: a bare index that names nothing now is a blank with an info, as the tag is
+doenetML: <list name="l">1 2</list><mathInput name="i" prefill="3"/><p>$l[$i]</p>
+expect:
+    shows: 1, 2 [3] ＿
+    diagnostics:
+        - { level: info, marks: "$l[$i]", code: doenet-i0054 }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          shows: 1, 2 [1] 1
+          diagnostics: []
+expectedFailures:
+    js: { ref: "#1499", reason: a bare index past an end that can change has no info }
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: a bare reference to a case is an error, as its extend is
+doenetML: <conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>
+expect:
+    shows: a ⟦e0061⟧
+    diagnostics:
+        - { level: error, marks: $c, code: doenet-e0061 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a named case is refused with a warning }
+```
+
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
 
 **Rule.** The two forms are built the same way, so they agree on every property and behave the
@@ -116,6 +316,20 @@ before and after the source is hidden.
 **Related.** REFERENCES-1.2, INHERITANCE-2.4.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: as an operand, the two forms agree
+doenetML: <math name="m">x</math><p><math>$m+1</math> <math><math extend="$m"/>+1</math></p>
+expect: { shows: x x + 1 x + 1 }
+```
+
+```yaml case
+name: the two forms show the source's display settings alike
+doenetML: <number name="n" displayDigits="2">3.14159</number><p>$n <number extend="$n"/></p>
+expect: { shows: 3.1 3.1 3.1 }
+```
 
 ### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
 
@@ -158,6 +372,79 @@ INHERITANCE-2.4.
 `<choice>` or `<ref>` shows the linked input for `$g` where it should read its value; a wrapper of
 one isn't typed at load as its input's value; a wrapper of several is read, not a mismatch; what a
 wrapper holds is counted as the document runs).
+
+**Cases.**
+
+```yaml case
+name: a reference to an input is its value; an extend with its tag is the input again
+doenetML: <mathInput name="mi" prefill="x"/><p>$mi</p><p><mathInput extend="$mi"/></p>
+expect: { shows: "[x] x [x]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[y] y [y]" }
+```
+
+```yaml case
+name: a text input and a boolean input are their values
+doenetML: <textInput name="ti" prefill="hi"/><booleanInput name="bi"/><p>$ti $bi</p>
+expect: { shows: "[hi] [false] hi false" }
+```
+
+```yaml case
+name: a path ending at an input is its value
+doenetML: <group name="g"><mathInput name="mi" prefill="1"/></group><p>$g.mi</p>
+expect: { shows: "[1] 1" }
+```
+
+```yaml case
+name: a bare group shows its input again, linked; where a value is read it is the value
+doenetML: <group name="g"><mathInput name="mi" prefill="1"/></group><p>$g</p><p><math>$g + 1</math></p>
+expect: { shows: "[1] [1] 1 + 1" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "[2] [2] 2 + 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a bare $g is refused }
+```
+
+```yaml case
+name: a bare reference to a paragraph shows its input again, linked
+doenetML: <p name="p">a <mathInput name="mi" prefill="1"/></p>$p
+expect: { shows: "a [1] a [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "a [2] a [2]" }
+```
+
+```yaml case
+name: a group of one input in a text is the input's value
+doenetML: <group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>
+expect: { shows: "[7] 7" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a bare $g is refused }
+```
+
+```yaml case
+name: a reference to an award is whether it was awarded
+doenetML: <answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>
+expect: { shows: "[answer] false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: {}
+    - do: submit
+      name: a
+      expect: { shows: "[answer] true" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a bare $aw is refused }
+```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
 
@@ -202,6 +489,98 @@ an input read as a number; the error says where it belongs.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+principle: LISTS-2.8
+name: an input in a group in a list of maths is an error, as in any list of values
+doenetML: <list type="math"><group><mathInput/> 4</group> 3</list>
+expect:
+    shows: ⟦e0100⟧ 4, 3
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a group in a list of values: cells-no-default-prop" }
+```
+
+```yaml case
+name: an input in a value tag is an error at the input
+doenetML: <math><mathInput/></math><p>a</p>
+expect:
+    shows: ⟦e0100⟧ a
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3075", reason: an unsupported error at the <math> }
+```
+
+```yaml case
+name: an input under a tag that reads its children is an error at any depth
+doenetML: <tally><group><mathInput/> <math>4</math></group></tally>
+expect:
+    shows: ⟦e0100⟧ 1
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3075", reason: an error at the <tally> }
+```
+
+```yaml case
+name: a wrapper of several under a tag that shows its items is content, inputs and all
+doenetML: <shuffle><group><mathInput/> text</group></shuffle>
+expect: { shows: "[] text" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <shuffle> of a <group> is refused }
+```
+
+```yaml case
+name: an input in a choice of an inline choice input is an error
+doenetML: <choiceInput inline><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>
+expect:
+    diagnostics:
+        - { level: error, marks: <textInput prefill="alpha"/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
+```yaml case
+name: inline is written literally
+doenetML: <boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</choice><choice>b</choice></choiceInput>
+expect:
+    diagnostics:
+        - { level: error, marks: inline="$b", code: doenet-e0090 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
+```yaml case
+name: a reference in a ref is the input's value
+doenetML: <mathInput name="mi" prefill="1"/><ref to="$mi">go to $mi</ref>
+expect: { shows: "[1] go to 1" }
+```
+
+```yaml case
+name: an input in a setup is shown wherever it is extended, all tied to one input
+doenetML: <setup><mathInput name="mi" prefill="2"/></setup><p>$mi</p><p><mathInput extend="$mi"/><mathInput extend="$mi"/></p>
+expect: { shows: "2 [2] [2]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect: { shows: "3 [3] [3]" }
+```
+
+```yaml case
+name: a copy pastes an input, under the same rule
+doenetML: <mathInput name="mi" prefill="1"/><math><mathInput copy="$mi"/></math><p>a</p>
+expect:
+    shows: "[1] ⟦e0100⟧ a"
+    diagnostics:
+        - { level: error, marks: <mathInput copy="$mi"/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3075", reason: an unsupported error at the <math> }
+```
+
 ### REFERENCES-1.4: a reference is linked in both directions
 
 **Rule.** `$x` and `<T extend="$x"/>` show x's current state, and a change made through the reference
@@ -221,6 +600,40 @@ Whether a write lands and what the reader sees when it can't: INTERACTION-1.1.
 **Related.** REFERENCES-1.2, REFERENCES-2.2, REFERENCES-2.3, INTERACTION-1.1, INHERITANCE-1.6.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: dragging an extend moves its source
+doenetML: <graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><p>$P</p>
+expect: { shows: "[graph] (1, 2)" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] (3, 4)" }
+```
+
+```yaml case
+name: a point made from a vector drags the vector
+doenetML: <graph><vector name="v" head="(1,2)"/><point name="pv" extend="$v"/></graph><p>$v.head</p>
+expect: { shows: "[graph] (1, 2)" }
+steps:
+    - do: drag
+      name: pv
+      to: [3, 4]
+      expect: { shows: "[graph] (3, 4)" }
+```
+
+```yaml case
+name: an updateValue on an extend changes its source
+doenetML: <number name="n">1</number><number name="e" extend="$n"/><updateValue name="u" target="$e" newValue="2$e" type="number"/>
+expect: { shows: 1 1 }
+steps:
+    - do: click
+      name: u
+      expect: { shows: 2 2 }
+```
 
 ---
 
@@ -257,6 +670,43 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: an attribute written on an extend replaces the source's
+doenetML: <math name="m" displayDigits="2">1.2345</math><p><math extend="$m" displayDigits="4"/></p>
+expect: { shows: 1.2 1.235 }
+```
+
+```yaml case
+name: the source's hide carries, unless the extend writes its own
+doenetML: <booleanInput name="h" prefill="true"/><math name="m" hide="$h">1</math><p><math extend="$m"/><math extend="$m" hide="false"/></p>
+expect: { shows: "[true] 1" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] 1 1 1" }
+```
+
+```yaml case
+name: along a chain of extends each link's own attribute wins
+doenetML: <math name="m" displayDigits="2">1.2345</math><math name="a" extend="$m" displayDigits="3"/><math name="b" extend="$a" displayDigits="4"/><math extend="$b"/>
+expect: { shows: 1.2 1.23 1.235 1.235 }
+```
+
+```yaml case
+name: an extend making another tag takes the source's attributes its tag has
+doenetML: <math name="m" displayDigits="2">1.2345</math><p><number extend="$m"/></p>
+expect: { shows: 1.2 1.2 }
+```
+
+```yaml case
+name: a reference to a label shows it again
+doenetML: <textInput name="ti" prefill="a"><label name="l">T</label></textInput><p>$l</p><p>$ti.label</p>
+expect: { shows: "[a] T T" }
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -271,6 +721,14 @@ both of the source's.
 **Related.** REFERENCES-1.5, COPIES-2.3.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: either spelling of an attribute replaces both of the source's
+doenetML: <math name="m" displayDecimals="1">1.23456</math><p><math extend="$m" displayDigits="3"/></p>
+expect: { shows: 1.2 1.23 }
+```
 
 ### REFERENCES-1.6: children written inside an extend come after the source's
 
@@ -292,6 +750,28 @@ Children inside the extend of a value or an object: REFERENCES-1.9. On a copy: C
 
 **Status.** Known violations: #2594 (a `<function>`'s formula written as a reference to a `<group>`
 isn't recognized as its formula).
+
+**Cases.**
+
+```yaml case
+name: children inside a paragraph's extend come after the source's, and are reached through its name
+doenetML: <p name="p">a<text name="t">x</text></p><p name="pe" extend="$p">b</p><p>$pe.t</p>
+expect: { shows: ax axb x }
+```
+
+```yaml case
+name: children inside a group's extend come after the source's
+doenetML: <group name="g"><text>a</text></group><p><group extend="$g"><text>b</text></group></p>
+expect: { shows: a ab }
+```
+
+```yaml case
+name: entries inside a list's extend come after the source's, and are its own
+doenetML: <list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>
+expect: { shows: "1, 2 1, 2, 3, 4 2 4" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the extend shows only its own entries }
+```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
 
@@ -320,6 +800,105 @@ two directly, not an exception. A `<legend>` takes one `<label>` per item, and i
 
 **Status.** Known violations: #2580 (an `<award>` uses its first `<when>`), #3245 (a `<table>`,
 `<figure>` and `<document>` take their first `<title>`/`<caption>`).
+
+**Cases.**
+
+```yaml case
+name: of two labels, the last is used
+doenetML: <point name="P"><label>A</label><label>B</label>(1,2)</point><p>$P.label</p>
+expect: { shows: "(1, 2) B" }
+```
+
+```yaml case
+name: a label written inside an extend replaces the source's
+doenetML: <graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"><label>B</label></point></graph><p>$P.label $Q.label</p>
+expect: { shows: "[graph] A B" }
+```
+
+```yaml case
+name: of two titles, the last is used
+doenetML: <hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>
+expect: { shows: B x B }
+expectedFailures:
+    cells: { ref: "#3163", reason: no title property }
+```
+
+```yaml case
+name: of two short descriptions, the last is used
+doenetML: <graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>
+expect: { shows: "[graph] B" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no shortDescription property }
+```
+
+```yaml case
+name: a title written inside a section's extend replaces the source's
+doenetML: <section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>
+expect: { shows: x x Old New }
+```
+
+```yaml case
+name: of two whens in an award, the last is used
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>
+expect: {}
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: {}
+    - do: submit
+      name: a
+      expect:
+          shows: "[answer] 1"
+          diagnostics: []
+expectedFailures:
+    js: { ref: "#2580", reason: "the first <when> is used, with a stray w0203 at each" }
+    cells: { ref: "#3163", reason: an award with two <when>s is refused }
+```
+
+```yaml case
+name: of two titles in a table, the last is used
+doenetML: <table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>
+expect: { shows: B 1 B }
+expectedFailures:
+    js: { ref: "#3245", reason: "draws B, but `$t.title` is A" }
+    cells: { ref: "#3163", reason: "no title is drawn, and no title property" }
+```
+
+```yaml case
+name: a title written inside a table's extend replaces the source's
+doenetML: <table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>
+expect: { shows: Old 1 New 1 Old New }
+expectedFailures:
+    js:
+        ref: "#3245"
+        reason: the source's title isn't drawn, the extend draws New after its tabular, and `$t2.title` is Old
+    cells: { ref: "#3163", reason: "no title is drawn, and no title property" }
+```
+
+```yaml case
+name: of two captions in a figure, the last is used
+doenetML: <figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>
+expect: { shows: B x B }
+expectedFailures:
+    js: { ref: "#3245", reason: "draws B, but `$f.caption` is A" }
+    cells: { ref: "#3163", reason: "no caption is drawn, and no caption property" }
+```
+
+```yaml case
+name: of two maths in a matrix, the last is used, with a warning
+doenetML: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
+expect:
+    shows: \begin{bmatrix} 5 & 6 \ 7 & 8 \end{bmatrix}
+    diagnostics:
+        - level: warning
+          code: doenet-w0194
+          marks: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: both maths are used, as a matrix of two matrices, with no warning
+```
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
 
@@ -396,6 +975,175 @@ PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
 makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
 on a `<list>`'s extend is no error).
 
+**Cases.**
+
+```yaml case
+name: an attribute that decides a repeat's content is an error on its extend
+doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat extend="$r" for="3"/></p>
+expect:
+    shows: 1, 2 ⟦e0056⟧
+    diagnostics:
+        - { level: error, marks: <repeat extend="$r" for="3"/>, code: doenet-e0056 }
+```
+
+```yaml case
+name: children inside a value's extend are an error
+doenetML: <number name="n">2</number><number extend="$n">5</number>
+expect:
+    shows: 2 ⟦e0057⟧
+    diagnostics:
+        - { level: error, marks: <number extend="$n">5</number>, code: doenet-e0057 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the children are added }
+```
+
+```yaml case
+name: a reference to an extend in error is a blank, with the one error
+doenetML: <number name="n">2</number><number name="e" extend="$n">5</number><p>$e</p>
+expect:
+    shows: 2 ⟦e0057⟧ ＿
+    diagnostics:
+        - level: error
+          marks: <number name="e" extend="$n">5</number>
+          code: doenet-e0057
+expectedFailures:
+    cells: { ref: "#3075", reason: the children are added }
+```
+
+```yaml case
+name: "an m counts as a value: children inside its extend are an error"
+doenetML: <m name="e">x</m><m extend="$e">+1</m>
+expect:
+    shows: x ⟦e0057⟧
+    diagnostics:
+        - { level: error, marks: <m extend="$e">+1</m>, code: doenet-e0057 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the children are added }
+```
+
+```yaml case
+name: a display setting on an extend takes effect
+doenetML: <math name="m" displayDigits="2">1.2345</math><p><math extend="$m" displayDigits="4"/></p>
+expect: { shows: 1.2 1.235 }
+```
+
+```yaml case
+name: "a section's extend presents more: a new title, added content"
+doenetML: <section name="s"><title>A</title><p>hi</p></section><section name="e" extend="$s"><title>B</title><p>more</p></section><p>$s.title $e.title</p>
+expect: { shows: hi hi more A B }
+```
+
+```yaml case
+name: a paragraph's extend adds its children
+doenetML: <p name="p">a</p><p extend="$p">b</p>
+expect: { shows: a ab }
+```
+
+```yaml case
+name: a table row's extend adds its cells
+doenetML: <tabular><row name="r"><cell>1</cell></row><row extend="$r"><cell>2</cell></row></tabular>
+expect: { shows: 1 1 2 }
+```
+
+```yaml case
+name: children inside a sequence's extend are an error
+doenetML: <p><sequence name="s" from="1" to="3"/></p><p><sequence extend="$s">7</sequence></p>
+expect:
+    shows: 1, 2, 3 ⟦e0057⟧
+    diagnostics:
+        - { level: error, marks: <sequence extend="$s">7</sequence>, code: doenet-e0057 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the children are ignored }
+```
+
+```yaml case
+name: a declared module attribute on a module's extend is an error
+doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>
+expect:
+    shows: I like apple. ⟦e0060⟧
+    diagnostics:
+        - { level: error, marks: <module extend="$m" item="banana"/>, code: doenet-e0060 }
+expectedFailures:
+    cells: { ref: "#3163", reason: <moduleAttributes> is an unknown tag }
+```
+
+```yaml case
+name: choices inside a choice input's extend are an error
+doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"><choice>c</choice></choiceInput>
+expect:
+    shows: "[] ⟦e0058⟧"
+    diagnostics:
+        - level: error
+          marks: <choiceInput extend="$ci"><choice>c</choice></choiceInput>
+          code: doenet-e0058
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
+```yaml case
+name: shuffleOrder on a choice input's extend is an error
+doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" shuffleOrder/>
+expect:
+    shows: "[] ⟦e0059⟧"
+    diagnostics:
+        - level: error
+          marks: <choiceInput extend="$ci" shuffleOrder/>
+          code: doenet-e0059
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
+```yaml case
+name: an attribute that decides how an answer grades is an error on its extend
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" weight="2"/>
+expect:
+    shows: "[answer] ⟦e0083⟧"
+    diagnostics:
+        - { level: error, marks: <answer extend="$a" weight="2"/>, code: doenet-e0083 }
+```
+
+```yaml case
+name: an award inside an answer's extend is an error
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a"><award><when>$mi = y</when></award></answer>
+expect:
+    shows: "[answer] ⟦e0084⟧"
+    diagnostics:
+        - level: error
+          marks: <answer extend="$a"><award><when>$mi = y</when></award></answer>
+          code: doenet-e0084
+```
+
+```yaml case
+name: an appearance attribute on an answer's extend is allowed
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>
+expect: { shows: "[answer] [answer]" }
+expectedFailures:
+    cells: { ref: "#3015", reason: an extend of an answer is refused }
+```
+
+```yaml case
+name: a case can't be extended
+doenetML: <conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>
+expect:
+    shows: a ⟦e0061⟧
+    diagnostics:
+        - { level: error, marks: <case extend="$c"/>, code: doenet-e0061 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a named case is refused with a warning }
+```
+
+```yaml case
+principle: LISTS-2.8
+name: "`type` on a list's extend is an error, even naming the source's type"
+doenetML: <list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>
+expect:
+    shows: 1 ⟦e0056⟧ ＿
+    diagnostics:
+        - { level: error, marks: type="math", code: doenet-e0056 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
 
 **Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
@@ -417,6 +1165,33 @@ COPIES-1.13. How a name is found: NAMES-1.4.
 
 **Status.** Known violations: #2674 (a path through a reference with no name is a blank, with no
 error).
+
+**Cases.**
+
+```yaml case
+name: what an extend holds is reached through its name
+doenetML: <p name="p"><text name="t">hi</text></p><p name="e" extend="$p"/><p>$e.t</p>
+expect: { shows: hi hi hi }
+```
+
+```yaml case
+name: a name in a list is reached through the list's extend
+doenetML: <list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p>$e.h</p>
+expect: { shows: "x, 2 x, 2 x" }
+expectedFailures:
+    cells: { ref: "#3163", reason: $e.h is an unknown property }
+```
+
+```yaml case
+name: a reference with no name adds no names, even through an ancestor
+doenetML: <p name="p"><text name="t">hi</text></p><section name="sec1">$p</section><p>$sec1.t</p>
+expect:
+    shows: hi hi ⟦e0104⟧
+    diagnostics:
+        - { level: error, marks: $sec1.t, code: doenet-e0104 }
+expectedFailures:
+    js: { ref: "#2674", reason: "a blank, with no error" }
+```
 
 ---
 
@@ -519,6 +1294,254 @@ value), #2646 (a composite holding a reference whose type the DoenetML doesn't d
 `e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
 judged).
 
+**Cases.**
+
+```yaml case
+name: a text from a number
+doenetML: <number name="n">3</number><p><text extend="$n"/></p>
+expect: { shows: 3 3 }
+```
+
+```yaml case
+name: a text from a boolean is the word
+doenetML: <boolean name="b">true</boolean><p><text extend="$b"/></p>
+expect: { shows: true true }
+```
+
+```yaml case
+name: a math from a point is its tuple
+doenetML: <point name="P">(1,2)</point><p><math extend="$P"/></p>
+expect: { shows: "(1, 2) (1, 2)" }
+```
+
+```yaml case
+name: a number from a math input is its value
+doenetML: <mathInput name="mi" prefill="3"/><p><number extend="$mi"/></p>
+expect: { shows: "[3] 3" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[5] 5" }
+```
+
+```yaml case
+name: a math from a line is its equation
+doenetML: <line name="l" through="(0,0) (1,1)"/><p><math extend="$l"/></p>
+expect: { shows: 0 = -x + y }
+```
+
+```yaml case
+name: an angle from a text reads it as a math
+doenetML: <text name="t">x</text><p><angle extend="$t"/></p>
+expect: { shows: x x }
+```
+
+```yaml case
+name: a math from a conditionalContent whose every branch holds one math
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p><math extend="$cc"/></p>
+expect: { shows: "[false] 2 2" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 1 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the bridge reads a cell no component marks rendered (math.hide) }
+```
+
+```yaml case
+name: a math from a group of one math
+doenetML: <group name="g"><math>x</math></group><p><math extend="$g"/></p>
+expect: { shows: x x }
+```
+
+```yaml case
+name: a list from a group of maths
+doenetML: <group name="g"><math>1</math><math>x</math></group><p><list extend="$g"/></p>
+expect: { shows: "1 x 1, x" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <list> from a <group> is refused }
+```
+
+```yaml case
+name: a number from a text that isn't a number is missing, with an info
+doenetML: <text name="t">hello</text><p><number extend="$t"/></p>
+expect:
+    shows: hello ＿
+    diagnostics:
+        - { level: info, marks: <number extend="$t"/>, code: doenet-i0053 }
+expectedFailures:
+    js: { ref: "#3235", reason: the flat document shows the missing <number> as NaN }
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: a boolean from a text is an error
+doenetML: <text name="t">true</text><p><boolean extend="$t"/></p>
+expect:
+    shows: true ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <boolean extend="$t"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a math from a boolean is an error
+doenetML: <boolean name="b">true</boolean><p><math extend="$b"/></p>
+expect:
+    shows: true ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <math extend="$b"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a boolean from a number is an error
+doenetML: <number name="n">1</number><p><boolean extend="$n"/></p>
+expect:
+    shows: 1 ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <boolean extend="$n"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a boolean from a text input is an error
+doenetML: <textInput name="ti" prefill="true"/><boolean extend="$ti"/>
+expect:
+    shows: "[true] ⟦e0065⟧"
+    diagnostics:
+        - { level: error, marks: <boolean extend="$ti"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: an input from a value is an error
+doenetML: <math name="m">x</math><mathInput extend="$m"/>
+expect:
+    shows: x ⟦e0062⟧
+    diagnostics:
+        - { level: error, marks: <mathInput extend="$m"/>, code: doenet-e0062 }
+```
+
+```yaml case
+name: a container as another tag is an error
+doenetML: <p name="p">hi</p><text extend="$p"/>
+expect:
+    shows: hi ⟦e0063⟧
+    diagnostics:
+        - { level: error, marks: <text extend="$p"/>, code: doenet-e0063 }
+```
+
+```yaml case
+name: a group of two as a single tag is an error
+doenetML: <group name="g"><math>1</math><math>2</math></group><p><math extend="$g"/></p>
+expect:
+    shows: 1 2 ⟦e0064⟧
+    diagnostics:
+        - { level: error, marks: <math extend="$g"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: a selection of two as a single tag is an error
+doenetML: <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>
+expect:
+    shows: 1 2 ⟦e0064⟧
+    diagnostics:
+        - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: an intersection as a point is an error
+doenetML: <line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>
+expect:
+    shows: (0.5, 0.5) ⟦e0064⟧
+    diagnostics:
+        - { level: error, marks: <point extend="$i"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: in a value tag's content, a component read past what it stands in as is a blank with a warning
+doenetML: <line name="l" through="(0,0) (1,1)"/><p><text>$l</text></p>
+expect:
+    shows: ＿
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a bare reference to a line in a text is an error, no default prop
+```
+
+```yaml case
+name: a number from a line is an error
+doenetML: <line name="l" through="(0,0) (1,1)"/><number extend="$l"/>
+expect:
+    shows: ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <number extend="$l"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: an angle from a point is an error
+doenetML: <point name="P">(1,2)</point><angle extend="$P"/>
+expect:
+    shows: (1, 2) ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <angle extend="$P"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a label from a value is an error
+doenetML: <math name="m">x</math><label extend="$m"/>
+expect:
+    shows: x ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <label extend="$m"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a group from a value is an error
+doenetML: <math name="m">x</math><group extend="$m"/>
+expect:
+    shows: x ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <group extend="$m"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a group from a list is an error
+doenetML: <list name="l">1 2</list><group extend="$l"/>
+expect:
+    shows: 1, 2 ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <group extend="$l"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a group from a repeat is an error
+doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><group extend="$r"/>
+expect:
+    shows: 1, 2 ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <group extend="$r"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a repeat from a number is an error
+doenetML: <number name="n">3</number><repeat extend="$n"/>
+expect:
+    shows: 3 ⟦e0071⟧
+    diagnostics:
+        - { level: error, marks: <repeat extend="$n"/>, code: doenet-e0071 }
+```
+
+```yaml case
+name: a repeat through a branch is an error
+doenetML: <conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat extend="$cc.r"/></p>
+expect:
+    shows: 1, 2 ⟦e0071⟧
+    diagnostics:
+        - { level: error, marks: <repeat extend="$cc.r"/>, code: doenet-e0071 }
+```
+
 ---
 
 ## References inside an extend
@@ -555,6 +1578,29 @@ state.
 **Status.** Known violations: #3236 (the JavaScript core keeps every reference inside an extend bound
 to the source; with #2537, #376, #2063).
 
+**Cases.**
+
+```yaml case
+name: a reference to outside the extended content keeps its meaning
+doenetML: <section name="A"><number name="n">1</number><group name="g"><p name="p">$n</p></group></section><section name="T"><number name="n">2</number><group extend="$A.g" name="ge"/></section>
+expect: { shows: 1 1 2 1 }
+```
+
+```yaml case
+name: a reference to the root's own part sees the extend's
+doenetML: '<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>'
+expect: { shows: "This section: Old This section: New" }
+expectedFailures:
+    js: { ref: "#3236", reason: the extend's $s.title is the source's }
+    cells: { ref: "#3163", reason: the extend's $s.title is the source's }
+```
+
+```yaml case
+name: chains of extends and copies keep what a name meant
+doenetML: <section name="A"><number name="n">1</number><group name="g"><p>n is $n</p></group></section><section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section><section name="C"><number name="n">3</number><group name="gC" extend="$B.gB"/></section><section name="D"><number name="n">4</number><group name="gD" copy="$C.gC"/></section><section name="E"><number name="n">6</number><group name="gE" extend="$D.gD"/></section>
+expect: { shows: 1 n is 1 2 n is 1 3 n is 1 4 n is 1 6 n is 1 }
+```
+
 ---
 
 ## Consistency
@@ -575,6 +1621,34 @@ on Q, and a click on a copy fires neither.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a click on an extend doesn't fire a trigger on its source
+doenetML: <graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$P"/>
+expect: { shows: "[graph] 0" }
+steps:
+    - do: click
+      name: Q
+      expect: { shows: "[graph] 0" }
+    - do: click
+      name: P
+      expect: { shows: "[graph] 1" }
+```
+
+```yaml case
+name: a trigger on a named extend fires only for clicks on it
+doenetML: <graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$Q"/>
+expect: { shows: "[graph] 0" }
+steps:
+    - do: click
+      name: P
+      expect: { shows: "[graph] 0" }
+    - do: click
+      name: Q
+      expect: { shows: "[graph] 1" }
+```
+
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value
 
 **Rule.** An extend reads the source's content again with its own attributes: those that control
@@ -591,6 +1665,14 @@ content. An extend of a property is the property's value.
 **Related.** REFERENCES-1.5, PROPERTIES-1.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an extend reads the source's content with its own simplify; a property's extend is its value
+doenetML: <math name="m" simplify>x+x</math><p><math extend="$m" simplify="none"/> <math extend="$m.value" simplify="none"/></p>
+expect: { shows: 2x x + x 2x }
+```
 
 ---
 

@@ -5,8 +5,8 @@ Each test in
 by the line it starts on, sorted into one of:
 
 - **tag spec case**: a case in [`point.md`](../point.md) checks what the test checks.
-- **principle case**: a principle case in [`docs/principles/cases`](../../principles/cases)
-  checks it, or the test is already tagged with the principle.
+- **principle case**: a principle case (a case under a principle in
+  [`docs/principles/`](../../principles/README.md#cases)) checks it, or the test is already tagged with the principle.
 - **spec gap now filled**: nothing stated it before the tag spec; a statement in `point.md` now
   does, and a case checks it.
 - **JavaScript internals**: it reads private state of the JavaScript core, and is tagged

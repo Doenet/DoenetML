@@ -6,7 +6,7 @@ references and copies.
 Part of the [DoenetML principles](README.md). `INHERITANCE-1.n` are Tier 1, author guarantees;
 `INHERITANCE-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/inheritance.json](cases/inheritance.json), run on the JavaScript
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript
 core and the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a
 blank; an input shows its value in brackets, `[x]`, a graph shows as `[graph]` and an answer as
 `[answer]`. "Type `x` in `mi`" is a reader entering `x` in the input `mi`; "drag `P` to (3, 4)" is
@@ -74,6 +74,76 @@ ATTRIBUTES-2.4.
 **Status.** Known violations: #3204 (a write through a `<math>` extend written `fixed="false"`
 reaches its fixed source).
 
+**Cases.**
+
+```yaml case
+name: a fixed number follows what defines it
+doenetML: <number name="n">1</number><number name="m" fixed>$n+1</number><mathInput name="mi">$n</mathInput>
+expect: { shows: "1 2 [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect: { shows: "3 4 [3]" }
+```
+
+```yaml case
+name: a fixed point can't be dragged
+doenetML: <graph><point name="P" fixed>(1,2)</point></graph><p>$P</p>
+expect: { shows: "[graph] (1,2)" }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect: { shows: "[graph] (1,2)" }
+```
+
+```yaml case
+name: a change through a fixed point stops there, and the point follows its source
+doenetML: <graph><point name="P">(1,2)</point><point name="Q" fixed>$P</point></graph><p>$P $Q</p>
+expect: { shows: "[graph] (1,2) (1,2)" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] (1,2) (1,2)" }
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect: { shows: "[graph] (5,6) (5,6)" }
+```
+
+```yaml case
+name: fixed itself takes a change, and then the point drags
+doenetML: <graph><point name="P" fixed>(1,2)</point></graph><booleanInput name="b">$P.fixed</booleanInput><p>$P</p>
+expect: { shows: "[graph] [true] (1,2)" }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[graph] [false] (1,2)" }
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect: { shows: "[graph] [false] (3,4)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
+```
+
+```yaml case
+name: a click on a fixed point triggers nothing
+doenetML: <graph><point name="P" fixed>(1,2)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"/>
+expect: { shows: "[graph] 0" }
+steps:
+    - do: click
+      name: P
+      expect: { shows: "[graph] 0" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the click on the fixed point triggers the updateValue: 1" }
+```
+
 ### INHERITANCE-1.2: `fixLocation`: it can't move, by a drag or by any other change
 
 **Rule.** `fixLocation` is `fixed` for an object's location only (INHERITANCE-2.1): no drag and no
@@ -91,6 +161,30 @@ other change moves it, and everything else about it still takes a change.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a point with fixLocation can't be dragged
+doenetML: <graph><point name="P" fixLocation>(1,2)</point></graph><p>$P</p>
+expect: { shows: "[graph] (1,2)" }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect: { shows: "[graph] (1,2)" }
+```
+
+```yaml case
+name: a vector with fixLocation can't be dragged
+doenetML: <graph><vector name="v" fixLocation>(1,2)</vector></graph><p>$v</p>
+expect: { shows: "[graph] (1,2)" }
+steps:
+    - do: drag
+      name: v
+      to: [3, 4]
+      expect: { shows: "[graph] (1,2)" }
+```
+
 ### INHERITANCE-2.1: what counts as a component's location
 
 **Rule.** An object's location is where it is drawn: a point's coordinates, a vector's, a circle's
@@ -107,6 +201,52 @@ that isn't drawn (a `<math>`'s, an input's) has no location: `fixLocation` on it
 **Related.** INHERITANCE-1.2, INTERACTION-1.1.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
+
+**Cases.**
+
+```yaml case
+name: "fixLocation: a label still takes a change"
+doenetML: <graph><point name="P" fixLocation><label>A</label>(1,2)</point></graph><textInput name="ti">$P.label</textInput>
+expect: { shows: "[graph] [A]" }
+steps:
+    - do: typeText
+      name: ti
+      value: B
+      expect: { shows: "[graph] [B]" }
+expectedFailures:
+    cells: { ref: "#2984", reason: "label isn't a property: the input binds to nothing, and keeps A" }
+```
+
+```yaml case
+name: "fixLocation: a circle's radius is its location"
+doenetML: <graph><circle name="c" fixLocation radius="1"/></graph><mathInput name="mi">$c.radius</mathInput>
+expect:
+    shows: "[graph] [1]"
+    diagnostics:
+        - { level: warning, marks: <mathInput name="mi">$c.radius</mathInput> }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect:
+          shows: "[graph] [1]"
+          diagnostics:
+              - { level: warning, marks: <mathInput name="mi">$c.radius</mathInput> }
+expectedFailures:
+    js: { ref: "#3178", reason: no warning at the binding; typing snaps back }
+    cells: { ref: "#3178", reason: no warning at the binding; typing snaps back }
+```
+
+```yaml case
+name: "fixLocation: a math's value is not a location"
+doenetML: <math name="m" fixLocation>1</math><mathInput name="mi">$m</mathInput>
+expect: { shows: "1 [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "2 [2]" }
+```
 
 ### INHERITANCE-1.3: `draggable="false"`: the reader can't drag it
 
@@ -134,6 +274,40 @@ anything change it?".
 **Status.** Known violations: #3214 (a container doesn't pass `draggable` down: on a `<graph>` it is
 an attribute the tag doesn't have).
 
+**Cases.**
+
+```yaml case
+name: draggable="false" refuses a drag
+doenetML: <graph><point name="P" draggable="false">(1,2)</point></graph><p>$P</p>
+expect: { shows: "[graph] (1,2)" }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect: { shows: "[graph] (1,2)" }
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a graph's draggable passes to its points; a point opts in
+doenetML: <graph draggable="false"><point name="P">(1,2)</point><point name="Q" draggable="true">(3,4)</point></graph><p>$P $Q</p>
+expect: { shows: "[graph] (1, 2) (3, 4)" }
+steps:
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect: { shows: "[graph] (1, 2) (3, 4)" }
+    - do: drag
+      name: Q
+      to: [7, 8]
+      expect: { shows: "[graph] (1, 2) (7, 8)" }
+expectedFailures:
+    js: { ref: "#3214", reason: "draggable on a <graph> is an invalid attribute, and P drags" }
+    cells:
+        ref: "#3214"
+        reason: "draggable on a <graph> is an unsupported attribute: an error box, and P drags"
+```
+
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
 
 **Rule.** An object with `draggable="false"` takes every change but the reader's drag of it: an
@@ -147,6 +321,19 @@ input bound to it, an action, a drag of something it is defined from.
 **Related.** INHERITANCE-1.3.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a point that isn't draggable moves by a bound input
+doenetML: <graph><point name="P" draggable="false">(1,2)</point></graph><mathInput name="mi">$P</mathInput>
+expect: { shows: "[graph] [(1,2)]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: (3,4)
+      expect: { shows: "[graph] [(3,4)]" }
+```
 
 ### INHERITANCE-1.4: `disabled`: an input, button or answer takes no input and does not act
 
@@ -194,6 +381,149 @@ graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
 **Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a
 graphical object ignores it; a fixed input is drawn as if it took input).
+
+**Cases.**
+
+```yaml case
+name: a disabled input takes no typing; its value still changes from elsewhere
+doenetML: <number name="n">1</number><mathInput name="mi" disabled>$n</mathInput><mathInput name="mi2">$n</mathInput>
+expect: { shows: "1 [1] [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "1 [1] [1]" }
+    - do: typeMath
+      name: mi2
+      value: "7"
+      expect: { shows: "7 [7] [7]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <mathInput>: an error, and typing goes through"
+```
+
+```yaml case
+name: a disabled text input takes no typing
+doenetML: <textInput name="ti" disabled prefill="a"/>
+expect: { shows: "[a]" }
+steps:
+    - do: typeText
+      name: ti
+      value: b
+      expect: { shows: "[a]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <textInput>: an error, and typing goes through"
+```
+
+```yaml case
+name: a disabled boolean input can't be checked
+doenetML: <booleanInput name="bi" disabled/>
+expect: { shows: "[false]" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[false]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <booleanInput>: an error, and checking goes through"
+```
+
+```yaml case
+name: a disabled updateValue does nothing
+doenetML: <number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1" disabled/>
+expect: { shows: "1" }
+steps:
+    - do: click
+      name: uv
+      expect: { shows: "1" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <updateValue>: an error, and the click acts"
+```
+
+```yaml case
+name: a disabled answer takes no submission
+doenetML: <answer name="a" disabled><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 0" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <answer>: an error, and the submission is graded"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: disabled on a graphical object is an attribute it doesn't have
+doenetML: <graph><point name="P" disabled>(1,2)</point></graph>
+expect:
+    shows: "[graph] ⟦e0004⟧"
+    diagnostics:
+        - { level: error, marks: disabled, code: doenet-e0004 }
+expectedFailures:
+    js: { ref: "#3212", reason: "a point takes disabled: no error, and no box" }
+    cells:
+        ref: "#3212"
+        reason: "an error, but at the whole tag, as cells marks an unsupported attribute (ADR 0021, #3075)"
+```
+
+```yaml case
+principle: INHERITANCE-1.1
+name: a fixed input takes nothing the reader enters
+doenetML: <number name="n">1</number><mathInput name="mi" fixed>$n</mathInput>
+expect: { shows: "1 [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "1 [1]" }
+```
+
+```yaml case
+name: a fixed button still acts
+doenetML: <number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1" fixed/>
+expect: { shows: "1" }
+steps:
+    - do: click
+      name: uv
+      expect: { shows: "2" }
+expectedFailures:
+    cells:
+        ref: "#3212"
+        reason: a fixed <updateValue> changes nothing when clicked, with a warning
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: in a fixed section an input takes nothing and a button still acts
+doenetML: <number name="n">1</number><section fixed><mathInput name="mi">$n</mathInput><updateValue name="uv" target="$n" newValue="$n+1"/></section>
+expect: { shows: "1 [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "1 [1]" }
+    - do: click
+      name: uv
+      expect: { shows: "2 [2]" }
+expectedFailures:
+    cells:
+        ref: "#3212"
+        reason: the <updateValue> in a fixed section changes nothing when clicked, with a warning
+```
 
 ---
 
@@ -276,6 +606,159 @@ the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a c
 `styleNumber` written takes the source's default style, not the container it sits in), #3221
 (`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside).
 
+**Cases.**
+
+```yaml case
+name: a fixed graph fixes its points; a point opts out
+doenetML: <graph fixed><point name="P">(1,2)</point><point name="Q" fixed="false">(3,4)</point></graph><p>$P $Q</p>
+expect: { shows: "[graph] (1,2) (3,4)" }
+steps:
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect: { shows: "[graph] (1,2) (3,4)" }
+    - do: drag
+      name: Q
+      to: [7, 8]
+      expect: { shows: "[graph] (1,2) (7,8)" }
+```
+
+```yaml case
+name: a group is a container for fixed
+doenetML: <graph><group fixed><point name="P">(1,2)</point></group></graph><p>$P</p>
+expect: { shows: "[graph] (1,2)" }
+steps:
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect: { shows: "[graph] (1,2)" }
+```
+
+```yaml case
+name: fixLocation from a graph
+doenetML: <graph fixLocation><point name="P">(1,2)</point></graph><p>$P</p>
+expect: { shows: "[graph] (1,2)" }
+steps:
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect: { shows: "[graph] (1,2)" }
+```
+
+```yaml case
+name: a reader's change to fixed is the item's own, and beats its container
+doenetML: <graph fixed><point name="P">(1,2)</point></graph><booleanInput name="b">$P.fixed</booleanInput><p>$P</p>
+expect: { shows: "[graph] [true] (1,2)" }
+steps:
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[graph] [false] (1,2)" }
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect: { shows: "[graph] [false] (3,4)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
+```
+
+```yaml case
+name: a disabled container disables its inputs; an input opts out
+doenetML: <div disabled><mathInput name="mi"/><mathInput name="mi2" disabled="false"/></div>
+expect: { shows: "[] []" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[] []" }
+    - do: typeMath
+      name: mi2
+      value: "6"
+      expect: { shows: "[] [6]" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <div> or <mathInput>: errors, and typing goes through"
+```
+
+```yaml case
+name: a style written on a reference's source beats the container the reference sits in
+doenetML: <text name="t" styleNumber="2">a</text><group styleNumber="3"><text name="u" extend="$t"/></group><p>$u.styleNumber</p>
+expect: { shows: a a 2 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "no styleNumber property: an error box" }
+```
+
+```yaml case
+name: with no style on its source, a reference takes the container it sits in
+doenetML: <text name="t">a</text><group styleNumber="3"><text name="u" extend="$t"/></group><p>$u.styleNumber</p>
+expect: { shows: a a 3 }
+expectedFailures:
+    js:
+        ref: "#3218"
+        reason: the extend takes its source's default style 1, not the 3 of the group it sits in
+    cells: { ref: "#3163", reason: "no styleNumber property: an error box" }
+```
+
+```yaml case
+name: content of a hidden container can't unhide itself
+doenetML: <p hide><text hide="false">a</text></p><p>b</p>
+expect: { shows: b }
+```
+
+```yaml case
+name: the nearest styleNumber wins
+doenetML: <group styleNumber="3"><text name="t">a</text><group styleNumber="4"><text name="u">b</text></group><text name="v" styleNumber="2">c</text></group><p>$t.styleNumber $u.styleNumber $v.styleNumber</p>
+expect: { shows: a b c 3 4 2 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $t.styleNumber is an error" }
+```
+
+```yaml case
+name: with no styleNumber, text is style 0 and a graphical object style 1
+doenetML: <text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>
+expect: { shows: "a [graph] 0 1" }
+expectedFailures:
+    js: { ref: "#2695", reason: unstyled text is style 1 }
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $t.styleNumber is an error" }
+```
+
+```yaml case
+name: a label takes its object's style
+doenetML: <graph><point name="P" styleNumber="2"><label name="l">A</label></point><point><label name="m">B</label></point></graph><p>$l.styleNumber $m.styleNumber</p>
+expect: { shows: "[graph] 2 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $l.styleNumber is an error" }
+```
+
+```yaml case
+name: a list's styleNumber fills in what an entry's source doesn't set
+doenetML: <group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>
+expect: { shows: x y x y 3 2 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $c[1].styleNumber is an error" }
+```
+
+```yaml case
+name: a list's hide="false" doesn't unhide an entry
+doenetML: <list hide="false"><math hide>1</math><math>2</math></list>
+expect: { shows: "2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the hidden entry is drawn: 1, 2" }
+```
+
+```yaml case
+name: a repeat of extends sets an attribute on many components
+doenetML: <graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>
+expect: { shows: "[graph] (1,2) [graph] 2 3" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a <repeat> over a <collect> isn't supported, and styleNumber isn't a property: errors"
+```
+
 ### INHERITANCE-2.3: generated values are fixed by default
 
 **Rule.** Values a tag generates, rather than an author writing them, are fixed unless
@@ -300,6 +783,49 @@ nowhere to go that the author chose.
 **Related.** INHERITANCE-1.1, INHERITANCE-1.5, ATTRIBUTES-2.4, REPEATS-2.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: "a sequence's entry is fixed: a drag leaves it"
+doenetML: <sequence name="s" from="1" to="2"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>
+expect: { shows: "1 2 [graph] (1,0)" }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect: { shows: "1 2 [graph] (1,4)" }
+```
+
+```yaml case
+name: a sequence with fixed="false" takes a drag
+doenetML: <sequence name="s" from="1" to="2" fixed="false"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>
+expect: { shows: "1 2 [graph] (1,0)" }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect: { shows: "3 2 [graph] (3,4)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: 'fixed="false" on the sequence is ignored: the drag leaves the entry, (1, 4)'
+```
+
+```yaml case
+name: an authored list is not fixed
+doenetML: <list name="l">1 2</list><graph><point name="P">($l[1], 0)</point></graph><p>$P</p>
+expect: { shows: "1 2 [graph] (1,0)" }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect: { shows: "3 2 [graph] (3,4)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a point with a list entry as a coordinate shows (0, 0), and the drag does nothing
+```
 
 ---
 
@@ -336,6 +862,78 @@ source's `fixed` is what makes the reference say so truthfully.
 **Status.** Known violations: #3204 (`fixed="false"` on a linked reference reports `false`, and on a
 `<math>`, `<number>` or `<text>` lets a write reach the fixed source), #3178 (the warning at a
 binding that can never write isn't given).
+
+**Cases.**
+
+```yaml case
+name: an extend of a point fixed by its graph is fixed elsewhere
+doenetML: <graph fixed><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P"/></graph><p>$P $Q.fixed</p>
+expect: { shows: "[graph] [graph] (1,2) true" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] [graph] (1,2) true" }
+```
+
+```yaml case
+name: fixLocation through an extend
+doenetML: <graph fixLocation><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P"/></graph><p>$P $Q.fixLocation</p>
+expect: { shows: "[graph] [graph] (1,2) true" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] [graph] (1,2) true" }
+```
+
+```yaml case
+name: fixed="false" on an extend can't unfix its source, and it reports true
+doenetML: <graph fixed><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P" fixed="false"/></graph><p>$P $Q.fixed</p>
+expect: { shows: "[graph] [graph] (1,2) true" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] [graph] (1,2) true" }
+expectedFailures:
+    js: { ref: "#3204", reason: $Q.fixed reports false; the drag is refused }
+    cells: { ref: "#3204", reason: $Q.fixed reports false; the drag is refused }
+```
+
+```yaml case
+name: fixed="false" on a math's extend lets no write reach the fixed source
+doenetML: <math name="m" fixed>1</math><math name="r" extend="$m" fixed="false"/><mathInput name="mi">$r</mathInput>
+expect:
+    shows: 1 1 [1]
+    diagnostics:
+        - { level: warning, marks: <mathInput name="mi">$r</mathInput> }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect:
+          shows: 1 1 [1]
+          diagnostics:
+              - { level: warning, marks: <mathInput name="mi">$r</mathInput> }
+expectedFailures:
+    js: { ref: "#3204", reason: "typing 5 changes m and r, with no warning" }
+    cells: { ref: "#3204", reason: "typing 5 changes r, not m, with no warning" }
+```
+
+```yaml case
+name: an extend of a sequence's entry is fixed
+doenetML: <sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>
+expect: { shows: 1 2 1 true }
+expectedFailures:
+    cells: { ref: "#3163", reason: the extend of a sequence entry reports fixed false }
+```
+
+```yaml case
+name: an extend of a property of a fixed math is fixed
+doenetML: <math name="m" fixed>1</math><math name="r" extend="$m.value"/><p>$r.fixed</p>
+expect: { shows: 1 1 true }
+```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
 
@@ -380,6 +978,114 @@ PROPERTIES-1.1, LISTS-1.5.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: an extend of a text in a hidden section is shown
+doenetML: <section hide><text name="t">a</text></section><text extend="$t"/>
+expect: { shows: a }
+```
+
+```yaml case
+name: a reference to a hidden text is hidden
+doenetML: <text name="t" hide>a</text><p>$t</p><text extend="$t"/><p>b</p>
+expect: { shows: b }
+```
+
+```yaml case
+name: a reference with its own hide="false" is shown
+doenetML: <text name="t" hide>a</text><text extend="$t" hide="false"/>
+expect: { shows: a }
+```
+
+```yaml case
+name: a reference to a hidden group is hidden
+doenetML: <group name="g" hide><text>a</text></group><p>$g</p><p>b</p>
+expect: { shows: b }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <group>, and $g of a group can't be copied: errors"
+```
+
+```yaml case
+name: a reference to a hidden list is hidden
+doenetML: <list name="l" hide>1 2</list><p>$l</p><p>b</p>
+expect: { shows: b }
+```
+
+```yaml case
+name: a property of a hidden component is shown
+doenetML: <text name="t" hide>a</text><p>$t.value</p>
+expect: { shows: a }
+```
+
+```yaml case
+name: a bare reference to a hidden input is its value, shown; an extend of it is hidden
+doenetML: <mathInput name="mi" hide prefill="2"/><p>$mi</p><mathInput extend="$mi"/>
+expect: { shows: "2" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "hide isn't supported on <mathInput>: an error, and both inputs are shown"
+```
+
+```yaml case
+name: an extend takes its style from where it sits, not the source's container
+doenetML: <graph styleNumber="5"><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P"/></graph><p>$P.styleNumber $Q.styleNumber</p>
+expect: { shows: "[graph] [graph] 5 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $P.styleNumber is an error" }
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: an extend of a disabled input is disabled
+doenetML: <mathInput name="mi" disabled/><mathInput name="mi2" extend="$mi"/>
+expect: { shows: "[] []" }
+steps:
+    - do: typeMath
+      name: mi2
+      value: "5"
+      expect: { shows: "[] []" }
+expectedFailures:
+    cells:
+        ref: "#3212"
+        reason: "disabled on a <mathInput> is an unsupported attribute (#2982): an error box, and the extend takes the entry"
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: disabled="false" on an extend of a disabled input decides
+doenetML: <mathInput name="mi" disabled/><mathInput name="mi2" extend="$mi" disabled="false"/>
+expect: { shows: "[] []" }
+steps:
+    - do: typeMath
+      name: mi2
+      value: "5"
+      expect: { shows: "[5] [5]" }
+expectedFailures:
+    cells:
+        ref: "#3212"
+        reason: "disabled on a <mathInput> is an unsupported attribute (#2982): error boxes"
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: an extend of an input disabled by its section is enabled
+doenetML: <section disabled><mathInput name="mi"/></section><mathInput name="mi2" extend="$mi"/>
+expect: { shows: "[] []" }
+steps:
+    - do: typeMath
+      name: mi2
+      value: "5"
+      expect: { shows: "[5] [5]" }
+expectedFailures:
+    cells:
+        ref: "#3212"
+        reason: "disabled on a <section> is an unsupported attribute (#2982): an error box"
+```
+
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
 
 **Rule.** `copy="$x"` takes exactly the attributes written on `x`, with references in them still
@@ -410,6 +1116,68 @@ drags.
 **Status.** Known violations: #3218 (in the JavaScript core, a copy of a component with no
 `styleNumber` written takes the source's default style, not the container the copy sits in).
 
+**Cases.**
+
+```yaml case
+name: a copy takes nothing from where its source sits
+doenetML: <graph fixed><point name="P">(1,2)</point></graph><graph><point name="Q" copy="$P"/></graph><p>$P $Q</p>
+expect: { shows: "[graph] [graph] (1,2) (1,2)" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] [graph] (1,2) (3,4)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the copy is fixed by its source's graph: the drag is refused" }
+```
+
+```yaml case
+name: a copy takes fixed written on its source
+doenetML: <graph><point name="P" fixed>(1,2)</point><point name="Q" copy="$P"/></graph><p>$Q</p>
+expect: { shows: "[graph] (1,2)" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] (1,2)" }
+```
+
+```yaml case
+name: an attribute written on a copy decides
+doenetML: <graph><point name="P" fixed>(1,2)</point><point name="Q" copy="$P" fixed="false"/></graph><p>$Q</p>
+expect: { shows: "[graph] (1,2)" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] (3,4)" }
+```
+
+```yaml case
+name: a copy as another type takes its source's fixed
+doenetML: <math name="m" fixed>1</math><text name="t" copy="$m"/><p>$t.fixed</p>
+expect: { shows: 1 1 true }
+expectedFailures:
+    cells: { ref: "#3163", reason: <text copy> of a math shows 'document' }
+```
+
+```yaml case
+name: a copy of a text in a hidden section is shown
+doenetML: <section hide><text name="t">a</text></section><text copy="$t"/>
+expect: { shows: a }
+```
+
+```yaml case
+name: with no style on its source, a copy takes the container it sits in
+doenetML: <text name="t">a</text><group styleNumber="3"><text name="u" copy="$t"/></group><p>$u.styleNumber</p>
+expect: { shows: a a 3 }
+expectedFailures:
+    js:
+        ref: "#3218"
+        reason: the copy takes its source's default style 1, not the 3 of the group it sits in
+    cells: { ref: "#3163", reason: "no styleNumber property: an error box" }
+```
+
 ---
 
 ## Formatting and labels
@@ -437,6 +1205,29 @@ takes that value's settings: VALUES-2.1.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
 `<section>` they are attributes the tag doesn't have).
+
+**Cases.**
+
+```yaml case
+name: display settings travel with the value
+doenetML: <number name="n" displayDigits="2">3.14159</number><p>$n</p><number extend="$n"/><p>$n.value</p>
+expect: { shows: 3.1 3.1 3.1 3.1 }
+```
+
+```yaml case
+name: an operand takes the settings of the component it is in
+doenetML: <number name="n" displayDigits="2">3.14159</number><number displayDigits="4">$n+1</number>
+expect: { shows: 3.1 4.142 }
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a section's display settings pass to its numbers; an item's own and a reference's source's win
+doenetML: <section displayDigits="3"><number name="n">3.14159</number><number name="m" displayDigits="2">2.71828</number><p>$m</p></section>
+expect: { shows: 3.14 2.7 2.7 }
+expectedFailures:
+    js: { ref: "#3214", reason: displayDigits on a <section> is an invalid attribute }
+```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
@@ -472,6 +1263,60 @@ with several children is refused: INTERACTION-2.2.
 **Status.** Known violations: #3206 (`$P.label` of a point labelled by `labelIsName` shows nothing
 in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input).
 
+**Cases.**
+
+```yaml case
+name: a reference shows its source's label
+doenetML: <graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"/></graph><p>$Q.label</p>
+expect: { shows: "[graph] A" }
+expectedFailures:
+    cells: { ref: "#2984", reason: "label isn't a property: $Q.label is an error" }
+```
+
+```yaml case
+name: a reference's own label wins
+doenetML: <graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"><label>B</label></point></graph><p>$P.label $Q.label</p>
+expect: { shows: "[graph] A B" }
+```
+
+```yaml case
+name: a copy shows the label its source showed, labelIsName included
+doenetML: <graph><point name="Pt" labelIsName/><point name="R" copy="$Pt" labelIsName="false"/></graph><text>$Pt.label</text> <text>$R.label</text>
+expect: { shows: "[graph] Pt Pt" }
+expectedFailures:
+    cells: { ref: "#2984", reason: "label isn't a property: $Pt.label is an error" }
+```
+
+```yaml case
+name: a label from labelIsName in a p
+doenetML: <graph><point name="Pt" labelIsName/></graph><p>$Pt.label</p>
+expect: { shows: "[graph] Pt" }
+expectedFailures:
+    js: { ref: "#3206", reason: the <p> shows nothing }
+    cells: { ref: "#2984", reason: "label isn't a property: $Pt.label is an error" }
+```
+
+```yaml case
+name: a label the reader writes
+doenetML: <graph><point name="P" labelIsName/></graph><textInput name="ti">$P.label</textInput>
+expect: { shows: "[graph] [P]" }
+steps:
+    - do: typeText
+      name: ti
+      value: Q
+      expect: { shows: "[graph] [Q]" }
+expectedFailures:
+    cells: { ref: "#2984", reason: "label isn't a property: the input binds to nothing" }
+```
+
+```yaml case
+name: a reference to a label keeps its markup in a p, and is its text in a text
+doenetML: <textInput name="ti"><label name="l">Hello <em>there</em></label></textInput><p>$l</p><text>$l</text>
+expect: { shows: "[] Hello there Hello there" }
+expectedFailures:
+    cells: { ref: "#2984", reason: $l of an input's label shows nothing }
+```
+
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
 
 **Rule.** An answer that stops taking submissions (with `disableAfterCorrect`, after one with full
@@ -492,6 +1337,68 @@ enabled: it belongs to no answer.
 **Related.** ANSWERS-1.4, INHERITANCE-1.4, INHERITANCE-1.5.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: disableAfterCorrect disables the inputs inside after a correct submission
+doenetML: <answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled</p>
+expect: { shows: "[answer] false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] false" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] true" }
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[answer] true" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disableAfterCorrect and the disabled property aren't supported: errors"
+```
+
+```yaml case
+name: maxNumAttempts used up disables the inputs inside
+doenetML: <answer name="a" maxNumAttempts="1"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$mi.disabled</p>
+expect: { shows: "[answer] false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[answer] false" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] true" }
+expectedFailures:
+    cells: { ref: "#2982", reason: "the disabled property isn't supported: an error" }
+```
+
+```yaml case
+name: an input outside the answer stays enabled
+doenetML: <mathInput name="mi"/><answer name="a" disableAfterCorrect><award><when>$mi = x</when></award></answer><p>$mi.disabled</p>
+expect: { shows: "[] [answer] false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[x] [answer] false" }
+    - do: submit
+      name: a
+      expect: { shows: "[x] [answer] false" }
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[y] [answer] false" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disableAfterCorrect and the disabled property aren't supported: errors"
+```
 
 ---
 

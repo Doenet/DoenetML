@@ -1,7 +1,7 @@
 /**
  * The `shows` serializer (`./shows.ts`) on flat DAST written by hand: each
- * rule of `shows` in `docs/principles/cases/README.md`, apart from any core.
- * The cases run it on both cores' own flat DAST.
+ * rule of `shows` in `docs/principles/README.md` ("Cases"), apart from any
+ * core. The cases run it on both cores' own flat DAST.
  */
 import { describe, expect, it } from "vitest";
 import type {

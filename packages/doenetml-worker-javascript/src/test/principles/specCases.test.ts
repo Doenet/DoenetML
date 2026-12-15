@@ -137,6 +137,39 @@ describe("Spec-file cases", () => {
             /isn't valid YAML/,
         );
         expect(caseProblems({ name: "x", doenetML: "", expect: {} })).eqls([]);
+        expect(
+            caseProblems({ name: "x", doenetML: "", expect: {}, principle: 3 }),
+        ).eqls(["principle is not an id or a list of ids"]);
+        expect(
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                principle: ["INTERACTION-1.4", 3],
+            }),
+        ).eqls(["principle is not an id or a list of ids"]);
+    });
+
+    it("refuses a fence that looks like a case but isn't one, naming its line", () => {
+        const fence = (info: string) =>
+            casesFromMarkdown(
+                [
+                    "### point-1.1: s",
+                    "```" + info,
+                    "name: x",
+                    "doenetML: <p/>",
+                    "expect: {}",
+                    "```",
+                ].join("\n"),
+                "tags/point.md",
+            );
+        for (const info of ["yaml-case", "yaml cases", "yml case", "case"]) {
+            expect(() => fence(info), info).toThrow(
+                /tags\/point.md:2: a fence ".*" that isn't a case; a case's fence is `yaml case`/,
+            );
+        }
+        expect(fence("yaml case")).toHaveLength(1);
+        expect(fence("yaml")).toHaveLength(0);
     });
 
     it("refuses a reference check with shows, or with no value", () => {
@@ -179,10 +212,7 @@ describe("Spec-file cases", () => {
         for (const { file, cases } of files) {
             for (const c of cases) {
                 expect(caseProblems(c), `${file}: ${c.name}`).eqls([]);
-                const ids = Array.isArray(c.principle)
-                    ? c.principle
-                    : [c.principle];
-                for (const id of ids) {
+                for (const id of c.principle) {
                     expect(
                         Object.prototype.hasOwnProperty.call(principles, id),
                         `${file}: ${c.name}: ${id}`,

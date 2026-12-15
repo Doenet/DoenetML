@@ -6,7 +6,7 @@ names and indices, names that are private, and cycles.
 Part of the [DoenetML principles](README.md). `NAMES-1.n` are Tier 1, author guarantees;
 `NAMES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/names.json](cases/names.json), run on the JavaScript core and the
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript core and the
 cells core, except NAMES-1.6's (Coverage gaps). A result reads "shows" for what the rendered
 document shows, and `＿` for a blank; an input shows its value in
 brackets, `[x]`, and a graph shows as `[graph]`. "Type `x` in `mi`" is a reader entering `x` in
@@ -59,6 +59,73 @@ the forgiveness without hiding the mistake.
 isn't given its spelling, a `<collect>`'s passed-on attribute that no tag has is ignored silently,
 `sortByProp=" x "` isn't trimmed).
 
+**Cases.**
+
+```yaml case
+name: a tag in another case is an unknown tag
+doenetML: <p><MATH/> a</p>
+expect:
+    shows: ⟦e0002⟧ a
+    diagnostics:
+        - { level: error, marks: <MATH/>, code: doenet-e0002 }
+```
+
+```yaml case
+name: a tag written with extend in another case is an unknown tag
+doenetML: <math name="m">x</math><MATH extend="$m"/><p>a</p>
+expect:
+    shows: x ⟦e0002⟧ a
+    diagnostics:
+        - { level: error, marks: <MATH extend="$m"/>, code: doenet-e0002 }
+```
+
+```yaml case
+name: an attribute in another case is applied with a warning, for one release
+doenetML: <math SIMPLIFY="full">x+x</math>
+expect:
+    shows: 2x
+    diagnostics:
+        - { level: warning, marks: SIMPLIFY="full", code: doenet-w0197 }
+```
+
+```yaml case
+name: an old spelling of a camelCase attribute is applied with a warning, for one release
+doenetML: <graph name="g" xmin="-5"/><p>$g.xMin</p>
+expect:
+    shows: "[graph] -5"
+    diagnostics:
+        - { level: warning, marks: xmin="-5", code: doenet-w0197 }
+```
+
+```yaml case
+name: a property in another case names nothing
+doenetML: <point name="P">(1,2)</point><p>$P.X</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $P.X, code: doenet-e0106 }
+```
+
+```yaml case
+name: a name in another case names nothing
+doenetML: <math name="Mm">x</math><p>$mm $Mm</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $mm, code: doenet-e0104 }
+```
+
+```yaml case
+name: "a value naming a tag is a name: another case is applied with a warning, for one release"
+doenetML: <group name="g"><point>(1,2)</point><text>a</text></group><p><collect componentType="Point" from="$g"/></p>
+expect:
+    shows: (1, 2) a (1, 2)
+    diagnostics:
+        - { level: warning, marks: componentType="Point", code: doenet-w0197 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: an error at the `<collect>` (`cells-bad-collect-type`), not the tag applied with a warning
+```
+
 ### NAMES-2.2: a name made of several words is camelCase
 
 **Rule.** Every tag, attribute and property name made of several words is written in camelCase, as
@@ -79,6 +146,28 @@ name follows.
 **Related.** NAMES-1.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a compound property name is camelCase
+doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yIntercept</p>
+expect: { shows: "1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a line has no `yIntercept` property }
+```
+
+```yaml case
+name: an all-lowercase spelling of a compound property names nothing
+doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yintercept</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $l.yintercept, code: doenet-e0106 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a line has no `yIntercept` property, and the other case is silent
+```
 
 ---
 
@@ -119,6 +208,53 @@ of two would be a guess that changes silently when content moves.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: the nearest match wins; two in the nearest scope is an error
+doenetML: <div><number name="n">10</number><p>$n</p></div><div><number name="n">20</number></div><p>$n</p>
+expect:
+    shows: 10 10 20 ⟦e0105⟧
+    diagnostics:
+        - { level: error, marks: $n, code: doenet-e0105 }
+```
+
+```yaml case
+name: a reference can name its own ancestor, though the name is ambiguous elsewhere
+doenetML: <p name="x">a $x.hidden</p><p name="x">b</p>
+expect: { shows: a false b }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: two components named alike are an error (`cells-duplicate-name`), and a `<p>` has no `hidden`
+```
+
+```yaml case
+name: from outside, a name inside a component of the same name is behind it
+doenetML: <group name="y"><math name="y">1</math><math>2</math></group><p>$y</p>
+expect: { shows: 1 2 1 2 }
+expectedFailures:
+    cells: { ref: "#3163", reason: the outer and the inner name are ambiguous }
+```
+
+```yaml case
+name: what a repeat makes is reached only through the repeat
+doenetML: <repeat name="r" for="1 2" valueName="v"><math name="x">$v</math></repeat><p>$r[2].x</p><p>$x</p>
+expect:
+    shows: 1 2 2 ⟦e0104⟧
+    diagnostics:
+        - { level: error, marks: $x, code: doenet-e0104 }
+```
+
+```yaml case
+name: what a select that picks several makes is reached only through the select
+doenetML: <select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>
+expect:
+    shows: «a» «b» «a» ⟦e0104⟧
+    diagnostics:
+        - { level: error, marks: $x, code: doenet-e0104 }
+```
+
 ### NAMES-2.1: an attribute resolves as if it were written in a child of its tag
 
 **Rule.** A reference in an attribute finds names in the same order as a reference written inside
@@ -137,6 +273,24 @@ attributes and in its content alike.
 **Related.** NAMES-1.2, NAMES-1.5.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an attribute sees its tag's children first
+doenetML: <p hide="$h">a<boolean name="h">true</boolean></p><boolean name="h">false</boolean>
+expect: { shows: "false" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "an attribute doesn't see its tag's children first: ambiguous" }
+```
+
+```yaml case
+name: inside a component, a same-named child comes before the component
+doenetML: <p name="P">a <number name="P">3</number> $P</p>
+expect: { shows: a 3 3 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a same-named child inside a component isn't found ahead of it }
+```
 
 ### NAMES-1.3: a path walks down through names and indices
 
@@ -197,6 +351,107 @@ error), #1499 (an index past the end of a list whose length can change is silent
 action's target with an index after a property, an index then a property, a vector's value),
 #2854 (a property after a pick that may hold nothing is a silent blank).
 
+**Cases.**
+
+```yaml case
+name: a path walks down through names
+doenetML: <p name="p">a <math name="m">x</math></p><p>$p.m</p>
+expect: { shows: a x x }
+```
+
+```yaml case
+name: an index is read live, and rounded
+doenetML: <list name="l">10 20 30</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>
+expect: { shows: "10, 20, 30 [1] 10" }
+steps:
+    - do: typeMath
+      name: i
+      value: "2.6"
+      expect: { shows: "10, 20, 30 [2.6] 30" }
+    - do: typeMath
+      name: i
+      value: "1.5"
+      expect: { shows: "10, 20, 30 [1.5] 20" }
+expectedFailures:
+    cells: { ref: "#3163", reason: an index that isn't an integer names nothing }
+```
+
+```yaml case
+name: an index selects the entries of a value
+doenetML: <point name="P">(3,4)</point><math name="m">((1,2),(3,4))</math><p>$P[2] $m[2][1]</p>
+expect: { shows: "(3, 4) ((1,2),(3,4)) 4 3" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a math holding a tuple of tuples can't be indexed twice (`cells-not-indexable`)
+```
+
+```yaml case
+name: an index on an input is an index on its value
+doenetML: <mathInput name="mi" prefill="(5,6)"/><p>$mi[2] $mi.value[2]</p>
+expect: { shows: "[(5, 6)] 6 6" }
+```
+
+```yaml case
+name: an index after a property selects the entries of its value
+doenetML: <point name="P">(3,4)</point><p>$P.coords[1]</p>
+expect: { shows: "(3, 4) 3" }
+```
+
+```yaml case
+name: a change through an index after a property changes that entry
+doenetML: <point name="P">(3,4)</point><mathInput name="mi" bindValueTo="$P.coords[1]"/>
+expect: { shows: "(3, 4) [3]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "(5, 4) [5]" }
+```
+
+```yaml case
+name: an index after an entry of a list and a property
+doenetML: <list name="pl"><point>(1,2)</point><point>(3,4)</point></list><p>$pl[2].coords[1]</p>
+expect: { shows: "(1, 2), (3, 4) 3" }
+```
+
+```yaml case
+name: a scalar has no entries
+doenetML: <number name="n">5</number><p>$n[1]</p>
+expect:
+    diagnostics:
+        - { level: error, marks: "$n[1]", code: doenet-w0100 }
+expectedFailures:
+    js: { ref: "#2674", reason: "a warning (`w0100`), not an error" }
+```
+
+```yaml case
+name: an index after one coordinate reads that coordinate's value, which has no entries
+doenetML: <point name="P">(3,4)</point><p>$P.x[2]</p>
+expect:
+    diagnostics:
+        - { level: error, marks: "$P.x[2]", code: doenet-w0100 }
+expectedFailures:
+    js: { ref: "#2674", reason: "a warning (`w0100`), not an error" }
+    cells: { ref: "#3075", reason: "a silent blank, no diagnostic" }
+```
+
+```yaml case
+name: an index never selects a container's children
+doenetML: <p name="q"><math>1</math><math>2</math></p><p>$q[1]</p>
+expect:
+    diagnostics:
+        - { level: error, marks: "$q[1]", code: doenet-w0180 }
+expectedFailures:
+    js: { ref: "#2674", reason: "a warning (`w0180`), not an error" }
+```
+
+```yaml case
+name: an index and a name chain
+doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point></repeat><p>$r[2].P[1]</p>
+expect: { shows: "(1, 0) (2, 0) 2" }
+```
+
 ---
 
 ## Names in copies and other documents
@@ -220,6 +475,25 @@ REFERENCES-1.10.
 **Related.** NAMES-1.2, NAMES-1.5, COPIES-1.13, REFERENCES-1.10.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: names in a copy are reached through the copy's name; a bare name stays the source's
+doenetML: <p name="S"><mathInput name="h" prefill="x"/></p><p copy="$S" name="S2"/><p>$h $S2.h</p>
+expect: { shows: "[x] [x] x x" }
+steps:
+    - do: typeMath
+      name: S2.h
+      value: y
+      expect: { shows: "[x] [y] x y" }
+```
+
+```yaml case
+name: names in an extend make nothing ambiguous
+doenetML: <p name="S"><math name="h">x</math></p><p extend="$S" name="S2"/><p>$h</p>
+expect: { shows: x x x }
+```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written
 
@@ -264,6 +538,72 @@ about what a copy brings.
 **Status.** Known violations: #3233 (the error for a module attribute naming itself marks the
 `<moduleAttributes>`, not the attribute; `xmin="$m4.xmin"` on `<module copy="$g" name="m4">` stops
 the document).
+
+**Cases.**
+
+```yaml case
+name: an attribute on a copy sees the children written inside it
+doenetML: <boolean name="h">false</boolean><p name="orig">hi</p><p copy="$orig" hide="$h"><boolean name="h">true</boolean></p>
+expect: { shows: false hi }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "an attribute on a copy doesn't see the children written inside it first: ambiguous"
+```
+
+```yaml case
+name: a child written inside a copy doesn't see the copied content
+doenetML: <p name="S"><mathInput name="h" prefill="x"/></p><p copy="$S" name="S3"><math>$h+1</math></p>
+expect: { shows: "[x] [x] x + 1" }
+steps:
+    - do: typeMath
+      name: h
+      value: y
+      expect: { shows: "[y] [x] y + 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a child written inside a copy finds the copied content }
+```
+
+```yaml case
+name: a child written inside a copy of a repeat doesn't see the source's valueName
+doenetML: <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r"><number>2$v</number></repeat></p>
+expect:
+    diagnostics:
+        - { level: error, marks: $v, code: doenet-e0104 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a copy of a repeat is not allowed (`cells-banned`) }
+```
+
+```yaml case
+name: a copy of a repeat writes its own valueName
+doenetML: <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>
+expect: { shows: "1, 2 1, 2, 2, 4" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a copy of a repeat is not allowed (`cells-banned`) }
+```
+
+```yaml case
+name: names in the arguments of a function reference that names nothing are made
+doenetML: <p>$$f(<math name="m">x</math>)</p><p>$m</p>
+expect:
+    shows: ⟦e0104⟧ x
+    diagnostics:
+        - { level: error, marks: $$f(<math name="m">x</math>), code: doenet-e0104 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a component in a function reference's arguments is unsupported }
+```
+
+```yaml case
+name: an attribute on a module's definition that names its own attribute is an error
+doenetML: <module name="g" xmin="$xmin"><moduleAttributes><number name="xmin">1</number></moduleAttributes><p>$xmin</p></module><p>a</p>
+expect:
+    shows: 1 a
+    diagnostics:
+        - { level: error, marks: $xmin, code: doenet-e0055 }
+expectedFailures:
+    js: { ref: "#3233", reason: "the error marks the `<moduleAttributes>`, not the attribute" }
+    cells: { ref: "#3163", reason: unsupported tag <module> }
+```
 
 ### NAMES-1.6: content from another document is sealed
 
@@ -324,6 +664,92 @@ independent one at load, stops the document), #2854 (`disabled` and `styleNumber
 of two; an index into an extend of a `<module>`, and a copy of a `<callAction>` with its label, run
 away), #2699 (a property reference leading back to a list is found only as the document runs),
 #3233 (`xmin="$m4.xmin"` on a copy of a module stops the document).
+
+**Cases.**
+
+```yaml case
+name: a module attribute reading itself through another component is a cycle, and the rest renders
+doenetML: <module name="g" xmin="$p"><moduleAttributes><number name="xmin">1</number></moduleAttributes><number name="p">$xmin</number></module><p>a</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $p, code: doenet-e0005 }
+expectedFailures:
+    cells: { ref: "#3163", reason: unsupported tag <module> }
+```
+
+```yaml case
+name: an attribute on a copy of a module reading the copy's own attribute is a cycle, and the rest renders
+doenetML: <module name="g"><moduleAttributes><number name="xmin">1</number></moduleAttributes><p>$xmin</p></module><module copy="$g" name="m4" xmin="$m4.xmin"/><p>a</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $m4.xmin, code: doenet-e0005 }
+expectedFailures:
+    js: { ref: "#3233", reason: a circular dependency stops the document }
+    cells: { ref: "#3163", reason: unsupported tag <module> }
+```
+
+```yaml case
+name: a math reading itself is an error there, and the rest renders
+doenetML: <math name="m">$m+1</math><p>a</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $m, code: doenet-e0005 }
+expectedFailures:
+    cells: { ref: "#3075", reason: "one error, at the tag, not at the reference" }
+```
+
+```yaml case
+name: an extend of itself
+doenetML: <math name="z" extend="$z"/><p>a</p>
+expect:
+    diagnostics:
+        - { level: error, marks: <math name="z" extend="$z"/>, code: doenet-e0005 }
+```
+
+```yaml case
+name: a property made from itself
+doenetML: <number name="n">$n.value</number><p>a</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $n.value, code: doenet-e0005 }
+expectedFailures:
+    cells: { ref: "#3075", reason: "one error, at the tag, not at the reference" }
+```
+
+```yaml case
+name: a list entry may read an earlier entry of its own list
+doenetML: <list name="L"><number>3</number><number>$L[1]+1</number></list>
+expect: { shows: "3, 4" }
+```
+
+```yaml case
+name: two list entries reading each other are a cycle
+doenetML: <list name="L"><number>$L[2]</number><number>$L[1]</number></list><p>a</p>
+expect:
+    diagnostics:
+        - { level: error, marks: "$L[2]", code: doenet-e0005 }
+        - { level: error, marks: "$L[1]", code: doenet-e0005 }
+expectedFailures:
+    cells: { ref: "#3075", reason: "one error, at the list, not at each reference" }
+```
+
+```yaml case
+name: a point's label may show the point
+doenetML: <graph><point name="P">(1,2)<label>$P</label></point></graph><p>$P</p>
+expect: { shows: "[graph] (1, 2)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a point in a `<label>` is an error (`cells-arity-mismatch`) }
+```
+
+```yaml case
+name: a section number that decides what makes sections is a cycle
+doenetML: <repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence><section name="s"/>
+expect:
+    diagnostics:
+        - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "doesn't load: the structure doesn't settle" }
+```
 
 ---
 
