@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateMathInputValue } from "../utils/actions";
 import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
 import { copyChildrenReplaceContent } from "../../components/abstract/Copy";
@@ -24,12 +27,16 @@ async function load(doenetML: string) {
         doenetML,
     });
 
-    /** Every diagnostic, as `code: message`, errors first. */
+    /**
+     * Every diagnostic, as `code: message`, errors first, but the
+     * deprecation of each typed list tag written, which is checked.
+     */
     function diagnostics() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => `${d.code}: ${d.message}`,
-        );
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => `${d.code}: ${d.message}`);
     }
 
     /** The errors, as `code: message`. */
@@ -441,17 +448,17 @@ describe(
 <mathList name="c" copy="$ml">$lab</mathList>
 <mathList name="c2" copy="$ml"><circle/> 3</mathList>
 `);
-                // left out, as in the list written alone; the source's entries stay
+                // the error it is in the list written alone (`<list type="math">`
+                // takes no `<label>` or `<circle>`, #3255); the source stays
                 expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
-                    "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<circle>`",
+                    'doenet-e0076: `<list>` takes items of one type, but it has `type="math"` and a `<label>`. Give each type a `<list>` of its own.',
+                    'doenet-e0076: `<list>` takes items of one type, but it has `type="math"` and a `<circle>`. Give each type a `<list>` of its own.',
                 ]);
+                expect((await d.component("c")).componentType).eq("_error");
+                expect((await d.component("c2")).componentType).eq("_error");
                 expect(
-                    (await d.stateValue("c", "maths")).map((m: any) => m.tree),
+                    (await d.stateValue("ml", "maths")).map((m: any) => m.tree),
                 ).eqls([1, 2]);
-                expect(
-                    (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
-                ).eqls([1, 2, 3]);
             },
         );
 
@@ -465,11 +472,9 @@ describe(
 <pointList name="pl">(1,2)</pointList>
 <pointList name="c2" copy="$pl"><vector>(3,4)</vector></pointList>
 `);
-                // as `<vectorList><point/></vectorList>` written alone, the point is
-                // an invalid child, so the copy keeps its source's entries
-                expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<vectorList>`: Found invalid children: `<point>`",
-                ]);
+                // a list of vectors converts each entry (LISTS-2.8), so the
+                // point is an entry after its source's, as a vector
+                expect(d.diagnostics()).eqls([]);
                 expect(
                     (await d.stateValue("c", "vectors")).map((v: any) =>
                         v.map((x: any) => x.tree),
@@ -477,6 +482,7 @@ describe(
                 ).eqls([
                     [1, 2],
                     [5, 6],
+                    [3, 4],
                 ]);
                 // a `<pointList>` takes a `<vector>` (as its displacement), as alone
                 expect(
@@ -557,14 +563,19 @@ describe(
                 expect(
                     (await d.stateValue("c3", "maths")).map((m: any) => m.tree),
                 ).eqls([1, 2, 8, 9]);
-                // a `<pointList>` takes no number: it is left out
+                // a list of points reads the sequence as a `<point>` reads it
+                // (LISTS-2.8): a list is no coordinates, so a blank point,
+                // with the warning a `<point>` gives
                 expect(
                     (await d.stateValue("c4", "points")).map((v: any) =>
                         v.map((x: any) => x.tree),
                     ),
-                ).eqls([[1, 2]]);
+                ).eqls([
+                    [1, 2],
+                    ["＿", 0],
+                ]);
                 expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<pointList>`: Found invalid children: `<sequence>`",
+                    "doenet-w0203: This `<sequence>` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write it in brackets.",
                 ]);
             },
         );
@@ -588,14 +599,13 @@ describe(
                         (v: any) => v.tree,
                     ),
                 ).eqls([["vector", 1, 2], "＿"]);
-                expect(
-                    (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
-                ).eqls([1, 2]);
+                // a `<p>` is the error it is in `<list type="math">` (#3255)
+                expect((await d.component("c2")).componentType).eq("_error");
                 // as `<textList><label>L</label></textList>` is: its text
                 expect(await d.stateValue("c3", "texts")).eqls(["a", "b", "L"]);
                 expect(d.diagnostics()).eqls([
+                    'doenet-e0076: `<list>` takes items of one type, but it has `type="math"` and a `<p>`. Give each type a `<list>` of its own.',
                     "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
-                    "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<p>`",
                 ]);
             },
         );
@@ -701,6 +711,16 @@ describe("A copy of a list adds what the list written alone takes (COPIES-1.10, 
                 const sourceEntries = await entries("src");
                 for (const name of cases) {
                     const copy = await entries(`copy_${name}`);
+                    // a child the list takes no entry from is the error it is
+                    // in the list holding the reference (#3255)
+                    const copyType = (await d.component(`copy_${name}`))
+                        .componentType;
+                    expect(copyType, `${listType}: ${name}`).eq(
+                        (await d.component(`with_${name}`)).componentType,
+                    );
+                    if (copyType === "_error") {
+                        continue;
+                    }
                     // A `<tupleList>` reads `$src $r` as one product ("Found,
                     // not fixed" in #2783), so there the copy is checked against
                     // the source's entries and the list written alone.
@@ -807,7 +827,7 @@ describe("An entry of a list copy given entries reads an earlier one (NAMES-1.7,
 <numberList name="L2" copy="$L"><number>$L2[3]+1</number></numberList>
 `);
         expect(d.errors()).eqls([
-            "doenet-e0005: Circular dependency detected involving `<numberList>` component.",
+            "doenet-e0005: Circular dependency detected involving `<list>` component.",
         ]);
     });
 });
@@ -905,7 +925,7 @@ describe("A list's extend given children is its source's entries, shared, then i
             expect(await maths("e")).eqls([5, 6, 7, 8]);
             expect(
                 getDiagnosticsByType(core).warnings.map((w: any) => w.code),
-            ).eqls(["doenet-w0223"]);
+            ).eqls(["doenet-w0267", "doenet-w0267", "doenet-w0223"]);
         },
     );
 
@@ -919,13 +939,17 @@ describe("A list's extend given children is its source's entries, shared, then i
 <numberList name="nl">1 2</numberList>
 <numberList name="e" extend="$nl"><circle/></numberList>
 `);
+            // a `<circle>` is the error it is in the list holding the
+            // reference too (#3255)
             expect(d.errors().map((e) => e.slice(0, 12))).eqls([
+                "doenet-e0076",
                 "doenet-e0076",
             ]);
             expect(d.diagnostics()).toContain(
-                "doenet-w0107: Invalid children for `<numberList>`: Found invalid children: `<circle>`",
+                "doenet-e0076: `<list>` takes items of one type, but it has a `<number>` and a `<circle>`. Give each type a `<list>` of its own.",
             );
-            expect(await d.stateValue("e", "numbers")).eqls([1, 2]);
+            expect((await d.component("e")).componentType).eq("_error");
+            expect(await d.stateValue("nl", "numbers")).eqls([1, 2]);
         },
     );
 
@@ -940,15 +964,17 @@ describe("A list's extend given children is its source's entries, shared, then i
 <textList name="tl">a</textList>
 <textList name="e3" extend="$tl"><label>L</label></textList>
 `);
-            // as in `<mathList>$l <label>L</label></mathList>`: left out with
-            // a warning; a `<textList>` reads it as an entry's text (it was
-            // `e0057`, REFERENCES-1.9 over item 5 for a list)
+            // as in `<list type="math">$l <label>L</label></list>`: the error
+            // it is there (#3255; it was left out with `w0107`, and before that
+            // `e0057`); a list of texts reads it as an entry's text
+            // (REFERENCES-1.9 over item 5 for a list)
             expect(d.diagnostics()).eqls([
-                "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
-                "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<shortDescription>`",
+                "doenet-e0076: `<list>` takes items of one type, but it has a `<math>` and a `<label>`. Give each type a `<list>` of its own.",
+                "doenet-e0076: `<list>` takes items of one type, but it has a `<math>` and a `<shortDescription>`. Give each type a `<list>` of its own.",
             ]);
-            expect(await maths(d, "e")).eqls([1, 2]);
-            expect(await maths(d, "e2")).eqls([1, 2]);
+            expect((await d.component("e")).componentType).eq("_error");
+            expect((await d.component("e2")).componentType).eq("_error");
+            expect(await maths(d, "l")).eqls([1, 2]);
             expect(await d.stateValue("e3", "texts")).eqls(["a", "L"]);
         },
     );

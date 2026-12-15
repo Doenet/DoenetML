@@ -3,7 +3,10 @@ import { createTestCore } from "../utils/test-core";
 import { Dependency } from "../../core/dependencies/Dependency";
 import { DependencyHandler } from "../../core/dependencies/DependencyHandler";
 import { PASSED } from "../../core/dependencies/circularCheckMarks";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { takeErrorsReportedAfterLoad } from "../utils/errorsAfterLoad";
 import { setLoadCycleBackstop } from "../../utils/loadCycleBlame";
 import {
@@ -906,6 +909,13 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     // case the tag has it, as one in another case names nothing (NAMES-1.1,
     // `doenet-e0106`).
     const componentInfoObjects = createComponentInfoObjects();
+    const COUNTS_OF_TYPED_LISTS = [
+        "numcomponents",
+        "numvalues",
+        "numpoints",
+        "numvectors",
+        "numintervals",
+    ];
     function asWritten(tag: string, property: string) {
         const info = (componentInfoObjects.publicStateVariableInfo as any)[tag];
         const names = [
@@ -919,7 +929,10 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     for (const [base, properties] of PROPERTIES_READ) {
         const tag = tagOf[base] ?? base;
         for (const lowerProperty of properties) {
-            const property = asWritten(tag, lowerProperty);
+            // a typed list tag is a `<list>`, whose count is `numItems`
+            const property = COUNTS_OF_TYPED_LISTS.includes(lowerProperty)
+                ? "numItems"
+                : asWritten(tag, lowerProperty);
             if (notOwnOfList(tag, property)) {
                 continue;
             }
@@ -943,13 +956,20 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
             `<mathList name="x">1 2 $x.text</mathList>`,
             `<textList name="x">a b $x.text</textList>`,
         ]) {
-            const { errors, rest, core } = await errorsAndRest(doenetML);
-            expect(errors, doenetML).eqls([]);
+            const { rest, core } = await errorsAndRest(doenetML);
             expect(rest).eq("rest");
+            // after a list, `w0200` is an error (LISTS-2.3)
             expect(
-                getDiagnosticsByType(core).warnings.map((w: any) => w.code),
+                getDiagnosticsByType(core).errors.map((w: any) => w.code),
                 doenetML,
             ).eqls(["doenet-w0200"]);
+            expect(
+                besideTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                    doenetML,
+                ),
+                doenetML,
+            ).eqls([]);
         }
     });
 
@@ -1040,7 +1060,12 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
                 expect(diagnostics.errors[1].message).eq(
                     `Circular dependency detected involving \`<${componentType}>\` component.`,
                 );
-                expect(diagnostics.warnings).toHaveLength(0);
+                expect(
+                    besideTypedListTagDeprecations(
+                        diagnostics.warnings,
+                        doenetML,
+                    ),
+                ).toHaveLength(0);
                 const stateVariables = await core.returnAllStateVariables(
                     false,
                     true,
@@ -1064,7 +1089,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
             expect(
                 getDiagnosticsByType(core).errors.map((error) => error.message),
             ).eqls([
-                "Circular dependency detected involving `<numberList>` component.",
+                "Circular dependency detected involving `<list>` component.",
                 "Circular dependency detected involving `<number>` component.",
             ]);
         },

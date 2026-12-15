@@ -82,6 +82,10 @@ async function load(doenetML: string) {
 
 const repeat = `<repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat>`;
 
+/** The deprecation warning of a `<mathList>`, which is read as a `<list type="math">`. */
+const MATHLIST_DEPRECATION =
+    'doenet-w0267: [deprecation] `<mathList>` is deprecated; use `<list type="math">` instead.';
+
 describe("A <group> made from a collection is an error at load (REFERENCES-2.2, #2649) @group4", () => {
     const collections: [string, string, string][] = [
         ["a repeat", repeat, "repeat"],
@@ -105,12 +109,9 @@ describe("A <group> made from a collection is an error at load (REFERENCES-2.2, 
             `<selectFromSequence name="r" to="5" numToSelect="2"/>`,
             "selectFromSequence",
         ],
-        ["a mathList", `<mathList name="r">1 2</mathList>`, "mathList"],
-        [
-            "a pointList",
-            `<pointList name="r">(1,2) (3,4)</pointList>`,
-            "pointList",
-        ],
+        // a typed list tag is a `<list>`, which the messages name
+        ["a mathList", `<mathList name="r">1 2</mathList>`, "list"],
+        ["a pointList", `<pointList name="r">(1,2) (3,4)</pointList>`, "list"],
         ["a sequence", `<sequence name="r" to="3"/>`, "sequence"],
         [
             "a collect",
@@ -659,6 +660,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
             expect(d.diagnostics()).eqls([
                 message("$m.value", "one", "math", how),
                 message("$ml[1]", "one", "math", how),
+                MATHLIST_DEPRECATION,
             ]);
         });
     }
@@ -975,7 +977,9 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
                 `${list}<repeat name="r" for="1" valueName="v">$x</repeat><math name="e" extend="$r[1]"/>`,
             );
             const expected = [
-                'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 3. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$r[1]` holds 3. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
+
+                MATHLIST_DEPRECATION,
             ];
             expect(d.diagnostics()).eqls(expected);
             expect(await d.typeOf("e")).eq("_error");
@@ -1019,14 +1023,16 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
             `${list}<group name="h">$x</group><math name="e" extend="$h"/><math name="f" extend="$h[1]"/>`,
         );
         expect(h.diagnostics()).eqls([
-            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$h` holds 3. To use one of them, write `$h[1]`. To keep them all, write `<list extend="$h"/>`.',
+            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$h` holds 3. To use one of them, write `$h[1]`. To keep them all, write `<list extend="$h"/>`.',
+            MATHLIST_DEPRECATION,
         ]);
         expect(await h.text("f")).eq("1");
         const r = await load(
             `<repeat name="r" for="1"><mathList>1 2</mathList></repeat><math name="e" extend="$r[1]"/><math name="f" extend="$r[1][2]"/>`,
         );
         expect(r.diagnostics()).eqls([
-            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 2. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
+            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$r[1]` holds 2. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
+            MATHLIST_DEPRECATION,
         ]);
         expect(await r.text("f")).eq("2");
         // an index after `$cc` reaches into the list its case holds (CHOICES-1.8)
@@ -1034,7 +1040,8 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
             `<conditionalContent name="cc"><case condition="true"><mathList name="l">1 2</mathList></case></conditionalContent><math name="e" extend="$cc"/><math name="f" extend="$cc[1]"/>`,
         );
         expect(c.diagnostics()).eqls([
-            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$cc` holds 2. To use one of them, write `$cc[1]`. To keep them all, write `<list extend="$cc"/>`.',
+            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$cc` holds 2. To use one of them, write `$cc[1]`. To keep them all, write `<list extend="$cc"/>`.',
+            MATHLIST_DEPRECATION,
         ]);
         expect(await c.text("f")).eq("1");
     });
@@ -1046,12 +1053,14 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
         );
         expect(g.diagnostics()).eqls([
             "doenet-e0064: A `<math>` can be made from a `<group>` only when it holds one component, and `$g` holds 4. To use one of them, give it a name and refer to it by that name. To read them all as one value, write `<math>$g</math>`.",
+            MATHLIST_DEPRECATION,
         ]);
         const r = await load(
             `<repeat name="r" for="1" valueName="v"><mathList>1 2</mathList><math>3</math></repeat><math name="e" extend="$r[1]"/>`,
         );
         expect(r.diagnostics()).eqls([
             "doenet-e0064: A `<math>` can be made from `$r[1]` only when it always holds one component, and an iteration of the `<repeat>` holds 3. To read what it holds as one value, write `<math>$r[1]</math>`.",
+            MATHLIST_DEPRECATION,
         ]);
         const one = await load(
             `<group name="g"><mathList>1</mathList><math>2</math></group><math name="e" extend="$g"/>`,
@@ -1069,12 +1078,14 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
             );
             expect(c.diagnostics()).eqls([
                 "doenet-e0064: A `<math>` can be made from `$cc` only when it always holds one component, and a case of the `<conditionalContent>` holds 3. To read what it holds as one value, write `<math>$cc</math>`.",
+                MATHLIST_DEPRECATION,
             ]);
             const s = await load(
                 `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s"/>`,
             );
             expect(s.diagnostics()).eqls([
                 "doenet-e0064: A `<math>` can be made from `$s` only when it always holds one component, and an option of the `<select>` holds 3. To read what it holds as one value, write `<math>$s</math>`.",
+                MATHLIST_DEPRECATION,
             ]);
             // An index after the select reaches into its pick (CHOICES-1.8): a
             // `<mathList>` in one option and a `<math>` in another (CHOICES-1.5).
@@ -1082,7 +1093,8 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
                 `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s[1]"/>`,
             );
             expect(si.diagnostics()).eqls([
-                "doenet-e0095: `$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<mathList>` and another a `<math>`. Hold one type in each.",
+                "doenet-e0095: `$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<list>` and another a `<math>`. Hold one type in each.",
+                MATHLIST_DEPRECATION,
             ]);
         },
     );

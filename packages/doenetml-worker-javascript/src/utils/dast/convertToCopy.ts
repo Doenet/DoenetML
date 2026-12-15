@@ -273,6 +273,13 @@ export function convertRefsToCopies({
             )
         ) {
             delete newComponent.extending;
+            if ("ExtendAttribute" in extending) {
+                // for the tag its error suggests (`tagDifferingOnlyInCase`)
+                newComponent.doenetAttributes = {
+                    ...newComponent.doenetAttributes,
+                    writtenWithExtend: true,
+                };
+            }
             newComponents.push(newComponent);
             continue;
         }

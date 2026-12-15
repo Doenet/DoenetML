@@ -87,7 +87,7 @@ import { TAGS_MAKING_THEIR_CONTENT } from "../../components/abstract/Copy";
 import { publicAliasSubstitutions } from "../../StateVariableNameResolver";
 import { ownSettingOfWrapper } from "../wrappers";
 import { ownPropertiesOfComposite } from "../numItems";
-import { writtenComponentType } from "../listTypes";
+import { LIST_TYPES, writtenComponentType } from "../listTypes";
 import { propertyTypeReader } from "./propertyTypesAtLoad";
 import {
     checkNamesAfterCollectionsAtLoad,
@@ -7563,8 +7563,10 @@ export function checkTypeChangesAtLoad({
                 args: {
                     ...common,
                     reason: "types",
-                    firstType: types[0],
-                    secondType: types[1],
+                    // a typed list is written `<list>` (the parser rewrites
+                    // a typed list tag to one)
+                    firstType: tagOfListType(types[0]),
+                    secondType: tagOfListType(types[1]),
                     ordinals: [] as any,
                     withElse: "false",
                 },
@@ -7802,4 +7804,15 @@ export function checkTypeChangesAtLoad({
         branchReads,
         nameAfterCollectionDiagnostics,
     };
+}
+
+/**
+ * The tag an author writes for a component type: `list` for a typed list
+ * (`mathList`, …), which is written `<list>` (the parser rewrites a typed
+ * list tag to one), else the type.
+ */
+function tagOfListType(componentType: string): string {
+    return Object.values(LIST_TYPES).includes(componentType)
+        ? "list"
+        : componentType;
 }

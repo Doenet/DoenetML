@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
@@ -33,7 +36,11 @@ describe("list messages and arguments @group3", async () => {
             return stateVariables[await resolvePathToNodeIdx(name)].stateValues
                 .text;
         }
-        const diagnostics = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+            core,
+            doenetML,
+        );
         return { core, resolvePathToNodeIdx, textOf, diagnostics };
     }
 
@@ -66,7 +73,7 @@ describe("list messages and arguments @group3", async () => {
             ]);
             expect(diagnostics.infos.map((info) => info.args)).eqls([
                 { entry: "red, green", component: "list" },
-                { entry: "x,y", component: "textList" },
+                { entry: "x,y", component: "list" },
                 { entry: "b, c", component: "sort" },
             ]);
             expect(diagnostics.infos[0].message).eq(
@@ -85,7 +92,7 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p1")).eq("a, b, c");
             expect(diagnostics.infos.map((info) => info.args)).eqls([
                 { entry: "a, b", component: "none" },
-                { entry: "a, b", component: "textList" },
+                { entry: "a, b", component: "list" },
             ]);
             expect(diagnostics.infos[0].message).eq(
                 "The entry `a, b` of this list holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.",
@@ -233,7 +240,8 @@ describe("list messages and arguments @group3", async () => {
                 "Circular dependency detected involving `<list>` component.",
                 "Circular dependency detected involving `<list>` component.",
                 "Circular dependency detected involving `<list>` component.",
-                "Circular dependency detected involving `<mathList>` component.",
+                // a `<mathList>` is a `<list>` (it was named as written)
+                "Circular dependency detected involving `<list>` component.",
             ]);
         });
     });
@@ -384,7 +392,7 @@ describe("list messages and arguments @group3", async () => {
             // a point is made from a math, so `$ml[1]` is suggested
             [
                 "doenet-e0064",
-                'A `<point>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To keep them all, write `<list extend="$ml"/>`.',
+                'A `<point>` can be made from a `<list>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To keep them all, write `<list extend="$ml"/>`.',
             ],
             // counted as the document runs (`Copy.js`)
             fit("text", "$pr"),
@@ -980,9 +988,13 @@ describe("list messages and arguments @group3", async () => {
                     ["doenet-w0203", 21],
                 ];
                 const warningsOf = (c: typeof core) =>
-                    getDiagnosticsByType(c).warnings.map(
-                        ({ code, position }) => [code, position?.start.line],
-                    );
+                    getDiagnosticsBesideTypedListTagDeprecations(
+                        c,
+                        doenetML,
+                    ).warnings.map(({ code, position }) => [
+                        code,
+                        position?.start.line,
+                    ]);
                 expect(warningsOf(core)).eqls(mixWarnings);
                 expect(await all()).eqls(["7", "7", "＿", "＿"]);
                 // the inner one shows one value

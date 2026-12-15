@@ -3,7 +3,10 @@ import { principle } from "../principles/principle";
 import { createTestCore as createTestCoreBase } from "../utils/test-core";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
 import { withListEntriesAsComponents } from "../utils/list-entries";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     movePoint,
     moveVector,
@@ -21,13 +24,17 @@ import {
  */
 const lists = `<number name="two" hide>2</number><mathList name="noMath" hide>1</mathList><numberList name="noNumber" hide>1</numberList><booleanList name="noBool" hide>true</booleanList><textList name="noText" hide>a</textList><pointList name="noPoint" hide>(1,2)</pointList>`;
 
+/** `doenetML`, with `lists` before it when it reads them. */
+const withLists = (doenetML: string) =>
+    /\$no(Math|Number|Bool|Text|Point)\[/.test(doenetML)
+        ? lists + doenetML
+        : doenetML;
+
 /** `createTestCore`, with `lists` before a DoenetML that reads them. */
 const createTestCore: typeof createTestCoreBase = (args) =>
     createTestCoreBase({
         ...args,
-        doenetML: /\$no(Math|Number|Bool|Text|Point)\[/.test(args.doenetML)
-            ? lists + args.doenetML
-            : args.doenetML,
+        doenetML: withLists(args.doenetML),
     });
 
 const Mock = vi.fn();
@@ -60,7 +67,12 @@ async function shownAndReported(doenetML: string) {
     const stateVariables = await core.returnAllStateVariables(false, true);
     const text =
         stateVariables[await resolvePathToNodeIdx("p")].stateValues.text;
-    const { warnings, errors, infos } = getDiagnosticsByType(core);
+    const { errors, infos, ...all } = getDiagnosticsByType(core);
+    // the deprecation of each typed list tag written is checked apart
+    const warnings = besideTypedListTagDeprecations(
+        all.warnings,
+        withLists(doenetML),
+    );
     return { text, warnings, errors, infos, core, resolvePathToNodeIdx };
 }
 
@@ -1610,7 +1622,7 @@ describe("A missing entry of a list is a blank entry (VALUES-2.3) @group2", () =
     <numberList name="nl">1 2 3</numberList>
     <textList name="tl">a b</textList>
     <mathInput name="i" prefill="5"/>
-    <p name="p1"><numberList name="a">$nl[$i] 2</numberList> $a.numValues</p>
+    <p name="p1"><numberList name="a">$nl[$i] 2</numberList> $a.numItems</p>
     <p name="p2"><textList name="b">$tl[$i] x</textList></p>
     <p name="p3"><number name="n1">$a[1]</number> <math name="m1" extend="$a[1]"/> [$a[1]] <number name="n2" extend="$a[1]"/></p>
     <p name="p4"><numberList name="c" extend="$a"/> <numberList name="d" copy="$a"/></p>
@@ -2235,7 +2247,9 @@ describe("A value computed from a missing input (VALUES-2.3) @group2", () => {
             // the list's text read as a text, and each entry's LaTeX: a list's
             // text and LaTeX are not properties of its own (LISTS-2.3), so
             // `$nl.text` and `$ml.latex` name nothing
-            expect(texts.p).eq("[1, ＿, 3][true, ＿][a, ＿][1, ＿, 3][＿]");
+            // a math among booleans is false, as in a `<boolean>` (VALUES-1.4,
+            // LISTS-2.8)
+            expect(texts.p).eq("[1, ＿, 3][true, false][a, ＿][1, ＿, 3][＿]");
             expect(texts.pOld).eq("[＿][＿]");
             // each entry's by index: `$ml.matrixSize` was every entry's (LISTS-1.3); a
             // property after a list is its own (LISTS-2.3)
@@ -2496,14 +2510,15 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
         // were marked (LISTS-1.3, #2525); a property after a list is the list's
         // own (LISTS-2.3), so it names nothing, and every entry's is read by a
         // repeat over the list
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+        const doenetML = `
     <pointList name="pts">(3,4)</pointList>
     <mathInput name="i" prefill="5"/>
     <pointList name="pl">(1,2) $pts[$i]</pointList>
     <p name="p"><repeat for="$pl" valueName="ev">$ev.y</repeat></p>
     <p name="old">$pl.y</p>
-    `,
+    `;
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
         });
         async function shown() {
             const stateVariables = await core.returnAllStateVariables(
@@ -2519,11 +2534,12 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
         }
         expect(await shown()).eqls(["2, ＿", "＿"]);
         expect(
-            core
-                .core!.diagnostics.filter(
+            besideTypedListTagDeprecations(
+                core.core!.diagnostics.filter(
                     (d: any) => !d.code?.startsWith("doenet-a"),
-                )
-                .map((d: any) => d.code),
+                ),
+                withLists(doenetML),
+            ).map((d: any) => d.code),
         ).eqls(["doenet-w0200"]);
         for (const [latex, expected] of [
             ["1", "2, 4"],

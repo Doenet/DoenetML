@@ -1820,6 +1820,14 @@ export function checkBooleanNumberMixAtLoad({
                     holder: SerializedComponent,
                     child: SerializedComponent,
                 ) {
+                    // A reference to what it is written in
+                    // (`<list type="boolean" name="x">$x.numItems</list>`)
+                    // is circular, the error the document reports when it
+                    // runs (DIAGNOSTICS-2.5): left as written, not made a
+                    // blank, which would hide it.
+                    if (refersTo(child, component)) {
+                        return;
+                    }
                     const value = valueOf(child);
                     if (value === undefined) {
                         if (
@@ -2104,6 +2112,18 @@ export function checkBooleanNumberMixAtLoad({
         if (offset === undefined) {
             return false;
         }
+        // A component made from what is written, with no tag of its own,
+        // holds what is written as content, not in an attribute of a tag:
+        // one sugar made (the `<point>` a `<list type="point">` makes of
+        // its entry `($b, 1)`), or one wrapped around an entry, which
+        // starts where what it holds starts (the `<point>` made of `$b`).
+        if (
+            owner.childrenPosition === undefined &&
+            (owner.doenetAttributes?.createdFromSugar ||
+                owner.position?.start?.offset === offset)
+        ) {
+            return false;
+        }
         const start = owner.childrenPosition?.start?.offset;
         const end = owner.childrenPosition?.end?.offset;
         return !(
@@ -2112,6 +2132,18 @@ export function checkBooleanNumberMixAtLoad({
             offset >= start &&
             offset <= end
         );
+    }
+
+    /** Whether `child` is a reference that names `component`. */
+    function refersTo(
+        child: SerializedComponent,
+        component: SerializedComponent,
+    ): boolean {
+        if (child.componentType !== "_copy" || !child.extending) {
+            return false;
+        }
+        const ref: any = unwrapSource(child.extending as any);
+        return ref?.nodeIdx === component.componentIdx;
     }
 
     /** The offset in the source of the first thing in `component` written. */

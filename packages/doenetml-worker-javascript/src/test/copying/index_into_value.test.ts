@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import {
     movePoint,
@@ -60,7 +63,9 @@ async function shownAndReported(reference: string, before = setup) {
     const stateVariables = await core.returnAllStateVariables(false, true);
     const text =
         stateVariables[await resolvePathToNodeIdx("p")].stateValues.text;
-    const { warnings, errors, infos } = getDiagnosticsByType(core);
+    const { errors, infos, ...all } = getDiagnosticsByType(core);
+    // the deprecation of each typed list tag written is checked apart
+    const warnings = besideTypedListTagDeprecations(all.warnings, doenetML);
     return { text, warnings, errors, infos };
 }
 
@@ -974,12 +979,13 @@ describe("An index into an entry of a list @group4", async () => {
                 lists,
             );
             expect(text, reference).eq("[＿]");
-            expect([...errors, ...infos], reference).eqls([]);
+            // after a list, `w0200` is an error (LISTS-2.3)
+            expect([...warnings, ...infos], reference).eqls([]);
             expect(
-                warnings.map((w) => w.code),
+                errors.map((w) => w.code),
                 reference,
             ).eqls(["doenet-w0200"]);
-            expect(warnings[0].args.suggestion, reference).eq(suggestion);
+            expect(errors[0].args.suggestion, reference).eq(suggestion);
         }
     });
 

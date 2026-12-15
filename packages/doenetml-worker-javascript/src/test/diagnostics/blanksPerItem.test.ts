@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -246,20 +247,29 @@ const cases: {
         `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><text>hi</text></option></select>`,
         `<select name="s" numToSelect="2"><option><point name="P">(1,2)</point><text>a</text></option><option><point name="P">(2,4)</point></option></select>`,
         `<pointList name="s">(1,2) (3,4)</pointList>`,
-    ].map((source) => ({
-        name: `after ${source}`,
-        source,
-        ref: source.includes('name="P"') ? "s.P" : "s",
-        steps: [
-            {
-                values: nothing,
-                diagnostics: { "warning doenet-w0200": n },
-            },
-        ],
-    })),
+    ].map((source) => {
+        // after a list, a name of no property of its own is an error
+        // (LISTS-2.3), so an extend of it is the error too
+        const afterList = source.startsWith("<pointList");
+        return {
+            name: `after ${source}`,
+            source,
+            ref: source.includes('name="P"') ? "s.P" : "s",
+            steps: [
+                {
+                    values: afterList
+                        ? { ...nothing, me: "error", ne: "error" }
+                        : nothing,
+                    diagnostics: afterList
+                        ? { "error doenet-w0200": n }
+                        : { "warning doenet-w0200": n },
+                },
+            ],
+        };
+    }),
 ];
 
-async function state(core: any, resolvePathToNodeIdx: any) {
+async function state(core: any, resolvePathToNodeIdx: any, doenetML: string) {
     const stateVariables = await core.returnAllStateVariables(false, true);
     const values: Record<string, string> = {};
     for (const name of Object.keys(parents)) {
@@ -271,7 +281,11 @@ async function state(core: any, resolvePathToNodeIdx: any) {
                 : String(stateValues.text ?? stateValues.value);
     }
     const diagnostics: Record<string, number> = {};
-    for (const d of core.core.diagnostics) {
+    // the deprecation of each typed list tag written is checked apart
+    for (const d of besideTypedListTagDeprecations(
+        core.core.diagnostics as any[],
+        doenetML,
+    )) {
         if (d.code?.startsWith("doenet-a")) {
             continue;
         }
@@ -318,7 +332,7 @@ describe(
                     };
                     const label = `step ${ind}${step.set ? ` (${step.set.join(" = ")})` : ""}`;
                     expect(
-                        await state(core, resolvePathToNodeIdx),
+                        await state(core, resolvePathToNodeIdx, doenetML),
                         `${label}, live`,
                     ).eqls(expected);
 
@@ -331,6 +345,7 @@ describe(
                         await state(
                             reloaded.core,
                             reloaded.resolvePathToNodeIdx,
+                            doenetML,
                         ),
                         `${label}, after a reload`,
                     ).eqls(expected);

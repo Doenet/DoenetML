@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import {
     movePoint,
@@ -92,7 +95,11 @@ describe("A list in brackets @group3", async () => {
             }
             return result;
         }
-        const diagnostics = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+            core,
+            doenetML,
+        );
         return {
             core,
             resolvePathToNodeIdx,

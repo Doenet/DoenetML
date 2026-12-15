@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -47,7 +48,10 @@ async function load(
                         .stateValues;
                 texts[name] = String(stateValues.text ?? stateValues.value);
             }
-            const diagnostics = core.core.diagnostics
+            const diagnostics = besideTypedListTagDeprecations(
+                core.core.diagnostics,
+                doenetML,
+            )
                 .filter((d: any) => !d.code?.startsWith("doenet-a"))
                 .map(
                     (d: any) =>
@@ -132,8 +136,8 @@ describe("A name or a property after a collection names nothing (LISTS-2.3)", ()
             p7: "＿",
         });
         expect(diagnostics).eqls([
+            "error doenet-w0200: `$pl.x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].x`.",
             "warning doenet-w0200: `$c.Q` names nothing: a name after a `<collect>` does not reach into its items. To read it from one item, give its index, such as `$c[1].Q`.",
-            "warning doenet-w0200: `$pl.x` names nothing: a `<pointList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].x`.",
             "warning doenet-w0200: `$rmix.P.x` names nothing: a name after a `<repeat>` does not reach into its items. To read it from one item, give its index, such as `$rmix[1].P.x`.",
             "warning doenet-w0200: `$rmix.P` names nothing: a name after a `<repeat>` does not reach into its items. To read it from one item, give its index, such as `$rmix[1].P`.",
             "warning doenet-w0200: `$rmix.t` names nothing: a name after a `<repeat>` does not reach into its items. To read it from one item, give its index, such as `$rmix[1].t`.",
@@ -206,9 +210,10 @@ describe("A name or a property after a collection names nothing (LISTS-2.3)", ()
             });
             expect(diagnostics).eqls([
                 "error doenet-e0104",
+                // after a list (`$ml.x`), `w0200` is an error
+                "error doenet-w0200",
                 // `numToSelect` that isn't a constant (the variants)
                 "info doenet-i0023",
-                "warning doenet-w0200",
                 "warning doenet-w0200",
                 "warning doenet-w0200",
             ]);
@@ -220,7 +225,7 @@ describe("A name or a property after a collection names nothing (LISTS-2.3)", ()
             `<repeat name="r" for="1 2" valueName="v" hide><point>($v,3)</point></repeat>
 <select name="s" numToSelect="2" fixed><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
 <pointList name="pl">(1,2) (3,4)</pointList>
-<p name="p1">$r.numItems $r.hide $r.fixed</p><p name="p2">$s.numItems $s.fixed $s.disabled</p><p name="p3">$pl.numItems $pl.numPoints</p>`,
+<p name="p1">$r.numItems $r.hide $r.fixed</p><p name="p2">$s.numItems $s.fixed $s.disabled</p><p name="p3">$pl.numItems $pl.numItems</p>`,
             ["p1", "p2", "p3"],
         );
         expect(texts).eqls({
@@ -275,8 +280,8 @@ describe("A name or a property after a collection names nothing (LISTS-2.3)", ()
             p5: "＿",
         });
         expect(diagnostics).eqls([
+            "error doenet-w0200: `$pl.X1` names nothing: a `<list>` has no property `X1` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].xs[1]`.",
             "warning doenet-w0200: `$c.X` names nothing: a `<collect>` has no property `X` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$c[1].x`.",
-            "warning doenet-w0200: `$pl.X1` names nothing: a `<pointList>` has no property `X1` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].xs[1]`.",
             "warning doenet-w0200: `$r.X` names nothing: a `<repeat>` has no property `X` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$r[1].x`.",
             "warning doenet-w0200: `$r.p` names nothing: a `<repeat>` has no property `p` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$r[1].P`.",
             "warning doenet-w0200: `$s.Value` names nothing: a `<sequence>` has no property `Value` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$s[1].value`.",
@@ -302,7 +307,7 @@ describe("A name or a property after a collection names nothing (LISTS-2.3)", ()
         );
         expect(texts).eqls({ p1: "＿", p2: "＿" });
         expect(diagnostics).eqls([
-            "warning doenet-w0200: `$pl.x` names nothing: a `<pointList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].x`.",
+            "error doenet-w0200: `$pl.x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$pl[1].x`.",
             "warning doenet-w0200: `$r.x` names nothing: a `<repeat>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$r[1].x`.",
         ]);
     });
@@ -399,10 +404,11 @@ describe("A collection reached through a branch or an item (LISTS-2.3, review cy
         const suggestions = diagnostics.map((d) =>
             d.replace(/^.*such as `([^`]*)`\.$/, "$1"),
         );
+        // after the list (`$dd.pl.x`, `$dd.x`), an error, which comes first
         expect(suggestions).eqls([
-            "$cc.r[1].P",
             "$dd.pl[1].x",
             "$dd[1].x",
+            "$cc.r[1].P",
             "$o[1].t[1].T",
             "$r[1].P",
             "$s.q[1].Q",
@@ -445,18 +451,20 @@ describe("A collection reached through a branch or an item (LISTS-2.3, review cy
         expect(diagnostics.map((d) => d.split(":")[0])).eqls([
             // a name only some branches declare is left to `e0093` (CHOICES-1.5)
             "error doenet-e0093",
-            ...Array(7).fill("warning doenet-w0200"),
+            // after the list (`$pl.x`, `$ee.pl.x`), an error
+            ...Array(2).fill("error doenet-w0200"),
+            ...Array(5).fill("warning doenet-w0200"),
         ]);
         expect(
             diagnostics
                 .filter((d) => d.includes("w0200"))
                 .map((d) => d.replace(/^.*such as `([^`]*)`\.$/, "$1")),
         ).eqls([
+            "$ee.pl[1].x",
+            "$pl[1].x",
             "$cc.r[1].P",
             "$dd.q[1].Q",
-            "$ee.pl[1].x",
             "$o[1].u[1].U",
-            "$pl[1].x",
             "$r[1].P",
             "$s[1].t[1].T",
         ]);
@@ -561,11 +569,13 @@ describe("A tag made from a name or a property after a collection (LISTS-2.3)", 
                 // `$s.x` on a tag was `e0064` (#2548 item 1); the tag of the
                 // collection itself still is.
                 expect(texts.p, source).eq("＿|＿|＿");
+                // after a list, `w0200` is an error
+                const level = source.startsWith("<pointList")
+                    ? "error"
+                    : "warning";
                 expect(diagnostics, source).eqls([
                     "error doenet-e0064",
-                    "warning doenet-w0200",
-                    "warning doenet-w0200",
-                    "warning doenet-w0200",
+                    ...Array(3).fill(`${level} doenet-w0200`),
                 ]);
             }
         }
@@ -591,7 +601,11 @@ describe("A list's text, LaTeX and value are its entries', not its own (LISTS-2.
             p6: "x, 2 y",
             p7: "2 y",
         });
-        expect(diagnostics).eqls(Array(5).fill("warning doenet-w0200"));
+        // after the list, `w0200` is an error; after the sequence, a warning
+        expect(diagnostics).eqls([
+            ...Array(4).fill("error doenet-w0200"),
+            "warning doenet-w0200",
+        ]);
     });
 });
 
@@ -729,8 +743,8 @@ describe("Names after collections, round 2 (#2638)", () => {
         );
         expect(texts).eqls({ p1: "＿", p2: "1", p3: "2", p4: "＿", p5: "1" });
         expect(diagnostics).eqls([
-            "warning doenet-w0200: `$o3[1].x` names nothing: a `<pointList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$o3[1][1].x`.",
-            "warning doenet-w0200: `$o4[1].x` names nothing: a `<pointList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$o4[1][1].x`.",
+            "error doenet-w0200: `$o3[1].x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$o3[1][1].x`.",
+            "error doenet-w0200: `$o4[1].x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$o4[1][1].x`.",
         ]);
     });
 
@@ -786,9 +800,9 @@ describe("Names after collections, round 2 (#2638)", () => {
             p5: "＿",
         });
         expect(diagnostics).eqls([
-            "warning doenet-w0200: `$pl.P.x` names nothing: `P` is an item of the `<pointList>`, and a name after it does not reach into its items. To read an item, give its index, such as `$pl[1].x`.",
-            "warning doenet-w0200: `$pl.P` names nothing: `P` is an item of the `<pointList>`, and a name after it does not reach into its items. To read an item, give its index, such as `$pl[1]`.",
-            "warning doenet-w0200: `$tl.T` names nothing: `T` is an item of the `<textList>`, and a name after it does not reach into its items. To read an item, give its index, such as `$tl[1]`.",
+            "error doenet-w0200: `$pl.P.x` names nothing: `P` is an item of the `<list>`, and a name after it does not reach into its items. To read an item, give its index, such as `$pl[1].x`.",
+            "error doenet-w0200: `$pl.P` names nothing: `P` is an item of the `<list>`, and a name after it does not reach into its items. To read an item, give its index, such as `$pl[1]`.",
+            "error doenet-w0200: `$tl.T` names nothing: `T` is an item of the `<list>`, and a name after it does not reach into its items. To read an item, give its index, such as `$tl[1]`.",
         ]);
     });
 

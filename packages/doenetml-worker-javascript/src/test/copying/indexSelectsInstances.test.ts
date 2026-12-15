@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -41,7 +44,9 @@ async function shownAndReported(doenetML: string) {
     const stateVariables = await core.returnAllStateVariables(false, true);
     const text =
         stateVariables[await resolvePathToNodeIdx("p")].stateValues.text;
-    const { warnings, errors, infos } = getDiagnosticsByType(core);
+    const { errors, infos, ...all } = getDiagnosticsByType(core);
+    // the deprecation of each typed list tag written is checked apart
+    const warnings = besideTypedListTagDeprecations(all.warnings, doenetML);
     return { text, warnings, errors, infos };
 }
 
@@ -695,7 +700,13 @@ describe("An index selects instances, not children @group4", async () => {
                 initialState: scoreState.state,
             }));
             expect(await text(), content).eq(shown);
-            expect(getDiagnosticsByType(core).warnings, content).eqls([]);
+            expect(
+                besideTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                    doenetML,
+                ),
+                content,
+            ).eqls([]);
         }
     });
 
@@ -1594,8 +1605,7 @@ describe(
         });
 
         it("passes a second index into a list entry reached through a group holding a reference to the list", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+            const doenetML = `
     <mathList name="ml">(1,2) (3,4)</mathList>
     <group name="x">$ml</group>
     <select name="s"><option>$ml</option></select>
@@ -1604,7 +1614,9 @@ describe(
     <mathInput name="mi" bindValueTo="$x[2][1]" />
     <p name="p">[$x[2][1]] [$s[2][2]] [$y[2][1]]</p>
     <p name="q">$ml</p>
-    `,
+    `;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
             });
             async function texts() {
                 const stateVariables = await core.returnAllStateVariables(
@@ -1619,7 +1631,12 @@ describe(
                 ];
             }
             expect(await texts()).eqls(["[3] [4] [2]", "(1, 2), (3, 4)"]);
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
+            expect(
+                besideTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                    doenetML,
+                ),
+            ).eqls([]);
 
             await updateMathInputValue({
                 latex: "7",

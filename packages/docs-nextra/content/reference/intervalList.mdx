@@ -1,53 +1,12 @@
-import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
-
-import { ComponentDisplay, AttrPropDisplay } from "../../components"
-
-
-
 # `<intervalList>{:dn}`
 
-<ComponentDisplay name='intervalList'/>
+`<intervalList>{:dn}` is deprecated. Write [`<list type="interval">{:dn}`](list.mdx)
+instead: it is the same list of intervals, with the same attributes, and its
+number of entries is `numItems`.
 
-The same list is usually written as `<list type="interval">{:dn}`: see [`<list>{:dn}`](list.mdx).
+A `<intervalList>{:dn}` still works for now: it is read as
+`<list type="interval">{:dn}`, with a warning. One that extends another list
+(`<intervalList extend="$l"/>{:dn}`) is read as `<list extend="$l"/>{:dn}`, with no
+`type`, since an extend takes its type from the list it extends.
 
-`<intervalList>{:dn}` is a [Math](../concepts/essentialConcepts#component-types)
-component that collects a sequence of intervals.
-
-When creating an `<intervalList>{:dn}`, separate items by **commas** or by
-**spaces**, as for any [list](../concepts/essentialConcepts#lists): `(1, 2] [3, 4)` and `(1, 2], [3, 4)` are the
-same list. The commas that appear inside each interval are part of the
-interval itself, not separators between intervals, and any closing bracket
-closes any opening one, so a half-open interval like `(1, 2]` is one entry.
-The component will default to displaying the list with commas.
-
-<AttrPropDisplay name='intervalList'/>
-
-## Examples
-
-### Example: `<intervalList>{:dn}` as domain of a `<piecewiseFunction>{:dn}`
-
-
-```doenet-editor-horiz
-<intervalList name="domain">
-  (-infinity, -1] (-1, 2) (2, infinity)
-</intervalList>
-
-<graph><shortDescription>A graph of a piecewise function</shortDescription>
-  <piecewiseFunction>
-    <function domain="$domain[1]">
-      1
-    </function>
-    <function domain="$domain[2]">
-      x^2
-    </function>
-    <function domain="$domain[3]">
-      x + 2
-    </function>
-  </piecewiseFunction>
-</graph>
-```
-
-Individual intervals in an `<intervalList>{:dn}` can be accessed using array notation. 
-
-
-
+See [`<list>{:dn}`](list.mdx) for how a list is written and what it does.

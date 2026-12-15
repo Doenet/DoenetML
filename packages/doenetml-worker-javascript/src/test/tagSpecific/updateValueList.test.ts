@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { updateMathInputValue, updateValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
@@ -36,9 +37,13 @@ describe("updateValue sets a list as a whole @group1", async () => {
             return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
         }
         const text = async (name: string) => (await sv(name)).text;
+        // the deprecation of each typed list tag written is checked apart
         const diagnostics = () =>
-            core
-                .core!.diagnostics.filter(
+            besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter(
                     (diagnostic: any) => diagnostic.type !== "accessibility",
                 )
                 .map((diagnostic: any) => ({
@@ -675,14 +680,15 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <updateValue name="u" target="$pl.x" newValue="7" />
     <p name="p">$pl</p>
     `);
-            // names nothing, reported at load (LISTS-2.3)
+            // names nothing, reported at load (LISTS-2.3); after a list, an
+            // error
             expect(diagnostics()).eqls([
-                { type: "warning", code: "doenet-w0200" },
+                { type: "error", code: "doenet-w0200" },
             ]);
             await click("u");
             expect(await text("p")).eq("(1, 2), (3, 4)");
             expect(diagnostics()).eqls([
-                { type: "warning", code: "doenet-w0200" },
+                { type: "error", code: "doenet-w0200" },
             ]);
         },
     );

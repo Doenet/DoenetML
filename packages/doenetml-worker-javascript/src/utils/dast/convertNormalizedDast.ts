@@ -89,6 +89,7 @@ import { markReferencesToVariantControls } from "./variantControlReferences";
 import {
     authoredComponentTypes,
     nameDifferingOnlyInCase,
+    tagDifferingOnlyInCase,
     suggestionArgs,
 } from "./nameCase";
 import {
@@ -2127,9 +2128,11 @@ export function expandUnflattenedToSerializedComponents({
                     args: {
                         componentType: component.componentType,
                         ...suggestionArgs(
-                            nameDifferingOnlyInCase(
+                            tagDifferingOnlyInCase(
                                 component.componentType,
-                                authoredComponentTypes(componentInfoObjects),
+                                componentInfoObjects,
+                                component.doenetAttributes
+                                    ?.writtenWithExtend === true,
                             ),
                         ),
                     },

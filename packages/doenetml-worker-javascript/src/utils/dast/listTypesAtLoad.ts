@@ -131,11 +131,16 @@ import {
 } from "../listTypes";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { splitListEntries } from "../../components/commonsugar/lists";
+import {
+    bracketsBalance,
+    LIST_CLOSERS,
+    LIST_OPENERS,
+} from "@doenet/parser/list-separation";
 import { textToAst } from "../math";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { adapterTypesOf, standsInAsValueOnly } from "../typeChange";
 
-/** The type of each typed list tag (`textList` is `text`). */
+/** The type of each typed list class (`textList` is `text`). */
 const TYPE_OF_LIST_TAG: ReadonlyMap<string, string> = new Map(
     Object.entries(LIST_TYPES).map(([type, tag]) => [tag, type]),
 );
@@ -253,7 +258,7 @@ export function decideListTypesAtLoad({
     /**
      * The type of each list decided whose type is written (LISTS-2.8): a
      * literal `type` naming a value type, `point`, `vector` or `interval`,
-     * a typed list tag (`<mathList>`), or, for an extend, its source's
+     * a typed list the core made (`mathList`), or, for an extend, its source's
      * (`typeOfSource`). Its entries of another type are read as if wrapped
      * in the type's tag; a list whose type is decided from its items reads
      * none.
@@ -1294,6 +1299,41 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * Whether `child`, one of `parent`'s children, is written inside
+     * brackets opened in the text before it (`(` in `($mi, 5)`, `⟨` in
+     * `⟨$x, 1⟩`): a part of the one entry the brackets hold. The brackets
+     * are those of the one rule for lists (`splitListItems`), any closer
+     * closing any opener, as an interval's do (`(1, 2]`); when the text's
+     * brackets don't balance, the rule ignores them, so they hold nothing.
+     */
+    function inBrackets(
+        parent: SerializedComponent,
+        child: SerializedComponent,
+    ): boolean {
+        const children = parent.children ?? [];
+        const texts = children.filter(
+            (sibling): sibling is string => typeof sibling === "string",
+        );
+        if (!bracketsBalance(texts)) {
+            return false;
+        }
+        let depth = 0;
+        for (const sibling of children.slice(0, children.indexOf(child))) {
+            if (typeof sibling !== "string") {
+                continue;
+            }
+            for (const character of sibling) {
+                if (LIST_OPENERS.includes(character)) {
+                    depth++;
+                } else if (LIST_CLOSERS.includes(character)) {
+                    depth--;
+                }
+            }
+        }
+        return depth > 0;
+    }
+
+    /**
      * Wrap each child of `list`, of written `type` `written`, that is one
      * item of another type the typed list it is made doesn't take as it is
      * in the type's tag, as if written in it (LISTS-2.8): `<list
@@ -1348,6 +1388,12 @@ export function decideListTypesAtLoad({
                         !("Ref" in (child.extending as any)) ||
                         description.namesList(child)))
             ) {
+                continue;
+            }
+            if (inBrackets(list, child)) {
+                // a part of an entry the list's sugar makes of its text
+                // in brackets (`($mi, 5)` in a list of intervals), not an
+                // entry of its own
                 continue;
             }
             const item = items[0];
@@ -1475,7 +1521,9 @@ export function decideListTypesAtLoad({
             TYPE_OF_LIST_TAG.has(source.componentType) &&
             source.doenetAttributes?.writtenAs !== "list"
         ) {
-            // a typed list tag names its type
+            // a typed list the core made itself names its type (an author
+            // writes none: the parser rewrites a typed list tag to a
+            // `<list>`)
             return TYPE_OF_LIST_TAG.get(source.componentType);
         }
         if (source.componentType === "list" && decided.get(source) !== "done") {
@@ -1556,7 +1604,8 @@ export function decideListTypesAtLoad({
                         componentType: "list",
                         // write `type` on the source only where it can be:
                         // a `<list>` (made a typed list if decided first),
-                        // not a typed list tag, nor an extend itself
+                        // not a typed list the core made, nor an extend
+                        // itself
                         sourceIsList:
                             typeof list.doenetAttributes?.extendsList ===
                                 "number" &&

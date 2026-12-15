@@ -545,8 +545,8 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
         { tags: principle("REFERENCES-1.9") },
         async () => {
             // the source, and whether `type` can be written on it: on a
-            // `<list>` or a `copy` of one, not on an extend, a typed list
-            // tag or a property
+            // `<list>` or a `copy` of one, not on an extend or a property; a
+            // typed list tag is a `<list type>`, so it can be written there
             const sources: [string, boolean][] = [
                 [`<list name="x" type="math">1</list>`, true],
                 [`<list name="ml">1</list><list name="x" copy="$ml"/>`, true],
@@ -554,7 +554,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
                     `<list name="ml" type="math">1</list><list name="x" extend="$ml"/>`,
                     false,
                 ],
-                [`<mathList name="x">1</mathList>`, false],
+                [`<mathList name="x">1</mathList>`, true],
             ];
             for (const [source, canWrite] of sources) {
                 const { core } = await createTestCore({
@@ -913,6 +913,11 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
                             "doenet-e0071",
                             `A \`<${tag}>\` makes its content itself, so it can be made only from another \`<${tag}>\`, and \`${source}\` is a value. To show it as it is, write \`${source}\`.`,
                             5,
+                        ],
+                        [
+                            "doenet-w0267",
+                            '[deprecation] `<numberList>` is deprecated; use `<list type="number">` instead.',
+                            4,
                         ],
                     ]);
                     expect(

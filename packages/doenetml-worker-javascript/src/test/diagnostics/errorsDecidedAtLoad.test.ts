@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
@@ -709,7 +712,10 @@ describe("Warnings decided at load, in content made later (CHOICES-2.8) @group4"
                         errors.map((w) => w.code),
                         where,
                     ).eqls([code]);
-                    expect(warnings, where).eqls([]);
+                    expect(
+                        besideTypedListTagDeprecations(warnings, doenetML),
+                        where,
+                    ).eqls([]);
                 }
             },
         );

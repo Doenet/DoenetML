@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { principle } from "../principles/principle";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     movePoint,
     submitAnswer,
@@ -165,6 +168,7 @@ async function setup(doenetML: string) {
 
     return {
         core: async () => core,
+        doenetML,
         texts,
         typeOf,
         move,
@@ -604,7 +608,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p1"><math extend="$h"/></p>
 <p name="p2"><math extend="$cc"/></p>
 <p name="p3"><math name="m3" extend="$h2"/></p>
-<p name="p4"><mathList extend="$h"/></p>
+<p name="p4"><list type="math">$h</list></p>
 <p name="p5"><mathList extend="$h3"/></p>
 `);
             for (const p of ["p1", "p2"]) {
@@ -690,7 +694,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 type: "error",
                 line: 14,
                 message:
-                    "A `<mathList>` can be made from `$mixed` only when what it holds is all of one type, and it holds `<math>`, `<text>`. To read them all as one list, write `<mathList>$mixed</mathList>`.",
+                    "A `<list>` can be made from `$mixed` only when what it holds is all of one type, and it holds `<math>`, `<text>`. To read them all as one list, write `<list>$mixed</list>`.",
             },
         ]);
         expect(await d.texts(["p6"])).eqls({ p6: "1, t" });
@@ -706,7 +710,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <conditionalContent name="cc"><case condition="$b"><integer>3</integer></case><else><number>0.5</number></else></conditionalContent>
 <group name="g"><integer>3</integer><number>0.5</number></group>
 <p name="p1"><number extend="$cc"/></p>
-<p name="p2"><numberList extend="$g"/></p>
+<p name="p2"><list type="number">$g</list></p>
 <p name="p3"><integer extend="$cc"/></p>
 `);
         // An `<integer>` is a `<number>`, so both hold numbers only.
@@ -1038,7 +1042,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <group name="h"><math>1</math>$P.x</group>
 <p name="p1"><mathList extend="$g"/></p>
 <p name="p2"><math extend="$cc"/></p>
-<p name="p3"><mathList extend="$h"/></p>
+<p name="p3"><list type="math">$h</list></p>
 `);
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 6],
@@ -1116,7 +1120,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <repeat name="r" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat>
 <repeat name="r2" for="1 2" valueName="v"><math>$v</math><math>2</math></repeat>
 <p name="p1"><mathList extend="$r[1]"/></p>
-<p name="p2"><mathList extend="$r2[2]"/></p>
+<p name="p2"><list type="math">$r2[2]</list></p>
 `);
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 4],
@@ -1303,7 +1307,13 @@ describe("What still changes at run time, without changing what the component is
             const { warnings, infos } = getDiagnosticsByType(
                 (await d.core()) as any,
             );
-            expect([...warnings, ...infos].map((x: any) => x.code)).eqls([]);
+            // the deprecation of each typed list tag written is checked apart
+            expect(
+                besideTypedListTagDeprecations(
+                    [...warnings, ...infos],
+                    d.doenetML,
+                ).map((x: any) => x.code),
+            ).eqls([]);
         },
     );
 

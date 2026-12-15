@@ -271,8 +271,13 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
             // An attribute dropped from every component, with a message of
             // its own saying what to write instead.
             ...normalizedErrors(`<mathInput modifyIndirectly="false" />`),
+            // A typed list tag, rewritten to a `<list>` with its `type`, and
+            // one that extends, rewritten to a `<list>` with none: the two
+            // branches of the message's `extend` selector.
+            ...normalizedErrors(`<mathList name="ml">1 2</mathList>`),
+            ...normalizedErrors(`<pointList extend="$pl" />`),
         ];
-        expect(codedErrors(errors).length).toBe(7);
+        expect(codedErrors(errors).length).toBe(9);
         expectRoundTrip(errors);
     });
 

@@ -1,3 +1,4 @@
+import { TYPED_LIST_TAGS, isTypedListTag } from "@doenet/parser";
 import { ComponentInfoObjects } from "../componentInfoObjects";
 
 /**
@@ -49,6 +50,34 @@ export function authoredComponentTypes(
 ): string[] {
     return Object.keys(componentInfoObjects.allComponentClasses).filter(
         (componentType) => !componentType.startsWith("_"),
+    );
+}
+
+/**
+ * The tag to suggest for `written`, a tag that names no component
+ * (`doenet-e0002`): the one it differs from only in case, if any. A typed
+ * list tag (`<mathList>`, …) is deprecated, read as the `<list>` of its type
+ * (#2678), so one in another case (`<mathlist>`) suggests that `<list>`,
+ * `list type="math"`, or `list` when it is an extend, which takes its type
+ * from its source (REFERENCES-1.9).
+ */
+export function tagDifferingOnlyInCase(
+    written: string,
+    componentInfoObjects: ComponentInfoObjects,
+    isExtend: boolean,
+): string | undefined {
+    const typedTag = nameDifferingOnlyInCase(
+        written,
+        Object.keys(TYPED_LIST_TAGS),
+    );
+    if (typedTag !== undefined) {
+        return isExtend ? "list" : `list type="${TYPED_LIST_TAGS[typedTag]}"`;
+    }
+    return nameDifferingOnlyInCase(
+        written,
+        authoredComponentTypes(componentInfoObjects).filter(
+            (componentType) => !isTypedListTag(componentType),
+        ),
     );
 }
 

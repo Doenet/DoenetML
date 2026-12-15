@@ -7,7 +7,10 @@ import {
     updateMathInputValue,
     updateValue,
 } from "../utils/actions";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsByType,
+    withoutTypedListTagDeprecations,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -2103,7 +2106,12 @@ describe("Repeat tag tests @group1", async () => {
                     .text,
                 setup,
             ).eq(values.map((v, i) => `(${i + 1}, ${v})`).join(", "));
-            expect(getDiagnosticsByType(core).warnings, setup).toHaveLength(0);
+            expect(
+                withoutTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                ),
+                setup,
+            ).toHaveLength(0);
         }
     });
 

@@ -18,7 +18,10 @@ import {
 } from "../utils/actions";
 import me from "math-expressions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { typeAsPresented } from "../utils/list-entries";
 import { childOfInstance } from "../utils/instance-children";
 
@@ -6948,7 +6951,11 @@ describe("Extend and references tests @group2", async () => {
             return {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
-                diagnostics: getDiagnosticsByType(core),
+                // the deprecation of each typed list tag written is checked apart
+                diagnostics: getDiagnosticsBesideTypedListTagDeprecations(
+                    core,
+                    doenetML,
+                ),
             };
         }
 
@@ -7360,7 +7367,11 @@ describe("Extend and references tests @group2", async () => {
             return {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
-                diagnostics: getDiagnosticsByType(core),
+                // the deprecation of each typed list tag written is checked apart
+                diagnostics: getDiagnosticsBesideTypedListTagDeprecations(
+                    core,
+                    doenetML,
+                ),
             };
         }
 
@@ -7564,7 +7575,11 @@ describe("Extend and references tests @group2", async () => {
             return {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
-                diagnostics: getDiagnosticsByType(core),
+                // the deprecation of each typed list tag written is checked apart
+                diagnostics: getDiagnosticsBesideTypedListTagDeprecations(
+                    core,
+                    doenetML,
+                ),
             };
         }
 
