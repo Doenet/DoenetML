@@ -1647,6 +1647,24 @@ function _buildAttributeDerivedDefinitions({
     // number) is `null`, and is read as if the attribute weren't written, so
     // the component has its default, as when that size is written out and
     // dropped at load (VALUES-1.1, #1788, `componentSizeUnits.ts`).
+    // A fall-back value is read when it was set rather than defaulted, unless
+    // the spec takes a parent's default too (`fallBackToParentDefault`), and
+    // when it isn't one the spec doesn't inherit (`fallBackIgnoresValues`).
+    const inheritsValue = (value: unknown) =>
+        !attributeSpecification.fallBackIgnoresValues?.includes(value);
+    const sourceCompositeValueIsSet = (
+        dependencyValues: any,
+        usedDefault: any,
+    ) =>
+        dependencyValues.sourceCompositeValue != null &&
+        !usedDefault.sourceCompositeValue &&
+        inheritsValue(dependencyValues.sourceCompositeValue);
+    const parentValueIsSet = (dependencyValues: any, usedDefault: any) =>
+        dependencyValues.parentValue != null &&
+        (!usedDefault.parentValue ||
+            attributeSpecification.fallBackToParentDefault === true) &&
+        inheritsValue(dependencyValues.parentValue);
+
     const readsAttributeComponent = (dependencyValues: any, usedDefault: any) =>
         Boolean(dependencyValues.attributeComponent) &&
         !(
@@ -1657,10 +1675,8 @@ function _buildAttributeDerivedDefinitions({
         ) &&
         !(
             usedDefault.attributeComponent?.[stateVariableForAttributeValue!] &&
-            ((dependencyValues.sourceCompositeValue != null &&
-                !usedDefault.sourceCompositeValue) ||
-                (dependencyValues.parentValue != null &&
-                    !usedDefault.parentValue))
+            (sourceCompositeValueIsSet(dependencyValues, usedDefault) ||
+                parentValueIsSet(dependencyValues, usedDefault))
         );
 
     const definition = function ({
@@ -1695,11 +1711,8 @@ function _buildAttributeDerivedDefinitions({
             // The source composite (the innermost authored wrapper, e.g. a
             // <group> the component sits in) is consulted before the parent so
             // that a more-local setting wins over a more-distant one.
-            let haveSourceCompositeValue =
-                dependencyValues.sourceCompositeValue != null;
             if (
-                haveSourceCompositeValue &&
-                !usedDefault.sourceCompositeValue &&
+                sourceCompositeValueIsSet(dependencyValues, usedDefault) &&
                 essentialValues[varName] === undefined
             ) {
                 return {
@@ -1712,10 +1725,8 @@ function _buildAttributeDerivedDefinitions({
                 // parentValue would be undefined if fallBackToParentStateVariable wasn't specified
                 // parentValue would be null if the parentValue state variables
                 // did not exist or its value was null
-                let haveParentValue = dependencyValues.parentValue != null;
                 if (
-                    haveParentValue &&
-                    !usedDefault.parentValue &&
+                    parentValueIsSet(dependencyValues, usedDefault) &&
                     essentialValues[varName] === undefined
                 ) {
                     return {
@@ -1784,11 +1795,8 @@ function _buildAttributeDerivedDefinitions({
             // Mirror the forward `definition`'s precedence: the source
             // composite is consulted before the parent, so a desired value
             // must be routed back to whichever source was actually read.
-            let haveSourceCompositeValue =
-                dependencyValues.sourceCompositeValue != null;
             if (
-                haveSourceCompositeValue &&
-                !usedDefault.sourceCompositeValue &&
+                sourceCompositeValueIsSet(dependencyValues, usedDefault) &&
                 essentialValues[varName] === undefined
             ) {
                 // value from source composite was used, so propagate back to source composite
@@ -1802,10 +1810,8 @@ function _buildAttributeDerivedDefinitions({
                     ],
                 };
             } else {
-                let haveParentValue = dependencyValues.parentValue != null;
                 if (
-                    haveParentValue &&
-                    !usedDefault.parentValue &&
+                    parentValueIsSet(dependencyValues, usedDefault) &&
                     essentialValues[varName] === undefined
                 ) {
                     // value from parent was used, so propagate back to parent

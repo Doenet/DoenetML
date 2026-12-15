@@ -48,6 +48,9 @@ import { levelFromSource } from "../../utils/decidedByDoenetML";
  */
 export default class GraphicalValueList extends AuthoredValueList {
     static componentType = "_graphicalValueList";
+    // Its entries are graphical objects, style 1 with no style
+    // (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
 
     // The values a parent reads are the coordinates, held as one math per
     // entry, which a parent that takes maths reads as it reads a point.

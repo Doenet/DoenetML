@@ -12039,11 +12039,11 @@ describe("Math tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("tsd_variable_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("tc_variable_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("bc_variable_style")]
                 .stateValues.text,
@@ -12237,7 +12237,7 @@ describe("Math tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("m1b")].stateValues
                 .styleNumber,
-        ).eq(1);
+        ).eq(0);
         expect(
             stateVariables[await resolvePathToNodeIdx("m1c")].stateValues
                 .styleNumber,
@@ -12245,7 +12245,7 @@ describe("Math tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("m1d")].stateValues
                 .styleNumber,
-        ).eq(1);
+        ).eq(0);
         expect(
             stateVariables[await resolvePathToNodeIdx("m2")].stateValues
                 .styleNumber,
@@ -12257,7 +12257,7 @@ describe("Math tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("m2b")].stateValues
                 .styleNumber,
-        ).eq(1);
+        ).eq(0);
         expect(
             stateVariables[await resolvePathToNodeIdx("m2c")].stateValues
                 .styleNumber,
@@ -12265,7 +12265,7 @@ describe("Math tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("m2d")].stateValues
                 .styleNumber,
-        ).eq(1);
+        ).eq(0);
 
         expect(
             cleanLatex(

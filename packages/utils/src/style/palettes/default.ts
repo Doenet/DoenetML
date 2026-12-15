@@ -14,9 +14,8 @@ import type { StylePalette } from "./types";
  * should author only what the derivation gets wrong — see the
  * {@link StylePalette} doc.
  *
- * Style 1 spreads `DEFAULT_STYLE_VALUES`, whose `textColor`/`textColorDarkMode`
- * are already the canvas text colors that expansion forces onto style 1; new
- * palettes should simply leave those keys off style 1.
+ * Style 1 spreads `DEFAULT_STYLE_VALUES`. The page's text is style 0, which is
+ * not part of any palette.
  */
 export const defaultPalette: StylePalette = {
     name: "default",

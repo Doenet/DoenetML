@@ -15,7 +15,11 @@ import { JXGCurve, JXGLine, JXGPoint } from "./jsxgraph-distrib/types";
 import { DraggableGraphicalSVs } from "./utils/graphicalSVs";
 import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
-import { resolveLineColor, resolveHandleColor } from "./utils/styleColors";
+import {
+    resolveLineColor,
+    resolveHandleColor,
+    resolveLabelTextColor,
+} from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import {
     syncLabelMaskCssStyle,
@@ -911,7 +915,12 @@ export default React.memo(function Curve(props: UseDoenetRendererProps) {
                 const label = curveJXG.current!.label as any;
                 label.needsUpdate = true;
                 label.visPropCalc.visible = SVs.labelForGraph !== "";
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, lineColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
                 syncLabelMaskCssStyle(label, SVs.layer, {
                     maskLabel: SVs.maskLabel,
                 });

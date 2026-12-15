@@ -163,6 +163,9 @@ function forwardFromShadowSourceIfUnmodified(stateDef, varName, conditionName) {
 
 export default class Function extends InlineComponent {
     static componentType = "function";
+    // A function in a graph is drawn as a curve, a graphical object: with
+    // no style it is style 1 (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
 
     /**
      * A function is defined by its first `<math>` or `<function>` child, so
@@ -5035,7 +5038,12 @@ export default class Function extends InlineComponent {
             componentType: "curve",
             // Shadow selectedStyle so the adapted curve inherits the
             // function's per-component lineStyle/lineWidth overrides.
-            stateVariablesToShadow: ["label", "labelHasLatex", "selectedStyle"],
+            stateVariablesToShadow: [
+                "label",
+                "labelHasLatex",
+                "selectedStyle",
+                "labelTextStyle",
+            ],
         },
         {
             stateVariable: "formula",

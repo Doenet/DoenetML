@@ -35,6 +35,9 @@ export default class Line extends GraphicalComponent {
         });
     }
     static componentType = "line";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
     static styleOverrideCategories = ["line"];
 
     static componentDocs = {

@@ -313,8 +313,10 @@ export const DEFAULT_STYLE_VALUES = {
     markerColorDarkMode: "#648FFF",
     fillColor: "#1f5dff",
     fillColorDarkMode: "#648FFF",
-    textColor: "black",
-    textColorDarkMode: "white",
+    // The same as the high-contrast color. The page's text is style 0
+    // (`PAGE_TEXT_STYLE_NUMBER` in `style.ts`), not a style a palette sets.
+    textColor: "#2963FF",
+    textColorDarkMode: "#92B4FF",
     highContrastColor: "#2963FF",
     highContrastColorDarkMode: "#92B4FF",
 } as const satisfies Partial<

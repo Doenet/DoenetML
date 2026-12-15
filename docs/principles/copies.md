@@ -658,7 +658,10 @@ expect: { shows: 1.23 1.2346 }
 ```yaml case
 name: the attributes not written on the copy are the source's
 doenetML: <point name="P" styleNumber="2">(1,2)</point><point name="Q" copy="$P" x="5"/><p>$Q.styleNumber</p>
-expect: { shows: "(1, 2) (5, 2) 2" }
+expect:
+    shows: "(1, 2) (5, 2) 2"
+    diagnostics:
+        - { level: info, marks: styleNumber="2", code: doenet-i0067 }
 expectedFailures:
     cells: { ref: "#3163", reason: no styleNumber property on a point }
 ```

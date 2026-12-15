@@ -764,8 +764,8 @@ export function deriveMissingStyleWords(styleDef: StyleDefinition): void {
  *
  *   1. values are normalized to `{ style, position? }`;
  *   2. enum-valued keys are lowercased (see {@link lowercaseEnumStyleValues});
- *   3. style number 1's text color is forced neutral (see
- *      {@link applyNeutralTextColor});
+ *   3. a style that states no text color writes its text in its own
+ *      high-contrast color (see {@link applyStyleColorToText});
  *   4. unstated line/marker opacities become fully opaque (see
  *      {@link applyFullGraphicOpacity});
  *   5. an unstated dark-mode high-contrast color follows the style's dark-mode
@@ -774,18 +774,20 @@ export function deriveMissingStyleWords(styleDef: StyleDefinition): void {
  *      colors;
  *   7. missing `*Word` descriptors are derived from the resulting values.
  *
- * Steps 4-7 never overwrite an authored value, and steps 2 and 3 are
+ * Steps 3-7 never overwrite an authored value, and step 2 is
  * value-preserving for the `"default"` palette (its enum values are already
- * lowercase and its style 1 already carries the canvas text color), so its
- * expansion reproduces the historical six-preset output.
+ * lowercase), so its expansion reproduces the palette exactly as written.
+ *
+ * A palette restyles style numbers 1 and up. Style 0, the page's text, is not
+ * part of any palette (see {@link PAGE_TEXT_STYLE_NUMBER}).
  *
  * The order is load-bearing, not incidental. Steps 3-5 all fill in values
  * that step 6 would otherwise derive, and each of them wants to be the one
  * that decides:
  *
- *   - 3 before 5 and 6: the neutral text color must already be in place, so
- *     that step 5 sees style 1's text is not the style's own color (and skips
- *     it) and step 6 does not derive a dark text color from the palette's.
+ *   - 3 before 5 and 6: a text color taken from the high-contrast color must
+ *     take its dark-mode partner too, rather than step 6 deriving a dark text
+ *     color by inversion that would differ from the dark high-contrast color.
  *   - 4 before 6: `deriveDarkModeColorForItem` reads the style's line/marker
  *     opacity to decide how far to lighten a color for the dark canvas, so it
  *     must see the opacity the style will actually render with.
@@ -799,11 +801,9 @@ export function deriveMissingStyleWords(styleDef: StyleDefinition): void {
 export function expandStylePalette(palette: StylePalette): StyleDefinitions {
     const styleDefinitions = normalizeStyleDefinitionsValues(palette.styles);
 
-    for (const [styleNumber, styleDef] of Object.entries(styleDefinitions)) {
+    for (const styleDef of Object.values(styleDefinitions)) {
         lowercaseEnumStyleValues(styleDef);
-        if (styleNumber === NEUTRAL_TEXT_STYLE_NUMBER) {
-            applyNeutralTextColor(styleDef);
-        }
+        applyStyleColorToText(styleDef);
         applyFullGraphicOpacity(styleDef);
         pairDarkModeHighContrastWithText(styleDef);
         addMissingChildStyleColorFields(styleDef);
@@ -814,42 +814,99 @@ export function expandStylePalette(palette: StylePalette): StyleDefinitions {
 }
 
 /**
- * The style number that content lands on when its author specified none.
- * Its text color is neutral in every palette — see
- * {@link applyNeutralTextColor}.
+ * Style number 0: the page's text. It is the style of every component that
+ * isn't a graphical object and has no `styleNumber` written on it or around it
+ * (INHERITANCE-1.5, #2695); an author writes `styleNumber="0"` to return a
+ * component inside a styled container to it. It carries the page's text
+ * colors, so unstyled text looks the same in prose and in a graph.
+ *
+ * It is not part of any palette: a `<stylePalette>`, a reader's palette or
+ * style overrides restyle 1 and up, and a `<styleDefinition>` can't redefine
+ * it (an error at load). The reader or host sets the page's text colors in
+ * one place, the page itself.
  */
-const NEUTRAL_TEXT_STYLE_NUMBER = "1";
+export const PAGE_TEXT_STYLE_NUMBER = 0;
 
 /**
- * Forces style number 1's text color to the canvas text color, in place.
+ * The style definition of {@link PAGE_TEXT_STYLE_NUMBER}, still wrapped: the
+ * page's text colors (`CANVAS_TEXT_LIGHT_MODE_COLOR` and its dark-mode
+ * partner) for its text and high-contrast colors.
  *
- * Text and math outside a graph render with `selectedStyle.textColor`
- * (see `textRendererStyle`), and content that specifies no style number
- * falls on style 1 — so whatever style 1 says its text color is becomes the
- * color of ordinary prose. A palette must therefore not paint style 1's
- * text, or selecting it would recolor every unstyled `<text>` and `<m>` in
- * the document.
- *
- * The `"default"` palette has always encoded this (its style 1 pairs
- * `textColor: black` with `highContrastColor: #2963FF`); applying it here
- * makes the rule uniform and unforgettable rather than something each
- * palette must remember. A style's own color remains available for text
- * through `highContrastColor`, which is exactly that color at text-contrast
- * strength, and styles 2 and up are unaffected.
- *
- * Style numbers that cycle onto style 1 resolve to this definition, so they
- * inherit the neutral text too — matching what out-of-range style numbers
- * already do without a palette, where the fallback is `DEFAULT_STYLE_VALUES`
- * (also black). Authored `*Word` entries for these keys are dropped so the
- * descriptions re-derive from the neutral colors and stay truthful; palettes
- * should not author any of the four keys in the first place (see the
- * {@link StylePalette} doc).
+ * Style 0 has no line or marker settings of its own. So that a graphical
+ * object written with `styleNumber="0"` is still drawn in a well-defined way,
+ * its line, marker and fill colors are the page's text colors too, and every
+ * other setting (widths, marker shape, opacities) falls back at resolve time
+ * to `RESOLVED_STYLE_FALLBACKS`, the default line and marker settings.
  */
-function applyNeutralTextColor(styleDef: StyleDefinition): void {
-    setStyleValue(styleDef, "textColor", CANVAS_TEXT_LIGHT_MODE_COLOR);
-    setStyleValue(styleDef, "textColorDarkMode", CANVAS_TEXT_DARK_MODE_COLOR);
-    delete styleDef.textColorWord;
-    delete styleDef.textColorWordDarkMode;
+function pageTextStyleDefinition(): StyleDefinition {
+    const styleDef: StyleDefinition = {};
+    for (const item of [
+        "text",
+        "highContrast",
+        "line",
+        "marker",
+        "fill",
+    ] as const) {
+        setStyleValue(
+            styleDef,
+            `${item}Color` as StyleDefinitionKey,
+            CANVAS_TEXT_LIGHT_MODE_COLOR,
+        );
+        setStyleValue(
+            styleDef,
+            `${item}ColorDarkMode` as StyleDefinitionKey,
+            CANVAS_TEXT_DARK_MODE_COLOR,
+        );
+    }
+    return addMissingColorWordsToStyleDefinition(styleDef);
+}
+
+/**
+ * Gives a palette style that states no text color its own high-contrast color
+ * for text, in place: the light-mode color, the dark-mode one (deriving it
+ * first if the palette left it out, so the two cannot split apart in dark
+ * mode), and any `*Word` the palette pinned for them.
+ *
+ * `highContrastColor` is a style's own color at text-contrast strength, which
+ * every built-in palette also gives styles 2 and up as their text color. So a
+ * palette may leave `textColor` off a style, and its text then matches its
+ * graphics; the built-in palettes do so for style 1.
+ */
+function applyStyleColorToText(styleDef: StyleDefinition): void {
+    if ("textColor" in styleDef) {
+        return;
+    }
+    const highContrastColor = getStyleValueString(
+        styleDef,
+        "highContrastColor",
+    );
+    if (highContrastColor === undefined) {
+        return;
+    }
+    deriveMissingDarkModeColor(styleDef, "highContrast");
+    setStyleValue(styleDef, "textColor", highContrastColor);
+    if (!("textColorDarkMode" in styleDef)) {
+        const highContrastColorDarkMode = getStyleValueString(
+            styleDef,
+            "highContrastColorDarkMode",
+        );
+        if (highContrastColorDarkMode !== undefined) {
+            setStyleValue(
+                styleDef,
+                "textColorDarkMode",
+                highContrastColorDarkMode,
+            );
+        }
+    }
+    for (const [from, to] of [
+        ["highContrastColorWord", "textColorWord"],
+        ["highContrastColorWordDarkMode", "textColorWordDarkMode"],
+    ] as const) {
+        const word = getStyleValueString(styleDef, from);
+        if (word !== undefined && !(to in styleDef)) {
+            setStyleValue(styleDef, to, word);
+        }
+    }
 }
 
 /**
@@ -930,11 +987,9 @@ function applyFullGraphicOpacity(styleDef: StyleDefinition): void {
  * contradicting the style's own dark-mode description.
  *
  * Only an authored `textColorDarkMode` counts: with none, both keys derive
- * from the same light-mode color and stay consistent on their own. Style
- * number 1 drops out on the same light-mode test, because
- * {@link applyNeutralTextColor} has already replaced its text color with the
- * canvas text color — and in the one case where it still matches (a style 1
- * whose own color *is* that neutral), pairing gives the right answer anyway.
+ * from the same light-mode color and stay consistent on their own. A style
+ * whose text color {@link applyStyleColorToText} took from its high-contrast
+ * color already has both dark-mode values, so it drops out at the first test.
  */
 function pairDarkModeHighContrastWithText(styleDef: StyleDefinition): void {
     if ("highContrastColorDarkMode" in styleDef) {
@@ -1420,8 +1475,18 @@ export function returnStyleDefinitionStateVariables(): StateVariableDefinitions 
                 "styleDefinitionsOf",
             );
 
+            const diagnostics: any[] = [];
+
             for (const child of styleDefinitionChildren) {
                 const styleNumber = child.stateValues.styleNumber;
+
+                // Style 0 is the page's text, which an author can't redefine
+                // (see `PAGE_TEXT_STYLE_NUMBER`): such a definition is an
+                // error at load (`doenet-e0107`) and is ignored here.
+                if (styleNumber <= PAGE_TEXT_STYLE_NUMBER) {
+                    continue;
+                }
+
                 let styleDef = styleDefinitions[styleNumber];
 
                 if (!styleDef) {
@@ -1470,10 +1535,11 @@ export function returnStyleDefinitionStateVariables(): StateVariableDefinitions 
                 Object.assign(styleDef, theNewDef);
             }
 
-            const diagnostics =
-                contrastAccessibilityDiagnosticsForStyleDefinitions(
+            diagnostics.push(
+                ...contrastAccessibilityDiagnosticsForStyleDefinitions(
                     styleDefinitions,
-                );
+                ),
+            );
 
             return {
                 setValue: { authoredStyleDefinitions: styleDefinitions },
@@ -1548,6 +1614,9 @@ export function returnStyleDefinitionStateVariables(): StateVariableDefinitions 
  * `ancestorWithStyle` is the dependency value as the core supplies it, which is
  * absent on a component with no styling ancestor — hence the default
  * definitions and the optional chaining.
+ *
+ * Style 0 is the page's text whatever the map holds: no palette or
+ * `<styleDefinition>` reaches it (see {@link PAGE_TEXT_STYLE_NUMBER}).
  */
 function styleDefinitionForStyleNumber({
     styleNumber,
@@ -1556,6 +1625,10 @@ function styleDefinitionForStyleNumber({
     styleNumber: number;
     ancestorWithStyle: any;
 }): StyleDefinition {
+    if (styleNumber === PAGE_TEXT_STYLE_NUMBER) {
+        return pageTextStyleDefinition();
+    }
+
     const styleDefinitions =
         ancestorWithStyle?.stateValues?.styleDefinitions ??
         returnDefaultStyleDefinitions();
@@ -1731,6 +1804,63 @@ export function returnSelectedStyleStateVariableDefinition(
                         selectedStyle: resolveStyleDefinition(
                             unwrapStyleDefinition(selectedStyle),
                         ),
+                    },
+                };
+            },
+        },
+    };
+}
+
+/**
+ * `textStyleWhereDrawn`, for a graphical object drawn as text outside a graph
+ * (a point's coordinates, a vector, a line's equation): the text and
+ * background colors of the style its container's text is in
+ * (`styleNumberWhereDrawn`), not of its own style, so it reads as a `<text>`
+ * there would (INHERITANCE-1.5). Its own `styleNumber` still colors it in a
+ * graph, and its label.
+ */
+export function returnTextStyleWhereDrawnStateVariableDefinition(): StateVariableDefinitions {
+    return {
+        textStyleWhereDrawn: {
+            forRenderer: true,
+            willNeverBeEssential: true,
+            returnDependencies: () => ({
+                styleNumber: {
+                    dependencyType: "stateVariable",
+                    variableName: "styleNumberWhereDrawn",
+                },
+                ancestorWithStyle: {
+                    dependencyType: "ancestor",
+                    variableNames: [
+                        "styleDefinitions",
+                        "activeStylePaletteName",
+                        "readerStyleOverrides",
+                    ],
+                },
+            }),
+            definition: function ({
+                dependencyValues,
+            }: {
+                dependencyValues: any;
+            }) {
+                const style = resolveStyleDefinition(
+                    unwrapStyleDefinition(
+                        styleDefinitionForStyleNumber({
+                            styleNumber: dependencyValues.styleNumber,
+                            ancestorWithStyle:
+                                dependencyValues.ancestorWithStyle,
+                        }),
+                    ),
+                );
+                return {
+                    setValue: {
+                        textStyleWhereDrawn: {
+                            textColor: style.textColor,
+                            textColorDarkMode: style.textColorDarkMode,
+                            backgroundColor: style.backgroundColor,
+                            backgroundColorDarkMode:
+                                style.backgroundColorDarkMode,
+                        },
                     },
                 };
             },

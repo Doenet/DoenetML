@@ -59,8 +59,9 @@ describe("resolveStyleDefinition", () => {
     it("fills color keys present in DEFAULT_STYLE_VALUES with their default", () => {
         const resolved = resolveStyleDefinition({});
 
-        expect(resolved.textColor).eq("black");
-        expect(resolved.textColorDarkMode).eq("white");
+        // Style 1's text is its own color (#2695): the page's text is style 0.
+        expect(resolved.textColor).eq("#2963FF");
+        expect(resolved.textColorDarkMode).eq("#92B4FF");
         expect(resolved.highContrastColor).eq("#2963FF");
         expect(resolved.highContrastColorDarkMode).eq("#92B4FF");
         expect(resolved.lineColor).eq("#1f5dff");
@@ -94,7 +95,7 @@ describe("resolveStyleDefinition", () => {
         expect(resolved.backgroundColorWord).eq("blue");
         expect(resolved.lineWidth).eq(2);
         // Untouched keys still get fallbacks.
-        expect(resolved.textColorDarkMode).eq("white");
+        expect(resolved.textColorDarkMode).eq("#92B4FF");
         expect(resolved.lineColor).eq("#1f5dff");
     });
 
@@ -104,7 +105,7 @@ describe("resolveStyleDefinition", () => {
             backgroundColor: undefined,
         });
 
-        expect(resolved.textColor).eq("black");
+        expect(resolved.textColor).eq("#2963FF");
         expect(resolved.backgroundColor).eq("");
     });
 

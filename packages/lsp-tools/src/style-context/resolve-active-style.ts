@@ -245,6 +245,18 @@ function parseStyleNumberAttribute(element: DastElement): number | undefined {
 }
 
 /**
+ * Whether a `<styleDefinition>` names style 0 (or below): the page's text,
+ * which no style definition restyles. The runtime ignores such a block with a
+ * warning (#2695), so the merges below skip it rather than read it as style 1.
+ */
+function namesPageTextStyle(styleDef: DastElement): boolean {
+    const raw = readAttributeText(styleDef, "styleNumber");
+    if (raw === undefined) return false;
+    const n = Number(raw);
+    return Number.isFinite(n) && Math.trunc(n) <= 0;
+}
+
+/**
  * Resolve the styleNumber active at `element`. For a `<styleDefinition>` we
  * read its own `styleNumber` attribute (it's the styleNumber being defined).
  * For every other element we follow the runtime's
@@ -600,8 +612,9 @@ export function resolveActiveStyle(
             const hasBlockForNumber = mergeChain.some((ancestor) =>
                 findOwnedStyleDefinitions(ancestor).some(
                     (styleDef) =>
+                        !namesPageTextStyle(styleDef) &&
                         (parseStyleNumberAttribute(styleDef) ?? 1) ===
-                        styleNumber,
+                            styleNumber,
                 ),
             );
             matchNumbers = hasBlockForNumber ? [cycled, styleNumber] : [cycled];
@@ -613,6 +626,7 @@ export function resolveActiveStyle(
     for (const matchNumber of matchNumbers) {
         for (const ancestor of mergeChain) {
             for (const styleDef of findOwnedStyleDefinitions(ancestor)) {
+                if (namesPageTextStyle(styleDef)) continue;
                 const sdNumber = parseStyleNumberAttribute(styleDef) ?? 1;
                 if (sdNumber !== matchNumber) continue;
                 const excludeAttrName =

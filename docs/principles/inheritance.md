@@ -556,10 +556,19 @@ Two exceptions, each for a reason:
 
 What follows from the rule for each attribute:
 - A reader's change to an item's `fixed` is the item's own from then on.
-- **`styleNumber`:** with no setting written on the item or around it, the component's own default:
-  style 0, the page's text, for everything but graphical objects, which default to style 1.
-  `styleNumber="0"` is the same as writing none. A label takes its object's style, written or
-  default; its own wins.
+- **`styleNumber`:** with no setting written on the item or around it, the component's own default,
+  by its tag wherever it is: style 0, the page's text, for everything but graphical objects, which
+  default to style 1. `styleNumber="0"` returns a component inside a styled container to the page's
+  text. An author can't redefine style 0: `<styleDefinition styleNumber="0">` is an error. Style 0
+  draws no graphics, so a graphical object doesn't inherit it (a 0 around it stops there, and it
+  takes style 1), and `styleNumber="0"` written on one is an error. A label takes its object's
+  style, written or default; its own wins. In a graph, an object and its label are in the object's
+  style. Outside a graph, an object drawn as text (a point's coordinates, a vector, a line's
+  equation) is in the text color of its container's style, as a `<text>` there would be; its own
+  `styleNumber`, written or default, doesn't color that text, and its `styleNumber` property still
+  reports it. One written on the object where it is drawn as text is an info, which says to wrap
+  the object in `<text styleNumber="…">` to color it; a reference such as `$P` that carries its
+  source's `styleNumber` is not.
 - Through a reference, attribute by attribute: INHERITANCE-2.4.
 
 A list's own attributes act on its entries as a container's do: they fill in what an entry's source
@@ -599,10 +608,9 @@ easy to reason about.
 **Related.** INHERITANCE-1.1, INHERITANCE-1.3, INHERITANCE-1.4, INHERITANCE-1.6, INHERITANCE-1.8,
 INHERITANCE-2.4, ANSWERS-1.4, LISTS-1.5, REFERENCES-1.5.
 
-**Status.** Known violations: #2695 (unstyled text and other components that aren't graphical
-default to style 1, not 0, and a container's style doesn't color its own words), #3214 (a container
-doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>` they are attributes
-the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a component with no
+**Status.** Known violations: #2695 (a container's style doesn't color its own words, #911),
+#3214 (a container doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>`
+they are attributes the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a component with no
 `styleNumber` written takes the source's default style, not the container it sits in), #3221
 (`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside).
 
@@ -698,7 +706,7 @@ expect: { shows: a a 3 }
 expectedFailures:
     js:
         ref: "#3218"
-        reason: the extend takes its source's default style 1, not the 3 of the group it sits in
+        reason: the extend takes its source's default style 0, not the 3 of the group it sits in
     cells: { ref: "#3163", reason: "no styleNumber property: an error box" }
 ```
 
@@ -721,8 +729,98 @@ name: with no styleNumber, text is style 0 and a graphical object style 1
 doenetML: <text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>
 expect: { shows: "a [graph] 0 1" }
 expectedFailures:
-    js: { ref: "#2695", reason: unstyled text is style 1 }
     cells: { ref: "#3163", reason: "styleNumber isn't a property: $t.styleNumber is an error" }
+```
+
+```yaml case
+name: styleNumber="0" returns text in a styled container to the page's text
+doenetML: <group styleNumber="2"><text name="t" styleNumber="0">a</text></group><p>$t.styleNumber $t.textColor</p>
+expect: { shows: "a 0 black" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $t.styleNumber is an error" }
+```
+
+```yaml case
+name: an author can't redefine style 0, the page's text
+doenetML: <setup><styleDefinition styleNumber="0" textColor="red"/></setup><text name="t">a</text><p>$t.textColor</p>
+expect:
+    shows: "a black"
+    diagnostics:
+        - { level: error, marks: styleNumber="0", code: doenet-e0107 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "no error at styleNumber=\"0\", and textColor isn't a property: $t.textColor is an error"
+```
+
+```yaml case
+name: unstyled text is the page's text, in prose and in a graph
+doenetML: <text name="t">a</text><graph><text name="u">b</text></graph><p>$t.styleNumber $t.textColor $u.styleNumber $u.textColor</p>
+expect: { shows: "a [graph] 0 black 0 black" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $t.styleNumber is an error" }
+```
+
+```yaml case
+name: a label on an unstyled point takes the point's style and that style's text color
+doenetML: <graph><point name="P"><label name="l">A</label></point></graph><p>$l.styleNumber $l.textColor</p>
+expect: { shows: "[graph] 1 blue" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $l.styleNumber is an error" }
+```
+
+```yaml case
+name: a label's own styleNumber wins over its object's
+doenetML: <graph><point name="P" styleNumber="2"><label name="l" styleNumber="4">A</label></point><point><label name="m" styleNumber="2">B</label></point></graph><p>$l.styleNumber $l.textColor $m.styleNumber $m.textColor</p>
+expect: { shows: "[graph] 4 purple 2 red" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $l.styleNumber is an error" }
+```
+
+```yaml case
+name: a graphical object's default is style 1, in a graph or in prose
+doenetML: <p><point name="P"/></p><p>$P.styleNumber</p>
+expect: { shows: "(0, 0) 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $P.styleNumber is an error" }
+```
+
+```yaml case
+name: a styleNumber written on an object drawn as text doesn't color it, and says so
+doenetML: <p><point name="P" styleNumber="3">(1,2)</point></p><p>$P.styleNumber</p>
+expect:
+    shows: "(1, 2) 3"
+    diagnostics:
+        - { level: info, marks: styleNumber="3", code: doenet-i0067 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $P.styleNumber is an error" }
+```
+
+```yaml case
+name: a reference in prose to a styled object in a graph says nothing
+doenetML: <graph><point name="P" styleNumber="2">(1,2)</point></graph><p>$P</p>
+expect:
+    shows: "[graph] (1, 2)"
+    diagnostics: []
+```
+
+```yaml case
+name: styleNumber="0" on a graphical object is an error, and it is drawn in style 1
+doenetML: <graph><point name="P" styleNumber="0"/></graph><p>$P.styleNumber</p>
+expect:
+    shows: "[graph] 1"
+    diagnostics:
+        - { level: error, marks: styleNumber="0", code: doenet-e0108 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "no error at styleNumber=\"0\", and styleNumber isn't a property" }
+```
+
+```yaml case
+name: an inherited style 0 stops at a graphical object
+doenetML: <section styleNumber="0"><graph><point name="P"/></graph><text name="t">a</text></section><p>$P.styleNumber $t.styleNumber</p>
+expect: { shows: "[graph] a 1 0" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "styleNumber isn't a property: $P.styleNumber is an error" }
 ```
 
 ```yaml case
@@ -1174,7 +1272,7 @@ expect: { shows: a a 3 }
 expectedFailures:
     js:
         ref: "#3218"
-        reason: the copy takes its source's default style 1, not the 3 of the group it sits in
+        reason: the copy takes its source's default style 0, not the 3 of the group it sits in
     cells: { ref: "#3163", reason: "no styleNumber property: an error box" }
 ```
 
@@ -1429,10 +1527,8 @@ setting is something an author can be told.
 while still allowing the reader's direct drag. It is now dropped with deprecation warning
 `doenet-w0177`, which says to put `fixed` on what uses the value, or `disabled` on an input.
 
-**Styles beyond inheritance.** Every component obeys its style number, not only `<text>`, `<math>`
-and labels: a `<p>`, a section's title and words, a list, a table. Style 1 has a text color matching
-its graphics, as every other style has; text size is a style setting; a palette restyles 1 and up,
-and style 0, the page's text, is set by the reader or host in one place.
+**Styles beyond inheritance.** A palette restyles styles 1 and up; style 0, the page's text, is not
+part of a palette, and the reader or host sets it in one place.
 
 **Tests of the JavaScript core's internals.** These pin how the core does it, not DoenetML:
 

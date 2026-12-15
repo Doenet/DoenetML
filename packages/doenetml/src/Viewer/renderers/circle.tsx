@@ -34,6 +34,7 @@ import {
     resolveFillColor,
     resolveMarkerColor,
     resolveCanvasColor,
+    resolveLabelTextColor,
 } from "./utils/styleColors";
 import { styleToDash } from "./utils/styleToDash";
 import {
@@ -201,7 +202,10 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
             if (SVs.applyStyleToLabel) {
                 jsxCircleAttributes.label.strokeColor = lineColor;
             } else {
-                jsxCircleAttributes.label.strokeColor = "var(--canvasText)";
+                jsxCircleAttributes.label.strokeColor = resolveLabelTextColor(
+                    SVs.labelTextStyle,
+                    darkMode,
+                );
             }
         }
 
@@ -278,7 +282,10 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
             if (SVs.applyStyleToLabel) {
                 jsxPointAttributes.label.strokeColor = markerColor;
             } else {
-                jsxPointAttributes.label.strokeColor = "var(--canvasText)";
+                jsxPointAttributes.label.strokeColor = resolveLabelTextColor(
+                    SVs.labelTextStyle,
+                    darkMode,
+                );
             }
         } else {
             jsxPointAttributes.label = {
@@ -599,7 +606,12 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
 
             if (circleJXG.current.hasLabel && circleJXG.current.label) {
                 const label = circleJXG.current.label;
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, lineColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    lineColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
                 syncLabelMaskCssStyle(label, SVs.layer, {
                     maskLabel: SVs.maskLabel,
                 });
@@ -675,6 +687,7 @@ export default React.memo(function Circle(props: UseDoenetRendererProps) {
                         label,
                         SVs.applyStyleToLabel,
                         markerColor,
+                        resolveLabelTextColor(SVs.labelTextStyle, darkMode),
                     );
                     syncLabelMaskCssStyle(label, SVs.layer, {
                         maskLabel: SVs.maskLabel,

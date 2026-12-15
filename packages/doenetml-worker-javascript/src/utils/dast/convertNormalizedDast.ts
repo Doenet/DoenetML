@@ -79,6 +79,8 @@ import {
     convertListInputsAtLoad,
 } from "./listInputsAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
+import { styleDefinitionStyleZeroDiagnostics } from "./styleDefinitionStyleZeroAtLoad";
+import { graphicalStyleNumberAtLoad } from "./graphicalStyleNumberAtLoad";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
 import { renameMatrixRowsAndColumnsAtLoad } from "./matrixRowsAtLoad";
 import {
@@ -1117,6 +1119,17 @@ export async function normalizedDastToSerializedComponents(
     renameMatrixRowsAndColumnsAtLoad(
         [unflattenedDocument],
         componentInfoObjects,
+    );
+
+    // A `styleNumber="0"` on a graphical object is an error, and one written
+    // on an object drawn as text outside a graph is an info: it doesn't color
+    // that text (INHERITANCE-1.5). Before references are made copies, so
+    // only what is written on the object is read.
+    diagnostics.push(
+        ...graphicalStyleNumberAtLoad({
+            components: [unflattenedDocument],
+            componentInfoObjects,
+        }),
     );
 
     const convertToCopyResult = convertRefsToCopies({
@@ -2545,6 +2558,13 @@ export function expandAllUnflattenedAttributes({
             classAttributes,
             componentType:
                 authoredComponentType ?? componentClass.componentType,
+        }),
+    );
+    // Style 0, the page's text, can't be redefined (INHERITANCE-1.5).
+    diagnostics.push(
+        ...styleDefinitionStyleZeroDiagnostics({
+            unflattenedAttributes,
+            componentType: componentClass.componentType,
         }),
     );
     return { attributes, diagnostics, nComponents };

@@ -18,6 +18,9 @@ import { levelFromSource } from "../utils/decidedByDoenetML";
 
 export default class Angle extends GraphicalComponent {
     static componentType = "angle";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
     static missingWhenEntriesMissing = ["through"];
     static styleOverrideCategories = ["fill"];
 

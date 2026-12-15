@@ -1098,6 +1098,22 @@ style-definition-dark-mode-text-canvas-contrast =
 
 section-multiple-style-palettes = A section can select only one <stylePalette>; using the last one.
 
+# A `<styleDefinition styleNumber="0">` (or a negative number), at the
+# attribute. Style 0 is the page's text, which an author can't redefine (#2695).
+style-definition-style-zero = Style { $styleNumber } can't be redefined: style 0 is the page's text. A <styleDefinition> sets style numbers 1 and up.
+
+# A `styleNumber="0"` written on a graphical object (a `<point>`, a
+# `<circle>`, …), at the attribute. Style 0 is the page's text, which defines
+# no lines, markers or fills; the object takes its default, style 1 (#2695).
+graphical-style-number-zero = Style 0 is the page's text, which draws no graphics, so a <{ $componentType }> can't take it. It is drawn in style 1, its default.
+
+# A `styleNumber` written on a graphical object that is drawn as text outside
+# a graph (a point's coordinates, a vector, a line's equation), at the
+# attribute. That text is in its container's text color, as a `<text>` there
+# would be; the style number colors it in a graph (#2695). `<text>` and
+# `styleNumber` are DoenetML, which stays in English.
+graphical-style-number-not-text-color = Outside a graph, this <{ $componentType }> is drawn as text, in the text color around it; its styleNumber colors it only in a graph. To color the text, wrap it in <text styleNumber="{ $styleNumber }">.
+
 ## Unique variants
 
 # Explanations of why a component's unique variants could not be worked out.

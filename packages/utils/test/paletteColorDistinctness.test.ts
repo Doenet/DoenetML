@@ -332,30 +332,27 @@ describe("palette enum-valued keys reach renderers normalized", () => {
     }
 });
 
-describe("style 1 renders text in the canvas text color", () => {
-    // Content that specifies no style number falls on style 1, and text or
-    // math outside a graph renders with `selectedStyle.textColor`. If a
-    // palette painted style 1's text, selecting that palette would recolor
-    // every unstyled `<text>` and `<m>` in the document, so expansion forces
-    // it neutral. A style's own color stays reachable for text through
-    // `highContrastColor`, which the rule leaves alone — pinned below.
+describe("style 1 renders text in its own color", () => {
+    // Style 1's text is its own color, as every style's is (#2695): its
+    // high-contrast color, in both modes and in its words. Unstyled text is
+    // style 0, the page's text, which no palette sets, so a palette that
+    // colors style 1's text recolors no unstyled `<text>` or `<m>`.
     for (const paletteName of STYLE_PALETTE_NAMES) {
         it(`palette "${paletteName}"`, () => {
             const styleOne = returnPaletteStyleDefinitions(paletteName)["1"];
 
             expect(getStyleValueString(styleOne, "textColor")).toBe(
-                CANVAS_TEXT_LIGHT_MODE_COLOR,
+                getStyleValueString(styleOne, "highContrastColor"),
             );
             expect(getStyleValueString(styleOne, "textColorDarkMode")).toBe(
-                CANVAS_TEXT_DARK_MODE_COLOR,
+                getStyleValueString(styleOne, "highContrastColorDarkMode"),
             );
-            // Descriptions must describe the neutral color, not whatever the
-            // palette originally authored.
+            // Descriptions describe the color the text is drawn in.
             expect(getStyleValueString(styleOne, "textColorWord")).toBe(
-                CANVAS_TEXT_LIGHT_MODE_COLOR,
+                getStyleValueString(styleOne, "highContrastColorWord"),
             );
             expect(getStyleValueString(styleOne, "textColorWordDarkMode")).toBe(
-                CANVAS_TEXT_DARK_MODE_COLOR,
+                getStyleValueString(styleOne, "highContrastColorWordDarkMode"),
             );
 
             // The style keeps its own identity everywhere else.

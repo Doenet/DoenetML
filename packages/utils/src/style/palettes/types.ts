@@ -23,13 +23,16 @@ import type { RawStyleDefinitions } from "../styleDefinitionHelpers";
  * or one style will describe its lines and its markers differently.
  * `paletteColorDistinctness.test.ts` guards that.
  *
- * Do not author `textColor` / `textColorWord` (or their dark-mode partners)
- * on style number 1: expansion overwrites them with the canvas text color so
- * that selecting a palette never recolors unstyled prose (see
- * `applyNeutralTextColor`). Style 1's own color still belongs on its other
- * keys, `highContrastColor` included.
+ * A palette restyles style numbers 1 and up. Style 0 is the page's text,
+ * the style of every component that isn't a graphical object and has no style
+ * number, and is not part of any palette (`PAGE_TEXT_STYLE_NUMBER` in
+ * `../style.ts`, #2695), so selecting a palette never recolors unstyled prose.
  *
- * Two further expansion rules shape what a palette needs to say:
+ * Three expansion rules shape what a palette needs to say:
+ * - A style that states no `textColor` writes its text in its own
+ *   `highContrastColor`, dark mode and pinned words included (see
+ *   `applyStyleColorToText`). The built-in palettes leave `textColor` off
+ *   style 1 and so get exactly that.
  * - Lines and markers render fully opaque unless the style states
  *   `lineOpacity` / `markerOpacity` (see `applyFullGraphicOpacity`). A
  *   palette that wants a softer stroke states the opacity, and its colors
