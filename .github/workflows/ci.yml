@@ -230,8 +230,9 @@ jobs:
             - name: Test doenetml-worker-javascript
               run: npm run test:${{ matrix.test-group }} -w packages/doenetml-worker-javascript
 
-    # The principle cases (docs/principles/cases/*.json), run on the JavaScript
-    # core and the cells core by one runner
+    # The principle cases: the `yaml case` blocks of the spec files
+    # (docs/principles/*.md, docs/tags/*.md), run on the JavaScript core and
+    # the cells core by one runner
     # (packages/doenetml-worker-javascript/src/test/principles/), with the
     # principle registry's checks. A check of its own, so it can be required;
     # group4 of Test Worker JS leaves this directory out. The summary lists each

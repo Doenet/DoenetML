@@ -508,6 +508,77 @@ describe("Normalize dast", async () => {
         expect(warnings[0].position).toBeDefined();
     });
 
+    it("rewrites each typed list tag to a <list> of its type, with a deprecation warning", () => {
+        const source = `<mathList name="ml">1 2</mathList><numberList>1</numberList><textList>a</textList><booleanList>true</booleanList><pointList>(1,2)</pointList><vectorList>(1,2)</vectorList><intervalList>(1,2)</intervalList><tupleList>(1,2)</tupleList>`;
+        const normalized = normalizeDocumentDast(lezerToDast(source));
+
+        expect(toXml(normalized)).toEqual(
+            '<document><list type="math" name="ml">1 2</list><list type="number">1</list><list type="text">a</list><list type="boolean">true</list><list type="point">(1,2)</list><list type="vector">(1,2)</list><list type="interval">(1,2)</list><list type="math">(1,2)</list></document>',
+        );
+
+        const warnings = extractDastErrors(normalized).filter(
+            (error) => error.error_type === "warning",
+        );
+        expect(warnings.map((w) => w.args)).toEqual(
+            [
+                ["mathList", "math"],
+                ["numberList", "number"],
+                ["textList", "text"],
+                ["booleanList", "boolean"],
+                ["pointList", "point"],
+                ["vectorList", "vector"],
+                ["intervalList", "interval"],
+                ["tupleList", "math"],
+            ].map(([tag, type]) => ({ tag, type, extend: "false" })),
+        );
+        expect(warnings[0]).toMatchObject({
+            code: "doenet-w0267",
+            message:
+                '[deprecation] `<mathList>` is deprecated; use `<list type="math">` instead.',
+        });
+        // at the tag
+        expect(warnings[0].position?.start.offset).toBe(0);
+        expect(warnings[0].position?.end.offset).toBe(
+            source.indexOf("</mathList>") + "</mathList>".length,
+        );
+    });
+
+    it("rewrites a typed list tag with a copy to a <list> of its type, and one with an extend to a <list> with no type", () => {
+        const source = `<mathList copy="$a" /><pointList extend="$b" /><textList Extend="$c" type="text" />`;
+        const normalized = normalizeDocumentDast(lezerToDast(source));
+
+        expect(toXml(normalized)).toEqual(
+            '<document><list type="math" copy="$a" /><list extend="$b" /><list extend="$c" /></document>',
+        );
+
+        const warnings = extractDastErrors(normalized).filter(
+            (error) => error.error_type === "warning",
+        );
+        expect(
+            warnings
+                .filter((w) => w.code === "doenet-w0267")
+                .map((w) => [w.args, w.message]),
+        ).toEqual([
+            [
+                { tag: "mathList", type: "math", extend: "false" },
+                '[deprecation] `<mathList>` is deprecated; use `<list type="math">` instead.',
+            ],
+            [
+                {
+                    tag: "pointList",
+                    type: "point",
+                    extend: "true",
+                    source: "$b",
+                },
+                '[deprecation] `<pointList>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn\'t a list, write `<list type="point">$b</list>`.',
+            ],
+            [
+                { tag: "textList", type: "text", extend: "true", source: "$c" },
+                '[deprecation] `<textList>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn\'t a list, write `<list type="text">$c</list>`.',
+            ],
+        ]);
+    });
+
     it("drops the section attributes a cascade no longer has", () => {
         const source = `<cascade name="c" boxed weight="2" forceIndividualAnswerColoring hideFutureSections><p>x</p></cascade>`;
         const dast = lezerToDast(source);

@@ -599,7 +599,7 @@
     <section class="block" id="principles">
         <div class="section-head">
             <h2>By principle and tier</h2>
-            <span class="muted">Tests tagged with each principle of <code>docs/principles/</code>, and how many hold</span>
+            <span class="muted">Tests tagged with each principle of <code>docs/principles/</code> and statement of <code>docs/tags/</code>, and how many hold</span>
         </div>
         <div id="principles-body"></div>
     </section>
@@ -651,8 +651,9 @@
             <li>
                 <b>By principle and tier</b> counts the tests tagged with each principle id
                 (<code>principle("VALUES-1.2")</code>, read from the headings of
-                <code>docs/principles/</code> by <code>src/test/principles/registry.ts</code>). A
-                test's tier is the lowest its tags name.
+                <code>docs/principles/</code> by <code>src/test/principles/registry.ts</code>),
+                and each tag statement id (<code>point.coordinates</code>, from <code>docs/tags/</code>). A
+                test's tier is the lowest of the principles its tags name; a tag statement has no tier.
                 <i>Holds</i> is a test that passes; an <code>it.fails</code> test whose gap is still
                 there is a <i>known gap</i>, and one whose body now passes holds. A test whose
                 <code>describe</code> failed before it ran (its <code>beforeAll</code> threw), which
@@ -921,8 +922,8 @@
                     .map((t) => `<tr><td>Tier ${t.tier}</td>${countCells(t)}</tr>`)
                     .join("");
                 const rows = tested
-                    .sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id, "en", { numeric: true }))
-                    .map((r) => `<tr><td><span class="mono">${esc(r.id)}</span> <span class="muted">tier ${r.tier}: ${esc(r.statement)}</span></td>${countCells(r)}</tr>`)
+                    .sort((a, b) => (a.tier ?? 9) - (b.tier ?? 9) || a.id.localeCompare(b.id, "en", { numeric: true }))
+                    .map((r) => `<tr><td><span class="mono">${esc(r.id)}</span> <span class="muted">${r.tier ? `tier ${r.tier}: ` : ""}${esc(r.statement)}</span></td>${countCells(r)}</tr>`)
                     .join("");
                 return `<div class="panel" style="display:grid;gap:12px;margin-bottom:12px">
                     <div class="section-head"><h3>${label}</h3><span class="muted">Run ${new Date(table.ranAt).toLocaleString()}</span></div>

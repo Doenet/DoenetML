@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { principle } from "../principles/principle";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     movePoint,
     movePolygon,
@@ -787,8 +790,7 @@ describe("Value lists as list components @group4", async () => {
     });
 
     it("the children of a copy of a list in a repeat iteration are reached from outside the repeat, as in a copy of a <p>", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+        const doenetML = `
     <mathList name="l"><math name="h">x</math> 2</mathList>
     <repeatForSequence name="r" length="2"><mathList name="d" copy="$l"/></repeatForSequence>
     <p name="pl">$r[1].d.h $r[2].d.h</p>
@@ -796,10 +798,17 @@ describe("Value lists as list components @group4", async () => {
     <p name="P"><math name="h">x</math></p>
     <repeatForSequence name="rp" length="2"><p name="d" copy="$P"/></repeatForSequence>
     <p name="pp">$rp[1].d.h $rp[2].d.h</p>
-    `,
+    `;
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
         });
 
-        expect(getDiagnosticsByType(core).warnings).eqls([]);
+        expect(
+            besideTypedListTagDeprecations(
+                getDiagnosticsByType(core).warnings,
+                doenetML,
+            ),
+        ).eqls([]);
         expect(await textsOf(core, resolvePathToNodeIdx, ["pl", "pp"])).eqls({
             pl: "x x",
             pp: "x x",
@@ -1240,8 +1249,8 @@ describe("Value lists as list components @group4", async () => {
             getDiagnosticsByType(core).errors.map((e: any) => e.message),
         ).eqls([
             // found when the document loads (`referenceCycles.ts`), naming
-            // the tag the copy is written as
-            "Circular dependency detected involving `<mathList>` component.",
+            // the tag the copy is written as, a `<list>`
+            "Circular dependency detected involving `<list>` component.",
         ]);
         expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
             p: "1, 2",
@@ -1280,6 +1289,32 @@ describe("Value lists as list components @group4", async () => {
             p: "true, true | (7, 5), [2, 3] | (7, 2), (3, 4) | (7, 2) | (7, 9)",
         });
     });
+
+    it(
+        "a reference inside an entry's brackets is part of that entry, by the brackets of the rule for lists",
+        { tags: principle("LISTS-1.6") },
+        async () => {
+            // `⟨` is a bracket of the rule for lists, as `(` is; brackets
+            // that don't balance are ignored, so they hold no reference,
+            // and a number there is an entry of its own, read as a point
+            const doenetML = `
+    <number name="x">1</number>
+    <list type="vector" name="vl">⟨$x, 2⟩ ⟨3, $x⟩</list>
+    <list type="point" name="pl">( $x 2</list>
+    <p name="p">$vl | $vl.numItems | $pl | $pl.numItems</p>
+    `;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect(errors).eqls([]);
+            expect(warnings.map((w: any) => w.code)).eqls(["doenet-i0058"]);
+            expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
+                p: "(1, 2), (3, 1) | 2 | ＿, 1, 2 | 3",
+            });
+        },
+    );
 
     it(
         "a copy of a list made after the reader changed it starts from its current values, through a reload",
@@ -1434,11 +1469,11 @@ describe("Value lists as list components @group4", async () => {
             doenetML: `
     <numberList name="nl" maxNumber="-1">1 2 3</numberList>
     <p name="p">$nl</p>
-    <p name="n">$nl.numValues</p>
+    <p name="n">$nl.numItems</p>
     <numberList name="nlf" maxNumber="2.5">1 2 3 4</numberList>
     <textList name="tlf" maxNumber="1.2">a b c</textList>
     <p name="pf">$nlf; $tlf</p>
-    <p name="nf">$nlf.numValues $tlf.numValues</p>
+    <p name="nf">$nlf.numItems $tlf.numItems</p>
     `,
         });
 
@@ -1621,7 +1656,7 @@ describe("Value lists as list components @group4", async () => {
     <mathList name="m"/>
     <textList name="t">a b</textList>
     <sequence name="s" length="2"/>
-    <p name="p1"><numberList name="r">7 $l[$k] 9</numberList> $r.numValues</p>
+    <p name="p1"><numberList name="r">7 $l[$k] 9</numberList> $r.numItems</p>
     <p name="p2"><mathList>$m[1] x $m[2]</mathList> <textList>$t[3] c</textList></p>
     <p name="p3"><numberList>$s[4] 5 $s[2]</numberList></p>
     `,
@@ -1666,7 +1701,7 @@ describe("Value lists as list components @group4", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <repeatForSequence name="r" length="2" valueName="v"><number name="x">10$v</number></repeatForSequence>
-    <p name="p1"><numberList name="a">0 $r[3].x 9</numberList> $a.numValues</p>
+    <p name="p1"><numberList name="a">0 $r[3].x 9</numberList> $a.numItems</p>
     <p name="p2"><mathList>0 $r[3].x <math>y</math></mathList> <textList>a $r[3].x b</textList></p>
     <mathInput name="mi" bindValueTo="$a[2]"/>
     `,
@@ -1825,14 +1860,15 @@ describe("Value lists as list components @group4", async () => {
             await textsOf(core, resolvePathToNodeIdx, ["p1", "p2", "p3"]),
         ).eqls({ p1: "[＿] [＿]", p2: "1, 2", p3: "[＿]" });
 
-        const warnings = getDiagnosticsByType(core).warnings.filter(
+        // after a list, `w0200` is an error
+        const warnings = getDiagnosticsByType(core).errors.filter(
             (d: any) => d.code === "doenet-w0200",
         );
         expect(warnings.map((d: any) => d.message)).eqls([
-            "`$nl.text` names nothing: a `<numberList>` has no property `text` of its own. For its text, write `<text>$nl</text>`.",
-            "`$tl.text` names nothing: a `<textList>` has no property `text` of its own. For its text, write `<text>$tl</text>`.",
+            "`$nl.text` names nothing: a `<list>` has no property `text` of its own. For its text, write `<text>$nl</text>`.",
+            "`$tl.text` names nothing: a `<list>` has no property `text` of its own. For its text, write `<text>$tl</text>`.",
             // another property still suggests an item's
-            "`$nl.x` names nothing: a `<numberList>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$nl[1].x`.",
+            "`$nl.x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$nl[1].x`.",
         ]);
     });
 

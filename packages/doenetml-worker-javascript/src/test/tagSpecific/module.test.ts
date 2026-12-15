@@ -10,7 +10,10 @@ import {
     updateTextInputValue,
 } from "../utils/actions";
 import { widthsBySize } from "@doenet/utils";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsByType,
+    withoutTypedListTagDeprecations,
+} from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -2233,7 +2236,9 @@ ${moduleDefinition}
 
                 const diagnostics = getDiagnosticsByType(core);
                 expect(diagnostics.errors).eqls([]);
-                expect(diagnostics.warnings).eqls([]);
+                expect(
+                    withoutTypedListTagDeprecations(diagnostics.warnings),
+                ).eqls([]);
                 await expectModuleText({
                     core,
                     resolvePathToNodeIdx,
@@ -2272,7 +2277,10 @@ ${moduleDefinition}
                     // ambiguous whatever the document does: the error at load
                     // (DIAGNOSTICS-2.7), a warning before
                     const { errors, warnings } = getDiagnosticsByType(core);
-                    expect(warnings, outer).eqls([]);
+                    expect(
+                        withoutTypedListTagDeprecations(warnings),
+                        outer,
+                    ).eqls([]);
                     expect(
                         errors.map((w) => [
                             w.code,

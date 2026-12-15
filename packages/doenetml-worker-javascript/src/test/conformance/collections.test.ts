@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { takeErrorsReportedAfterLoad } from "../utils/errorsAfterLoad";
+import { typedListTagDeprecations } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import type { PrincipleId } from "../principles/registry";
 
@@ -1010,6 +1011,7 @@ for (const source of SOURCES) {
                 // beside a full suite, past the default hook timeout
             }, 180000);
 
+            // but each typed list tag's deprecation (`doenet-w0267`)
             it("the definitions give no diagnostics", () => {
                 const found: string[] = [];
                 for (const [line, records] of codesByLine) {
@@ -1017,7 +1019,15 @@ for (const source of SOURCES) {
                         found.push(...records.map((r) => `${line}: ${r.code}`));
                     }
                 }
-                expect(found).eqls([]);
+                const expected = doenetML
+                    .split("\n")
+                    .slice(0, definitionLineCount)
+                    .flatMap((text, i) =>
+                        typedListTagDeprecations(text).map(
+                            (code) => `${i + 1}: ${code}`,
+                        ),
+                    );
+                expect(found.sort()).eqls(expected.sort());
             });
 
             if (source.items === null) {
@@ -1063,7 +1073,14 @@ for (const source of SOURCES) {
                                         records.map((r) => r.code).sort(),
                                         cell.doenetML,
                                     )
-                                    .eqls(cell.codes);
+                                    .eqls(
+                                        [
+                                            ...cell.codes,
+                                            ...typedListTagDeprecations(
+                                                cell.doenetML,
+                                            ),
+                                        ].sort(),
+                                    );
                             }
                             expect
                                 .soft(

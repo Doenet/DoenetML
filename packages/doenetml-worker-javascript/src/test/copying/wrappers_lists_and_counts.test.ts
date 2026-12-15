@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -29,9 +32,11 @@ async function load(doenetML: string) {
     /** Every diagnostic, as `code: message`, errors first. */
     function diagnostics() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => `${d.code}: ${d.message}`,
-        );
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => `${d.code}: ${d.message}`);
     }
 
     /** The codes of the errors reported. */
@@ -41,7 +46,11 @@ async function load(doenetML: string) {
 
     /** The codes of the warnings reported. */
     function warningCodes() {
-        return getDiagnosticsByType(core).warnings.map((d: any) => d.code);
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            getDiagnosticsByType(core).warnings,
+            doenetML,
+        ).map((d: any) => d.code);
     }
 
     /** The type of the component `name` names, `_error` for an error. */
@@ -299,7 +308,7 @@ describe("A <group> made from a one-pick chooser or a name after an index in a c
         [
             "a name after an index into a repeat in a named case",
             `<conditionalContent name="cc"><case condition="true"><repeat name="r" for="1 2"><mathList name="m">x y</mathList></repeat></case></conditionalContent><group name="g" extend="$cc.r[1].m"/>`,
-            'doenet-e0065: A `<group>` can\'t be made from `$cc.r[1].m`, a `<mathList>`: a `<mathList>` holds many things, and keeps its kind when a tag is made from it. To put it in a group, write `<group>$cc.r[1].m</group>`, with anything else the group holds beside it. To show the same `<mathList>` again, write `<mathList extend="$cc.r[1].m"/>`.',
+            'doenet-e0065: A `<group>` can\'t be made from `$cc.r[1].m`, a `<list>`: a `<list>` holds many things, and keeps its kind when a tag is made from it. To put it in a group, write `<group>$cc.r[1].m</group>`, with anything else the group holds beside it. To show the same `<list>` again, write `<list extend="$cc.r[1].m"/>`.',
         ],
         [
             "a name after an index in a section",

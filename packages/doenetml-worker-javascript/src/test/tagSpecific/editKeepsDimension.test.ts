@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import {
     movePoint,
@@ -72,9 +73,13 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
                 core,
             });
         }
+        // the deprecation of each typed list tag written is checked apart
         const diagnostics = () =>
-            core
-                .core!.diagnostics.filter(
+            besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter(
                     (diagnostic: any) => diagnostic.type !== "accessibility",
                 )
                 .map((diagnostic: any) => ({

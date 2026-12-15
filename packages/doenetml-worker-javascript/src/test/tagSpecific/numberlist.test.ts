@@ -570,9 +570,7 @@ describe("NumberList tag tests @group4", async () => {
         });
         const errors = getDiagnosticsByType(core).errors;
         expect(errors.map((e: any) => e.code)).eqls(["doenet-e0098"]);
-        expect(errors[0].message).toContain(
-            "`<numberList>1,2,3,4,5</numberList>`",
-        );
+        expect(errors[0].message).toContain("`<list>1,2,3,4,5</list>`");
     });
 
     // A math whose value is a list (from outside the list) is one entry,
@@ -592,7 +590,7 @@ describe("NumberList tag tests @group4", async () => {
 
     <p name="p2">Copied math: $m</p>
 
-    <p name="p3">$nl.numComponents</p>
+    <p name="p3">$nl.numItems</p>
 
     `,
             });

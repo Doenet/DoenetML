@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateMathInputValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
@@ -636,18 +639,19 @@ describe("A choice's parameter a reader can change is an error at load @group4",
             // a math a reader drags (`e0070`); a property after a list is the
             // list's own, so it names nothing (`w0200`). `$ml[1].anchor` is the
             // entry's (above).
-            const { core } = await createTestCore({
-                doenetML: `<graph><math name="a">x</math></graph>
+            const doenetML = `<graph><math name="a">x</math></graph>
 <mathList name="ml">$a y</mathList>
-<p name="p">A <selectRandomNumbers name="s" mean="$ml.anchor"/> B</p>`,
-            });
+<p name="p">A <selectRandomNumbers name="s" mean="$ml.anchor"/> B</p>`;
+            const { core } = await createTestCore({ doenetML });
             const { errors, warnings } = getDiagnosticsByType(core);
-            expect(errors).eqls([]);
+            // after a list, `w0200` is an error
+            expect(errors.map((w) => w.code)).eqls(["doenet-w0200"]);
             // (a uniform selection, the default, doesn't read `mean`: `w0217`)
-            expect(warnings.map((w) => w.code)).eqls([
-                "doenet-w0217",
-                "doenet-w0200",
-            ]);
+            expect(
+                besideTypedListTagDeprecations(warnings, doenetML).map(
+                    (w) => w.code,
+                ),
+            ).eqls(["doenet-w0217"]);
         },
     );
 

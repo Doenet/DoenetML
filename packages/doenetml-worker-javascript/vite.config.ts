@@ -35,7 +35,8 @@ export default defineConfig({
         pool: "threads",
         // Fail a test whose document reports an error after load (DIAGNOSTICS-1.1).
         setupFiles: ["./src/test/setupErrorsAfterLoad.ts"],
-        // Every principle id (read from the headings of `docs/principles/`),
+        // Every principle id (read from the headings of `docs/principles/`)
+        // and tag statement id (`docs/tags/`),
         // `tier1` to `tier3`, `internal`, `rendering`, `math` and `changed`,
         // from `src/test/principles/registry.ts`. Tags are strict, so a test
         // tagged with anything else fails. Tag a test with

@@ -27,10 +27,19 @@ async function textsOf(
     return texts;
 }
 
-function expectNoDiagnostics(core: PublicDoenetMLCore) {
+/**
+ * No errors, and no warnings but `expectedWarnings`, by code: the
+ * deprecation of a typed list tag (`doenet-w0267`) where one is written.
+ */
+function expectNoDiagnostics(
+    core: PublicDoenetMLCore,
+    expectedWarnings: string[] = [],
+) {
     const diagnosticsByType = getDiagnosticsByType(core);
     expect(diagnosticsByType.errors).eqls([]);
-    expect(diagnosticsByType.warnings).eqls([]);
+    expect(diagnosticsByType.warnings.map((d) => d.code)).eqls(
+        expectedWarnings,
+    );
 }
 
 /**
@@ -217,7 +226,8 @@ describe("A copy's references keep their referents @group4", () => {
 `,
             });
 
-            expectNoDiagnostics(core);
+            // but the `<mathList>`'s deprecation
+            expectNoDiagnostics(core, ["doenet-w0267"]);
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
@@ -248,7 +258,8 @@ describe("A copy's references keep their referents @group4", () => {
 `,
             });
 
-            expectNoDiagnostics(core);
+            // but the `<mathList>`'s deprecation
+            expectNoDiagnostics(core, ["doenet-w0267"]);
             expect(
                 await textsOf(core, resolvePathToNodeIdx, ["T.c", "U.c"]),
             ).eqls({

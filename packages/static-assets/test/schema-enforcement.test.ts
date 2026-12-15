@@ -220,6 +220,6 @@ describe("schema build enforcement", () => {
         // `<image>` takes no numbers; `<sort>` reaches it via the anywhere mark.
         expect(sortParents.has("image")).toBe(true);
         expect(sortIndicesParents.has("image")).toBe(false);
-        expect(sortIndicesParents.has("numberList")).toBe(true);
+        expect(sortIndicesParents.has("list")).toBe(true);
     });
 });

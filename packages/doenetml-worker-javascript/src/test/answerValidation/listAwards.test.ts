@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { typedListTagDeprecations } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import { submitAnswer, updateMathInputValue } from "../utils/actions";
 
@@ -363,13 +364,13 @@ describe("List awards @group2", async () => {
                 expect(stateVariables[inputOf(answers[0])].componentType).eq(
                     "_mathListInput",
                 );
-                expect(codes()).eqls([]);
+                expect(codes()).eqls(typedListTagDeprecations(doenetML));
                 for (const [latex, credit] of entered) {
                     const answer = await enter(latex);
                     expect(answer.creditAchieved, latex).closeTo(credit, 1e-12);
                 }
                 // a count that differs is never an error
-                expect(codes()).eqls([]);
+                expect(codes()).eqls(typedListTagDeprecations(doenetML));
             },
         );
     }
@@ -660,7 +661,13 @@ describe("List awards @group2", async () => {
     `);
         // a `<textList>`: w0205 (it can never earn credit); a `<numberList>`:
         // w0221
-        expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0221"]);
+        // and each typed list tag its deprecation, `w0267`
+        expect([...codes()].sort()).eqls([
+            "doenet-w0205",
+            "doenet-w0221",
+            "doenet-w0267",
+            "doenet-w0267",
+        ]);
     });
 
     it("no doenet-w0221 for a list written to hold texts or booleans", async () => {
@@ -683,8 +690,9 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award><group><textList>a b</textList></group></award></answer>
     <answer><mathInput/><award><group><group><collect from="$g" componentType="text"/></group></group></award></answer>
     `);
-        // the `<textList>` gets w0205, as one written in place does
-        expect(codes()).eqls(["doenet-w0205"]);
+        // the `<textList>` gets w0205, as one written in place does, and its
+        // deprecation, `w0267`
+        expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0267"]);
     });
 
     it("no doenet-w0221 for a select of one whose options hold texts, also in a group (CHOICES-1.8)", async () => {
@@ -699,8 +707,12 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award><select numToSelect="01"><option><text>a</text></option><option><text>b</text></option></select></award></answer>
     `);
         // each `<textList>` written in an award gets w0205, as one written
-        // in place does
-        expect(codes()).eqls(["doenet-w0205", "doenet-w0205"]);
+        // in place does; each `<textList>` its deprecation, `w0267`
+        expect([...codes()].sort()).eqls([
+            "doenet-w0205",
+            "doenet-w0205",
+            ...Array(3).fill("doenet-w0267"),
+        ]);
     });
 
     it(
@@ -722,10 +734,12 @@ describe("List awards @group2", async () => {
     `);
             // a `<collect>` with no `componentType` collects nothing: its own
             // warning, `w0252`, and no `w0221` beside it (DIAGNOSTICS-2.4)
-            expect(codes()).eqls([
-                "doenet-w0252",
-                "doenet-w0252",
+            // and each typed list tag its deprecation, `w0267`
+            expect([...codes()].sort()).eqls([
                 ...Array(7).fill("doenet-w0221"),
+                "doenet-w0252",
+                "doenet-w0252",
+                ...Array(3).fill("doenet-w0267"),
             ]);
         },
     );

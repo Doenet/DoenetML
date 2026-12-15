@@ -10,9 +10,12 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<list>{:dn}` defines a list of maths, numbers, texts, booleans, points,
 vectors or intervals, or of other components, such as
 [`<atom>{:dn}`](atom.mdx)s, [`<polygon>{:dn}`](polygon.mdx)s or
-[`<p>{:dn}`](p.mdx)s. It is the one tag for a list: a `<list>{:dn}` of maths
-behaves as a [`<mathList>{:dn}`](mathList.mdx), one of points as a
-[`<pointList>{:dn}`](pointList.mdx), and so on.
+[`<p>{:dn}`](p.mdx)s. It is the one tag for a list. The typed list tags
+`<mathList>{:dn}`, `<numberList>{:dn}`, `<textList>{:dn}`, `<booleanList>{:dn}`,
+`<pointList>{:dn}`, `<vectorList>{:dn}`, `<intervalList>{:dn}` and
+`<tupleList>{:dn}` are deprecated: each is read as the `<list>{:dn}` of its
+type (`<list type="math">{:dn}`, …; a `<tupleList>{:dn}` is a list of maths),
+with a warning.
 
 The type of the entries is decided from what is written, when the document
 loads:
@@ -63,7 +66,7 @@ an error). An input written in a list, such as
 written, and is not a value. Write it outside the list with a name, and put a
 reference to it in the list: `<slider name="s"/>{:dn}` and
 `<list>$s 3</list>{:dn}`. The same holds for any tag that doesn't show its
-children: a typed list, a `<sort>{:dn}`, a `<shuffle>{:dn}`, a list operator
+children: a `<sort>{:dn}`, a `<shuffle>{:dn}`, a list operator
 such as `<tally>{:dn}`, a `<math>{:dn}` or `<text>{:dn}`, a `<point>{:dn}`, a
 row of a `<matrix>{:dn}`, and also a `<label>{:dn}`, `<title>{:dn}`,
 `<shortDescription>{:dn}`, or a `<choice>{:dn}` of an inline
@@ -294,8 +297,7 @@ the graph.
 
 
 
-Atoms have no typed list, so this list is a collection of the atoms
-themselves. An index picks one, and a `<sort>{:dn}` sorts its items.
+A list of atoms is a collection of the atoms themselves. An index picks one, and a `<sort>{:dn}` sorts its items.
 
 
 
@@ -508,3 +510,24 @@ The `maxNumber` attribute limits the number of entries kept in the list.
 The `numItems` property is the number of entries in the list. A tuple is one
 entry, each math is one entry, and the text `c, d, e` is split at its commas
 into three, so this list has five.
+
+
+
+---
+
+### Property Example: unordered, maxNumber
+
+
+```doenet-editor-horiz
+<list name="l" unordered maxNumber="2">x y z</list>
+
+<p>$l</p>
+<p><c>unordered</c> = $l.unordered</p>
+<p><c>maxNumber</c> = $l.maxNumber</p>
+```
+
+
+
+A list of maths, numbers, texts, booleans, points, vectors or intervals has
+its `unordered` and `maxNumber` attributes as properties too. A list of other
+components, such as atoms, doesn't.

@@ -5,7 +5,7 @@
 Part of the [DoenetML principles](README.md). `REPEATS-1.n` are Tier 1, author guarantees;
 `REPEATS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/repeats.json](cases/repeats.json), run on the JavaScript core
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript core
 and the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a
 blank. A diagnostic is given by its level and the text it marks; its
 code is today's (DIAGNOSTICS' Tier 3 note).
@@ -43,6 +43,46 @@ inside, which is circular.
 **Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
 the repeat and an error at each `$v`).
 
+**Cases.**
+
+```yaml case
+name: the content is written once per item, with its value and index
+doenetML: '<repeat for="x y z" valueName="v" indexName="i"><p>$i: $v</p></repeat>'
+expect: { shows: "1: x 2: y 3: z" }
+```
+
+```yaml case
+name: a reference written inside keeps the referent it had where it was written
+doenetML: <text name="a">hi</text><repeat for="1 2" valueName="v"><p>$a $v</p></repeat>
+expect: { shows: hi hi 1 hi 2 }
+```
+
+```yaml case
+name: a reference inside an item keeps its meaning, though it shares the value's name
+doenetML: <list name="m">11 22 33 44</list><repeatForSequence from="2" to="3" valueName="i" name="rounded"><math>$m[$i]</math></repeatForSequence><p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>
+expect: { shows: 11 22 33 44 22 33 22 33 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a <repeat> whose for is another repeat is cells-unsupported: an error box"
+```
+
+```yaml case
+name: a value and an index of one name are one error at the attribute
+doenetML: <repeatForSequence from="1" to="2" valueName="v" indexName="v"><p>$v</p></repeatForSequence>
+expect:
+    shows: 1 2 ⟦⟧
+    diagnostics:
+        - { level: error, marks: indexName="v" }
+expectedFailures:
+    js:
+        ref: "#3189"
+        reason: a warning at the repeat, then an error at each `$v`, with a box in each iteration
+    cells:
+        ref: "#3163"
+        reason: one error, but at the whole tag, with a box in place of the repeat
+```
+
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
 
 **Rule.** An index after a repeat selects an iteration, and a name after that reaches what is
@@ -66,6 +106,39 @@ that holds several: NAMES-1.3.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: an index selects an iteration, and a name after it what is inside
+doenetML: <repeat name="r" for="a b c" valueName="v"><text name="t">$v!</text></repeat><p>$r[2].t</p>
+expect: { shows: a! b! c! b! }
+```
+
+```yaml case
+name: the index can come from a value
+doenetML: <repeat name="r" for="a b c" valueName="v"><text name="t">$v!</text></repeat><mathInput name="n" prefill="2"/><p>$r[$n].t</p>
+expect: { shows: "a! b! c! [2] b!" }
+steps:
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "a! b! c! [3] c!" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "$r[$n].t, an index from a value then a name, is cells-unsupported: an error box"
+```
+
+```yaml case
+name: nested repeats take one index per level
+doenetML: <repeat name="r" for="1 2" valueName="i"><repeat name="s" for="x y" valueName="j"><math name="m">$i $j</math></repeat></repeat><p>$r[2].s[1].m</p><p>$r[2][1]</p>
+expect: { shows: 1x 1y 2x 2y 2x 2x }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "$r[2][1], an index into the repeat an iteration holds, is cells-uncopyable-type: an error box"
+```
+
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
 
 **Rule.** When a repeat has fewer items, its extra iterations are withheld, not destroyed. When it
@@ -87,6 +160,58 @@ replaced by another) may lose the reader's work in all of them, and that is acce
 **Related.** SAVING-1.1, CHOICES-1.1.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a shorter repeat hides iterations, and a longer one brings them back as they were
+doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><mathInput name="mi"/></repeatForSequence>
+expect: { shows: "[2] [] []" }
+steps:
+    - do: typeMath
+      name: r[2].mi
+      value: x
+      expect: { shows: "[2] [] [x]" }
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] []" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] [] [x]" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0]" }
+    - do: reload
+      expect: { shows: "[0]" }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] [] [x]" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "an iteration withheld at a reload comes back empty: its input's value is not saved"
+```
+
+```yaml case
+name: the reader's work stays with an iteration's position when the items change
+doenetML: '<mathInput name="a" prefill="1"/><repeat name="r" for="$a 5" valueName="v"><p>$v: <mathInput name="mi"/></p></repeat>'
+expect: { shows: "[1] 1: [] 5: []" }
+steps:
+    - do: typeMath
+      name: r[1].mi
+      value: x
+      expect: { shows: "[1] 1: [x] 5: []" }
+    - do: typeMath
+      name: a
+      value: "7"
+      expect: { shows: "[7] 7: [x] 5: []" }
+    - do: reload
+      expect: { shows: "[7] 7: [x] 5: []" }
+```
 
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
 
@@ -125,6 +250,62 @@ item (`$r[:].P`) is not available: LISTS-2.3.
 **Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the
 iteration, names nothing, and its suggestion names nothing either; a property after a repeat in
 error adds a warning).
+
+**Cases.**
+
+```yaml case
+name: items of more than one type are an error at load
+doenetML: <text name="t">hi</text><repeat for="2 $t" valueName="v"><p>$v</p></repeat>
+expect:
+    shows: hi ⟦e0081⟧
+    diagnostics:
+        - { level: error, marks: for="2 $t", code: doenet-e0081 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "no error: a math and a text in a for are iterated" }
+```
+
+```yaml case
+name: type types the literals and every item
+doenetML: <text name="t">hi</text><repeat for="2 $t" type="text" valueName="v"><p>$v</p></repeat>
+expect: { shows: hi 2 hi }
+```
+
+```yaml case
+name: a number and a math are one type, and the value is a math
+doenetML: <number name="n">3</number><repeat for="$n x" valueName="v"><math>$v + 1</math></repeat>
+expect: { shows: 3 3+1 x+1 }
+```
+
+```yaml case
+name: a group of several is one item
+doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" valueName="v"><p>item: $v</p></repeat>'
+expect: { shows: "ab item: ab" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a group of several in for is iterated child by child }
+```
+
+```yaml case
+name: a repeat over another repeat goes over records
+doenetML: <repeat name="data" for="1 2" valueName="k"><number name="P">$k^2</number><text name="L">P$k</text></repeat><repeat for="$data" valueName="d"><p>$d.P is labelled $d.L.</p></repeat>
+expect: { shows: 1 P1 4 P2 1 is labelled P1. 4 is labelled P2. }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a <repeat> whose for is another repeat is cells-unsupported, and $d.P is cells-unknown-prop: error boxes"
+```
+
+```yaml case
+name: a name after the value that an item lacks is an error at load
+doenetML: <group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math>2</math><text>b</text></group><repeat for="$g1 $g2" valueName="d"><p>$d.P</p></repeat>
+expect:
+    shows: 1a 2b ⟦e0093⟧ ⟦e0093⟧
+    diagnostics:
+        - { level: error, marks: $d.P, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: 'for="$g1 $g2", two references, is cells-unsupported: an error box'
+```
 
 ---
 

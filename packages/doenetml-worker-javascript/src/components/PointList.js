@@ -36,6 +36,10 @@ export default class PointList extends GraphicalValueList {
     }
 
     static componentType = "pointList";
+    // Not a tag: the parser rewrites `<pointList>` to a `<list>` (#2678), and
+    // this class is what a `<list>` of its type is made when the document
+    // loads (`utils/dast/listTypesAtLoad.ts`).
+    static excludeFromSchema = true;
 
     static componentDocs = {
         summary: "A list of points",

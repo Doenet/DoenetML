@@ -6,7 +6,7 @@ here, with its own examples; [references.md](references.md) states the `extend` 
 Part of the [DoenetML principles](README.md). `COPIES-1.n` are Tier 1, author guarantees;
 `COPIES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/copies.json](cases/copies.json), run on the JavaScript core and
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript core and
 the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a blank; an
 input shows its value in brackets, `[x]`, and a graph shows as
 `[graph]`. "Type `x` in `mi`" is a reader entering `x` in the input `mi`; "check `b`" checks the
@@ -63,6 +63,55 @@ SAVING-2.1, INHERITANCE-1.7.
 **Status.** Known violations: #2580 (an `<award copy>` whose source isn't known at load, or written
 in an `<answer copy>`, still gets the input an answer adds).
 
+**Cases.**
+
+```yaml case
+name: a copy shows its source's content
+doenetML: <p name="p">a <math>x+1</math></p><p copy="$p"/>
+expect: { shows: a x + 1 a x + 1 }
+```
+
+```yaml case
+name: "a copy is not linked to its source: a later change doesn't reach it"
+doenetML: <text name="t">a</text><textInput name="ti" bindValueTo="$t"/><text copy="$t"/>
+expect: { shows: "a [a] a" }
+steps:
+    - do: typeText
+      name: ti
+      value: b
+      expect: { shows: "b [b] a" }
+```
+
+```yaml case
+name: a copy starts as written, not from what the reader did to its source
+doenetML: <mathInput name="mi" prefill="1"/><booleanInput name="b"/><conditionalContent condition="$b"><mathInput copy="$mi"/></conditionalContent>
+expect: { shows: "[1] [false]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[5] [false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[5] [true] [1]" }
+```
+
+```yaml case
+name: a copy's random choices are its own, and stay through a reload
+doenetML: <p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copy="$s"/></p>
+expect: { shows: «a» «b» }
+steps:
+    - do: reload
+      expect: { shows: «a» «b» }
+```
+
+```yaml case
+name: "a copy of a choosing tag chooses again: an attribute that decides what is chosen applies"
+doenetML: <p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence name="c" copy="$s" numToSelect="4"/></p><p><sum>$c</sum></p>
+expect: { shows: «a» «b» 10 }
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -101,6 +150,115 @@ with the reader's answers.
 **Status.** Known violations: #2485 (a source made by a composite inside a case, `$cc.r[2].p`, is
 made after a reload from what the reference names then), #3243 (the reader's `fixed`, and a value
 written as text in a repeat iteration such as `xMin`, aren't carried).
+
+**Cases.**
+
+```yaml case
+name: a copyWithState starts from what the reader did to its source, and keeps it through a reload
+doenetML: <mathInput name="mi" prefill="1"/><booleanInput name="b"/><conditionalContent condition="$b"><mathInput copyWithState="$mi"/></conditionalContent>
+expect: { shows: "[1] [false]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[5] [false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[5] [true] [5]" }
+    - do: reload
+      expect: { shows: "[5] [true] [5]" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a copyWithState shown later starts from the source's prefill, not the reader's value
+```
+
+```yaml case
+name: a copyWithState made at load keeps that snapshot
+doenetML: <mathInput name="mi" prefill="1"/><mathInput copyWithState="$mi"/>
+expect: { shows: "[1] [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[5] [1]" }
+```
+
+```yaml case
+name: "a dragged point: a copyWithState made later starts where the reader left it"
+doenetML: <graph><point name="P">(1,2)</point></graph><booleanInput name="b"/><conditionalContent condition="$b"><point copyWithState="$P" name="Q"/><p>$Q</p></conditionalContent>
+expect: { shows: "[graph] [false]" }
+steps:
+    - do: drag
+      name: P
+      to: [7, 8]
+      expect: { shows: "[graph] [false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[graph] [true] (7, 8) (7, 8)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a copyWithState shown later starts at (0, 0), not where the source was dragged
+```
+
+```yaml case
+name: an attribute written on a copyWithState decides over the carried state
+doenetML: <graph><point name="P">(1,2)</point></graph><booleanInput name="b"/><conditionalContent condition="$b"><point name="Q" copyWithState="$P" x="3"/><p>$Q</p></conditionalContent>
+expect: { shows: "[graph] [false]" }
+steps:
+    - do: drag
+      name: P
+      to: [7, 8]
+      expect: { shows: "[graph] [false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[graph] [true] (3, 8) (3, 8)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a copyWithState shown later doesn't carry the dragged y }
+```
+
+```yaml case
+name: the reader's change to an attribute is overridden by the one written on the copyWithState
+doenetML: <p name="p">hi</p><booleanInput name="h" bindValueTo="$p.hide"/><booleanInput name="b"/><conditionalContent condition="$b"><p copyWithState="$p" hide="false"/></conditionalContent>
+expect: { shows: "hi [false] [false]" }
+steps:
+    - do: setBoolean
+      name: h
+      value: true
+      expect: { shows: "[true] [false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [true] hi" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a write to $p.hide through a bound boolean input doesn't hide p }
+```
+
+```yaml case
+name: the reader's change to an attribute is carried
+doenetML: <graph><point name="P">(1,2)</point></graph><booleanInput name="f" bindValueTo="$P.fixed"/><booleanInput name="b"/><conditionalContent condition="$b"><point copyWithState="$P" name="Q"/><p>$Q.fixed</p></conditionalContent>
+expect: { shows: "[graph] [false] [false]" }
+steps:
+    - do: setBoolean
+      name: f
+      value: true
+      expect: { shows: "[graph] [true] [false]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[graph] [true] [true] (1, 2) true" }
+    - do: reload
+      expect: { shows: "[graph] [true] [true] (1, 2) true" }
+expectedFailures:
+    js: { ref: "#3243", reason: "the reader's `fixed` isn't carried: `$Q.fixed` is false" }
+    cells:
+        ref: "#3163"
+        reason: "`fixed` is carried, but the copyWithState shown later is at (0, 0), not (1, 2)"
+```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 
@@ -143,6 +301,80 @@ on a value.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a copyWithState shows its source's random choice
+doenetML: <p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copyWithState="$s"/></p>
+expect: { shows: «a» «a» }
+steps:
+    - do: reload
+      expect: { shows: «a» «a» }
+```
+
+```yaml case
+name: a copyWithState keeps a choice nested at any depth
+doenetML: <group name="g"><div><p><selectFromSequence from="1" to="1000"/></p></div></group><group copyWithState="$g"/>
+variants: [1, 2, 3]
+expect: { shows: «a» «a» }
+```
+
+```yaml case
+name: a child written inside a copyWithState draws its own value
+doenetML: <group name="g"><p><selectFromSequence from="1" to="1000"/></p></group><group copyWithState="$g"><p><selectFromSequence from="1" to="1000"/></p></group>
+expect: { shows: «a» «a» «b» }
+steps:
+    - do: reload
+      expect: { shows: «a» «a» «b» }
+```
+
+```yaml case
+name: an attribute deciding what is chosen, written on a copyWithState, is an error
+doenetML: <p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>
+expect:
+    shows: «a» «b» ⟦e0068⟧
+    diagnostics:
+        - level: error
+          marks: <selectFromSequence copyWithState="$s" numToSelect="4"/>
+          code: doenet-e0068
+```
+
+```yaml case
+name: "the same attribute with the same value is an error too: the check is by name"
+doenetML: <p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="2"/></p>
+expect:
+    shows: «a» «b» ⟦e0068⟧
+    diagnostics:
+        - level: error
+          marks: <selectFromSequence copyWithState="$s" numToSelect="2"/>
+          code: doenet-e0068
+```
+
+```yaml case
+name: an option added to a copyWithState of a select is an error
+doenetML: <p><select name="s"><option><text>a</text></option><option><text>b</text></option></select></p><p><select copyWithState="$s"><option><text>c</text></option></select></p>
+expect:
+    shows: «a» ⟦e0069⟧
+    diagnostics:
+        - level: error
+          marks: <select copyWithState="$s"><option><text>c</text></option></select>
+          code: doenet-e0069
+```
+
+```yaml case
+name: "a written attribute reaching a nested choice: a warning, and the carried choices win"
+doenetML: <module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="100" numToSelect="$k"/></p></module><module copyWithState="$m" k="4"/>
+expect:
+    shows: «a» «b» «a» «b»
+    diagnostics:
+        - { level: warning, marks: <module copyWithState="$m" k="4"/>, code: doenet-w0186 }
+        - level: info
+          marks: <selectFromSequence from="1" to="100" numToSelect="$k"/>
+          code: doenet-i0023
+expectedFailures:
+    cells: { ref: "#3163", reason: unsupported tag <module> }
+```
+
 ## References in a copy
 
 ### COPIES-1.4: references inside a copy to the copied part name the copy's counterpart
@@ -163,6 +395,41 @@ on the copy tag itself resolves where the copy is written: NAMES-1.5.
 **Related.** COPIES-1.6, COPIES-1.13, REFERENCES-1.8, NAMES-1.4.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a reference inside a copy to the copied part names the copy's counterpart
+doenetML: <group name="g"><mathInput name="mi" prefill="1"/><p>$mi</p></group><group copy="$g" name="gc"/>
+expect: { shows: "[1] 1 [1] 1" }
+steps:
+    - do: typeMath
+      name: gc.mi
+      value: "7"
+      expect: { shows: "[1] 1 [7] 7" }
+```
+
+```yaml case
+name: "through the source's own name too: the rule goes by referent, not spelling"
+doenetML: <p name="P"><mathInput name="h" prefill="1"/> $P.h</p><p copy="$P" name="c"/>
+expect: { shows: "[1] 1 [1] 1" }
+steps:
+    - do: typeMath
+      name: c.h
+      value: "7"
+      expect: { shows: "[1] 1 [7] 7" }
+```
+
+```yaml case
+name: a reference to something outside the copied part stays live
+doenetML: <mathInput name="n" prefill="1"/><p name="p">$n</p><p copy="$p"/>
+expect: { shows: "[1] 1 1" }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] 2 2" }
+```
 
 ### COPIES-1.6: references to outside the copied part keep their referents
 
@@ -187,6 +454,20 @@ where it lands: a copy is the source's DoenetML with its names still meaning wha
 **Related.** COPIES-1.4, COPIES-1.7, REFERENCES-1.8, NAMES-1.5.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a reference to outside the copied part keeps its referent, wherever the copy is written
+doenetML: <section name="A"><number name="n">1</number><group name="g"><p>$n</p></group></section><section name="T"><number name="n">2</number><group copy="$A.g"/></section>
+expect: { shows: 1 1 2 1 }
+```
+
+```yaml case
+name: an outside referent is kept where two names would make it ambiguous
+doenetML: <section name="A"><number name="n">1</number><group name="g"><p>$n</p></group></section><section name="U"><group copy="$A.g"/></section><section><number name="n">2</number></section>
+expect: { shows: 1 1 1 2 }
+```
 
 ### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
 
@@ -221,6 +502,62 @@ and `initialValue` says what the author means, whatever `x0` is written as.
 
 **Status.** Known violations: #3244 (`initialValue` is not implemented).
 
+**Cases.**
+
+```yaml case
+name: "a copy of a module attribute pastes its definition: a drag writes to what the caller passed"
+doenetML: <number name="initial">3</number><module name="m"><moduleAttributes><number name="x0">5</number></moduleAttributes><number name="x" copy="$x0"/><graph><point name="P">($x, 0)</point></graph></module><module name="m2" copy="$m" x0="$initial"/>
+expect: { shows: "3 5 [graph] 3 [graph]" }
+steps:
+    - do: drag
+      name: m2.P
+      to: [9, 0]
+      expect: { shows: "9 5 [graph] 9 [graph]" }
+expectedFailures:
+    cells: { ref: "#3163", reason: unsupported tag <module> }
+```
+
+```yaml case
+name: a copy of the value starts there and then changes on its own
+doenetML: <number name="initial">3</number><module name="m"><moduleAttributes><number name="x0">5</number></moduleAttributes><number name="x" copy="$x0.value"/><graph><point name="P">($x, 0)</point></graph></module><module name="m2" copy="$m" x0="$initial"/>
+expect: { shows: "3 5 [graph] 3 [graph]" }
+steps:
+    - do: drag
+      name: m2.P
+      to: [9, 0]
+      expect: { shows: "3 5 [graph] 9 [graph]" }
+```
+
+```yaml case
+name: initialValue starts a value tag from a module attribute, and then it changes on its own
+doenetML: <number name="initial">3</number><module name="m"><moduleAttributes><number name="x0">5</number></moduleAttributes><number name="x" initialValue="$x0"/><graph><point name="P">($x, 0)</point></graph></module><module name="m2" copy="$m" x0="$initial"/>
+expect: { shows: "3 5 [graph] 3 [graph]" }
+steps:
+    - do: drag
+      name: m2.P
+      to: [9, 0]
+      expect: { shows: "3 5 [graph] 9 [graph]" }
+expectedFailures:
+    js: { ref: "#3244", reason: "no `initialValue`: e0004 invalid attribute, and `x` is NaN" }
+    cells: { ref: "#3244", reason: "no `initialValue`, and unsupported tag <module> (#3163)" }
+```
+
+```yaml case
+name: content together with initialValue is an error
+doenetML: <number name="x0">3</number><number initialValue="$x0">5</number>
+expect:
+    shows: 3 ⟦⟧
+    diagnostics:
+        - { level: error, marks: <number initialValue="$x0">5</number> }
+expectedFailures:
+    js:
+        ref: "#3244"
+        reason: "no `initialValue`: e0004 invalid attribute, and the number shows its content"
+    cells:
+        ref: "#3244"
+        reason: "no `initialValue`: an unsupported-attribute error, and the number shows its content and a box"
+```
+
 ## What a copy makes
 
 ### COPIES-1.5: a copy of a property or a list entry holds its value
@@ -240,6 +577,28 @@ settings the value showed, and attributes written on the copy still apply.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a copy of a property holds the property's value
+doenetML: <graph><point name="P">(1,2)</point></graph><p><math copy="$P.x"/></p>
+expect: { shows: "[graph] 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "unsupported: a copy of $P.x as a <math>" }
+```
+
+```yaml case
+name: a copy of a list entry holds the entry's value, with the list's display settings
+doenetML: <list name="l" type="number" displayDigits="2">3.14159 2.71828</list><p><number copy="$l[2]"/></p>
+expect: { shows: 3.1 2.7 2.7 }
+```
+
+```yaml case
+name: an attribute written on a copy of a property applies
+doenetML: <number name="n">3.14159</number><p><number copy="$n.value" displayDigits="2"/></p>
+expect: { shows: 3.14 3.1 }
+```
+
 ### COPIES-1.8: a tag you write with `copy` makes that tag
 
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an
@@ -255,6 +614,20 @@ settings the value showed, and attributes written on the copy still apply.
 **Related.** REFERENCES-1.1, COPIES-1.1, COPIES-2.2.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a copy written as a math makes a math
+doenetML: <math name="m">x+1</math><math copy="$m"/>
+expect: { shows: x + 1 x + 1 }
+```
+
+```yaml case
+name: a copyWithState written as a p makes a p
+doenetML: <p name="p">hi</p><p copyWithState="$p"/>
+expect: { shows: hi hi }
+```
 
 ### COPIES-1.9: an attribute written on a copy replaces the source's; the rest are as written on the source
 
@@ -273,6 +646,22 @@ where the source sits (INHERITANCE-1.7).
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an attribute written on a copy replaces the source's
+doenetML: <math name="m" displayDigits="3">1.23456</math><math copy="$m" displayDigits="5"/>
+expect: { shows: 1.23 1.2346 }
+```
+
+```yaml case
+name: the attributes not written on the copy are the source's
+doenetML: <point name="P" styleNumber="2">(1,2)</point><point name="Q" copy="$P" x="5"/><p>$Q.styleNumber</p>
+expect: { shows: "(1, 2) (5, 2) 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no styleNumber property on a point }
+```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
 
@@ -309,6 +698,57 @@ rebuilt, not shared, is also why `<repeatForSequence extend="$r"/>` is forbidden
 **Status.** Known violations: #2804 (a name inside the content the copy replaced,
 `$P2.h`, is a blank with no message).
 
+**Cases.**
+
+```yaml case
+name: children written inside a copy of a container come after the source's
+doenetML: <p name="p">a</p><p copy="$p">b</p>
+expect: { shows: a ab }
+```
+
+```yaml case
+name: on a value, the children that make its value replace the source's
+doenetML: <number name="n">3</number><number copy="$n">5</number>
+expect: { shows: 3 5 }
+```
+
+```yaml case
+name: on a point, written coordinates replace the source's
+doenetML: <point name="P">(1,2)</point><point copy="$P">(3,4)</point>
+expect: { shows: "(1, 2) (3, 4)" }
+```
+
+```yaml case
+name: a list adds the entries written inside its copy
+doenetML: <list name="l">1 2</list><list copy="$l">3 4</list>
+expect: { shows: "1, 2 1, 2, 3, 4" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a list's copy given entries replaces the source's }
+```
+
+```yaml case
+name: a child the copy doesn't take is a warning and is ignored
+doenetML: <number name="n">2</number><number copy="$n"><point>(1,2)</point></number>
+expect:
+    shows: 2 2
+    diagnostics:
+        - level: warning
+          marks: <number copy="$n"><point>(1,2)</point></number>
+          code: doenet-w0107
+expectedFailures:
+    cells: { ref: "#3163", reason: "an arity error, no warning, and the copy shows nothing" }
+```
+
+```yaml case
+name: children written inside a copy of a repeat are added to every iteration
+doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>
+expect: { shows: "1, 2 1x, 2x" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend
+```
+
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
 
 **Rule.** A `<label>`, `<shortDescription>` or `<description>` written on a copy replaces the
@@ -322,6 +762,14 @@ source's, and leaves the content; one not written comes from the source.
 **Related.** REFERENCES-1.7, COPIES-1.10, INHERITANCE-1.9.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a label written on a copy replaces the source's, and the rest is the source's
+doenetML: <point name="P"><label>A</label>(1,2)</point><point name="c" copy="$P"><label>B</label></point><p>$P.label $c.label</p>
+expect: { shows: "(1, 2) (1, 2) A B" }
+```
 
 ### COPIES-1.12: a copy may change what an extend can't: a `<module>`'s attributes, a repeat's or a case's content
 
@@ -347,6 +795,30 @@ COPIES-1.3.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a copy of a module sets its declared attributes
+doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module copy="$m" item="banana"/>
+expect: { shows: I like apple. I like banana. }
+```
+
+```yaml case
+name: an attribute deciding a repeat's iterations applies on a copy
+doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence></p><p><repeatForSequence copy="$r" to="3"/></p>
+expect: { shows: 1 2 1 2 3 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a copy of a repeat is banned }
+```
+
+```yaml case
+name: a condition written on a copy of a conditionalContent applies
+doenetML: <conditionalContent name="cc" condition="true"><p>shown</p></conditionalContent><conditionalContent copy="$cc" condition="false"/>
+expect: { shows: shown }
+expectedFailures:
+    cells: { ref: "#3163", reason: a copy of a conditionalContent is banned }
+```
+
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
 
 **Rule.** What a copy holds is reached through the copy's own name, and is the copy's, not the
@@ -360,6 +832,19 @@ source's. A copy with no name adds no names to the document.
 **Related.** REFERENCES-1.10, NAMES-1.4, COPIES-1.4.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: what a copy holds is reached through the copy's name, and is the copy's
+doenetML: <p name="p"><textInput name="t" prefill="hi"/></p><p name="c" copy="$p"/><p>$c.t</p>
+expect: { shows: "[hi] [hi] hi" }
+steps:
+    - do: typeText
+      name: c.t
+      value: yo
+      expect: { shows: "[hi] [yo] yo" }
+```
 
 ## Consistency
 
@@ -383,6 +868,46 @@ tag it is, and the attributes on the copy reach its content as they would on m. 
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: "a copy of an extend pastes what the extend names: it follows and writes what that refers to"
+doenetML: <number name="a">1</number><graph><point name="P">($a, 0)</point><point name="r" extend="$P"/><point name="c" copy="$r"/></graph><p>$c</p>
+expect: { shows: "1 [graph] (1, 0)" }
+steps:
+    - do: drag
+      name: c
+      to: [3, 0]
+      expect: { shows: "3 [graph] (3, 0)" }
+```
+
+```yaml case
+name: a copy of an extend takes the extend's written attributes on top
+doenetML: <math name="m">1.23456</math><math name="r" extend="$m" displayDigits="2"/><math copy="$r"/>
+expect: { shows: 1.23 1.2 1.2 }
+```
+
+```yaml case
+name: a copy of an extend of a line follows what the line's equation refers to
+doenetML: <mathInput name="a" prefill="2"/><line name="l" equation="y=$a x"/><line name="r" extend="$l"/><line copy="$r" name="c"/><p>$c.equation</p>
+expect: { shows: "[2] y = 2 x" }
+steps:
+    - do: typeMath
+      name: a
+      value: "3"
+      expect: { shows: "[3] y = 3 x" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the line's equation shows rescaled (0 = -0.4 x + 0.2 y) }
+```
+
+```yaml case
+name: an attribute on a copy of an extend reaches the copy's content
+doenetML: <graph name="g"><point name="B">(3,4)</point></graph><graph extend="$g" name="g2"/><graph copy="$g2" name="g3" styleNumber="4"/><p>$g3.B.styleNumber</p>
+expect: { shows: "[graph] [graph] [graph] 4" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no styleNumber property on a point }
+```
+
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend
 
 **Rule.** A copy or a `copyWithState` may make a tag other than its source's only between related
@@ -401,6 +926,25 @@ an error at load that names the mismatch.
 
 **Status.** Holds.
 
+**Cases.**
+
+```yaml case
+name: a copy as a related type converts
+doenetML: <number name="n">3</number><text copy="$n"/>
+expect: { shows: 3 3 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a text copy of a number shows "name" }
+```
+
+```yaml case
+name: a copy as an unrelated type is an error at load
+doenetML: <text name="t">hi</text><point copy="$t"/>
+expect:
+    shows: hi ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <point copy="$t"/>, code: doenet-e0065 }
+```
+
 ### COPIES-2.3: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has an alternative spelling (`displayDigits`/`displayDecimals`,
@@ -415,6 +959,14 @@ source's.
 **Related.** REFERENCES-2.5, COPIES-1.9.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: writing one spelling on a copy replaces both of the source's
+doenetML: <math name="m" displayDecimals="1">1.23456</math><math copy="$m" displayDigits="3"/>
+expect: { shows: 1.2 1.23 }
+```
 
 ### COPIES-2.4: a tag that makes its own content is copied only from one written tag of its kind
 
@@ -440,6 +992,25 @@ presented as one.
 
 **Status.** Known violations: #2686 (missed through a copy of a section, or an index into what a
 case shows, `$cc[1].r`).
+
+**Cases.**
+
+```yaml case
+name: a repeat is copied from a repeat
+doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat copy="$r"/></p>
+expect: { shows: 1 2 1 2 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a copy of a repeat is banned }
+```
+
+```yaml case
+name: a repeat copied through what a case shows is an error at load
+doenetML: <conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat copy="$cc.r"/></p>
+expect:
+    shows: 1 2 ⟦e0071⟧
+    diagnostics:
+        - { level: error, marks: <repeat copy="$cc.r"/>, code: doenet-e0071 }
+```
 
 ---
 

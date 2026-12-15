@@ -1217,8 +1217,8 @@ export function checkNamesAfterCollectionsAtLoad({
         const path = fullPath.slice(at);
         const first = path[0];
         // A `<list>` (made the typed list of its type) counts its items only
-        // with `numItems` (LISTS-1.8): a count property of the
-        // typed tags names nothing after it.
+        // with `numItems` (LISTS-1.8): another count property of the typed
+        // list classes (`numComponents`, …) names nothing after it.
         // A property holding several values is a `<list>` (LISTS-1.8), as the
         // messages name it.
         const writtenAs = ofProperty
@@ -1315,10 +1315,11 @@ export function checkNamesAfterCollectionsAtLoad({
                           itemItself,
                       ) ?? reference),
         };
-        // After a `<list>`, a new tag, it is an error (DIAGNOSTICS-2.7: the DoenetML
-        // proves it gives nothing); after the typed tags, and a property
-        // holding several values, a warning for now. It names nothing (a
-        // blank, or a missing tag) either way.
+        // After a `<list>`, which every list an author writes is (the parser
+        // rewrites a typed list tag to one), it is an error (DIAGNOSTICS-2.7:
+        // the DoenetML proves it gives nothing); after a property holding
+        // several values, or a typed list the core made itself, a warning
+        // for now. It names nothing (a blank, or a missing tag) either way.
         const onList = writtenAs === "list" && !ofProperty;
         const isTag =
             !inReferences &&

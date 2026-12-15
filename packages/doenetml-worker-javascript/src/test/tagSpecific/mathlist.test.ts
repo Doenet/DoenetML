@@ -806,8 +806,8 @@ describe("MathList tag tests @group3", async () => {
                 "doenet-e0098",
                 "doenet-e0098",
             ]);
-            expect(errors[0].message).toContain("`<mathList>b,c,d</mathList>`");
-            expect(errors[1].message).toContain("`<mathList>e,f</mathList>`");
+            expect(errors[0].message).toContain("`<list>b,c,d</list>`");
+            expect(errors[1].message).toContain("`<list>e,f</list>`");
 
             await test_mathList({
                 resolvePathToNodeIdx,
@@ -830,7 +830,7 @@ describe("MathList tag tests @group3", async () => {
         });
         const errors = getDiagnosticsByType(core).errors;
         expect(errors.map((e: any) => e.code)).eqls(["doenet-e0098"]);
-        expect(errors[0].message).toContain("`<mathList>a,b,c,d,e</mathList>`");
+        expect(errors[0].message).toContain("`<list>a,b,c,d,e</list>`");
     });
 
     // a math whose value is a list is one entry (option D)
@@ -850,7 +850,7 @@ describe("MathList tag tests @group3", async () => {
     <p name="p2">Copied math: $m</p>
 
     <p name="p3">Copied mathList: $ml</p>
-    <p name="p4">$ml.numComponents</p>
+    <p name="p4">$ml.numItems</p>
 
     `,
             });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
 import { principle } from "../principles/principle";
 
@@ -46,7 +47,10 @@ async function load(
                               component.stateValues.value,
                       );
         }
-        const diagnostics = core.core.diagnostics
+        const diagnostics = besideTypedListTagDeprecations(
+            core.core.diagnostics,
+            doenetML,
+        )
             .filter((d: any) => !d.code?.startsWith("doenet-a"))
             .map((d: any) => `${d.type} ${d.code}`)
             .sort();

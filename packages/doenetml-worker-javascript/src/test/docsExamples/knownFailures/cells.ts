@@ -589,6 +589,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'showCoordsWhenDragging' is not supported on <lineSegment> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/list.mdx#29b988282c": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'unordered' is not supported on <list> in this core: nothing reads it, so the tag is made without it",
+    },
     "reference/list.mdx#97592105dc": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <polygon> in this core: nothing reads it, so the tag is made without it",
@@ -652,10 +656,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/number.mdx#ab345b96c0": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'renderAsMath' is not supported on <number> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/numberList.mdx#c5c780ea71": {
-        ref: "#2996",
-        reason: "cells-unsupported-attribute: attribute 'minWidth' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/odeSystem.mdx#205ffc96aa": {
         ref: "#2996",
@@ -1049,7 +1049,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (156)
+    // error cells-unknown-prop: component '…' has no prop '…' (155)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -1494,10 +1494,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'n1' has no prop 'draggable'",
     },
-    "reference/numberList.mdx#fa26d91bc1": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'mi1' has no prop 'list'",
-    },
     "reference/or.mdx#dbbfe404f8": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'p' has no prop 'styleDescription'",
@@ -1674,103 +1670,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line2' has no prop 'points'",
     },
-    // error doenet-e0002: <…> is no longer a tag: write <list type="…"> (24)
-    "reference/booleanList.mdx#1fcfad1616": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#26b76d21eb": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#365b068439": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#42cbfd178e": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#7175ef5d06": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/booleanList.mdx#a29eab9b66": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <booleanList> is no longer a tag: write <list type="boolean">',
-    },
-    "reference/intervalList.mdx#8f3030e6f6": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <intervalList> is no longer a tag: write <list type="interval">',
-    },
-    "reference/numberList.mdx#81f9a48cef": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/numberList.mdx#829591f136": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/numberList.mdx#83628cebd7": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/numberList.mdx#9d4b035349": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/numberList.mdx#9f6606fe18": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <numberList> is no longer a tag: write <list type="number">',
-    },
-    "reference/pointList.mdx#040cd466c5": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#14d24a2956": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#2304913836": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#56c3139c94": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#66025ea9f2": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#7947f4b620": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#df5fb91a1a": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/pointList.mdx#eab977749b": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <pointList> is no longer a tag: write <list type="point">',
-    },
-    "reference/textList.mdx#2eca941ae7": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
-    },
-    "reference/textList.mdx#5212a855bb": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
-    },
-    "reference/textList.mdx#772b430707": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
-    },
-    "reference/textList.mdx#8052a14d98": {
-        ref: "#2678",
-        reason: 'doenet-e0002: <textList> is no longer a tag: write <list type="text">',
-    },
     // error cells-no-default-prop: '…' has no default prop, so a bare reference to it cannot supply a value (23)
     "guides/charting-a-simulation.mdx#5b1ba133eb": {
         ref: "#3163",
@@ -1864,95 +1763,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-no-default-prop: 'abSum' has no default prop, so a bare reference to it cannot supply a value",
     },
-    // error doenet-e0002: unsupported tag <…> (22)
-    "reference/cardSort.mdx#6b38745eac": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <cardSort>",
-    },
-    "reference/cardSort.mdx#e6d8379b69": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <cardSort>",
-    },
-    "reference/column_table.mdx#2cf43696a5": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#2dbb3e34ef": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#5264582da9": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#81ce5d220f": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#861ee239f7": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#930af75a2c": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#d29fe3f7c3": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#e76b613fe0": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/matching.mdx#3411bfa0c4": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/matching.mdx#d35433b019": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/matching.mdx#dfd7d674c5": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/spreadsheet.mdx#9ff33fe5b3": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/spreadsheet.mdx#b511fcaec5": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/vectorList.mdx#20699f62c0": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#47a0e007ce": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#4ce8cf7143": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#6c5a39d387": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#8613a937d1": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#87d643492d": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
-    "reference/vectorList.mdx#fd7a9d983b": {
-        ref: "#2678",
-        reason: "doenet-e0002: unsupported tag <vectorList>",
-    },
     // error cells-arity-mismatch: prop '…' of <…> expects N cell(s) but the reference supplies N (20)
     "guides/charting-a-simulation.mdx#c10eea1402": {
         ref: "#3163",
@@ -2034,70 +1844,66 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
-    // error doenet-e0002: <…> is no longer a tag: write <…> (16)
-    "reference/mathList.mdx#00e13bb9d5": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    // error doenet-e0002: unsupported tag <…> (15)
+    "reference/cardSort.mdx#6b38745eac": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <cardSort>",
     },
-    "reference/mathList.mdx#15408aa55a": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/cardSort.mdx#e6d8379b69": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <cardSort>",
     },
-    "reference/mathList.mdx#1674f5161a": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/column_table.mdx#2cf43696a5": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/mathList.mdx#25cf5d3ac1": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/column_table.mdx#2dbb3e34ef": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/mathList.mdx#35ce79a3d5": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/column_table.mdx#5264582da9": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/mathList.mdx#6cd50c0d29": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/column_table.mdx#81ce5d220f": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/mathList.mdx#98929aa362": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/column_table.mdx#861ee239f7": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/mathList.mdx#d8322a5a3a": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/column_table.mdx#930af75a2c": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/mathList.mdx#e19a6bc185": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/column_table.mdx#d29fe3f7c3": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/mathList.mdx#e8881da4cb": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/column_table.mdx#e76b613fe0": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/mathList.mdx#f174a850c0": {
-        ref: "#2678",
-        reason: "doenet-e0002: <mathList> is no longer a tag: write <list>",
+    "reference/matching.mdx#3411bfa0c4": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
     },
-    "reference/tupleList.mdx#0ff626fc76": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
+    "reference/matching.mdx#d35433b019": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
     },
-    "reference/tupleList.mdx#4ab73479c1": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
+    "reference/matching.mdx#dfd7d674c5": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
     },
-    "reference/tupleList.mdx#bd382aed30": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
+    "reference/spreadsheet.mdx#9ff33fe5b3": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
-    "reference/tupleList.mdx#d4a299f18d": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
-    },
-    "reference/tupleList.mdx#ff2d14f459": {
-        ref: "#2678",
-        reason: "doenet-e0002: <tupleList> is no longer a tag: write <list>",
+    "reference/spreadsheet.mdx#b511fcaec5": {
+        ref: "#2958",
+        reason: "doenet-e0002: unsupported tag <column>",
     },
     // error cells-uncopyable-type: cannot copy a <…> (9)
     "reference/collect.mdx#40f693b6eb": {

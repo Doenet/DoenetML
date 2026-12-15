@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
 import { takeErrorsReportedAfterLoad } from "../utils/errorsAfterLoad";
 import type { ErrorsAfterLoad } from "../../core/DiagnosticsManager";
@@ -24,11 +27,19 @@ vi.mock("hyperformula");
  * makes the `_error` reports its error first, and each time it is made.
  */
 describe("An error after load in production @group4", () => {
+    const doenetML = `<booleanInput name="b"/><mathList name="ml" maxNumber="1+1">1 2</mathList>
+<p name="p"><conditionalContent><case condition="$b"><math extend="$ml"/></case></conditionalContent></p>`;
+    /** The codes of the warnings, beside the typed list tag's deprecation. */
+    const warningCodes = (core: any) =>
+        besideTypedListTagDeprecations(
+            getDiagnosticsByType(core).warnings,
+            doenetML,
+        ).map((w) => w.code);
+
     async function setup(errorsAfterLoad: ErrorsAfterLoad) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             errorsAfterLoad,
-            doenetML: `<booleanInput name="b"/><mathList name="ml" maxNumber="1+1">1 2</mathList>
-<p name="p"><conditionalContent><case condition="$b"><math extend="$ml"/></case></conditionalContent></p>`,
+            doenetML,
         });
         const bIdx = await resolvePathToNodeIdx("b");
         async function show(boolean: boolean) {
@@ -66,16 +77,14 @@ describe("An error after load in production @group4", () => {
             expect(await shown()).eqls({ types: ["_missing"], text: "＿" });
             const d = getDiagnosticsByType(core);
             expect(d.errors).eqls([]);
-            expect(d.warnings.map((w) => w.code)).eqls(["doenet-e0064"]);
+            expect(warningCodes(core)).eqls(["doenet-e0064"]);
 
             // made again, it is still missing, with the one warning
             await show(false);
             await show(true);
             expect(await shown()).eqls({ types: ["_missing"], text: "＿" });
             expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect(getDiagnosticsByType(core).warnings.map((w) => w.code)).eqls(
-                ["doenet-e0064"],
-            );
+            expect(warningCodes(core)).eqls(["doenet-e0064"]);
             expect(takeErrorsReportedAfterLoad()).eqls([]);
         },
     );

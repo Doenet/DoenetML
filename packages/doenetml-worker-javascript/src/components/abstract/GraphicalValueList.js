@@ -355,15 +355,10 @@ export default class GraphicalValueList extends AuthoredValueList {
         // The largest number of dimensions among the entries, 2 when there
         // are none, read from where each entry comes from, as the entries
         // are, so that it does not depend on their values (an entry written
-        // as a whole, ACTIONS-1.4, from the value written).
+        // as a whole, ACTIONS-1.4, from the value written). Not a property
+        // of a `<list>` (LISTS-2.3): `$l.numDimensions` names nothing, and
+        // an entry's is `$l[1].numDimensions`.
         stateVariableDefinitions.numDimensions = {
-            description:
-                "The number of dimensions of the items, the largest among them.",
-            public: true,
-            shadowVariable: true,
-            shadowingInstructions: {
-                createComponentOfType: "integer",
-            },
             returnDependencies: entryNumDimensionsDependencies,
             definition({ dependencyValues }) {
                 let numDimensions = Math.max(
