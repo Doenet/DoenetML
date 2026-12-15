@@ -1,7 +1,8 @@
 /**
  * Reference checks (`./referenceChecks.ts`): how a check is written into
  * the source, in a `<setup>`, and what it reads from the one core loaded
- * from that source, on both cores.
+ * from that source, on both cores; and `showsOf` (`./shows.ts`) on both
+ * cores' own flat DAST.
  */
 import { describe, expect, it } from "vitest";
 import { lezerToDast } from "@doenet/parser";
@@ -15,7 +16,7 @@ import {
     writeReferenceChecks,
     type ReferenceSite,
 } from "./referenceChecks";
-import { canonicalShows, shows } from "./shows";
+import { canonicalShows, shows, showsOf } from "./shows";
 import { valueMatches } from "./values";
 
 function write(doenetML: string, ...sites: ReferenceSite[]) {
@@ -264,6 +265,35 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     }
                 });
 
+                it("leaves what the document shows when `at` names a container", async () => {
+                    const doenetML =
+                        '<section name="a"><text name="t">ab</text><p name="pa">x</p></section><graph name="g"><point name="Q">(5,6)</point></graph><repeatForSequence name="r" from="1" to="2" valueName="v"><p>$v</p></repeatForSequence><p>$t $Q</p>';
+                    const plain = await (
+                        await headlessFactory(coreName)
+                    ).create({ doenetML });
+                    const before = shows(await plain.getFlatDast());
+                    await plain.terminate();
+                    const sites = [
+                        { ref: "$t", at: "$a" },
+                        { ref: "$t", at: "$pa" },
+                        { ref: "$Q", at: "$g" },
+                        { ref: "$v", at: "$r[2]" },
+                        { ref: "$t" },
+                    ];
+                    const { core, read } = await load(doenetML, sites);
+                    try {
+                        expect(
+                            canonicalShows(shows(await core.getFlatDast())),
+                        ).eq(canonicalShows(before));
+                        expect(valueMatches("ab", await read(sites[0]))).eq(
+                            true,
+                        );
+                        expect(valueMatches(2, await read(sites[3]))).eq(true);
+                    } finally {
+                        await core.terminate();
+                    }
+                });
+
                 it("reads the same after a reload from the saved state, and a new load", async () => {
                     const doenetML =
                         '<graph><point name="P">(1,2)</point></graph>';
@@ -361,6 +391,37 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         }
                     },
                 );
+            });
+        }
+    },
+);
+
+describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+    "showsOf on both cores",
+    () => {
+        for (const coreName of ["js", "cells"] as CoreName[]) {
+            it(`${coreName} core: reads a drawn component, and nothing for a group, which draws only its children, or what is hidden`, async () => {
+                const core = await (
+                    await headlessFactory(coreName)
+                ).create({
+                    doenetML:
+                        '<group name="g"><text name="t">hi</text></group><p name="p">$t and $t</p><p hide name="h"><text name="u">z</text></p>',
+                });
+                try {
+                    const flatDast = await core.getFlatDast();
+                    const of = async (path: string) => {
+                        const r = await core.resolvePath(path);
+                        if (r.status !== "resolved") throw Error(`no ${path}`);
+                        return showsOf(flatDast, r.component.componentIdx);
+                    };
+                    expect(await of("t")).eq("hi");
+                    expect(await of("p")).eq("hi and hi");
+                    expect(await of("g")).eq(null);
+                    expect(await of("h")).eq(null);
+                    expect(await of("u")).eq(null);
+                } finally {
+                    await core.terminate();
+                }
             });
         }
     },

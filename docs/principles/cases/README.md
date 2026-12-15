@@ -107,8 +107,10 @@ An `expect` has any of:
 
 - `showsOf`: what single drawn components show, each `{ "name", "shows" }`: `name` the
   component, a path from the root as a step's name is (`p`, `sec.p`, `r[2].m`); `shows` what that
-  component's part of the document shows, in the form below. A component the document doesn't
-  draw (in a `<setup>`, hidden, or inside something hidden) fails the check.
+  component's part of the document shows, in the form below. A component the document draws no
+  element for (in a `<setup>`, hidden, inside something hidden, or drawing only its children, as
+  a `<group>` does) fails the check. A component inside a graph is read from what its element is
+  sent with, which the cores don't send alike: check its value instead.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ "ref", "at", "value" }`:
@@ -116,8 +118,11 @@ An `expect` has any of:
     - `at` (optional): where it is written, a path from the root (`$sec2`, `$r[2]`). It means
       the same as writing the reference as the last child of that component, so one case can
       check that `$x` is one thing in one scope and another in another. Without it, the reference
-      is written at the end of the document. `at` names an element written in the document whose
-      content may hold a `<setup>`; in a repeat, the reference is written in the template and read
+      is written at the end of the document. `at` names an element written in the document, a
+      container (a section, a `<p>`, a graph, a repeat): a setup in a component made from its
+      content may change it with no diagnostic (on the cells core a `<text>`'s value takes in the
+      setup's text; on the JavaScript core a self-closing `<point>` loses its coordinates). In a
+      repeat, the reference is written in the template and read
       in the iteration the path names.
     - `value`: what it is, exactly, compared in a form both cores share: a number at
       full precision (`32.252609`, where `shows` would read `32`); a math, written as text,

@@ -77,8 +77,11 @@ export function shows(flatDast: HeadlessFlatDast): string {
  * What the component `componentIdx` shows where it is drawn in `flatDast`:
  * the `shows` of the element whose `data.id` it is, read the same way as
  * the whole document. `null` if the document draws no such element: none
- * was made for it (in a `<setup>`), or it is hidden or inside something
- * hidden or not drawn.
+ * was made for it (in a `<setup>`), it is hidden or inside something
+ * hidden or not drawn, or it draws only its children (a `<group>`). A
+ * component inside a graph is read from the props its element is sent
+ * with, which the cores don't send alike (the cells core sends a point's
+ * `x` and `y` only, read as a blank).
  */
 export function showsOf(
     flatDast: HeadlessFlatDast,

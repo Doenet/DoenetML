@@ -23,6 +23,14 @@
  * filters the diagnostics it causes and maps the positions of the others
  * back to the case's own source (`InjectedSource.toOriginal`).
  *
+ * A setup leaves what its parent shows only where the parent's content
+ * isn't its value. In a section, a `<p>`, a graph or a repeat it does. In
+ * a component made from its content it may not, with no diagnostic: on
+ * the cells core a `<text>`'s value takes in the setup's text (`ab`
+ * becomes `ab5`), and on the JavaScript core a self-closing `<point>` given
+ * a setup loses its coordinates (`(0,0)` becomes a blank). So `at` names a
+ * container.
+ *
  * A span, not a `<group>`: the JavaScript core gives no children of a
  * group in a setup.
  */

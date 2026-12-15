@@ -274,7 +274,7 @@ async function check(
             const got = showsOf(flatDast, resolved.component.componentIdx);
             if (got === null) {
                 failures.push(
-                    `${when}: showsOf ${s.name}: it is not drawn (in a <setup>, hidden, or in something not drawn), so it shows nothing to check`,
+                    `${when}: showsOf ${s.name}: no element is drawn for it (it is in a <setup>, hidden or inside something hidden, or it draws only its children, as a <group> does), so it shows nothing to check`,
                 );
             } else if (!showsMatch(s.shows, got, bound)) {
                 failures.push(

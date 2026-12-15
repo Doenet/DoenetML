@@ -96,8 +96,11 @@ expect:
         - { name: xs, shows: "2, 3" }
 ```
 
-A component the document doesn't draw (in a `<setup>`, hidden, or inside something hidden) fails
-the check: it shows nothing to compare.
+A component the document draws no element for fails the check: one in a `<setup>`, hidden, or
+inside something hidden, and one that draws only its children (a `<group>`: check what is in it,
+or the element it is in). A component inside a graph is read from what its element is sent with,
+which the cores don't send alike (the cells core sends a point there its `x` and `y` only, read as
+a blank): check its `value` with a reference check instead.
 
 ### Reference checks
 
@@ -126,7 +129,8 @@ source, in a `<setup>` that is the last child of the element `at` names (or at t
 end): `<setup><span name="referenceCheck_1">$P.x</span></setup>`. The core loads that source, and
 the check reads the span's content after the load and after each step, as live as any reference
 in the document. A setup isn't drawn and doesn't change the scope of its parent's other
-children, so the document shows what it would without it. The diagnostics the injected text
+children, so where `at` names a container (a section, a `<p>`, a graph, a repeat) or is left
+out, the document shows what it would without it. The diagnostics the injected text
 causes are left out of the case's `diagnostics`, and the others are marked in the case's own
 source.
 
@@ -136,8 +140,12 @@ source.
   shows, write it in the document and check `shows` or `showsOf`; the runner refuses a reference
   check with `shows`.
 - The injected `<setup>` is part of the source the core loads. A document can't use the names
-  `referenceCheck_…`; `at` names an element written in the document whose content may hold a
-  `<setup>`; and the document's saved state, on a `reload`, is the state of that source.
+  `referenceCheck_…`; and the document's saved state, on a `reload`, is the state of that source.
+- `at` names an element written in the document, a container. A setup in a component made from
+  its content may change it, with no diagnostic: on the cells core a `<text>`'s value takes in
+  the setup's text, and on the JavaScript core a self-closing `<point>` given a setup loses its
+  coordinates. The cells core refuses a setup in a `<math>`, or in a `<point>` with content, with
+  an error.
 - A reference read in an error (`$P.nonexistent`) draws its error box at the setup's place, so
   the document's `shows` has it there too.
 - A math shown as LaTeX the comparison can't read (a `\frac`) and a label held only in a property
