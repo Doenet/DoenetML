@@ -131,6 +131,11 @@ import {
 } from "../listTypes";
 import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { splitListEntries } from "../../components/commonsugar/lists";
+import {
+    bracketsBalance,
+    LIST_CLOSERS,
+    LIST_OPENERS,
+} from "@doenet/parser/list-separation";
 import { textToAst } from "../math";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { adapterTypesOf, standsInAsValueOnly } from "../typeChange";
@@ -1295,24 +1300,32 @@ export function decideListTypesAtLoad({
 
     /**
      * Whether `child`, one of `parent`'s children, is written inside
-     * brackets opened in the text before it (`(` in `($mi, 5)`): a part of
-     * the one entry the brackets hold. Any closer closes any opener, as an
-     * interval's do (`(1, 2]`).
+     * brackets opened in the text before it (`(` in `($mi, 5)`, `⟨` in
+     * `⟨$x, 1⟩`): a part of the one entry the brackets hold. The brackets
+     * are those of the one rule for lists (`splitListItems`), any closer
+     * closing any opener, as an interval's do (`(1, 2]`); when the text's
+     * brackets don't balance, the rule ignores them, so they hold nothing.
      */
     function inBrackets(
         parent: SerializedComponent,
         child: SerializedComponent,
     ): boolean {
         const children = parent.children ?? [];
+        const texts = children.filter(
+            (sibling): sibling is string => typeof sibling === "string",
+        );
+        if (!bracketsBalance(texts)) {
+            return false;
+        }
         let depth = 0;
         for (const sibling of children.slice(0, children.indexOf(child))) {
             if (typeof sibling !== "string") {
                 continue;
             }
             for (const character of sibling) {
-                if ("([{".includes(character)) {
+                if (LIST_OPENERS.includes(character)) {
                     depth++;
-                } else if (")]}".includes(character) && depth > 0) {
+                } else if (LIST_CLOSERS.includes(character)) {
                     depth--;
                 }
             }

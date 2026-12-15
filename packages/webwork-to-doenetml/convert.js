@@ -407,8 +407,11 @@ function functionStatement(name, func, argsString, graphicalStyleCount) {
         child = `${args[0]}`;
         close = `</math>`;
     } else if (func === "List") {
-        // <list>, a list of maths
-        open = `<list${nameStr}>`;
+        // <list type="math">: a list of maths, its entries converted to
+        // maths whatever they are (a `<list>` with no `type` takes the type
+        // of its items, so a `Real` among them would make it a list of
+        // numbers, and `x^2` NaN)
+        open = `<list${nameStr} type="math">`;
         let list = "";
         for (let arg of args) {
             list += arg + " ";

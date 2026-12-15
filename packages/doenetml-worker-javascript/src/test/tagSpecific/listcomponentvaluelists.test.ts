@@ -1291,6 +1291,32 @@ describe("Value lists as list components @group4", async () => {
     });
 
     it(
+        "a reference inside an entry's brackets is part of that entry, by the brackets of the rule for lists",
+        { tags: principle("LISTS-1.6") },
+        async () => {
+            // `⟨` is a bracket of the rule for lists, as `(` is; brackets
+            // that don't balance are ignored, so they hold no reference,
+            // and a number there is an entry of its own, read as a point
+            const doenetML = `
+    <number name="x">1</number>
+    <list type="vector" name="vl">⟨$x, 2⟩ ⟨3, $x⟩</list>
+    <list type="point" name="pl">( $x 2</list>
+    <p name="p">$vl | $vl.numItems | $pl | $pl.numItems</p>
+    `;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect(errors).eqls([]);
+            expect(warnings.map((w: any) => w.code)).eqls(["doenet-i0058"]);
+            expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
+                p: "(1, 2), (3, 1) | 2 | ＿, 1, 2 | 3",
+            });
+        },
+    );
+
+    it(
         "a copy of a list made after the reader changed it starts from its current values, through a reload",
         { tags: principle("COPIES-1.2") },
         async () => {
