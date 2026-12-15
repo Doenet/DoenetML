@@ -812,6 +812,76 @@ describe("Normalize dast", async () => {
         }
     });
 
+    it("Wraps a point in a list of vectors in a vector", () => {
+        for (const [source, expected] of [
+            // a point written in a list of vectors, which a vector list
+            // would leave out, read as `<vector>` reads it
+            [
+                `<list type="vector"><point>(1,2)</point> (3,4)</list>`,
+                `<document><list type="vector"><vector><point>(1,2)</point></vector> (3,4)</list></document>`,
+            ],
+            // the text and references around it kept as written
+            [
+                `<list type="vector">$a, <point>(1,2)</point>, ($b, 3)</list>`,
+                `<document><list type="vector">$a, <vector><point>(1,2)</point></vector>, ($b, 3)</list></document>`,
+            ],
+            // a type in another letter case, applied by the core
+            [
+                `<list type="Vector"><point>(1,2)</point></list>`,
+                `<document><list type="Vector"><vector><point>(1,2)</point></vector></list></document>`,
+            ],
+        ]) {
+            expect(
+                toXml(normalizeDocumentDast(lezerToDast(source))),
+                source,
+            ).toEqual(expected);
+        }
+    });
+
+    it("Leaves a list with a type alone when the list it is made reads its entries", () => {
+        for (const source of [
+            // references alone, whatever their type
+            `<list type="vector">$P (3,4)</list>`,
+            `<list type="point">$mi, $Q</list>`,
+            // components of its type, or of another type the typed list
+            // reads as its tag does
+            `<list type="vector"><vector>(1,2)</vector> <math>(3,4)</math></list>`,
+            `<list type="point"><math>(1,2)</math> <vector>(3,4)</vector></list>`,
+            `<list type="math"><number>1</number> <text>x</text></list>`,
+            `<list type="text"><math>x</math> <boolean>true</boolean></list>`,
+            `<list type="boolean"><number>1</number> true</list>`,
+            // text with references, which the list reads itself
+            `<list type="point">($a, 3) (3,4)</list>`,
+            // a component with no conversion, an error the core reports
+            `<list type="point"><text>a</text></list>`,
+            // no type, or a type of no wrapped tag
+            `<list><point>(1,2)</point> $a+1</list>`,
+            `<list type="polygon"><triangle/></list>`,
+            `<list type="content"><p>a</p></list>`,
+        ]) {
+            expect(
+                toXml(normalizeDocumentDast(lezerToDast(source))),
+                source,
+            ).toEqual(`<document>${toXml(lezerToDast(source))}</document>`);
+        }
+    });
+
+    it("Gives the wrapper of a list entry the position of what it wraps", () => {
+        const source = `<list type="vector">(3,4) <point>(1,2)</point></list>`;
+        const list = (
+            normalizeDocumentDast(lezerToDast(source))
+                .children[0] as DastElement
+        ).children[0] as DastElement;
+        const wrapper = list.children[1] as DastElement;
+        expect(wrapper.name).toEqual("vector");
+        expect(
+            source.slice(
+                wrapper.position!.start.offset,
+                wrapper.position!.end.offset,
+            ),
+        ).toEqual("<point>(1,2)</point>");
+    });
+
     it("Sugars in options and component wrapper of select", () => {
         let source: string;
         let dast: ReturnType<typeof lezerToDast>;

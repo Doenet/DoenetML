@@ -1203,6 +1203,27 @@
             }
         },
         {
+            "principle": ["REFERENCES-1.9", "LISTS-2.8"],
+            "name": "`type` on a list's extend is an error, even naming the source's type",
+            "doenetML": "<list name=\"ml\" type=\"math\"><math>1</math></list><list name=\"e\" extend=\"$ml\" type=\"math\">3</list><p>$e</p>",
+            "expect": {
+                "shows": "1 ⟦e0056⟧ ＿",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "type=\"math\"",
+                        "code": "doenet-e0056"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "no error"
+                }
+            }
+        },
+        {
             "principle": "REFERENCES-1.10",
             "name": "what an extend holds is reached through its name",
             "doenetML": "<p name=\"p\"><text name=\"t\">hi</text></p><p name=\"e\" extend=\"$p\"/><p>$e.t</p>",
