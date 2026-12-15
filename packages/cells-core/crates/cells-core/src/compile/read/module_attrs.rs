@@ -20,6 +20,20 @@ impl Reader<'_> {
         t: TemplateId,
         e: ElemId,
     ) -> Option<(ElemId, AttrId)> {
+        self.module_attr_from(ar, t, e, false)
+    }
+
+    /// [`Self::module_attr`]; `through_extend` for an element's original,
+    /// which an `extend` holding it shows as its referent's: an extend is
+    /// given no attribute, but a clone of what it holds keeps what its
+    /// referent was given.
+    fn module_attr_from(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        through_extend: bool,
+    ) -> Option<(ElemId, AttrId)> {
         let elems = &self.outlined(t).elems;
         let el = &elems[e.index()];
         if el.name == StrId::NONE || !self.declares_module_attr(ar, t, e) {
@@ -38,17 +52,13 @@ impl Reader<'_> {
         // copy, or a module copied inside a container that is copied).
         if let Some(module) = self.module_holding(ar, t, e) {
             let row = &elems[module.index()];
-            if row.node != NodeId::NONE {
-                if row.extend.is_some() && row.copy == CopyKind::Extend {
-                    return None;
-                }
+            if row.node != NodeId::NONE && is_extend(row) && !through_extend {
+                return None;
+            }
+            if let Some(written) = self.written_module_attr(t, module, e) {
                 let d = self.dast;
-                let name = d.strings.get(el.name).trim();
-                // Matched exactly (NAME-0, D51), as the current core does.
-                if let Some(written) = d.attrs(row.node).find(|&a| d.attr_name(a) == name) {
-                    d.attr(row.node, d.attr_name(written))?;
-                    return Some((module, written));
-                }
+                d.attr(row.node, d.attr_name(written))?;
+                return Some((module, written));
             }
         }
         if !el.cloned {
@@ -56,16 +66,34 @@ impl Reader<'_> {
         }
         let original = self.plan_elem_target(ar, t, el.extend?)?;
         (original != e)
-            .then(|| self.module_attr(ar, t, original))
+            .then(|| self.module_attr_from(ar, t, original, true))
             .flatten()
     }
 
+    /// The attribute `module`, as written, writes of element `e`'s name;
+    /// none on a clone or an `extend`. Matched exactly (NAME-0, D51), as
+    /// the current core does.
+    fn written_module_attr(&self, t: TemplateId, module: ElemId, e: ElemId) -> Option<AttrId> {
+        let elems = &self.outlined(t).elems;
+        let row = &elems[module.index()];
+        if row.node == NodeId::NONE || is_extend(row) {
+            return None;
+        }
+        let d = self.dast;
+        let name = d.strings.get(elems[e.index()].name).trim();
+        d.attrs(row.node).find(|&a| d.attr_name(a) == name)
+    }
+
     /// Where the module attribute that is element `e`'s content is read
-    /// (ADR 0117): from the parent of the module `e` is in, the one written
-    /// or the clone of it that holds `e`, so a reference there finds
-    /// neither that module's own components nor another copy's. A clone
-    /// of an unnamed module is no scope: its clones are named in the scope
-    /// around it, which is where its attribute is read.
+    /// (ADR 0117): where it is written, from the parent of the module that
+    /// writes it, so a reference there finds neither that module's own
+    /// components nor another copy's. A copy (or extend) that holds `e`
+    /// but writes none keeps what its referent was given, read there. A
+    /// clone of a module, made by a copy of what is around it, reads it in
+    /// that copy where the copy cloned the place it is read, else in the
+    /// same place. A clone of an unnamed module is no scope: its clones
+    /// are named in the scope around it, which is where its attribute is
+    /// read.
     pub(in crate::compile) fn module_attr_scope(
         &self,
         ar: &Arenas,
@@ -73,11 +101,56 @@ impl Reader<'_> {
         e: ElemId,
     ) -> ElemId {
         let elems = &self.outlined(t).elems;
-        let s = self.past_module_attributes(t, e);
-        match self.module_holding(ar, t, e) {
-            Some(module) if module == s => elems[s.index()].name_scope,
-            _ => s,
+        let el = &elems[e.index()];
+        let Some(module) = self.module_holding(ar, t, e) else {
+            return self.past_module_attributes(t, e);
+        };
+        let row = &elems[module.index()];
+        let original = el
+            .extend
+            .filter(|_| el.cloned)
+            .and_then(|p| self.plan_elem_target(ar, t, p))
+            .filter(|&o| o != e);
+        let Some(original) = original else {
+            return row.name_scope;
+        };
+        if row.node != NodeId::NONE {
+            return match self.written_module_attr(t, module, e) {
+                Some(_) => row.name_scope,
+                None => self.module_attr_scope(ar, t, original),
+            };
         }
+        // `module` is a clone of the module that holds `original`, made by
+        // a copy of what is around it: walk both outwards together, up to
+        // that copy and its referent, to find the clone of where the
+        // original's attribute is read. Read elsewhere outside what the
+        // copy cloned, it is read there; elsewhere inside, from the
+        // clone's parent, whose names reach the clones below it.
+        let read_at = self.module_attr_scope(ar, t, original);
+        let Some(held_by) = row.extend.and_then(|p| self.plan_elem_target(ar, t, p)) else {
+            return row.name_scope;
+        };
+        let mut cloned = Vec::new();
+        let (mut clone, mut of) = (module, held_by);
+        loop {
+            if of == read_at {
+                return clone;
+            }
+            cloned.push(of);
+            if clone == ROOT_SCOPE || of == ROOT_SCOPE || !elems[clone.index()].cloned {
+                break;
+            }
+            clone = elems[clone.index()].name_scope;
+            of = elems[of.index()].name_scope;
+        }
+        let mut at = read_at;
+        while at != ROOT_SCOPE {
+            if cloned.contains(&at) {
+                return row.name_scope;
+            }
+            at = elems[at.index()].name_scope;
+        }
+        read_at
     }
 
     /// Element `e`'s scope, past a `<moduleAttributes>` it is named in.
@@ -137,4 +210,9 @@ impl Reader<'_> {
                 .and_then(|p| self.plan_elem_target(ar, t, p))
                 .is_some_and(|original| original != e && self.declares_module_attr(ar, t, original))
     }
+}
+
+/// Whether `row` is written as an `extend`, which shows its referent.
+fn is_extend(row: &Elem) -> bool {
+    row.extend.is_some() && row.copy == CopyKind::Extend
 }

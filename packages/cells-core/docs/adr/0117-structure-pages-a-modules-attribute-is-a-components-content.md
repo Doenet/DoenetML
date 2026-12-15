@@ -32,9 +32,11 @@ is planned as its original was (ADR 0056).
    parsed from the attribute's nodes instead of the element's, with the
    element's own attributes kept; a `<math>`'s text is the attribute's,
    read when outlining settles its type. Its references are resolved
-   where it is written, from the parent of the module (or of the clone of
-   it that holds the element): `xmin="$xmin"` on a copy finds the `xmin`
-   nearest the copy, never the copy's own. Nothing else changes: the
+   where it is written, from the parent of the module that writes it:
+   `xmin="$xmin"` on a copy finds the `xmin` nearest the copy, never the
+   copy's own, and a copy of that copy, wherever it is, finds the same.
+   Where a copy of the group or module around that module cloned it, they
+   are resolved in that copy (from the clone's parent). Nothing else changes: the
    component is planned by its type's planner from that record, so any
    value type works whose planner reads its content from the record (a
    text, a number, a boolean, a math, a point).
@@ -45,9 +47,11 @@ is planned as its original was (ADR 0056).
    A copy that writes none keeps what its referent was given: a copy of
    a copy keeps the attribute the first copy wrote, as in the current
    core, and so does the clone of a module copy that a copy of the
-   group or module around it makes, read in that copy. Only the module
-   that holds the element gives it an attribute: a copy of the module
-   around it gives that module's components theirs.
+   group or module around it makes, read in that copy. An `extend` of a
+   module copy shows the copy's components, and a copy (or clone) of
+   the extend keeps what the copy gave them. Only the module that holds
+   the element gives it an attribute: a copy of the module around it
+   gives that module's components theirs.
 3. **An attribute nothing takes is reported as any unread attribute is**
    (`cells-unsupported-attribute`): one naming no component of the
    `<moduleAttributes>`, one on an `extend` of a module, and one naming a
@@ -70,3 +74,11 @@ is planned as its original was (ADR 0056).
   `doenet-e0004`.
 - A module whose copy is in another template (inside a repeat) than its
   referent is not looked through for attributes.
+- A copy of a group or module that holds both a module copy and an
+  `extend` of it gives the extend's clone the value the copy's clone was
+  given, but as its own: changing one (dragging a point) leaves the
+  other.
+- Where a copy cloned a module whose attribute it keeps from a copy
+  elsewhere inside what the copy cloned (not the module's own parent),
+  its references are resolved from the clone's parent, as names
+  visible from there.

@@ -126,6 +126,47 @@ spec! {
         expect { "g.m2.p.value" = "Hello W!", "g2.m2.p.value" = "Hello W!" }
     }
 
+    // An attribute a copy keeps from its referent is read where it was
+    // written, not where the copy is: `$w` in `c1` is `s`'s `w`, in `c2`
+    // and `c3` too.
+    case "a copy of a module copy reads the attribute where it was written" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><text name="item">who?</text></moduleAttributes>
+                    <text name="p">Hello $item!</text>
+                  </module>
+                  <section name="s"><text name="w">sec</text><module copy="$m" item="$w" name="c1" /></section>
+                  <section name="s2"><text name="w">s2</text><module copy="$s.c1" name="c2" /></section>
+                  <module name="o">
+                    <moduleAttributes><text name="w">ow</text></moduleAttributes>
+                    <module copy="$s.c1" name="c3" />
+                  </module>
+                  <module copy="$o" w="Z" name="o2" />"#;
+        expect {
+            "s.c1.p.value" = "Hello sec!", "s2.c2.p.value" = "Hello sec!",
+            "o.c3.p.value" = "Hello sec!", "o2.c3.p.value" = "Hello sec!",
+        }
+    }
+
+    // An extend of a module copy shows that copy; a copy of it, or of
+    // the group around both, keeps what the copy was given.
+    case "an extend of a module copy, and copies of it" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><text name="item">who?</text></moduleAttributes>
+                    <text name="p">Hello $item!</text>
+                  </module>
+                  <group name="g">
+                    <text name="w">W</text>
+                    <module copy="$m" item="$w" name="c" />
+                    <module extend="$c" name="e" />
+                  </group>
+                  <group copy="$g" name="g2" />
+                  <module copy="$g.e" name="c2" />"#;
+        expect {
+            "g.e.p.value" = "Hello W!", "g2.e.p.value" = "Hello W!",
+            "c2.p.value" = "Hello W!",
+        }
+    }
+
     // The current core's "copy module and overwrite attribute values": a
     // copy of a copy keeps what the copy was given.
     case "a copy of a copy keeps what the copy was given" {
