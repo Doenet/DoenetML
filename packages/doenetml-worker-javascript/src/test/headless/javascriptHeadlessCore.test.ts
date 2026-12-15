@@ -238,6 +238,31 @@ describe("JavaScript headless core @group4", () => {
     });
 
     it(
+        "gives a value reference as the type it presents as, with its value",
+        { tags: ["internal"] },
+        async () => {
+            // `$P.x` in a `<math>` is the core's own `_ref` component, which
+            // stands in for a `<math>`: a caller sees a `<math>` and its
+            // value, not the stand-in.
+            const core = await create(
+                `<graph><point name="P">(1,2)</point></graph><math name="m">$P.x+1</math>`,
+            );
+            const resolved = await core.resolvePath("m");
+            if (resolved.status !== "resolved") {
+                throw Error("not resolved");
+            }
+            const children = await core.getChildren(
+                resolved.component.componentIdx,
+            );
+            expect(children.map((c) => c.componentType)).toEqual(["math"]);
+            expect(
+                await core.readProperties(children[0].componentIdx, ["value"]),
+            ).toEqual({ value: 1 });
+            await core.terminate();
+        },
+    );
+
+    it(
         "gives the document as flat DAST, as its renderers draw it now",
         { tags: ["internal"] },
         async () => {
