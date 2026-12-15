@@ -26,12 +26,12 @@ This record changes no test; it says where each would go.
 | 156 | label uses a copy | open | a label written from another point's label, as math, then edited: point-1.11 has no case for a label from a label |
 | 306 | point sugar from single copied math, from mathInput, copied | open | a point from a math input, blank until typed in, and its extend: no statement says what a point from a blank math is |
 | 322 | point sugar from single math, from mathInput, copied | duplicate | of the test above |
-| 338 | point from vector, from mathInput, copied | duplicate | of the test above (the coordinates through a `<vector>`; point-1.1 states a vector as content) |
+| 338 | point from vector, from mathInput, copied | duplicate | of the test above (the coordinates through a `<vector>`; point-1.1: a vector, a reference to a point, a reference to a math) |
 | 354 | point from copied vector with single sugared math, from mathInput, copied | duplicate | of the test above, with a drag through the vector (INTERACTION-1.2) |
 | 422 | test invertible due to fixed | principle case | INTERACTION-1.3, already tagged |
 | 440 | test not invertible due to two non-fixed maths | principle case | INTERACTION-2.2, already tagged |
 | 502 | define 2D point from 3D point | tag spec case | point-1.2: coordinates from another point's properties (`y`, `z` of a 3D point) |
-| 520 | define 2D point from 3D point, copying xj | spec gap now filled | point-1.5 states `x1`, `x2`, `x3` as properties; checked by point-1.5: the coordinates as properties |
+| 520 | define 2D point from 3D point, copying xj | spec gap now filled | point-1.5 states `x1`, `x2`, `x3` as properties; checked by point-1.5: the coordinates as properties, and the third coordinate of a point of three dimensions |
 | 538 | define 2D point from 3D point, separate coordinates | duplicate | of point-1.2: coordinates from another point's properties |
 | 554 | define 2D point from double-copied 3D point, separate coordinates | duplicate | of the test above, through two extends (point-2.2) |
 | 572 | point on graph that is copied in two ways | tag spec case | point-2.2: an extend in another graph drags the original |
@@ -94,7 +94,7 @@ This record changes no test; it says where each would go.
 | 5513 | display digits propagates | open | `displayDigits`, `displayDecimals`, `padZeros` as shown: the cases check the value (point-1.5: a coordinate's value isn't rounded as it is shown) and PROPERTIES-1.1, not the rendering |
 | 5662 | rounding, copy and override | duplicate | of the test above, through extends that change the display settings |
 | 5698 | warnings from attractTo and constrainTo | open | a warning for `attractTo`/`constrainTo` of a `<legend>`: belongs to a spec of constraints |
-| 5738 | copy point with no arguments, specify individual coordinates | tag spec case | point-2.2: an extend may change a coordinate, and the rest follow; point-1.2: a missing coordinate is 0 |
+| 5738 | copy point with no arguments, specify individual coordinates | tag spec case | point-2.2: an extend may change a coordinate, and the rest follow; point-1.1: no coordinates is the origin |
 | 5882 | 1D point from string, xs, coords, not x | tag spec case | point-1.1: one value is a point of one dimension; point-1.2: x alone is a point of two dimensions; xs or coords of one value is a point of one dimension |
 | 5934 | points from vector operations | tag spec case | point-1.1: arithmetic on tuples and points; point-1.6: a point of vector arithmetic drags through it |
 | 5998 | handle invalid layer | JavaScript internals | an invalid `layer` from an input: rendering order, not stated for authors |

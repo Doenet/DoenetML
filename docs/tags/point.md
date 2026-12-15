@@ -68,6 +68,17 @@ expect:
 ```
 
 ```yaml case
+name: a vector, a reference to a point, a reference to a math
+doenetML: |
+    <math name="m">(4,5)</math>
+    <point name="A"><vector>(1,2)</vector></point>
+    <point name="B">$A</point>
+    <point name="C">$m</point>
+expect:
+    shows: "(4,5) (1,2) (1,2) (4,5)"
+```
+
+```yaml case
 name: the midpoint of two points
 doenetML: |
     <point name="P">(1,2)</point><point name="Q">(3,-4)</point>
@@ -248,6 +259,18 @@ expect:
         - { ref: $P.x2, value: 3 }
         - { ref: $P.coords, shows: "(2,3)", value: "(2,3)" }
         - { ref: $P, value: "(2,3)" }
+```
+
+```yaml case
+name: the third coordinate of a point of three dimensions
+doenetML: <point name="P">(1,2,3)</point>
+expect:
+    references:
+        - { ref: $P.z, value: 3 }
+        - { ref: $P.x3, value: 3 }
+        - { ref: "$P[3]", value: 3 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a point has two coordinates: three are refused" }
 ```
 
 ```yaml case
@@ -462,6 +485,10 @@ steps:
       name: P1
       to: [3, 4]
       expect: { shows: "[graph] (3,4) (4,3)" }
+    - do: drag
+      name: P2
+      to: [5, 6]
+      expect: { shows: "[graph] (6,5) (5,6)" }
 ```
 
 ```yaml case
@@ -520,6 +547,7 @@ doenetML: |
       <point name="P">(1,2)</point>
       <point name="Q" draggable="false">(1,2)</point>
       <point name="R" fixed>(1,2)</point>
+      <point name="S" fixLocation>(1,2)</point>
     </graph>
 expect:
     references:
@@ -527,6 +555,8 @@ expect:
         - { ref: $Q.draggable, value: false }
         - { ref: $R.fixed, value: true }
         - { ref: $P.fixed, value: false }
+        - { ref: $S.fixLocation, value: true }
+        - { ref: $P.fixLocation, value: false }
 expectedFailures:
     cells: { ref: "#3163", reason: "draggable reads as a number, 1 or 0" }
 ```
@@ -556,6 +586,7 @@ steps:
 
 ```yaml case
 name: constraintUsed says a constraint applied
+principle: point-1.10
 doenetML: |
     <graph>
       <point name="P" xs="1.2 3.6"><constrainToGrid/></point>

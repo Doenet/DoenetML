@@ -107,8 +107,8 @@ expect:
 
 The check doesn't change the document: the core reads it through `HeadlessCore.showReference`,
 which writes the reference into the source, in a `<span name="showReference_">`, and loads that
-in a second core from the first one's saved state. So what a reload doesn't keep (an edit typed
-and not entered) isn't seen by a reference check.
+in a second core from the first one's saved state. So a reference check sees the document as a
+reload would restore it: an edit typed and not entered reads as entered (SAVING-2.4).
 
 ### Limits
 

@@ -114,6 +114,26 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     }
                 });
 
+                // Read from the saved state, as a reload restores it: an
+                // edit typed and not entered reads as entered (SAVING-2.4).
+                it("reads an edit typed and not entered as entered", async () => {
+                    const core = await load('<textInput name="ti"/>');
+                    try {
+                        const ti = await core.resolvePath("ti");
+                        if (ti.status !== "resolved") throw Error("no ti");
+                        await core.dispatchAction({
+                            componentIdx: ti.component.componentIdx,
+                            actionName: "updateImmediateValue",
+                            args: { text: "hello" },
+                        });
+                        expect(shows(await core.showReference("$ti"))).eq(
+                            "hello",
+                        );
+                    } finally {
+                        await core.terminate();
+                    }
+                });
+
                 // Written in a repeat's template, the span is in every
                 // iteration, and the JavaScript core's second core loses what
                 // was done in the iterations after the first (the first

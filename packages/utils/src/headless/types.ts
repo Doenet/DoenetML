@@ -85,6 +85,9 @@ export interface HeadlessCore {
      * the reference inside that component, as its last child, so `$x` can
      * be one thing in one scope and another in another.
      *
+     * It is read from the document's saved state, so as a reload would
+     * restore it: an edit typed and not entered reads as entered.
+     *
      * The document is not changed: no component is added to it, and no
      * action is run. `at` names an element written in the document whose
      * content may hold a `<span>`.
