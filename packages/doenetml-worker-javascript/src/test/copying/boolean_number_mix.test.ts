@@ -1314,12 +1314,18 @@ describe("Booleans and numbers kept apart @group2", () => {
     <list type="point" name="l">(1,2) $b</list>
     <point name="P">$b</point>
     <point name="Q" x="$b"/>
+    <list type="point" name="l2">(1,2) ($b, 1)</list>
+    <point name="R">($b, 1)</point>
+    <polygon name="pg" vertices="(1,2) ($b, 1) (3,4)"/>
     `,
         });
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
             [3, booleanAsNumber("$b")],
             [4, booleanAsNumber("$b")],
             [5, booleanAsNumberInAttribute("$b")],
+            [6, booleanAsNumber("$b")],
+            [7, booleanAsNumber("$b")],
+            [8, booleanAsNumberInAttribute("$b")],
         ]);
     });
 });

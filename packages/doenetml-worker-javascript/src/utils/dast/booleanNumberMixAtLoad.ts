@@ -2112,13 +2112,15 @@ export function checkBooleanNumberMixAtLoad({
         if (offset === undefined) {
             return false;
         }
-        // A component made from what is written, with no tag of its own
-        // (a `<point>` a `<list type="point">` makes of its entry `$b`),
-        // starts where what it holds starts: what it holds is written as
-        // content, not in an attribute of a tag.
+        // A component made from what is written, with no tag of its own,
+        // holds what is written as content, not in an attribute of a tag:
+        // one sugar made (the `<point>` a `<list type="point">` makes of
+        // its entry `($b, 1)`), or one wrapped around an entry, which
+        // starts where what it holds starts (the `<point>` made of `$b`).
         if (
             owner.childrenPosition === undefined &&
-            owner.position?.start?.offset === offset
+            (owner.doenetAttributes?.createdFromSugar ||
+                owner.position?.start?.offset === offset)
         ) {
             return false;
         }
