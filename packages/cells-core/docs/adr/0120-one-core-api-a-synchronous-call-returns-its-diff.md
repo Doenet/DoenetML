@@ -270,7 +270,7 @@ what is shown, hidden or revealed, and how it is drawn. It never changes a
 document's values, its credit or its structure. Every flag, present and
 future, is judged against this rule. Two existing flags do not meet it:
 `autoSubmit` and `maxNumAttempts` change when credit is taken and how much
-(Open question 4).
+(Open question 3).
 
 The editor's Lezer syntax highlighting is not a core consumer and stays as
 it is.
@@ -610,10 +610,22 @@ Shaping the API to allow that would cost every other consumer the invariant.
 
 The JavaScript core is being retired, so it gets no adapter. Its current
 paths (`CoreWorker`, `javascriptHeadlessCore.ts`, `createTestCore`) stay as
-they are and are frozen: drift 12–19 is recorded, not fixed. The comparison
-tests (principle cases, docs examples) keep `HeadlessCore` as their
-comparison interface until the JavaScript core goes. Its cells side becomes
-a thin wrapper over the new API, so that it is no longer a second load path.
+they are and are frozen: drift 12–19 is recorded, not fixed.
+
+**The docs cases keep running on both cores.** The cases in
+`docs/principles` and `docs/tags`, run by `cases.test.ts`, and the docs
+examples run on the JavaScript core and the cells core until the JavaScript
+core is retired. `HeadlessCore` (`@doenet/utils`) stays as their test
+interface until then. Its cells implementation becomes a thin adapter over
+the new API, so it is no longer a second load path; the runner, the cases
+and the JavaScript adapter do not change.
+
+Each core is checked against the cases' expectations, not against the other
+core. Once the visibility boundary (Decision 3, #3307) withholds hidden
+content from the flat DAST, the cells core's flat DAST will hold less than
+the JavaScript core's. A case that expects withheld content to be present
+is testing a quirk of the JavaScript core: the case is fixed, not the core.
+When the JavaScript core is retired is outside this ADR.
 
 ### 9. What is core-specific
 
@@ -627,7 +639,7 @@ These stay outside the API, in the cells core's own test utilities:
 ### 10. Where it lives and how a consumer picks a core
 
 - **A new package.** The API, its types and the cells implementation are
-  built in a new package beside the existing ones (Open question 3 names
+  built in a new package beside the existing ones (Open question 2 names
   it). `@doenet/doenetml-worker` and `@doenet/doenetml-headless` are in use,
   so they stay untouched until the API is ready, and are then moved onto it
   or retired in later migration steps.
@@ -650,8 +662,9 @@ These stay outside the API, in the cells core's own test utilities:
   move into the Rust core, and a binding's TypeScript layer only passes the
   flat DAST and its diffs through.
 - A consumer picks a core by which module it imports. With the JavaScript
-  core outside the API, only the comparison tests choose between cores, and
-  they do it through `HeadlessCore` until the JavaScript core goes.
+  core outside the API, only the docs cases and examples choose between
+  cores, and they do it through `HeadlessCore` until the JavaScript core
+  goes (Decision 8).
 
 **While both exist.** Until the cut-over, the new package and
 `@doenet/doenetml-worker` both run the cells core. Code they both need is
@@ -671,7 +684,8 @@ What is new (the parse behind the API, `request` and the verbs, `writable`,
 `AnswerChange`, fatal results) is written once, in the new package. At the
 cut-over the shared files move into the new package, and the worker imports
 them from there. Drift is kept out by tests, not by care: the principle cases
-and the docs examples get a third runner on the new API, and a parity test
+and the docs examples also run on the new API, through a `HeadlessCore`
+adapter over it in the new package, and a parity test
 loads each of their documents through the new API and through the cells
 worker and requires the same flat DAST, diagnostics and credit. Once the
 Rust core builds the flat DAST, the same test checks it against the
@@ -806,14 +820,19 @@ step 6, once the API is ready.
    the properties the widget table names, and fatal results for panics.
    Audit the flat DAST as a visibility boundary (#3307). Its tests are on the new
    API alone.
-4. **Parity.** Give the principle cases and the docs examples a runner on the
-   new API, and add the parity test against the cells worker.
+4. **Parity.** Add the cells `HeadlessCore` adapter over the new API, in the
+   new package, and run the docs cases and examples through it beside the
+   existing cores, with the runner, the cases and the JavaScript adapter
+   unchanged. Add the parity test against the cells worker.
 5. **Flat DAST in Rust.** Move the building of the flat DAST and its diffs
    from `bridge.ts` into the Rust core: stable element ids, the withholding
    under the display flags and `_afterTick`/`_diff`. The new package's
    TypeScript layer passes them through. The parity test checks the Rust
    flat DAST against the TypeScript bridge, which the cells worker still
-   uses, and the #3307 audit of step 3 carries over to the Rust code.
+   uses, and the #3307 audit of step 3 carries over to the Rust code. The
+   cells `HeadlessCore` adapter now reads the Rust-built flat DAST through
+   the API, with no change of its own. Cases that expected content the
+   visibility boundary withholds are fixed here (Decision 8).
 6. **Cells worker on the API.** Move the remaining shared files into the new
    package, and remove the TypeScript bridge's flat-DAST building.
    Make the cells worker a consumer: it calls the API, and its worker-only
@@ -824,8 +843,9 @@ step 6, once the API is ready.
    its statements from the calls and their results instead of reading the
    bridge. It still translates renderer actions into requests, for the
    prototype.
-7. **Cells headless.** Make `headless.ts` a thin `HeadlessCore` wrapper over
-   the API, for the comparison tests. This fixes drift 1–11.
+7. **Cells headless.** Replace `headless.ts` with the adapter of step 4, so
+   the cells `HeadlessCore` is a thin adapter over the API everywhere. This
+   fixes drift 1–11.
 8. **Headless grading.** Let `doenetml-headless` call the cells API
    directly when it runs the cells core: `setValue` becomes property
    requests, grading reads the credit as last submitted, and
@@ -854,24 +874,24 @@ are the core's (none, Decision 3), a rebuild's diff (the ordinary diff, over
 stable ids, Decision 3), a core panic (a fatal result, Decision 3),
 `render` (per document, Decision 3), where the implementation lives (a new
 package, Decision 10), PreTeXt export's rewrites (two display flags,
-Decision 2) and the parts written in TypeScript today (the flat DAST moves
+Decision 2), the parts written in TypeScript today (the flat DAST moves
 into Rust before the cut-over; the parser stays in TypeScript until a native
-core is wanted; Decisions 2 and 10).
+core is wanted; Decisions 2 and 10) and the JavaScript core in the docs
+cases (both cores run them through `HeadlessCore` until it is retired,
+each checked against the cases' expectations; Decision 8). When the
+JavaScript core is retired is outside this ADR.
 
 1. **Analysis cost.** The cells core resolves names during its compile. Can
    that resolution run without the later stages, fast enough for every
    keystroke? Measured early, in migration step 2; if not, `analyze` takes
    edits incrementally, and its shape changes before the API is fixed.
-2. **The JavaScript core in comparison tests.** Is keeping `HeadlessCore`
-   for the comparison tests enough, or should they stop comparing cores
-   before the JavaScript core is retired?
-3. **Names.** The new package needs a name. `@doenet/cells-document` says
+2. **Names.** The new package needs a name. `@doenet/cells-document` says
    what it holds today; `@doenet/doenetml-core` would outlast the cells
    name if the API is meant to be the core's for good. The types'
    names (`DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange`,
    `DocumentAnalysis`) are working names too, as is the choice of generator
    (tsify, as the old Rust core uses, or ts-rs).
-4. **Flags that change credit.** `autoSubmit` (an answer is submitted as
+3. **Flags that change credit.** `autoSubmit` (an answer is submitted as
    its response changes) and `maxNumAttempts` (a cap the host sets on top of
    the author's) change credit, so under the rule in Decision 2 they are not
    flags. Should they become load options of the attempt, beside
