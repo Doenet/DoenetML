@@ -4,14 +4,21 @@
 //! interactive cell.
 
 pub mod dast;
+#[cfg(feature = "testing")]
 pub mod fuzz;
+#[cfg(feature = "testing")]
 pub mod reference;
+#[cfg(feature = "testing")]
 pub mod round_trip;
+#[cfg(feature = "testing")]
 pub mod spec;
+#[cfg(feature = "testing")]
 pub mod test_utils;
 
+#[cfg(feature = "testing")]
 pub use crate::build::coverage::{GraphEdges, graph_edges, uncovered};
 
+#[cfg(feature = "testing")]
 /// `f` of every item, computed on as many threads as the machine has
 /// cores, returned in the items' order. A panic stops every thread taking
 /// new items and is raised again here, the first by item order.
@@ -51,6 +58,7 @@ pub fn par_map<'a, T: Sync, R: Send>(items: &'a [T], f: impl Fn(&'a T) -> R + Sy
         .collect()
 }
 
+#[cfg(feature = "testing")]
 /// The compile of `dast`, checked as a load checks it.
 pub fn compile(
     dast: &crate::dast::Dast,
@@ -67,6 +75,7 @@ pub fn compile(
     .compiled)
 }
 
+#[cfg(feature = "testing")]
 /// Each constant port's range as the check's evaluator finds it (ADR
 /// 0037), by (template, template slot): exact for a document constant.
 pub fn constant_ranges(
@@ -78,6 +87,7 @@ pub fn constant_ranges(
         .collect()
 }
 
+#[cfg(feature = "testing")]
 /// `compile`, with every value slot essential ([`LoadOptions::classify`](crate::LoadOptions::classify)
 /// off).
 pub fn compile_unclassified(
@@ -95,6 +105,7 @@ pub fn compile_unclassified(
     .compiled)
 }
 
+#[cfg(feature = "testing")]
 /// The value of the one-cell prop at `path` (`"c.radius"`), for a unit
 /// test; panics when there is no such prop or it has several cells.
 pub fn prop_value(doc: &crate::Document, path: &str) -> f64 {
@@ -107,6 +118,7 @@ pub fn prop_value(doc: &crate::Document, path: &str) -> f64 {
     }
 }
 
+#[cfg(feature = "testing")]
 /// One unchecked tick requesting `value` for the one-cell prop at `path`.
 /// Panics as `prop_value` does.
 pub fn request_prop(doc: &mut crate::Document, path: &str, value: f64) -> crate::TickOutcome {
@@ -120,6 +132,7 @@ pub fn request_prop(doc: &mut crate::Document, path: &str, value: f64) -> crate:
     doc.tick_unchecked(&[crate::Request { cell, value }], &[])
 }
 
+#[cfg(feature = "testing")]
 /// Requests on any cells, inverted as [`Document::request`](crate::document::Document::request) inverts them,
 /// without the check that each is an input's. It still writes only
 /// essential cells.
@@ -130,6 +143,7 @@ pub fn request_unchecked(
     doc.tick_unchecked(requests, &[])
 }
 
+#[cfg(feature = "testing")]
 /// A point group on any cells (`request_unchecked`).
 pub fn request_points_unchecked(
     doc: &mut crate::Document,
@@ -138,6 +152,7 @@ pub fn request_points_unchecked(
     doc.tick_unchecked(&[], &[points.to_vec()])
 }
 
+#[cfg(feature = "testing")]
 /// The essential cells saved state cannot name: hidden ports holding no
 /// shared state, as `key (hidden slot k)`.
 pub fn unsaved_essentials(doc: &crate::Document) -> Vec<String> {
@@ -160,6 +175,7 @@ pub fn unsaved_essentials(doc: &crate::Document) -> Vec<String> {
     out
 }
 
+#[cfg(feature = "testing")]
 /// What a student sees of one input: its interactive props' values as text, the
 /// points among them, and the bounds of the graph it is in, as the author set
 /// them.
@@ -174,6 +190,7 @@ pub struct InputState {
     pub bounds: Option<[f64; 4]>,
 }
 
+#[cfg(feature = "testing")]
 /// Every input of `doc` by its scope path and stable key, as `compiled`
 /// (the document's compile) keys its elements.
 pub fn inputs(
@@ -277,6 +294,7 @@ pub fn inputs(
     out
 }
 
+#[cfg(feature = "testing")]
 /// Whether `pruned` ([`LoadOptions::prune`](crate::LoadOptions::prune) on) and `full` (off), the same
 /// document after the same ticks, agree on every prop whose cell is live in
 /// `pruned`. Returns the first disagreement, as `type.prop of component`.
@@ -322,6 +340,7 @@ pub fn live_cells_agree(full: &crate::Document, pruned: &crate::Document) -> Res
     Ok(())
 }
 
+#[cfg(feature = "testing")]
 #[cfg(test)]
 mod tests {
     use super::par_map;

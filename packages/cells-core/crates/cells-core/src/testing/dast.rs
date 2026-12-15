@@ -233,6 +233,7 @@ fn write_all(w: &mut DastWriter, nodes: Vec<Node>) -> Vec<NodeId> {
     nodes.into_iter().map(|n| write(w, n)).collect()
 }
 
+#[cfg(feature = "testing")]
 /// Loads the document `dast` with every author's value essential
 /// ([`LoadOptions::classify`](crate::LoadOptions::classify) off) and every prop computed
 /// ([`LoadOptions::prune`](crate::LoadOptions::prune) off), for unit tests over test-only components.
