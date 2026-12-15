@@ -39,6 +39,13 @@ pub(crate) mod inline {
             "tagc" => .text(TextKind::Delimited("</", ">")),
             /// `<tage>`: its text as a self-closing tag, `<text/>`.
             "tage" => .text(TextKind::Delimited("<", "/>")),
+            // markup-text group
+            /// `<delete>`: text marked as deleted, drawn struck through;
+            /// its text is its children's, as the current core's.
+            "delete",
+            /// `<insert>`: text marked as inserted, drawn underlined; its
+            /// text is its children's.
+            "insert",
         }
         flags: [container],
         planner: Props,
@@ -161,6 +168,18 @@ mod tests {
                 "p"
             ),
             "<p></p><br/>"
+        );
+    }
+
+    // markup-text group
+    #[test]
+    fn deleted_or_inserted_text_shows_as_itself() {
+        assert_eq!(
+            text(
+                r#"<p name="p">a <delete>b</delete> <insert>c</insert> d</p>"#,
+                "p"
+            ),
+            "a b c d"
         );
     }
 

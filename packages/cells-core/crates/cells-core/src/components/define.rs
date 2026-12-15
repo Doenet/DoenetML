@@ -71,7 +71,8 @@ const BLANK: PropDef = PropDef {
 const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> Prop {
     Prop {
         def: PropDef {
-            name,
+            // A keyword a raw identifier (`r#type` is `type`).
+            name: raw_name(name),
             default,
             ..BLANK
         },
@@ -366,6 +367,8 @@ pub(super) const fn definition(
             derived_items: false,
             warns_when_dropped: false,
             joins_elements: false,
+            shows_source: false,
+            source_content: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -652,6 +655,17 @@ impl ComponentDef {
         self.flags.joins_elements = true;
         self
     }
+    /// Its children are source it shows ([`super::Flags::shows_source`]).
+    pub(super) const fn shows_source(mut self) -> Self {
+        self.flags.shows_source = true;
+        self
+    }
+    /// Its content is another document's source
+    /// ([`super::Flags::source_content`]).
+    pub(super) const fn source_content(mut self) -> Self {
+        self.flags.source_content = true;
+        self
+    }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
@@ -787,7 +801,7 @@ pub(crate) const fn attr_index(attrs: &[super::AttrDecl], name: &str) -> u8 {
 
 /// An attribute's name as a block writes it, a keyword as a raw
 /// identifier (`r#type` is `type`).
-pub(crate) const fn raw_name(name: &'static str) -> &'static str {
+pub(crate) const fn raw_name(name: &str) -> &str {
     let bytes = name.as_bytes();
     if bytes.len() > 2 && bytes[0] == b'r' && bytes[1] == b'#' {
         match std::str::from_utf8(bytes.split_at(2).1) {
@@ -864,7 +878,7 @@ pub(crate) const fn sequence_only(
 }
 
 pub(crate) const fn at(defs: &[PropDef], name: &str) -> usize {
-    match find(defs, name) {
+    match find(defs, raw_name(name)) {
         Some(i) => i,
         None => panic!("no such prop"),
     }
@@ -1257,7 +1271,9 @@ macro_rules! component {
                 $(, interactive: $einteractive:literal)?
                 $(, rendered: $erendered:literal)? $(,)?)?
             $(capped: [$qx:ident, $qy:ident], live: $qlive:ident
-                $(, rendered: $qrendered:literal)? $(,)?)?
+                $(, interactive: $qinteractive:literal)?
+                $(, rendered: $qrendered:literal)?
+                $(, sequences: [$($qseq:ident),+ $(,)?])? $(,)?)?
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
@@ -1375,11 +1391,12 @@ macro_rules! component {
                         $(entry_points [$ex, $ey] [$emax])?
                         $(capped [$qx, $qy])?
                     ),
-                    interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)?),
+                    interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)? $($($qinteractive)?)?),
                     rendered: $crate::components::define::component!(@flag $($($lprendered)?)? $($($lcrendered)?)? $($($lvrendered)?)? $($($erendered)?)? $($($qrendered)?)?),
                     sequences: &[
                         $($($(stringify!($lvseq),)+)?)?
                         $($($(stringify!($lcseq),)+)?)?
+                        $($($(stringify!($qseq),)+)?)?
                     ],
                     point_sequences: &[
                         $($($(stringify!($lcpseq),)+)?)?

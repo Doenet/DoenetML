@@ -1,0 +1,7 @@
+turns its pages, and every page's answers count: cells 88 · essential 21 · constant 42 · instrs 23 · components 23
+a page past either end is the last or the first, and no whole number none: cells 20 · essential 1 · constant 17 · instrs 2 · components 5
+the first page is initialPage, held to its pages: cells 44 · essential 4 · constant 32 · instrs 8 · components 13
+an input bound to the page turns it, held to the pages: cells 19 · essential 2 · constant 15 · instrs 2 · components 5
+a button calls setPage with its number: cells 22 · essential 1 · constant 17 · instrs 4 · components 10
+controls naming no paginator show one page of one: cells 15 · essential 1 · constant 14 · instrs 0 · components 4
+refused: a repeat among its pages: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

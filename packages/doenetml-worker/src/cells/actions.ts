@@ -4,7 +4,11 @@
  * core action (`submit`, `trigger`, or one by name). The core never sees a
  * renderer action.
  */
-import { CONTROL_DIRECTIONS, vertexCells } from "./contracts";
+import {
+    CONTROL_DIRECTIONS,
+    cobwebVertexCells,
+    vertexCells,
+} from "./contracts";
 import { CellsTable } from "./table";
 
 export type Effect =
@@ -602,7 +606,180 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     number: coreActs(["numberClicked", "numberFocused"]),
     label: coreActs(["labelClicked", "labelFocused"]),
     image: coreActs(["imageClicked", "imageFocused"]),
+    // markup-text group
+    // A solution named "Answer", revealed and closed as a solution is.
+    givenAnswer: {
+        revealSolution: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 1]],
+        }),
+        closeSolution: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 0]],
+        }),
+    },
+    // chemistry group
+    // An orbital diagram input's actions are the core's: a row's label
+    // passed as the string id of its text, a selection as its index.
+    orbitalDiagramInput: {
+        ...coreActs([
+            "addRow",
+            "removeRow",
+            "addBox",
+            "removeBox",
+            "addUpArrow",
+            "addDownArrow",
+            "removeArrow",
+        ]),
+        updateRowText: (t, c, { newValue }) => ({
+            kind: "act",
+            component: c,
+            action: "updateRowText",
+            args: [t.core.intern(String(newValue ?? ""))],
+        }),
+        selectRow: (_t, c, { index }) => ({
+            kind: "act",
+            component: c,
+            action: "selectRow",
+            args: [Number(index)],
+        }),
+        selectBox: (_t, c, { index }) => ({
+            kind: "act",
+            component: c,
+            action: "selectBox",
+            args: [Number(index)],
+        }),
+    },
+    // inputs viewer group
+    // A number line's actions are the core's, which write the subset as an
+    // expression (ADR 0118): a point by its place among the points shown
+    // (`pointInd`) and where it goes (`value`), an interval by its place
+    // among those shown (`intervalInd`).
+    subsetOfRealsInput: {
+        ...coreActs(["clear", "setToR"]),
+        addPoint: (_t, c, { value }) => ({
+            kind: "act",
+            component: c,
+            action: "addPoint",
+            args: [Number(value)],
+        }),
+        deletePoint: (_t, c, { pointInd }) => ({
+            kind: "act",
+            component: c,
+            action: "deletePoint",
+            args: [Number(pointInd)],
+        }),
+        movePoint: (_t, c, { pointInd, value }) => ({
+            kind: "act",
+            component: c,
+            action: "movePoint",
+            args: [Number(pointInd), Number(value)],
+        }),
+        togglePoint: (_t, c, { pointInd }) => ({
+            kind: "act",
+            component: c,
+            action: "togglePoint",
+            args: [Number(pointInd)],
+        }),
+        toggleInterval: (_t, c, { intervalInd }) => ({
+            kind: "act",
+            component: c,
+            action: "toggleInterval",
+            args: [Number(intervalInd)],
+        }),
+    },
+    // A code editor's edit in progress, passed as the string id of its
+    // text, and its commit (ADR 0118).
+    codeEditor: {
+        updateImmediateValue: (t, c, { text }) => ({
+            kind: "act",
+            component: c,
+            action: "updateImmediateValue",
+            args: [t.core.intern(String(text ?? ""))],
+        }),
+        updateValue: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "updateValue",
+        }),
+    },
+    // pretzel viewer group
+    // A pretzel's button: the core's `submitAnswer`, which takes the
+    // credit its problems' responses earn.
+    pretzel: {
+        submitAnswer: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "submitAnswer",
+        }),
+    },
+    // A pretzel problem's box, typed into as a text input: every
+    // keystroke is the value.
+    _pretzelResponse: {
+        updateImmediateValue: (t, c, { text }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "value"), t.core.intern(String(text))]],
+        }),
+        updateValue: () => ({ kind: "none" }),
+    },
+    // parsons viewer group
+    // A student's arrangement of the solution column, as the current
+    // core's `updateArrangement` takes it: the core's action of that name,
+    // its rows then as many indents. Rows and indents of different lengths
+    // are no arrangement, and change nothing, as there.
+    parsons: {
+        updateArrangement: (_t, c, { order, indents }) =>
+            Array.isArray(order) &&
+            Array.isArray(indents) &&
+            order.length === indents.length
+                ? {
+                      kind: "act",
+                      component: c,
+                      action: "updateArrangement",
+                      args: [...order, ...indents].map(Number),
+                  }
+                : { kind: "none" },
+    },
+    // structure viewer group
+    // A paginator's page, turned by the core's `setPage` (`number` the
+    // page, from 1), on the paginator or through its controls.
+    paginator: { setPage: setPage },
+    paginatorControls: { setPage: setPage },
+    // An animation turned on and off, and stepped by its renderer's clock
+    // (ADR 0116).
+    animateFromSequence: coreActs([
+        "startAnimation",
+        "stopAnimation",
+        "toggleAnimation",
+        "advanceAnimation",
+    ]),
+    // graph-regions viewer group
+    // A cobweb vertex's drag (the current core's `movePolyline`, which its
+    // `draggable` gates): the vertex asked for where it was dropped, which
+    // the core attracts to where it belongs.
+    cobwebPolyline: {
+        movePolyline: (t, c, { pointCoords }) =>
+            allows(t, c, "draggable")
+                ? movePoints(
+                      vertexMoves(cobwebVertexCells(t, c), pointCoords ?? {}),
+                  )
+                : { kind: "none" },
+    },
 };
+
+/** A paginator's `setPage`, the page `number` asks for. */
+function setPage(
+    _t: CellsTable,
+    c: number,
+    { number }: Record<string, any>,
+): Effect {
+    return {
+        kind: "act",
+        component: c,
+        action: "setPage",
+        args: [Number(number)],
+    };
+}
 
 // A container's button submitting every answer it holds (ADR 0097): the
 // core's action of that name.
