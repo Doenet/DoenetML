@@ -9,8 +9,8 @@ A `<textInput>` sends its text on every keystroke. The worker interned
 each one (`core.intern`) and requested the id, so every prefix of what a
 student typed became a string of the session's table, kept for the
 session (ADR 0053, decision 5): 5,000 keystrokes left 12,502,500 bytes of
-strings, n(n + 1)/2, and the wasm memory grew from 79 to 675 pages
-(`long_session.rs`, `wasm-memory-session.json`). The worker's table cached
+strings, n(n + 1)/2, and took the wasm memory from 200 pages (after one
+load of sir) to 676 (`long_session.rs`, `wasm-memory-session.json`). The worker's table cached
 the decoded text of every id it read, so it grew the same way.
 
 Collecting the strings no cell names any more was tried (#3151) and
@@ -59,7 +59,8 @@ restoring interns it (ADR 0053, decision 5), so a reload is unchanged.
 ## Consequences
 
 - The keystroke drive leaves no interned strings and holds 9,999 bytes of
-  typed text (the last two of 5,000 prefixes); see `long_session.json`.
+  typed text (the last two of 5,000 prefixes), and adds no wasm pages
+  (`long_session.json`, `wasm-memory-session.json`).
 - A text a running program makes (a join) is still interned and kept for
   the session (ADR 0053, decision 5).
 - An instruction that compared text ids with `Eq` outside a condition
