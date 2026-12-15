@@ -415,7 +415,7 @@ are absent from it, not present and hidden by a renderer. This is the other
 side of the rule for flags (Decision 2): a flag decides what is shown, and
 what is not shown is not sent. The cells bridge already withholds content
 under the display flags (`bridge.ts` 126–253), but whether its flat DAST
-meets this everywhere has not been audited (migration step 3).
+meets this everywhere has not been audited (#3307, migration step 3).
 
 ### 4. A consumer changes values by requesting them
 
@@ -788,7 +788,7 @@ a re-export). The cut-over starts at step 5, once the API is ready.
    `CallResult` with its viewer-facing and host-only parts and
    `AnswerChange`, `render`, `request` with the four verbs, `writable` and
    the properties the widget table names, and fatal results for panics.
-   Audit the flat DAST as a visibility boundary. Its tests are on the new
+   Audit the flat DAST as a visibility boundary (#3307). Its tests are on the new
    API alone.
 4. **Parity.** Give the principle cases and the docs examples a runner on the
    new API, and add the parity test against the cells worker.
