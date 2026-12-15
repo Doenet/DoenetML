@@ -88,6 +88,27 @@ pub fn compare_versions_json(old: &[u8], new: &[u8], renames: &str) -> Result<St
     Ok(serde_json::json!({ "safe": report.safe(), "failures": failures }).to_string())
 }
 
+/// Forget every compile the load keeps for the next load of the same
+/// source (`cells_core::clear_compile_cache`). The worker calls it when the
+/// last document of an instance is closed for good.
+#[wasm_bindgen]
+pub fn clear_compile_cache() {
+    cells_core::clear_compile_cache()
+}
+
+/// Keep the compiles of at most `n` sources for their next load; 0 keeps
+/// none (`cells_core::set_compile_cache_capacity`).
+#[wasm_bindgen]
+pub fn set_compile_cache_capacity(n: u32) {
+    cells_core::set_compile_cache_capacity(n as usize)
+}
+
+/// How many sources' compiles are kept (`cells_core::compile_cache_len`).
+#[wasm_bindgen]
+pub fn compile_cache_len() -> u32 {
+    cells_core::compile_cache_len() as u32
+}
+
 #[wasm_bindgen]
 pub struct Core {
     doc: Document,
