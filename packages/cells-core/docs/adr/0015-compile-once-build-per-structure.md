@@ -472,3 +472,25 @@ display flags are the worker's (its bridge withholds what they hide).
 section's planner reads its name and title template there. The
 diagnostics and the version comparison are about the source and plan
 without them, and a locale change is a new load.
+
+## Amendment: a compile is not kept across loads, 2026-12-15
+
+For a short time each source's compile was kept for its next load in
+the same thread (#3132, for #3027): a cache in thread-local state, keyed
+by the wire-format bytes and the options the compile depends on. It is
+gone. Measured, a kept compile saved 70–96% of a load of most documents
+(1–5 ms for typical ones, 26–47 ms for the largest real ones), but no
+default path reloaded a source in the same wasm instance. The viewer
+starts a new worker for every rebuild: a variant change, an editor
+recompile, a locale switch, a retry. Only the opt-in shared-core
+workers and a reload with saved state that could not be restored would
+have reused one. The cost was real: global state whose lifetime no
+document owned, holding each source's bytes and compile, with exports
+to size and clear it.
+
+If the viewer ever keeps its worker across a variant change, the
+reuse should be explicit instead: a document rebuilds from the
+`Arc<Compiled>` it already holds (`Loaded::compiled`, kept today only
+for a document with a repeat), so the compile has an owner. A load
+still compiles through `Document::compile`, apart from the build, for
+that.
