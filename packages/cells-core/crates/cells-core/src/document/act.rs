@@ -417,6 +417,7 @@ impl Document {
             if submitted.rebuild_failure.is_some() {
                 out.rebuild_error = submitted.rebuild_error.clone();
                 out.rebuild_failure = submitted.rebuild_failure.clone();
+                out.rebuild_failure_box = submitted.rebuild_failure_box;
             }
             if submitted.rebuilt {
                 out.rebuilt = true;
@@ -489,6 +490,24 @@ impl Document {
         Some(owner)
     }
 
+    /// Record on `out` the rebuild that failed with `error`, refusing
+    /// `refused`: its error, its diagnostic, and where its error box goes.
+    pub(crate) fn refuse(
+        &self,
+        out: &mut crate::TickOutcome,
+        error: &crate::Error,
+        refused: &[Request],
+    ) {
+        out.rebuild_failure = Some(self.rebuild_failure(error, refused));
+        out.rebuild_failure_box = self.refused_input(refused).map(|c| self.rebuild_box(c));
+        out.rebuild_error = Some(error.to_string());
+    }
+
+    /// The input of the first of `refused` that has one.
+    fn refused_input(&self, refused: &[Request]) -> Option<CompIdx> {
+        refused.iter().find_map(|r| self.input_owning(r.cell))
+    }
+
     /// A rebuild that failed with `error` as a diagnostic at the input of
     /// the first of `refused`, the requests it dropped (#3042): a warning
     /// when the change asked for more than the core builds (the document
@@ -498,7 +517,7 @@ impl Document {
         error: &crate::Error,
         refused: &[Request],
     ) -> crate::Diagnostic {
-        let input = refused.iter().find_map(|r| self.input_owning(r.cell));
+        let input = self.refused_input(refused);
         let node = input
             .map(|c| self.components.dast_node[c.index()])
             .filter(|n| !n.is_none());
@@ -680,6 +699,7 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
     if tick.rebuild_error.is_some() {
         out.rebuild_error = tick.rebuild_error;
         out.rebuild_failure = tick.rebuild_failure;
+        out.rebuild_failure_box = tick.rebuild_failure_box;
     }
     if out.rebuilt || tick.rebuilt {
         out.rebuilt = true;

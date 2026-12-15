@@ -468,8 +468,11 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// What the element's own `Component` and `After` attributes name,
-    /// recorded on its plan for a build to resolve (ADR 0040, 0042). A
+    /// What the element's own `Component` and `After` attributes name, and
+    /// a `Link` attribute that is one reference (`<ref to="$sec">`),
+    /// recorded on its plan for a build to resolve (ADR 0040, 0042), in
+    /// each instance's scope: a ref in a repeat's iteration names that
+    /// iteration's component, as its text reads it (#2947). A
     /// copy's are its own, never its referent's: a copy of a button does
     /// not wait on what the original waits on. A type whose `triggers`
     /// prop the element gives (`triggerWhen`) waits on nothing else.
@@ -492,14 +495,27 @@ impl<'a> Planning<'a> {
         });
         let mut links = Vec::new();
         for (i, decl) in def.attributes.iter().enumerate() {
-            let (crate::components::AttrKind::Component | crate::components::AttrKind::After(_)) =
-                decl.kind
-            else {
+            let link = decl.kind == crate::components::AttrKind::Link;
+            if !link
+                && !matches!(
+                    decl.kind,
+                    crate::components::AttrKind::Component | crate::components::AttrKind::After(_)
+                )
+            {
                 continue;
-            };
+            }
             let Some(a) = d.attr(node, decl.name) else {
                 continue;
             };
+            // A link to one component, as its record reads it; literal text
+            // (`to="https://…"`) links to none.
+            if link {
+                if let Some(m) = self.rd.single_macro(a) {
+                    let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
+                    links.push((i as u16, p));
+                }
+                continue;
+            }
             if matches!(decl.kind, crate::components::AttrKind::After(_)) && when_given {
                 continue;
             }

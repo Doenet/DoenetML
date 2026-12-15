@@ -153,7 +153,7 @@ pub use document::compile_cache::{
 };
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
-    LeadChild, LoadOptions, LoadTimings, NONE, Revealed, TEXT_BIT,
+    LeadChild, LoadOptions, LoadTimings, NONE, RebuildBox, Revealed, TEXT_BIT,
 };
 pub use error::{Error, Result};
 pub use program::ValueType;
