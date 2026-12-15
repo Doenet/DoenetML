@@ -134,7 +134,7 @@ type other than number, and collecting from a `<math>` finds what is written ins
 ```yaml case
 name: numbers written inside a math or a number are part of its value; a collect finds only the numbers on the page
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="number"/></p>
-expect: { shows: 3 + 1 4 + 1 7 4 7 }
+expect: { shows: "3 + 1 4 + 1 7 4, 7" }
 expectedFailures:
     js: { ref: "#3219", reason: the collect walks into the <math> and finds 3 4 7 }
     cells:

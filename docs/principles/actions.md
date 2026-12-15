@@ -536,13 +536,13 @@ SAVING-2.1.
 ```yaml case
 name: a list target is set as a whole, and can grow
 doenetML: <list name="l">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/>
-expect: { shows: 1 2 3 }
+expect: { shows: "1, 2, 3" }
 steps:
     - do: click
       name: uv
-      expect: { shows: 1 2 3 4 }
+      expect: { shows: "1, 2, 3, 4" }
     - do: reload
-      expect: { shows: 1 2 3 4 }
+      expect: { shows: "1, 2, 3, 4" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -552,7 +552,7 @@ expectedFailures:
 ```yaml case
 name: a list emptied as a whole
 doenetML: <list name="l">1 2 3</list><updateValue name="uv" target="$l" newValue=""/>
-expect: { shows: 1 2 3 }
+expect: { shows: "1, 2, 3" }
 steps:
     - do: click
       name: uv
@@ -571,7 +571,7 @@ steps:
       expect: { shows: "4" }
     - do: click
       name: uv
-      expect: { shows: 4 4 }
+      expect: { shows: "4, 4" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -581,15 +581,15 @@ expectedFailures:
 ```yaml case
 name: "entries from elsewhere: the same count writes each through, another count is a warning"
 doenetML: <number name="a">1</number><number name="b">2</number><list name="l">$a $b</list><updateValue name="uv" target="$l" newValue="5 6"/><updateValue name="uv3" target="$l" newValue="5 6 7"/>
-expect: { shows: 1 2 1 2 }
+expect: { shows: "1 2 1, 2" }
 steps:
     - do: click
       name: uv
-      expect: { shows: 5 6 5 6 }
+      expect: { shows: "5 6 5, 6" }
     - do: click
       name: uv3
       expect:
-          shows: 5 6 5 6
+          shows: 5 6 5, 6
           diagnostics:
               - level: warning
                 marks: <updateValue name="uv3" target="$l" newValue="5 6 7"/>
@@ -606,10 +606,10 @@ expect: { shows: 1 1 }
 steps:
     - do: click
       name: uv
-      expect: { shows: 1 1 4 }
+      expect: { shows: "1 1, 4" }
     - do: click
       name: uv
-      expect: { shows: 1 1 4 4 }
+      expect: { shows: "1 1, 4, 4" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -619,11 +619,11 @@ expectedFailures:
 ```yaml case
 name: one entry is one target
 doenetML: <list name="l">1 2 3</list><updateValue name="uv" target="$l[2]" newValue="7"/>
-expect: { shows: 1 2 3 }
+expect: { shows: "1, 2, 3" }
 steps:
     - do: click
       name: uv
-      expect: { shows: 1 7 3 }
+      expect: { shows: "1, 7, 3" }
 expectedFailures:
     cells: { ref: "#3163", reason: "the entry is refused, with a warning (w0223)" }
 ```
@@ -631,11 +631,11 @@ expectedFailures:
 ```yaml case
 name: a list that is one list again passes the write to it
 doenetML: <list name="l">1 2</list><list name="l3">$l</list><updateValue name="uv" target="$l3" newValue="7 8 9"/>
-expect: { shows: 1 2 1 2 }
+expect: { shows: "1, 2 1, 2" }
 steps:
     - do: click
       name: uv
-      expect: { shows: 7 8 9 7 8 9 }
+      expect: { shows: "7, 8, 9 7, 8, 9" }
 expectedFailures:
     cells: { ref: "#3163", reason: "the write is refused, with a warning (w0223)" }
 ```
@@ -644,7 +644,7 @@ expectedFailures:
 name: a name after a repeat names nothing as a target; an index reaches one iteration
 doenetML: <repeatForSequence name="r" from="1" to="2"><number name="n">1</number></repeatForSequence><updateValue name="uv" target="$r.n" newValue="3"/><updateValue name="uv2" target="$r[1].n" newValue="3"/>
 expect:
-    shows: 1 1
+    shows: 1, 1
     diagnostics:
         - level: warning
           marks: $r.n
@@ -654,7 +654,7 @@ steps:
     - do: click
       name: uv
       expect:
-          shows: 1 1
+          shows: 1, 1
           diagnostics:
               - level: warning
                 marks: $r.n
@@ -663,7 +663,7 @@ steps:
     - do: click
       name: uv2
       expect:
-          shows: 3 1
+          shows: 3, 1
           diagnostics:
               - level: warning
                 marks: $r.n
@@ -678,12 +678,12 @@ expectedFailures:
 ```yaml case
 name: past maxNumber the write is refused, with an info since a value decides it
 doenetML: <list name="l" maxNumber="3">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/>
-expect: { shows: 1 2 3 }
+expect: { shows: "1, 2, 3" }
 steps:
     - do: click
       name: uv
       expect:
-          shows: 1 2 3
+          shows: 1, 2, 3
           diagnostics:
               - level: info
                 marks: <updateValue name="uv" target="$l" newValue="$l 4"/>
@@ -698,7 +698,7 @@ expectedFailures:
 name: "a sort takes no write: a warning at load"
 doenetML: <sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/>
 expect:
-    shows: 1 2 3
+    shows: 1, 2, 3
     diagnostics:
         - level: warning
           marks: <updateValue name="uv" target="$s" newValue="5 6 7"/>
@@ -707,7 +707,7 @@ steps:
     - do: click
       name: uv
       expect:
-          shows: 1 2 3
+          shows: 1, 2, 3
           diagnostics:
               - level: warning
                 marks: <updateValue name="uv" target="$s" newValue="5 6 7"/>
@@ -765,11 +765,11 @@ steps:
 ```yaml case
 name: a list's append takes its value as a list of the entry type
 doenetML: <list name="l">1 2 3</list><callAction name="ca" target="$l" actionName="append" value="4 5"/>
-expect: { shows: 1 2 3 }
+expect: { shows: "1, 2, 3" }
 steps:
     - do: click
       name: ca
-      expect: { shows: 1 2 3 4 5 }
+      expect: { shows: "1, 2, 3, 4, 5" }
 expectedFailures:
     js: { ref: "#2690", reason: "value is an invalid attribute, and a list has no append (w0102)" }
     cells:
@@ -858,11 +858,11 @@ expectedFailures:
 ```yaml case
 name: an iteration of one stands for its component
 doenetML: <repeatForSequence name="r" from="1" to="2"><number name="x">3</number></repeatForSequence><updateValue name="uv" target="$r[1]" newValue="8"/>
-expect: { shows: 3 3 }
+expect: { shows: "3, 3" }
 steps:
     - do: click
       name: uv
-      expect: { shows: 8 3 }
+      expect: { shows: "8, 3" }
 ```
 
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before

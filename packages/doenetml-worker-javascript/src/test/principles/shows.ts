@@ -5,6 +5,9 @@
  * every core: what it reads is what a renderer reads.
  *
  * - Text is as written. A value shows its text, `＿` for a blank.
+ * - A list the JavaScript core wraps as one element (`asList`, around a
+ *   composite's items) shows its children with `, ` between them, as its
+ *   renderer draws them; the cells core sends those commas as text.
  * - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]`.
  * - A `<graph>` and an `<answer>` show as `[graph]` and `[answer]`.
  * - An error box shows as `⟦` its code `⟧` (`⟦e0104⟧`), or `⟦⟧` when the
@@ -185,6 +188,9 @@ function renderer(flatDast: HeadlessFlatDast) {
             // core sends a blank (its `_blank` renderer) with only `hidden`.
             return (valueText(el) ?? BLANK) + boxesInside(el);
         }
+        // The prototype's `as-list.tsx` puts `, ` between every two
+        // children, whatever each draws.
+        if (el.name === "asList") return el.children.map(render).join(", ");
         return el.children.map(render).join("");
     }
 
@@ -220,15 +226,17 @@ function renderer(flatDast: HeadlessFlatDast) {
     };
 }
 
-/** What `shows` compares: whitespace and commas aside, and a box as `⟦⟧`,
- * whatever code it names. */
+/** What `shows` compares: whitespace aside, commas kept, and a box as
+ * `⟦⟧`, whatever code it names. */
 export function canonicalShows(s: string): string {
-    return s.replace(/[\s,]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
+    return s.replace(/\s+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
 }
 
 /** Whether `got` shows what `expected` states, each `«name»` in it standing
  * for any text: the text bound to that name in `bound` if there is one, and
- * otherwise the same text wherever it appears, which is then bound. */
+ * otherwise the same text wherever it appears, which is then bound. Both
+ * are compared as `canonicalShows` gives them, so a bound text keeps its
+ * commas. */
 export function showsMatch(
     expected: string,
     got: string,

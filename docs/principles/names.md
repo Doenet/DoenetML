@@ -241,7 +241,7 @@ expectedFailures:
 name: what a repeat makes is reached only through the repeat
 doenetML: <repeat name="r" for="1 2" valueName="v"><math name="x">$v</math></repeat><p>$r[2].x</p><p>$x</p>
 expect:
-    shows: 1 2 2 ⟦e0104⟧
+    shows: 1, 2 2 ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0104 }
 ```
@@ -449,7 +449,7 @@ expectedFailures:
 ```yaml case
 name: an index and a name chain
 doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point></repeat><p>$r[2].P[1]</p>
-expect: { shows: "(1, 0) (2, 0) 2" }
+expect: { shows: "(1, 0), (2, 0) 2" }
 ```
 
 ---
@@ -577,7 +577,7 @@ expectedFailures:
 ```yaml case
 name: a copy of a repeat writes its own valueName
 doenetML: <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>
-expect: { shows: "1, 2 1, 2, 2, 4" }
+expect: { shows: "1, 2 12, 24" }
 expectedFailures:
     cells: { ref: "#3163", reason: a copy of a repeat is not allowed (`cells-banned`) }
 ```

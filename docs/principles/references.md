@@ -141,7 +141,7 @@ expectedFailures:
 name: a missing input has no box
 doenetML: <repeat name="r" for="1 2"><mathInput name="mi"/></repeat><mathInput name="i" prefill="3"/><p><mathInput extend="$r[$i].mi"/></p>
 expect:
-    shows: "[] [] [3] ＿"
+    shows: "[], [] [3] ＿"
     diagnostics:
         - { level: info, marks: '<mathInput extend="$r[$i].mi"/>', code: doenet-i0054 }
 steps:
@@ -149,7 +149,7 @@ steps:
       name: i
       value: "2"
       expect:
-          shows: "[] [] [2] []"
+          shows: "[], [] [2] []"
           diagnostics: []
 expectedFailures:
     js: { ref: "#3235", reason: the flat document shows the missing input as a box }
@@ -1361,6 +1361,7 @@ name: a list from a group of maths
 doenetML: <group name="g"><math>1</math><math>x</math></group><p><list extend="$g"/></p>
 expect: { shows: "1 x 1, x" }
 expectedFailures:
+    js: { ref: "#3250", reason: "the list shows its entries with no commas: `1x`" }
     cells: { ref: "#3163", reason: a <list> from a <group> is refused }
 ```
 
@@ -1443,7 +1444,7 @@ expect:
 name: a selection of two as a single tag is an error
 doenetML: <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>
 expect:
-    shows: 1 2 ⟦e0064⟧
+    shows: 1, 2 ⟦e0064⟧
     diagnostics:
         - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
 ```

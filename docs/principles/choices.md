@@ -244,7 +244,7 @@ expectedFailures:
 name: a selection may read the iteration's index
 doenetML: <repeatForSequence from="1" to="3" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>
 expect:
-    shows: 1 2 3
+    shows: 1, 2, 3
     diagnostics:
         - level: info
           marks: <selectFromSequence from="$i" to="$i"/>
@@ -305,7 +305,7 @@ steps:
     - do: typeMath
       name: n
       value: "3"
-      expect: { shows: "[3] 7 7 7" }
+      expect: { shows: "[3] 7, 7, 7" }
 ```
 
 ### CHOICES-2.3: a selection made later is the one its position gives
@@ -337,7 +337,7 @@ steps:
     - do: typeMath
       name: n
       value: "3"
-      expect: { shows: "[3] |«a»|«b»|«c»" }
+      expect: { shows: "[3] |«a», |«b», |«c»" }
     - do: typeMath
       name: n
       value: "1"
@@ -345,12 +345,12 @@ steps:
     - do: typeMath
       name: n
       value: "3"
-      expect: { shows: "[3] |«a»|«b»|«c»" }
+      expect: { shows: "[3] |«a», |«b», |«c»" }
     - do: reload
-      expect: { shows: "[3] |«a»|«b»|«c»" }
+      expect: { shows: "[3] |«a», |«b», |«c»" }
     - do: load
       doenetML: <mathInput name="n" prefill="3"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
-      expect: { shows: "[3] |«a»|«b»|«c»" }
+      expect: { shows: "[3] |«a», |«b», |«c»" }
 ```
 
 ### CHOICES-2.4: a selection never fails by chance
@@ -377,7 +377,7 @@ name: a selection finds its one valid combination
 doenetML: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
 variants: [1, 2, 3, 4]
 expect:
-    shows: 2 3
+    shows: 2, 3
     diagnostics:
         - level: info
           marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
@@ -521,7 +521,7 @@ expectedFailures:
 name: a parameter may read a number holding analysable content
 doenetML: <selectFromSequence name="a" from="3" to="3" hide/><number name="m">$a + 2</number><selectFromSequence from="1" to="$m" numToSelect="5" sort/>
 expect:
-    shows: 5 1 2 3 4 5
+    shows: 5 1, 2, 3, 4, 5
     diagnostics:
         - level: info
           marks: <selectFromSequence from="1" to="$m" numToSelect="5" sort/>
@@ -552,7 +552,7 @@ an error at a component on it, and the rest renders (DIAGNOSTICS-2.5).
 name: a selection may read one written after it
 doenetML: <selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>
 expect:
-    shows: 1 2 3 3
+    shows: 1, 2, 3 3
     diagnostics:
         - level: info
           marks: <selectFromSequence from="1" to="$a" numToSelect="3" sort/>
@@ -855,12 +855,12 @@ expectedFailures:
 ```yaml case
 name: a repeat of maths and a select of several maths are both a collection of maths
 doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p>$x[2]</p>
-expect: { shows: "[false] 3 3 3" }
+expect: { shows: "[false] 3, 3 3" }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: "[true] 1 2 2" }
+      expect: { shows: "[true] 1, 2 2" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -905,7 +905,7 @@ expectedFailures:
 name: names in a select of several stay private
 doenetML: <select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">1</math></option></select><p>|$x|$s[2].x|</p>
 expect:
-    shows: 1 1 |⟦e0104⟧|1|
+    shows: 1, 1 |⟦e0104⟧|1|
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0104 }
 ```
@@ -988,7 +988,7 @@ expectedFailures:
 ```yaml case
 name: an index after a select of several picks an item
 doenetML: <select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p>|$s[2]|</p>
-expect: { shows: "(1, 2) (1, 2) |(1, 2)|" }
+expect: { shows: "(1, 2), (1, 2) |(1, 2)|" }
 ```
 
 ```yaml case

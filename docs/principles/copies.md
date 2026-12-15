@@ -592,7 +592,7 @@ expectedFailures:
 ```yaml case
 name: a copy of a list entry holds the entry's value, with the list's display settings
 doenetML: <list name="l" type="number" displayDigits="2">3.14159 2.71828</list><p><number copy="$l[2]"/></p>
-expect: { shows: 3.1 2.7 2.7 }
+expect: { shows: "3.1, 2.7 2.7" }
 ```
 
 ```yaml case
@@ -810,7 +810,7 @@ expectedFailures:
 ```yaml case
 name: an attribute deciding a repeat's iterations applies on a copy
 doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence></p><p><repeatForSequence copy="$r" to="3"/></p>
-expect: { shows: 1 2 1 2 3 }
+expect: { shows: "1, 2 1, 2, 3" }
 expectedFailures:
     cells: { ref: "#3163", reason: a copy of a repeat is banned }
 ```
@@ -1002,7 +1002,7 @@ case shows, `$cc[1].r`).
 ```yaml case
 name: a repeat is copied from a repeat
 doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat copy="$r"/></p>
-expect: { shows: 1 2 1 2 }
+expect: { shows: "1, 2 1, 2" }
 expectedFailures:
     cells: { ref: "#3163", reason: a copy of a repeat is banned }
 ```
@@ -1011,7 +1011,7 @@ expectedFailures:
 name: a repeat copied through what a case shows is an error at load
 doenetML: <conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat copy="$cc.r"/></p>
 expect:
-    shows: 1 2 ⟦e0071⟧
+    shows: 1, 2 ⟦e0071⟧
     diagnostics:
         - { level: error, marks: <repeat copy="$cc.r"/>, code: doenet-e0071 }
 ```

@@ -446,7 +446,7 @@ through a group holding a list, and `$r[2].g.P` from outside a repeat, are silen
 ```yaml case
 name: an index then a name reaches into an item
 doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>
-expect: { shows: "(1, 0) (2, 0) 2 2" }
+expect: { shows: "(1, 0), (2, 0) 2 2" }
 expectedFailures:
     cells: { ref: "#3163", reason: no `numItems` there }
 ```
@@ -455,7 +455,7 @@ expectedFailures:
 name: a name after a collection is an error
 doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>
 expect:
-    shows: (1, 0) (2, 0) ⟦w0200⟧
+    shows: (1, 0), (2, 0) ⟦w0200⟧
     diagnostics:
         - { level: error, marks: $r.P, code: doenet-w0200 }
 expectedFailures:
@@ -1610,7 +1610,7 @@ expectedFailures:
 principle: REFERENCES-1.6
 name: an extend in a `<repeat>` takes the type written on its source, whose entries name the repeat's value
 doenetML: <repeat for="1 2" valueName="v"><p><list name="ml" type="math">$v</list> <list extend="$ml"><text>a</text></list></p></repeat>
-expect: { shows: 1 1a2 2a }
+expect: { shows: "1 1, a 2 2, a" }
 expectedFailures:
     cells: { ref: "#3163", reason: the extend shows only its own entries }
 ```

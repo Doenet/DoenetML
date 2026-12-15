@@ -453,9 +453,12 @@ An `expect` has any of:
 
 The rendered document as one line of text, in document order:
 
-- Text is as written. **Whitespace and commas are ignored** when comparing, so `1, 2, 3 [0] ＿`
-  is `123[0]＿`: how a list separates its entries, or how a math spaces its terms, is not what
-  these cases check.
+- Text is as written. **Whitespace is ignored** when comparing, so `1, 2, 3 [0] ＿` is
+  `1,2,3[0]＿`: how a math spaces its terms is not what these cases check. **Commas are
+  compared**: the commas between a list's entries are part of what it shows, so `1, 2, 3` is not
+  `1 2 3`, and `(1, 23)` is not `(12, 3)`. A list the JavaScript core sends as one element, around
+  the items of a tag that repeats, picks or gathers them, shows them with `, ` between them, as its
+  renderer draws them.
 - A value (a math, a number, a text, a list) shows its text, `＿` for a blank.
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
   input.
@@ -473,7 +476,8 @@ The rendered document as one line of text, in document order:
 - A value the DoenetML leaves to chance, such as a random draw, is written `«a»` (any word
   between `«` and `»`): it stands for any text, the same text wherever `«a»` appears in the case's
   checks, after the load and after every step, in one variant. So `«a» |«a»|` holds for
-  `595 |595|` and not for `595 |596|`.
+  `595 |595|` and not for `595 |596|`. The text it stands for keeps its commas: `«a» |«a»|` holds
+  for `1, 2 |1, 2|` and not for `1, 2 |12|`.
 
 So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
 `<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.

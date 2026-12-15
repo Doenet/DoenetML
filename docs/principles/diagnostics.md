@@ -254,7 +254,7 @@ principle: DIAGNOSTICS-2.3
 name: an extend of a repeat that changes for is an error that says what to write
 doenetML: <repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>
 expect:
-    shows: 1 2 ⟦e0056⟧
+    shows: 1, 2 ⟦e0056⟧
     diagnostics:
         - level: error
           marks: <repeat extend="$r1" for="3 4"/>
@@ -856,7 +856,7 @@ expectedFailures:
 name: an index past the end of a list whose length can change is an info, not an error
 doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>
 expect:
-    shows: "[2] 1 2 ＿"
+    shows: "[2] 1, 2 ＿"
     diagnostics:
         - { level: info, marks: "$r[3]" }
 expectedFailures:

@@ -736,7 +736,7 @@ expectedFailures:
 ```yaml case
 name: a list's styleNumber fills in what an entry's source doesn't set
 doenetML: <group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>
-expect: { shows: x y x y 3 2 }
+expect: { shows: "x y x, y 3 2" }
 expectedFailures:
     cells: { ref: "#3163", reason: "styleNumber isn't a property: $c[1].styleNumber is an error" }
 ```
@@ -789,23 +789,23 @@ nowhere to go that the author chose.
 ```yaml case
 name: "a sequence's entry is fixed: a drag leaves it"
 doenetML: <sequence name="s" from="1" to="2"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>
-expect: { shows: "1 2 [graph] (1,0)" }
+expect: { shows: "1, 2 [graph] (1,0)" }
 steps:
     - do: drag
       name: P
       to: [3, 4]
-      expect: { shows: "1 2 [graph] (1,4)" }
+      expect: { shows: "1, 2 [graph] (1,4)" }
 ```
 
 ```yaml case
 name: a sequence with fixed="false" takes a drag
 doenetML: <sequence name="s" from="1" to="2" fixed="false"/><graph><point name="P">($s[1], 0)</point></graph><p>$P</p>
-expect: { shows: "1 2 [graph] (1,0)" }
+expect: { shows: "1, 2 [graph] (1,0)" }
 steps:
     - do: drag
       name: P
       to: [3, 4]
-      expect: { shows: "3 2 [graph] (3,4)" }
+      expect: { shows: "3, 2 [graph] (3,4)" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -815,12 +815,12 @@ expectedFailures:
 ```yaml case
 name: an authored list is not fixed
 doenetML: <list name="l">1 2</list><graph><point name="P">($l[1], 0)</point></graph><p>$P</p>
-expect: { shows: "1 2 [graph] (1,0)" }
+expect: { shows: "1, 2 [graph] (1,0)" }
 steps:
     - do: drag
       name: P
       to: [3, 4]
-      expect: { shows: "3 2 [graph] (3,4)" }
+      expect: { shows: "3, 2 [graph] (3,4)" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -924,7 +924,7 @@ expectedFailures:
 ```yaml case
 name: an extend of a sequence's entry is fixed
 doenetML: <sequence name="s" from="1" to="2"/><math name="m" extend="$s[1]"/><p>$m.fixed</p>
-expect: { shows: 1 2 1 true }
+expect: { shows: "1, 2 1 true" }
 expectedFailures:
     cells: { ref: "#3163", reason: the extend of a sequence entry reports fixed false }
 ```
