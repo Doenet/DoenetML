@@ -26,7 +26,7 @@ missing while it isn't shown, and its state is untouched.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>` | shows `[2] [] []`. Type `x` in `r[2].mi`: `[2] [] [x]`. Type `1` in `n`: `[1] []`. Type `2` in `n`: `[2] [] [x]` |
+| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>` | shows `[2] [], []`. Type `x` in `r[2].mi`: `[2] [], [x]`. Type `1` in `n`: `[1] []`. Type `2` in `n`: `[2] [], [x]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent>` | check `b`, type `x` in `cc.mi`: `[true] [x]`. Uncheck `b`: `[false]`. Check `b`: `[true] [x]` |
 | the same, with `b` unchecked after `x` is typed, then a reload | shows `[false]`. Check `b`: `[true] [x]` |
 | `<booleanInput name="b"/><mathInput name="mi" hide="$b"/><p>$mi</p>` | type `x` in `mi`: `[false] [x] x`. Check `b`: `[true] x`. Uncheck `b`: `[false] [x] x` |

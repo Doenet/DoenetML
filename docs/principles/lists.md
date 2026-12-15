@@ -421,8 +421,8 @@ name or property after a collection free for the collection's own.
 
 | Written                                                                                                         | Result                                                                                    |
 | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0) (2, 0) 2 2`                                                                 |
-| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>`                  | shows `(1, 0) (2, 0)` and an error box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0), (2, 0) 2 2`                                                                 |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>`                  | shows `(1, 0), (2, 0)` and an error box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
 | `<list name="l">x y</list><p>$l.text</p>`                                                                       | shows `x, y` and an error box; an error at `$l.text`                                             |
 | `<list name="l">1 2 3</list><p>$l.numComponents</p>`                                                            | shows `1, 2, 3` and an error box; an error at `$l.numComponents`, suggesting `$l.numItems`       |
 | `<list name="l" hide>1 2</list><p>$l.hide</p>`                                                                  | shows `true`                                                                              |

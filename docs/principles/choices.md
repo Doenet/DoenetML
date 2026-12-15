@@ -213,7 +213,7 @@ worse than a missed one.
 | Written | Result |
 |---|---|
 | `<selectFromSequence name="a" from="1" to="2" hide/><selectFromSequence name="b" from="1" to="2" exclude="$a" hide/><number>$a+$b</number>` | shows `3`, in every variant; an info at the second tag that its variants may repeat (CHOICES-2.10) |
-| `<repeatForSequence from="1" to="3" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>` | shows `1 2 3`; an info at the `<selectFromSequence>` that variants may repeat (CHOICES-2.10) |
+| `<repeatForSequence from="1" to="3" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>` | shows `1, 2, 3`; an info at the `<selectFromSequence>` that variants may repeat (CHOICES-2.10) |
 | `<graph><point name="P">(3,2)</point></graph><selectFromSequence from="1" to="$P.x"/>` | shows `[graph]` and an error box; an error at `to="$P.x"` (today `e0070`) |
 | `<sampleRandomNumbers name="r" from="1" to="5" type="discreteUniform"/><selectFromSequence from="1" to="$r"/>` | shows `«r»` and an error box; an error at `to="$r"`: "a sampler, which draws again" |
 
@@ -365,7 +365,7 @@ at load (CHOICES-2.5).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2 3`, in every variant; an info at the tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2, 3`, in every variant; an info at the tag that variants may repeat (CHOICES-2.10) |
 | `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows an error box; an error at the tag, in every variant, and an info there that variants may repeat (CHOICES-2.10) |
 
 **Related.** CHOICES-1.2, CHOICES-2.5.
@@ -493,7 +493,7 @@ as `selectWeight`, isn't held to this rule. The list of forms may grow.
 | Written | Result |
 |---|---|
 | `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a^2+5"/>` | shows `«a»` and an error box; an error at `to="$a^2+5"` that quotes `$a^2` |
-| `<selectFromSequence name="a" from="3" to="3" hide/><number name="m">$a + 2</number><selectFromSequence from="1" to="$m" numToSelect="5" sort/>` | shows `5 1 2 3 4 5`; no error, and an info at the last tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence name="a" from="3" to="3" hide/><number name="m">$a + 2</number><selectFromSequence from="1" to="$m" numToSelect="5" sort/>` | shows `5 1, 2, 3, 4, 5`; no error, and an info at the last tag that variants may repeat (CHOICES-2.10) |
 
 **Why.** A selection that can't be analysed can't be proven at load (CHOICES-2.5).
 
@@ -541,7 +541,7 @@ an error at a component on it, and the rest renders (DIAGNOSTICS-2.5).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>` | shows `1 2 3 3`; no error, and an info at the first tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>` | shows `1, 2, 3 3`; no error, and an info at the first tag that variants may repeat (CHOICES-2.10) |
 | `<selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>` | shows two error boxes; an error at `$b` and at `$a`, and an info at the first tag that variants may repeat (CHOICES-2.10) |
 
 **Related.** CHOICES-2.5, DIAGNOSTICS-2.5, NAMES-1.7.
@@ -746,11 +746,11 @@ Branches need not agree on anything else: only a reference that needs one type i
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case></conditionalContent><p>[$x]</p>` | shows `[false] [＿]`. Check `b`: `[true] 1 [1]` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><number name="x">1</number></case><else><math name="x">y</math></else></conditionalContent><p>$x</p>` | shows `[false] y y`. Check `b`: `[true] 1 1` |
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><group name="x"><math>1</math></group></case><else><math name="x">2</math></else></conditionalContent><p>\|$x\|</p>` | shows `[false] 2 \|2\|`. Check `b`: `[true] 1 \|1\|` |
-| `<booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p>$x[2]</p>` | shows `[false] 3 3 3`. Check `b`: `[true] 1 2 2` |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p>$x[2]</p>` | shows `[false] 3, 3 3`. Check `b`: `[true] 1, 2 2` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math></else></conditionalContent><p>$cc[1]</p>` | shows `[false] 3` and an error box; an error at `$cc[1]` |
 | `<math name="x">3</math><booleanInput name="b"/><conditionalContent><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent><p>$x</p>` | shows `3 [false] 2` and an error box; an error at `$x` |
 | `<select name="s"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>\|$x\|$s.x\|</p>` | shows `«a» \|«a»\|«a»\|`, in every variant |
-| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">1</math></option></select><p>\|$x\|$s[2].x\|</p>` | shows `1 1 \|` an error box `\|1\|`; an error at `$x` |
+| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">1</math></option></select><p>\|$x\|$s[2].x\|</p>` | shows `1, 1 \|` an error box `\|1\|`; an error at `$x` |
 
 **Exceptions.**
 - Which names a `<case>` or an option itself can be reached by: an extend of a `case`, `else` or
@@ -933,7 +933,7 @@ only says how bare text becomes options.
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point></else></conditionalContent><p>$cc[2]</p>` | shows `[false] (3, 4) 4`. Check `b`: `[true] (1, 2) 2` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case></conditionalContent><p>\|$cc[2]\|</p>` | shows `[false] \|＿\|`, with an info at `$cc[2]`. Check `b`: `[true] (1, 2) \|2\|`, and the info goes |
 | `<select name="s"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select><p>\|$s[2]\|</p>` | shows `(«a», «b») \|«b»\|`, in every variant |
-| `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p>\|$s[2]\|</p>` | shows `(1, 2) (1, 2) \|(1, 2)\|` |
+| `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><p>\|$s[2]\|</p>` | shows `(1, 2), (1, 2) \|(1, 2)\|` |
 | `<select name="s"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><select name="t" extend="$s"/><p>\|$t[2]\|</p>` | shows `(1, 2) (1, 2) \|2\|` |
 | `<conditionalContent name="cc" condition="true"><math>1</math></conditionalContent><p>$cc.numItems</p>` | shows `1` and an error box; an error at `$cc.numItems` |
 | `<select><option><math>x</math></option><option><text>hi</text></option></select>` | shows `«a»`, with no diagnostic, in every variant |
