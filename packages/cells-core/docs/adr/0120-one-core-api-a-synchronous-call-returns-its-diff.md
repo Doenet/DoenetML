@@ -268,9 +268,22 @@ rewrites go away once PreTeXt export is on the API.
 **What a flag may do.** A flag may change only how a document is presented:
 what is shown, hidden or revealed, and how it is drawn. It never changes a
 document's values, its credit or its structure. Every flag, present and
-future, is judged against this rule. Two existing flags do not meet it:
-`autoSubmit` and `maxNumAttempts` change when credit is taken and how much
-(Open question 3).
+future, is judged against this rule, and it holds with no exceptions: no
+flag can change a grade. So `autoSubmit` (an answer is submitted as its
+response changes, which decides when credit is recorded) and
+`maxNumAttempts` (a cap the host sets on top of the author's, which decides
+whether a later submission earns any) are not flags. They move into the
+attempt options `load` takes, beside `attemptNumber`:
+
+```ts
+interface Attempt {
+    activityId?: string;
+    docId?: string;
+    attemptNumber?: number;
+    autoSubmit?: boolean;
+    maxNumAttempts?: number | null;
+}
+```
 
 The editor's Lezer syntax highlighting is not a core consumer and stays as
 it is.
@@ -723,6 +736,8 @@ these change:
   source tree become two display flags, `graphRenderer` and
   `revealCascades`, which win over the author's attributes when set.
 - Flags change only presentation, never values, credit or structure.
+  `autoSubmit` and `maxNumAttempts` are no longer flags: a host sets them in
+  the attempt options of `load`, beside `attemptNumber`.
 - The flat DAST is a visibility boundary: what a flag hides is not sent.
 - A call's result has a viewer-facing part (`diff`, `requests`) and a
   host-only part; a remote wrapper forwards only the first.
@@ -807,7 +822,8 @@ step 6, once the API is ready.
 1. **New package and generated types.** Create the package. Declare the
    API's types in Rust as serde types and generate their TypeScript into the
    package. Move `DoenetMLFlags` and `defaultFlags` to `@doenet/utils`,
-   re-exported from `packages/doenetml`.
+   re-exported from `packages/doenetml`; the API's flags leave out
+   `autoSubmit` and `maxNumAttempts`, which are attempt options.
 2. **Measure analysis.** A quick measurement, before the API is fixed: time
    name resolution alone on large documents, for a keystroke's worth of
    change, and find whether the compile can stop after it. The answer
@@ -842,14 +858,16 @@ step 6, once the API is ready.
    network client can share. `cells/events.ts` moves with them, and builds
    its statements from the calls and their results instead of reading the
    bridge. It still translates renderer actions into requests, for the
-   prototype.
+   prototype, and it maps the hosts' `autoSubmit` and `maxNumAttempts`
+   flags onto the attempt options, so no host changes.
 7. **Cells headless.** Replace `headless.ts` with the adapter of step 4, so
    the cells `HeadlessCore` is a thin adapter over the API everywhere. This
    fixes drift 1–11.
 8. **Headless grading.** Let `doenetml-headless` call the cells API
    directly when it runs the cells core: `setValue` becomes property
-   requests, grading reads the credit as last submitted, and
-   `checkSavedState` reads the envelope.
+   requests, grading reads the credit as last submitted, `checkSavedState`
+   reads the envelope, and the `autoSubmit` and `maxNumAttempts` it receives
+   as flags are passed as attempt options.
 9. **Prototype viewer.** Move it to the wrapper's protocol, in which a
    call's reply is the viewer-facing part of its `CallResult`, and its
    renderers to property requests and the verbs. Remove `cells/actions.ts`.
@@ -878,8 +896,10 @@ Decision 2), the parts written in TypeScript today (the flat DAST moves
 into Rust before the cut-over; the parser stays in TypeScript until a native
 core is wanted; Decisions 2 and 10) and the JavaScript core in the docs
 cases (both cores run them through `HeadlessCore` until it is retired,
-each checked against the cases' expectations; Decision 8). When the
-JavaScript core is retired is outside this ADR.
+each checked against the cases' expectations; Decision 8) and the flags
+that change credit (`autoSubmit` and `maxNumAttempts` become attempt
+options, Decision 2). When the JavaScript core is retired is outside this
+ADR.
 
 1. **Analysis cost.** The cells core resolves names during its compile. Can
    that resolution run without the later stages, fast enough for every
@@ -891,9 +911,3 @@ JavaScript core is retired is outside this ADR.
    names (`DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange`,
    `DocumentAnalysis`) are working names too, as is the choice of generator
    (tsify, as the old Rust core uses, or ts-rs).
-3. **Flags that change credit.** `autoSubmit` (an answer is submitted as
-   its response changes) and `maxNumAttempts` (a cap the host sets on top of
-   the author's) change credit, so under the rule in Decision 2 they are not
-   flags. Should they become load options of the attempt, beside
-   `attemptNumber`, which a host sets the same way but which the rule does
-   not cover, or stay flags as a named exception?
