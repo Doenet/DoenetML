@@ -197,6 +197,29 @@ describe("Point and vector lists as list components @group4", async () => {
     );
 
     it(
+        "a <controlVectors>, which is not a list, keeps its number of dimensions",
+        { tags: principle("LISTS-1.3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <graph description="a curve">
+      <curve through="(1,2) (3,4)">
+        <bezierControls><controlVectors name="cv">(1,0)</controlVectors></bezierControls>
+      </curve>
+    </graph>
+    <p name="p">$cv.numDimensions</p>
+    `,
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
+                p: "2",
+            });
+            expect(core.core!.diagnostics.map((d: any) => d.code)).not.includes(
+                "doenet-w0200",
+            );
+        },
+    );
+
+    it(
         "the points are drawn in a graph and dragged one by one",
         { tags: ["internal"] },
         async () => {

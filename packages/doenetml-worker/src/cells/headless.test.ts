@@ -74,6 +74,23 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("reads the properties of a list with a type, which are a <list>'s", async () => {
+        const core = await factory.create({
+            doenetML: `<list type="number" name="l">1 2 3</list><list type="point" name="pl">(1,2) (3,4)</list>`,
+        });
+        expect(
+            await core.readProperties(await componentIdx(core, "l"), [
+                "numItems",
+            ]),
+        ).toEqual({ numItems: 3 });
+        expect(
+            await core.readProperties(await componentIdx(core, "pl"), [
+                "numItems",
+            ]),
+        ).toEqual({ numItems: 2 });
+        await core.terminate();
+    });
+
     it("reads a component's children, and leaves out a prop the core keeps for itself", async () => {
         const core = await factory.create({
             doenetML: `<p name="p">a <text name="t">b</text> <math name="m">x</math></p>`,

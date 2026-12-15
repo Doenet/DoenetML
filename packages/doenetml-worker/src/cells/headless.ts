@@ -27,7 +27,11 @@ import {
     Core,
     dast_positions_json,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import {
+    isTypedListTag,
+    lezerToDast,
+    normalizeDocumentDast,
+} from "@doenet/parser";
 import {
     cidFromText,
     type DiagnosticRecord,
@@ -92,7 +96,9 @@ export async function createCellsHeadlessCoreFactory({
 type PropertyType = { type: string; isArray: boolean };
 
 /** Properties by component type: the schema's `properties`, the public
- * state variables of DoenetML, with each one's type. */
+ * state variables of DoenetML, with each one's type. A typed list
+ * (`numberList`, …), which is not a tag (the parser rewrites a typed list
+ * tag to a `<list>`), has the properties of a `<list>`. */
 let propertiesByType: Map<string, Map<string, PropertyType>> | null = null;
 
 function propertiesOf(componentType: string): Map<string, PropertyType> {
@@ -109,7 +115,13 @@ function propertiesOf(componentType: string): Map<string, PropertyType> {
             ]),
         );
     }
-    return propertiesByType.get(componentType) ?? new Map();
+    return (
+        propertiesByType.get(componentType) ??
+        (isTypedListTag(componentType)
+            ? propertiesByType.get("list")
+            : undefined) ??
+        new Map()
+    );
 }
 
 async function createCellsHeadlessCore(
