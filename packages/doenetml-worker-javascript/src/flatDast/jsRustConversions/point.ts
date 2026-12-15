@@ -2,10 +2,13 @@
  * Conversion from javascript to rust for the point component
  */
 export function pointJsToRust(props: Record<string, any>) {
-    const numericalXs = props.numericalXs;
+    // a point of no coordinates (a blank, as `<point>$b</point>` of a
+    // boolean is, VALUES-1.4), whose entry in a list gives none, has an
+    // `x` that is not a number
+    const numericalXs = props.numericalXs ?? [];
 
     props.x = {
-        math_object: numericalXs[0].toString(),
+        math_object: (numericalXs[0] ?? NaN).toString(),
     };
 
     if (numericalXs.length >= 2) {

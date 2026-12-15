@@ -204,6 +204,67 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     Ok(out)
 }
 
+/// Whether an item of type `ty` is one a list with a written value,
+/// point, vector or interval `type` reads as if wrapped in the type's tag
+/// (LISTS-2.8): a value (an input or an `<angle>` as its value), a point,
+/// a vector or an interval. What the tag makes of it is what the entry is: a blank, with
+/// the warning the tag gives, where that is not a value of the type
+/// (VALUES-1.4).
+fn is_read_as_entry(ty: ComponentType) -> bool {
+    use crate::components::types::{StandsIn, is_a};
+    use ComponentType as C;
+    if let Some(StandsIn::IsItsValue { ty: value, .. }) = ty.typing().and_then(|t| t.stands_in) {
+        return is_read_as_entry(value);
+    }
+    [
+        C::Interval,
+        C::Math,
+        C::Text,
+        C::Boolean,
+        C::Point,
+        C::Vector,
+    ]
+    .into_iter()
+    .any(|c| is_a(ty, c))
+}
+
+/// The error of a `<list>` whose literal `type` is `written` for a
+/// component written in it of type `item` that the type's tag can't read
+/// (LISTS-2.8, `doenet-e0076`): an object other than a point, a vector or
+/// an interval, or content. A `<line>` or a `<label>` among them is refused
+/// even where the type's tag reads the value it shows (a `<label>` among
+/// texts, a `<line>` among maths): this core's `<text>` and `<math>` read
+/// neither written in them, and a list let through here would leave it
+/// out (#3163). `None` where it is read, or where its type is decided by
+/// what is in it (a `<sort>`), which the list reads as it plans.
+pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
+    use crate::components::types::{StandsIn, TypeKind};
+    let w = written.trim();
+    let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
+    let refused = !is_read_as_entry(item)
+        && item.typing().is_some_and(|ty| {
+            !matches!(ty.stands_in, Some(StandsIn::IsItsValue { .. }))
+                && matches!(ty.kind, TypeKind::Object | TypeKind::Content)
+        });
+    refused.then(|| Error::ListKindsMix {
+        tag: "list".into(),
+        kinds: format!("{t}, {}", item.tag()),
+    })
+}
+
+/// The type `written`, a list's literal `type` in any letter case, names,
+/// spelled as its tag (`Math` is `math`), where its list reads an entry of
+/// another type as if wrapped in the type's tag (LISTS-2.8): a value type,
+/// `point`, `vector` or `interval`. An extend of a list with such a `type`
+/// reads its added children so too.
+pub(crate) fn type_converting_entries(written: &str) -> Option<&'static str> {
+    let w = written.trim();
+    TYPES
+        .iter()
+        .find(|(t, _)| t.eq_ignore_ascii_case(w))
+        .map(|(t, _)| *t)
+}
+
 /// Whether `type="tag"` of type `ty` makes a list of those components
 /// (LISTS-2.8): an object or content, not an input, a composite or a value.
 fn holds_components_of(ty: ComponentType) -> bool {

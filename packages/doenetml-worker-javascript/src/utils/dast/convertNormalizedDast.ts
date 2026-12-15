@@ -1191,13 +1191,14 @@ export async function normalizedDastToSerializedComponents(
     // it is made the typed list of that type, before anything reads it: the
     // sugar, which splits its text by its type, and the checks after it,
     // which see the typed list. First, so an answer's type reads it typed.
-    diagnostics.push(
-        ...decideListTypesAtLoad({
-            serializedComponents: expandedRoot,
-            componentInfoObjects,
-            sources: normalized_root.sources,
-        }),
-    );
+    const listTypes = decideListTypesAtLoad({
+        serializedComponents: expandedRoot,
+        componentInfoObjects,
+        sources: normalized_root.sources,
+        nComponents,
+    });
+    diagnostics.push(...listTypes.diagnostics);
+    nComponents = listTypes.nComponents;
 
     // A math is one value, and each `<math>` in a list of maths or numbers
     // is one entry, so one written there with a comma outside brackets

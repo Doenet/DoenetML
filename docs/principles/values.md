@@ -20,7 +20,8 @@ is a reader entering `x` in the input `mi`.
 **Rule.** A reference inside a `<math>`, `<number>`, `<text>` or `<boolean>`, an operator or an
 attribute acts as the referent's current value written at that place, read as the type the place
 wants. In a `<p>` it shows the value. A value that has no reading as that type is what that type
-makes of it: a math with no numeric value is `NaN` in a `<number>`.
+makes of it: a math with no numeric value is `NaN` in a `<number>`. A point in a `<text>` is its
+coordinates, and a vector its displacement, shown as a tuple.
 
 **Examples.**
 | Written | Result |
@@ -29,6 +30,8 @@ makes of it: a math with no numeric value is `NaN` in a `<number>`.
 | `<number name="n">5</number><p>$n</p>` | shows `5 5` |
 | `<math name="q">x</math><number>$q</number>` | shows `x NaN` |
 | `<point name="P">(1,2)</point><boolean>$P = (1,2)</boolean>` | shows `(1, 2) true` |
+| `<point name="P">(1,2)</point><text>$P</text>` | shows `(1, 2) (1, 2)` |
+| `<vector name="v" tail="(1,1)" head="(2,4)"/><text>$v</text>` | shows `(1, 3) (1, 3)`: its displacement |
 | `<number name="n">2</number><sequence length="$n"/>` | shows `2 1, 2` |
 
 **Exceptions.** A value of a type the place can't read (a boolean in a math, a text in a boolean)
@@ -39,7 +42,8 @@ reference written inside a value component: VALUES-1.5.
 **Related.** VALUES-1.4, VALUES-1.5, VALUES-2.1, VALUES-2.2, VALUES-2.7, REFERENCES-1.2,
 REFERENCES-1.3, ATTRIBUTES-1.2.
 
-**Status.** Holds.
+**Status.** Known violations: #3254 (the JavaScript core leaves a vector out of a `<text>`, with
+a warning).
 
 ### VALUES-1.5: what is written inside a value component is part of its value
 
@@ -326,7 +330,8 @@ one-dimensional in the JavaScript core).
 
 ### VALUES-1.4: booleans, numbers and texts don't turn into each other where a value is read
 
-**Rule.** A boolean is not a number, and a number, a math or a text is not a boolean. Where one is
+**Rule.** A boolean is not a number, and a number, a math, a text, a point or a vector is not a
+boolean. Where one is
 read as the other (in a tag's content, an operator, an attribute), it is a type mix: a blank in its
 place, with a warning at it that says how to ask. `<number convertBoolean>` counts every boolean
 in its expression as `1` or `0`, and a comparison (`$n != 0`, `$t = true`) decides a boolean.
@@ -343,6 +348,7 @@ asks for the count: `true` is full credit and `false` none.
 | `<boolean name="b">true</boolean><number convertBoolean>$b + 1</number>` | shows `true 2` |
 | `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, a warning at `$n` |
 | `<boolean>1</boolean>` | shows `false`, a warning at the `<boolean>` |
+| `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, a warning at `$P` |
 | `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
 | `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
 | `<text name="t">3</text><boolean>$t > 2</boolean>` | shows `3 false`, a warning at `$t` |

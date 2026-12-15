@@ -186,9 +186,11 @@ export class CellsTable {
         return this.core.component_tag(c) ?? this.componentType(c);
     }
 
+    /** `c`'s parent, or null for the root, and for an index past the
+     * columns (a component of an earlier build), so that a walk up ends. */
     parent(c: number): number | null {
         const p = this.cols.parent[c];
-        return p === NONE ? null : p;
+        return p === undefined || p === NONE ? null : p;
     }
 
     /** The component `c` is a reference to (`$P`, an `extend`, a container

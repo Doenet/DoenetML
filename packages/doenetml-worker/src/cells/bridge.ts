@@ -615,7 +615,13 @@ export class CellsBridge {
     /** The last tick's failed rebuild, as a diagnostic, and the component
      * its error box follows: the input whose change was refused. Null when the
      * last tick's rebuild did not fail. */
-    rebuildFailure: { diagnostic: Diagnostic; at: number } | null = null;
+    rebuildFailure: {
+        diagnostic: Diagnostic;
+        at: number;
+        /** The element whose children show the error box, found while `at`
+         * named a component of the current table. */
+        owner: number | null;
+    } | null = null;
 
     /**
      * Record the tick's failed rebuild, `d` (null when its rebuild did not
@@ -624,12 +630,18 @@ export class CellsBridge {
      */
     _setRebuildFailure(d: Diagnostic | null): number[] {
         const owners: number[] = [];
-        if (this.rebuildFailure) {
-            const owner = this._ownerElement(this.rebuildFailure.at);
-            if (owner !== null) owners.push(owner);
+        // The error box's element as it was found, not walked for again: if
+        // this tick rebuilt, every component is renumbered and the table,
+        // until it is reloaded below, views the arrays the core freed, which
+        // may hold anything, a parent cycle included.
+        if (this.rebuildFailure?.owner != null) {
+            owners.push(this.rebuildFailure.owner);
         }
         this.rebuildFailure = null;
         if (d && d.node !== undefined) {
+            // A failed rebuild leaves the table as it was, but the attempt
+            // may have grown the memory it is a view of.
+            this.table.sync();
             let at: number | null = null;
             for (let c = 0; c < this.table.length; c++) {
                 if (this.table.node(c) === d.node) {
@@ -638,8 +650,8 @@ export class CellsBridge {
                 }
             }
             if (at !== null) {
-                this.rebuildFailure = { diagnostic: d, at };
                 const owner = this._ownerElement(at);
+                this.rebuildFailure = { diagnostic: d, at, owner };
                 if (owner !== null) owners.push(owner);
             }
         }
@@ -648,12 +660,15 @@ export class CellsBridge {
 
     /** The id of the element whose children show component `c`: its own
      * element's parent's, through components that stand as their
-     * children. */
+     * children. A walk longer than the table has components is a cycle,
+     * which only a stale view of the columns can hold: it finds nothing
+     * rather than spin. */
     _ownerElement(c: number): number | null {
+        let steps = this.table.length;
         for (
             let p = this.table.parent(c);
-            p !== null;
-            p = this.table.parent(p)
+            p !== null && steps > 0;
+            p = this.table.parent(p), steps--
         ) {
             const id = this._idByComponent.get(p);
             if (id !== undefined && this._sent.has(id)) return id;
