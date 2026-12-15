@@ -1694,7 +1694,9 @@ mod tests {
         // flag, which a section-wide check work's limit is under.
         // #2945 added `host_word`, a word of the document's language the
         // host gave the load (a section's name and title template).
-        const PLAN_CTX_METHODS: usize = 67;
+        // `last_child` came with a section's title that is not literal
+        // text, which reads its `<title>` child's `value`.
+        const PLAN_CTX_METHODS: usize = 68;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
