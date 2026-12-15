@@ -178,7 +178,7 @@ synchronous. The only asynchronous step is getting the core at all, which
 instantiates its WebAssembly once per thread:
 
 ```ts
-const core: DoenetCore = await loadCellsCore();
+const core: DoenetCore = await loadCore(); // from @doenet/doenetml-core
 const doc: DoenetDocument = core.createDocument({ render: true });
 const first: CallResult = doc.load({ source, externals, flags, variantIndex, locale, attempt, savedState });
 ```
@@ -196,9 +196,9 @@ clock is its host's, which calls `advanceAnimation`.
 
 **The contract is the Rust API.** The API is the cells core's Rust
 `Document` (`crates/cells-core/src/document`) and the serde types it takes
-and returns. The TypeScript types are generated from them (tsify, ts-rs or
-similar; the old Rust core already generates its `*PropsInText` types with
-`tsify-next`), and WebAssembly and a future native core are two bindings of
+and returns. The TypeScript types are generated from them with
+`tsify-next`, which the old Rust core already uses for its `*PropsInText`
+types, so it adds no dependency. WebAssembly and a future native core are two bindings of
 one API. A TypeScript definition written beside a Rust one would drift from
 it, which is the problem this ADR exists to remove. Everything that crosses
 the boundary is plain, serializable data: no `Map`, no class instances, no
@@ -651,9 +651,10 @@ These stay outside the API, in the cells core's own test utilities:
 
 ### 10. Where it lives and how a consumer picks a core
 
-- **A new package.** The API, its types and the cells implementation are
-  built in a new package beside the existing ones (Open question 2 names
-  it). `@doenet/doenetml-worker` and `@doenet/doenetml-headless` are in use,
+- **A new package, `@doenet/doenetml-core`.** The API, its types and the
+  cells implementation are built in a new package beside the existing ones.
+  Its name does not say "cells", because the API is meant to be the core's
+  for good. `@doenet/doenetml-worker` and `@doenet/doenetml-headless` are in use,
   so they stay untouched until the API is ready, and are then moved onto it
   or retired in later migration steps.
 - The types (`DoenetCore`, `DoenetDocument`, `CallResult`, `FlatDastDiff`,
@@ -819,9 +820,11 @@ package and the Rust flat DAST, and change no existing consumer package
 (except moving `DoenetMLFlags`, with a re-export). The cut-over starts at
 step 6, once the API is ready.
 
-1. **New package and generated types.** Create the package. Declare the
-   API's types in Rust as serde types and generate their TypeScript into the
-   package. Move `DoenetMLFlags` and `defaultFlags` to `@doenet/utils`,
+1. **New package and generated types.** Create `@doenet/doenetml-core`.
+   Declare the API's types in Rust as serde types and generate their
+   TypeScript into the package with `tsify-next`. Settle the types' names
+   here; `DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange` and
+   `DocumentAnalysis` are working names until then. Move `DoenetMLFlags` and `defaultFlags` to `@doenet/utils`,
    re-exported from `packages/doenetml`; the API's flags leave out
    `autoSubmit` and `maxNumAttempts`, which are attempt options.
 2. **Measure analysis.** A quick measurement, before the API is fixed: time
@@ -898,16 +901,12 @@ core is wanted; Decisions 2 and 10) and the JavaScript core in the docs
 cases (both cores run them through `HeadlessCore` until it is retired,
 each checked against the cases' expectations; Decision 8) and the flags
 that change credit (`autoSubmit` and `maxNumAttempts` become attempt
-options, Decision 2). When the JavaScript core is retired is outside this
-ADR.
+options, Decision 2) and names (the package is `@doenet/doenetml-core`,
+the generator `tsify-next`, and the types' names are settled in migration
+step 1; Decisions 1 and 10). When the JavaScript core is retired is outside
+this ADR.
 
 1. **Analysis cost.** The cells core resolves names during its compile. Can
    that resolution run without the later stages, fast enough for every
    keystroke? Measured early, in migration step 2; if not, `analyze` takes
    edits incrementally, and its shape changes before the API is fixed.
-2. **Names.** The new package needs a name. `@doenet/cells-document` says
-   what it holds today; `@doenet/doenetml-core` would outlast the cells
-   name if the API is meant to be the core's for good. The types'
-   names (`DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange`,
-   `DocumentAnalysis`) are working names too, as is the choice of generator
-   (tsify, as the old Rust core uses, or ts-rs).
