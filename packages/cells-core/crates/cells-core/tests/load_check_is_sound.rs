@@ -131,6 +131,15 @@ const HOLES: &[(&str, &str)] = &[
         </repeatForSequence>
         <number name="y">$o[2].r[2].x</number>"#,
     ),
+    (
+        // A whole iteration whose one component is an error box: the check
+        // reads the missing value, and the build once refused the box as a
+        // referent with no default prop (from `unit-circle-labeling`).
+        "whole-iteration-of-a-box",
+        r#"<numberInput name="n" value="1"/>
+        <repeatForSequence name="r" length="$n"><boolean>1=<point>$q</point></boolean></repeatForSequence>
+        <boolean name="b">$r[2]</boolean>"#,
+    ),
 ];
 
 /// Documents with a counted value, one that follows the counts: a
