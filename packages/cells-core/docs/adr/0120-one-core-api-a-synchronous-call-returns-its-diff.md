@@ -249,6 +249,13 @@ with another call (`grantSolutionView`). The core never waits.
 `stateChanged` tells the consumer that `saveState()` would now give
 something new. When to save, and how often, is the consumer's choice.
 
+A failure is also a result, never a later event. A refused action, a failed
+rebuild and a document that cannot go on (a cycle found after load, which
+the JavaScript core reports today as `documentStopped`) are each the
+`ok: false` result of the call that met them, with the diagnostics that say
+why. After a fatal result, every later call returns the same result until
+the document is loaded again.
+
 ### 3. Reads are pure
 
 ```ts
