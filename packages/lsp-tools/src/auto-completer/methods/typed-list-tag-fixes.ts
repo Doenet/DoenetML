@@ -91,11 +91,19 @@ export function getTypedListTagFixes(
                 newText: newType,
             });
         }
-        // the closing tag, unless the element closes itself
-        const written = source.slice(elementStart, elementEnd);
+        // the closing tag, if it is written: after the last child, so that
+        // an unclosed element's last child, closed with the same tag
+        // (`<mathList>1 <mathList>2</mathList>`), keeps its own
+        const afterChildren = Math.max(
+            elementStart,
+            ...element.children.map(
+                (child) => child.position?.end.offset ?? elementStart,
+            ),
+        );
+        const written = source.slice(afterChildren, elementEnd);
         const closeAt = written.lastIndexOf(`</${tag}`);
-        if (!written.endsWith("/>") && closeAt > 0) {
-            const closeNameStart = elementStart + closeAt + 2;
+        if (!written.endsWith("/>") && closeAt >= 0) {
+            const closeNameStart = afterChildren + closeAt + 2;
             edits.push({
                 range: range(closeNameStart, closeNameStart + tag.length),
                 newText: "list",

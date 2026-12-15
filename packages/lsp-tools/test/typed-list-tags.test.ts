@@ -107,4 +107,25 @@ describe("typed list tags in the editor", () => {
             'Rewrite `<mathList>` as `<list type="math">`',
         ]);
     });
+
+    it("leaves the closing tag of a typed list tag in an unclosed one of the same name to the inner tag's fix", () => {
+        for (const [source, fixed] of [
+            [
+                `<mathList>1 <mathList>2</mathList>`,
+                `<list type="math">1 <list type="math">2</list>`,
+            ],
+            [
+                `<p><mathList>1 <mathList>2</mathList></p>`,
+                `<p><list type="math">1 <list type="math">2</list></p>`,
+            ],
+        ]) {
+            expect(applyFixes(source)).toBe(fixed);
+            // the outer tag's fix alone renames only its opening tag
+            const [outer] = completer(source).getTypedListTagFixes();
+            expect(outer.edits.map((edit) => edit.newText)).toEqual([
+                "list",
+                ' type="math"',
+            ]);
+        }
+    });
 });
