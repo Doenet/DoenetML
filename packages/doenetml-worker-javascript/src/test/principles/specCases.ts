@@ -5,7 +5,7 @@
  * info string is `yaml case`, under the statement it checks:
  *
  * ````markdown
- * ### point-1.2: `x`, `y` and `z` come before `coords` and the content
+ * ### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
  *
  * ```yaml case
  * name: x overrides the content's first coordinate
@@ -15,10 +15,11 @@
  * ````
  *
  * The case checks the statement whose heading is the nearest above it
- * (`### point-1.2: …`, `### INTERACTION-1.4: …`): its id is the case's
- * first, so the YAML doesn't repeat it. `principle`, if given, names more
- * ids the case checks too. A case under no statement heading (before the
- * first, or after a heading that isn't one) is an error.
+ * (`### point.attribute-order: …`, `### INTERACTION-1.4: …`): its id is
+ * the case's first, so the YAML doesn't repeat it. `principle`, if given,
+ * names more ids the case checks too. A case under no statement heading
+ * (before the first, or after a heading that isn't one, such as a `##`
+ * heading that groups statements and carries no id) is an error.
  *
  * The YAML is read as YAML 1.2 (`yaml`). The format is described in
  * `docs/principles/README.md` ("Cases"), and the tag specs' use of it in
@@ -291,11 +292,13 @@ export function casesFromMarkdown(markdown: string, doc: string): Case[] {
             continue;
         }
         if (/^#{1,6}\s/.test(line)) {
-            const heading =
-                headingRegex.exec(line) ?? tagHeadingRegex.exec(line);
-            statement = heading
-                ? `${heading[1]}-${heading[2]}.${heading[3]}`
-                : undefined;
+            const principleHeading = headingRegex.exec(line);
+            const tagHeading = tagHeadingRegex.exec(line);
+            statement = principleHeading
+                ? `${principleHeading[1]}-${principleHeading[2]}.${principleHeading[3]}`
+                : tagHeading
+                  ? `${tagHeading[1]}.${tagHeading[2]}`
+                  : undefined;
         }
         i++;
     }

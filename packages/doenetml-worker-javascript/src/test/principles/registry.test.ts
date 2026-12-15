@@ -106,8 +106,11 @@ describe("The principle registry", () => {
         }
     });
 
-    it("finds the tag statements in docs/tags, each id once, numbered 1, 2, 3, … per tag and tier in the tag's own file", () => {
+    it("finds the tag statements in docs/tags, each id once, in the tag's own file", () => {
         const statements = readTagStatements();
+        // A guard on the parser: none would mean a heading format it no
+        // longer reads.
+        expect(statements.length).toBeGreaterThan(10);
         const ids = statements.map((s) => s.id);
         expect(ids.filter((id, i) => ids.indexOf(id) !== i)).eqls([]);
         // A tag statement's id is not a principle's.
@@ -117,17 +120,8 @@ describe("The principle registry", () => {
         expect(
             Object.values(principles).filter((p) => p.kind === "tag").length,
         ).eq(ids.length);
-        const numbers = new Map<string, number[]>();
         for (const s of statements) {
             expect(s.doc, `${s.id} (${s.doc}:${s.line})`).eq(`${s.tag}.md`);
-            const key = `${s.tag}-${s.tier}`;
-            numbers.set(key, [...(numbers.get(key) ?? []), s.number]);
-        }
-        for (const [key, list] of numbers) {
-            expect(
-                [...list].sort((a, b) => a - b),
-                `${key}.n`,
-            ).eqls(list.map((_, i) => i + 1));
         }
         expect(malformedTagHeadings()).eqls([]);
     });
@@ -138,31 +132,42 @@ describe("The principle registry", () => {
             path.join(dir, "point.md"),
             [
                 "# `<point>`",
-                "### point-1.1: a point's coordinates come from its content",
+                "## Coordinates",
+                "### point.coordinates: a point's coordinates are one value",
                 "```yaml case",
-                "### point-1.9: inside a fence, not a heading",
+                "### point.fixed: inside a fence, not a heading",
                 "```",
-                "### point-2.1: an invariant",
+                "## Dragging",
+                "### point.drag-saved: a dragged point is saved",
                 "### Notes",
-                "### point-1.x: misspelled",
+                "### point.Drag: an uppercase slug",
+                "### point.drag_saved: an underscore",
+                "### point.drag-: a trailing hyphen",
+                "### point.drag: ",
                 "### POINT-1.2: an uppercase id",
+                // The numbered ids from before are not ids now.
+                "### point-2.9: a numbered id",
                 // Inline code, not a fence: the heading after it is read.
-                '  ```` ```doenet test="point-2.1" ````, in a paragraph',
-                "### point-2.2: after inline code",
+                '  ```` ```doenet test="point.drag" ````, in a paragraph',
+                "### point.drag-2d: after inline code",
                 "~~~",
-                "### point-1.8: inside a fence of tildes",
+                "### point.label: inside a fence of tildes",
                 "~~~",
             ].join("\n"),
         );
-        writeFileSync(path.join(dir, "README.md"), "### point-1.5: no\n");
-        expect(readTagStatements(dir).map((s) => [s.id, s.tier])).eqls([
-            ["point-1.1", 1],
-            ["point-2.1", 2],
-            ["point-2.2", 2],
+        writeFileSync(path.join(dir, "README.md"), "### point.no: no\n");
+        expect(readTagStatements(dir).map((s) => [s.id, s.slug])).eqls([
+            ["point.coordinates", "coordinates"],
+            ["point.drag-saved", "drag-saved"],
+            ["point.drag-2d", "drag-2d"],
         ]);
         expect(malformedTagHeadings(dir)).eqls([
-            "point.md:8: ### point-1.x: misspelled",
-            "point.md:9: ### POINT-1.2: an uppercase id",
+            "point.md:10: ### point.Drag: an uppercase slug",
+            "point.md:11: ### point.drag_saved: an underscore",
+            "point.md:12: ### point.drag-: a trailing hyphen",
+            "point.md:13: ### point.drag: ",
+            "point.md:14: ### POINT-1.2: an uppercase id",
+            "point.md:15: ### point-2.9: a numbered id",
         ]);
     });
 
@@ -177,6 +182,16 @@ describe("The principle registry", () => {
         }
         expect(registered.has("tier3")).eq(true);
         expect(registered.has("changed")).eq(true);
+    });
+
+    it("principle() gives a tag statement's id and no tier, as it has none", () => {
+        const [id] = readTagStatements().map((s) => s.id);
+        expect(principle(id as any)).eqls([id]);
+        expect(principle(id as any, "INTERACTION-1.4")).eqls([
+            id,
+            "INTERACTION-1.4",
+            "tier1",
+        ]);
     });
 
     it("principle() gives the ids and the lowest tier", () => {
@@ -197,8 +212,15 @@ describe("The principle registry", () => {
         expect(() => principle("INTERACTION-1.99")).toThrow(
             /"INTERACTION-1.99" is not a principle/,
         );
-        expect(() => principle("nosuchtag-1.1")).toThrow(
-            /"nosuchtag-1.1" is not a principle .* or a tag statement/,
+        expect(() => principle("nosuchtag.slug")).toThrow(
+            /"nosuchtag.slug" is not a principle .* or a tag statement/,
+        );
+        expect(() => principle("point.nosuchstatement")).toThrow(
+            /"point.nosuchstatement" is not a principle .* or a tag statement/,
+        );
+        // a tag statement's numbered id from before
+        expect(() => principle("point-2.9")).toThrow(
+            /"point-2.9" is not a principle .* or a tag statement/,
         );
         expect(() => principle("interaction-1.4" as any)).toThrow(
             /not a principle/,
@@ -233,11 +255,10 @@ describe("The principle registry", () => {
         // tests: one on a `describe` tags every test in it.
         const lines: string[] = [];
         for (const tier of [1, 2]) {
-            const ids = [...counts.keys()].filter(
-                (id) =>
-                    principles[id].tier === tier &&
-                    principles[id].kind === "principle",
-            );
+            const ids = [...counts.keys()].filter((id) => {
+                const entry = principles[id];
+                return entry.kind === "principle" && entry.tier === tier;
+            });
             const named = ids.filter((id) => counts.get(id)! > 0);
             const unnamed = ids.filter((id) => counts.get(id) === 0);
             lines.push(

@@ -1,38 +1,49 @@
 # Tag specs
 
 Each file here states what one tag does, `<tag>.md` for `<tag>` ([point.md](point.md) is the
-first), as numbered statements with, under each, the cases that check it. The case runner runs
+first), as statements with, under each, the cases that check it. The case runner runs
 every case on the JavaScript core and the cells core, the same runner as the principle cases'
 (`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, under
 `Principle cases > <core> core > tags/<tag>.md`). The plan is #3250.
 
 What one tag does is stated here; what every tag of a kind does (`fixed`, a drag passing back, a
 reference) is stated by the [principles](../principles/README.md), and a tag spec names the
-principle rather than restating it. The author docs (`packages/docs-nextra`) say what authors are
-told, with examples; the edge cases are here, not there.
+principle rather than restating it.
+
+Tag specs are for testing: they state what the cores are checked against. They are independent of
+the author docs (`packages/docs-nextra`), which say what authors are told, with examples: a
+statement here is not what authors are told, nor a promise that the docs say it, and the docs
+aren't checked against it.
 
 ## A statement
 
 ```markdown
-### point-1.3: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
+## Coordinates
+
+### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
 
 **Statement.** One paragraph, in the words an author uses, saying what can be relied on.
 ```
 
-- **Id: `tag-t.n`.** The tag as an author writes it (`point`, `lineSegment`), which is also the
-  file's name; the tier `t`; and the statement's number among the tag's statements of that tier,
-  from 1. A new statement takes the next free number. The tag starts with a lowercase letter, so
-  an id never looks like a principle's (`INTERACTION-1.4`).
-- **Tier 1** is what authors are told: what a reference page says or should say. **Tier 2** is an
-  invariant that follows from tier 1 and the principles, which authors aren't told in so many
-  words. As for the principles, a new core must pass tier 1 and should hold tier 2.
+- **Id: `tag.slug`.** The tag as an author writes it (`point`, `lineSegment`), which is also the
+  file's name, then a dot and a slug that says what the statement is about: short, broad, and in
+  lowercase words joined by hyphens (`point.coordinates`, `point.drag-saved`). The id comes from
+  the statement's meaning, not from its place, so statements can be reordered and regrouped
+  without renaming them. The tag starts with a lowercase letter and is followed by a dot, so an id
+  never looks like a principle's (`INTERACTION-1.4`). A heading that starts like an id but isn't
+  one, such as the numbered form tag statements had before (`tag-t.n`), is an error.
+- **No tiers.** Unlike a principle, a tag statement has no tier: every statement is something the
+  cores are checked against, and naming one in a test adds no `tierN` tag.
+- **Groups.** Statements sit under ordinary `##` headings that group them (`## Coordinates`,
+  `## Dragging`). A group heading carries no id; it is for the reader, and the statements under it
+  can move to another group freely.
 - **Statement:** says nothing about any core, so either can be checked against it. Where it rests
   on a principle, it names the principle's id.
 
 The registry (`src/test/principles/registry.ts`) reads the headings, so a statement's id is a
-Vitest tag at once, and a JavaScript test may name it, `{ tags: principle("point-1.3") }`. The
-registry test checks that each id appears once, in its tag's file, numbered 1, 2, 3, … per tier,
-and that no heading looks like an id without being one.
+Vitest tag at once, and a JavaScript test may name it, `{ tags: principle("point.attribute-order") }`.
+The registry test checks that each id appears once, in its tag's file, and that no heading looks
+like an id without being one; `principle()` refuses an id that names no statement.
 
 ## A case
 
@@ -55,9 +66,10 @@ and described in the principles' README ([Cases](../principles/README.md#cases))
 `doenetML`, `expect`, `steps`, `variants` and `expectedFailures` mean what they mean there, and a
 case moves between a principle file and a tag spec mechanically. In short:
 
-- **The id comes from the heading.** The case checks the statement it sits under, whose id is its
-  first. `principle`, if given, names more ids it checks too (`principle: INTERACTION-1.2`). A
-  case under no statement heading is an error.
+- **The id comes from the heading.** The case checks the `###` statement it sits under, whose id
+  is its first. `principle`, if given, names more ids it checks too (`principle: INTERACTION-1.2`).
+  A case under no statement heading is an error, and so is one between a `##` group heading and
+  the group's first statement: any heading that isn't a statement's ends the statement above it.
 - **Quote what YAML would read otherwise.** `shows: [graph]` is a YAML list and `shows: true` a
   boolean: write `shows: "[graph]"`. The runner refuses a `shows` that isn't text, and any key it
   doesn't know.
