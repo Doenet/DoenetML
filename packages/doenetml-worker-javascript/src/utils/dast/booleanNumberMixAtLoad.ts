@@ -1820,6 +1820,14 @@ export function checkBooleanNumberMixAtLoad({
                     holder: SerializedComponent,
                     child: SerializedComponent,
                 ) {
+                    // A reference to what it is written in
+                    // (`<list type="boolean" name="x">$x.numItems</list>`)
+                    // is circular, the error the document reports when it
+                    // runs (DIAGNOSTICS-2.5): left as written, not made a
+                    // blank, which would hide it.
+                    if (refersTo(child, component)) {
+                        return;
+                    }
                     const value = valueOf(child);
                     if (value === undefined) {
                         if (
@@ -2122,6 +2130,18 @@ export function checkBooleanNumberMixAtLoad({
             offset >= start &&
             offset <= end
         );
+    }
+
+    /** Whether `child` is a reference that names `component`. */
+    function refersTo(
+        child: SerializedComponent,
+        component: SerializedComponent,
+    ): boolean {
+        if (child.componentType !== "_copy" || !child.extending) {
+            return false;
+        }
+        const ref: any = unwrapSource(child.extending as any);
+        return ref?.nodeIdx === component.componentIdx;
     }
 
     /** The offset in the source of the first thing in `component` written. */

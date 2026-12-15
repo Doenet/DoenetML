@@ -1294,6 +1294,33 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * Whether `child`, one of `parent`'s children, is written inside
+     * brackets opened in the text before it (`(` in `($mi, 5)`): a part of
+     * the one entry the brackets hold. Any closer closes any opener, as an
+     * interval's do (`(1, 2]`).
+     */
+    function inBrackets(
+        parent: SerializedComponent,
+        child: SerializedComponent,
+    ): boolean {
+        const children = parent.children ?? [];
+        let depth = 0;
+        for (const sibling of children.slice(0, children.indexOf(child))) {
+            if (typeof sibling !== "string") {
+                continue;
+            }
+            for (const character of sibling) {
+                if ("([{".includes(character)) {
+                    depth++;
+                } else if (")]}".includes(character) && depth > 0) {
+                    depth--;
+                }
+            }
+        }
+        return depth > 0;
+    }
+
+    /**
      * Wrap each child of `list`, of written `type` `written`, that is one
      * item of another type the typed list it is made doesn't take as it is
      * in the type's tag, as if written in it (LISTS-2.8): `<list
@@ -1348,6 +1375,12 @@ export function decideListTypesAtLoad({
                         !("Ref" in (child.extending as any)) ||
                         description.namesList(child)))
             ) {
+                continue;
+            }
+            if (inBrackets(list, child)) {
+                // a part of an entry the list's sugar makes of its text
+                // in brackets (`($mi, 5)` in a list of intervals), not an
+                // entry of its own
                 continue;
             }
             const item = items[0];
