@@ -2823,8 +2823,8 @@ describe("content and display (sweep 6)", () => {
 
 describe("refs and navigation (#2947)", () => {
     it("links each ref to the element the core resolved it to", async () => {
-        const bridge = await load(`<repeatForSequence name="r" length="3">
-<section name="sec"><p>body</p></section>
+        const bridge = await load(`<repeatForSequence name="r" length="3" valueName="v">
+<section name="sec"><title>Part $v</title><p>body</p></section>
 <p><ref to="$sec"/></p></repeatForSequence>
 <men name="e1">x</men>
 <p><ref to="$r[2].sec"/> <ref to="$e1"/> <ref to="https://doenet.org">site</ref> <ref to="$nope">none</ref></p>`);

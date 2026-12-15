@@ -23,7 +23,7 @@ fn at(doc: &Document, path: &str) -> CompIdx {
 fn a_ref_in_each_iteration_targets_that_iterations_section() {
     let doc = load_unpruned(
         r#"<repeatForSequence name="r" length="3" valueName="v">
-  <section name="sec"><p>Body $v</p></section>
+  <section name="sec"><title>Part $v</title><p>Body $v</p></section>
   <p><ref name="link" to="$sec"/></p>
 </repeatForSequence>"#,
     )
@@ -34,9 +34,9 @@ fn a_ref_in_each_iteration_targets_that_iterations_section() {
         let sec = at(&doc, &format!("r[{k}].sec"));
         assert_eq!(doc.components.link_target(link), Some(sec), "iteration {k}");
         // The link goes to the section whose title it shows: each
-        // iteration's section is numbered, so the titles differ.
-        assert_eq!(text(&doc, link, "linkText"), format!("Section {k}"));
-        assert_eq!(text(&doc, sec, "title"), format!("Section {k}"));
+        // iteration's title reads its own `$v`, so the titles differ.
+        assert_eq!(text(&doc, link, "linkText"), format!("Part {k}"));
+        assert_eq!(text(&doc, sec, "title"), format!("Part {k}"));
         assert!(!seen.contains(&sec), "iteration {k} has its own section");
         seen.push(sec);
     }
@@ -60,7 +60,7 @@ fn a_ref_to_a_numbered_equation_targets_the_equation() {
 fn an_indexed_path_targets_the_iteration_it_names() {
     let doc = load_unpruned(
         r#"<repeatForSequence name="r" length="3" valueName="v">
-  <section name="sec"><p>Body $v</p></section>
+  <section name="sec"><title>Part $v</title><p>Body $v</p></section>
 </repeatForSequence>
 <p><ref name="second" to="$r[2].sec"/></p>"#,
     )
@@ -70,7 +70,7 @@ fn an_indexed_path_targets_the_iteration_it_names() {
         doc.components.link_target(second),
         Some(at(&doc, "r[2].sec"))
     );
-    assert_eq!(text(&doc, second, "linkText"), "Section 2");
+    assert_eq!(text(&doc, second, "linkText"), "Part 2");
 }
 
 #[test]
