@@ -322,11 +322,16 @@ pub enum SymKind {
     /// 1 when the texts of inputs 0 and 1 (string ids) are equal as the
     /// current core compares an answer's texts, else 0: each trimmed and
     /// its first run of white space made one space, then, when
-    /// `case_insensitive`, lower-cased. A missing or NaN input reads as
-    /// the empty text. Reads the strings and makes none.
+    /// `case_insensitive`, lower-cased; when `exact`, as written. A
+    /// missing or NaN input reads as the empty text. Reads the strings and
+    /// makes none. Two ids are never compared as numbers: a typed text is
+    /// not interned, so equal texts may have different ids
+    /// (`program::Typed`).
     TextEquals {
         /// Compare without regard to case.
         case_insensitive: bool,
+        /// Compare the texts as written (a condition's `=`).
+        exact: bool,
     },
     /// A presentation setting written as a text (ADR 0089): of the `n`
     /// pairs after input 1, the second text of the first pair whose first
@@ -1377,6 +1382,7 @@ mod arity {
             OpSpec::Sym(SymKind::ListCount),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
+                exact: false,
             }),
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),

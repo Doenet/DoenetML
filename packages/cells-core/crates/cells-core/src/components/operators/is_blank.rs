@@ -35,6 +35,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::computed(
                 OpSpec::Sym(SymKind::TextEquals {
                     case_insensitive: false,
+                    exact: false,
                 }),
                 vec![text, empty],
             )

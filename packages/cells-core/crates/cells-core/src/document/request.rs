@@ -163,6 +163,7 @@ impl Document {
                 strings: &mut self.built.strings,
                 interned: &mut self.built.interned,
                 added: &mut self.session.runtime_strings,
+                typed: &self.session.typed,
             }),
         };
         let inv = invert_requests(
@@ -178,6 +179,7 @@ impl Document {
         // An answer whose credit depends on what the tick changes was not
         // just submitted (ADR 0097).
         self.clear_just_submitted(&mut writes);
+        self.settle_typed(&mut writes, &essentials);
         let mut sym = SymRun {
             state: &mut self.built.sym,
             engine: &mut self.math.engine,
@@ -185,6 +187,7 @@ impl Document {
                 strings: &mut self.built.strings,
                 interned: &mut self.built.interned,
                 added: &mut self.session.runtime_strings,
+                typed: &self.session.typed,
             }),
         };
         // The values the tick overwrites, so a failed rebuild can undo it.
@@ -245,6 +248,10 @@ impl Document {
                         // report every request of the tick as dropped.
                         for &(cell, old) in &before {
                             write_cell(&mut self.built.cells, cell, old);
+                            // A typed text put back is its input's again.
+                            if let Some(owner) = self.session.typed.owner(old) {
+                                Arc::make_mut(&mut self.session.typed).reinstate(old, owner);
+                            }
                         }
                         let touched = Arc::make_mut(&mut self.session.touched);
                         for at in &newly_touched {
@@ -266,6 +273,78 @@ impl Document {
             }
         }
         tick
+    }
+}
+
+impl Document {
+    /// Settle what `writes` carries that was typed (`program::Typed`): a
+    /// pending text written to an essential cell becomes that cell's text,
+    /// replacing the one before; a typed text written to any essential
+    /// cell but its owner's is written as interned text, since the owner's
+    /// next keystroke drops it, and its owner takes the interned text too,
+    /// so the two compare equal as ids (an answer's submitted response and
+    /// its live one, say).
+    pub(super) fn settle_typed(
+        &mut self,
+        writes: &mut Vec<(CellIdx, f64)>,
+        essentials: &std::ops::Range<usize>,
+    ) {
+        use crate::program::Typed;
+        if !writes.iter().any(|&(_, v)| Typed::is_typed(v)) {
+            return;
+        }
+        let slot_of = |doc: &Self, cell: CellIdx| {
+            (cell.index().checked_sub(essentials.start))
+                .filter(|_| essentials.contains(&cell.index()))
+                .and_then(|k| doc.built.structure.essential_slots.get(k))
+                .copied()
+        };
+        let mut owners_too = Vec::new();
+        for (cell, value) in writes.iter_mut() {
+            let (cell, v) = (*cell, *value);
+            if !Typed::is_typed(v) {
+                continue;
+            }
+            let at = slot_of(self, cell);
+            let owner = self.session.typed.owner(v);
+            match (owner, at) {
+                (Some(o), Some(at)) if o == at => {}
+                (None, Some(at)) if self.session.typed.is_pending(v) => {
+                    Arc::make_mut(&mut self.session.typed).adopt(v, at);
+                }
+                _ => {
+                    let copy = self.built.interned_copy(
+                        v,
+                        &mut self.session.runtime_strings,
+                        &self.session.typed,
+                    );
+                    *value = copy;
+                    let owner_cell = owner.and_then(|o| {
+                        let k = self
+                            .built
+                            .structure
+                            .essential_slots
+                            .iter()
+                            .position(|&s| s == o)?;
+                        Some(CellIdx::new((essentials.start + k) as u32))
+                    });
+                    if let Some(c) = owner_cell
+                        && self
+                            .built
+                            .cells
+                            .get(c.index())
+                            .is_some_and(|o| o.to_bits() == v.to_bits())
+                    {
+                        owners_too.push((c, copy));
+                    }
+                }
+            }
+        }
+        for (c, copy) in owners_too {
+            if !writes.iter().any(|&(w, _)| w == c) {
+                writes.push((c, copy));
+            }
+        }
     }
 }
 

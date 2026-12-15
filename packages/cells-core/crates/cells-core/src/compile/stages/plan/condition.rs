@@ -179,7 +179,7 @@ impl<'a> Planning<'a> {
 
     /// A condition over a text value: `$t = rain`, `rain != $t`, `$t = $ti`,
     /// one `=` or `!=` with a lone text reference or literal text on each
-    /// side, planned as `Eq` on string ids; or such comparisons and others
+    /// side, planned as the texts' equality as written; or such comparisons and others
     /// joined by `and`, `or`, `not` and parentheses (`$mi = x and $ti =
     /// hi`, VALUES-1.4), split on the text as written so a literal text
     /// keeps its spelling. `None` when no text value is involved; any other
@@ -414,7 +414,15 @@ impl<'a> Planning<'a> {
         };
         let a = side(self, &lhs)?;
         let b = side(self, &rhs)?;
-        let eq = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
+        // By content: a typed text is not interned, so equal texts may
+        // have different ids (`program::Typed`).
+        let eq = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::TextEquals {
+                case_insensitive: false,
+                exact: true,
+            }),
+            vec![a, b],
+        ));
         Ok(if negate {
             wiring.hidden(Source::computed(OpSpec::Not, vec![eq]))
         } else {
@@ -937,6 +945,7 @@ impl<'t> CondParser<'t> {
                     return Ok(wiring.hidden(Source::computed(
                         OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: false,
+                            exact: false,
                         }),
                         vec![text, empty],
                     )));

@@ -15,9 +15,10 @@ fn text(doc: &Document, name: &str) -> String {
     doc.text_value(doc.cell(name, "value").unwrap())
 }
 
-/// Type `s` into the text input `name`: intern, then request the id.
+/// Type `s` into the text input `name`, as the worker does: the text under
+/// an id of its own, not interned, then a request of that id.
 fn type_text(doc: &mut Document, name: &str, s: &str) {
-    let id = doc.intern(s);
+    let id = doc.typed_text(s);
     let t = set(doc, name, "value", id);
     assert!(t.dropped.is_empty(), "dropped {:?}", t.dropped);
 }

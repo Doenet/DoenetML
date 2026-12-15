@@ -464,6 +464,7 @@ impl<'a> Planning<'a> {
                 let blank = wiring.hidden(Source::computed(
                     OpSpec::Sym(SymKind::TextEquals {
                         case_insensitive: false,
+                        exact: false,
                     }),
                     vec![ports.submitted, empty],
                 ));
@@ -508,6 +509,7 @@ impl<'a> Planning<'a> {
                         let blank = wiring.hidden(Source::computed(
                             OpSpec::Sym(SymKind::TextEquals {
                                 case_insensitive: false,
+                                exact: false,
                             }),
                             vec![sub, empty],
                         ));
@@ -833,6 +835,7 @@ impl<'a> Planning<'a> {
         };
         let equals = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: self.rd.attr_on(el, "caseInsensitiveMatch"),
+            exact: false,
         });
         // A `<text>` child's content is the answer's (ADR 0067).
         let content_el = text_child.unwrap_or(el);

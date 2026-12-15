@@ -439,7 +439,7 @@ fn request(
             }),
             (Value::Expr(text), [c]) => {
                 let value = match doc.value_types[c.index()] {
-                    crate::ValueType::Text => doc.intern(text),
+                    crate::ValueType::Text => doc.typed_text(text),
                     crate::ValueType::Math => doc
                         .parse_math(text)
                         .map_err(|e| format!("{path}: cannot parse {text:?}: {e}"))?,

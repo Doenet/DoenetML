@@ -6,9 +6,11 @@
     },
     "text_input_keystrokes": {
         "keystrokes": 5000,
-        "string_bytes_after_keystrokes": 12502500,
+        "string_bytes_after_keystrokes": 0,
         "string_bytes_after_load": 0,
-        "strings_after_keystrokes": 5000,
-        "strings_after_load": 0
+        "strings_after_keystrokes": 0,
+        "strings_after_load": 0,
+        "typed_bytes_after_keystrokes": 9999,
+        "typed_texts_after_keystrokes": 2
     }
 }

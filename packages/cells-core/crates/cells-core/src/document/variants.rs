@@ -59,7 +59,7 @@ impl Document {
                     .map(|&cell| {
                         let v = self.built.cells[cell.index()];
                         let v = if self.built.value_types[cell.index()] == ValueType::Text {
-                            let s = self.built.strings.get(StrId::from_value(v));
+                            let s = self.text_of(v).unwrap_or_default();
                             crate::program::texts::letters_number(s)?
                         } else {
                             v

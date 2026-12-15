@@ -187,7 +187,12 @@ fn the_exports_without_an_index_answer() {
     let _ = core.save_state();
     let _ = core.parse_math("x + 1");
     let _ = core.parse_math("");
-    let _ = core.intern("new text");
+    let typed = core.typed_text("new text");
+    let _ = (
+        core.is_typed(typed),
+        core.typed_string(typed),
+        core.typed_bytes(),
+    );
     let _ = (core.cells_ptr(), core.cells_len(), core.n_essential());
     let _ = (core.load_trace_json(), core.load_timings_json());
     let _ = (core.root(), core.n_components(), core.comp_type_ptr());

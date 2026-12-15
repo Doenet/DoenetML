@@ -24,7 +24,7 @@ pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub(crate) use scalar::round_to_decimals;
 pub use scalar::{EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round};
-pub use texts::{TextFind, Texts};
+pub use texts::{TextFind, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::forced_draw;
 pub use vector::{
@@ -1011,8 +1011,24 @@ fn run_text(
                 .collect();
             out[0] = find.position(&words);
         }
-        SymKind::TextEquals { case_insensitive } => {
+        SymKind::TextEquals {
+            case_insensitive,
+            exact,
+        } => {
             let t = texts.as_deref();
+            if exact {
+                // As written, and no text equals a missing or NaN one, as
+                // no id did.
+                let [a, b] = [0, 1].map(|i| {
+                    let x = v(i);
+                    (!x.is_nan()).then(|| t.and_then(|t| t.get(x)).unwrap_or(""))
+                });
+                out[0] = match (a, b) {
+                    (Some(a), Some(b)) if a == b => 1.0,
+                    _ => 0.0,
+                };
+                return;
+            }
             let [a, b] = [0, 1].map(|i| {
                 let x = v(i);
                 let text = if is_missing(x) {
