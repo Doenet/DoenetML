@@ -120,7 +120,8 @@ expectedFailures:
   group's items stay without them;
 - an inner list, and each iteration of a repeat, is one item of the outer list: a repeat whose
   template holds a list of two shows `1, 9, 2, 9`;
-- one item that can't sit in a list (a block such as a `<p>`) turns the list's commas off;
+- one item that can't sit in a list (a block such as a `<p>`) turns the list's commas off; an
+  error box is inline when what it marks is, so in an inline item it leaves the commas on;
 - an empty item and a hidden item are skipped, so no comma is doubled;
 - whitespace between items becomes the comma;
 - a reference to a list keeps its commas;
@@ -138,7 +139,8 @@ expectedFailures:
 
 **Related.** LISTS-1.1, LISTS-1.5.
 
-**Status.** Holds.
+**Status.** Known violations: #3303 (the JavaScript core: an error box in an item turns the
+list's commas off).
 
 **Cases.**
 
@@ -159,6 +161,17 @@ principle: LISTS-1.5
 name: a hidden item is skipped
 doenetML: <p><list><number hide>1</number><number>2</number><number>3</number></list></p>
 expect: { shows: "2, 3" }
+```
+
+```yaml case
+name: an error box is inline where what it marks is, so the commas stay
+doenetML: <repeat for="1 2" valueName="v"><bogus/>$v</repeat>
+expect:
+    shows: ⟦e0002⟧ 1, ⟦e0002⟧ 2
+    diagnostics:
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+expectedFailures:
+    js: { ref: "#3303", reason: "the error box turns the commas off: `⟦e0002⟧1⟦e0002⟧2`" }
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
