@@ -7,7 +7,8 @@ Part of the [DoenetML principles](README.md). `DIAGNOSTICS-1.n` are Tier 1, auth
 `DIAGNOSTICS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case under its principle, in its **Cases.**, run on the
-JavaScript core and the cells core. A result reads "shows" for what the rendered document shows,
+JavaScript core and the cells core; a case that names several principles sits under the first
+(DIAGNOSTICS-2.9's are under DIAGNOSTICS-2.1 and DIAGNOSTICS-2.2). A result reads "shows" for what the rendered document shows,
 and `＿` for a blank. A diagnostic is given by its level and the text it
 marks. Its code and the words of its message are today's: they illustrate, and a maintainer may
 change them without changing the rule (the Tier 3 note at the end).

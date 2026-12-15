@@ -140,6 +140,16 @@ export function caseProblems(c: any): string[] {
         problems.push("no name");
     }
     if (typeof c.doenetML !== "string") problems.push("no doenetML");
+    if (
+        c.principle !== undefined &&
+        typeof c.principle !== "string" &&
+        !(
+            Array.isArray(c.principle) &&
+            c.principle.every((id: unknown) => typeof id === "string")
+        )
+    ) {
+        problems.push("principle is not an id or a list of ids");
+    }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
         problems.push("steps is not a list");
@@ -242,8 +252,17 @@ export function casesFromMarkdown(markdown: string, doc: string): Case[] {
                 i++;
             }
             i++;
-            if (info !== CASE_FENCE_INFO) continue;
             const where = `${doc}:${start + 1}`;
+            if (info !== CASE_FENCE_INFO) {
+                // a fence that was meant as a case but is mistyped would
+                // otherwise be skipped with no word
+                if (/\bcases?\b/i.test(info)) {
+                    throw Error(
+                        `${where}: a fence "${info}" that isn't a case; a case's fence is \`${CASE_FENCE_INFO}\``,
+                    );
+                }
+                continue;
+            }
             if (!statement) {
                 throw Error(
                     `${where}: a case under no statement heading ("### id: statement")`,
