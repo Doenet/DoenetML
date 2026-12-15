@@ -19,6 +19,7 @@ use crate::tick::{Request, TickOutcome};
 
 mod act;
 mod cascade;
+pub(crate) mod compile_cache;
 mod copies;
 mod counters;
 mod display;
@@ -40,7 +41,7 @@ mod variants;
 
 pub use act::ActionView;
 pub use cascade::Revealed;
-pub use error_boxes::{BoxPlace, ErrorBox};
+pub use error_boxes::{BoxPlace, ErrorBox, RebuildBox};
 pub use list_items::LeadChild;
 pub use load::{LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
@@ -75,6 +76,15 @@ pub struct Document {
     pub loaded: Loaded,
     /// How a tick recomputes.
     recompute: Recompute,
+    /// The host's `readOnly` flag: every tick is refused.
+    read_only: bool,
+    /// The host's `autoSubmit` flag (`set_auto_submit`).
+    auto_submit: bool,
+    /// While a tick's answers are submitted automatically, how many
+    /// submissions are nested in the current one of them: a submission's
+    /// follow-ups may change a response, whose submission is nested in it,
+    /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
+    auto_submitted: Option<u32>,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -161,6 +171,9 @@ pub struct Loaded {
     /// the root, and whether the cause is a reference: where its box goes
     /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
     pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
+    /// Each DAST node's tag (or text), by node: the tag an element was
+    /// written with, which a type with several tags does not keep.
+    pub(crate) written: Arc<Vec<StrId>>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -268,6 +281,11 @@ impl Loaded {
                 &compiled.dast,
                 &compiled.diagnostics,
             )),
+            written: Arc::new(
+                NodeId::below(compiled.dast.len())
+                    .map(|n| compiled.dast.str_id(n))
+                    .collect(),
+            ),
             compiled: compiled.plans.has_repeats().then_some(compiled),
         }
     }
@@ -285,13 +303,16 @@ impl Document {
             math,
             loaded,
             recompute: Recompute::default(),
+            read_only: false,
+            auto_submit: false,
+            auto_submitted: None,
         }
     }
 
     /// Parse math text (what a student typed) into the engine: the value to
     /// request on a mathInput's `expr` cell. A comma outside brackets is
     /// refused as invalid input, as text that does not parse is: a math is
-    /// one value (D81 item 3; a `<mathInput list>` takes a list).
+    /// one value (LISTS-1.7; a `<mathInput list>` takes a list).
     pub fn parse_math(&mut self, text: &str) -> std::result::Result<f64, String> {
         if crate::components::one_value::comma_outside_brackets(text) {
             return Err(format!(
@@ -303,8 +324,7 @@ impl Document {
     }
 
     /// Parse math text typed into math input `input`: a list where the
-    /// input is a `<mathInput list>`, whose value is a list of maths (D81
-    /// item 3), else one value, as [`parse_math`](Self::parse_math).
+    /// input is a `<mathInput list>`, whose value is a list of maths (LISTS-1.7), else one value, as [`parse_math`](Self::parse_math).
     pub fn parse_math_for(
         &mut self,
         input: CompIdx,

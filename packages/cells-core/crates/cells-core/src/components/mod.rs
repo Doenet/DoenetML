@@ -338,9 +338,9 @@ component_types! {
     Interval => values::interval::DEFINITION,
     SubsetOfReals => values::subset_of_reals::DEFINITION,
     IntervalList => values::interval_list::DEFINITION,
-    /// `<list>`: settled at load as the typed list of its entry type (D46).
+    /// `<list>`: settled at load as the typed list of its entry type (LISTS-1.8).
     UntypedList => values::list::DEFINITION,
-    /// A `<list>` of objects or content, settled from one (D46 part 2).
+    /// A `<list>` of objects or content, settled from one (LISTS-2.5).
     ItemList => values::item_list::DEFINITION,
     StructuralSequence => values::structural_sequence::DEFINITION,
     Matrix => values::matrix::DEFINITION,
@@ -1046,7 +1046,7 @@ impl ComponentType {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
     }
 
-    /// Whether it is a graphical object (D87): one drawn only in a graph,
+    /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
     /// or one that takes a line, marker or fill setting. Its default style
     /// is 1, any other type's 0, the page's text.
     pub fn is_graphical(self) -> bool {
@@ -1278,7 +1278,7 @@ impl ComponentType {
     }
 
     /// Whether a component of the type is an input: shown where it is
-    /// written, never read as its value there (D46 part 2 item 1), where
+    /// written, never read as its value there (REFERENCES-1.11), where
     /// a reference to it is its value (REFERENCES-1.3).
     pub fn is_input(self) -> bool {
         self.response().is_some()
@@ -1646,7 +1646,7 @@ mod tests {
         // section's full number and title as text. 41: ADR 0062 added
         // `is_step`, for a step of a cascade, which aggregates its scores.
         // 44: ADR 0064 added `ref_kind`, `not_a_boolean` and `type_mix`, for
-        // a `<boolean>` of a number or a text, a type mix (D47, D68). 45:
+        // a `<boolean>` of a number or a text, a type mix (VALUES-1.4). 45:
         // ADR 0072 added `entry_number`, a list's entry read as a number, a
         // math cell evaluated.
         // ADR 0074 added `source_text`, a sequence's letters or math as
@@ -1654,7 +1654,7 @@ mod tests {
         // ADR 0075 added `children_joined`, a label's text as a value.
         // ADR 0077 added `place_among`, a choice's place among its input's.
         // ADR 0076 added `boolean_as_number`, for a boolean among an
-        // operator's operands (D47).
+        // operator's operands (VALUES-1.4).
         // ADR 0083 added `equation_value`, a line's equation that is a
         // math value, read in the tick.
         // ADR 0088 added `set_formula_binds`, the variables a function's
@@ -1665,14 +1665,14 @@ mod tests {
         // ADR 0095 added `may_be_number`, whether an operator's operand
         // may hold a number as it runs, so a sum of numbers is a number.
         // The list plan (step 4) added `item_count`, how many items a
-        // list of components holds (D46 part 2).
+        // list of components holds (LISTS-2.5).
         // ADR 0096 added `ref_shown` back (a callAction's missing-action
         // warning names its target as written) and `warn_with`, a coded
         // warning with the values of its message's blanks.
         // ADR 0097 added `check_work_ancestor`, the prop of the nearest
         // container a section-wide check work may be under.
         // The list plan (step 4) added `component_rows`, a sort's or a
-        // shuffle's components as its rows (D46 part 2), and `item_refs`,
+        // shuffle's components as its rows (LISTS-2.5), and `item_refs`,
         // the items of a list of components it is given by reference.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
         // own ports (a parabola's equation over its coefficients).
@@ -1680,17 +1680,23 @@ mod tests {
         // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
         // ADR 0044 (amended) added `enclosing_type`, the type an element
         // sits in through the structure (an `<mrow>`'s display).
-        // D86 (amended) removed `is_step`: a cascade's step aggregates only
+        // ANSWERS-1.5 (amended) removed `is_step`: a cascade's step aggregates only
         // when its author says so.
         // ADR 0077 (amended) added `parent_record`, a choice reading
         // whether its input selects several.
-        // D88 added `math_shape`, a math's `valueOnBlank` reading whether
+        // `valueOnBlank` (VALUES-2.5) added `math_shape`, a math's `valueOnBlank` reading whether
         // its expression is a number or one reference to a math, and
         // `lone_element`, a boolean reading a lone value element as a type
-        // mix (D68).
+        // mix (VALUES-1.4).
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
-        const PLAN_CTX_METHODS: usize = 65;
+        // #2937 added `host_attempts_cap`, the host's `maxNumAttempts`
+        // flag, which a section-wide check work's limit is under.
+        // #2945 added `host_word`, a word of the document's language the
+        // host gave the load (a section's name and title template).
+        // `last_child` came with a section's title that is not literal
+        // text, which reads its `<title>` child's `value`.
+        const PLAN_CTX_METHODS: usize = 68;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

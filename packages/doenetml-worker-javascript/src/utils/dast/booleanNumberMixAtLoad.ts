@@ -1,6 +1,5 @@
 /**
- * Booleans and numbers are kept apart unless the author asks (D47 decisions
- * 3 and 4, #2582), and a text is not ordered against a number (D58). Each is
+ * Booleans and numbers are kept apart unless the author asks (VALUES-1.4, #2582), and a text is not ordered against a number (VALUES-1.4). Each is
  * a type mix, decided at load from what is written (DIAGNOSTICS-2.2), wherever it is:
  *
  * - **A boolean where a number or a math is wanted** (`doenet-w0203`,
@@ -17,11 +16,14 @@
  *   content, or a boolean attribute's (`hide="$n"`, `hide="1"`), or an
  *   operand of its `and`, `or` or `not`, and a number child of a
  *   `<booleanList>` or a boolean operator (`<and>`). It is a blank, which
- *   is not true (D88), and the warning suggests the comparison meant
+ *   is not true (VALUES-1.3), and the warning suggests the comparison meant
  *   (`$n != 0`).
+ * - **A point or a vector where a boolean is wanted** (`pointAsBoolean`):
+ *   `<boolean>$P</boolean>`, in a `<boolean>`'s content or a boolean
+ *   attribute's, or an operand of its logic. It is a blank, as a number is.
  * - **A boolean compared with a number** (`comparedWithNumber`):
  *   `<boolean>$b = 1</boolean>`. The boolean is a blank, so the comparison
- *   is `false` (D88). `$b = true` compares booleans.
+ *   is `false` (VALUES-1.3). `$b = true` compares booleans.
  * - **A number compared with `true` or `false`**
  *   (`numberComparedWithBoolean`): `<boolean>$n = true</boolean>`, whose
  *   warning suggests a comparison such as `$n != 0`. The comparison is
@@ -33,11 +35,11 @@
  * - **A text ordered against a number** (`doenet-w0204`): `<`, `>`, `<=` or
  *   `>=` between them is never true (`$s.sectionNumber > 2`). Nothing is
  *   converted, and `=` is unchanged. For a `sectionNumber`, the warning
- *   suggests `ownNumber` (D56).
+ *   suggests `ownNumber` (PROPERTIES-1.4).
  *
  * A mix is found also inside logic that is compared (`$bi = not ($b =
  * 1)`). In logic written as a tag or in an attribute, each child the mix
- * is made of becomes a blank, and logic over the blank is two-valued (D88):
+ * is made of becomes a blank, and logic over the blank is two-valued (VALUES-1.3):
  * `$b = 1` is `false` and `not ($b = 1)` `true`, so `hide="not ($b = 1)"`
  * hides. A literal (`not 1`) stays as written, and logic reads a number in
  * its place as a blank (`evaluateLogic`), so `not 1` is `true`. In an
@@ -58,7 +60,7 @@
  *
  * What a child is, is read as `itemReader` reads the items of a `<sort>`
  * (`reorderedItemsAtLoad.ts`): a bare reference is its referent's type, a
- * property its declared or decided type (TYPES-1.1, D45), a list its entries'
+ * property its declared or decided type (TYPES-1.1), a list its entries'
  * type, and a wrapper of one component that component. A child whose type
  * the DoenetML doesn't decide, or a wrapper holding several, is not judged.
  * A composite (and a reference to one) is read once (`summaryOf`), so
@@ -100,9 +102,10 @@ type MixReason =
     | "booleanInputBoundToNumber"
     | "textAsBoolean"
     | "booleanInputBoundToText"
+    | "pointAsBoolean"
     | "standsInAs";
 
-/** The relations that order (D58); `=` and `≠` don't. */
+/** The relations that order (VALUES-1.4); `=` and `≠` don't. */
 const ORDERINGS = new Set(["<", ">", "le", "ge", "lts", "gts"]);
 
 /** The relations between two values, which compare them. */
@@ -174,6 +177,19 @@ export function checkBooleanNumberMixAtLoad({
         return inherits(tag, "math") || inherits(tag, "mathInput")
             ? "math"
             : "number";
+    }
+
+    /**
+     * `point` or `vector` when `child` is one point or vector, or a list
+     * of them (`summaryOf`), else `undefined`.
+     */
+    function pointOrVectorOf(child: SerializedComponent): string | undefined {
+        const value = summaryOf(child);
+        return value !== "none" &&
+            value !== undefined &&
+            (value.type === "point" || value.type === "vector")
+            ? value.type
+            : undefined;
     }
 
     /**
@@ -498,7 +514,7 @@ export function checkBooleanNumberMixAtLoad({
 
     /**
      * What `child` is, when it is a component that stands in as a value only
-     * through its adapters (D69, `standsInAsValueOnly`): a `<line>`, an
+     * through its adapters (REFERENCES-2.2, `standsInAsValueOnly`): a `<line>`, an
      * `<ion>`, a `<label>`, written as a tag, or a reference to one with
      * nothing after the name. Its type and the types it stands in as.
      */
@@ -795,7 +811,7 @@ export function checkBooleanNumberMixAtLoad({
 
     /**
      * Whether what stands in only as the types `standsInAs` is read as a
-     * `baseType` (D69): one of them is one.
+     * `baseType` (REFERENCES-2.2): one of them is one.
      */
     function readAs(standsInAs: string[], baseType: string) {
         return standsInAs.some((type) => inherits(type, baseType));
@@ -907,7 +923,7 @@ export function checkBooleanNumberMixAtLoad({
     }
 
     /**
-     * Make `component` a blank: a reference that names nothing (D37).
+     * Make `component` a blank: a reference that names nothing (VALUES-1.2).
      * `written` is what it stands for, as written, which a random choice's
      * error names (CHOICES-2.6, `choiceFeasibilityAtLoad.ts`).
      */
@@ -1029,6 +1045,7 @@ export function checkBooleanNumberMixAtLoad({
         inAttribute,
         standsIn,
         valueKind,
+        objectType,
     }: {
         reason: MixReason;
         source: string;
@@ -1037,10 +1054,12 @@ export function checkBooleanNumberMixAtLoad({
         position: SerializedComponent["position"];
         sourceDoc: number | undefined;
         inAttribute: boolean;
-        /** for `standsInAs`, what the component is and is read as (D69) */
+        /** for `standsInAs`, what the component is and is read as (REFERENCES-2.2) */
         standsIn?: StandsIn & { componentType: string };
         /** what a number or a math is called (`a number`, `a math`) */
         valueKind?: "number" | "math";
+        /** for `pointAsBoolean`, `point` or `vector` */
+        objectType?: string;
     }) {
         if (quiet > 0) {
             return;
@@ -1056,6 +1075,7 @@ export function checkBooleanNumberMixAtLoad({
                     place: inAttribute ? "attribute" : "content",
                     literal: literal ?? "",
                     valueKind: valueKind ?? "number",
+                    objectType: objectType ?? "point",
                     ...(standsIn && {
                         sourceType: standsIn.type,
                         componentType: standsIn.componentType,
@@ -1087,7 +1107,7 @@ export function checkBooleanNumberMixAtLoad({
      *
      * With `counted`, it is the content of a `<number convertBoolean>` (also
      * an `<award>`'s or `<choice>`'s `credit`), where every boolean counts as
-     * 1 or 0 (D67 decision 1): nothing there is a mix, but a boolean compared
+     * 1 or 0 (VALUES-1.4): nothing there is a mix, but a boolean compared
      * with a number (`$b = 1`, `$n = true`), which works, is hard to read, and
      * is warned of (`doenet-w0208`), wherever it is in the expression.
      */
@@ -1206,6 +1226,8 @@ export function checkBooleanNumberMixAtLoad({
             children: SerializedComponent[];
             standsIn?: StandsIn & { componentType: string };
             valueKind?: "number" | "math";
+            /** for `pointAsBoolean`, `point` or `vector` */
+            objectType?: string;
         }[] = [];
         const orderings: {
             source: string;
@@ -1348,7 +1370,7 @@ export function checkBooleanNumberMixAtLoad({
             const { type, child } = typeOfTree(tree);
             // What stands in as a value only through its adapters, even
             // when one of them is a text (an `<ion>`, an `<m>`): it is a
-            // text only if it stands in only as one (a `<label>`, D68)
+            // text only if it stands in only as one (a `<label>`, VALUES-1.4)
             const standsIn = child ? standsInOf(child) : undefined;
             const onlyText =
                 standsIn !== undefined &&
@@ -1357,7 +1379,7 @@ export function checkBooleanNumberMixAtLoad({
                 );
             if (standsIn && !onlyText) {
                 // what stands in as a math, or as several types, none true
-                // or false (D69 decision 2), suggesting nothing, as
+                // or false (REFERENCES-2.2), suggesting nothing, as
                 // `<boolean extend="$ion"/>` does (#2677 item 4)
                 found.push({
                     reason: "standsInAs",
@@ -1369,12 +1391,22 @@ export function checkBooleanNumberMixAtLoad({
             } else if ((type === "text" && child) || onlyText) {
                 // A text is not true or false, nor is what stands in as
                 // one (a `<label>`); a comparison decides a boolean from it
-                // (D68 decision 2)
+                // (VALUES-1.4)
                 found.push({
                     reason: bound ? "booleanInputBoundToText" : "textAsBoolean",
                     ...asWrittenOrList(child!),
                     written: fullyAsWritten(child!),
                     children: [child!],
+                });
+            } else if (child && pointOrVectorOf(child) !== undefined) {
+                // A point or a vector is not true or false (VALUES-1.4): a
+                // blank, as a number is
+                found.push({
+                    reason: "pointAsBoolean",
+                    ...asWrittenOrList(child),
+                    written: fullyAsWritten(child),
+                    children: [child],
+                    objectType: pointOrVectorOf(child),
                 });
             } else if (type === "math") {
                 const { source, form } = describe(tree, child);
@@ -1597,17 +1629,24 @@ export function checkBooleanNumberMixAtLoad({
             literal,
             standsIn,
             valueKind,
+            objectType,
+            children,
         } of found) {
             warn({
                 reason,
                 source,
                 form,
                 literal,
-                position,
+                // a point or a vector is marked where it is written
+                position:
+                    reason === "pointAsBoolean"
+                        ? (children[0]?.position ?? position)
+                        : position,
                 sourceDoc,
                 inAttribute,
                 standsIn,
                 valueKind,
+                objectType,
             });
         }
         for (const { source, operator, sectionOf } of orderings) {
@@ -1629,7 +1668,7 @@ export function checkBooleanNumberMixAtLoad({
         }
         if (found.length > 0) {
             // A type mix is a blank in its place (VALUES-1.2), and logic over a
-            // blank is two-valued (D88): `<boolean>$b = 1</boolean>` is
+            // blank is two-valued (VALUES-1.3): `<boolean>$b = 1</boolean>` is
             // `false`. In a component written as a tag or in an attribute,
             // each child the mix is made of is made a blank, so that what else
             // is written stays (an award's responses) and the logic around it
@@ -1670,7 +1709,7 @@ export function checkBooleanNumberMixAtLoad({
      * Inside content of an `<answer>` reported as of another type than its
      * input (`doenet-w0205`, `answerTypesAtLoad.ts`), whose advice ("write it
      * as a boolean") resolves a mix too: a mix there is blanked, but not
-     * reported again (D67 decision 3, DIAGNOSTICS-2.3).
+     * reported again (ANSWERS-1.3, DIAGNOSTICS-2.3).
      */
     let quiet = 0;
 
@@ -1724,7 +1763,7 @@ export function checkBooleanNumberMixAtLoad({
                 : component.componentType;
         // Children written inside an `extend` are not what it holds: an
         // extend of a value or an object is the same component again, so
-        // they are an error at load (`doenet-e0057`, D71,
+        // they are an error at load (`doenet-e0057`, REFERENCES-1.9,
         // `extendErrorsAtLoad.ts`), not also judged here as a type mix
         // (`<boolean extend="$b"><label>L</label></boolean>`).
         const componentClass =
@@ -1760,7 +1799,7 @@ export function checkBooleanNumberMixAtLoad({
             } else {
                 const isNumber = inherits(checkedType!, "number");
                 if (isNumber && mayConvertBoolean(component)) {
-                    // every boolean in it counts as 1 or 0 (D67 decision 1)
+                    // every boolean in it counts as 1 or 0 (VALUES-1.4)
                     checkLogic(component, fallback, false, inAttribute, true);
                 }
                 // Only a component that takes one of the two types, and not
@@ -1781,6 +1820,14 @@ export function checkBooleanNumberMixAtLoad({
                     holder: SerializedComponent,
                     child: SerializedComponent,
                 ) {
+                    // A reference to what it is written in
+                    // (`<list type="boolean" name="x">$x.numItems</list>`)
+                    // is circular, the error the document reports when it
+                    // runs (DIAGNOSTICS-2.5): left as written, not made a
+                    // blank, which would hide it.
+                    if (refersTo(child, component)) {
+                        return;
+                    }
                     const value = valueOf(child);
                     if (value === undefined) {
                         if (
@@ -1829,8 +1876,7 @@ export function checkBooleanNumberMixAtLoad({
                         // it, as a `<booleanList>` reads `true false`
                         child.componentType !== "group"
                     ) {
-                        // a text where only true or false is taken (D68
-                        // decision 2): `<booleanInput>$t</booleanInput>`,
+                        // a text where only true or false is taken (VALUES-1.4): `<booleanInput>$t</booleanInput>`,
                         // a `<booleanList>`
                         if (
                             !takesIt &&
@@ -1859,8 +1905,7 @@ export function checkBooleanNumberMixAtLoad({
                 }
                 // A component that stands in as a value only through its
                 // adapters is read in a value tag only as what it stands in
-                // as, never as what that could be made into (D69 decision
-                // 2): `<number>$line</number>` is a blank, as
+                // as, never as what that could be made into (REFERENCES-2.2): `<number>$line</number>` is a blank, as
                 // `<number extend="$line"/>` is an error.
                 const baseType = valueTagBase(checkedType!);
                 if (baseType !== undefined) {
@@ -1997,7 +2042,7 @@ export function checkBooleanNumberMixAtLoad({
      * children written inside it (`doenet-e0057`). Not a list tag written
      * with `extend` (`<mathList extend="$ml">$b</mathList>`), which holds
      * the extend beside the children written in it (`convertToCopy.ts`):
-     * they are its own entries after the source's (D71 item 8), judged as
+     * they are its own entries after the source's (REFERENCES-1.9), judged as
      * in `<mathList>$ml $b</mathList>`.
      */
     function isExtendGivenChildren(component: SerializedComponent) {
@@ -2067,6 +2112,18 @@ export function checkBooleanNumberMixAtLoad({
         if (offset === undefined) {
             return false;
         }
+        // A component made from what is written, with no tag of its own,
+        // holds what is written as content, not in an attribute of a tag:
+        // one sugar made (the `<point>` a `<list type="point">` makes of
+        // its entry `($b, 1)`), or one wrapped around an entry, which
+        // starts where what it holds starts (the `<point>` made of `$b`).
+        if (
+            owner.childrenPosition === undefined &&
+            (owner.doenetAttributes?.createdFromSugar ||
+                owner.position?.start?.offset === offset)
+        ) {
+            return false;
+        }
         const start = owner.childrenPosition?.start?.offset;
         const end = owner.childrenPosition?.end?.offset;
         return !(
@@ -2075,6 +2132,18 @@ export function checkBooleanNumberMixAtLoad({
             offset >= start &&
             offset <= end
         );
+    }
+
+    /** Whether `child` is a reference that names `component`. */
+    function refersTo(
+        child: SerializedComponent,
+        component: SerializedComponent,
+    ): boolean {
+        if (child.componentType !== "_copy" || !child.extending) {
+            return false;
+        }
+        const ref: any = unwrapSource(child.extending as any);
+        return ref?.nodeIdx === component.componentIdx;
     }
 
     /** The offset in the source of the first thing in `component` written. */
@@ -2134,7 +2203,7 @@ const READ_HERE = new Set([
     "list",
 ]);
 
-/** What stands in as a value only through its adapters (D69). */
+/** What stands in as a value only through its adapters (REFERENCES-2.2). */
 type StandsIn = { type: string; standsInAs: string[] };
 
 /**

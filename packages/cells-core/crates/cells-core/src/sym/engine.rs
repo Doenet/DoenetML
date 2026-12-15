@@ -112,15 +112,18 @@ impl Engine {
     /// Parse math text (a `mathInput`'s value). No cell references. Empty
     /// text is the blank expression, as `<math/>` is in DoenetML.
     pub fn parse(&mut self, text: &str) -> Result<Handle, String> {
+        if let Some(word) = reserved_leaf(text) {
+            return Err(reserved_leaf_reason(word));
+        }
         let e = self.convert_text(text)?;
         Ok(self.push(e))
     }
 
-    /// The number `text` is, read as math reads text (D66 decision 6:
+    /// The number `text` is, read as math reads text (VALUES-2.8:
     /// `1/2` is 0.5, `pi` is π; `1e3` is the product `1·e·3`, no literal),
     /// stored nowhere, so a tick may read a text this way as often as it
     /// changes. The missing value for text that is no real number (an
-    /// infinity is one), blank text included (D69: a number from a text that is no number is
+    /// infinity is one), blank text included (REFERENCES-2.2: a number from a text that is no number is
     /// missing).
     pub fn number_of_text(&mut self, text: &str) -> f64 {
         let text = text.trim();
@@ -134,6 +137,7 @@ impl Engine {
             return v;
         }
         let x = match self.convert_text(text) {
+            _ if reserved_leaf(text).is_some() => f64::NAN,
             Ok(Expr::Blank) | Err(_) => f64::NAN,
             Ok(e) if has_blank(&e) => f64::NAN,
             Ok(e) => real(me::evaluate_to_constant(&e)),
@@ -149,9 +153,11 @@ impl Engine {
     /// (the engine keeps one handle per expression): a text inside math
     /// (REFERENCES-2.2, ADR 0064 §3). Text that is no math is the blank expression,
     /// shown as `＿`, as an unparsable `<mathInput>` is, and so is text of
-    /// several values separated by commas: a math is one value (D81).
+    /// several values separated by commas: a math is one value (LISTS-1.7).
     pub fn math_of_text(&mut self, text: &str) -> Handle {
-        let e = if crate::components::one_value::comma_outside_brackets(text) {
+        let e = if crate::components::one_value::comma_outside_brackets(text)
+            || reserved_leaf(text).is_some()
+        {
             Expr::Blank
         } else {
             self.convert_text(text).unwrap_or(Expr::Blank)
@@ -210,7 +216,7 @@ impl Engine {
     }
 
     /// A line's equation from its two points `[x1, y1, x2, y2]`, in the
-    /// variables `vx` and `vy` (D69): `0 = a vx + b vy + c`, `a = y1 - y2`,
+    /// variables `vx` and `vy` (REFERENCES-2.2): `0 = a vx + b vy + c`, `a = y1 - y2`,
     /// `b = x2 - x1`, `c = x1 y2 - y1 x2`, a term of coefficient 0 left
     /// out, as the current core writes it; the blank expression where the
     /// points are not two finite and distinct ones.
@@ -271,7 +277,7 @@ impl Engine {
         for &(cell, math) in leaves.iter() {
             let v = cells[cell as usize];
             // A missing value, and a math leaf with no expression (a blank
-            // input), take part as the blank (D40, ADR 0046).
+            // input), take part as the blank (VALUES-2.3, ADR 0046).
             let e = if crate::program::is_missing(v) || (math && v.is_nan()) {
                 Expr::Blank
             } else if math {
@@ -697,7 +703,7 @@ impl Engine {
     /// How many entries `h` holds read as a list's (ADR 0063): a list's
     /// items, else 1 (a tuple, a point, a scalar, the blank expression).
     /// `h` read as a list's, its first `max` items where it has more (a
-    /// list with `maxNumber`, D85 item 8); else `h` itself.
+    /// list with `maxNumber`, ACTIONS-1.4); else `h` itself.
     pub fn list_at_most(&mut self, h: Handle, max: usize) -> Handle {
         match Self::list_items(&self.exprs[h.index()]) {
             Some(xs) if xs.len() > max => {
@@ -1119,7 +1125,7 @@ impl Engine {
     pub fn evaluate(&mut self, h: Handle, var: Option<(&str, f64)>) -> f64 {
         let e = &self.exprs[h.index()];
         // A number cannot hold a blank: one computed from it is missing
-        // (D40, ADR 0046).
+        // (VALUES-2.3, ADR 0046).
         if has_blank(e) || var.is_some_and(|(_, x)| crate::program::is_missing(x)) {
             return crate::program::MISSING;
         }
@@ -1193,12 +1199,12 @@ impl Engine {
     }
 
     /// Whether `h` is the blank expression itself, not one holding a blank
-    /// part (D88 item 8).
+    /// part (VALUES-2.5).
     pub fn is_wholly_blank(&self, h: Handle) -> bool {
         matches!(&self.exprs[h.index()], Expr::Blank)
     }
 
-    /// Whether `a` stands in relation `rel` to `b` (D89).
+    /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6).
     pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel) -> bool {
         super::compare::set_relation(
             &self.exprs[a.index()],
@@ -1324,6 +1330,15 @@ pub(crate) fn text_options() -> TextToAstOptions {
     opts
 }
 
+/// The options the compile parses math text with (ADR 0115): the
+/// engine's ([`text_options`]), and `clamp`, which only the compile's
+/// numeric lowering computes (`Func::Clamp`), read as the call it is.
+pub(crate) fn compile_text_options() -> TextToAstOptions {
+    let mut opts = text_options();
+    opts.applied_function_symbols.push("clamp".to_string());
+    opts
+}
+
 /// The LaTeX parser's options: the engine's, with no scientific notation,
 /// as [`text_options`].
 pub(crate) fn latex_options() -> me::LatexToAstOptions {
@@ -1439,12 +1454,49 @@ pub(crate) fn template_text<L: Leaf>(tree: &Tree<L>) -> String {
 }
 
 /// The cell leaf a symbol names, if it is one.
-fn leaf_of(name: &str) -> Option<(u32, bool)> {
+pub(crate) fn leaf_of(name: &str) -> Option<(u32, bool)> {
     match (name.strip_prefix("cellN"), name.strip_prefix("cellM")) {
         (Some(c), _) => Some((c.parse().ok()?, false)),
         (_, Some(c)) => Some((c.parse().ok()?, true)),
         _ => None,
     }
+}
+
+/// The first word of `text` spelled as a cell leaf (`cellN3`, `cellM0`), as
+/// the engine would read it: `cellN` or `cellM` and a digit, not preceded by
+/// a letter. The core spells each reference inside math so, and reads such
+/// a symbol back as a reference, so an author's or a student's own word of
+/// that spelling is refused rather than read as a reference the math does
+/// not have. `xcellN0`, one word, is no leaf.
+pub(crate) fn reserved_leaf(text: &str) -> Option<&str> {
+    let bytes = text.as_bytes();
+    let mut from = 0;
+    while let Some(at) = text[from..].find("cell").map(|i| i + from) {
+        let rest = &bytes[at + 4..];
+        let word_start = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphabetic());
+        if word_start && matches!(rest, [b'N' | b'M', d, ..] if d.is_ascii_digit()) {
+            let end = at
+                + 5
+                + rest[1..]
+                    .iter()
+                    .take_while(|d| d.is_ascii_alphanumeric())
+                    .count();
+            return Some(&text[at..end]);
+        }
+        from = at + 4;
+    }
+    None
+}
+
+/// Why text holding [`reserved_leaf`] `word` is refused.
+pub(crate) fn reserved_leaf_reason(word: &str) -> String {
+    format!(
+        "`{word}`: a word spelled `cellN` or `cellM` and a number is how the core \
+         spells a reference inside math; rename it"
+    )
 }
 
 /// The cell leaves of an expression, in first-seen order.

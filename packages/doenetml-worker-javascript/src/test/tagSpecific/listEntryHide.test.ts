@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -12,7 +15,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A hidden entry of any list (decision D29 of the principles, #2265). Every
+ * A hidden entry of any list (LISTS-1.5 and LISTS-2.7 of the principles, #2265). Every
  * list follows one rule:
  * 1. an entry carries its source's own `hide` (`$l[k].hide`), never the
  *    list's;
@@ -23,7 +26,7 @@ vi.mock("hyperformula");
  * 4. a reference to the entry (`$l[k]`), or to the whole list (`$l`), keeps
  *    the entry hidden; an entry referenced on its own and made hidden only
  *    by the list's own `hide` is shown (INHERITANCE-2.4), while a reference to the
- *    whole of a hidden list is hidden with it (D9, D66 decision 1).
+ *    whole of a hidden list is hidden with it (INHERITANCE-2.4).
  */
 describe("A hidden entry of a list @group4", async () => {
     /**
@@ -176,7 +179,7 @@ describe("A hidden entry of a list @group4", async () => {
             value: "1, 2",
         },
         // A `<group asList>` is not here: an index after a `<group>` names
-        // nothing (D27), so it has no entries `$l[k]`; it is tested below.
+        // nothing (NAMES-1.3), so it has no entries `$l[k]`; it is tested below.
     ];
 
     for (const { list, setup, drawnAs, shown, value, graphical } of lists) {
@@ -215,8 +218,7 @@ describe("A hidden entry of a list @group4", async () => {
             ).eq("true true false false false");
 
             // a value position counts the hidden entry: a math takes the
-            // list in brackets (D82), as outside them it is a mismatch (D81
-            // item 5)
+            // list in brackets (LISTS-2.9), as outside them it is a mismatch (LISTS-1.7)
             if (value) {
                 expect(
                     (await textsOf(core, resolvePathToNodeIdx, ["value"]))
@@ -228,7 +230,7 @@ describe("A hidden entry of a list @group4", async () => {
 
     it(
         "a hidden child of a group shown as a list is not drawn, and an index after the group names nothing",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-1.5"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -267,7 +269,7 @@ describe("A hidden entry of a list @group4", async () => {
 
     it(
         "a hidden list hides its entries, but not a reference to an entry, whose `hide` is its source's",
-        { tags: [...principle("INHERITANCE-2.4"), "internal"] },
+        { tags: [...principle("INHERITANCE-2.4", "LISTS-1.5"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -296,7 +298,7 @@ describe("A hidden entry of a list @group4", async () => {
 
     it(
         "an entry hidden by an attribute that changes is drawn as it changes",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-1.5"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -342,22 +344,31 @@ describe("A hidden entry of a list @group4", async () => {
         },
     );
 
-    it("an entry of a generated list has no `hide` of its own", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an entry of a generated list has no `hide` of its own",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><sequence name="s" from="1" to="2" /></p>
     <p name="props">$s[1].hide $s[1].hidden</p>
     `,
-        });
+            });
 
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p", "props"])).eqls({
-            p: "1, 2",
-            props: "false false",
-        });
-    });
-    it("a hidden entry is left out of the text of a choice holding the list", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p", "props"]),
+            ).eqls({
+                p: "1, 2",
+                props: "false false",
+            });
+        },
+    );
+    it(
+        "a hidden entry is left out of the text of a choice holding the list",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     <textList name="tl"><text hide="$h">a</text><text>b</text></textList>
     <collect name="cr" hide="false" from="$s" componentType="text" />
@@ -369,29 +380,30 @@ describe("A hidden entry of a list @group4", async () => {
         <choice>$hl[1]</choice>
     </choiceInput>
     `,
-        });
+            });
 
-        const choiceTexts = async () =>
-            (await core.returnAllStateVariables(false, true))[
-                await resolvePathToNodeIdx("ci")
-            ].stateValues.choiceTexts;
+            const choiceTexts = async () =>
+                (await core.returnAllStateVariables(false, true))[
+                    await resolvePathToNodeIdx("ci")
+                ].stateValues.choiceTexts;
 
-        // a `<collect hide="false">` does not show an entry whose source is
-        // hidden (D29), and an entry hidden only by its list is shown by
-        // `$hl[1]`
-        expect(await choiceTexts()).eqls(["a, b", "y", "u"]);
+            // a `<collect hide="false">` does not show an entry whose source is
+            // hidden (LISTS-1.5), and an entry hidden only by its list is shown by
+            // `$hl[1]`
+            expect(await choiceTexts()).eqls(["a, b", "y", "u"]);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await choiceTexts()).eqls(["b", "y", "u"]);
-    });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await choiceTexts()).eqls(["b", "y", "u"]);
+        },
+    );
 
     it(
         "an unlinked copy of an entry keeps the `hide` it was made with through a reload",
-        { tags: principle("COPIES-1.2") },
+        { tags: principle("COPIES-1.2", "LISTS-1.5") },
         async () => {
             // The copies are made while their sources are shown (hidden, for
             // the third entries); the reader then flips each source, by an
@@ -487,7 +499,7 @@ describe("A hidden entry of a list @group4", async () => {
 /**
  * A parent that reads its children while ignoring its own hiding (a
  * `<choice>`'s text, the child an `<li>` leads with) counts a child exactly
- * when the child would be drawn if the parent were shown (D29, #2375). So
+ * when the child would be drawn if the parent were shown (LISTS-1.5, #2375). So
  * for each content, the choice's text is the text of a `<p>` holding the
  * same content, and an `<li>` holding it leads with the content's first
  * component only when the `<p>` draws it, and otherwise with the string ` r`.
@@ -496,12 +508,11 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
     const contents = [
         { content: `<textList hide>q</textList> r`, text: " r" },
         { content: `<group hide><text>q</text></group> r`, text: " r" },
-        // a reference to a hidden list or group is hidden with it (D9, D66
-        // decision 1)
+        // a reference to a hidden list or group is hidden with it (INHERITANCE-2.4)
         { content: `$tl r`, text: " r" },
         { content: `$g r`, text: " r" },
         // an entry referenced on its own is shown when only the list is
-        // hidden (D29 rule 4), and an `extend` of a hidden list is hidden
+        // hidden (LISTS-1.5 rule 4), and an `extend` of a hidden list is hidden
         { content: `$tl[1] r`, text: "q r" },
         { content: `<textList extend="$tl"/> r`, text: " r" },
         {
@@ -580,42 +591,46 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
         });
     }
 
-    it("a list's `hide` that changes changes what the choice counts", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a list's `hide` that changes changes what the choice counts",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     <choiceInput><choice name="ch"><numberList hide="$h">1 2</numberList> r</choice></choiceInput>
     `,
-        });
+            });
 
-        const choiceText = async () =>
-            (await core.returnAllStateVariables(false, true))[
-                await resolvePathToNodeIdx("ch")
-            ].stateValues.text;
+            const choiceText = async () =>
+                (await core.returnAllStateVariables(false, true))[
+                    await resolvePathToNodeIdx("ch")
+                ].stateValues.text;
 
-        expect(await choiceText()).eq("1, 2 r");
+            expect(await choiceText()).eq("1, 2 r");
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await choiceText()).eq(" r");
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await choiceText()).eq(" r");
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await choiceText()).eq("1, 2 r");
-    });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await choiceText()).eq("1, 2 r");
+        },
+    );
 });
 
 /**
  * Content hidden on its own inside another list: a hidden inner list, or a
  * hidden composite (`<group>`, `<collect>`, `<sequence>`) between an entry's
  * source and the outer list. That `hide` hides a container of the entry's
- * source, as the outer list's own `hide` does (D29 rule 4, INHERITANCE-2.4; #2390):
+ * source, as the outer list's own `hide` does (LISTS-1.5 rule 4, INHERITANCE-2.4; #2390):
  * the entry is not drawn in the outer list and is `hidden`, but its `hide`
  * is still its source's own, so `$l[1]` placed elsewhere is shown. A
  * reference to the whole list (`$l`), which holds that container, leaves
@@ -753,9 +768,12 @@ describe("Hidden content nested inside a list @group4", async () => {
         });
     }
 
-    it("a copy or extend of a list keeps the hidden content inside it hidden, while its own `hide` decides for the list", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a copy or extend of a list keeps the hidden content inside it hidden, while its own `hide` decides for the list",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathList name="hl" hide>1 2</mathList>
     <mathList name="l"><mathList hide>1</mathList> 2</mathList>
     <p name="copyShown"><mathList copy="$hl" hide="false" /></p>
@@ -764,83 +782,94 @@ describe("Hidden content nested inside a list @group4", async () => {
     <p name="copyNested"><mathList copy="$l" /></p>
     <p name="extendNested"><mathList extend="$l" /></p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const texts: Record<string, string> = {};
-        for (const name of [
-            "copyShown",
-            "extendShown",
-            "copyHidden",
-            "copyNested",
-            "extendNested",
-        ]) {
-            texts[name] =
-                stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.text;
-        }
-        expect(texts).eqls({
-            copyShown: "1, 2",
-            extendShown: "1, 2",
-            copyHidden: "",
-            copyNested: "2",
-            extendNested: "2",
-        });
-    });
-
-    it("a hidden group around children of a sort is still sorted with them, and shows as its `hide` changes", async () => {
-        // A group of one stands for its component in a sort (LISTS-2.5); a
-        // group of several would be an error.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-    <booleanInput name="h" />
-    <p name="p"><sort name="l"><number>3</number><group hide="$h"><number>2</number></group><group hide="$h"><number>4</number></group><number>1</number></sort></p>
-    <p name="entries">$l[1] $l[2] $l[3] $l[4]</p>
-    <math name="value">($l)</math>
-    `,
-        });
-
-        const texts = async () => {
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
             const texts: Record<string, string> = {};
-            for (const name of ["p", "entries", "value"]) {
+            for (const name of [
+                "copyShown",
+                "extendShown",
+                "copyHidden",
+                "copyNested",
+                "extendNested",
+            ]) {
                 texts[name] =
                     stateVariables[
                         await resolvePathToNodeIdx(name)
                     ].stateValues.text;
             }
-            return texts;
-        };
+            expect(texts).eqls({
+                copyShown: "1, 2",
+                extendShown: "1, 2",
+                copyHidden: "",
+                copyNested: "2",
+                extendNested: "2",
+            });
+        },
+    );
 
-        expect(await texts()).eqls({
-            p: "1, 2, 3, 4",
-            entries: "1 2 3 4",
-            value: "(1, 2, 3, 4)",
-        });
+    it(
+        "a hidden group around children of a sort is still sorted with them, and shows as its `hide` changes",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            // A group of one stands for its component in a sort (LISTS-2.5); a
+            // group of several would be an error.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <booleanInput name="h" />
+    <p name="p"><sort name="l"><number>3</number><group hide="$h"><number>2</number></group><group hide="$h"><number>4</number></group><number>1</number></sort></p>
+    <p name="entries">$l[1] $l[2] $l[3] $l[4]</p>
+    <math name="value">($l)</math>
+    `,
+            });
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await texts()).eqls({
-            p: "1, 3",
-            entries: "1 2 3 4",
-            value: "(1, 2, 3, 4)",
-        });
-    });
-    it("an entry of a list in a sort or shuffle that stays a composite has the entry's properties", async () => {
-        // Each entry of the lists is replaced by a reference to it
-        // (`listEntryReplacement`), whose properties are the entry's
-        // (#2480): `hide` is the entry's own, and `hidden` is also true while
-        // the list holding it is hidden. The `<number>` beside the
-        // `<mathList>`s keeps each a composite.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            const texts = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const texts: Record<string, string> = {};
+                for (const name of ["p", "entries", "value"]) {
+                    texts[name] =
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.text;
+                }
+                return texts;
+            };
+
+            expect(await texts()).eqls({
+                p: "1, 2, 3, 4",
+                entries: "1 2 3 4",
+                value: "(1, 2, 3, 4)",
+            });
+
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await texts()).eqls({
+                p: "1, 3",
+                entries: "1 2 3 4",
+                value: "(1, 2, 3, 4)",
+            });
+        },
+    );
+    it(
+        "an entry of a list in a sort or shuffle that stays a composite has the entry's properties",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            // Each entry of the lists is replaced by a reference to it
+            // (`listEntryReplacement`), whose properties are the entry's
+            // (#2480): `hide` is the entry's own, and `hidden` is also true while
+            // the list holding it is hidden. The `<number>` beside the
+            // `<mathList>`s keeps each a composite.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     <p><sort name="s"><mathList hide="$h">1 3</mathList><mathList><math hide>2</math></mathList><number>7</number></sort></p>
     <p><shuffle name="sh"><mathList hide="$h">1</mathList><number>7</number></shuffle></p>
@@ -849,68 +878,84 @@ describe("Hidden content nested inside a list @group4", async () => {
     <p name="shuffle1">$sh[1] $sh[1].hide $sh[1].hidden</p>
     <p name="shuffle2">$sh[2] $sh[2].hide $sh[2].hidden</p>
     `,
-        });
+            });
 
-        const texts = async () => {
+            const texts = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const texts: Record<string, string> = {};
+                for (const name of ["sort", "values", "shuffle1", "shuffle2"]) {
+                    texts[name] =
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.text;
+                }
+                return [
+                    texts.sort,
+                    texts.values,
+                    // the shuffled entries, in an order that is not checked
+                    [texts.shuffle1, texts.shuffle2].sort(),
+                ];
+            };
+
+            expect(await texts()).eqls([
+                "false false true true false false",
+                "1 2 3 false",
+                ["1 false false", "7 false false"],
+            ]);
+
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await texts()).eqls([
+                "false true true true false true",
+                "1 2 3 false",
+                ["1 false true", "7 false false"],
+            ]);
+        },
+    );
+
+    it(
+        "a property an entry of a list in a sort that stays a composite does not have is reported",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            // The entry's own properties are read on the list (#2480); one it
+            // does not have is not, and is reported as for any referent.
+            const doenetML = `
+    <p><sort name="s"><mathList>3 1</mathList><number>7</number></sort></p>
+    <p name="p">[$s[1].bogus][$s[1].hide]</p>
+    `;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const texts: Record<string, string> = {};
-            for (const name of ["sort", "values", "shuffle1", "shuffle2"]) {
-                texts[name] =
-                    stateVariables[
-                        await resolvePathToNodeIdx(name)
-                    ].stateValues.text;
-            }
-            return [
-                texts.sort,
-                texts.values,
-                // the shuffled entries, in an order that is not checked
-                [texts.shuffle1, texts.shuffle2].sort(),
-            ];
-        };
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("[＿][false]");
+            expect(
+                besideTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                    doenetML,
+                ).map((w) => w.message),
+            ).eqls(["No referent found for reference: `$s[1].bogus`"]);
+        },
+    );
 
-        expect(await texts()).eqls([
-            "false false true true false false",
-            "1 2 3 false",
-            ["1 false false", "7 false false"],
-        ]);
-
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await texts()).eqls([
-            "false true true true false true",
-            "1 2 3 false",
-            ["1 false true", "7 false false"],
-        ]);
-    });
-
-    it("a property an entry of a list in a sort that stays a composite does not have is reported", async () => {
-        // The entry's own properties are read on the list (#2480); one it
-        // does not have is not, and is reported as for any referent.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
-    <p><sort name="s"><mathList>3 1</mathList><number>7</number></sort></p>
-    <p name="p">[$s[1].bogus][$s[1].hide]</p>
-    `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[＿][false]");
-        expect(getDiagnosticsByType(core).warnings.map((w) => w.message)).eqls([
-            "No referent found for reference: `$s[1].bogus`",
-        ]);
-    });
-
-    it("a hidden group inside a sort that stays a composite hides its entries as its `hide` and the order change", async () => {
-        // The `<math>` among `<number>`s keeps the sort a composite (#2394).
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a hidden group inside a sort that stays a composite hides its entries as its `hide` and the order change",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            // The `<math>` among `<number>`s keeps the sort a composite (#2394).
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     <mathInput name="mi" prefill="5" />
     <p name="p"><sort name="l"><number>3</number><group hide="$h"><number>2</number></group><group hide="$h"><math>4</math></group><number>$mi</number></sort></p>
@@ -918,152 +963,158 @@ describe("Hidden content nested inside a list @group4", async () => {
     <p name="whole">$l</p>
     <choiceInput><choice name="ch"><sort><number>3</number><group hide="$h"><number>2</number></group><group hide="$h"><math>4</math></group><number>$mi</number></sort></choice></choiceInput>
     `,
-        });
-
-        const texts = async () => {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const texts: Record<string, string> = {};
-            for (const name of ["p", "entries", "whole", "ch"]) {
-                texts[name] =
-                    stateVariables[
-                        await resolvePathToNodeIdx(name)
-                    ].stateValues.text;
-            }
-            return texts;
-        };
-        const setH = async (value: boolean) =>
-            updateBooleanInputValue({
-                boolean: value,
-                componentIdx: await resolvePathToNodeIdx("h"),
-                core,
-            });
-        const setMi = async (latex: string) =>
-            updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
             });
 
-        expect(await texts()).eqls({
-            p: "2, 3, 4, 5",
-            entries: "2 3 4 5",
-            whole: "2, 3, 4, 5",
-            ch: "2, 3, 4, 5",
-        });
+            const texts = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const texts: Record<string, string> = {};
+                for (const name of ["p", "entries", "whole", "ch"]) {
+                    texts[name] =
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.text;
+                }
+                return texts;
+            };
+            const setH = async (value: boolean) =>
+                updateBooleanInputValue({
+                    boolean: value,
+                    componentIdx: await resolvePathToNodeIdx("h"),
+                    core,
+                });
+            const setMi = async (latex: string) =>
+                updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
 
-        await setH(true);
-        expect(await texts()).eqls({
-            p: "3, 5",
-            entries: "2 3 4 5",
-            whole: "3, 5",
-            ch: "3, 5",
-        });
+            expect(await texts()).eqls({
+                p: "2, 3, 4, 5",
+                entries: "2 3 4 5",
+                whole: "2, 3, 4, 5",
+                ch: "2, 3, 4, 5",
+            });
 
-        // moved to the front, past the hidden entries
-        await setMi("1");
-        expect(await texts()).eqls({
-            p: "1, 3",
-            entries: "1 2 3 4",
-            whole: "1, 3",
-            ch: "1, 3",
-        });
+            await setH(true);
+            expect(await texts()).eqls({
+                p: "3, 5",
+                entries: "2 3 4 5",
+                whole: "3, 5",
+                ch: "3, 5",
+            });
 
-        // moved to the back again
-        await setMi("10");
-        expect(await texts()).eqls({
-            p: "3, 10",
-            entries: "2 3 4 10",
-            whole: "3, 10",
-            ch: "3, 10",
-        });
+            // moved to the front, past the hidden entries
+            await setMi("1");
+            expect(await texts()).eqls({
+                p: "1, 3",
+                entries: "1 2 3 4",
+                whole: "1, 3",
+                ch: "1, 3",
+            });
 
-        await setH(false);
-        expect(await texts()).eqls({
-            p: "2, 3, 4, 10",
-            entries: "2 3 4 10",
-            whole: "2, 3, 4, 10",
-            ch: "2, 3, 4, 10",
-        });
-    });
-    it("a sort that stays a composite keeps hiding its entries through a reload", async () => {
-        const doenetML = `
+            // moved to the back again
+            await setMi("10");
+            expect(await texts()).eqls({
+                p: "3, 10",
+                entries: "2 3 4 10",
+                whole: "3, 10",
+                ch: "3, 10",
+            });
+
+            await setH(false);
+            expect(await texts()).eqls({
+                p: "2, 3, 4, 10",
+                entries: "2 3 4 10",
+                whole: "2, 3, 4, 10",
+                ch: "2, 3, 4, 10",
+            });
+        },
+    );
+    it(
+        "a sort that stays a composite keeps hiding its entries through a reload",
+        { tags: principle("LISTS-1.5") },
+        async () => {
+            const doenetML = `
     <booleanInput name="h" />
     <mathInput name="mi" prefill="5" />
     <p name="p"><sort name="l"><number>3</number><group hide="$h"><number>2</number></group><group hide="$h"><math>4</math></group><number>$mi</number></sort></p>
     <p name="entries">$l[1] $l[2] $l[3] $l[4]</p>
     <p name="whole">$l</p>
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
 
-        const texts = async () => {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const texts: Record<string, string> = {};
-            for (const name of ["p", "entries", "whole"]) {
-                texts[name] =
-                    stateVariables[
-                        await resolvePathToNodeIdx(name)
-                    ].stateValues.text;
-            }
-            return texts;
-        };
+            const texts = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const texts: Record<string, string> = {};
+                for (const name of ["p", "entries", "whole"]) {
+                    texts[name] =
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.text;
+                }
+                return texts;
+            };
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await texts()).eqls({
-            p: "1, 3",
-            entries: "1 2 3 4",
-            whole: "1, 3",
-        });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await texts()).eqls({
+                p: "1, 3",
+                entries: "1 2 3 4",
+                whole: "1, 3",
+            });
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        expect(await texts()).eqls({
-            p: "1, 3",
-            entries: "1 2 3 4",
-            whole: "1, 3",
-        });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            expect(await texts()).eqls({
+                p: "1, 3",
+                entries: "1 2 3 4",
+                whole: "1, 3",
+            });
 
-        await updateMathInputValue({
-            latex: "10",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await texts()).eqls({
-            p: "3, 10",
-            entries: "2 3 4 10",
-            whole: "3, 10",
-        });
+            await updateMathInputValue({
+                latex: "10",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await texts()).eqls({
+                p: "3, 10",
+                entries: "2 3 4 10",
+                whole: "3, 10",
+            });
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await texts()).eqls({
-            p: "2, 3, 4, 10",
-            entries: "2 3 4 10",
-            whole: "2, 3, 4, 10",
-        });
-    });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await texts()).eqls({
+                p: "2, 3, 4, 10",
+                entries: "2 3 4 10",
+                whole: "2, 3, 4, 10",
+            });
+        },
+    );
 });
 
 /**

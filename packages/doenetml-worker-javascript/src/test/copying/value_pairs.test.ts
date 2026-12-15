@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -14,10 +17,10 @@ vi.mock("hyperformula");
 
 /**
  * Which value a tag may be made from (REFERENCES-2.2): a text is never read as a
- * boolean (D68), a component becomes only what it stands in as (D69), an
- * angle is a math both ways (D66 decision 17), a value that doesn't convert
+ * boolean (VALUES-1.4), a component becomes only what it stands in as (REFERENCES-2.2), an
+ * angle is a math both ways (REFERENCES-2.2), a value that doesn't convert
  * is missing with an info, and an input made from a value suggests the
- * input holding it (D65 decision 6). Each is decided when the document
+ * input holding it (INTERACTION-1.1). Each is decided when the document
  * loads, so the diagnostics are the same after a reload (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1).
  */
 async function load(doenetML: string) {
@@ -28,17 +31,21 @@ async function load(doenetML: string) {
     /** Every diagnostic, as `code: message`, errors first. */
     function diagnostics() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => `${d.code}: ${d.message}`,
-        );
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => `${d.code}: ${d.message}`);
     }
 
     /** The codes of every diagnostic, errors first. */
     function codes() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => d.code,
-        );
+        // the deprecation of each typed list tag written is checked apart
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => d.code);
     }
 
     /** The type of the component `name` names, `_error` for an error. */
@@ -105,7 +112,7 @@ async function load(doenetML: string) {
     };
 }
 
-describe("A text is never read as a boolean (D68, #2659) @group4", () => {
+describe("A text is never read as a boolean (VALUES-1.4, #2659) @group4", () => {
     const fromText: [string, string, string][] = [
         ["a text", `<text name="t">true</text>`, "text"],
         ["a label", `<label name="t">true</label>`, "label"],
@@ -171,12 +178,12 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
     ];
     for (const [what, doenetML, message] of blanks) {
         it(
-            `${what} is a blank with w0203, so the boolean is false (VALUES-1.2, D88)`,
+            `${what} is a blank with w0203, so the boolean is false (VALUES-1.2, VALUES-1.3)`,
             { tags: [...principle("VALUES-1.2"), "changed"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-                // a boolean is never blank (D88)
+                // a boolean is never blank (VALUES-1.3)
                 expect(await d.stateValue("b", "value")).eq(false);
                 await d.reload();
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
@@ -256,7 +263,7 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
     });
 });
 
-describe("A component becomes only what it stands in as (D69, #2659) @group4", () => {
+describe("A component becomes only what it stands in as (REFERENCES-2.2, #2659) @group4", () => {
     const line = `<line name="l" through="(0,0) (1,1)"/>`;
 
     const allowed: [string, string, string][] = [
@@ -446,12 +453,12 @@ ${line}
     ];
     for (const [what, doenetML, message] of inContent) {
         it(
-            `${what} is a blank with w0203, naming the property (VALUES-1.2, D88)`,
+            `${what} is a blank with w0203, naming the property (VALUES-1.2)`,
             { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-                // a boolean holding a blank is false, never blank (D88)
+                // a boolean holding a blank is false, never blank (VALUES-1.3)
                 expect(
                     (await d.stateValue("x", "valueMissing")) === true ||
                         (await d.text("x")) === "＿" ||
@@ -492,7 +499,7 @@ ${line}
     });
 });
 
-describe("An angle is a math, both ways (D66 decision 17, #478) @group4", () => {
+describe("An angle is a math, both ways (REFERENCES-2.2, #478) @group4", () => {
     it("<angle extend> of a math, a number and a text", async () => {
         const d = await load(`
 <math name="m">pi/2</math>
@@ -523,7 +530,7 @@ describe("An angle is a math, both ways (D66 decision 17, #478) @group4", () => 
     });
 });
 
-describe("An angle is made only from a value (user decision on D66 decision 17, 2026-11-24) @group4", () => {
+describe("An angle is made only from a value (user decision on REFERENCES-2.2, 2026-11-24) @group4", () => {
     /** The error for an angle made from what is no measure. */
     function notAMeasure(source: string, sourceType: string) {
         return `doenet-e0065: A \`<angle>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`: an angle is made only from its measure, a math, a number or a text. To show it as it is, write \`${source}\`.`;
@@ -619,7 +626,7 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
     );
 
     // (a `<math>` written `1,2` is `doenet-e0098` since a math is one value,
-    // D81; the tuple stands in for it)
+    // LISTS-1.7; the tuple stands in for it)
     it(
         "from a math that is a vector, a tuple or an interval is missing with an info",
         { tags: ["internal"] },
@@ -644,7 +651,7 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
     );
 
     it(
-        "from a text, reads it as a math (D78 decision 3), missing with an info only while that is no measure",
+        "from a text, reads it as a math (REFERENCES-2.2), missing with an info only while that is no measure",
         { tags: ["internal"] },
         async () => {
             const d = await load(`
@@ -775,7 +782,7 @@ describe(
         // math's `latex`) as LaTeX, and so does the check.
         it(
             "<number extend> of a LaTeX text reads it as LaTeX",
-            { tags: ["internal"] },
+            { tags: [...principle("VALUES-2.7"), "internal"] },
             async () => {
                 const d = await load(`
 <text name="t" isLatex>\\frac{1}{2}</text><number name="n" extend="$t"/>
@@ -879,21 +886,9 @@ describe(
     () => {
         for (const [what, doenetML, written, sourceType] of [
             [
-                "<booleanList> of a mathList",
-                `<mathList name="s">1 2</mathList><booleanList name="x" extend="$s"/>`,
-                "booleanList",
-                "mathList",
-            ],
-            [
-                "<mathList> of a booleanList",
-                `<booleanList name="s">true</booleanList><mathList name="x" extend="$s"/>`,
-                "mathList",
-                "booleanList",
-            ],
-            [
                 "<booleanList> of a textList",
                 `<textList name="s">true</textList><booleanList name="x" copy="$s"/>`,
-                "booleanList",
+                "list",
                 "textList",
             ],
         ]) {
@@ -906,6 +901,48 @@ describe(
                 await d.reload();
                 expect(d.diagnostics()).eqls(expected);
             });
+        }
+
+        // A typed list tag with `extend` is a `<list extend>`, which takes
+        // its type from its source (REFERENCES-1.9), so it is no error: it
+        // is the list it extends.
+        for (const [what, doenetML, variable, entries] of [
+            [
+                "<booleanList> of a mathList",
+                `<mathList name="s">1 2</mathList><booleanList name="x" extend="$s"/>`,
+                "maths",
+                [1, 2],
+            ],
+            [
+                "<mathList> of a booleanList",
+                `<booleanList name="s">true</booleanList><mathList name="x" extend="$s"/>`,
+                "booleans",
+                [true],
+            ],
+        ]) {
+            const entriesOf = async (
+                d: Awaited<ReturnType<typeof load>>,
+                variable: string,
+            ) =>
+                ((await d.stateValue("x", variable)) as any[]).map(
+                    (entry: any) => entry?.tree ?? entry,
+                );
+            it(
+                what as string,
+                { tags: principle("DIAGNOSTICS-2.6") },
+                async () => {
+                    const d = await load(doenetML as string);
+                    expect(d.diagnostics()).eqls([]);
+                    expect(await entriesOf(d, variable as string)).eqls(
+                        entries,
+                    );
+                    await d.reload();
+                    expect(d.diagnostics()).eqls([]);
+                    expect(await entriesOf(d, variable as string)).eqls(
+                        entries,
+                    );
+                },
+            );
         }
 
         it("list pairs that convert stay allowed", async () => {
@@ -921,7 +958,7 @@ describe(
     },
 );
 
-describe("An input made from a value suggests the input holding it (D65 decision 6) @group4", () => {
+describe("An input made from a value suggests the input holding it (INTERACTION-1.1) @group4", () => {
     it("<mathInput extend> of a math", async () => {
         const d = await load(
             `<math name="m">x</math><mathInput name="x" extend="$m"/>`,
@@ -941,7 +978,7 @@ describe("An input made from a value suggests the input holding it (D65 decision
     });
 
     // An input whose value would be a type mix with the source's can't
-    // edit it either way (D47, D68), so the input that can is named.
+    // edit it either way (VALUES-1.4), so the input that can is named.
     for (const [written, source, sourceType, reason, fitting] of [
         [
             "booleanInput",

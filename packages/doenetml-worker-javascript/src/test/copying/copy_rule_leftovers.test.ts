@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateMathInputValue } from "../utils/actions";
 import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
 import { copyChildrenReplaceContent } from "../../components/abstract/Copy";
@@ -12,24 +15,28 @@ vi.mock("hyperformula");
 
 /**
  * The leftovers of #2705 (#2707, PR 80 of #2509): the tags whose copies add
- * children (`holdsItems`, D78 decision 2, the lists too, D71 item 8), a
+ * children (`holdsItems`, COPIES-1.10, the lists too), a
  * child a copy doesn't take (DIAGNOSTICS-2.1), a name among the entries a list copy
  * has from its source, an entry of
- * a list copy reading an earlier one (D79), a composite written in a value
- * tag (D69), a `NaN` written back to a text (INTERACTION-1.1), and an angle made from
- * a text holding LaTeX (D78 decision 3, VALUES-1.2).
+ * a list copy reading an earlier one (NAMES-1.7), a composite written in a value
+ * tag (REFERENCES-2.2), a `NaN` written back to a text (INTERACTION-1.1), and an angle made from
+ * a text holding LaTeX (REFERENCES-2.2, VALUES-1.2).
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
         doenetML,
     });
 
-    /** Every diagnostic, as `code: message`, errors first. */
+    /**
+     * Every diagnostic, as `code: message`, errors first, but the
+     * deprecation of each typed list tag written, which is checked.
+     */
     function diagnostics() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => `${d.code}: ${d.message}`,
-        );
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => `${d.code}: ${d.message}`);
     }
 
     /** The errors, as `code: message`. */
@@ -82,7 +89,7 @@ async function load(doenetML: string) {
     };
 }
 
-describe("A tag holding a set of like things adds children on a copy (D78 decision 2, #2707 item 1) @group4", () => {
+describe("A tag holding a set of like things adds children on a copy (COPIES-1.10, #2707 item 1) @group4", () => {
     it(
         "the tags are marked with holdsItems, which the copy rule reads",
         { tags: ["internal"] },
@@ -186,7 +193,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
     );
 
     it(
-        "a list copy given entries adds them after its source's, unlinked (D71 item 8)",
+        "a list copy given entries adds them after its source's, unlinked (COPIES-1.10)",
         { tags: ["internal"] },
         async () => {
             const d = await load(`
@@ -244,7 +251,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
                 (await d.stateValue(name, "matrix")).map((row: any) =>
                     row.map((m: any) => m.tree),
                 );
-            // a row is a 1×n matrix, a column an n×1 (D27), not a collection
+            // a row is a 1×n matrix, a column an n×1 (NAMES-1.3), not a collection
             // (LISTS-1.3), so the written entries replace the source's
             expect(await matrix("M2")).eqls([[5]]);
             expect(await matrix("N2")).eqls([[5]]);
@@ -294,7 +301,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
 });
 
 describe(
-    "A child a copy doesn't take is left out (D78 decision 2, DIAGNOSTICS-2.1, #2707 item 2) @group4",
+    "A child a copy doesn't take is left out (COPIES-1.10, DIAGNOSTICS-2.1, #2707 item 2) @group4",
     { tags: principle("DIAGNOSTICS-2.1") },
     () => {
         it("a <point> or a <circle> on a copy of a <number>", async () => {
@@ -441,17 +448,17 @@ describe(
 <mathList name="c" copy="$ml">$lab</mathList>
 <mathList name="c2" copy="$ml"><circle/> 3</mathList>
 `);
-                // left out, as in the list written alone; the source's entries stay
+                // the error it is in the list written alone (`<list type="math">`
+                // takes no `<label>` or `<circle>`, #3255); the source stays
                 expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
-                    "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<circle>`",
+                    'doenet-e0076: `<list>` takes items of one type, but it has `type="math"` and a `<label>`. Give each type a `<list>` of its own.',
+                    'doenet-e0076: `<list>` takes items of one type, but it has `type="math"` and a `<circle>`. Give each type a `<list>` of its own.',
                 ]);
+                expect((await d.component("c")).componentType).eq("_error");
+                expect((await d.component("c2")).componentType).eq("_error");
                 expect(
-                    (await d.stateValue("c", "maths")).map((m: any) => m.tree),
+                    (await d.stateValue("ml", "maths")).map((m: any) => m.tree),
                 ).eqls([1, 2]);
-                expect(
-                    (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
-                ).eqls([1, 2, 3]);
             },
         );
 
@@ -465,11 +472,9 @@ describe(
 <pointList name="pl">(1,2)</pointList>
 <pointList name="c2" copy="$pl"><vector>(3,4)</vector></pointList>
 `);
-                // as `<vectorList><point/></vectorList>` written alone, the point is
-                // an invalid child, so the copy keeps its source's entries
-                expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<vectorList>`: Found invalid children: `<point>`",
-                ]);
+                // a list of vectors converts each entry (LISTS-2.8), so the
+                // point is an entry after its source's, as a vector
+                expect(d.diagnostics()).eqls([]);
                 expect(
                     (await d.stateValue("c", "vectors")).map((v: any) =>
                         v.map((x: any) => x.tree),
@@ -477,6 +482,7 @@ describe(
                 ).eqls([
                     [1, 2],
                     [5, 6],
+                    [3, 4],
                 ]);
                 // a `<pointList>` takes a `<vector>` (as its displacement), as alone
                 expect(
@@ -557,14 +563,19 @@ describe(
                 expect(
                     (await d.stateValue("c3", "maths")).map((m: any) => m.tree),
                 ).eqls([1, 2, 8, 9]);
-                // a `<pointList>` takes no number: it is left out
+                // a list of points reads the sequence as a `<point>` reads it
+                // (LISTS-2.8): a list is no coordinates, so a blank point,
+                // with the warning a `<point>` gives
                 expect(
                     (await d.stateValue("c4", "points")).map((v: any) =>
                         v.map((x: any) => x.tree),
                     ),
-                ).eqls([[1, 2]]);
+                ).eqls([
+                    [1, 2],
+                    ["＿", 0],
+                ]);
                 expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<pointList>`: Found invalid children: `<sequence>`",
+                    "doenet-w0203: This `<sequence>` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write it in brackets.",
                 ]);
             },
         );
@@ -588,14 +599,13 @@ describe(
                         (v: any) => v.tree,
                     ),
                 ).eqls([["vector", 1, 2], "＿"]);
-                expect(
-                    (await d.stateValue("c2", "maths")).map((m: any) => m.tree),
-                ).eqls([1, 2]);
+                // a `<p>` is the error it is in `<list type="math">` (#3255)
+                expect((await d.component("c2")).componentType).eq("_error");
                 // as `<textList><label>L</label></textList>` is: its text
                 expect(await d.stateValue("c3", "texts")).eqls(["a", "b", "L"]);
                 expect(d.diagnostics()).eqls([
+                    'doenet-e0076: `<list>` takes items of one type, but it has `type="math"` and a `<p>`. Give each type a `<list>` of its own.',
                     "doenet-w0203: `$b` is true or false, not a number, so it is a blank here. To count it as 1 or 0, write `<number convertBoolean>$b</number>`.",
-                    "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<p>`",
                 ]);
             },
         );
@@ -606,11 +616,10 @@ describe(
  * A copy of a list given only one child, against a list holding a
  * reference to the source and that child (`<mathList>$src child</mathList>`):
  * the copy has the same entries, its source's and then what the list takes
- * of the child (an entry, a blank, or none), as lists are `holdsItems` (D71
- * item 8, D78 decision 2). Each child is written in the list and named by a
+ * of the child (an entry, a blank, or none), as lists are `holdsItems` (COPIES-1.10). Each child is written in the list and named by a
  * reference (`$r_point`).
  */
-describe("A copy of a list adds what the list written alone takes (D71 item 8, D78 decision 2, #2707 item 2) @group4", () => {
+describe("A copy of a list adds what the list written alone takes (COPIES-1.10, #2707 item 2) @group4", () => {
     const sources: Record<string, string> = {
         mathList: "1 2",
         numberList: "1 2",
@@ -702,6 +711,16 @@ describe("A copy of a list adds what the list written alone takes (D71 item 8, D
                 const sourceEntries = await entries("src");
                 for (const name of cases) {
                     const copy = await entries(`copy_${name}`);
+                    // a child the list takes no entry from is the error it is
+                    // in the list holding the reference (#3255)
+                    const copyType = (await d.component(`copy_${name}`))
+                        .componentType;
+                    expect(copyType, `${listType}: ${name}`).eq(
+                        (await d.component(`with_${name}`)).componentType,
+                    );
+                    if (copyType === "_error") {
+                        continue;
+                    }
                     // A `<tupleList>` reads `$src $r` as one product ("Found,
                     // not fixed" in #2783), so there the copy is checked against
                     // the source's entries and the list written alone.
@@ -733,7 +752,7 @@ describe("A copy of a list adds what the list written alone takes (D71 item 8, D
     });
 });
 
-describe("A name among the entries a list copy has from its source names them (D71 item 8, #2707 item 3) @group4", () => {
+describe("A name among the entries a list copy has from its source names them (COPIES-1.10, #2707 item 3) @group4", () => {
     it(
         "on a copy given entries, bare and as a tag, and through a copy of one",
         { tags: ["internal"] },
@@ -770,7 +789,7 @@ describe("A name among the entries a list copy has from its source names them (D
     });
 });
 
-describe("An entry of a list copy given entries reads an earlier one (D79, #2707 item 4) @group4", () => {
+describe("An entry of a list copy given entries reads an earlier one (NAMES-1.7, #2707 item 4) @group4", () => {
     it(
         "of a <numberList>, a <mathList> and a <textList>",
         { tags: ["internal"] },
@@ -808,12 +827,12 @@ describe("An entry of a list copy given entries reads an earlier one (D79, #2707
 <numberList name="L2" copy="$L"><number>$L2[3]+1</number></numberList>
 `);
         expect(d.errors()).eqls([
-            "doenet-e0005: Circular dependency detected involving `<numberList>` component.",
+            "doenet-e0005: Circular dependency detected involving `<list>` component.",
         ]);
     });
 });
 
-describe("A list's extend given children is its source's entries, shared, then its own (D71 item 8) @group4", () => {
+describe("A list's extend given children is its source's entries, shared, then its own (REFERENCES-1.9) @group4", () => {
     const maths = async (d: any, name: string) =>
         (await d.stateValue(name, "maths")).map((m: any) => m.tree);
 
@@ -854,7 +873,7 @@ describe("A list's extend given children is its source's entries, shared, then i
     );
 
     it(
-        "set as a whole, its count is fixed (D85 item 3); with no children it is the source (D85 item 7)",
+        "set as a whole, its count is fixed (ACTIONS-1.4); with no children it is the source (ACTIONS-1.4)",
         { tags: ["internal"] },
         async () => {
             const d = await load(`
@@ -906,7 +925,7 @@ describe("A list's extend given children is its source's entries, shared, then i
             expect(await maths("e")).eqls([5, 6, 7, 8]);
             expect(
                 getDiagnosticsByType(core).warnings.map((w: any) => w.code),
-            ).eqls(["doenet-w0223"]);
+            ).eqls(["doenet-w0267", "doenet-w0267", "doenet-w0223"]);
         },
     );
 
@@ -920,13 +939,17 @@ describe("A list's extend given children is its source's entries, shared, then i
 <numberList name="nl">1 2</numberList>
 <numberList name="e" extend="$nl"><circle/></numberList>
 `);
+            // a `<circle>` is the error it is in the list holding the
+            // reference too (#3255)
             expect(d.errors().map((e) => e.slice(0, 12))).eqls([
+                "doenet-e0076",
                 "doenet-e0076",
             ]);
             expect(d.diagnostics()).toContain(
-                "doenet-w0107: Invalid children for `<numberList>`: Found invalid children: `<circle>`",
+                "doenet-e0076: `<list>` takes items of one type, but it has a `<number>` and a `<circle>`. Give each type a `<list>` of its own.",
             );
-            expect(await d.stateValue("e", "numbers")).eqls([1, 2]);
+            expect((await d.component("e")).componentType).eq("_error");
+            expect(await d.stateValue("nl", "numbers")).eqls([1, 2]);
         },
     );
 
@@ -941,21 +964,23 @@ describe("A list's extend given children is its source's entries, shared, then i
 <textList name="tl">a</textList>
 <textList name="e3" extend="$tl"><label>L</label></textList>
 `);
-            // as in `<mathList>$l <label>L</label></mathList>`: left out with
-            // a warning; a `<textList>` reads it as an entry's text (it was
-            // `e0057`, D71 item 8 over item 5 for a list)
+            // as in `<list type="math">$l <label>L</label></list>`: the error
+            // it is there (#3255; it was left out with `w0107`, and before that
+            // `e0057`); a list of texts reads it as an entry's text
+            // (REFERENCES-1.9 over item 5 for a list)
             expect(d.diagnostics()).eqls([
-                "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
-                "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<shortDescription>`",
+                "doenet-e0076: `<list>` takes items of one type, but it has a `<math>` and a `<label>`. Give each type a `<list>` of its own.",
+                "doenet-e0076: `<list>` takes items of one type, but it has a `<math>` and a `<shortDescription>`. Give each type a `<list>` of its own.",
             ]);
-            expect(await maths(d, "e")).eqls([1, 2]);
-            expect(await maths(d, "e2")).eqls([1, 2]);
+            expect((await d.component("e")).componentType).eq("_error");
+            expect((await d.component("e2")).componentType).eq("_error");
+            expect(await maths(d, "l")).eqls([1, 2]);
             expect(await d.stateValue("e3", "texts")).eqls(["a", "L"]);
         },
     );
 });
 
-describe("A list made from any collection may add entries (D71 item 8) @group4", () => {
+describe("A list made from any collection may add entries (REFERENCES-1.9) @group4", () => {
     it(
         "of a <sequence>, a <sort>, a <shuffle>, a <collect>, a <repeat> and a property of several values",
         { tags: ["internal"] },
@@ -995,7 +1020,7 @@ describe("A list made from any collection may add entries (D71 item 8) @group4",
             for (const name of ["e5", "e6", "e7"]) {
                 expect(await entries(name), name).eqls([1, 2, 7]);
             }
-            // a sequence's entry takes no edit: it snaps back (D85)
+            // a sequence's entry takes no edit: it snaps back (ACTIONS-1.4)
             await d.setMath("mi", "7");
             expect(await d.stateValue("e1", "numbers")).eqls([1, 2, 3]);
             expect(await d.stateValue("s", "numbers")).eqls([1, 2]);
@@ -1017,7 +1042,7 @@ describe("A list made from any collection may add entries (D71 item 8) @group4",
     });
 });
 
-describe("A composite written in a value tag is judged as a stand-in (D69, #2707 item 5) @group4", () => {
+describe("A composite written in a value tag is judged as a stand-in (REFERENCES-2.2, #2707 item 5) @group4", () => {
     it(
         "a <line> a <conditionalContent> shows in a <number> is a blank, with a warning naming the slope",
         { tags: ["internal"] },
@@ -1088,7 +1113,7 @@ describe(
     },
 );
 
-describe("An angle (D78 decision 3, VALUES-1.2, #2707 item 7) @group4", () => {
+describe("An angle (REFERENCES-2.2, VALUES-1.2, #2707 item 7) @group4", () => {
     it(
         "made from a text holding LaTeX without isLatex is what a math made from it is, missing with an info",
         { tags: principle("VALUES-1.2") },

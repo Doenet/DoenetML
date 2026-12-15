@@ -10,9 +10,9 @@ vi.mock("hyperformula");
 /**
  * A `<list>` of components with no typed list (D-B of PR 69): objects such
  * as `<atom>`s and `<line>`s, or content such as `<p>`s and groups kept whole
- * as records (D46 part 2). It stays a `<list>`, a collection (D46 part 1
- * item 1, LISTS-1.3, LISTS-2.3, LISTS-2.5), shown with commas between objects and one
- * item after another for content (item 12). Also the two hints of item 5,
+ * as records (LISTS-2.5). It stays a `<list>`, a collection (LISTS-1.8,
+ * LISTS-1.3, LISTS-2.3, LISTS-2.5), shown with commas between objects and one
+ * item after another for content (LISTS-1.8). Also LISTS-1.8's two hints,
  * for a list of maths written as text.
  */
 describe("list of objects or content tests @group3", async () => {
@@ -333,10 +333,18 @@ describe("list of objects or content tests @group3", async () => {
     });
 
     it("type naming a type of list beside objects is e0076", async () => {
+        // a `<number>` can't read an atom (LISTS-2.8)
         const { diagnostics } = await load(`
-    <list name="l" type="text"><atom symbol="H"/></list>
+    <list name="l" type="number"><atom symbol="H"/></list>
     `);
         expect(codes(diagnostics.errors)).eqls(["doenet-e0076"]);
+
+        // a `<text>` reads an atom as its name, so a list of texts does
+        const { textOf, diagnostics: diagnostics2 } = await load(`
+    <p name="p"><list name="l" type="text"><atom symbol="H"/></list></p>
+    `);
+        expect(await textOf("p")).eq("Hydrogen");
+        expect(codes(diagnostics2.errors)).eqls([]);
     });
 
     it(

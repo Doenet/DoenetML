@@ -5,7 +5,7 @@ import { AutoCompleter } from "../src";
 
 /**
  * The editor hint where a list joins a reference to the text beside it
- * (Doenet/DoenetML#2168, D40): in a list separated by spaces, `2$a` is one
+ * (Doenet/DoenetML#2168, LISTS-1.6): in a list separated by spaces, `2$a` is one
  * entry and `2 $a` two.
  */
 async function hints(source: string) {
@@ -34,10 +34,10 @@ describe("list reference hints", () => {
         expect(found).toHaveLength(1);
         expect(found[0].severity).toBe(DiagnosticSeverity.Hint);
         expect(found[0].message).toBe(
-            "`2$a` is one entry of the `<mathList>`: a reference written with no space beside the text around it is part of the same entry. To make them separate entries, put a space between them.",
+            "`2$a` is one entry of the `<list>`: a reference written with no space beside the text around it is part of the same entry. To make them separate entries, put a space between them.",
         );
         expect(found[0].data).toEqual({
-            args: { entry: "2$a", componentType: "mathList" },
+            args: { entry: "2$a", componentType: "list" },
         });
         expect(await hintedText(source)).toEqual(["2$a"]);
     });
@@ -129,7 +129,7 @@ describe("list reference hints", () => {
     });
 
     it("reads the tag name as the worker does", async () => {
-        // Matched exactly (NAMES-1.1, D51): `<MathList>` is no component
+        // Matched exactly (NAMES-1.1): `<MathList>` is no component
         // (`doenet-e0002`), so it splits no list.
         expect(await hintedText(`${A}<MathList>2$a 3</MathList>`)).toEqual([]);
     });

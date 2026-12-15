@@ -53,11 +53,10 @@ a new tag holding the reference instead, `<math>$m+1</math>{:dn}` or
 `<p>{:dn}` or a `<graph>{:dn}`, presents what it holds, so its `extend` shows the
 same content again, still linked, and may present more: children written inside
 are added after the source's, and a `<title>{:dn}` replaces its title. So
-may a list (a `<list>{:dn}` or a typed list, such as a `<mathList>{:dn}`),
-whose entries stay recognizably the source's:
-`<mathList name="e" extend="$l">3 4</mathList>{:dn}` of a two-entry `l` is
+may a `<list>{:dn}`, whose entries stay recognizably the source's:
+`<list name="e" extend="$l">3 4</list>{:dn}` of a two-entry `l` is
 `l`'s entries, shared and linked both ways, then `3 4`, its own, as
-`<mathList>$l 3 4</mathList>{:dn}` is. Its properties are its own
+`<list>$l 3 4</list>{:dn}` is. Its properties are its own
 (`$e.numItems` is 4), what it adds is read as in that list (an entry of
 another type is an error, a child the list doesn't take is left out with a
 warning), and a name among `l`'s entries, `$e.h`, is `l`'s. Set as a whole,
@@ -122,7 +121,7 @@ submitted response (a blank until one is submitted).
 <setup>
   <group name="defined"><text>defined in a setup</text></group>
 </setup>
-<numberList name="nums" hide>1 2 3</numberList>
+<list type="number" name="nums" hide>1 2 3</list>
 
 <p>Hidden: $hidden</p>
 <p>Shown with its own <c>hide</c>: <group extend="$hidden" hide="false"/></p>
@@ -156,19 +155,19 @@ from another and then changes on its own, use `copy` or `copyWithState`.
   in a copy of a tag that takes no label, such as a `<text>{:dn}`.
   Children written inside a copy of a container, such as a `<p>{:dn}` or a
   `<section>{:dn}`, are added after `x`'s. So are those of a tag whose
-  children are a set of like things it holds: the entries of a list (a
-  `<list>{:dn}` or a typed list, such as a `<mathList>{:dn}`), the awards and
+  children are a set of like things it holds: the entries of a
+  `<list>{:dn}`, the awards and
   inputs of an `<answer>{:dn}`, the choices of a `<choiceInput>{:dn}`, the
   actions of a `<triggerSet>{:dn}`, and the children of
   `<considerAsResponses>{:dn}`, `<constraintUnion>{:dn}`,
   `<annotations>{:dn}`, `<styleDefinitions>{:dn}` and
-  `<feedbackDefinitions>{:dn}`. So `<mathList copy="$ml">3 4</mathList>{:dn}`
-  of `<mathList name="ml">1 2</mathList>{:dn}` is `1, 2, 3, 4`: `ml`'s entries,
+  `<feedbackDefinitions>{:dn}`. So `<list copy="$ml">3 4</list>{:dn}`
+  of `<list name="ml">1 2</list>{:dn}` is `1, 2, 3, 4`: `ml`'s entries,
   as they were written, then its own. The list takes what is written in it as
-  it would on its own: a child it doesn't take, such as a `<circle>{:dn}` or a
-  `<label>{:dn}` in a `<mathList>{:dn}`, is left out with a warning, and the
+  it would on its own: a child it doesn't take, such as an
+  `<li>{:dn}` in a `<list>{:dn}`, is left out with a warning, and the
   copy keeps `ml`'s entries. An entry may read another of the copy's:
-  `<numberList name="L2" copy="$L">5 <number>$L2[3]+1</number></numberList>{:dn}`
+  `<list name="L2" type="number" copy="$L">5 <number>$L2[3]+1</number></list>{:dn}`
   of a two-entry `L` ends `5, 6`. A name among `ml`'s entries, `$L2.h` for an
   entry `h` of `L`, names that entry of the copy.
   A copy written as another tag still takes the `fixed` and `fixLocation`
@@ -258,7 +257,7 @@ An input bound to a reference's `fixed` or `fixLocation`, or an
 - a `copy` has its own `fixed`, so changing it changes only the copy;
 - a reference with `fixed` written on it changes only that;
 - a reference to a property (`<math extend="$m.value"/>{:dn}`,
-  `<math extend="$P.x"/>{:dn}`, `<mathList extend="$P.xs"/>{:dn}`, or
+  `<math extend="$P.x"/>{:dn}`, `<list extend="$P.xs"/>{:dn}`, or
   `<math extend="$mi"/>{:dn}`, as a reference to an input is its value), or to
   an entry of a list (`<math extend="$ml[1]"/>{:dn}`, `$ml[1].fixed{:dn}`)
   can't change it: the input snaps back. A property is a value, not the
@@ -305,7 +304,7 @@ in a given row and column of a matrix.
 <point name="P">(3,4)</point>
 <math name="m">(8,9)</math>
 <matrix name="A"><row>1 2</row><row>3 4</row></matrix>
-<mathList name="l">10 20 30</mathList>
+<list name="l">10 20 30</list>
 
 <p>$P[2], $m[1], $A[2], $A[2][1], $l[3]</p>
 ```
@@ -425,7 +424,7 @@ error:
   `<group>$r</group>{:dn}` for a group holding it, or
   `<repeat extend="$r"/>{:dn}` for the same repeat again. So is a property
   of several values, such as `<group extend="$P.xs"/>{:dn}`, which is a
-  `<mathList>`.
+  list of maths.
 
 Made by value, the tag follows the value, and writing to the tag writes it
 back where the conversion runs backward: dragging `<point extend="$mi"/>{:dn}`
@@ -433,7 +432,7 @@ edits `mi`, a `<text extend="$b"/>{:dn}` of a `<boolean>` set to `false`
 sets `b` to false, and an edit of `<number extend="$t"/>{:dn}` or
 `<angle extend="$m"/>{:dn}` reaches the text or the math. An edit that would
 make a number `NaN`, such as `x` typed into an input bound to a number made
-from a text, or to an entry of a `<numberList>{:dn}` made from one, is not
+from a text, or to an entry of a `<list type="number">{:dn}` made from one, is not
 written to the text: the input snaps back. A value that doesn't
 convert, such as a text `hello` made a number, is missing with a note, the
 same whether it is made by `extend` or written in a tag, as
@@ -471,19 +470,19 @@ the composite holds as the document runs:
   is a `<text>`, and a property such as `$P.x` held in the composite is an
   error, as its type isn't known from the DoenetML.
 
-A list tag, such as `<mathList extend="$c"/>{:dn}`, takes any number of
+A list, such as `<list extend="$c"/>{:dn}`, takes any number of
 components, including none, as long as they are all of one type.
 
 A single tag made from a list, such as `<math extend="$ml"/>{:dn}`, needs the
 list to hold one entry, and is an error when it holds another number. So is one
 made from a composite holding a list whose entries are written out, such as an
 iteration of `<repeat name="r" for="1">$ml</repeat>{:dn}` with
-`<mathList name="ml">1 2 3</mathList>{:dn}`, `<math extend="$r[1]"/>{:dn}`, or
-holding a list of those entries, `<mathList>$ml</mathList>{:dn}` or
-`<mathList extend="$ml"/>{:dn}`. A list of one entry stands for it there, as
+`<list name="ml">1 2 3</list>{:dn}`, `<math extend="$r[1]"/>{:dn}`, or
+holding a list of those entries, `<list>$ml</list>{:dn}` or
+`<list extend="$ml"/>{:dn}`. A list of one entry stands for it there, as
 it does made directly. When the list's `maxNumber` is a value, such as
 `maxNumber="$n"`, or a value decides how many entries it holds, such as
-`<mathList>$a 2</mathList>{:dn}` held in an iteration, the tag is missing
+`<list>$a 2</list>{:dn}` held in an iteration, the tag is missing
 instead while the list doesn't hold one entry (see
 [below](#what-still-changes-as-the-document-runs)).
 
@@ -538,12 +537,12 @@ missing too. `hide` still hides it.
 
 A `<number>{:dn}`, `<integer>{:dn}`, `<boolean>{:dn}`, `<function>{:dn}` or
 shape whose content is only a missing reference is missing in the same way:
-with `<numberList name="nl">{:dn}` and an index `i` past its end,
+with `<list name="nl" type="number">{:dn}` and an index `i` past its end,
 `<number>$nl[$i]</number>{:dn}` shows `＿`, not `NaN`, never equals anything,
 and a `<circle>$pl[$i]</circle>{:dn}` isn't drawn. So is a `<point>{:dn}` or
 `<vector>{:dn}` whose content is a reference that names nothing for now, such
-as `<point>$pl[$i]</point>{:dn}` past the end of a `<pointList name="pl">{:dn}`
-or `<point>$ml[3]</point>{:dn}` of a two-entry `<mathList name="ml">{:dn}`, a
+as `<point>$pl[$i]</point>{:dn}` past the end of a `<list name="pl" type="point">{:dn}`
+or `<point>$ml[3]</point>{:dn}` of a two-entry `<list name="ml">{:dn}`, a
 blank entry of a list, or a missing point (`<point>$Q</point>{:dn}` of a
 missing `Q`), and so is one holding such a reference beside other content
 (`<ray through="(1,2) $pl[$i]"/>{:dn}`). A blank inside one coordinate takes
@@ -558,7 +557,7 @@ is missing too. An `<award>{:dn}` whose
 condition is missing gives no credit. It is made from its content again once
 the reference names something, as `<number>$l[$i]</number>{:dn}` is once `i`
 is an index of `l`, and a reference to it, or a tag of it, follows it. Where the blank is part of an expression, it takes part:
-with `<mathList name="ml">{:dn}` and an index `i` past its end,
+with `<list name="ml">{:dn}` and an index `i` past its end,
 `<math>$ml[$i] + 1</math>{:dn}` is `＿ + 1` and `<text>x $ml[$i] y</text>{:dn}`
 is `x ＿ y`. A `<p>{:dn}` or other container shows the blank inline.
 
@@ -566,7 +565,7 @@ What is computed from a missing value depends on the type of the result. A math
 can hold a blank, so it holds it, as above. A number can't, so one computed
 from a missing value is missing too, whatever else it is computed from:
 `<number>$ml[$i] + 1</number>{:dn}`, `<sum>{:dn}` or `<mean>{:dn}` of a
-`<numberList>{:dn}` with a blank entry, and a function evaluated numerically at a
+`<list type="number">{:dn}` with a blank entry, and a function evaluated numerically at a
 blank (with `symbolic="false"` or `forceNumeric`) all show `＿`. A boolean is
 always `true` or `false`: a blank is not true, and equals nothing, so
 `<boolean>$ml[$i] = 1</boolean>{:dn}` is `false` and
@@ -584,10 +583,10 @@ had a value when the tag was made: `<math extend="$im.aspectRatio"/>{:dn}` is
 `＿` once the image's aspect ratio is cleared.
 
 In a list, a missing entry is a blank entry: where `l` has fewer than five
-entries, `<mathList>$l[5] 2</mathList>{:dn}` holds two entries, `＿, 2`, and so
-does `<mathList>$ml[$i] 2</mathList>{:dn}`. A reference to that entry, or a tag
+entries, `<list>$l[5] 2</list>{:dn}` holds two entries, `＿, 2`, and so
+does `<list>$ml[$i] 2</list>{:dn}`. A reference to that entry, or a tag
 of it, is missing, and a list tag of an index that names nothing, such as
-`<numberList extend="$l[$i]"/>{:dn}` past the end of `l`, holds one blank entry
+`<list extend="$l[$i]"/>{:dn}` past the end of `l`, holds one blank entry
 (none if it is written with `removeEmptyArrayEntries`). A `copy` of a blank
 entry is missing for good, and one made before the entry was blank keeps the
 value it was made with. A blank entry takes no write, and is made from its
@@ -643,10 +642,10 @@ a while, shown as `＿`, with an info, and none changes its type:
   and so is one whose chosen case holds nothing, or holds another
   `<conditionalContent>` that holds nothing now.
 * **How many entries a value lets a list hold.** `<math extend="$ml"/>{:dn}`
-  of `<mathList name="ml" maxNumber="$n">1 2</mathList>{:dn}` is missing while
+  of `<list name="ml" maxNumber="$n">1 2</list>{:dn}` is missing while
   `n` keeps the list from holding one entry, and is made from that entry when
   it holds one. So is `<math extend="$r[1]"/>{:dn}` of an iteration holding
-  `<mathList><sequence length="$n"/></mathList>{:dn}`, with a warning in
+  `<list><sequence length="$n"/></list>{:dn}`, with a warning in
   place of the info.
 
 While the info lasts there is one, naming the value as it is now, and none for a
@@ -932,7 +931,7 @@ Some problems DoenetML reports come from a value: `bins` of a
 `<circle>{:dn}` through a point whose coordinates aren't numbers, an index that
 names nothing. Such a problem is a **warning** when the DoenetML decides it: the
 value is written in the document, or comes from a reference to something that
-can't change, so `bins="$edges"` of `<numberList name="edges">0 5 2</numberList>{:dn}`
+can't change, so `bins="$edges"` of `<list name="edges" type="number">0 5 2</list>{:dn}`
 gives the same warning as `bins="0 5 2"`. It is an **info** when the value can
 change as the document is used, and the info lasts only while the value causes
 it.

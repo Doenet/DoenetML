@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
 import { principle } from "../principles/principle";
 
@@ -13,7 +14,7 @@ const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") };
 /**
  * A name the branches of a `<conditionalContent>` or a one-pick `<select>`
  * declare as collections is a collection of one type of item in every
- * branch (D74's amendment): items of different types are an error
+ * branch (CHOICES-1.5): items of different types are an error
  * (`doenet-e0094`), at load, in the bare form and in the tag form alike
  * (REFERENCES-1.2, CHOICES-1.5), and a type that can't be read at load is a warning
  * (`doenet-w0224`), never a false error (DIAGNOSTICS-2.7). An iteration that isn't one
@@ -46,7 +47,10 @@ async function load(
                               component.stateValues.value,
                       );
         }
-        const diagnostics = core.core.diagnostics
+        const diagnostics = besideTypedListTagDeprecations(
+            core.core.diagnostics,
+            doenetML,
+        )
             .filter((d: any) => !d.code?.startsWith("doenet-a"))
             .map((d: any) => `${d.type} ${d.code}`)
             .sort();

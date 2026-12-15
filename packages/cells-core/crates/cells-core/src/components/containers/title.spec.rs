@@ -1,7 +1,7 @@
 //! `<title>`: the heading of the document or of the division it sits in.
 //! A division's `title` is its last `<title>`'s text (the current core's
-//! `sectioning.test.ts`); one that holds more than text gives the division
-//! no title text here (ADR 0058 leaves it open).
+//! `sectioning.test.ts`); one that holds a reference or an element is its
+//! text joined in the tick, the title's `value`, as a `<label>`'s is.
 
 use crate::spec;
 
@@ -20,9 +20,9 @@ spec! {
         expect { "s.title" = "Second" }
     }
 
-    case "a title holding a value gives no title text" {
+    case "a title holding a value is its text joined" {
         doenet r#"<section name="s"><title>Radius <number name="r">2</number></title></section>"#;
-        expect { "s.title" = f64::NAN, "r.value" = 2 }
+        expect { "s.title" = "Radius 2", "r.value" = 2 }
     }
 
     case "a value in a title follows its source" {

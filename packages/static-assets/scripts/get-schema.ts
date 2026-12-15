@@ -176,7 +176,7 @@ type AttributeObject = {
 };
 
 /**
- * The values of an attribute naming a `<list>`'s type (D83,
+ * The values of an attribute naming a `<list>`'s type (LISTS-2.8,
  * `listTypeNamed`): the value types, `content` and every author tag that
  * names an object, and, for a tag naming none but meaning one, the type to
  * write (`integer` → `number`, a content tag → `content`).
@@ -497,7 +497,7 @@ type SchemaAttribute = {
      */
     suggestedValuesOnly?: boolean;
     /**
-     * For an attribute naming a `<list>`'s type (`namesListType`, D83), the
+     * For an attribute naming a `<list>`'s type (`namesListType`, LISTS-2.8), the
      * type to write for a value that names none but means one: `number` for
      * `integer`, `content` for a content tag (`p`, `section`). Its `values`
      * are then every type a list may be (the value types, `content` and
@@ -507,7 +507,7 @@ type SchemaAttribute = {
     valueSuggestions?: Record<string, string>;
     /**
      * `true` when the attribute's value names a tag (`<collect
-     * componentType>`, a `<list>`'s `type`), matched exactly (NAMES-1.1, D62):
+     * componentType>`, a `<list>`'s `type`), matched exactly (NAMES-1.1):
      * a value naming a tag in another case is applied under the tag's
      * spelling, with `doenet-w0197`, for now.
      */
@@ -1139,7 +1139,7 @@ export function getSchema(
                 attrSpec.autocompleteValues = attrDef.suggestedValues;
                 attrSpec.suggestedValuesOnly = true;
                 if (attrDef.namesListType) {
-                    // every type a `<list>` may be (D83), as the load reads
+                    // every type a `<list>` may be (LISTS-2.8), as the load reads
                     // it: too many to offer, but the language server checks
                     // a value against them, and suggests a type for a value
                     // naming none but meaning one

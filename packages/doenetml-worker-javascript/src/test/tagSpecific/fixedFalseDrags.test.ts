@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
@@ -140,7 +141,7 @@ describe("Dragging points at values that are not fixed @group3", async () => {
 
     it(
         "a repeatForSequence's value and index take a drag with fixed=false",
-        { tags: ["internal"] },
+        { tags: [...principle("INHERITANCE-2.3"), "internal"] },
         async () => {
             const cases: {
                 point: string;
@@ -309,7 +310,7 @@ describe("Dragging points at values that are not fixed @group3", async () => {
 
     it(
         "a repeat's index takes a drag with fixed=false, and its value takes one as its for does",
-        { tags: ["internal"] },
+        { tags: [...principle("INHERITANCE-2.3"), "internal"] },
         async () => {
             const cases: {
                 sequence: string;

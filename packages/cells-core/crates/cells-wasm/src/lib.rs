@@ -2,12 +2,25 @@
 //! typed-array views over wasm memory and writes with cell-addressed
 //! requests.
 
+// The boundary of ADR 0114: what comes from outside the core is checked
+// here, so nothing in it may panic on input.
+#![warn(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::indexing_slicing
+)]
+
 use cells_core::build::ScopeId;
 use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+mod host;
+mod panic;
 mod positions;
+pub use panic::{install_panic_hooks, take_last_panic_message};
 
 /// Every diagnostic of a document, as a JSON array, from one build through
 /// the exhaustive view: every option of every select and every repeat body,
@@ -18,7 +31,7 @@ mod positions;
 #[wasm_bindgen]
 pub fn diagnose_json(dast: &[u8]) -> Result<String, JsError> {
     let dast = cells_core::dast::load(dast).map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&cells_core::diagnose(&dast)).unwrap())
+    serde_json::to_string(&cells_core::diagnose(&dast)).map_err(|e| JsError::new(&e.to_string()))
 }
 
 /// Where each DAST node is written in the source, as a JSON array of
@@ -37,7 +50,7 @@ pub fn dast_positions_json(dast_json: &[u8]) -> Result<String, JsError> {
         .map(|(node, position)| (node.get(), position))
         .collect();
     pairs.sort_by_key(|(node, _)| *node);
-    Ok(serde_json::to_string(&pairs).unwrap())
+    serde_json::to_string(&pairs).map_err(|e| JsError::new(&e.to_string()))
 }
 
 /// Whether publishing the document `new` over `old` is safe for every
@@ -81,8 +94,14 @@ pub struct Core {
     timings: cells_core::LoadTimings,
     last_rebuilt: bool,
     last_rebuild_error: Option<String>,
+    /// The last tick's failed rebuild as a diagnostic, as JSON.
+    last_rebuild_diagnostic: Option<String>,
+    /// Where the last tick's failed rebuild shows its error box, as JSON.
+    last_rebuild_failure_box: Option<String>,
     /// The last tick's warnings as it ran (`doenet-w0223`), as JSON.
     last_warnings: String,
+    /// The ids of the load's `words` that were refused, as JSON.
+    refused_words: String,
 }
 
 #[wasm_bindgen]
@@ -94,22 +113,39 @@ impl Core {
     /// With `state`, `save_state`'s JSON, the document comes back where the
     /// session left it. With `variant`, a variant index as the current
     /// core's `requestedVariantIndex` takes it, the document loads as that
-    /// variant (ADR 0085), whose seed replaces `seed`.
+    /// variant (ADR 0085), whose seed replaces `seed`. `max_num_attempts`
+    /// and `auto_submit` are the host's flags (`LoadOptions`). `words` is
+    /// the words of the document's language as JSON, an object from
+    /// `@doenet/i18n` message id to the rendered message
+    /// (`cells_core::words`); without it the document shows English.
     #[wasm_bindgen(constructor)]
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         dast: Vec<u8>,
         seed: Option<f64>,
         prune: Option<bool>,
         state: Option<String>,
         variant: Option<f64>,
+        max_num_attempts: Option<f64>,
+        auto_submit: Option<bool>,
+        words: Option<String>,
     ) -> Result<Core, JsError> {
-        console_error_panic_hook::set_once();
+        let words = match words {
+            Some(json) => cells_core::Words::from_json(&json).map_err(|e| JsError::new(&e))?,
+            None => cells_core::Words::default(),
+        };
+        let refused_words = serde_json::to_string(words.refused()).unwrap_or_else(|_| "[]".into());
+        // Every field is given unless a feature adds one (`testing`).
+        #[allow(clippy::needless_update)]
         let (mut doc, timings) = Document::load_owned(
             dast,
             LoadOptions {
                 seed: seed.unwrap_or(0.0) as u64,
                 prune: prune.unwrap_or(true),
                 variant,
+                max_num_attempts,
+                auto_submit: auto_submit.unwrap_or(false),
+                words,
                 ..Default::default()
             },
         )
@@ -123,8 +159,18 @@ impl Core {
             timings,
             last_rebuilt: false,
             last_rebuild_error: None,
+            last_rebuild_diagnostic: None,
+            last_rebuild_failure_box: None,
             last_warnings: "[]".into(),
+            refused_words,
         })
+    }
+
+    /// The ids of the load's `words` refused because a word held a
+    /// template's placeholder character where it would be misread, as a
+    /// JSON array; their English stays.
+    pub fn refused_words_json(&self) -> String {
+        self.refused_words.clone()
     }
 
     /// The variant the document was loaded as (ADR 0085), as JSON:
@@ -179,7 +225,7 @@ impl Core {
     }
 
     /// Parse math text typed into math input `input`: a list where it is a
-    /// `<mathInput list>` (D81 item 3), else one value.
+    /// `<mathInput list>` (LISTS-1.7), else one value.
     pub fn parse_math_for(&mut self, input: u32, text: &str) -> Result<f64, JsError> {
         if (input as usize) >= self.doc.n_components() {
             return Err(JsError::new("no such component"));
@@ -267,7 +313,7 @@ impl Core {
                 .map(|k| k.tag())
                 .collect::<Vec<_>>(),
         )
-        .unwrap()
+        .unwrap_or_else(|_| "[]".into())
     }
 
     /// Prop names per type, JSON array of arrays, in the order of `type_tags()`.
@@ -278,7 +324,7 @@ impl Core {
                 .map(|k| k.prop_defs().iter().map(|p| p.name).collect::<Vec<_>>())
                 .collect::<Vec<_>>(),
         )
-        .unwrap()
+        .unwrap_or_else(|_| "[]".into())
     }
 
     pub fn comp_name_ptr(&self) -> *const u32 {
@@ -460,7 +506,7 @@ impl Core {
     }
 
     /// The name of each input an answer's responses read, in the order of
-    /// `answer_inputs`, as a field of its responses reaches it (D84): ""
+    /// `answer_inputs`, as a field of its responses reaches it (ANSWERS-1.2): ""
     /// for one with no name.
     pub fn answer_response_names(&self, answer: u32) -> Vec<String> {
         if (answer as usize) >= self.doc.n_components() {
@@ -524,6 +570,12 @@ impl Core {
         let tick = tick(&mut self.doc);
         self.last_rebuilt = tick.rebuilt;
         self.last_rebuild_error = tick.rebuild_error;
+        self.last_rebuild_diagnostic = tick
+            .rebuild_failure
+            .map(|d| serde_json::to_string(&d).unwrap_or_default());
+        self.last_rebuild_failure_box = tick
+            .rebuild_failure_box
+            .map(|b| serde_json::to_string(&b).unwrap_or_default());
         self.last_warnings = serde_json::to_string(&tick.warnings).unwrap_or_else(|_| "[]".into());
         raw_cells(tick.changed)
     }
@@ -540,6 +592,17 @@ impl Core {
     /// (`"g.Ps[2]"`), or `u32::MAX`.
     pub fn resolve_path(&self, path: &str) -> u32 {
         self.doc.resolve_path(path).map_or(u32::MAX, CompIdx::get)
+    }
+
+    /// Component index of a dotted path as the component `origin` sees
+    /// it, as a reference written there resolves (a `<ref>` in a repeat
+    /// names its own iteration's section, #2947), or `u32::MAX`. An
+    /// `origin` past the table resolves from the document.
+    pub fn resolve_path_from(&self, path: &str, origin: u32) -> u32 {
+        let origin = ((origin as usize) < self.doc.n_components()).then(|| CompIdx::new(origin));
+        self.doc
+            .resolve_path_from(path, origin)
+            .map_or(u32::MAX, CompIdx::get)
     }
 
     pub fn component_tag(&self, idx: u32) -> Option<String> {
@@ -606,9 +669,28 @@ impl Core {
         self.last_rebuild_error.clone()
     }
 
+    /// The last tick's failed rebuild as a diagnostic, in JSON as
+    /// `diagnostics_json` writes each (`kind`, `code`, `message`, `node`):
+    /// a warning at the input whose change was refused when it asked for
+    /// more than the core builds (`cells-too-large`), an error otherwise
+    /// (a core bug). `None` when the last tick's rebuild did not fail. The
+    /// document is as it was before the tick.
+    pub fn last_rebuild_diagnostic_json(&self) -> Option<String> {
+        self.last_rebuild_diagnostic.clone()
+    }
+
+    /// Where the last tick's failed rebuild shows its error box, as JSON
+    /// `{"at": component, "place": "before" | "after"}`: at the input whose
+    /// change was refused, in the build the document kept (DIAGNOSTICS-1.2
+    /// places it as an error's box). None when the last tick's rebuild did
+    /// not fail, or the failure has no input to show it at.
+    pub fn last_rebuild_failure_box_json(&self) -> Option<String> {
+        self.last_rebuild_failure_box.clone()
+    }
+
     /// The last tick's warnings as the document ran, a JSON array of
     /// diagnostics: an `<updateValue>` whose write changed nothing
-    /// (`doenet-w0223`, D85).
+    /// (`doenet-w0223`, ACTIONS-1.4).
     pub fn last_warnings(&self) -> String {
         self.last_warnings.clone()
     }
@@ -830,6 +912,20 @@ impl Core {
         self.doc.selected_style(CompIdx::new(idx)).0
     }
 
+    /// The component `idx`'s `Link` attribute names: a `<ref to="$sec">`'s
+    /// target, resolved in its scope as its `linkText` reads it (#2947);
+    /// `u32::MAX` for a link written as text, one that names nothing, or
+    /// an index past the table.
+    pub fn link_target(&self, idx: u32) -> u32 {
+        if (idx as usize) >= self.doc.n_components() {
+            return u32::MAX;
+        }
+        self.doc
+            .components
+            .link_target(CompIdx::new(idx))
+            .map_or(u32::MAX, |c| c.get())
+    }
+
     /// The children component `idx` forwards a list item's lead to (ADR
     /// 0084, `childrenToRenderInlineForListItem`).
     pub fn list_item_targets(&self, idx: u32) -> Vec<u32> {
@@ -947,7 +1043,7 @@ impl Core {
     /// since only stamped elements are in it; the document's own list is
     /// `diagnose_json`'s.
     pub fn diagnostics_json(&self) -> String {
-        serde_json::to_string(self.doc.diagnostics()).unwrap()
+        serde_json::to_string(self.doc.diagnostics()).unwrap_or_else(|_| "[]".into())
     }
 
     /// Where each error's box shows in the rendered document (DIAGNOSTICS-1.2), as a
@@ -955,7 +1051,7 @@ impl Core {
     /// `diagnostics_json`, the component, and `instead`, `before` or
     /// `after` it. An error an `_error` component shows has none.
     pub fn error_boxes_json(&self) -> String {
-        serde_json::to_string(&self.doc.error_boxes()).unwrap()
+        serde_json::to_string(&self.doc.error_boxes()).unwrap_or_else(|_| "[]".into())
     }
 
     /// Choose the recompute strategy: "full" or "dirty-closure".

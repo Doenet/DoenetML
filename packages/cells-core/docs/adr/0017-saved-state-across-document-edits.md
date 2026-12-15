@@ -1,6 +1,6 @@
 # Saved state carries over only edits that are safe for every student
 
-Status: proposed 2026-10-23. Every migration step is done; see Migration.
+Status: accepted 2026-12-14. Proposed 2026-10-23; every migration step is done; see Migration.
 Amended 2026-10-24: step 3 defines an input's *starting value*, which
 `tests/safe_edits.rs` found the first wording too loose about.
 Amended 2026-10-26: the essential cells an input writes are no longer a
@@ -244,7 +244,7 @@ fail which condition, tied to their nodes, so the editor can show them.
 
 The check may be conservative: a "not safe" edit may harm no one (an
 input every student left alone). It must never be optimistic, and that is
-tested, as `tests/every_count.rs` tests the cycle check against the
+tested, as `tests/load_check_is_sound.rs` tests the cycle check against the
 abstract build: `tests/safe_edits.rs` takes every golden document and
 fixture, applies generated edits to it (literals, formulas, defaults,
 bounds, inserted, removed and renamed elements, added inputs), and runs

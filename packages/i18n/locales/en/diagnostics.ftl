@@ -353,7 +353,7 @@ function-domain-insufficient-dimensions =
 function-domain-invalid-format = Invalid format for domain for function.
 
 # A warning, or an info when what decides a count can change: the function's
-# inputs or the arguments (DIAGNOSTICS-2.2; D81 item 5, #2794 item 1). A function
+# inputs or the arguments (DIAGNOSTICS-2.2; LISTS-1.7, #2794 item 1). A function
 # given $given arguments takes $count, so its value is a blank. $form is
 # `call` for a function call, quoted whole as $reference (`$$f((2, 3))`), and
 # `tag` for an `<evaluate>`, given its arguments in `input`. $kind is `tuple`
@@ -482,7 +482,7 @@ target-not-found = Invalid target for `<{ $source }>`: cannot find target.
 # $property is the state variable that was looked for; $component is the tag it
 # was looked for on. $suggestion (when $hasSuggestion is `true`) is the
 # property in the case the component has it: property names are
-# case-sensitive (D51), so `$n.Value` suggests `value`, and an array entry is
+# case-sensitive (NAMES-1.1), so `$n.Value` suggests `value`, and an array entry is
 # suggested by index (`X1` on a point suggests `xs[1]`).
 target-state-variable-not-found = Invalid target for `<{ $source }>`: cannot find a state variable named "{ $property }" on a `<{ $component }>`{ $hasSuggestion ->
         [true] . Did you mean "{ $suggestion }"?
@@ -659,7 +659,7 @@ reference-index-selects-nothing = `{ $reference }`: an index cannot select anyth
 # name (or `x`, for a child with no name), followed by the arguments when
 # $reference has them. Tags, references and attributes stay as written.
 # $container is `record` for an index right after an `<answer>`'s
-# `currentResponses` or `submittedResponses` (D84), a record of its responses
+# `currentResponses` or `submittedResponses` (ANSWERS-1.2), a record of its responses
 # reached by name ($component is then `answer`, $child `named` when the
 # response at that place comes from a named input, else `unnamed`, also when
 # the index isn't a number or no response is at that place, and $suggestion
@@ -785,7 +785,7 @@ reference-name-types-differ-in-branches = `{ $reference }` names nothing: `{ $na
 
 # A property or an index after a `<select>` or `<conditionalContent>` whose
 # options or cases differ: some hold one component, to which it passes, and
-# others several, a container it does not pass into (#2520, D41). Decided at
+# others several, a container it does not pass into (#2520, LISTS-1.3). Decided at
 # load from every option or case. $reference is the reference as written,
 # with its `$`. $what is `index` or `property`. $branch is `option` or
 # `case`; $ordinals lists the options, or the cases (not the `<else>`), that
@@ -834,12 +834,12 @@ reference-branches-hold-several = `{ $reference }`: { $what ->
 
 # A property after a `<select>` or `<conditionalContent>` whose options or
 # cases each hold one component, where some of those components have the
-# property and others don't (D40, #2452): each that lacks it gives a blank.
+# property and others don't (LISTS-2.4, #2452): each that lacks it gives a blank.
 # Decided at load from every option or case. $reference is the reference as
 # written, with its `$`; $property the property and $lackingType the tag of a
 # component that lacks it, both as written. $container is the container's
 # name when $hasName is `true`, else its tag name. $branch is `option` or
-# `case` (a property after a repeat names nothing, `doenet-w0200`, D59). A
+# `case` (a property after a repeat names nothing, `doenet-w0200`, LISTS-2.3). A
 # name in only some options or cases is an error from outside
 # (`doenet-e0093`), so the message does not suggest reading one by name.
 
@@ -855,7 +855,7 @@ reference-property-partly-held = `{ $reference }`: a `<{ $lackingType }>` in { $
 # `<group name="g">` holding two points, `$r[1].x` after a repeat whose
 # template holds two (`$r.x` names nothing, `doenet-w0200`) (said as "each item holds 2"; authors are not
 # told of iterations as groups), `$s.x` after a pick that holds two, or `$cc.x` after
-# the case a `<conditionalContent>` shows, holding two (D41). A group holding
+# the case a `<conditionalContent>` shows, holding two (LISTS-1.3). A group holding
 # one component stands for it, and the property is that component's; with
 # several, the group is only a container, and the reference names nothing
 # there. The group's own settings (`$g.hide`) are not this.
@@ -886,7 +886,7 @@ reference-property-after-several =
 # `<sort>`, `<shuffle>`, `<repeat>`, a list operator, or a `<select>` or other
 # random chooser that picks several): it is the collection's own (`numItems`,
 # `hide`, `fixed`, `disabled`, and those the tag declares), never each item's
-# (D59), so `$pl.x` and `$r.P` name nothing. $reference is the reference as
+# (LISTS-2.3), so `$pl.x` and `$r.P` name nothing. $reference is the reference as
 # the author wrote it, with its `$`. $name is the name or property after the
 # collection, and $component the collection's tag, both as written. $kind is
 # `item` when $name is the name of one of the collection's items itself (a
@@ -1046,7 +1046,9 @@ math-input-invalid-function-names = <mathInput>: ignored invalid function name(s
 
 # $suggestion (when $hasSuggestion is `true`) is the tag the one written
 # differs from only in case: tags are case-sensitive, with `copy` or `extend`
-# as without (D51). Tag names stay in English.
+# as without (NAMES-1.1). For a deprecated typed list tag in another case
+# (`mathlist`), it is the `<list>` that tag is read as, with its attribute
+# (`list type="math"`), or `list` for an extend. Tag names stay in English.
 component-type-invalid = Invalid component type: `<{ $componentType }>`{ $hasSuggestion ->
         [true] . Did you mean `<{ $suggestion }>`?
        *[other] {""}
@@ -1055,7 +1057,7 @@ component-type-invalid = Invalid component type: `<{ $componentType }>`{ $hasSug
 attribute-repeated = Cannot repeat attribute { $attribute }.
 
 # $suggestion (when $hasSuggestion is `true`) is the attribute the one written
-# differs from only in case: attribute names are case-sensitive (D51).
+# differs from only in case: attribute names are case-sensitive (NAMES-1.1).
 # Attribute and tag names stay in English.
 attribute-invalid-for-component = Invalid attribute "{ $attribute }" for a component of type `<{ $componentType }>`.{ $hasSuggestion ->
         [true] {" "}Did you mean "{ $suggestion }"?
@@ -1223,7 +1225,7 @@ composite-circular-dependency =
 # $reference is the reference as the author wrote it, already carrying its `$`.
 # $suggestion (when $hasSuggestion is `true`) is the reference with its
 # property in the case the component has it: property names are
-# case-sensitive (D51), so `$P.X` names nothing and suggests `$P.x`. An array
+# case-sensitive (NAMES-1.1), so `$P.X` names nothing and suggests `$P.x`. An array
 # entry is suggested by index (NAMES-1.3): `$P.X1` suggests `$P.xs[1]`, and
 # `$poly.Vertex2` suggests `$poly.vertices[2]`.
 reference-no-referent = No referent found for reference: `{ $reference }`{ $hasSuggestion ->
@@ -1270,12 +1272,12 @@ action-target-not-one-value = { $container ->
 
 # The LaTeX of an `<m>`, `<me>` or `<men>` ($component) is read as math, as a
 # `<math>` around it reads it (`<math><m>…</m></math>`, or `$mm.math`), but it
-# isn't math that can be read (`\text{hi}`), so the math is a blank (D46).
+# isn't math that can be read (`\text{hi}`), so the math is a blank (LISTS-2.5).
 # $latex is the LaTeX as written. The tags stay in English.
 latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
 
 # The content of a `<point>` or `<vector>` ($componentType) that its
-# attributes override entirely, so it isn't used (D49, D67). A point takes
+# attributes override entirely, so it isn't used (VALUES-2.6). A point takes
 # each coordinate from `x`, `y` or `z` first, then from `coords` or `xs`, then
 # from its content; a vector takes the same order, with `displacement` for
 # `coords`. $reason is `coords` when `coords` is written, `displacement` when
@@ -1311,14 +1313,14 @@ matrix-math-child-ignored = { $reason ->
 # $attribute and $componentType are an attribute name and an element name,
 # part of the DoenetML language, so they stay in English. $suggestion (when
 # $hasSuggestion is `true`) is the attribute the component does have that the
-# one written differs from only in case: names are case-sensitive (D51).
+# one written differs from only in case: names are case-sensitive (NAMES-1.1).
 copy-attribute-invalid-for-component = The `{ $attribute }` attribute is ignored: a `<{ $componentType }>` has no such attribute.{ $hasSuggestion ->
         [true] {" "}Did you mean `{ $suggestion }`?
        *[other] {""}
     }
 
 # An attribute written in another case than the component's spelling
-# (`xmin` for `xMin`). Names are case-sensitive (D51), but for now the
+# (`xmin` for `xMin`). Names are case-sensitive (NAMES-1.1), but for now the
 # attribute is still applied, under the component's spelling, with this
 # warning; in a later release it will be an error, as a misspelled attribute
 # is. $attribute is the name as written, $suggestion the component's spelling,
@@ -1327,7 +1329,7 @@ copy-attribute-invalid-for-component = The `{ $attribute }` attribute is ignored
 #
 # With $kind `value`, it is the attribute's value that names a tag or a
 # property in another case (`<collect componentType="Point">`,
-# `<sort sortByProp="X">`), which is a name, matched exactly (D62): then
+# `<sort sortByProp="X">`), which is a name, matched exactly (NAMES-1.1): then
 # $attribute is the attribute (spelled right), $value the value as written and
 # $suggestion the value to write.
 attribute-name-case = { $kind ->
@@ -1337,13 +1339,13 @@ attribute-name-case = { $kind ->
 
 # An attribute written twice in the same case on one element
 # (`<math simplify="full" simplify="none">`): the first is used and this one,
-# the second (or a later one), is ignored (D62 decision 1). $attribute and
+# the second (or a later one), is ignored (DIAGNOSTICS-2.8). $attribute and
 # $componentType (the element name) are part of the DoenetML language, so they
 # stay in English.
 attribute-written-twice = The attribute `{ $attribute }` is written more than once on this `<{ $componentType }>`. The first is used, and this one is ignored.
 
 # A boolean where a number or a math is wanted, or a number or a math where a
-# boolean is wanted (D47 decisions 3 and 4): DoenetML keeps them apart, so the
+# boolean is wanted (VALUES-1.4): DoenetML keeps them apart, so the
 # value is a blank in its place. $source is what was written: a reference
 # (`$b`, when $form is `reference`), a tag (`<isInteger>`, when $form is
 # `tag`), a reference to a list (`$bl`, when $form is `list`), a literal
@@ -1366,20 +1368,25 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 # - `mathInputBoundToBoolean`, `booleanInputBoundToNumber`,
 #   `booleanInputBoundToText`: an input bound with `bindValueTo`, or with a
 #   reference written inside it, to a value of another type. The form
-#   suggested is the input holding the reference (D65 decision 6).
+#   suggested is the input holding the reference (INTERACTION-1.1).
 # - `textAsBoolean`: a text, or what stands in as one (a `<label>`), where
 #   true or false is wanted; a comparison such as `= true` decides a boolean
-#   from a text (D68).
+#   from a text (VALUES-1.4).
+# - `pointAsBoolean`: a point or a vector ($objectType, `point` or `vector`),
+#   or a list of them, where true or false is wanted (`<boolean>$P</boolean>`,
+#   VALUES-1.4). Each form ends with the same general suggestion, a
+#   comparison with `=`, and gives no example; for a list, comparing whole
+#   lists with `=` is valid (`$pl1 = $pl2`).
 # - `standsInAs`: a component that stands in as a value only through what it
 #   is read as (a `<line>` as a `<math>`, its equation) in a value tag that
-#   doesn't take that (`<number>$line</number>`, D69). $sourceType is its
+#   doesn't take that (`<number>$line</number>`, REFERENCES-2.2). $sourceType is its
 #   tag, $componentType the value tag's, $standsInAs the tags it is read as
 #   (with $standsInAsCount their number), and $property a property of it
 #   that gives what is meant (`slope`), or `none`. $form `shown` is for a
 #   composite written in the value tag ($source, such as
 #   `<conditionalContent>`) that shows such a component, a $sourceType.
 # - `functionGivenNotValues`: a list given to a function (`$$f($cl)`, or an
-#   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
+#   `<evaluate>`'s `input`), whose items are the arguments (LISTS-1.7), holding
 #   components that are not values a function takes, neither as themselves
 #   nor through what they stand in as ($itemType, their tag, such as
 #   `circle`, `content` for content such as `<p>`s, or `several` for an
@@ -1388,23 +1395,23 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   reaches into). The argument is a blank. $form is `list` for a list
 #   given so, `one` for a reference that is an argument by itself to one
 #   component that isn't a value (`$$f($c)` of a `<circle>`; `several` for
-#   a `<group>` of several, which isn't spread, D81 item 5), and `shown`
+#   a `<group>` of several, which isn't spread, LISTS-1.7), and `shown`
 #   for one to a `<conditionalContent>` or a chooser picking one, which can
 #   show such a component, or several components together: a `<group>` of
-#   several, or a case or option holding several (`$$f($cc)`, D81 item 5,
+#   several, or a case or option holding several (`$$f($cc)`, LISTS-1.7,
 #   LISTS-2.4). For several, the message says to collect the maths with a
 #   `<collect>` first.
 # - `listInMath`: a list in a `<math>` outside brackets (`<math>$l +
 #   1</math>`, a bare `<math>$l</math>`), as a reference ($form `reference`,
 #   $source as written, `$l`) or a tag written there ($form `tag`, $source
-#   the tag, `<sequence>`). A math is one value (D81); in brackets a list is
+#   the tag, `<sequence>`). A math is one value (LISTS-1.7); in brackets a list is
 #   its items, and a function takes them as its arguments.
 # - `mathInputBoundToList`: a plain `<mathInput>` bound to a list, which
 #   holds one math; `<mathInput list>` holds a list.
 # - `listInCoordinates`: a list as the coordinates of a `<point>` or
 #   `<vector>` (`<point>$l</point>`, `coords="$l"`), outside brackets, with
 #   $form and $source as for `listInMath`. The coordinates are one value (a
-#   tuple); in brackets a list is its items (D82), and `xs` takes a list
+#   tuple); in brackets a list is its items (LISTS-2.9), and `xs` takes a list
 #   (#2794).
 # $valueKind is `math` when what is not true or false is a math (a `<math>`,
 # or an expression holding one or a variable), else `number`.
@@ -1452,6 +1459,20 @@ boolean-number-mix = { $reason ->
             [tag] This `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison, such as one with `= true`.
             [list] `{ $source }` holds texts, not values that are true or false, so it is a blank here. To test one, write a comparison such as `{ $source }[1] = true`.
            *[other] `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = true`.
+        }
+        [pointAsBoolean] { $form ->
+            [tag] This `{ $source }` is { $objectType ->
+                [vector] a vector
+               *[other] a point
+            }, not true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.
+            [list] `{ $source }` holds { $objectType ->
+                [vector] vectors
+               *[other] points
+            }, not values that are true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.
+           *[other] `{ $source }` is { $objectType ->
+                [vector] a vector
+               *[other] a point
+            }, not true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.
         }
         [standsInAs] { $form ->
             [shown] { $standsInAsCount ->
@@ -1516,7 +1537,7 @@ boolean-number-mix = { $reason ->
     }
 
 # Inside a `<number convertBoolean>` (also an `<award>`'s or `<choice>`'s
-# `credit`), every boolean counts as 1 or 0 (D67 decision 1), so a boolean
+# `credit`), every boolean counts as 1 or 0 (VALUES-1.4), so a boolean
 # compared with a number is compared as 1 or 0. That works, but is hard to
 # read, so the message suggests a plain form that means the same. $reason is
 # `boolean` for a boolean compared with a number that tests it is true
@@ -1536,12 +1557,12 @@ counted-boolean-compared-with-number = { $reason ->
        *[boolean] Here `{ $source }` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, write `{ $source }` or `{ $source } = true`.
     }
 
-# Ordering a text against a number with `<`, `>`, `<=` or `>=` (D58): it is
+# Ordering a text against a number with `<`, `>`, `<=` or `>=` (VALUES-1.4): it is
 # never true, and nothing is converted. `=` between them compares the text with
 # the number and is not warned of. $source is the text, as written (`$t`), and
 # $operator the ordering written. When $isSectionNumber is `true`, $source is
 # a section's `sectionNumber` (a text, such as `2.1`), and $sectionOf the
-# section (`$s`), whose `ownNumber` is its position as a number (D56).
+# section (`$s`), whose `ownNumber` is its position as a number (PROPERTIES-1.4).
 # `sectionNumber` and `ownNumber` are DoenetML, so they stay in English.
 text-ordered-against-number = { $isSectionNumber ->
         [true] `{ $source }` is a text, so ordering it against a number with `{ $operator }` is never true. To compare the section's own position as a number, write `{ $sectionOf }.ownNumber`.
@@ -1558,7 +1579,7 @@ text-ordered-against-number = { $isSectionNumber ->
 # stays in English.
 list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.
 
-# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`,
+# A hint, not an error (LISTS-1.8): a `<list>` with no `type`,
 # written as text alone, is a list of maths, and its pieces here are all runs
 # of letters, at least one of several letters ($piece, such as `red`), which
 # math reads as a product of one-letter variables (r·e·d). Text was probably
@@ -1567,7 +1588,7 @@ list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don
 list-math-pieces-read-as-products = This `<list>` is a list of maths, so `{ $piece }` is read as a product of variables, one per letter. For a list of words, write `<list type="text">`.
 
 # A math written with a comma outside brackets (`1, 2`): a math is one value
-# (D81), so it can't hold several. Commas inside brackets (a tuple, an
+# (LISTS-1.7), so it can't hold several. Commas inside brackets (a tuple, an
 # interval, a set) are fine. $where says where the math is written:
 # - `list`: a `<math>` as a child of a list of maths or numbers ($component,
 #   the list's tag as written: `list`, `mathList`, `numberList`, …), where
@@ -1636,7 +1657,7 @@ list-math-child-with-commas = { $where ->
         }; for one value such as a tuple, put it in brackets.
     }
 
-# A `<list>`'s `type` names no type of list: an error here (D83; #3072 asks
+# A `<list>`'s `type` names no type of list: an error here (LISTS-2.8; #3072 asks
 # about other attributes' values). The `type` is ignored and the list's type is decided from
 # what it holds, as if no `type` were written. $type is what the author wrote,
 # and $allowed the keywords a list's type may be (the value types and
@@ -1651,7 +1672,7 @@ list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type
        *[none] {""}
     } It is ignored, and the list's type is decided from what it holds.
 
-# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
+# A hint, not an error (LISTS-1.8): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples
 # ($piece, such as `(1, 2)`); in a `<graph>`, a list of maths draws nothing.
 # Where the list sits never changes its type. `type="point"` and the tags
@@ -1674,7 +1695,7 @@ list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so 
 # such tag (in a `<list>`, `<sort>` or `<shuffle>`, only an input written
 # as an item, or as the one component of a wrapper there, LISTS-2.4). An input
 # is a thing shown where it is written, not a value; a reference to it (`$x`)
-# is its value (REFERENCES-1.3, D46). The message suggests writing the input outside
+# is its value (REFERENCES-1.3, REFERENCES-1.11). The message suggests writing the input outside
 # the tag with a name and putting the reference in it. When $copied is
 # `yes`, the input isn't written there but pasted by a `copy` ($copyTag, the
 # tag of the copy as written, such as `group` for `<group copy="$g"/>`;
@@ -1706,7 +1727,7 @@ input-written-where-not-shown = { $copied ->
         }
     }
 
-# An info (D82): a list in brackets in a `<math>` is its items written
+# An info (LISTS-2.9): a list in brackets in a `<math>` is its items written
 # there, and the list ($reference, the reference as written, such as `$l`,
 # given when $hasReference is `yes`) has no items now, so `($l)`, `[$l]` or
 # `⟨$l⟩` holds nothing. There is no empty tuple, array or vector, so that is
@@ -1744,7 +1765,7 @@ list-text-entry-holds-comma = The entry `{ $entry }` of { $component ->
        *[other] this `<{ $component }>`
     } holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.
 
-# An info (D81 item 3): a math is one value, so a `<mathInput>` refuses what
+# An info (LISTS-1.7): a math is one value, so a `<mathInput>` refuses what
 # the reader entered when it is a list, items separated by a comma outside
 # brackets (`1, 2`), as invalid input. It is an info while that is what is
 # entered. `<mathInput list>` takes a list; `<mathInput>` and `list` are
@@ -1755,7 +1776,7 @@ math-input-entered-list = What was entered in this `<mathInput>` is a list, item
 # (`<mathList>`, `<textList>` and the other list tags), a reference written
 # with no space beside other text or another reference is part of the one
 # entry they make together, so `2$a` is one entry and `2 $a` two (#2168,
-# D40). The hint points at the entry so an author can see where the list was
+# LISTS-1.6). The hint points at the entry so an author can see where the list was
 # split. $entry is the entry as written and $componentType an element name;
 # both are DoenetML, so they stay in English.
 list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType }>`: a reference written with no space beside the text around it is part of the same entry. To make them separate entries, put a space between them.
@@ -1766,18 +1787,29 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 # change it, and what to write instead. $componentType and $attribute are an
 # element name and an attribute name, and $source is the reference the extend
 # is of, as written (`$r`); all three are DoenetML, so they stay in English,
-# as do `extend` and `copy`.
-extend-attribute-changes-content = A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
+# as do `extend` and `copy`. A `<list>` ($componentType `list`, $attribute
+# `type`) holds its source's entries, read and held as its source holds them,
+# so `type` on its extend is an error whatever its value (REFERENCES-1.9,
+# LISTS-2.8): the message suggests writing `type` on the source, when
+# $sourceIsList is `yes` (`$source` names a `<list>` that is no extend
+# itself), or a `copy`.
+extend-attribute-changes-content = { $componentType ->
+        [list] An `extend` of `{ $source }` holds the same entries as `{ $source }`, read as `{ $source }` reads them, so it can't be given `{ $attribute }`. To read the entries as another type, { $sourceIsList ->
+            [yes] write `{ $attribute }` on the `<list>` `{ $source }` names, or use `copy` to make a new `<list>`.
+           *[other] use `copy` to make a new `<list>`.
+        }
+       *[other] A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
+    }
 
 # $kind says what the children would be: the template of a repeat, the options
 # of a select, the cases of a conditionalContent, the problems of a pretzel,
 # more items of a `<sequence>`, `<sort>`, `<shuffle>` or `<collect>` (`items`:
 # a `<list>` holding the reference and $written, the children as written, or
-# `…`, is suggested, D71 item 8), or else the inputs the tag makes its content
+# `…`, is suggested, REFERENCES-1.9), or else the inputs the tag makes its content
 # from. `value` and `object` are for
 # children written inside an extend of a value (`<math>`, `<text>`, an input,
 # an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
-# what it holds, so an extend of it can't be given more (D71). For a value,
+# what it holds, so an extend of it can't be given more (REFERENCES-1.9). For a value,
 # the message suggests a new tag holding the reference and the children, which
 # gives the value meant; for an object, or an input (also a `<slider>`, a
 # `<codeEditor>`, a `<subsetOfRealsInput>` or an `<orbitalDiagramInput>`),
@@ -1824,12 +1856,12 @@ extend-choice-input-shuffle-order = An `extend` of a `<choiceInput>` shares its 
 # An `extend` of an `<answer>` shares its responses, credit and attempts
 # with its source ($source, the reference as written), so it can't change an
 # attribute that decides them ($attribute, its name as the `<answer>` declares
-# it, whatever case it is written in) (REFERENCES-1.9, D32).
+# it, whatever case it is written in) (REFERENCES-1.9).
 extend-answer-grading-attribute = An `extend` of an `<answer>` shares its responses and credit with `{ $source }`, which grades them, so it can't change `{ $attribute }`. To grade with a different `{ $attribute }`, use `copy`.
 
 # Inputs, awards or responses written inside an `extend` of an `<answer>`,
 # which shares its responses and credit with its source ($source, the
-# reference as written) (REFERENCES-1.9, D32). A label or description may be written.
+# reference as written) (REFERENCES-1.9). A label or description may be written.
 extend-answer-children = What is written inside an `extend` of an `<answer>` would be new inputs, awards or responses, but an extend shares its responses and credit with `{ $source }`. To make an answer that grades more, use `copy`. An extend may be given a `<label>`.
 
 extend-module-attribute = A `<module>` makes its content from its attributes. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To make the module with a different `{ $attribute }`, use `copy`.
@@ -1839,7 +1871,7 @@ extend-module-attribute = A `<module>` makes its content from its attributes. An
 extend-part-of-choosing-tag = `<{ $componentType }>` is part of a `<{ $parentType }>`, and means something only there, so it can't be extended.
 
 # An `extend` or `copyWithState` ($how) of an `<award>` or a `<choice>`
-# ($componentType), which can only be copied (D42). Its state records the last
+# ($componentType), which can only be copied (ANSWERS-2.2). Its state records the last
 # submission of the `<answer>` or `<choiceInput>` ($parentType) holding it, so
 # neither sharing that record nor starting from another one means anything.
 # $source is the reference as written, as `$aw`.
@@ -1847,17 +1879,17 @@ extend-award-or-choice = `<{ $componentType }>` records the submissions of the `
 
 ## A reference written as a different tag
 
-# An `extend` or `copy` written as a different tag than what it is of (D26):
+# An `extend` or `copy` written as a different tag than what it is of (REFERENCES-2.2):
 # `<math extend="$t"/>` asks for a math made from `$t`. That is allowed only
 # between related types, such as math, number, text and boolean, or point,
 # vector and coords. $mix says which form the message suggests:
 # `booleanAsNumber` for a boolean made a number or a math, `numberAsBoolean`
-# for a number or a math made a boolean (D47 decisions 3 and 4), and
+# for a number or a math made a boolean (VALUES-1.4), and
 # `textAsBoolean` for a text, or what stands in as one (a `<label>`, a
-# `<textInput>`), made a boolean (D68): `<number convertBoolean>` is the one
+# `<textInput>`), made a boolean (VALUES-1.4): `<number convertBoolean>` is the one
 # place a boolean is read as 1 or 0, and a comparison decides a boolean from a
 # number or a text. `standsInAs` is for a component made into a type it
-# doesn't stand in as (D69): $standsInAs lists the tags it does stand in as
+# doesn't stand in as (REFERENCES-2.2): $standsInAs lists the tags it does stand in as
 # (`<math>`, or several, such as `<math>`, `<text>`, with $standsInAsCount
 # their number), and $property is a property of it that gives what is meant
 # (`slope` of a `<line>` for a `<number>`), or `none` where it has none, and
@@ -1873,7 +1905,7 @@ extend-award-or-choice = `<{ $componentType }>` records the submissions of the `
 # `<variantControl>` shows nothing, so writing the reference by itself is no
 # advice for one; it is told why instead. $groupFrom is set for a `<group>`
 # made from what a group can't be made from: `collection` for a collection
-# (D64), a list, a `<repeat>`, a `<collect>`, a `<select>` of several and so
+# (REFERENCES-2.2), a list, a `<repeat>`, a `<collect>`, a `<select>` of several and so
 # on, which is many things and keeps its kind; `one` for one component that
 # isn't a composite, such as a `<math>`, an input, a `<point>` or a `<p>`,
 # which keeps its kind too; `onePick` for a chooser or sampler that picks
@@ -1914,10 +1946,10 @@ type-change-unrelated =
 
 # $hasPrefill is "true" when the input has a `prefill` attribute. The form
 # suggested to edit the value is the input holding the reference, which shows
-# and writes to it as `bindValueTo` does (D65 decision 6); a `<choiceInput>`,
+# and writes to it as `bindValueTo` does (INTERACTION-1.1); a `<choiceInput>`,
 # whose children are its choices, is bound with `bindValueTo`. $mix is
 # `none`, or, when the input's value would be a type mix with the source's
-# (D47, D68: a `<booleanInput>` of a number or a text, a `<mathInput>` of a
+# (VALUES-1.4: a `<booleanInput>` of a number or a text, a `<mathInput>` of a
 # boolean), that mix, as for `type-change-unrelated`; the input that edits
 # the source, $fittingInput, is named instead.
 type-change-input-from-value =
@@ -1939,7 +1971,7 @@ type-change-input-from-value =
 
 type-change-from-container = A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>` holding other content. To use its text, write `{ $source }.text`.
 
-# A tag written with `extend` or `copy` always makes one component (D36), so
+# A tag written with `extend` or `copy` always makes one component (REFERENCES-2.2), so
 # it can be made from a composite only when the DoenetML guarantees that the
 # composite always holds exactly one component. $reason says why it may not:
 # `numToSelect` for a `<select>` or another selector
@@ -1960,8 +1992,9 @@ type-change-from-container = A `<{ $componentType }>` can't be made from `{ $sou
 # `<text>` from a `<collect>` of `<p>`s), so the message suggests no index
 # or name, which would be an error too. To keep several, the message
 # suggests a `<list>` made from `$source`, since a list in a tag of one value
-# is a mismatch (D81), with the `type` of the tag for an `<intersection>`,
-# whose type the load can't read; only a case, option or iteration, or a `<group>`
+# is a mismatch (LISTS-1.7): its extend, or, for an `<intersection>`, whose
+# type the load can't read, a `<list>` with the `type` of the tag holding
+# `$source` (`type` on an extend is an error, REFERENCES-1.9); only a case, option or iteration, or a `<group>`
 # ($sourceType `group`), whose components are content, not a list, is read
 # as one value by the tag holding it. `numToSelect`, `<else>`
 # and the tags are DoenetML and stay in English.
@@ -1978,14 +2011,14 @@ type-change-composite-not-one =
                         [intersection] an
                        *[other] a
                     } `<{ $sourceType }>` can hold any number. To use the first, write `{ $source }[1]`. { $sourceType ->
-                        [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
+                        [intersection] To keep them all, write `<list type="{ $componentType }">{ $source }</list>`.
                        *[other] To keep them all, write `<list extend="{ $source }"/>`.
                     }
                    *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and { $sourceType ->
                         [intersection] an
                        *[other] a
                     } `<{ $sourceType }>` can hold any number. { $sourceType ->
-                        [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
+                        [intersection] To keep them all, write `<list type="{ $componentType }">{ $source }</list>`.
                        *[other] To keep them all, write `<list extend="{ $source }"/>`.
                     }
                 }
@@ -2051,14 +2084,13 @@ type-change-composite-not-one =
 # property or a list (`$s.value`, `$l[2]`), which is a value, never such a tag
 # (#2546); otherwise it is `values`. With `content`, $sourceIs is `value` for
 # such a value, and `other` for anything else that isn't the same tag: a
-# component of another type (`$n`), or an iteration or pick (`$r[1]`) (D48
-# decision 2). With either, $sourceIs is `branch` when `$source` is a
+# component of another type (`$n`), or an iteration or pick (`$r[1]`) (COPIES-2.4). With either, $sourceIs is `branch` when `$source` is a
 # `<conditionalContent>` or a `<select>` that picks one, or reaches through
 # one or through the picks of a `<select>` (`$cc`, `$cc.r`, `$s[2].r`), so
 # that it can name a different written tag, or none, as what is shown
-# changes (D78.1);
+# changes (REFERENCES-2.2);
 # $branch is then `case` or `option`, and the message suggests a `<list>` made
-# from `$source`, which reads what is shown (D74's amendment). The tags and
+# from `$source`, which reads what is shown (CHOICES-1.5). The tags and
 # `$source` are DoenetML and stay in English.
 type-change-own-type-only = { $makes ->
         [content] { $sourceIs ->
@@ -2123,7 +2155,7 @@ type-change-property-not-one-value = { $holds ->
 # $value is the value of `$source` now. $valueCheck says what it would have
 # to be: a tuple, such as (1, 2), for a point, vector or coords; a measure
 # (`measure`), not a tuple, vector, list, matrix, interval or set, for an
-# angle made from a math or a text (D78 decision 3), or (`measureFromText`)
+# angle made from a math or a text (REFERENCES-2.2), or (`measureFromText`)
 # for an angle made from a text that can't be read as math at all, such as
 # LaTeX (`\frac{\pi}{2}`) in a text without `isLatex`, an attribute of the
 # `<text>` that stays in English; or a number, for a
@@ -2208,14 +2240,14 @@ children-invalid = { $rowOfTabular ->
        *[other] Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
     }
 
-# An `<li>` written directly in a `<list>` (D46 part 1 item 4). A `<list>`
+# An `<li>` written directly in a `<list>` (LISTS-1.8). A `<list>`
 # holds values, objects or content; the items of a bulleted or numbered list
 # are written in a `<ul>` or `<ol>`. The `<li>` is left out. The
 # tags stay in English.
 list-item-in-list = An `<li>` isn't an item of a `<list>`, so it is left out. For a bulleted list, write `<ul>` in place of `<list>`, or `<ol>` for a numbered one.
 
 # A `<list>` with no `type` decides its type from its items when the document
-# loads (D46 part 1 item 2), but the type of one of them can't be read then,
+# loads (LISTS-1.8), but the type of one of them can't be read then,
 # so the list is read as a list of maths (the fallback). $kind is
 # `reference` when $item is a reference as written (`$r[1].inner[1].a`), or
 # `component` when $item is a tag name (`collect`). `type`, `<list>` and
@@ -2477,6 +2509,20 @@ deprecated-attribute-value-renamed = [deprecation] Value `{ $value }` of attribu
 
 deprecated-attribute-modify-indirectly = [deprecation] Attribute `modifyIndirectly` on `<{ $component }>` is deprecated and ignored. To keep the components that use this value from changing it, add `fixed` to them. To keep users from changing an input, use `disabled`.
 
+# A typed list tag ($tag: `mathList`, `pointList`, …) is rewritten to a
+# `<list>`. $type is the value of the `type` attribute written instead
+# (`math`, `point`, …); `list` and `type` stay as written. When $extend is
+# `true`, the tag has `extend`, and the `<list>` written instead takes its
+# source's type, so it has no `type`; $source is the extend's target as
+# written (`$g`), for the `<list>` to write to make a list from something
+# that isn't a list.
+
+deprecated-typed-list-tag =
+    { $extend ->
+        [true] [deprecation] `<{ $tag }>` is deprecated; use `<list>` instead, which takes its type from the list it extends. To make a list from something that isn't a list, write `<list type="{ $type }">{ $source }</list>`.
+       *[other] [deprecation] `<{ $tag }>` is deprecated; use `<list type="{ $type }">` instead.
+    }
+
 # An index that selects a child of a container, rather than one of the items a
 # component makes, which an index is for: `$g[2]` on a `<group>`, or `$r[2][1]`
 # on an iteration of a `<repeat>` that holds several components. It still
@@ -2542,7 +2588,7 @@ pluralize-english-only = `<pluralize>` can only pluralize English, so its text i
 # punctuation this catalog supplies, not part of the name.
 
 # $suggestion (when $hasSuggestion is `true`) is the element the tag written
-# differs from only in case: tag names are case-sensitive (D51). Tag names
+# differs from only in case: tag names are case-sensitive (NAMES-1.1). Tag names
 # stay in English.
 schema-element-unrecognized = Element `<{ $tag }>` is not a recognized Doenet element.{ $hasSuggestion ->
         [true] {" "}Did you mean `<{ $suggestion }>`?
@@ -3021,7 +3067,7 @@ chart-histogram-categories-ignored =
 chart-histogram-bar-width-ignored =
     A histogram's bars are adjacent, with no gap between them, so `barWidth` was not used. Give `bins` fewer cut points to draw wider bars.
 
-## copy and copyWithState (D33)
+## copy and copyWithState (COPIES-1.1 to COPIES-1.3)
 
 # `copyWithState` keeps the random choices of what it copies, so an attribute
 # written on it that decides what a choosing tag chooses, $attribute, such as
@@ -3049,7 +3095,7 @@ copy-with-state-adds-options =
 # something a reader can change, as an input, an answer, a slider, or
 # something a reader drags or writes to (a `<number>` a dragged point reads).
 # $componentType is the selection's own tag. A selection's parameters must
-# come from the DoenetML, so the selection is an error in every variant (D39,
+# come from the DoenetML, so the selection is an error in every variant (
 # CHOICES-2.1). The tags, attribute names and `indexName` stay in English.
 choice-parameter-reader-changeable =
     { $kind ->
@@ -3107,7 +3153,7 @@ choice-parameter-not-analysable =
 
 # A random selection whose parameter $attribute (an attribute name, which
 # stays in English) isn't a number, or, with $kind "letters", isn't letters,
-# so it can't select as written (D39). $componentType is the tag.
+# so it can't select as written (CHOICES-2.5). $componentType is the tag.
 choice-parameter-not-a-number =
     { $kind ->
         [letters] `<{ $componentType }>` can't select as written: `{ $attribute }` isn't letters.
@@ -3124,7 +3170,7 @@ copy-with-state-of-uri = `copyWithState` of `{ $uri }` carries nothing more than
 copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again.
 
 # A `<sort>`, `<shuffle>` or `<list>` ($component) whose items are of more
-# than one type (LISTS-2.5, D41, D46). $first and $second are two of the items found, each
+# than one type (LISTS-2.5). $first and $second are two of the items found, each
 # described by a kind: "one", a component of the tag $first; "piece", the
 # text $firstPiece the author wrote, read as the tag $first; "group", a
 # `<group>` of $firstCount components; or "item", the items of the
@@ -3137,7 +3183,7 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # one of them is text the author wrote and the other a number, math or text,
 # so that `type` (how to read the text) can make them one type; it can't
 # beside a `<p>`, a point, a boolean or a group. $wrap says how to make them
-# one type when one is content an author may take for a value (D46): `m`, an
+# one type when one is content an author may take for a value (LISTS-2.5): `m`, an
 # `<m>` ($mTag: `m`, `me` or `men`) beside a math, which a `<math>` around it
 # reads as math; `label`, a `<label>` beside a text, which a `<text>` around it
 # reads as text; `type`, for a `<list>` only, one of them a reference, $emptyRef
@@ -3169,7 +3215,7 @@ reorder-items-of-several-types = `<{ $component }>` takes items of one type, but
     }
 
 # A `<sort>` or `<sortIndices>` ($component) of items with no value to
-# compare, with no `sortByProp` (LISTS-2.5, D46): content ($kind `content`, as a
+# compare, with no `sortByProp` (LISTS-2.5): content ($kind `content`, as a
 # `<p>`), or objects other than points and vectors ($kind `object`, as an
 # `<atom>` or a `<line>`). $item is the tag of the first item. $suggestText is
 # `yes` for content with a `text` property, which `sortByProp="text"` sorts by.
@@ -3193,7 +3239,7 @@ attribute-written-as-reference = The attribute `{ $attribute }` can't be written
 # property ($property) of an item it sorts, the first such of the tag $item
 # (#2627 item 5, DIAGNOSTICS-2.3). Reported at load. $suggestion (when $hasSuggestion is
 # `true`) is the property in the case the item has it, as property names are
-# case-sensitive (D51). `sortByProp`,
+# case-sensitive (NAMES-1.1). `sortByProp`,
 # the property and the tags stay in English.
 sort-by-prop-names-nothing = `sortByProp="{ $property }"` names no property of a `<{ $item }>`, so the `<{ $component }>` can't compare its items by it{ $hasSuggestion ->
         [true] . Did you mean `sortByProp="{ $suggestion }"`?
@@ -3207,7 +3253,7 @@ sort-by-prop-names-nothing = `sortByProp="{ $property }"` names no property of a
 # `<conditionalContent>`. The tags stay in English.
 answer-responses-of-several-types = An `<answer>` reads a response from this `<conditionalContent>` that is a `<{ $firstType }>` in one case and a `<{ $secondType }>` in another, but a response has one type, decided from what is written. Give it one type in every case.
 
-# A field of an `<answer>`'s record of responses (D84) that names nothing:
+# A field of an `<answer>`'s record of responses (ANSWERS-1.2) that names nothing:
 # `$a.submittedResponses.m`, where the field (`m`, $field) is the path that
 # reaches a response's source, resolved from the answer as a reference
 # written in it would be. $reference is the reference as written, with its
@@ -3232,7 +3278,7 @@ answer-response-field-names-nothing = `{ $reference }` names nothing: { $reason 
     }
 
 # `$a.submittedResponse` or `$a.currentResponse` (singular, $property) names
-# the one response of an answer that has one (D84). $reason is `several`
+# the one response of an answer that has one (ANSWERS-1.2). $reason is `several`
 # when the answer has several responses, so the singular names none, or
 # `positional` for a retired positional name such as `submittedResponse2`
 # ($property as written). $record is `submittedResponses` or
@@ -3257,7 +3303,7 @@ property-type-undecided =
        *[other] `{ $source }` reads a property whose type isn't decided by what is written, so it can't be read.
     }
 
-# An `<answer>`'s type is its input's (ANSWERS-1.3, D55): the awards compare their
+# An `<answer>`'s type is its input's (ANSWERS-1.3): the awards compare their
 # content with the input written inside it. This `type` disagrees, so it is
 # ignored. $typeWritten is the `type` as written (trimmed), $type the type it
 # names (`math`, `text` or `boolean`), $input the input's tag (DoenetML, which
@@ -3265,7 +3311,7 @@ property-type-undecided =
 # `boolean`, also DoenetML).
 answer-type-disagrees-with-input = This `<answer>` has `type="{ $typeWritten }"`, but the `<{ $input }>` written in it gives a `{ $inputType }`, and its awards compare their content with that input. The `type` is ignored: remove it, or use an input that gives a `{ $type }`.
 
-# An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3, D54), so
+# An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3), so
 # a `type` that disagrees with the target is ignored. $typeWritten is the
 # `type` as written (trimmed), $reference the `target` as written (with its
 # `$`), $targetTag the target's tag and $type the type `newValue` is read as
@@ -3275,14 +3321,14 @@ update-value-type-disagrees-with-target = This `<updateValue>` has `type="{ $typ
 
 # An `<updateValue>`'s `target` may be of more than one type, as the cases of
 # a `<conditionalContent>` or the options of a `<select>` hold components of
-# different types (ACTIONS-1.3, D54 decision 3). `newValue` is one value, read one
+# different types (ACTIONS-1.3). `newValue` is one value, read one
 # way, so the `<updateValue>` changes nothing. $reference is the `target` as
 # written (with its `$`), $firstTag and $secondTag two of the tags it may be,
 # and $firstType and $secondType the types each reads `newValue` as. All are
 # DoenetML, which stays in English.
 update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{ $reference }`, may be a `<{ $firstTag }>` or a `<{ $secondTag }>`, but `newValue` is one value, read as one type, so this `<updateValue>` changes nothing. Give what the `target` names one type in every case or option.
 
-# An `<updateValue>` whose `target` is a list sets the list as a whole (D85,
+# An `<updateValue>` whose `target` is a list sets the list as a whole (ACTIONS-1.4,
 # #2689), and the list can't take the value, so nothing changes. $reference
 # is the `target` as written (with its `$`). $reason is `count` when the
 # list's entries come from elsewhere, so their number is fixed at $count
@@ -3300,13 +3346,13 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # when the target is a point, a vector or another graphical object (or one
 # of its points) of $numDimensions dimensions, and the new value has
 # $numEntries coordinates: an edit doesn't change an object's dimension
-# (INTERACTION-1.1, D85 item 6, #2734). It is `dimensionsAdded` in its place when
+# (INTERACTION-1.6, #2734). It is `dimensionsAdded` in its place when
 # the new value adds tuples of different dimensions (`$P+(1,1,1)`), which
 # have no sum, so it counts as one coordinate (#2809). It is `entryDimension` when the target is a
 # list of points or vectors whose entries come from elsewhere, and entry
 # $entry, of $numDimensions dimensions, would be given $numEntries
 # coordinates: each entry is written through its source, which keeps its
-# dimension (D85 items 3 and 6, #2775). When several entries would, $entry
+# dimension (ACTIONS-1.4, INTERACTION-1.6, #2775). When several entries would, $entry
 # is the first whose dimension and the new value's the DoenetML decides
 # (then a warning), or else the first (then an info, DIAGNOSTICS-2.2). All but the
 # numbers are DoenetML,
@@ -3345,11 +3391,11 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
     }
 
 # The content of an `<award>` (or written in the `<answer>`) is of another type
-# than the input it is compared with (ANSWERS-1.3, D55), so it never earns credit.
+# than the input it is compared with (ANSWERS-1.3), so it never earns credit.
 # $contentType is the content's tag, $type the type it gives (`math`, `text`
 # or `boolean`), $input the input's tag and $inputType the type the input
 # gives. $isReference is `true` when the content is a reference, named by the
-# value it gives (D67 decision 4), and $reference is then the reference as
+# value it gives (ANSWERS-1.3), and $reference is then the reference as
 # written (`$ti`). All are DoenetML, which stays in English.
 award-content-type-mix =
     { $isReference ->
@@ -3357,9 +3403,8 @@ award-content-type-mix =
        *[true] `{ $reference }` gives a `{ $type }`, which is compared with the answer's `<{ $input }>`, which gives a `{ $inputType }`, so it can never earn credit. Compare a `{ $inputType }`, or use an input that gives a `{ $type }`.
     }
 
-# A list of maths in an award (D81 item 4), compared with the answer's
-# `<mathInput>`, which takes one value and refuses a list entered (D81 item
-# 3). $ownContent is `true` when the content is written directly in the
+# A list of maths in an award (ANSWERS-1.8), compared with the answer's
+# `<mathInput>`, which takes one value and refuses a list entered (LISTS-1.7). $ownContent is `true` when the content is written directly in the
 # `<answer>` and `false` when it is in an `<award>`. Tags stay in English.
 award-list-compared-with-one-value =
     { $ownContent ->
@@ -3368,7 +3413,7 @@ award-list-compared-with-one-value =
     }
 
 # An answer with more than one input compares an award's content with none of
-# them (ANSWERS-1.3, D55). $numInputs is how many inputs are written in it.
+# them (ANSWERS-1.3). $numInputs is how many inputs are written in it.
 # $ownContent is `true` when the content is written directly in the `<answer>`
 # and `false` when it is in an `<award>`. Tags stay in English.
 award-content-several-inputs =
@@ -3377,7 +3422,7 @@ award-content-several-inputs =
        *[false] This `<award>`'s content is compared with none of the answer's { $numInputs } inputs, so it can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`.
     }
 
-# An answer with an input written outside it with `forAnswer` (ANSWERS-1.3, D55): an
+# An answer with an input written outside it with `forAnswer` (ANSWERS-1.3): an
 # award reaches that input only through a `<when>`, so its content is compared
 # with an input the answer adds, or, when the answer adds none (it has a
 # `<considerAsResponses>`, or its content needs no input), with no input at
@@ -3398,7 +3443,7 @@ award-content-for-answer-input =
     }
 
 # An `<answer>`'s `<label>` labels its one input when the input is written out
-# and has no label of its own (D66 decision 2). Otherwise it labels no input:
+# and has no label of its own (ANSWERS-1.7). Otherwise it labels no input:
 # with more than one input ($numInputs) it is shown only beside the answer's
 # own check-work button, which a section-wide check-work button replaces;
 # with one input ($input, its tag) that has a `<label>` of its own, it is not
@@ -3410,8 +3455,8 @@ answer-label-not-on-input =
     }
 
 # A bare reference to a `<choice>` (`$c1`) in a `<choiceInput>` is whether the
-# choice was submitted, a boolean (REFERENCES-1.3, D21), not the choice, which can only
-# be copied (D42). $reference is the reference as written. Tags and attribute
+# choice was submitted, a boolean (REFERENCES-1.3), not the choice, which can only
+# be copied (ANSWERS-2.2). $reference is the reference as written. Tags and attribute
 # names stay in English.
 choice-reference-in-choice-input = `{ $reference }` is whether that `<choice>` was submitted, not the choice, so it adds no choice to this `<choiceInput>`. To include the choice, write `<choice copy="{ $reference }"/>`.
 
@@ -3421,7 +3466,7 @@ choice-reference-in-choice-input = `{ $reference }` is whether that `<choice>` w
 # written. Tags and attribute names stay in English.
 action-target-not-a-component = The `target` of this `<{ $component }>`, `{ $reference }`, names a property, not a component, so the action does nothing. Its `target` names the component to act on: remove the property.
 
-# The `for` of a `<repeat>` holds items of one type (REPEATS-2.1, D44), decided
+# The `for` of a `<repeat>` holds items of one type (REPEATS-2.1, LISTS-2.5), decided
 # at load. $reason is `mix` for items of more than one type, the first two
 # described as in `reorder-items-of-several-types` ($firstKind, $first,
 # $firstCount, $firstPiece and the same for $second); or `type` when the
@@ -3456,12 +3501,12 @@ repeat-for-items-of-several-types = { $reason ->
     }
 
 # A `<sort>` or `<sortIndices>` ($component) of an item holding several
-# components, which has nothing to be compared by (LISTS-2.5, D41). The item is
+# components, which has nothing to be compared by (LISTS-2.5). The item is
 # described by $itemKind: "group", a `<group>` of $itemCount components, or
 # "item", the items of the collection $item, each holding $itemCount
 # components. The message names what to write instead: a `<collect>` of the
 # components, of the tag $firstType of the first of them (a name after the
-# collection names nothing, D59); and, for a `<sort>`, a `<shuffle>`, which
+# collection names nothing, LISTS-2.3); and, for a `<sort>`, a `<shuffle>`, which
 # keeps them together.
 sort-item-of-several = { $itemKind ->
         [item] `<{ $component }>` can't compare the items of a `<{ $item }>`, each of { $itemCount } components. To sort their components, sort a `<collect>` of them (`<collect componentType="{ $firstType }" from="$r"/>` of a repeat `r`).
@@ -3475,11 +3520,11 @@ sort-item-of-several = { $itemKind ->
 # (its `<case>`s and its `<else>`), of a `<select>` that picks one (its
 # `<option>`s), or of the items of a `<repeat>`'s `for` (REPEATS-2.1), where some
 # branch has no component of that name: what it names would change with the
-# branch shown, so it is an error (D74), shown in the reference's place. The
+# branch shown, so it is an error (CHOICES-1.5), shown in the reference's place. The
 # arguments are those of `reference-name-missing-in-branch`, which this
 # replaces. $kind is `property` when $name is a property after a name,
 # $holder, that is a collection in every branch, with different tags
-# (whether or not its item types match; the D74 amendment), and the tag it has
+# (whether or not its item types match; CHOICES-1.5), and the tag it has
 # in that branch, $holderType, which stays in English, has no such property;
 # $branch is then `case`, `else` or `option`.
 
@@ -3509,7 +3554,7 @@ reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branc
 # `<select>` or the items of a `<repeat>`'s `for` each declare as a
 # collection, where the type of the items of one of them, a `<$tag>` (the
 # value `unknown` when not known), can't be read when the document loads: whether its items
-# are of one type in every branch can't be checked (the D74 amendment). The
+# are of one type in every branch can't be checked (CHOICES-1.5). The
 # reference shows the collection shown. The branch and container arguments
 # are those of `reference-name-missing-in-some-branch`. $remedy is what makes
 # the items readable: `componentType` on the `<collect>` (`componentType`),
@@ -3546,7 +3591,7 @@ reference-name-item-type-unreadable = `{ $reference }`: the type of the items of
 # replaces. $branch is `case`, `option` or `item`. $kind is `items` when each
 # branch declares $name as a collection whose items are of one type, and two
 # of those item types, $firstItemType and $secondItemType, differ (a
-# collection is compared by its item type, not its tag, D74's amendment);
+# collection is compared by its item type, not its tag, CHOICES-1.5);
 # they stay in English. An item type is `iteration` for a `<repeat>` whose
 # iteration isn't one component (LISTS-1.3).
 
@@ -3626,8 +3671,8 @@ reference-property-not-on-component = `{ $reference }` names nothing: a `<{ $com
     }
 
 # An index after a `<conditionalContent>` or a `<select>` that picks one,
-# which reaches into what the case or pick shown holds (D72), where that
-# would mean something different with what is shown (D74): $reason is
+# which reaches into what the case or pick shown holds (CHOICES-1.8), where that
+# would mean something different with what is shown (CHOICES-1.5): $reason is
 # `several` when an option or case holds several components ($ordinals lists
 # the options, or the cases, not the `<else>`, that do, and $withElse is
 # `true` when the `<else>` does too), and `types` when they hold single

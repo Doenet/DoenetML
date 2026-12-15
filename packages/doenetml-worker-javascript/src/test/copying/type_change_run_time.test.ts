@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { principle } from "../principles/principle";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     movePoint,
     submitAnswer,
@@ -17,9 +20,9 @@ vi.mock("hyperformula");
 
 /**
  * The codes of the diagnostics a reference written as a tag reports: a type
- * change (D26), a reference that names nothing (D36), an index that
- * names nothing or can't be used (D74), and a composite that holds nothing
- * now (D37).
+ * change (REFERENCES-2.2), a reference that names nothing (REFERENCES-2.2), an index that
+ * names nothing or can't be used (CHOICES-1.5), and a composite that holds nothing
+ * now (VALUES-1.2).
  */
 const TYPE_CHANGE_CODES = [
     "doenet-e0062",
@@ -43,7 +46,7 @@ const TYPE_CHANGE_CODES = [
 ];
 
 /**
- * A document whose references are written as tags (D26, D36), and what it
+ * A document whose references are written as tags (REFERENCES-2.2), and what it
  * shows, saved and reloaded when `reload` is called.
  */
 async function setup(doenetML: string) {
@@ -165,6 +168,7 @@ async function setup(doenetML: string) {
 
     return {
         core: async () => core,
+        doenetML,
         texts,
         typeOf,
         move,
@@ -179,7 +183,7 @@ async function setup(doenetML: string) {
     };
 }
 
-describe("A reference written as a tag of a composite is decided when the document loads (D36) @group4", () => {
+describe("A reference written as a tag of a composite is decided when the document loads (REFERENCES-2.2) @group4", () => {
     it(
         "a conditionalContent with no else is missing while no case is true, and each case and the else need one component of one type",
         { tags: ["internal"] },
@@ -245,7 +249,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 expect(await d.replacedBy(p), p).eqls(["_error"]);
             }
             // A conditionalContent with no else is missing while no case is
-            // true (D37).
+            // true (VALUES-1.2).
             expect(await d.replacedBy("p1")).eqls(["math"]);
             expect(await d.texts(["p1"])).eqls({ p1: "＿" });
             expect(d.newDiagnostics()).eqls(errors);
@@ -334,7 +338,7 @@ describe("A reference written as a tag of a composite is decided when the docume
             }
             expect(await d.replacedBy("p8")).eqls(["math"]);
             // A reference is an error, even while its value is 1. An index
-            // after a select that picks one reaches into its pick (D72):
+            // after a select that picks one reaches into its pick (CHOICES-1.8):
             // `$s1[2]` of the math `x` names nothing, so the tag is missing.
             expect(d.newDiagnostics()).eqls([
                 {
@@ -402,7 +406,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                     code: "doenet-e0064",
                     type: "error",
                     line,
-                    message: `A \`<${T}>\` can be made from \`$${x}\` only when it always holds one component, and ${tag === "intersection" ? "an" : "a"} \`<${tag}>\` can hold any number. To use the first, write \`$${x}[1]\`. To keep them all, write \`<list${tag === "intersection" ? ` type="${T}"` : ""} extend="$${x}"/>\`.`,
+                    message: `A \`<${T}>\` can be made from \`$${x}\` only when it always holds one component, and ${tag === "intersection" ? "an" : "a"} \`<${tag}>\` can hold any number. To use the first, write \`$${x}[1]\`. To keep them all, write \`${tag === "intersection" ? `<list type="${T}">$${x}</list>` : `<list extend="$${x}"/>`}\`.`,
                 })),
             );
             expect(await d.texts(["m5", "m6", "n7", "p8"])).eqls({
@@ -448,7 +452,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 m6: "7",
                 m8: "3",
             });
-            // `$P.x` is a math, as a point declares (TYPES-1.1, D45)
+            // `$P.x` is a math, as a point declares (TYPES-1.1)
             expect(await d.texts(["p3"])).eqls({ p3: "1" });
             expect(await d.replacedBy("p5")).eqls(["_error"]);
             expect(await d.replacedBy("p7")).eqls(["math"]);
@@ -500,7 +504,7 @@ describe("A reference written as a tag of a composite is decided when the docume
         },
     );
 
-    // A one-shown-thing in a case or pick stands for what it shows (D72,
+    // A one-shown-thing in a case or pick stands for what it shows (CHOICES-1.8,
     // LISTS-1.3), so a tag made from the case or pick is made from that.
     it(
         "a pick holding a conditionalContent is held to the same rules",
@@ -567,7 +571,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p1"><math name="m1" extend="$c1"/></p>
 <p name="p2"><math extend="$c2"/></p>
 `);
-        // A case holding what can hold nothing is allowed (D37).
+        // A case holding what can hold nothing is allowed (VALUES-1.2).
         expect(await d.texts(["m1", "p2"])).eqls({ m1: "3", p2: "3" });
         expect(d.newDiagnostics()).eqls([]);
         await d.setBoolean("b", true);
@@ -604,7 +608,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p1"><math extend="$h"/></p>
 <p name="p2"><math extend="$cc"/></p>
 <p name="p3"><math name="m3" extend="$h2"/></p>
-<p name="p4"><mathList extend="$h"/></p>
+<p name="p4"><list type="math">$h</list></p>
 <p name="p5"><mathList extend="$h3"/></p>
 `);
             for (const p of ["p1", "p2"]) {
@@ -646,7 +650,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 expect(await d.replacedBy(p), p).eqls(["_error"]);
             }
             // A case holding nothing is allowed: the math is missing while it
-            // is active, with the info that `cc3` holds nothing (D37).
+            // is active, with the info that `cc3` holds nothing (VALUES-1.2).
             expect(await d.texts(["p4"])).eqls({ p4: "＿" });
             expect(d.newDiagnostics().map((x) => x.message)).eqls([
                 "A `<math>` can be made from `$g` only when it always holds one component, and a case of the `<conditionalContent>` holds 2. To read what it holds as one value, write `<math>$g</math>`.",
@@ -690,7 +694,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 type: "error",
                 line: 14,
                 message:
-                    "A `<mathList>` can be made from `$mixed` only when what it holds is all of one type, and it holds `<math>`, `<text>`. To read them all as one list, write `<mathList>$mixed</mathList>`.",
+                    "A `<list>` can be made from `$mixed` only when what it holds is all of one type, and it holds `<math>`, `<text>`. To read them all as one list, write `<list>$mixed</list>`.",
             },
         ]);
         expect(await d.texts(["p6"])).eqls({ p6: "1, t" });
@@ -706,11 +710,11 @@ describe("A reference written as a tag of a composite is decided when the docume
 <conditionalContent name="cc"><case condition="$b"><integer>3</integer></case><else><number>0.5</number></else></conditionalContent>
 <group name="g"><integer>3</integer><number>0.5</number></group>
 <p name="p1"><number extend="$cc"/></p>
-<p name="p2"><numberList extend="$g"/></p>
+<p name="p2"><list type="number">$g</list></p>
 <p name="p3"><integer extend="$cc"/></p>
 `);
         // An `<integer>` is a `<number>`, so both hold numbers only.
-        // Integer, number and math are one type (D44 decision 3, #2781
+        // Integer, number and math are one type (LISTS-2.5, #2781
         // decision 2), so an `<integer>` is made from either, as from one
         // `<number>`: rounded.
         expect(await d.texts(["p1", "p2", "p3"])).eqls({
@@ -979,7 +983,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><math extend="$g3"/></p>
 <p name="p4"><math extend="$g4"/></p>
 `);
-            // `g2` holds nothing, so its math is missing (D37), with the info.
+            // `g2` holds nothing, so its math is missing (VALUES-1.2), with the info.
             expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
                 ["doenet-e0064", 7],
                 ["doenet-e0064", 9],
@@ -1038,7 +1042,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <group name="h"><math>1</math>$P.x</group>
 <p name="p1"><mathList extend="$g"/></p>
 <p name="p2"><math extend="$cc"/></p>
-<p name="p3"><mathList extend="$h"/></p>
+<p name="p3"><list type="math">$h</list></p>
 `);
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 6],
@@ -1062,7 +1066,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 `);
         // A copied else is an else; a copied case or option holding a text
         // is one of the types the composite can hold, and one of the types
-        // an index after a one-pick select reaches into (D72, D74).
+        // an index after a one-pick select reaches into (CHOICES-1.8, CHOICES-1.5).
         expect(await d.texts(["p1"])).eqls({ p1: "2" });
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 8],
@@ -1083,7 +1087,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><math extend="$m2.s[2]"/></p>
 `);
         // `$m2.s[1]` and `$m2.s[2]` reach into the pick of a one-pick
-        // select, whose option holds several: an error at load (D74), as
+        // select, whose option holds several: an error at load (CHOICES-1.5), as
         // `$m.s[1]` would be; `$m2.r[1]` is an iteration of two
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0095", 7],
@@ -1101,7 +1105,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><math extend="$t.go"/></p>
 `);
         // A `<math>` and a `<number>` of one name are one type, as
-        // collections of them are (D44 decision 3, #2781 decision 2)
+        // collections of them are (LISTS-2.5, #2781 decision 2)
         expect(d.newDiagnostics()).eqls([]);
         expect(d.errors()).eqls([]);
         expect(await d.texts(["p1", "p2", "p3"])).eqls({
@@ -1116,7 +1120,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <repeat name="r" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat>
 <repeat name="r2" for="1 2" valueName="v"><math>$v</math><math>2</math></repeat>
 <p name="p1"><mathList extend="$r[1]"/></p>
-<p name="p2"><mathList extend="$r2[2]"/></p>
+<p name="p2"><list type="math">$r2[2]</list></p>
 `);
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 4],
@@ -1177,7 +1181,7 @@ describe("A reference written as a tag of a composite is decided when the docume
     });
 });
 
-describe("What still changes at run time, without changing what the component is (D36) @group4", () => {
+describe("What still changes at run time, without changing what the component is (REFERENCES-2.2) @group4", () => {
     it(
         "a value that does not convert: the component is missing, with an info, until it does",
         { tags: ["internal"] },
@@ -1303,7 +1307,13 @@ describe("What still changes at run time, without changing what the component is
             const { warnings, infos } = getDiagnosticsByType(
                 (await d.core()) as any,
             );
-            expect([...warnings, ...infos].map((x: any) => x.code)).eqls([]);
+            // the deprecation of each typed list tag written is checked apart
+            expect(
+                besideTypedListTagDeprecations(
+                    [...warnings, ...infos],
+                    d.doenetML,
+                ).map((x: any) => x.code),
+            ).eqls([]);
         },
     );
 
@@ -1341,7 +1351,7 @@ describe("What still changes at run time, without changing what the component is
         "an index that names nothing makes the tag missing, without its own children, however the index came to name nothing",
         { tags: ["internal"] },
         async () => {
-            // A container's extend, which may be given children (D71); an
+            // A container's extend, which may be given children (REFERENCES-1.9); an
             // extend of a value can't be.
             const d = await setup(`
 <mathInput name="n"/>
@@ -1739,7 +1749,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // #2546 item 8: it was `(0, 0)`, made from no value, or the first
-            // of several (VALUES-1.2, D37).
+            // of several (VALUES-1.2).
             const d = await setup(`
 <choiceInput name="ci" selectMultiple><label>c</label><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
 <graph><point extend="$ci" name="Q"/></graph>
@@ -1793,7 +1803,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         "a boolean from a choiceInput of texts is an error, suggesting a comparison",
         { tags: ["internal"] },
         async () => {
-            // A text is never read as a boolean (D68): it followed the
+            // A text is never read as a boolean (VALUES-1.4): it followed the
             // selection, true while it was the word `true`.
             const d = await setup(`
 <choiceInput name="ci" preselectChoice="1"><label>c</label><choice>true</choice><choice>maybe</choice><choice>false</choice></choiceInput>
@@ -1834,7 +1844,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         { tags: ["internal"] },
         async () => {
             // #2546 item 8: the type of what is selected is decided from the
-            // choices (D36), also while none is selected.
+            // choices (REFERENCES-2.2), also while none is selected.
             const d = await setup(`
 <choiceInput name="ci"><label>c</label><choice>hi</choice><choice><math>(3,4)</math></choice></choiceInput>
 <graph><point extend="$ci" name="Q"/></graph>
@@ -1857,7 +1867,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         { tags: ["internal"] },
         async () => {
             // With no choices yet, a choiceInput's `componentType` is a text by
-            // default, which is not a text choice (D36).
+            // default, which is not a text choice (REFERENCES-2.2).
             const d = await setup(`
 <mathInput name="n" prefill="0"><label>n</label></mathInput>
 <choiceInput name="ci"><label>c</label><repeatForSequence length="$n" valueName="v"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>
@@ -1942,7 +1952,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         { tags: [...principle("TYPES-2.1"), "internal"] },
         async () => {
             // The same rule: a tally's categories are numbers or texts, so a
-            // point is `e0065` (D36). Their type is decided when the document
+            // point is `e0065` (REFERENCES-2.2). Their type is decided when the document
             // loads (TYPES-2.1), a text for a tally with none, so a point is an
             // error with none too, where it was missing with `i0061` while its
             // type was worked out from its values. On `main` before #2440 both
@@ -1976,8 +1986,8 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         },
     );
 
-    // A number or a math is not made from a boolean input (D47 decision 3),
-    // nor a boolean from a text input (D68): errors at load
+    // A number or a math is not made from a boolean input (VALUES-1.4),
+    // nor a boolean from a text input (VALUES-1.4): errors at load
     // (`copying/type_change.test.ts`). A number from a text input follows it.
     it("a number from a text input follows it, missing while it isn't a number", async () => {
         const d = await setup(`

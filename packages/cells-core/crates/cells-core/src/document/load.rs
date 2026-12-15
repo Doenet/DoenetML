@@ -7,7 +7,7 @@ use crate::trace::Span;
 
 /// How to load a document. The default: seed 0, curves compiled, cycles
 /// checked at every count.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct LoadOptions {
     /// The document seed load-time choices draw from: one seed gives one
     /// variant of the document.
@@ -44,9 +44,37 @@ pub struct LoadOptions {
     /// into one: on by default. Only with the `testing` feature.
     #[cfg(feature = "testing")]
     pub share: bool,
+    /// The host's `maxNumAttempts` flag (#2498): each answer, and each
+    /// container with section-wide check work, allows the smaller of this
+    /// and the author's `maxNumAttempts`, so the flag only lowers a limit.
+    /// A fraction rounds down and a negative number counts as 0; None, NaN
+    /// and infinity cap nothing.
+    pub max_num_attempts: Option<f64>,
+    /// The host's `autoSubmit` flag: a tick that changes what an answer
+    /// would be submitted with submits it, in the same tick
+    /// (`Document::set_auto_submit`).
+    pub auto_submit: bool,
+    /// The words the document shows in its language, by `@doenet/i18n`'s
+    /// message ids (`crate::words`, #2945): a host renders them for the
+    /// document's locale. Empty, the English the core has. A change of
+    /// locale is a new load: the words are planned into the compile.
+    pub words: crate::Words,
 }
 
 impl LoadOptions {
+    /// The host's cap on submissions as the planners take it
+    /// (`max_num_attempts`, normalized).
+    fn host(&self) -> crate::compile::HostSettings {
+        let max_num_attempts = self
+            .max_num_attempts
+            .filter(|m| !m.is_nan() && *m != f64::INFINITY)
+            .map(|m| m.floor().max(0.0));
+        crate::compile::HostSettings {
+            max_num_attempts,
+            words: std::sync::Arc::new(self.words.clone()),
+        }
+    }
+
     /// Whether the compile's check runs: always, outside tests.
     fn checks(&self) -> bool {
         #[cfg(feature = "testing")]
@@ -70,6 +98,19 @@ impl LoadOptions {
         return self.share;
         #[cfg(not(feature = "testing"))]
         return true;
+    }
+
+    /// The options a compile depends on (`compile_cache`).
+    pub(crate) fn compile_key(&self) -> super::compile_cache::CompileKey {
+        super::compile_cache::CompileKey {
+            checks: self.checks(),
+            classifies: self.classifies(),
+            prune: self.prune,
+            folds: self.folds(),
+            shares: self.shares(),
+            max_num_attempts: self.host().max_num_attempts.map(f64::to_bits),
+            words: std::sync::Arc::new(self.words.clone()),
+        }
     }
 
     /// Whether builds class value slots by the walk: always, outside tests.
@@ -99,6 +140,9 @@ impl Default for LoadOptions {
             fold: true,
             #[cfg(feature = "testing")]
             share: true,
+            max_num_attempts: None,
+            auto_submit: false,
+            words: crate::Words::default(),
         }
     }
 }
@@ -207,14 +251,32 @@ impl Document {
 
     /// `load` taking the wire-format bytes, which it frees once the DAST is
     /// read, before the compile.
+    ///
+    /// A source this thread has compiled before, under the same options,
+    /// takes that compile, and skips both the read and the compile; its
+    /// bytes are then kept with the compile instead of freed. The cache
+    /// keeps a few sources; [`crate::set_compile_cache_capacity`] and
+    /// [`crate::clear_compile_cache`] control it.
     pub fn load_owned(
         bytes: Vec<u8>,
         options: LoadOptions,
     ) -> crate::Result<(Document, LoadTimings)> {
-        Self::load_with(options, move || {
+        let key = options.compile_key();
+        let compile_options = options.clone();
+        Self::load_compiled_with(options, move || {
+            let options = compile_options;
+            if let Some(compiled) = super::compile_cache::get(&bytes, &key) {
+                let _s = crate::trace::span("compile cached");
+                return Ok(compiled);
+            }
             let dast = deserialize(&bytes)?;
-            drop(bytes);
-            Ok(dast)
+            if !super::compile_cache::enabled() {
+                drop(bytes);
+                return Self::compile(dast, &options);
+            }
+            let compiled = Self::compile(dast, &options)?;
+            super::compile_cache::put(bytes, key, compiled.clone());
+            Ok(compiled)
         })
     }
 
@@ -229,10 +291,20 @@ impl Document {
         options: LoadOptions,
         dast: impl FnOnce() -> crate::Result<Dast>,
     ) -> crate::Result<(Document, LoadTimings)> {
+        let compile_options = options.clone();
+        Self::load_compiled_with(options, move || Self::compile(dast()?, &compile_options))
+    }
+
+    /// A load from a compile, recording its spans: the compile from
+    /// `compiled`, then build until the structure settles.
+    fn load_compiled_with(
+        options: LoadOptions,
+        compiled: impl FnOnce() -> crate::Result<Arc<crate::compile::Compiled>>,
+    ) -> crate::Result<(Document, LoadTimings)> {
         crate::trace::start();
         let loaded = (|| {
             let _s = crate::trace::span("load");
-            Self::settle_load(dast()?, options)
+            Self::settle_load(compiled()?, options)
         })();
         let spans = crate::trace::finish();
         crate::profile::dump(&spans);
@@ -242,23 +314,30 @@ impl Document {
 
     /// Compile, then build until the structure settles; with the document,
     /// its structural depth as the check bounded it.
-    fn settle_load(dast: Dast, options: LoadOptions) -> crate::Result<(Document, u32)> {
+    /// Compile `dast` once (ADR 0015); every pass is a build of that
+    /// compile.
+    fn compile(dast: Dast, options: &LoadOptions) -> crate::Result<Arc<crate::compile::Compiled>> {
+        let _s = crate::trace::span("compile");
+        let crate::compile::CompileOutput { compiled } = crate::compile::compile(
+            dast,
+            options.checks(),
+            options.classifies(),
+            options.prune,
+            options.folds(),
+            options.shares(),
+            options.host(),
+        )?;
+        Ok(compiled)
+    }
+
+    fn settle_load(
+        compiled: Arc<crate::compile::Compiled>,
+        options: LoadOptions,
+    ) -> crate::Result<(Document, u32)> {
         let mut session = Session {
             #[cfg(feature = "testing")]
             sample_with_engine: options.sample_with_engine,
             ..Session::new(options.seed)
-        };
-        // Compile once (ADR 0015); every pass is a build of that compile.
-        let crate::compile::CompileOutput { compiled } = {
-            let _s = crate::trace::span("compile");
-            crate::compile::compile(
-                dast,
-                options.checks(),
-                options.classifies(),
-                options.prune,
-                options.folds(),
-                options.shares(),
-            )?
         };
         // The variant asked for: its seed is the document's (ADR 0085).
         if let Some(requested) = options.variant {
@@ -271,6 +350,7 @@ impl Document {
         let mut math = MathStore::default();
         let (built, session, _) = settle(&compiled, &session, &mut math, Counts::default(), true)?;
         let mut doc = Document::new(built, session, math, Loaded::of(compiled.clone()));
+        doc.set_auto_submit(options.auto_submit);
         // Every copy with state shown when built is made (ADR 0056).
         doc.make_shown_copies(&mut crate::tick::TickOutcome::default());
         let _s = crate::trace::span("attributes");

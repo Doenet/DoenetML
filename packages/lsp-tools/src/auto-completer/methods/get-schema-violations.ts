@@ -5,7 +5,10 @@ import {
     DastElement,
     DastNodes,
     DastRoot,
+    isTypedListTag,
     splitListText,
+    typedListTagDeprecation,
+    extendSourceText,
     toXml,
     visit,
 } from "@doenet/parser";
@@ -86,14 +89,50 @@ export async function getSchemaViolations(
 
     const allPairs = getElementPairs(this.sourceObj.dast);
 
+    /**
+     * The tag an element is checked as. A typed list tag (`<mathList>`, …)
+     * is not in the schema: the parser rewrites it to a `<list>`, with a
+     * deprecation warning (`doenet-w0267`), so it is checked as a `<list>`,
+     * and that warning is reported below.
+     */
+    const elementName = (written: string) =>
+        isTypedListTag(written) ? "list" : this.normalizeElementName(written);
+
     const ret: Diagnostic[] = allPairs.flatMap(
         ({ node, parent, grandparent }) => {
             const ret: Diagnostic[] = [];
-            const name = this.normalizeElementName(node.name);
+            const name = elementName(node.name);
+
+            if (isTypedListTag(node.name)) {
+                // The parser's warning, in its words and with its arguments
+                // and range (the whole element), so that the core's copy,
+                // forwarded as an additional diagnostic, folds into it in
+                // `dedupeLspDiagnostics`. The DAST checked here is not
+                // normalized, so the parser's own is not among
+                // `extractDastErrors`. A quick fix rewrites the tag
+                // (`typedListTagFixes`).
+                const extendKey = Object.keys(node.attributes).find(
+                    (a) => a.toLowerCase() === "extend",
+                );
+                const extendSource =
+                    extendKey === undefined
+                        ? undefined
+                        : extendSourceText(node.attributes[extendKey]);
+                ret.push(
+                    codedLspDiagnostic({
+                        ...typedListTagDeprecation(node.name, extendSource),
+                        range: offsetRange(
+                            node.position?.start.offset || 0,
+                            node.position?.end.offset || 0,
+                        ),
+                        severity: DiagnosticSeverity.Warning,
+                    }),
+                );
+            }
 
             if (name === "UNKNOWN_NAME") {
                 // No further checking for unknown elements. Tag names are
-                // matched exactly (NAMES-1.1, D51), so `<MATH>` is one too, as
+                // matched exactly (NAMES-1.1), so `<MATH>` is one too, as
                 // the core reports it (`doenet-e0002`), suggesting the tag it
                 // differs from only in case, as the core does. Its children
                 // and attributes are not checked against `<math>`'s.
@@ -138,7 +177,7 @@ export async function getSchemaViolations(
                     );
                 }
             } else {
-                const parentName = this.normalizeElementName(parent.name);
+                const parentName = elementName(parent.name);
                 // Pass grandparent name through so the alias-aware path
                 // resolves `<row>` inside `<matrix>` against the
                 // `matrixRow` alias's children (`<math>` is fine) rather
@@ -184,7 +223,7 @@ export async function getSchemaViolations(
             const perInstanceAllowlist =
                 this._moduleInstanceAttributeAllowlist.get(node) ?? null;
 
-            // Attribute names are matched exactly (NAMES-1.1, D51), but for one
+            // Attribute names are matched exactly (NAMES-1.1), but for one
             // release one written in another case than the element's is
             // still applied, with a warning that it will be an error
             // (`doenet-w0197`): the parser renames it (`dast-normalize/
@@ -332,7 +371,7 @@ export async function getSchemaViolations(
                 }
 
                 // A value naming a tag (`<collect componentType>`, a
-                // `<list>`'s `type`) is matched exactly (NAMES-1.1, D62); one
+                // `<list>`'s `type`) is matched exactly (NAMES-1.1); one
                 // naming a tag in another case is applied under the tag's
                 // spelling, with the core's `doenet-w0197`, for now
                 // (`correctValueNameCase` in the worker).
@@ -370,7 +409,7 @@ export async function getSchemaViolations(
                     directParentName,
                 );
                 // A `<list>`'s `type` names a value type, an object tag or
-                // `content` (D83), matched exactly (D63.4), and one naming
+                // `content` (LISTS-2.8), matched exactly (TYPES-2.5), and one naming
                 // no type of list is the core's error `doenet-e0099` (DIAGNOSTICS-2.8),
                 // not this warning: the core reports it as an error at the
                 // attribute, with the keywords a list's type may be and, for
@@ -504,7 +543,7 @@ export async function getSchemaViolations(
             this.sourceObj.dast,
             this.sourceObj.source,
             offsetRange,
-            (name) => this.normalizeElementName(name),
+            elementName,
         ),
     );
 

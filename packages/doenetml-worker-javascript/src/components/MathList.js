@@ -5,6 +5,10 @@ import { textToMathFactory } from "../utils/math";
 
 export default class MathList extends AuthoredValueList {
     static componentType = "mathList";
+    // Not a tag: the parser rewrites `<mathList>` to a `<list>` (#2678), and
+    // this class is what a `<list>` of its type is made when the document
+    // loads (`utils/dast/listTypesAtLoad.ts`).
+    static excludeFromSchema = true;
 
     static componentDocs = {
         summary: "A list of math expressions",

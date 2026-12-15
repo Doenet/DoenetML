@@ -9,7 +9,7 @@ import { principle } from "../principles/principle";
  * The one description of a collection at load (`collectionsAtLoad.ts`,
  * #2712 item 2), read from serialized components as a pass sees them:
  * whether a component is a collection (LISTS-1.3), the one type of its items
- * (D46 part 2), and its count where the DoenetML decides it.
+ * (LISTS-2.5), and its count where the DoenetML decides it.
  */
 describe("one description of a collection at load", () => {
     const componentInfoObjects = createComponentInfoObjects();
@@ -83,8 +83,8 @@ describe("one description of a collection at load", () => {
         () => {
             const numbers = tag("sort", ["3 1 2"]);
             const texts = tag("shuffle", ["b a"], { type: "text" });
-            // text pieces are maths unless `type` says otherwise (D46 part 1
-            // item 8): letters and tuples too
+            // text pieces are maths unless `type` says otherwise (TYPES-2.6):
+            // letters and tuples too
             const letters = tag("sort", ["b a"]);
             const tuples = tag("shuffle", ["(3,4) (1,2)"]);
             const { describe, itemsOf } = describer([
@@ -153,7 +153,7 @@ describe("one description of a collection at load", () => {
     );
 
     it(
-        "a copy of a one-pick select shows one, and a reference to it names a list as it does (D72 item 5)",
+        "a copy of a one-pick select shows one, and a reference to it names a list as it does (CHOICES-1.8)",
         { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             const option = () => tag("option", [tag("mathList", ["1 2"])]);

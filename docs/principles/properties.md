@@ -5,60 +5,478 @@ What `$x.prop` gives: a value, read and changed through the property.
 Part of the [DoenetML principles](README.md). `PROPERTIES-1.n` are Tier 1, author guarantees;
 `PROPERTIES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript
+core and the cells core. A result reads "shows" for what the rendered document shows, `[…]` for an
+input's value and `＿` for a blank. A diagnostic is given by its level and
+the text it marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
 
 ---
 
 ### PROPERTIES-1.1: `$x.prop` is a new value, not the component
-`$x` stands for x itself. `$x.prop` is a new component that holds x's `prop`.
-- **Its type** is the one the prop declares (`createComponentOfType`). An array prop
-  (`$P.xs`) becomes one list.
-- **What it takes from x:** x's number formatting.
-- **What it does not take:** x's `hide`, label or style.
 
-| Written in a `<p>`, with `t` hidden | Shows |
+**Rule.** `$x` is x itself; `$x.prop` is a new value that holds x's `prop`, of the type the
+property has. A property that holds several values (`$P.xs`, `$s.items`) is one list of them, and
+an index reads its entries, whether the values are written out or follow from a rule: the items of a
+`<slider>` given `from`, `to` and `step` are the values it steps through. The value keeps
+x's number display settings (`displayDigits`, `displayDecimals`, …) and none of x's other
+attributes: it is shown even when x is hidden, and it has no label and no style of its own.
+
+**Examples.**
+| Written | Result |
 |---|---|
-| `$t` | nothing: it is t, and t is hidden |
-| `$t.value` | the value |
+| `<text name="t" hide>a</text><p>$t $t.value</p>` | shows `a`: `$t` is t, hidden with it; `$t.value` is shown |
+| `<text name="t" hide>a</text><p><text extend="$t.value" name="v"/> $v.hide</p>` | shows `a false` |
+| `<point name="P" displayDigits="2">(1.2345, 2)</point><p>$P.x $P.coords</p>` | shows `(1.2, 2) 1.2 (1.2, 2)` |
+| `<point name="P" displayDigits="2">(1.2345, 2)</point><point extend="$P.coords"/>` | shows `(1.2, 2) (1.2, 2)` |
+| `<point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>` | shows `(1, 2) 1, 2 2` |
+| `<slider name="s"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>` | shows `1, 5 5` |
+| `<slider name="s" from="1" to="3" step="1"/><p>$s.items</p><p>$s.items[2] $s.numItems</p>` | shows `1, 2, 3 2 3` |
+| `<graph><vector name="v" styleNumber="2" head="(3,4)"><label>V</label></vector><point extend="$v.head" name="H"/></graph><p>label "$H.label", style $H.styleNumber</p>` | shows `[graph] label "", style 1` |
 
-Evidence:
-- `T/copying/drawn_value_references.test.ts:183` "a reference is shown as its referent is:
-  hidden with it, in its style and typesetting";
-- `T/graphical/labels.test.ts:1159` "props do not shadow label" (#260): `$line.point1` has no
-  label;
-- `T/copying/extend_references.test.ts:299-374` `check_copy_props` ("hide attribute is not
-  copied").
+**Exceptions.**
+- A bare `$x` of a component that reads as a value (an input, an answer) is that value, not a
+  property: REFERENCES-1.3.
+- Whether a property is fixed is its source's: INHERITANCE-1.6. A change to its `fixed` is
+  refused: ATTRIBUTES-2.4.
+- A property's type: TYPES-2.1.
 
-Exception, principled: the implicit prop of a same-type referent (`$n` for a number) is
-treated as the referent itself (`copiesReferent`, `W/utils/valueReference.ts:225`).
+**Related.** PROPERTIES-1.2, PROPERTIES-1.3, PROPERTIES-2.1, REFERENCES-1.2, VALUES-2.2,
+INHERITANCE-1.6, LISTS-1.4.
 
-Which attributes a property carries is declared per state variable by two separate mechanisms:
-- `attributesToShadow`;
-- `addAttributeComponentsShadowingStateVariables`, in about 40 component files.
+**Status.** Known violations: #3180 (a point made from `$P.coords` drops the display settings),
+#2581 (`$s.items` of a slider given `from`, `to` and `step` is empty, and takes no index).
 
-A third mechanism, `propagateToProps`, was used only by `modifyIndirectly`, and was removed with
-it in #2339.
+**Cases.**
 
-The author-visible rule, "a value keeps its number formatting and nothing else", should be the
-data-driven default. See D20.
+```yaml case
+name: a property of a hidden component is shown
+doenetML: <text name="t" hide>a</text><p>$t $t.value</p>
+expect: { shows: a }
+```
 
-### PROPERTIES-1.2: a property reference is two-way
-A value written to `$x.prop` (typed into an input bound to it, or dragged) is written back to x
-through the prop's inverse.
-- **[probe]** `<mathInput bindValueTo="$c.diameter"/>` set to 10 sets the radius to 5.
-- `<mathInput bindValueTo="$P.x"/>` moves P.
+```yaml case
+name: a tag made from a property of a hidden component is not hidden
+doenetML: <text name="t" hide>a</text><p><text extend="$t.value" name="v"/> $v.hide</p>
+expect: { shows: a false }
+expectedFailures:
+    cells: { ref: "#3163", reason: $v.hide shows NaN }
+```
 
-What stops the write:
-- x being `fixed`;
-- `fixLocation`, for location props;
-- an index past the end;
-- a formula that cannot be run backward (see [interaction.md](interaction.md),
-  INTERACTION-1.3).
+```yaml case
+name: a property keeps the number display settings
+doenetML: <point name="P" displayDigits="2">(1.2345, 2)</point><p>$P.x $P.coords</p>
+expect: { shows: "(1.2, 2) 1.2 (1.2, 2)" }
+```
 
-Evidence:
-- `T/copying/value_references.test.ts`:
-  - `:75` "follows the referent, and a write through it lands on the referent";
-  - `:961`, `:1819`;
-  - `:226`, `:1121`, `:1848`, `:509` (each kind of refusal).
-- `T/copying/extend_references.test.ts:511`.
+```yaml case
+name: a point made from a property keeps the display settings
+doenetML: <point name="P" displayDigits="2">(1.2345, 2)</point><point extend="$P.coords"/>
+expect: { shows: "(1.2, 2) (1.2, 2)" }
+expectedFailures:
+    js: { ref: "#3180", reason: "the point has the default digits: shows (1.23, 2)" }
+```
+
+```yaml case
+name: a property of several values is one list
+doenetML: <point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>
+expect: { shows: "(1, 2) 1, 2 2" }
+expectedFailures:
+    cells: { ref: principles-alignment.md §6.3, reason: $P.xs names nothing (cells-unknown-prop) }
+```
+
+```yaml case
+name: a property has no label or style of its own
+doenetML: <graph><vector name="v" styleNumber="2" head="(3,4)"><label>V</label></vector><point extend="$v.head" name="H"/></graph><p>label "$H.label", style $H.styleNumber</p>
+expect: { shows: '[graph] label "", style 1' }
+expectedFailures:
+    cells:
+        ref: principles-alignment.md §6.2
+        reason: a point has no label or styleNumber prop (cells-unknown-prop)
+```
+
+```yaml case
+name: a slider's items are a list, which an index reads
+doenetML: <slider name="s"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>
+expect: { shows: "1, 5 5" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a slider has no items property }
+```
+
+```yaml case
+name: a from/to/step slider's items are the values it steps through
+doenetML: <slider name="s" from="1" to="3" step="1"/><p>$s.items</p><p>$s.items[2] $s.numItems</p>
+expect: { shows: "1, 2, 3 2 3" }
+expectedFailures:
+    js: { ref: "#2581", reason: "$s.items is empty and $s.items[2] a blank" }
+    cells: { ref: "#3163", reason: a slider has no items or numItems property }
+```
+
+### PROPERTIES-1.2: a change to `$x.prop` changes x
+
+**Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that
+its `prop` takes that value, as the property is worked out backward: setting a circle's diameter
+sets its radius. A tag made from the property (`<math extend="$P.x"/>`) passes a change on the same
+way.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point name="P">(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>` | shows `(1, 2) [1]`; typing `5` into `mi` shows `(5, 2) [5]` |
+| `<graph><circle name="c" radius="1"/></graph><mathInput name="mi" bindValueTo="$c.diameter"/><p>$c.radius</p>` | shows `[graph] [2] 1`; typing `10` into `mi` shows `[graph] [10] 5` |
+| `<point name="P">(1,2)</point><math extend="$P.x" name="x"/><mathInput name="mi" bindValueTo="$x"/>` | shows `(1, 2) 1 [1]`; typing `5` into `mi` shows `(5, 2) 5 [5]` |
+| `<point name="P" fixed>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>` | shows `(1, 2) [1]`; typing `5` into `mi` changes nothing |
+| `<point name="P" fixLocation>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>` | shows `(1, 2) [1]`; typing `5` into `mi` changes nothing |
+
+**Exceptions.**
+- What refuses a change (`fixed`, `fixLocation`): INTERACTION-1.5, INHERITANCE-1.1, INHERITANCE-1.2.
+- A property worked out by a formula that doesn't run backward: INTERACTION-2.2.
+
+**Related.** PROPERTIES-1.1, INTERACTION-1.2, INTERACTION-1.3, ATTRIBUTES-2.1.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a change to a point's x moves the point
+doenetML: <point name="P">(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>
+expect: { shows: "(1, 2) [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "(5, 2) [5]" }
+```
+
+```yaml case
+name: setting a circle's diameter sets its radius
+doenetML: <graph><circle name="c" radius="1"/></graph><mathInput name="mi" bindValueTo="$c.diameter"/><p>$c.radius</p>
+expect: { shows: "[graph] [2] 1" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "10"
+      expect: { shows: "[graph] [10] 5" }
+```
+
+```yaml case
+name: a tag made from a property passes a change on
+doenetML: <point name="P">(1,2)</point><math extend="$P.x" name="x"/><mathInput name="mi" bindValueTo="$x"/>
+expect: { shows: "(1, 2) 1 [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "(5, 2) 5 [5]" }
+```
+
+```yaml case
+name: a fixed component refuses a change through its property
+doenetML: <point name="P" fixed>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>
+expect: { shows: "(1, 2) [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "(1, 2) [1]" }
+```
+
+```yaml case
+name: fixLocation refuses a change through a location property
+doenetML: <point name="P" fixLocation>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>
+expect: { shows: "(1, 2) [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "(1, 2) [1]" }
+```
+
+### PROPERTIES-1.3: a property after a property is a property of the value so far
+
+**Rule.** Each step after a property reads a property of the value the reference has reached:
+`$Q.x.latex` is `.latex` of the math `$Q.x`, as `$m.latex` is of a math `m`, and
+`$l.points[1].coords` is `.coords` of the point `$l.points[1]`. A chain follows its source as it
+changes, and a change through it reaches the source when each step runs backward
+(PROPERTIES-1.2). A step that names nothing is an error at the reference, as a single property
+that names nothing is.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point name="Q">(x^2,2)</point><p>$Q.x.latex</p>` | shows `(x^{2}, 2) x^{2}` |
+| `<graph><line name="l" through="(1,2) (3,4)"/></graph><p>$l.points[1].coords</p>` | shows `[graph] (1, 2)` |
+| `<vector name="v" head="(3,4)" tail="(1,1)"/><p>$v.head.xs</p>` | shows `(2, 3) 3, 4` |
+| `<point name="Q">(2x,2)</point><mathInput name="mi" bindValueTo="$Q.x"/><p>$Q.x.latex</p>` | shows `(2 x, 2) [2 x] 2 x`; typing `3y` into `mi` shows `(3 y, 2) [3 y] 3 y` |
+| `<graph><line name="l" through="(1,2) (3,4)"/></graph><mathInput name="mi" bindValueTo="$l.points[1].xs[1]"/><p>$l.points[1].coords</p>` | shows `[graph] [1] (1, 2)`; typing `3` into `mi` shows `[graph] [3] (3, 2)` |
+| `<point name="Q">(1,2)</point><p>$Q.x.bogus</p>` | error at `$Q.x.bogus`: shows `(1, 2)`, then an error box |
+
+**Exceptions.**
+- After a list, a name is the list's own, so `$l.points.x` names nothing: LISTS-2.3.
+- Which references that name nothing are errors: DIAGNOSTICS-2.7.
+
+**Related.** PROPERTIES-1.1, PROPERTIES-1.2, NAMES-1.3, LISTS-2.3, DIAGNOSTICS-2.7.
+
+**Status.** Known violations: #2852 (a step that names nothing is a warning, or an info after an
+index from an input).
+
+**Cases.**
+
+```yaml case
+name: a property after a math property is that math's
+doenetML: <point name="Q">(x^2,2)</point><p>$Q.x.latex</p>
+expect: { shows: "(x^{2}, 2) x^{2}" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a property after a property is cells-path-too-deep: an error with a box"
+```
+
+```yaml case
+name: a property after a point of a line is that point's
+doenetML: <graph><line name="l" through="(1,2) (3,4)"/></graph><p>$l.points[1].coords</p>
+expect: { shows: "[graph] (1, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a property after a property is cells-path-too-deep: an error with a box"
+```
+
+```yaml case
+name: a property after a vector's head is that point's
+doenetML: <vector name="v" head="(3,4)" tail="(1,1)"/><p>$v.head.xs</p>
+expect: { shows: "(2, 3) 3, 4" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a property after a property is cells-path-too-deep: an error with a box"
+```
+
+```yaml case
+name: a chain follows its source
+doenetML: <point name="Q">(2x,2)</point><mathInput name="mi" bindValueTo="$Q.x"/><p>$Q.x.latex</p>
+expect: { shows: "(2 x, 2) [2 x] 2 x" }
+steps:
+    - do: typeMath
+      name: mi
+      value: 3y
+      expect: { shows: "(3 y, 2) [3 y] 3 y" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a property after a property is cells-path-too-deep: an error with a box"
+```
+
+```yaml case
+name: a change through a chain reaches the source
+doenetML: <graph><line name="l" through="(1,2) (3,4)"/></graph><mathInput name="mi" bindValueTo="$l.points[1].xs[1]"/><p>$l.points[1].coords</p>
+expect: { shows: "[graph] [1] (1, 2)" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect: { shows: "[graph] [3] (3, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a property after a property is cells-path-too-deep: an error with a box"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a step that names nothing is an error at the reference
+doenetML: <point name="Q">(1,2)</point><p>$Q.x.bogus</p>
+expect:
+    shows: (1, 2) ⟦⟧
+    diagnostics:
+        - { level: error, marks: $Q.x.bogus, code: doenet-e0106 }
+expectedFailures:
+    js: { ref: "#2852", reason: "a warning (w0104) with a blank, no box" }
+```
+
+### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
+
+**Rule.** Where a tag has a property with the same name as one of its attributes, the property
+is the value the attribute sets: what is written, or the default when it isn't written. So a
+document can read a setting (`$g.xMin`, `$n.displayDigits`) without knowing whether it was written
+or how.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<graph name="g" xMin="-4"/><p>$g.xMin $g.xMax</p>` | shows `[graph] -4 10` |
+| `<number name="n" displayDigits="2">1.2345</number><p>$n.displayDigits</p>` | shows `1.2 2` |
+| `<math name="m" simplify>x+x</math><p>$m.simplify</p>` | shows `2 x full` |
+| `<text name="t" hide>a</text><p>$t.hide</p>` | shows `true` |
+
+**Exceptions.**
+- `$ans.maxNumAttempts` is the limit that applies, which a host can lower: ANSWERS-1.4.
+- A collection has as its own only the properties that describe it as a whole, such as `<tally>`'s
+  `categories` or a list's `maxNumber`: LISTS-2.3.
+- Not every attribute has a property of its name: `$l.through` of a `<line>` is an error today. One
+  is added when a use for it is shown; this rule says only what such a property gives.
+
+**Related.** PROPERTIES-1.1, ATTRIBUTES-1.1, ATTRIBUTES-2.1, ANSWERS-1.4.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a property is the attribute's value, written or default
+doenetML: <graph name="g" xMin="-4"/><p>$g.xMin $g.xMax</p>
+expect: { shows: "[graph] -4 10" }
+```
+
+```yaml case
+name: a display setting read as a property
+doenetML: <number name="n" displayDigits="2">1.2345</number><p>$n.displayDigits</p>
+expect: { shows: 1.2 2 }
+```
+
+```yaml case
+name: a keyword attribute read as a property
+doenetML: <math name="m" simplify>x+x</math><p>$m.simplify</p>
+expect: { shows: 2 x full }
+expectedFailures:
+    cells: { ref: "#3163", reason: a math has no simplify prop (cells-unknown-prop) }
+```
+
+```yaml case
+name: hide read as a property
+doenetML: <text name="t" hide>a</text><p>$t.hide</p>
+expect: { shows: "true" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "$t.hide shows 1, not true" }
+```
+
+### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number
+
+**Rule.** A section, and every component numbered as sections are (a `<problem>`, an `<example>`,
+an item of a list of problems), has two numbers. `sectionNumber` is the number shown, a text: a
+section inside a section includes its parent's number, so the third section in section 2 has
+`sectionNumber` `2.3`. `ownNumber` is its own place among what it is numbered with, as a number:
+`3` for that section. A component that shows no number, such as a `<proof>`, has neither: both are
+blank. To compare or compute with a section's place, use `ownNumber`: as texts, `2.10` doesn't
+come after `2.9`.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<section name="a"/><section name="b"><section name="b1"/><section name="b2"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>` | shows `2.2 2 2` |
+| `<section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>` | shows `x [＿] [＿]` |
+| `<section name="s1"/><section name="s2"/><section name="s3"><section name="t1"/><section name="t2"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>` | shows `true true` |
+| `<section name="s"/><section name="t"/><p><number>$t.ownNumber + 1</number></p>` | shows `3` |
+| `<section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>` | shows `false`, with a warning at `$t.sectionNumber` that suggests `$t.ownNumber` |
+
+**Exceptions.**
+- What a section is numbered among: PROPERTIES-2.2.
+- Ordering a text against a number is a type mix: VALUES-1.4.
+
+**Why.** The number shown joins the numbers of the sections around it, so it can't be a number:
+section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
+
+**Related.** PROPERTIES-2.2, PROPERTIES-1.1, VALUES-1.2, VALUES-1.4.
+
+**Status.** Known violation: #3210 (the type mix's warning marks the whole `<boolean>`).
+
+**Cases.**
+
+```yaml case
+name: sectionNumber is the number shown; ownNumber is the section's own place
+doenetML: <section name="a"/><section name="b"><section name="b1"/><section name="b2"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>
+expect: { shows: 2.2 2 2 }
+expectedFailures:
+    cells: { ref: "#2994", reason: a section has no ownNumber property }
+```
+
+```yaml case
+name: a component that shows no number has neither number
+doenetML: <section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>
+expect: { shows: "x [＿] [＿]" }
+expectedFailures:
+    cells: { ref: "#2994", reason: a proof has no ownNumber or sectionNumber property }
+```
+
+```yaml case
+name: ownNumber compares as a number
+doenetML: <section name="s1"/><section name="s2"/><section name="s3"><section name="t1"/><section name="t2"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>
+expect: { shows: true true }
+expectedFailures:
+    cells: { ref: "#2994", reason: a section has no ownNumber property }
+```
+
+```yaml case
+name: ownNumber computes as a number
+doenetML: <section name="s"/><section name="t"/><p><number>$t.ownNumber + 1</number></p>
+expect: { shows: "3" }
+expectedFailures:
+    cells: { ref: "#2994", reason: a section has no ownNumber property }
+```
+
+```yaml case
+name: ordering sectionNumber against a number is a type mix
+doenetML: <section name="s"/><section name="t"/><p><boolean>$t.sectionNumber > 1</boolean></p>
+expect:
+    shows: "false"
+    diagnostics:
+        - { level: warning, marks: $t.sectionNumber, code: doenet-w0204 }
+expectedFailures:
+    js: { ref: "#3210", reason: the warning marks the whole <boolean> }
+```
+
+### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
+
+**Rule.** Within a section, the sections inside it (`<section>` and its subsections, `<paragraphs>`,
+`<problems>`) are numbered among themselves, 1, 2, 3, …, and the titled blocks (`<aside>`,
+`<definition>`, `<example>`, `<problem>`, …) share another counter, also from 1, as PreTeXt numbers
+them. A block's `sectionNumber` includes its section's number only with `includeParentNumber`.
+Containers that show no number of their own (a `<div>`, a `<cascade>`) don't interrupt either count.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<section><definition name="d">x</definition><section name="t"/><example name="e">y</example><section name="u"/></section><p>$d.sectionNumber $t.sectionNumber $e.sectionNumber $u.sectionNumber</p>` | shows `x y 1 1.1 2 1.2` |
+| `<section><definition name="d" includeParentNumber>x</definition></section><p>$d.sectionNumber</p>` | shows `x 1.1` |
+| `<section name="a"/><div><section name="b"/></div><section name="c"/><p>$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>` | shows `1 2 3` |
+
+**Exceptions.** The number shown against a section's own place: PROPERTIES-1.4.
+
+**Why.** A reader looks for Example 2 among the examples, not among the sections around it.
+
+**Related.** PROPERTIES-1.4.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: sections and titled blocks are numbered on two counters
+doenetML: <section><definition name="d">x</definition><section name="t"/><example name="e">y</example><section name="u"/></section><p>$d.sectionNumber $t.sectionNumber $e.sectionNumber $u.sectionNumber</p>
+expect: { shows: x y 1 1.1 2 1.2 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "sections and titled blocks share one counter: 1 1.2 3 1.4" }
+```
+
+```yaml case
+name: a titled block includes its section's number with includeParentNumber
+doenetML: <section><definition name="d" includeParentNumber>x</definition></section><p>$d.sectionNumber</p>
+expect: { shows: x 1.1 }
+```
+
+```yaml case
+name: a div doesn't interrupt the count
+doenetML: <section name="a"/><div><section name="b"/></div><section name="c"/><p>$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>
+expect: { shows: 1 2 3 }
+```
+
+---
+
+## Tier 3
+
+- **What a property keeps is declared property by property** in the JavaScript core, by two
+  mechanisms (`attributesToShadow`, and `addAttributeComponentsShadowingStateVariables` in about 40
+  component files), so a property that keeps more than the display settings, or fewer, is an
+  accident of its declaration. Making "the display settings, nothing else" the one default, with
+  an exception only where a list entry needs more (`fixed`, `hide`, `styleNumber`, `draggable`,
+  `renderMode`, LISTS-1.4), is #3182.

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateMathInputValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
@@ -35,7 +38,7 @@ async function load(doenetML: string, requestedVariantIndex = 1) {
 
 /**
  * A random choice's parameters come from the DoenetML, the variant and the
- * choice's position, never from what a reader can change (D39, CHOICES-2.1): one
+ * choice's position, never from what a reader can change (CHOICES-2.1): one
  * that reaches what a reader can change is an error at load, at the
  * parameter, in every variant.
  */
@@ -629,25 +632,26 @@ describe("A choice's parameter a reader can change is an error at load @group4",
     );
 
     it(
-        "a property after a list reads no entry's anchor, so is not a parameter a reader changes (D59)",
+        "a property after a list reads no entry's anchor, so is not a parameter a reader changes (LISTS-2.3)",
         { tags: principle("CHOICES-2.1") },
         async () => {
             // `$ml.anchor` was every entry's anchor, one of them the anchor of
             // a math a reader drags (`e0070`); a property after a list is the
             // list's own, so it names nothing (`w0200`). `$ml[1].anchor` is the
             // entry's (above).
-            const { core } = await createTestCore({
-                doenetML: `<graph><math name="a">x</math></graph>
+            const doenetML = `<graph><math name="a">x</math></graph>
 <mathList name="ml">$a y</mathList>
-<p name="p">A <selectRandomNumbers name="s" mean="$ml.anchor"/> B</p>`,
-            });
+<p name="p">A <selectRandomNumbers name="s" mean="$ml.anchor"/> B</p>`;
+            const { core } = await createTestCore({ doenetML });
             const { errors, warnings } = getDiagnosticsByType(core);
-            expect(errors).eqls([]);
+            // after a list, `w0200` is an error
+            expect(errors.map((w) => w.code)).eqls(["doenet-w0200"]);
             // (a uniform selection, the default, doesn't read `mean`: `w0217`)
-            expect(warnings.map((w) => w.code)).eqls([
-                "doenet-w0217",
-                "doenet-w0200",
-            ]);
+            expect(
+                besideTypedListTagDeprecations(warnings, doenetML).map(
+                    (w) => w.code,
+                ),
+            ).eqls(["doenet-w0217"]);
         },
     );
 
@@ -658,7 +662,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
             // the `_error` in the choice's place has no `value`, but its error
             // is reported already, at the parameter (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5). (After a
             // select that picks several, only its own properties are read:
-            // `$s.value` names nothing whether or not it is in error, D59.)
+            // `$s.value` names nothing whether or not it is in error, LISTS-2.3.)
             for (const doenetML of [
                 `<mathInput name="n" prefill="2"/>
 <p name="p">A <select name="s" numToSelect="$n">u v w</select> B</p>

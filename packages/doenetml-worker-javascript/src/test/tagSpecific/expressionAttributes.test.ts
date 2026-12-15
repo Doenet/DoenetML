@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     moveLine,
     moveLineSegment,
@@ -125,7 +127,12 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "coordinates read from references, and a drag writes them",
-        { tags: ["internal"] },
+        {
+            tags: [
+                ...principle("ATTRIBUTES-1.3", "ATTRIBUTES-2.3"),
+                "internal",
+            ],
+        },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -146,7 +153,7 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "a coordinate takes a value by changing its own text, kept through a reload",
-        { tags: ["internal"] },
+        { tags: [...principle("ATTRIBUTES-2.3"), "internal"] },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -320,7 +327,7 @@ describe("Coordinates held by their point @group4", () => {
                 reload: true,
             });
             // `r3` is a `copy`, which starts as `r2` was written, whatever the
-            // reader did to it (D33)
+            // reader did to it (COPIES-1.1)
             expect(texts.p).toBe("(1, 2) (2, 4) (3, 6) (1, 6) (2, 0) (1, 0)");
         },
     );
@@ -508,7 +515,7 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "boolean expressions: a hide and a case's condition, as their references change",
-        { tags: ["internal"] },
+        { tags: [...principle("ATTRIBUTES-1.3"), "internal"] },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -547,7 +554,7 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "math expressions: a line's equation and a curve's parMin and parMax",
-        { tags: ["internal"] },
+        { tags: [...principle("ATTRIBUTES-1.3"), "internal"] },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -576,7 +583,7 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "boolean expressions compare as a `<boolean>` does: a missing reference, an unordered math, a text, and a feedback's condition",
-        { tags: ["internal"] },
+        { tags: [...principle("ATTRIBUTES-1.3"), "internal"] },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -910,8 +917,7 @@ describe("Lists held by what searches for them @group4", () => {
             expect(values.sp.targets).toEqual(["1", "2", "3"]);
             expect(values.ofOperator.targets).toEqual(["3", "1", "2"]);
             expect(values.asText.targets).toEqual(["b", "c"]);
-            // with no `type`, the targets are maths, as text pieces are (D46
-            // part 1 item 8)
+            // with no `type`, the targets are maths, as text pieces are (TYPES-2.6)
             expect(values.textAsMaths.targets).toEqual(["b", "c"]);
             expect(values.asMath.targets).toEqual(["x", "2"]);
             expect(values.ofLetters.targets).toEqual(["b", "c", "d"]);
@@ -978,7 +984,7 @@ describe("Lists held by what searches for them @group4", () => {
             expect(steps[0].ofDyn.targets).toEqual(["1", "3"]);
             expect(steps[1].ofDyn.targets).toEqual(["1", "5"]);
             // While its case is not active, `$cc.shown` names nothing: one
-            // thing, missing, so the target is a blank (D37), which never
+            // thing, missing, so the target is a blank (VALUES-1.2), which never
             // equals anything.
             expect(steps[0].ofShown.targets).toEqual(["＿"]);
             expect(steps[1].ofShown.targets).toEqual(["4", "5"]);
@@ -1079,14 +1085,15 @@ describe("Lists held by what searches for them @group4", () => {
                         ),
                     });
                     diagnostics.push(
-                        core
-                            .core!.diagnostics.filter(
-                                (d: any) => d.type !== "accessibility",
-                            )
+                        besideTypedListTagDeprecations(
+                            core.core!.diagnostics as any[],
+                            doenetML,
+                        )
+                            .filter((d: any) => d.type !== "accessibility")
                             .map((d: any) => `${d.type} ${d.code}`),
                     );
                 }
-                // missing while the iteration is withheld (D37), with the info
+                // missing while the iteration is withheld (VALUES-1.2), with the info
                 // an index that names nothing gives, as when it loads withheld
                 expect(steps).toEqual([
                     { value: 3, missing: false },
@@ -1125,7 +1132,7 @@ describe("Lists held by what searches for them @group4", () => {
             expect(values.linked.targets).toEqual(["3", "1"]);
             expect(values.unlinked.targets).toEqual(["3", "1"]);
             // pasted in an iteration, `$l` still names the `l` it names in
-            // `io`, not the iteration's list (D1)
+            // `io`, not the iteration's list (COPIES-1.6)
             expect(values["rp[1].copied"].targets).toEqual(["3", "1"]);
             expect(values["rp[2].copied"].targets).toEqual(["3", "1"]);
         },
@@ -1455,7 +1462,7 @@ describe("Lists of points held by a polyline @group4", () => {
                 [3, 4],
             ]);
             // pasted in an iteration, `$L` still names the `L` it names in
-            // `pg`, not the iteration's list (D1)
+            // `pg`, not the iteration's list (COPIES-1.6)
             expect(values["rp[2].copied"]).toEqual([
                 [1, 2],
                 [3, 4],

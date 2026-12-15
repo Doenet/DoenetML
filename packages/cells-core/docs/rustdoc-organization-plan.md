@@ -1,12 +1,14 @@
 # Plan: make the Rust docs show the crate's structure
 
-Status: plan, 2026-11-06. Not an ADR: it decides no behaviour, only
-where code and docs sit. Each step below is one PR, in order; an
-implementer can stop after any step and the docs are better than before.
+**Status: done (2026-11-06).** Every step below was carried out, each in a
+commit whose golden diff was identical. This page is kept as a record of
+why the crate is organized as it is. The rules that remain in force are in
+`ARCHITECTURE.md`, under "Keeping the shape".
 
-Done, 2026-11-06, every step on `cells`, each commit `golden: identical`.
-Where it went otherwise than written here:
+This was a plan, not an ADR: it decided no behaviour, only where code and
+docs sit. Each step was one PR, in order.
 
+Where the work went differently from what is written below:
 - Step 3: the public build renders a link to a private item as its raw
   path, not as plain text. It is checked in CI, not published, so the
   links stay.
@@ -361,7 +363,7 @@ groups):
 | `planning/*.rs`                  | `impl Planning` (ADR 0031, "The planner context")                                                                            |
 | `link/*.rs`                      | a new `Linking` view: reads outlining's and planning's tables, writes the boxes and `Planned::shares`                         |
 | `seal/*.rs`                      | `impl Seal` (already)                                                                                                        |
-| `boxes.rs`                       | `impl Boxes`, taking the tables it reads as arguments; it writes only its own (ADR 0031, "Boxing")                           |
+| `boxes.rs`                       | `impl Boxes`, taking the tables it reads as arguments; it writes only its own (ADR 0031, "Error-boxing")                           |
 | `refs.rs`, `source.rs`, `values.rs`, `maths.rs`, `points.rs`, `rebase.rs`, `answer.rs`, `record.rs` | a read-only `Source<'a>` context (the DAST, the name table, outlining's rows) that every stage view holds and that `plan_ref` runs over (ADR 0031, "Code more than one stage runs"); methods that also write the reference arena take it `&mut` as a parameter |
 | `mod.rs`                         | stays: the driver, which constructs each view from the previous stages' tables and runs it                                   |
 

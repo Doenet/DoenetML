@@ -630,7 +630,7 @@ impl<'a> Outlining<'a> {
                     .filter(|&n| d.kind(n) == NodeKind::Element)
                     .filter(|&n| {
                         // An `<li>` written directly in a `<list>` is left
-                        // out, with a warning (D46 part 1, item 4).
+                        // out, with a warning (LISTS-1.8).
                         let out = crate::components::values::list::is_list(component_type)
                             && crate::components::values::list::leaves_out(d.str(n));
                         if out {

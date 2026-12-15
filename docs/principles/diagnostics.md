@@ -6,9 +6,10 @@ is reported.
 Part of the [DoenetML principles](README.md). `DIAGNOSTICS-1.n` are Tier 1, author guarantees;
 `DIAGNOSTICS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example is a case in [cases/diagnostics.json](cases/diagnostics.json), run on the
-JavaScript core and the cells core. A result reads "shows" for what the rendered document shows,
-"box" for an error box, and `＿` for a blank. A diagnostic is given by its level and the text it
+Every example is a case under its principle, in its **Cases.**, run on the
+JavaScript core and the cells core; a case that names several principles sits under the first
+(DIAGNOSTICS-2.9's are under DIAGNOSTICS-2.1 and DIAGNOSTICS-2.2). A result reads "shows" for what the rendered document shows,
+and `＿` for a blank. A diagnostic is given by its level and the text it
 marks. Its code and the words of its message are today's: they illustrate, and a maintainer may
 change them without changing the rule (the Tier 3 note at the end).
 
@@ -45,39 +46,154 @@ any variant, will meet one.
 **Status.** Known violations: #2563 (selections that still error in some variants only), #3071
 (errors still decided as the document runs, in content made after load).
 
-### DIAGNOSTICS-1.2: every error shows as a box in the document
+**Cases.**
+
+```yaml case
+principle: DIAGNOSTICS-1.2
+name: an error in a case not shown is decided at load, and shows its box at the case's place
+doenetML: <booleanInput name="b"/><conditionalContent><case condition="$b"><p>$nothing</p></case></conditionalContent>
+expect:
+    shows: "[false] ⟦e0104⟧"
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] ⟦e0104⟧"
+          diagnostics:
+              - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    js: { ref: "#2825", reason: no box at the place of a case not shown }
+```
+
+```yaml case
+name: a selection that can never select is an error in every variant
+doenetML: <selectFromSequence from="1" to="2" numToSelect="3"/>
+variants: [1, 2, 3]
+expect:
+    diagnostics:
+        - level: error
+          marks: <selectFromSequence from="1" to="2" numToSelect="3"/>
+          code: doenet-e0036
+```
+
+```yaml case
+name: a selection a value can make impossible is an error in every variant
+doenetML: <selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a" numToSelect="3"/>
+variants: [1, 2, 3]
+expect:
+    diagnostics:
+        - level: error
+          marks: <selectFromSequence from="1" to="$a" numToSelect="3"/>
+          code: doenet-e0073
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.1
+name: "an index from an input is no error: an info that goes when the index names an entry"
+doenetML: <list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>
+expect:
+    shows: 1, 2, 3 [] ＿
+    diagnostics:
+        - { level: info, marks: "$l[$i]", code: doenet-w0104 }
+steps:
+    - do: typeMath
+      name: i
+      value: "2"
+      expect: { shows: "1, 2, 3 [2] 2" }
+expectedFailures:
+    cells:
+        ref: principles-alignment.md §4.3
+        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+```
+
+### DIAGNOSTICS-1.2: every error shows as an error box
 
 **Rule.** An error is meant to be obvious, so that an author fixes every error before the document
 is used. Each error shows as an error box in the rendered document, where the author wrote its
-cause, not only in the diagnostics list. One error is one box. Warnings and infos are in the
+cause, not only in the diagnostics list. One error is one error box. Warnings and infos are in the
 diagnostics list only.
-- **A child in error** shows its box in place of the child.
+- **A child in error** shows its error box in place of the child.
 - **In a tag that can't show a child's error inside it** (a `<math>`, a list, an `<answer>`, a
-  graphical object), the box follows the tag, or is drawn below a `<graph>`.
-- **A tag with an attribute in error** is made without the attribute (DIAGNOSTICS-2.8), and a box
+  graphical object), the error box follows the tag, or is drawn below a `<graph>`.
+- **A tag with an attribute in error** is made without the attribute (DIAGNOSTICS-2.8), and an error box
   follows the tag.
 - **An error in content that isn't shown** (a `<setup>`, a hidden component, a case not shown, an
-  option not selected) shows its box where that content would be: the `<setup>`'s own place, the
+  option not selected) shows its error box where that content would be: the `<setup>`'s own place, the
   hidden component's, the `<conditionalContent>`'s. DIAGNOSTICS-1.1 decides such errors at load,
-  so the box is there from the start.
+  so the error box is there from the start.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p>3/7<foo/></p>` | shows `3/7` and a box in the `<p>`, `e0002` at `<foo/>` |
-| `<graph><point>(1,2)</point><bogus/></graph><p>c</p>` | the graph is drawn with its point, a box below it, then `c` |
-| `<p>before</p><setup><math>$nothing</math></setup><p>after</p>` | `before`, a box, `after`; `e0104` at `$nothing` |
-| `<answer allowedErrorInNumber="0.00051">3/7</answer>` | a working answer, then a box; `e0004` at the attribute (it is `allowedErrorInNumbers`) |
+| `<p>3/7<foo/></p>` | shows `3/7` and an error box in the `<p>`, `e0002` at `<foo/>` |
+| `<graph><point>(1,2)</point><bogus/></graph><p>c</p>` | the graph is drawn with its point, an error box below it, then `c` |
+| `<p>before</p><setup><math>$nothing</math></setup><p>after</p>` | `before`, an error box, `after`; `e0104` at `$nothing` |
+| `<answer allowedErrorInNumber="0.00051">3/7</answer>` | a working answer, then an error box; `e0004` at the attribute (it is `allowedErrorInNumbers`) |
 
-**Exceptions.** Accessibility diagnostics (`doenet-a…`) are not errors, and show no box.
+**Exceptions.** Accessibility diagnostics (`doenet-a…`) are not errors, and show no error box.
 
 **Why.** An error only in a list an author may not open can go unnoticed, as a misspelled attribute
 does when the tag still works.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825. Of the examples, the answer shows no box; so does an error in
+**Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an error in
 a hidden component or a case not shown.
+
+**Cases.**
+
+```yaml case
+name: an unknown child shows its box in its place
+doenetML: <p>3/7<foo/></p>
+expect:
+    shows: 3/7⟦e0002⟧
+    diagnostics:
+        - { level: error, marks: <foo/>, code: doenet-e0002 }
+```
+
+```yaml case
+name: an error in a graph shows its box below the graph
+doenetML: <graph><point>(1,2)</point><bogus/></graph><p>c</p>
+expect:
+    shows: "[graph] ⟦e0002⟧ c"
+    diagnostics:
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+```
+
+```yaml case
+name: an error in a setup shows its box at the setup's place
+doenetML: <p>before</p><setup><math>$nothing</math></setup><p>after</p>
+expect:
+    shows: before ⟦e0104⟧ after
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+```
+
+```yaml case
+name: an answer with an attribute in error works, and a box follows it
+doenetML: <answer allowedErrorInNumber="0.00051">3/7</answer>
+expect:
+    shows: "[answer] ⟦e0004⟧"
+    diagnostics:
+        - { level: error, marks: allowedErrorInNumber="0.00051", code: doenet-e0004 }
+expectedFailures:
+    js: { ref: "#2825", reason: no box after a tag with an attribute in error }
+    cells: { ref: "ADR 0021, #3075", reason: the attribute's error is marked at the whole tag }
+```
+
+```yaml case
+name: an error in a hidden component shows its box at the component's place
+doenetML: <p>a</p><p hide><foo/></p><p>b</p>
+expect:
+    shows: a ⟦e0002⟧ b
+    diagnostics:
+        - { level: error, marks: <foo/>, code: doenet-e0002 }
+expectedFailures:
+    js: { ref: "#2825", reason: no box for an error in a hidden component }
+```
 
 ---
 
@@ -92,17 +208,23 @@ a hidden component or a case not shown.
   nothing. The author should change it.
 - **Info:** the DoenetML is valid, and with the values it has now, part of it is missing (`＿`) or
   degenerate. The info only explains why, so that the author isn't confused. Nothing needs to
-  change.
+  change. An info may also say that the document's variants aren't unique (some may repeat), and
+  why (#3215, CHOICES-2.10).
 
 A document with a warning has something to fix. A document waiting for its reader has none.
+
+A tag placed where no parent uses it does nothing, so it is a warning, whether it is written there
+or put there by a `<group>` or a `<repeat>`; the editor's schema check is a hint, and the core's
+warning is what decides.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p>$nothing</p>` | error `e0104` at `$nothing`: a box in the `<p>` |
-| `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, a box in its place |
+| `<p>$nothing</p>` | error `e0104` at `$nothing`: an error box in the `<p>` |
+| `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, an error box in its place |
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored" |
 | `<math simplify simplify="none">x+x</math>` | shows `2 x`; warning `w0201` at `simplify="none"` |
+| `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` does nothing there |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
 
@@ -115,6 +237,110 @@ A document with a warning has something to fix. A document waiting for its reade
 **Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
 
 **Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a reference that names nothing is an error, a box in its place
+doenetML: <p>$nothing</p>
+expect:
+    shows: ⟦e0104⟧
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.3
+name: an extend of a repeat that changes for is an error that says what to write
+doenetML: <repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>
+expect:
+    shows: 1 2 ⟦e0056⟧
+    diagnostics:
+        - level: error
+          marks: <repeat extend="$r1" for="3 4"/>
+          quotes: [<repeat>, $r1]
+          code: doenet-e0056
+expectedFailures:
+    cells: { ref: "#3045", reason: the message doesn't quote the reference `$r1` }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an attribute ignored for another is a warning at it
+doenetML: <vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>
+expect:
+    shows: (1, 1)
+    diagnostics:
+        - { level: warning, marks: 'head="(3,4)"', code: doenet-w0007 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the warning is marked at the whole tag }
+```
+
+```yaml case
+name: an attribute written twice is a warning at the one ignored
+doenetML: <math simplify simplify="none">x+x</math>
+expect:
+    shows: 2 x
+    diagnostics:
+        - { level: warning, marks: simplify="none", code: doenet-w0201 }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: a collect from a case not made is an info that follows the case
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>
+expect:
+    shows: "[false]"
+    diagnostics:
+        - level: info
+          marks: <collect from="$cc.S" componentType="math"/>
+          code: doenet-w0072
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: {}
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          diagnostics:
+              - level: info
+                marks: <collect from="$cc.S" componentType="math"/>
+                code: doenet-w0072
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: an error at the `<conditionalContent>`, where the principle says an info at the reference
+```
+
+```yaml case
+name: a tag placed where no parent uses it is a warning
+doenetML: <section><constrainToGrid/></section><p>a</p>
+expect:
+    shows: a
+    diagnostics:
+        - { level: warning, marks: <section><constrainToGrid/></section>, code: doenet-w0107 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box
+```
+
+```yaml case
+name: a tag a group puts where no parent uses it is a warning
+doenetML: <section><group><constrainToGrid/></group></section><p>a</p>
+expect:
+    shows: a
+    diagnostics:
+        - level: warning
+          marks: <section><group><constrainToGrid/></group></section>
+          code: doenet-w0107
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box
+```
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
 
@@ -168,6 +394,75 @@ type has nothing to change, so its diagnostics are infos.
 component decides in content never made), #1499 (`w0181` past the end of a repeat), #3074 (a
 sampler that samples nothing shows `NaN`, not `＿`).
 
+**Cases.**
+
+```yaml case
+name: an index the DoenetML fixes out of range is a warning
+doenetML: <list name="l">1 2 3</list><number name="i">0</number><p>$l[$i]</p>
+expect:
+    shows: 1, 2, 3 0 ＿
+    diagnostics:
+        - { level: warning, marks: "$l[$i]", code: doenet-w0104 }
+expectedFailures:
+    cells:
+        ref: principles-alignment.md §4.3
+        reason: "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.9
+name: an index from an input out of range is an info that follows the value
+doenetML: <list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>
+expect:
+    shows: 1, 2, 3 [0] ＿
+    diagnostics:
+        - { level: info, marks: "$l[$i]", code: doenet-w0104 }
+steps:
+    - do: typeMath
+      name: i
+      value: "2"
+      expect: { shows: "1, 2, 3 [2] 2" }
+    - do: typeMath
+      name: i
+      value: "0"
+      expect:
+          shows: 1, 2, 3 [0] ＿
+          diagnostics:
+              - { level: info, marks: "$l[$i]", code: doenet-w0104 }
+expectedFailures:
+    cells:
+        ref: principles-alignment.md §4.3
+        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+```
+
+```yaml case
+name: a sampler the DoenetML makes invalid is a warning, and its sample is a blank
+doenetML: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
+expect:
+    shows: ＿
+    diagnostics:
+        - level: warning
+          marks: <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
+          code: doenet-w0126
+expectedFailures:
+    js: { ref: "#3074", reason: shows `NaN` }
+    cells: { ref: "#3075", reason: shows `NaN` }
+```
+
+```yaml case
+name: a sampler an input makes invalid is an info, and its sample is a blank
+doenetML: <mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>
+expect:
+    shows: "[] ＿"
+    diagnostics:
+        - level: info
+          marks: <sampleRandomNumbers type="gaussian" standardDeviation="$s"/>
+          code: doenet-w0126
+expectedFailures:
+    js: { ref: "#3074", reason: shows `NaN` }
+    cells: { ref: ADR 0037, reason: "a load-time choice reads constants: an error, not an info" }
+```
+
 ---
 
 ## What a diagnostic says, and where
@@ -191,12 +486,39 @@ an author learns the rule, so it is part of the rule.
 `e0095`'s and `w0191`'s advice in some options), #2857 (the article in `e0106`'s and `w0200`'s
 messages).
 
+**Cases.**
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: a literal index below 1 is an error that says why
+doenetML: <list name="l">1 2 3</list><p>$l[0]</p>
+expect:
+    diagnostics:
+        - level: error
+          marks: $l[0]
+          quotes: ["$l[0]"]
+          code: doenet-e0104
+```
+
+```yaml case
+name: a function reference that names nothing is quoted whole
+doenetML: <p>$$f(2)</p>
+expect:
+    diagnostics:
+        - level: error
+          marks: $$f(2)
+          quotes: [$$f(2)]
+          code: doenet-e0104
+expectedFailures:
+    cells: { ref: "#3045", reason: "the message quotes `$f`, not the reference `$$f(2)` as written" }
+```
+
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
 
 **Rule.** A diagnostic marks the text that causes it: a reference, also one inside an `extend` or
 `copy` attribute; an attribute; or the tag. A cycle is marked at each reference on it. An error is
 reported once, at its cause. A reference to a component in error, or a copy of content holding
-one, shows the blank or the box again but reports nothing more.
+one, shows the blank or the error box again but reports nothing more.
 
 **Examples.**
 | Written | Result |
@@ -205,34 +527,89 @@ one, shows the blank or the box again but reports nothing more.
 | `<math foo="1">x</math>` | `e0004` at `foo="1"` |
 | `<math name="a">$b</math><math name="b">$a</math>` | two `e0005`, at `$b` and at `$a` |
 | `<math name="m"><bogus/></math><p>$m</p>` | one `e0002`, at `<bogus/>`; the `<p>` shows `＿` |
-| `<p name="p">a<foo/></p>$p` | one `e0002`, at `<foo/>`; both `<p>`s show `a` and the box |
+| `<p name="p">a<foo/></p>$p` | one `e0002`, at `<foo/>`; both `<p>`s show `a` and the error box |
 
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
 **Status.** Open: #2857 (whether a tag made with a blank for a reference in error also reports what
 the blank does to it).
 
+**Cases.**
+
+```yaml case
+name: a reference in an extend is marked at the reference
+doenetML: <math extend="$nothing"/>
+expect:
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: an attribute the tag doesn't have is an error at the attribute; the tag is made, a box after it
+doenetML: <math foo="1">x</math>
+expect:
+    shows: x ⟦e0004⟧
+    diagnostics:
+        - { level: error, marks: foo="1", code: doenet-e0004 }
+expectedFailures:
+    js: { ref: "#2825", reason: no box after a tag with an attribute in error }
+    cells: { ref: "ADR 0021, #3075", reason: the attribute's error is marked at the whole tag }
+```
+
+```yaml case
+name: a cycle is marked at the components on it
+doenetML: <math name="a">$b</math><math name="b">$a</math>
+expect:
+    diagnostics:
+        - { level: error, marks: $b, code: doenet-e0005 }
+        - { level: error, marks: $a, code: doenet-e0005 }
+expectedFailures:
+    cells: { ref: "#3075", reason: "one error, at the first `<math>`, not at each reference" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.5
+name: a reference to a math in error shows a blank and reports nothing more
+doenetML: <math name="m"><bogus/></math><p>$m</p>
+expect:
+    shows: ＿ ⟦e0002⟧ ＿
+    diagnostics:
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+expectedFailures:
+    js: { ref: "#2857", reason: an unknown tag inside a math makes the whole math the error }
+```
+
+```yaml case
+name: a copy of content holding an error shows the box again and reports nothing more
+doenetML: <p name="p">a<foo/></p>$p
+expect:
+    shows: a⟦e0002⟧ a⟦e0002⟧
+    diagnostics:
+        - { level: error, marks: <foo/>, code: doenet-e0002 }
+```
+
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
-**Rule.** The component in error shows its box in its place, or beside what it can still show
+**Rule.** The component in error shows its error box in its place, or beside what it can still show
 (DIAGNOSTICS-1.2). The rest of the document renders. A reference to a component in error is
 missing (VALUES-1.2) and shows `＿`.
 - **Inside a tag that can't show an error** (a `<math>`, a list, an `<answer>`, a `<line>`, a
   `<feedback>` or table cell holding a `<p>`), the tag is made with `＿` in the error's place, and
-  the box follows the outermost such tag, in the nearest tag that can show it, or below a
+  the error box follows the outermost such tag, in the nearest tag that can show it, or below a
   `<graph>`.
 - **Content made in its parent's place** (a case, an option, a repeat's template, a `<group>`)
-  shows its box where it is made.
+  shows its error box where it is made.
 - **A cycle**, found at load or by the load's backstop, is `e0005` at a component on it, and the
   rest renders (NAMES-1.7).
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p>a <bogus/> b</p><p>c</p>` | `a`, a box, `b`; then `c` |
-| `<math>1 + $nothing</math><p>c</p>` | shows `1 + ＿`, a box after the math, then `c`; `e0104` at `$nothing` |
-| `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two boxes, then `c`; `e0005` at `$b` and at `$a` |
-| `<answer><award credit="$typo">x</award></answer>` | a working answer, then a box; `e0104` at `$typo` |
+| `<p>a <bogus/> b</p><p>c</p>` | `a`, an error box, `b`; then `c` |
+| `<math>1 + $nothing</math><p>c</p>` | shows `1 + ＿`, an error box after the math, then `c`; `e0104` at `$nothing` |
+| `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two error boxes, then `c`; `e0005` at `$b` and at `$a` |
+| `<answer><award credit="$typo">x</award></answer>` | a working answer, then an error box; `e0104` at `$typo` |
 
 **Exceptions.** What the rest of a tag does with `＿` in an attribute (the credit
 `<award credit="$typo">` gives, whether `hide="$typo"` hides) is not specified: the error must be
@@ -244,9 +621,61 @@ from a reader.
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, VALUES-1.2, NAMES-1.7.
 
 **Status.** Known violations: #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes
-the whole tag the error: `<math>1 + <bogus/></math>` is one box; a `<bogus/>` in a graph's
+the whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
 cycle after an update, or one where no composite can be singled out, still stops the document).
+
+**Cases.**
+
+```yaml case
+name: an unknown child doesn't stop the rest of the document
+doenetML: <p>a <bogus/> b</p><p>c</p>
+expect:
+    shows: a ⟦e0002⟧ b c
+    diagnostics:
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+```
+
+```yaml case
+name: a reference in error inside a math is a blank there, a box after the math
+doenetML: <math>1 + $nothing</math><p>c</p>
+expect:
+    shows: 1 + ＿ ⟦e0104⟧ c
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+```
+
+```yaml case
+name: a cycle boxes the components on it, and the rest renders
+doenetML: <math name="a">$b</math><math name="b">$a</math><p>c</p>
+expect:
+    shows: ⟦e0005⟧ ⟦e0005⟧ c
+    diagnostics:
+        - { level: error, marks: $b, code: doenet-e0005 }
+        - { level: error, marks: $a, code: doenet-e0005 }
+expectedFailures:
+    cells: { ref: "#3075", reason: one error and one box; the other math shows `＿` }
+```
+
+```yaml case
+name: "a reference in error in an award's attribute: a working answer, then a box"
+doenetML: <answer><award credit="$typo">x</award></answer>
+expect:
+    shows: "[answer] ⟦e0104⟧"
+    diagnostics:
+        - { level: error, marks: $typo, code: doenet-e0104 }
+```
+
+```yaml case
+name: an unknown tag inside a math is a blank there, a box after the math
+doenetML: <math>1 + <bogus/></math><p>c</p>
+expect:
+    shows: 1 + ＿ ⟦e0002⟧ c
+    diagnostics:
+        - { level: error, marks: <bogus/>, code: doenet-e0002 }
+expectedFailures:
+    js: { ref: "#2857", reason: an unknown tag inside a math makes the whole math the error }
+```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
 
@@ -263,6 +692,54 @@ cycle after an update, or one where no composite can be singled out, still stops
 **Status.** Known violations: #2506 (a warning a component decides, shown and then hidden, isn't
 reported after a reload with it hidden), #1499 (an index past the end of a repeat that shrank),
 #3071 (a copy that made nothing can explain why with another info after a reload).
+
+**Cases.**
+
+```yaml case
+name: an info about an index from an input is the same after a reload
+doenetML: <list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>
+expect: { shows: "1, 2, 3 [1] 1" }
+steps:
+    - do: typeMath
+      name: i
+      value: "0"
+      expect:
+          shows: 1, 2, 3 [0] ＿
+          diagnostics:
+              - { level: info, marks: "$l[$i]", code: doenet-w0104 }
+    - do: reload
+      expect:
+          shows: 1, 2, 3 [0] ＿
+          diagnostics:
+              - { level: info, marks: "$l[$i]", code: doenet-w0104 }
+expectedFailures:
+    cells:
+        ref: principles-alignment.md §4.3
+        reason: "no value-driven diagnostic: an index from an input out of range reports nothing"
+```
+
+```yaml case
+name: an info about a sampler an input made invalid is the same after a reload
+doenetML: <mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>
+expect: {}
+steps:
+    - do: typeMath
+      name: s
+      value: "-1"
+      expect:
+          diagnostics:
+              - level: info
+                marks: <sampleRandomNumbers type="gaussian" standardDeviation="$s"/>
+                code: doenet-w0126
+    - do: reload
+      expect:
+          diagnostics:
+              - level: info
+                marks: <sampleRandomNumbers type="gaussian" standardDeviation="$s"/>
+                code: doenet-w0126
+expectedFailures:
+    cells: { ref: ADR 0037, reason: "a load-time choice reads constants: an error, not an info" }
+```
 
 ---
 
@@ -288,12 +765,12 @@ not made yet.
 | `<list name="l">1 2 3</list><p>$l[0]</p>` | `e0104` at `$l[0]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
 | the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
-| `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then a box, then `c`; `e0104` at `$nothing` |
+| `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then an error box, then `c`; `e0104` at `$nothing` |
 | `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>` | no error, since the length can change: shows `＿`, with an info at `$r[3]` while it is past the end |
 
 **Exceptions.**
 - Wrong content inside a tag that is still made is not covered: an invalid child is a warning
-  (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.1).
+  (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.4).
 - Where the load can't tell, the reference stays a warning or an info: a false error is worse than
   a missed one.
 - **A `<collect>`'s `from` may name what only some branches hold.** A collect gathers whatever is
@@ -308,20 +785,116 @@ shown.
 
 **Status.** Known violations: #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
 is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
-so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is a box in place of
-the math, not the math as `＿` with its box after it. #1499: an index past an end that can change
+so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is an error box in place of
+the math, not the math as `＿` with its error box after it. #1499: an index past an end that can change
 is a silent `＿`, with no info.
+
+**Cases.**
+
+```yaml case
+name: a typo is an error that says to check the spelling
+doenetML: <math name="mass">2</math><p>$mas</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $mas, code: doenet-e0104 }
+```
+
+```yaml case
+name: an ambiguous name is an error
+doenetML: <section><math name="x">1</math></section><section><math name="x">2</math></section><p>$x</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $x, code: doenet-e0105 }
+```
+
+```yaml case
+name: a property the component doesn't have is an error
+doenetML: <math name="m">x</math><p>$m.foo</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $m.foo, code: doenet-e0106 }
+```
+
+```yaml case
+name: a name one branch lacks is an error
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: principles-alignment.md §3, §4.1
+        reason: marked at the `<conditionalContent>`, not the reference
+```
+
+```yaml case
+name: a name whose type depends on the branch is an error
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text name="x">no</text></else></conditionalContent><p>$cc.x</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+    cells:
+        ref: principles-alignment.md §3, §4.1
+        reason: marked at the `<conditionalContent>`, not the reference
+```
+
+```yaml case
+name: "a reference that names nothing on a tag: the tag is made with a blank, and its box follows it"
+doenetML: <math extend="$nothing"/><p>c</p>
+expect:
+    shows: ＿ ⟦e0104⟧ c
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: a box in place of the math, not the math as `＿` with its box after it
+```
+
+```yaml case
+name: an index past the end of a list whose length can change is an info, not an error
+doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>
+expect:
+    shows: "[2] 1 2 ＿"
+    diagnostics:
+        - { level: info, marks: "$r[3]" }
+expectedFailures:
+    js: { ref: "#1499", reason: "no info: an index past an end that can change is silent" }
+    cells: { ref: "#3075", reason: "no info: an index past an end that can change is silent" }
+```
+
+```yaml case
+name: a literal index past an end the DoenetML fixes is an error
+doenetML: <list name="l">1 2 3</list><p>$l[5]</p>
+expect:
+    diagnostics:
+        - { level: error, marks: "$l[5]" }
+expectedFailures:
+    js: { ref: "#2674", reason: a literal index past a fixed end is a silent `＿` }
+    cells: { ref: "#3075", reason: a literal index past a fixed end is a silent `＿` }
+```
+
+```yaml case
+name: an index into a group of several is an error
+doenetML: <group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>
+expect:
+    diagnostics:
+        - { level: error, marks: "$g[1]" }
+expectedFailures:
+    js: { ref: "#2674", reason: warning `w0188` }
+```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
 - **An attribute the tag doesn't have** is error `e0004` at the attribute, whether the tag is
   written plainly or with `copy`, `copyWithState` or `extend`. The tag is made as if the attribute
-  weren't written, and a box follows it (DIAGNOSTICS-1.2). A `<module>`'s attribute it doesn't
+  weren't written, and an error box follows it (DIAGNOSTICS-1.2). A `<module>`'s attribute it doesn't
   declare is the same.
 - **An attribute value the DoenetML shows is invalid** (a keyword the attribute doesn't take, text
   where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
-  tag doesn't have: the tag is made as if it weren't written, and a box follows it.
+  tag doesn't have: the tag is made as if it weren't written, and an error box follows it.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
@@ -352,7 +925,69 @@ tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 **Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`;
 `<sort type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's
 `type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
-silent), #2825 (no box after a tag with an attribute in error).
+silent), #2825 (no error box after a tag with an attribute in error).
+
+**Cases.**
+
+```yaml case
+name: an attribute a copy's tag doesn't have is an error at it
+doenetML: <math name="m">x</math><math copy="$m" foo="1"/>
+expect:
+    shows: x x ⟦e0004⟧
+    diagnostics:
+        - { level: error, marks: foo="1", code: doenet-e0004 }
+expectedFailures:
+    js: { ref: "#2825", reason: no box after a tag with an attribute in error }
+    cells: { ref: "ADR 0021, #3075", reason: the attribute's error is marked at the whole tag }
+```
+
+```yaml case
+name: an attribute a module doesn't declare is an error at it
+doenetML: <module name="m"><moduleAttributes><math name="a">1</math></moduleAttributes><p>$a</p></module><module extend="$m" b="2"/>
+expect:
+    shows: 1 1 ⟦e0004⟧
+    diagnostics:
+        - { level: error, marks: b="2", code: doenet-e0004 }
+expectedFailures:
+    js: { ref: "#2825", reason: no box after a tag with an attribute in error }
+    cells: { ref: "#3075", reason: "`<module>` is an unsupported tag" }
+```
+
+```yaml case
+name: a keyword the attribute doesn't take is an error at it; the tag is made without it
+doenetML: <list type="banana">1 2</list>
+expect:
+    shows: 1, 2 ⟦e0099⟧
+    diagnostics:
+        - { level: error, marks: type="banana", code: doenet-e0099 }
+expectedFailures:
+    js: { ref: "#2825", reason: no box after a tag with an attribute in error }
+    cells: { ref: "#3075", reason: the keyword's error is marked at the whole tag }
+```
+
+```yaml case
+name: an attribute that does nothing in the tag's mode is a warning saying which mode reads it
+doenetML: <sampleRandomNumbers type="uniform" mean="3"/>
+expect:
+    diagnostics:
+        - { level: warning, marks: mean="3", code: doenet-w0217 }
+expectedFailures:
+    cells:
+        ref: principles-alignment.md §3
+        reason: refused as an error, where the principle says a warning
+```
+
+```yaml case
+name: an invalid keyword is an error at the attribute; the tag is made without it, a box after it
+doenetML: <math simplify="banana">x+x</math>
+expect:
+    shows: x + x ⟦⟧
+    diagnostics:
+        - { level: error, marks: simplify="banana" }
+expectedFailures:
+    js: { ref: "#3072", reason: info `i0048` at the whole tag }
+    cells: { ref: "#3075", reason: "the math is boxed, not made without the attribute" }
+```
 
 ---
 

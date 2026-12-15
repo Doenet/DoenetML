@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -31,7 +35,10 @@ describe("Counting operator tag tests @group4", async () => {
         await core.returnAllStateVariables(false, true);
         const d = getDiagnosticsByType(core);
         return {
-            warnings: d.warnings.map((w) => w.message),
+            // the deprecation of each typed list tag written is checked apart
+            warnings: besideTypedListTagDeprecations(d.warnings, doenetML).map(
+                (w) => w.message,
+            ),
             infos: d.infos.map((i) => i.message),
         };
     }
@@ -297,7 +304,7 @@ describe("Counting operator tag tests @group4", async () => {
         });
 
         it("bare string children are maths, and words with type text", async () => {
-            // Text is maths with no `type` (D46 part 1 item 8), so numbers
+            // Text is maths with no `type` (TYPES-2.6), so numbers
             // count by value; words need `type="text"`, as in a `<list>`.
             // Both of these used to warn and count nothing.
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -480,7 +487,7 @@ describe("Counting operator tag tests @group4", async () => {
 
         it("an explicit type reaches the categories however it is spelled", async () => {
             // An attribute in another case is still applied, under the
-            // component's spelling, with a warning (D51, for one release), so
+            // component's spelling, with a warning (NAMES-1.1, for one release), so
             // the two routes `type` reaches `categories` by have to agree. The
             // type the categories are *wrapped* with is copied down from the
             // attribute, while the type they are *read back* as resolves
@@ -491,13 +498,14 @@ describe("Counting operator tag tests @group4", async () => {
             // spurious repeated-category warning, and counts that no longer
             // describe the data.
             for (const spelling of ["type", "Type", "TYPE"]) {
-                let { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+                const doenetML = `
     <booleanList name="b">true false true</booleanList>
     <tally name="t" ${spelling}="boolean" categories="true false">$b</tally>
     <p name="pCounts">$t</p>
     <p name="pCategories">$t.categories</p>
-    `,
+    `;
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
                 });
 
                 await expectText({
@@ -513,7 +521,10 @@ describe("Counting operator tag tests @group4", async () => {
                     text: "true, false",
                 });
                 expect(
-                    getDiagnosticsByType(core).warnings.map((w) => w.code),
+                    besideTypedListTagDeprecations(
+                        getDiagnosticsByType(core).warnings,
+                        doenetML,
+                    ).map((w) => w.code),
                 ).eqls(spelling === "type" ? [] : ["doenet-w0197"]);
             }
         });
@@ -1238,8 +1249,8 @@ describe("Counting operator tag tests @group4", async () => {
 
     describe("malformed numbers and boundary bins", async () => {
         it(
-            "a number beside a text is an error at load, so no list of them is compared as text (D45 decision 6)",
-            { tags: ["internal"] },
+            "a number beside a text is an error at load, so no list of them is compared as text (TYPES-2.6)",
+            { tags: [...principle("TYPES-2.6"), "internal"] },
             async () => {
                 // `<number>x</number>` is numeric by type but `NaN` by value.
                 // Beside a `<text>`, it once survived as the text `NaN` in a list

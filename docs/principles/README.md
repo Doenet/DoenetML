@@ -16,9 +16,9 @@ that commit. Line numbers drift, so each citation also gives the test's name.
 ## The documents
 
 The principle files are the reference for reviewing a change: what a PR must keep or move
-toward. `decisions.md` is a working log. It records why each rule was chosen and the work in
-progress. Once a decision is settled, its rule is stated in a principle file, so a review never
-has to read the log.
+toward. Why each rule was chosen is in the issues and PRs that decided it, and in git history: the
+working log the rules were folded out of was retired once every rule was stated in a principle
+file (December 2026). A principle's open questions are issues, named in its Status.
 
 
 | Document | What it covers |
@@ -41,7 +41,6 @@ has to read the log.
 | [answers.md](answers.md) | ANSWERS: an answer's responses, its type, its credit, and when submission stops |
 | [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, and where it is reported |
 | [editor.md](editor.md) | EDITOR: what autocomplete and context-sensitive help offer, and what the editor shows as a document is edited |
-| [decisions.md](decisions.md) | the inconsistencies found, each with a proposed rule. Temporary: each decision is being folded into the principles it settles, and the file will then be deleted. Don't cite it |
 | [testing-principles.md](testing-principles.md) | how the suite is organized today, and how to tag, sweep and encode principles so they keep holding |
 
 ## Tiers
@@ -62,18 +61,25 @@ family, its tier `t`, and its number among the family's principles of that tier.
 
 Two more labels appear:
 
-- **Inconsistency.** Current behavior does not follow a clean rule. Each one is listed in
-  [decisions.md](decisions.md) with a proposed rule.
+- **Inconsistency.** Current behavior does not follow a clean rule. Each one is a known violation
+  in its principle's Status, with an issue.
 - **Changed.** A decision, for example in a cells-core ADR, deliberately replaces the current
   behavior. The old tests then count as expected failures, not parity gaps.
 
 ## How a principle is written
 
-Every principle has the same parts, in this order. The ids and families are in place (December
-2026); the principles take this form one family at a time, as the decisions behind them are folded
-in. [diagnostics.md](diagnostics.md) is the first in this form:
+Every principle has the same parts, in this order. Every family is in this form (December 2026):
+[diagnostics.md](diagnostics.md) was the first, [types.md](types.md) the
+second, [attributes.md](attributes.md) the third, [properties.md](properties.md) the fourth,
+[placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
+[actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
+[saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
+[inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth,
+[choices.md](choices.md) the thirteenth, [lists.md](lists.md) the fourteenth,
+[copies.md](copies.md) the fifteenth, [names.md](names.md) the sixteenth,
+[references.md](references.md) the seventeenth and [editor.md](editor.md) the eighteenth:
 
-```markdown
+````markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
 
 **Rule.** One short paragraph, in the words an author uses, saying what can be relied on.
@@ -90,7 +96,15 @@ in. [diagnostics.md](diagnostics.md) is the first in this form:
 **Related.** PLACEMENT-1.2, LISTS-1.1.
 
 **Status.** Holds. Known violations: #…. Open: #….
+
+**Cases.**
+
+```yaml case
+name: what a group holds shows in its place
+doenetML: <p>a<group><text>b</text> <math>x</math></group>c</p>
+expect: { shows: ab xc }
 ```
+````
 
 - **Id: `FAMILY-tier.n`.** The family is a word (`REFERENCES`, `DIAGNOSTICS`); the first number is the
   tier, 1 or 2; the second counts the family's principles of that tier. A new principle takes the
@@ -100,8 +114,8 @@ in. [diagnostics.md](diagnostics.md) is the first in this form:
   (composite, replacement, shadow, state variable, …) stay out, as in author-facing text.
 - **Rule:** says nothing about any core, so a new core can be checked against it.
 - **Examples:** exact. Each one names everything it uses, and gives the result an author sees.
-  Examples are what the tests of a new core are written from: each family's examples are cases in
-  [cases/](cases/), run on both cores. Two rules keep them about the principle:
+  Examples are what the tests of a new core are written from: each example is a case in the
+  principle's **Cases.**, run on both cores. Two rules keep them about the principle:
   - **A diagnostic is its level and the text it marks.** Its code and its message's words may be
     given, as today's, but they are not the rule: a maintainer may change them.
   - **A list is written with `<list>`** (with `type` where needed), never the typed list tags
@@ -114,6 +128,9 @@ in. [diagnostics.md](diagnostics.md) is the first in this form:
 - **Status:** one line about the JavaScript core: holds, or the issues of its known violations;
   open questions are `needs-discussion` issues. No "done by" history, and no file and line lists
   of tests: the tests carry the id as a tag.
+- **Cases:** the cases that check the principle, each a fenced `yaml case` block (see
+  [Cases](#cases)), after the Status and before the next heading, in one place: the examples and
+  the edge cases a new core must get right. A principle with no case yet has no **Cases.** part.
 
 ## The author model in one page (Tier 1)
 
@@ -126,15 +143,15 @@ removed.
 Every name is exact: a tag, an attribute, a property, and the `name` you give a component.
 `<math>` and `simplify` work; `<MATH>` and `SIMPLIFY` are errors that suggest the right name.
 A keyword in an attribute's value, such as `"full"` or `"true"`, can be written in any case.
-(NAMES-1.1; D51)
+(NAMES-1.1)
 
 1. `$x` means the nearest `x` around where it is written. `$a.b` is the `b` inside `a`, and
    `$r[2]` is the second item of `r`. If the nearest scope has two `x`s, the reference is
-   ambiguous: it reports a warning and shows a blank, `＿`. (NAMES-1.2, NAMES-1.3)
+   ambiguous, an error. (NAMES-1.2, NAMES-1.3)
 
    An index selects what a tag produces (entries, iterations, picks) or the entries of a value
    (coordinates, matrix entries), never a container's children: name the child instead. Nested
-   repeats take one index per level, `$r[1][2]`. (D27)
+   repeats take one index per level, `$r[1][2]`. (NAMES-1.3, REPEATS-1.2)
 
    A `<group>` shows what it holds and, when it holds one component, stands for it: a tag, a
    property or an index after the group applies to that component (`$g[2]` of a group holding a
@@ -144,15 +161,15 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 2. Names inside a copied or repeated piece are private to it. Reach them through the
    container's name: `$copy.h`, `$r[2].h`. (NAMES-1.4)
 
-   Since D6 (#2401) this holds wherever the reference is written, including in an attribute on the
+   This holds wherever the reference is written, including in an attribute on the
    copy and in a child added inside it. A reference's first name only finds components written in
-   the DoenetML, and an attribute sees what a child of its component would see.
+   the DoenetML, and an attribute sees what a child of its component would see. (NAMES-1.5,
+   NAMES-2.1)
 
    Names inside a `<conditionalContent>`, or a `<select>` with one pick, are visible, as a
    group's are: `$x` finds the `x` in the active case. But every case (and the `<else>`, if there
-   is one) must declare `x`, or `$x` is a blank with a warning; and they must declare it with the
-   same type, or `$x` is an error. Give the else its own `x`, or use different names.
-   (CHOICES-1.5; D13, D22)
+   is one) must declare `x`, with the same type, or `$x` is an error. Give the else its own `x`,
+   or use different names. (CHOICES-1.5)
 
 **References and `extend`**
 
@@ -165,7 +182,7 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    second input box tied to the first. A few other components also read as a value when
    referenced bare: an `<answer>` gives its submitted responses, an `<award>` whether it was
    awarded, and a `<choice>` whether it was submitted. These come from each class's
-   `variableForImplicitProp` (REFERENCES-1.3; [decisions.md](decisions.md), D21).
+   `variableForImplicitProp` (REFERENCES-1.3).
 4. On an `extend`:
    - an attribute you write replaces x's;
    - an attribute you don't write comes from x;
@@ -180,8 +197,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
      index past the end, `$ans.submittedResponse` before a submission. A reference that can never
      name anything, such as a typo, is an error (DIAGNOSTICS-2.7). Only what is empty shows nothing: an
      empty list, a repeat with no iterations, an empty `<group>` or case, a `<conditionalContent>`
-     with no case shown (D73). A blank never equals anything, so it never earns
-     credit. (VALUES-1.2, D37)
+     with no case shown (VALUES-1.2). A blank never equals anything, so it never earns
+     credit. (VALUES-1.2, VALUES-1.3)
 
    (REFERENCES-1.1, REFERENCES-1.5 to REFERENCES-2.2)
 
@@ -193,9 +210,9 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    work. (Through 0.7, `copy` meant `copyWithState`.) Either way the copy is on its own after
    that: changing x no longer changes it. References inside it stay live. Ones that pointed into
    x now point into the copy. Ones that pointed outside x keep their referent, wherever the copy
-   is written (D1, #2397). A child you add inside a copy draws its own random values. On
+   is written (COPIES-1.6, #2397). A child you add inside a copy draws its own random values. On
    `copyWithState`, an attribute that changes what is chosen is an error: use `copy`.
-   (COPIES-1.1 to COPIES-1.4, COPIES-1.3; D33)
+   (COPIES-1.1 to COPIES-1.4)
 6. A copy of a reference pastes what the reference points to. A copy of a property
    (`copy="$P.x"`) has no DoenetML to paste, so it holds the value. (COPIES-2.1, COPIES-1.5)
 7. A copy is independent of what it copied, but not of what that refers to. To start
@@ -211,7 +228,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 9. A reference written where a value is read (`<math>$n+1</math>`, `xMin="$n"`) acts like
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
-   (TYPES-1.1)
+   (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
+   written where the other is wanted, it is a blank with a warning. (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions;
@@ -222,7 +240,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 **Grouping, repeating and choosing**
 
 These rules are stated per tag, in terms of what the reader sees. "Composite" is an
-implementation term, and authors do not need it ([decisions.md](decisions.md), D24).
+implementation term, and authors do not need it (PLACEMENT-1.1, EDITOR-2.5; how to write about these
+tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKILL.md`).
 
 11. What a `<repeat>`, `<select>`, `<conditionalContent>`, `<collect>` or `<group>` produces is
     shown where the tag is written, as if written there. Content it repeats, picks or gathers
@@ -234,28 +253,32 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
     - **many things** (a list, a collect, a sort or shuffle, a repeat, a select of several): an
       index picks an item, and a name or property after the tag is the tag's own (`numItems`,
       `hide`), never an item's. Index an item to reach into it: `$r[2].P`, `$pl[1].x`. A
-      one-entry list is still a list (D59);
+      one-entry list is still a list (LISTS-2.3);
     - **one shown thing** (a `<conditionalContent>`, a `<select>` that picks one) stands for what
       it shows: `$cc.x`, `$s.P`;
     - **a `<group>`** holding one component stands for it; holding several, name the one you
       mean.
 
     A `<sort>` or `<shuffle>` takes one type; a shuffle of groups shuffles them as units. (LISTS-1.3
-    to LISTS-2.5, D41)
-12. Selections are made once, from the variant, and never made again: not when what they were
-    made from changes, not on a reload, not to recover from a problem. The same variant gives
+    to LISTS-2.5)
+12. Selections are made once, from the variant, and never made again: not when content is hidden
+    and shown again, not on a reload, not to recover from a problem. The same variant gives
     the same selections. A sampler is different: it draws again when what it reads changes or
     when it is resampled. (CHOICES-1.1, CHOICES-1.6)
 13. The reader can decide whether a random choice appears, but never what it chooses from: that
     comes from what you wrote, and can't read a sampler. Every choice that can appear can be made
-    as written; if DoenetML can't show that, you get an error, the same in every variant. (CHOICES-1.2,
-    D39)
+    as written; if DoenetML can't show that, you get an error, the same in every variant.
+    (CHOICES-1.2, CHOICES-2.1)
 
 **Inherited attributes**
 
-14. `hide`, `fixed`, `fixLocation`, `disabled` and `styleNumber` written on a container apply to
-    what is inside it. Something inside can opt out with its own attribute, except that nothing
-    inside a hidden container can unhide itself. (INHERITANCE-1.1 to INHERITANCE-2.3)
+14. `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings and
+    `draggable` written on a container apply to everything inside it, at every level; an item that
+    writes its own value decides for itself. A reference takes what its source writes, not what the
+    source gets from its container; a value written on the reference decides. Two exceptions: a
+    reference also takes the `fixed` and `fixLocation` its source inherits, and `false` on the
+    reference can't undo them; and nothing inside a hidden container can unhide itself.
+    (INHERITANCE-1.5)
 15. What each one does:
 
     | Attribute | Effect |
@@ -265,22 +288,208 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
     | `draggable="false"` | the reader cannot drag it; other changes still reach it |
     | `disabled` | an input or button takes no input and does not act |
 
-    The word "fixed" suggests a constant value, which is not what it means
-    ([decisions.md](decisions.md), D23). (INHERITANCE-1.1 to INHERITANCE-1.4)
+    The word "fixed" suggests a constant value, which is not what it means.
+    (INHERITANCE-1.1 to INHERITANCE-1.4)
 
 **Interaction**
 
 16. An input shows the value it is bound to. Typing into it changes that value if a formula
-    can be run backward (`2$n+1`, `($a,$b)`). Otherwise it snaps back. (INTERACTION-1.1 to INTERACTION-1.3)
+    can be run backward (`2$n+1`, `($a,$b)`). Otherwise it snaps back, and a binding that can
+    never write is a warning. (INTERACTION-1.1 to INTERACTION-1.3)
 17. A reader's work survives a reload, and survives content being hidden and shown again.
     (SAVING-2.1, SAVING-1.1)
+
+## Cases
+
+A principle's examples are written as cases, under the principle, in its **Cases.** part: documents,
+the steps a reader takes, and what must hold after each, written from the principles and not from
+what either core does. Both cores run every case, through one runner:
+`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`
+(`npx vitest run src/test/principles/` in that package). It reaches each core only through the
+core-neutral `HeadlessCore` interface of `@doenet/utils`, the JavaScript core's
+(`doenetml-worker-javascript/src/headless`) and the cells core's
+(`doenetml-worker/src/cells/headless.ts`), and runs every case on each as one Vitest test, under
+`Principle cases > <core> core > principles/<family>.md`, tagged with its principles, not
+`internal`: a case states only public behavior. Every family but EDITOR has cases; EDITOR's
+examples are tests of the editor (see [editor.md](editor.md)). The tag specs in
+[`docs/tags/`](../tags/README.md) hold their cases the same way, in the same format.
+
+A case passes when every check holds. A case that a core is known to fail is listed under that
+core in `expectedFailures`, with the issue or ADR that explains it. The runner fails on a case
+that fails unlisted, **and on a listed case that passes**, so the lists stay true. A core that
+throws while the case loads it, reads it or takes a step fails the case, as a check that doesn't
+hold does. Set `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's
+result, per core, to it.
+
+### A case
+
+A case is YAML (YAML 1.2), in a fence whose info string is `yaml case`, anywhere below its
+principle's heading and above the next heading. It checks the principle whose heading is the
+nearest above it (`### DIAGNOSTICS-2.2: …`), whose id is its first, so the YAML doesn't repeat
+it. A case under no principle heading is an error. Under DIAGNOSTICS-2.2:
+
+```yaml
+principle: DIAGNOSTICS-2.9
+name: an index from an input out of range is an info that follows the value
+doenetML: <list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>
+expect:
+    shows: 1, 2, 3 [0] ＿
+    diagnostics:
+        - { level: info, marks: "$l[$i]", code: doenet-w0104 }
+steps:
+    - do: typeMath
+      name: i
+      value: "2"
+      expect: { shows: "1, 2, 3 [2] 2" }
+expectedFailures:
+    cells: { ref: "principles-alignment.md §4.3", reason: "no value-driven diagnostic" }
+```
+
+(The fence above is `yaml`, not `yaml case`, so the runner doesn't read it.)
+
+- `principle` (optional): the ids of the other principles the case checks, one or a list, when
+  one document is the example of several. The JavaScript runner tags the test with them all,
+  the heading's first.
+- `name`: what the case shows, in a few words.
+- `doenetML`: the document, as the principle writes it. A document of more than one line is
+  written as a block, `doenetML: |`, indented; its trailing line break changes nothing a case
+  checks.
+- `variants` (optional): run the whole case once per variant index listed, as a principle that
+  says "in every variant" asks. Each core is created with it as `variantIndex`. Without it, each
+  core loads its default variant.
+- `expect`: what must hold after the load.
+- `steps` (optional): what the reader does next, each followed by its own `expect`.
+- `expectedFailures` (optional): `{ js: { ref, reason }, cells: { ref, reason } }`, a core's
+  known failure of the case: `ref` the issue (`#2825`), ADR (`ADR 0021`) or document section that
+  explains it, `reason` one line on how it fails.
+
+Quote what YAML would read as something other than text: `shows: [graph]` is a YAML list and
+`shows: true` a boolean, so write `shows: "[graph]"`; and quote a value with `: ` or ` #` in it.
+The runner refuses a `shows` that isn't text, and any key it doesn't know.
+
+### Steps
+
+| `do` | With | What a reader does |
+|---|---|---|
+| `typeMath` | `name`, `value` (text) | types `value` into the math input `name` and enters it |
+| `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
+| `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
+| `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
+| `submit` | `name` | clicks the check-work button of the answer `name` |
+| `drag` | `name`, `to` | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its head to `to`; a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
+| `reload` | | the document is saved, and loaded again from what was saved |
+| `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
+
+A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
+the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
+core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
+with the text; for `typeText`, `updateImmediateValue` with the text and then `updateValue` on
+both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`,
+`updateBoolean` on both; for `click`, the button's own action on both (`updateValue`,
+`callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
+both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
+`moveVector` with `headcoords`, `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
+`point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
+end of a drag. `reload` is `serializeState`, then a new core created with that as its
+`savedState`; `load` is a new core created with no `savedState`.
+
+### Checks
+
+An `expect` has any of:
+
+- `shows`: what the rendered document shows, in the form below. Left out, it isn't checked.
+- `diagnostics`: every diagnostic the document reports now, in any order. Each is
+  `{ level, marks }`, with `quotes` where the case checks DIAGNOSTICS-2.3:
+    - `level`: `error`, `warning` or `info`.
+    - `marks`: the exact source text the diagnostic is attached to: a reference (`$l[$i]`), an
+      attribute (`foo="1"`), or a whole tag, its content included.
+    - `quotes` (optional): text the message must contain, only what DIAGNOSTICS-2.3 asks for: the
+      reference as the author wrote it (`$l[0]`, `$$f(2)`) and the author's tag or attribute
+      (`<repeat>`). A message's other wording is not checked.
+    - `code` (optional): today's code for the situation, a note for readers. **No runner compares
+      it**: which code a situation gets, and a message's wording, can change without failing a
+      case.
+
+  Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
+  left out on both sides: no case says anything about them. A diagnostic's `marks` is the source
+  text between the offsets of the `position` the core reports with it (`getDiagnostics`).
+
+- `showsOf`: what single drawn components show, each `{ name, shows }`: `name` the
+  component, a path from the root as a step's name is (`p`, `sec.p`, `r[2].m`); `shows` what that
+  component's part of the document shows, in the form below. A component the document draws no
+  element for (in a `<setup>`, hidden, inside something hidden, or drawing only its children, as
+  a `<group>` does) fails the check. A component inside a graph is read from what its element is
+  sent with, which the cores don't send alike: check its value instead.
+
+- `references`: what references are, written where the document doesn't have them, each
+  `{ ref, at, value }`:
+    - `ref`: the reference, as an author writes it (`$P.x`, `$m.x[3].y`).
+    - `at` (optional): where it is written, a path from the root (`$sec2`, `$r[2]`). It means
+      the same as writing the reference as the last child of that component, so one case can
+      check that `$x` is one thing in one scope and another in another. Without it, the reference
+      is written at the end of the document. `at` names an element written in the document, a
+      container (a section, a `<p>`, a graph, a repeat): a setup in a component made from its
+      content may change it with no diagnostic (on the cells core a `<text>`'s value takes in the
+      setup's text; on the JavaScript core a self-closing `<point>` loses its coordinates). In a
+      repeat, the reference is written in the template and read in the iteration the path names.
+    - `value`: what it is, exactly, compared in a form both cores share: a number at
+      full precision (`32.252609`, where `shows` would read `32`); a math, written as text,
+      compared as math through math-expressions (`"(2,3)"`); a boolean or a text as it is; a
+      list, entry by entry (`[2, 3]`).
+
+  Before the document is loaded, the runner writes each of the case's reference checks into the
+  source, in a `<setup>` that is the last child of the element `at` names, or at the document's
+  end (`<setup><span name="referenceCheck_1">$P.x</span></setup>`), and loads that source; a check
+  reads the values of what the span holds (`getChildren`, `readProperties`), after the load and
+  after each step. A setup isn't drawn, so a reference check has no `shows` (the runner refuses
+  one): write the reference in the document and check `shows` or `showsOf`. The injected setup is
+  part of the source the core loads: what it saves on a `reload` is that source's state, a
+  reference in error draws its error box at the setup's place, and the diagnostics the injected
+  text causes are left out of `diagnostics`, the others marked in the case's own source. The
+  limits of reference checks are listed in [the tag specs' README](../tags/README.md#limits).
+
+### `shows`
+
+The rendered document as one line of text, in document order:
+
+- Text is as written. **Whitespace and commas are ignored** when comparing, so `1, 2, 3 [0] ＿`
+  is `123[0]＿`: how a list separates its entries, or how a math spaces its terms, is not what
+  these cases check.
+- A value (a math, a number, a text, a list) shows its text, `＿` for a blank.
+- An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
+  input.
+- A `<graph>` and an `<answer>` show as `[graph]` and `[answer]`: a reader works with them, and
+  their content is not text.
+- An error box shows as `⟦` its code, without `doenet-`, `⟧`: `⟦e0104⟧`, or `⟦⟧`. The code is a
+  note for readers: every error box compares as `⟦⟧`, so a case checks where an error box is, not
+  which code it shows.
+- An error box is where the document draws it: in place of a child in error, before content that
+  isn't shown, after a tag. An error box the core draws inside a value, an input, a graph or an
+  answer shows right after it, since none of them shows an error box among its own content.
+- Content not shown (hidden, a `<setup>`, a case not chosen) shows nothing, but an error box drawn
+  at its place shows there.
+
+- A value the DoenetML leaves to chance, such as a random draw, is written `«a»` (any word
+  between `«` and `»`): it stands for any text, the same text wherever `«a»` appears in the case's
+  checks, after the load and after every step, in one variant. So `«a» |«a»|` holds for
+  `595 |595|` and not for `595 |596|`.
+
+So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
+`<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.
+
+The runner computes this the same way for both cores, by one function (`shows.ts`, beside the
+runner), from what each core gives its renderers: the document as flat DAST (`getFlatDast`). A
+`shows` states the whole document, so a case states what the rest of the document shows as well,
+and a principle that speaks of one part (DIAGNOSTICS-2.4's "the `<p>` shows `＿`") has its other
+parts filled in from the principles that cover them.
 
 ## How to use these documents
 
 - **For a rewrite.** Port the Tier 1 and Tier 2 principles first. Use the test lists under
   each principle as the acceptance set. Treat the Tier 3 lists as tests to rewrite against
-  observable behavior, or to retire. Settle the [decisions](decisions.md) before porting the
-  tests they touch.
+  observable behavior, or to retire. Settle a principle's open questions (its `needs-discussion`
+  issues) before porting the tests they touch.
 - **For reviewers.** When a PR changes behavior, ask which principle id it touches. A change
   to a Tier 1 principle needs a maintainer decision and a changeset. A new special case
   should be recorded as an exception on its principle, or as an inconsistency.
@@ -296,5 +505,5 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 ## Status
 
 This is a first survey, not a ratified contract. The tier given to each principle is a
-proposal. The decisions in [decisions.md](decisions.md) are open questions for the
-maintainers, though each one carries a recommendation.
+proposal. Its open questions are `needs-discussion` issues, each named in
+the Status of the principle it concerns.

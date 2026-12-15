@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { typedListTagDeprecations } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import { submitAnswer, updateMathInputValue } from "../utils/actions";
 
@@ -11,19 +12,19 @@ vi.mock("hyperformula");
 const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") };
 
 /**
- * An award holding a list (D81 item 4, #2710). Whether an answer compares a
+ * An award holding a list (ANSWERS-1.8, #2710). Whether an answer compares a
  * list is decided at load from what is written (TYPES-2.1), whatever the
  * list's count: a `<list>` or typed list, a `<sequence>`, a `<collect>`, a
  * chooser of several, a reference to one (`$l`, `$P.xs`), or text with a
  * comma outside brackets (`<answer>1, 2</answer>`, `<award>2, -5</award>`,
  * which the award's sugar makes a `<mathList>`). The input the answer adds
- * is then a `<mathInput list>` (its type follows the input, D55), and the
+ * is then a `<mathInput list>` (its type follows the input, ANSWERS-1.3), and the
  * list typed in it is compared with the award's entry by entry: in order,
  * or as multisets with `unordered`, with partial credit per entry with
  * `matchPartial`. A count that differs gives partial credit by
  * `matchPartial`, otherwise none; never an error.
  *
- * Every credit here is the one `main` gave the same answer before D81, when
+ * Every credit here is the one `main` gave the same answer before LISTS-1.7, when
  * the award was a math holding a list and the input a plain `<mathInput>`
  * (checked against `main`'s worker for each row, but the `<mathInput list>`
  * written, which `main` doesn't have: it gives what the added one gives).
@@ -161,7 +162,7 @@ describe("List awards @group2", async () => {
                 ["1", 0],
             ],
         ],
-        // a list whose content is one list (D85 amended), or an extend of
+        // a list whose content is one list (ACTIONS-1.4), or an extend of
         // one: the answer's input is not bound to it, so only its value is
         // read
         [
@@ -356,20 +357,20 @@ describe("List awards @group2", async () => {
     for (const [name, doenetML, entered] of cases) {
         it(
             `${name}: a list input, entry by entry`,
-            { tags: ["internal"] },
+            { tags: [...principle("ANSWERS-1.8"), "internal"] },
             async () => {
                 const { stateVariables, answers, inputOf, codes, enter } =
                     await load(doenetML);
                 expect(stateVariables[inputOf(answers[0])].componentType).eq(
                     "_mathListInput",
                 );
-                expect(codes()).eqls([]);
+                expect(codes()).eqls(typedListTagDeprecations(doenetML));
                 for (const [latex, credit] of entered) {
                     const answer = await enter(latex);
                     expect(answer.creditAchieved, latex).closeTo(credit, 1e-12);
                 }
                 // a count that differs is never an error
-                expect(codes()).eqls([]);
+                expect(codes()).eqls(typedListTagDeprecations(doenetML));
             },
         );
     }
@@ -475,7 +476,7 @@ describe("List awards @group2", async () => {
         },
     );
 
-    // A `<math>` is one value (D55, D81 item 1, TYPES-2.1), so a `<math>`
+    // A `<math>` is one value (ANSWERS-1.3, LISTS-1.7, TYPES-2.1), so a `<math>`
     // written with a comma outside brackets is `doenet-e0098`, a blank in an
     // award (#2709 item 1), not a list: the answer reading it, directly or
     // through a reference, a copy or a chooser, gets a plain `<mathInput>`,
@@ -599,7 +600,7 @@ describe("List awards @group2", async () => {
             let answer = await loaded.enter("2, 1");
             expect(answer.creditAchieved).eq(0.5);
             expect(answer.numSubmittedResponses).eq(1);
-            // a list of maths, a `<list type="math">` (D81 item 3, D84)
+            // a list of maths, a `<list type="math">` (LISTS-1.7, ANSWERS-1.2)
             expect(
                 answer.submittedResponses.map((r: any) =>
                     r.map((entry: any) => entry.tree),
@@ -647,7 +648,7 @@ describe("List awards @group2", async () => {
                 )
                 .map((diagnostic: any) => diagnostic.message);
             expect(messages[0]).contain("`<mathInput list>`");
-            // the input written decides (D55): a plain one refuses the list
+            // the input written decides (ANSWERS-1.3): a plain one refuses the list
             expect((await enter("1,2", 0)).creditAchieved).eq(0);
             expect((await enter("1,2", 1)).creditAchieved).eq(1);
         },
@@ -660,7 +661,13 @@ describe("List awards @group2", async () => {
     `);
         // a `<textList>`: w0205 (it can never earn credit); a `<numberList>`:
         // w0221
-        expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0221"]);
+        // and each typed list tag its deprecation, `w0267`
+        expect([...codes()].sort()).eqls([
+            "doenet-w0205",
+            "doenet-w0221",
+            "doenet-w0267",
+            "doenet-w0267",
+        ]);
     });
 
     it("no doenet-w0221 for a list written to hold texts or booleans", async () => {
@@ -683,11 +690,12 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award><group><textList>a b</textList></group></award></answer>
     <answer><mathInput/><award><group><group><collect from="$g" componentType="text"/></group></group></award></answer>
     `);
-        // the `<textList>` gets w0205, as one written in place does
-        expect(codes()).eqls(["doenet-w0205"]);
+        // the `<textList>` gets w0205, as one written in place does, and its
+        // deprecation, `w0267`
+        expect([...codes()].sort()).eqls(["doenet-w0205", "doenet-w0267"]);
     });
 
-    it("no doenet-w0221 for a select of one whose options hold texts, also in a group (D72 item 5)", async () => {
+    it("no doenet-w0221 for a select of one whose options hold texts, also in a group (CHOICES-1.8)", async () => {
         // a `<select>` of one is a one-shown-thing, read by its options; one
         // whose `numToSelect` is written as anything but `1` is a
         // collection, read by its options too
@@ -699,8 +707,12 @@ describe("List awards @group2", async () => {
     <answer><mathInput/><award><select numToSelect="01"><option><text>a</text></option><option><text>b</text></option></select></award></answer>
     `);
         // each `<textList>` written in an award gets w0205, as one written
-        // in place does
-        expect(codes()).eqls(["doenet-w0205", "doenet-w0205"]);
+        // in place does; each `<textList>` its deprecation, `w0267`
+        expect([...codes()].sort()).eqls([
+            "doenet-w0205",
+            "doenet-w0205",
+            ...Array(3).fill("doenet-w0267"),
+        ]);
     });
 
     it(
@@ -722,10 +734,12 @@ describe("List awards @group2", async () => {
     `);
             // a `<collect>` with no `componentType` collects nothing: its own
             // warning, `w0252`, and no `w0221` beside it (DIAGNOSTICS-2.4)
-            expect(codes()).eqls([
-                "doenet-w0252",
-                "doenet-w0252",
+            // and each typed list tag its deprecation, `w0267`
+            expect([...codes()].sort()).eqls([
                 ...Array(7).fill("doenet-w0221"),
+                "doenet-w0252",
+                "doenet-w0252",
+                ...Array(3).fill("doenet-w0267"),
             ]);
         },
     );

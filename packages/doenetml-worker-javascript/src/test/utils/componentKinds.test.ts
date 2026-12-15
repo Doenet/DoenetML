@@ -4,7 +4,7 @@ import { kindOfComponentType } from "../../utils/componentKinds";
 import { listTypeNamed } from "../../utils/listTypes";
 
 /**
- * Every author tag is of one kind (D46, `utils/componentKinds.ts`): a value,
+ * Every author tag is of one kind (LISTS-2.5, `utils/componentKinds.ts`): a value,
  * of its value's type; an object, of its tag, with the tags built on it; or
  * content, all one type. A new component has to be placed here. Composites
  * and lists aren't items: a `<sort>` or `<shuffle>` reads what they hold.
@@ -286,7 +286,6 @@ const COMPOSITES = [
 /** Lists, whose items are their entries. */
 const LISTS = [
     "binCounts",
-    "booleanList",
     "controlVectors",
     "cumulativeMax",
     "cumulativeMin",
@@ -295,11 +294,7 @@ const LISTS = [
     "differences",
     "functionIterates",
     "indexOf",
-    "intervalList",
     "list",
-    "mathList",
-    "numberList",
-    "pointList",
     "sampleMultivariateRandomNumber",
     "samplePrimeNumbers",
     "sampleRandomNumbers",
@@ -310,6 +305,19 @@ const LISTS = [
     "sequence",
     "sortIndices",
     "tally",
+];
+
+/**
+ * The typed list classes, which are no longer author tags: the parser
+ * rewrites `<mathList>` and the rest to a `<list type>`. They are still
+ * lists, as the implementation of `<list>`.
+ */
+const TYPED_LIST_CLASSES = [
+    "booleanList",
+    "intervalList",
+    "mathList",
+    "numberList",
+    "pointList",
     "textList",
     "tupleList",
     "vectorList",
@@ -352,7 +360,7 @@ const CONTENT_NOT_RENDER_CHILDREN = [
     "rsq",
 ];
 
-describe("every author tag has a kind (D46) @group4", () => {
+describe("every author tag has a kind (LISTS-2.5) @group4", () => {
     const componentInfoObjects = createComponentInfoObjects() as any;
     const classes = componentInfoObjects.allComponentClasses as Record<
         string,
@@ -407,7 +415,11 @@ describe("every author tag has a kind (D46) @group4", () => {
             for (const tag of VALUE_TYPE_DECIDED_AS_IT_RUNS) {
                 expect(classes[tag].isValue, tag).eq(true);
             }
-            for (const tag of [...COMPOSITES, ...LISTS]) {
+            for (const tag of [
+                ...COMPOSITES,
+                ...LISTS,
+                ...TYPED_LIST_CLASSES,
+            ]) {
                 expect(
                     componentInfoObjects.isCompositeComponent({
                         componentType: tag,
@@ -437,7 +449,7 @@ describe("every author tag has a kind (D46) @group4", () => {
     });
 
     it(
-        "a list's type names a value type, an object tag or content, by these kinds (D83)",
+        "a list's type names a value type, an object tag or content, by these kinds (LISTS-2.8)",
         { tags: ["internal"] },
         () => {
             const named = (tag: string) =>
@@ -481,6 +493,7 @@ describe("every author tag has a kind (D46) @group4", () => {
                 ...VALUE_TYPE_DECIDED_AS_IT_RUNS,
                 ...COMPOSITES,
                 ...LISTS,
+                ...TYPED_LIST_CLASSES,
                 "_base",
                 "banana",
                 "Point",

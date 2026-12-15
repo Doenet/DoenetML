@@ -48,6 +48,9 @@ export class CellsTable {
     _cols: Columns;
     _decoder = new TextDecoder();
     _strings = new Map<number, string>();
+    /** The size of the core's string bytes at the last view, which only
+     * falls when the core frees runtime strings (#3151). */
+    _stringBytesLen = 0;
 
     constructor(core: Core, memory: WebAssembly.Memory) {
         this.core = core;
@@ -63,6 +66,7 @@ export class CellsTable {
 
     _view(): Columns {
         const { core, memory } = this;
+        this._stringBytesLen = core.string_bytes_len();
         const n = core.n_components();
         const u32 = (ptr: number, len: number) =>
             new Uint32Array(memory.buffer, ptr, len);
@@ -106,7 +110,10 @@ export class CellsTable {
      * read, in JavaScript alone; that the core moved its arrays is checked
      * by `sync`. */
     get cols(): Columns {
-        if (this._cols.cells.buffer !== this.memory.buffer) {
+        // A grown memory detaches the old buffer, whose length is then 0:
+        // cheaper to ask than `memory.buffer`, which a drag of 10,000
+        // elements asked a million times a tick (#2931).
+        if (this._cols.cells.buffer.byteLength === 0) {
             this._cols = this._view();
         }
         return this._cols;
@@ -118,7 +125,9 @@ export class CellsTable {
     sync() {
         const c = this._cols;
         const core = this.core;
+        const freed = core.string_bytes_len() < this._stringBytesLen;
         if (
+            freed ||
             c.cells.buffer !== this.memory.buffer ||
             c.cells.byteOffset !== core.cells_ptr() ||
             c.cells.length !== core.cells_len() ||
@@ -127,13 +136,37 @@ export class CellsTable {
         ) {
             this._cols = this._view();
         }
+        if (freed) this._dropFreedStrings();
     }
 
     /** After a rebuild every component and cell index is new. String ids
-     * are stable, so the decoded strings stay. */
+     * are stable, so the decoded strings stay, but those the core freed. */
     reload() {
+        const freed = this.core.string_bytes_len() < this._stringBytesLen;
         this._cols = this._view();
+        this.settingsChains.clear();
+        if (freed) this._dropFreedStrings();
     }
+
+    /**
+     * Forget the decoded text of every string the core freed (#3151): a
+     * freed runtime string keeps its id, which is never reused, and its
+     * bytes leave the table, so its id now decodes to the empty string.
+     * Without this, a long typing session would keep the text of every
+     * string it ever read here though the core let it go. Asked only when
+     * the string bytes shrank, which only a reclaim does, so the scan of
+     * the cache is paid as often as the core's own.
+     */
+    _dropFreedStrings() {
+        const o = this._cols.stringOffsets;
+        for (const id of this._strings.keys()) {
+            if (o[id] === o[id + 1]) this._strings.delete(id);
+        }
+    }
+
+    /** Each component's display-settings chain (`settingsChain` in
+     * `contracts.ts`), which only a rebuild changes. */
+    settingsChains = new Map<number, number[]>();
 
     get length(): number {
         return this.cols.componentType.length;
@@ -153,9 +186,11 @@ export class CellsTable {
         return this.core.component_tag(c) ?? this.componentType(c);
     }
 
+    /** `c`'s parent, or null for the root, and for an index past the
+     * columns (a component of an earlier build), so that a walk up ends. */
     parent(c: number): number | null {
         const p = this.cols.parent[c];
-        return p === NONE ? null : p;
+        return p === undefined || p === NONE ? null : p;
     }
 
     /** The component `c` is a reference to (`$P`, an `extend`, a container
@@ -163,6 +198,12 @@ export class CellsTable {
     referent(c: number): number | null {
         const r = this.cols.referent[c];
         return r === NONE ? null : r;
+    }
+
+    /** The name `c` was given (`name="…"`), or null. */
+    name(c: number): string | null {
+        const n = this.cols.name[c];
+        return n === NONE ? null : this.string(n);
     }
 
     node(c: number): number {
@@ -189,6 +230,11 @@ export class CellsTable {
         const { componentType, propBase, propCells } = this.cols;
         const i = this._propIndex[componentType[c]].get(name);
         return i === undefined ? undefined : propCells[propBase[c] + i];
+    }
+
+    /** The names of the props of `c`'s type, in its table's order. */
+    propNames(c: number): string[] {
+        return [...this._propIndex[this.cols.componentType[c]].keys()];
     }
 
     /** The cells of `c`'s list prop (a polygon's vertices, ADR 0016): two

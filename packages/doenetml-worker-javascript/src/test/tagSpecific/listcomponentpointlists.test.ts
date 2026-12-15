@@ -103,7 +103,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <pointList name="pl2">$pl (7,8)</pointList>
     <p name="ppl2">$pl2</p>
     <p name="pentry">$pl[2] $pl[2].x $pl[3].y</p>
-    <p name="pprops">$pl.x; <repeat for="$pl" valueName="ev">$ev.xs</repeat>; $pl.numPoints; $pl2.numPoints</p>
+    <p name="pprops">$pl.x; <repeat for="$pl" valueName="ev">$ev.xs</repeat>; $pl.numItems; $pl2.numItems</p>
     <p name="pcoords">$pl[1].coords</p>
     <pointList name="same">(1,2) (3,4) (5,6)</pointList>
     <pointList name="shorter">(1,2) (3,4)</pointList>
@@ -133,12 +133,12 @@ describe("Point and vector lists as list components @group4", async () => {
                 ]),
             ).eqls({
                 ppl: "(1, 2), (3, 4), (5, 6)",
-                // in brackets, a list is its items (D82)
+                // in brackets, a list is its items (LISTS-2.9)
                 mpl: "((1, 2), (3, 4), (5, 6))",
                 ppl2: "(1, 2), (3, 4), (5, 6), (7, 8)",
                 pentry: "(3, 4) 3 6",
-                // `$pl.x` was each entry's x (D41); a property after a list is
-                // its own (D59), so it names nothing (`doenet-w0200`)
+                // `$pl.x` was each entry's x (LISTS-1.3); a property after a list is
+                // its own (LISTS-2.3), so it names nothing (`doenet-w0200`)
                 pprops: "＿; 1, 2, 3, 4, 5, 6; 3; 4",
                 pcoords: "(1, 2)",
                 pmax: "(1, 2), (3, 4)",
@@ -163,6 +163,59 @@ describe("Point and vector lists as list components @group4", async () => {
                 [13, 4],
                 [15, 6],
             ]);
+        },
+    );
+
+    it(
+        "a list of points or vectors has no number of dimensions of its own: an item's is read by its index",
+        { tags: principle("LISTS-2.3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <list type="point" name="pl">(1,2) (3,4,5)</list>
+    <list type="vector" name="vl">(1,2)</list>
+    <p name="p">$pl.numDimensions; $vl.numDimensions; $pl[2].numDimensions; $vl[1].numDimensions</p>
+    `,
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
+                p: "＿; ＿; 3; 2",
+            });
+            // after a list, `w0200` is an error (LISTS-2.3)
+            expect(
+                core
+                    .core!.diagnostics.filter(
+                        (d: any) => d.code === "doenet-w0200",
+                    )
+                    .map((d: any) => [d.type, d.message]),
+            ).eqls(
+                ["pl", "vl"].map((name) => [
+                    "error",
+                    `\`$${name}.numDimensions\` names nothing: a \`<list>\` has no property \`numDimensions\` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as \`$${name}[1].numDimensions\`.`,
+                ]),
+            );
+        },
+    );
+
+    it(
+        "a <controlVectors>, which is not a list, keeps its number of dimensions",
+        { tags: principle("LISTS-1.3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+    <graph description="a curve">
+      <curve through="(1,2) (3,4)">
+        <bezierControls><controlVectors name="cv">(1,0)</controlVectors></bezierControls>
+      </curve>
+    </graph>
+    <p name="p">$cv.numDimensions</p>
+    `,
+            });
+            expect(await textsOf(core, resolvePathToNodeIdx, ["p"])).eqls({
+                p: "2",
+            });
+            expect(core.core!.diagnostics.map((d: any) => d.code)).not.includes(
+                "doenet-w0200",
+            );
         },
     );
 
@@ -483,7 +536,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <pointList name="mixed">(1,2) (3,4,5)</pointList>
     <p name="ppl">$pl</p>
     <p name="pz">$pl[2].z <repeat for="$pl" valueName="ev">$ev.z</repeat></p>
-    <p name="pdims">$pl.numDimensions</p>
+    <p name="pdims"><repeat for="$pl" valueName="ev">$ev.numDimensions</repeat></p>
     <p name="pmixed2">$mixed[2]</p>
     `,
         });
@@ -681,8 +734,7 @@ describe("Point and vector lists as list components @group4", async () => {
         },
     );
 
-    // A point keeps its own dimension beside points of another (D53 item
-    // 1), as it does in a `<repeat>` or `<sort>` of them; a coordinate it
+    // A point keeps its own dimension beside points of another (LISTS-2.2), as it does in a `<repeat>` or `<sort>` of them; a coordinate it
     // does not have is 0 only in the list's `points`, which a polygon reads.
     it("points keep their own dimensions; the list's is the largest", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -691,7 +743,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <pointList name="pl">(1,2) (3,4,5) $P</pointList>
     <p name="ppl">$pl</p>
     <p name="pz"><repeat for="$pl" valueName="ev">$ev.z</repeat></p>
-    <p name="pdims">$pl.numDimensions</p>
+    <p name="pdims"><repeat for="$pl" valueName="ev">$ev.numDimensions</repeat></p>
     <p name="p1">$pl[1]</p>
     <p name="pPz">$P.z</p>
     `,
@@ -740,7 +792,7 @@ describe("Point and vector lists as list components @group4", async () => {
     </graph>
     <p name="ppl">$pl</p>
     <p name="pA">$A</p>
-    <p name="pcount">$pl.numPoints</p>
+    <p name="pcount">$pl.numItems</p>
     `,
             });
 
@@ -802,7 +854,7 @@ describe("Point and vector lists as list components @group4", async () => {
             const rendererState = (core as any).core.rendererInstructionBuilder
                 .rendererState;
             // The hidden entry is drawn neither by the list nor by a reference
-            // to it, which keeps an entry's own `hide` (D29).
+            // to it, which keeps an entry's own `hide` (LISTS-1.5).
             for (const graph of ["g", "g2"]) {
                 const drawn = await drawnIn(core, resolvePathToNodeIdx, graph);
                 expect(drawn.map((child: any) => child.coords)).eqls([
@@ -1644,8 +1696,7 @@ describe("Point and vector lists as list components @group4", async () => {
 
         // a coordinate of the head keeps the tail; one of the tail keeps the
         // displacement; the magnitude scales the displacement. A
-        // two-dimensional entry beside one in three keeps its own two (D53
-        // item 1): its tail and head have two coordinates
+        // two-dimensional entry beside one in three keeps its own two (LISTS-2.2): its tail and head have two coordinates
         expect(await write("headX1", "9")).eqls({
             first: "(0, 0) (9, 4)",
             second: "(1, 1) (4, 5); (1, 1) (4, 5)",
@@ -1770,9 +1821,9 @@ describe("Point and vector lists as list components @group4", async () => {
                 vStyle: "red, orange; red vector",
                 constraints: "false, false, true; true, true",
                 // An index into the coordinates of an entry selects an entry of
-                // that math, as `$P.coords[1]` does (D80; it named nothing,
+                // that math, as `$P.coords[1]` does (NAMES-1.3; it named nothing,
                 // #2413). After the list (`$pl.coords[1]`) it names nothing: a
-                // property after a list is its own (D59).
+                // property after a list is its own (LISTS-2.3).
                 coords: "3; ＿",
             });
 
@@ -1946,7 +1997,7 @@ describe("Point and vector lists as list components @group4", async () => {
             );
             const sv = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            // each list is one response holding it (D84), decided at load
+            // each list is one response holding it (ANSWERS-1.2), decided at load
             expect(
                 await responseTypes(core, await resolvePathToNodeIdx("a")),
             ).eqls(["pointList", "vectorList"]);

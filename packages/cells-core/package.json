@@ -15,8 +15,10 @@
     "scripts": {
         "build": "npm run build:rust",
         "build:rust": "wireit",
+        "build:rust:test": "wireit",
         "test": "wireit",
-        "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && node scripts/capabilities-check.mjs",
+        "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && node scripts/capabilities-check.mjs && node scripts/adr-index.mjs --check",
+        "adr-index": "node scripts/adr-index.mjs",
         "doc": "RUSTDOCFLAGS='-D warnings' cargo doc -p cells-core --no-deps --document-private-items --features testing",
         "doc:public": "RUSTDOCFLAGS='-D warnings' cargo doc -p cells-core --no-deps --features testing",
         "fixtures": "wireit",
@@ -30,8 +32,9 @@
     "repository": "github:Doenet/DoenetML",
     "wireit": {
         "build:rust": {
-            "command": "npx wasm-pack build crates/cells-wasm --target web --release --out-dir ../../pkg --out-name cells_wasm",
+            "command": "node scripts/build-wasm.mjs",
             "files": [
+                "scripts/build-wasm.mjs",
                 "crates/**/*.rs",
                 "crates/**/Cargo.toml",
                 "Cargo.toml",
@@ -39,6 +42,22 @@
             ],
             "output": [
                 "pkg/**"
+            ],
+            "dependencies": [
+                "../doenetml-worker-rust:build:rust"
+            ]
+        },
+        "build:rust:test": {
+            "command": "node scripts/build-wasm.mjs --test-trap",
+            "files": [
+                "scripts/build-wasm.mjs",
+                "crates/**/*.rs",
+                "crates/**/Cargo.toml",
+                "Cargo.toml",
+                "Cargo.lock"
+            ],
+            "output": [
+                "pkg-test/**"
             ],
             "dependencies": [
                 "../doenetml-worker-rust:build:rust"
@@ -54,6 +73,8 @@
                 "docs/guide/**",
                 "scripts/**",
                 "fixtures/sir.doenet",
+                "fuzz/seeds/**",
+                "fuzz/regressions/**",
                 "Cargo.toml",
                 "Cargo.lock"
             ],

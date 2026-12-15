@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::components::{EntryKind, ListShape, PropAt};
+use crate::fmath;
 
 /// The component table as parallel arrays indexed by [`CompIdx`]. Props are
 /// implicit: component `c` of type `k` owns `prop_cells[prop_base[c] + i]` for
@@ -83,6 +84,19 @@ impl ComponentTable {
             .attributes
             .iter()
             .position(|a| a.kind == crate::components::AttrKind::Component)?;
+        self.linked(c, attr as u16).next()
+    }
+
+    /// The component `c`'s `Link` attribute names, resolved in its scope:
+    /// a `<ref to="$sec">`'s target, the component its `linkText` reads
+    /// (#2947); none for a link written as text.
+    pub fn link_target(&self, c: CompIdx) -> Option<CompIdx> {
+        let ty = self.component_type[c.index()];
+        let attr = ty
+            .def()
+            .attributes
+            .iter()
+            .position(|a| a.kind == crate::components::AttrKind::Link)?;
         self.linked(c, attr as u16).next()
     }
 
@@ -362,7 +376,7 @@ impl Document {
         {
             return;
         }
-        // A `<sort>` or `<shuffle>` of components (D46 part 2) shows them
+        // A `<sort>` or `<shuffle>` of components (LISTS-2.5) shows them
         // in its order (`componentOrder`, after its entries): content one
         // after another, objects separated by commas.
         if ty
@@ -892,7 +906,7 @@ pub(crate) fn format_number(v: f64) -> String {
     }
     let s = format!(
         "{:.*}",
-        (9 - v.abs().log10().floor() as i32).clamp(0, 15) as usize,
+        (9 - fmath::log10(v.abs()).floor() as i32).clamp(0, 15) as usize,
         v
     );
     s.trim_end_matches('0').trim_end_matches('.').to_string()

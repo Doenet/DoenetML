@@ -776,8 +776,8 @@ describe("MathList tag tests @group3", async () => {
         await check_items(maxNum);
     });
 
-    // A math is one value; several values are a list (option D, which
-    // amends D46.9). A `<math>` written with a comma outside brackets as a
+    // A math is one value; several values are a list (option D, now
+    // LISTS-1.7). A `<math>` written with a comma outside brackets as a
     // child of a list is an error at load, suggesting the items be written
     // in the list; a tuple is one entry.
     it(
@@ -806,8 +806,8 @@ describe("MathList tag tests @group3", async () => {
                 "doenet-e0098",
                 "doenet-e0098",
             ]);
-            expect(errors[0].message).toContain("`<mathList>b,c,d</mathList>`");
-            expect(errors[1].message).toContain("`<mathList>e,f</mathList>`");
+            expect(errors[0].message).toContain("`<list>b,c,d</list>`");
+            expect(errors[1].message).toContain("`<list>e,f</list>`");
 
             await test_mathList({
                 resolvePathToNodeIdx,
@@ -830,7 +830,7 @@ describe("MathList tag tests @group3", async () => {
         });
         const errors = getDiagnosticsByType(core).errors;
         expect(errors.map((e: any) => e.code)).eqls(["doenet-e0098"]);
-        expect(errors[0].message).toContain("`<mathList>a,b,c,d,e</mathList>`");
+        expect(errors[0].message).toContain("`<list>a,b,c,d,e</list>`");
     });
 
     // a math whose value is a list is one entry (option D)
@@ -839,7 +839,7 @@ describe("MathList tag tests @group3", async () => {
         { tags: ["internal"] },
         async () => {
             // a math whose value is a list is computed: a written one would be
-            // `doenet-e0098` (D81)
+            // `doenet-e0098` (LISTS-1.7)
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <convertSetToList name="m">{a,b,c,d,e}</convertSetToList>
@@ -850,7 +850,7 @@ describe("MathList tag tests @group3", async () => {
     <p name="p2">Copied math: $m</p>
 
     <p name="p3">Copied mathList: $ml</p>
-    <p name="p4">$ml.numComponents</p>
+    <p name="p4">$ml.numItems</p>
 
     `,
             });
@@ -1031,9 +1031,8 @@ describe("MathList tag tests @group3", async () => {
                 name: "ml2",
                 maths: ["x", "a", "b", "c", "y", "a", "b", "c"],
                 pName: "p2",
-                // the hidden child is not drawn, but keeps its place (D29)
-                // a reference to the hidden list is hidden with it (D9,
-                // D66 decision 1); the `extend` with `hide="false"` is shown
+                // the hidden child is not drawn, but keeps its place (LISTS-1.5)
+                // a reference to the hidden list is hidden with it (INHERITANCE-2.4); the `extend` with `hide="false"` is shown
                 text: "x, a, b, c",
             });
 
@@ -1051,7 +1050,7 @@ describe("MathList tag tests @group3", async () => {
     it("mathList does not force composite replacement, even in boolean", async () => {
         // A reference past the end of a list is a blank (`$nothing`, which
         // names nothing whatever the document does, is the error in its
-        // place, DIAGNOSTICS-2.7) entry (D40), which equals nothing, so the
+        // place, DIAGNOSTICS-2.7) entry (VALUES-2.3), which equals nothing, so the
         // lists differ; without it they are equal
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -1626,7 +1625,7 @@ describe("MathList tag tests @group3", async () => {
 
         const stateVariables = await core.returnAllStateVariables(false, true);
         // a math is one value, so a list in it outside brackets is a type
-        // mismatch, a blank (D81 item 5); in brackets it is its items (D82)
+        // mismatch, a blank (LISTS-1.7); in brackets it is its items (LISTS-2.9)
         expect(
             stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
                 .tree,
@@ -1724,7 +1723,7 @@ describe("MathList tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("pLatex")].stateValues
                 .text,
         ).eq("Latex: \\frac{x}{y}, a^{b}");
-        // A list's text and LaTeX are not properties of its own (D59):
+        // A list's text and LaTeX are not properties of its own (LISTS-2.3):
         // `$ml.text` and `$ml.latex` name nothing.
         expect(
             stateVariables[await resolvePathToNodeIdx("pOld")].stateValues.text,

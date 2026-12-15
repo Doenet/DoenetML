@@ -1,925 +1,1723 @@
 # References and `extend`
 
-What a bare reference `$x` and an `extend` mean. A `copy` is in [copies.md](copies.md),
-how a name is found in [names.md](names.md).
+What a bare reference `$x` and an `extend` mean. A `copy` is in [copies.md](copies.md), how a name
+is found in [names.md](names.md).
 
 Part of the [DoenetML principles](README.md). `REFERENCES-1.n` are Tier 1, author guarantees;
 `REFERENCES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript
+core and the cells core, except where Coverage gaps says otherwise. A result reads "shows" for what
+the rendered document shows, and `＿` for a blank; an input shows its
+value in brackets, `[x]`, and a graph or an answer shows as `[graph]` or `[answer]`. "Type `x` in
+`mi`" is a reader entering `x` in the input `mi`; "check `b`" checks the boolean input `b`. A
+diagnostic is given by its level and the text it marks; its code and words are today's
+(DIAGNOSTICS' Tier 3 note).
 
-`RS/` is `packages/doenetml-worker-rust/lib-doenetml-core/src/dast/ref_resolve/`.
-
-## The three forms in one picture
+## The forms in one picture
 
 | Form | What it is | State | References inside the source |
 |---|---|---|---|
 | `$x` | x itself, shown again | shared with x | keep the meaning they have in x |
-| `<T extend="$x" …/>` | x itself, with the changes written on it | shared with x | keep the meaning they have in x |
-| `<T copy="$x" …/>` | x's DoenetML written again here: no reader state, its own random choices | its own, starting as written | keep the meaning they have in x (COPIES-1.6) |
-| `<T copyWithState="$x" …/>` | x's DoenetML pasted here, with the reader's current state and x's random choices | its own, starting from x's | keep the meaning they have in x (COPIES-1.6) |
+| `<T extend="$x" …/>` | x itself, with the changes written on it | shared with x | keep the meaning they have in x, or name the extend's counterpart (REFERENCES-1.8) |
+| `<T copy="$x" …/>` | x's DoenetML written again here: no reader state, its own random choices | its own, starting as written | COPIES-1.4, COPIES-1.6 |
+| `<T copyWithState="$x" …/>` | x's DoenetML pasted here, with the reader's current state and x's random choices | its own, starting from x's | COPIES-1.4, COPIES-1.6 |
 
-`copy` and `copyWithState` are D33's two forms. Through 0.7, `copy` meant what `copyWithState`
-means now. Below, "a copy" means either form unless a principle names one.
-
-Everything below refines this table.
+For the author, one sentence: an `extend` is the same component, with your changes; a reference is
+the extend with no changes.
 
 ---
 
-### REFERENCES-1.1: a tag you write makes that tag
-In a document without errors, `<T extend="$x" …>…</T>` always makes exactly one T, whatever x
-holds. The same holds for `copy` and `copyWithState`. An author who writes `<math>` can rely on
-a math: `$x + 1`, `$x.value` and an answer that checks `$x` all read one.
+## What a reference is
 
-**The T can be missing** (D37, VALUES-1.2). A tag whose source is missing is itself missing, whatever
-it adds: its own children and attributes don't make it something else. A missing tag shows `＿`
-inline and is not drawn in a graph. It is not `<T/>`: `<text/>` is still `""`, `<number/>` `NaN`,
-`<boolean/>` `false`, `<point/>` (0, 0).
+### REFERENCES-1.1: a tag you write makes that tag; while its source is missing, the tag is missing
 
-| Written | Shows while the source is missing |
+**Rule.** `<T extend="$x" …>…</T>` makes exactly one T, whatever x holds, so a `<math>` can be read
+as a math (`$e + 1`, `$e.value`, an answer that checks `$e`). Whether a T can be made from x is
+decided at load, from the DoenetML alone (REFERENCES-2.2); x need not be there.
+
+While x is missing (an index that names nothing now, a value that doesn't convert, no case shown,
+a case holding nothing) the tag is missing too, whatever it adds: it shows `＿` inline, isn't drawn
+in a graph, and a missing input has no box, so the reader can't type into what a link will later
+replace. A name on it reads it as missing, and `hide` still hides it. A missing tag is not `<T/>`:
+`<number/>` is `NaN`, a missing `<number>` is `＿`. When x is there again, the tag is made from it
+again, with its own attributes and children. Each cause is reported as for the bare reference: an
+error at the reference when the DoenetML proves it can never name anything (DIAGNOSTICS-2.7), an
+info while a value decides it (DIAGNOSTICS-2.2).
+
+**Examples.**
+| Written | Result |
 |---|---|
-| `<math extend="$nothing"/>` | `＿` |
-| `<p extend="$nothing">hi</p>` | `＿` |
-| `<mathInput extend="$nothing"/>` | `＿`, with no input box |
-| `<point extend="$nothing"/>` in a graph | not drawn |
-| `<p extend="$r[$i]">note</p>` while the index names nothing | `＿`, until it names an iteration |
+| `<p><math extend="$nothing"/></p><p>a</p>` | shows an error box, then `a`; an error at `$nothing` (today `e0104`) |
+| `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<math>` (today `i0054`). Type `1` in `i`: `1, 2 [1] 1`, and no info |
+| `<list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>` | shows `1, 2 [3] ＿`, with an info at the `<number>` |
+| `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>` | shows `1 2 [3] ＿ end`, with an info at the `<p>`. Type `1` in `i`: `1 2 [1] 1note end` |
+| `<repeat name="r" for="1 2"><mathInput name="mi"/></repeat><mathInput name="i" prefill="3"/><p><mathInput extend="$r[$i].mi"/></p>` | shows `[] [] [3] ＿`, with an info at the extend. Type `2` in `i`: `[] [] [2] []` |
+| `<mathInput name="mi" prefill="(1,2)"/><graph><point name="P" extend="$mi"/></graph><p>$P.x</p>` | shows `[(1, 2)] [graph] 1`. Type `x` in `mi`: `[x] [graph] ＿`, P not drawn, with an info at the `<point>` (today `i0053`) |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case></conditionalContent><p><math extend="$cc"/></p>` | shows `[false] ＿`, with an info at the `<math>` (today `i0055`). Check `b`: `[true] 1 1` |
+| `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math name="m" extend="$l[$i]"/> $m.value</p>` | shows `1, 2 [3] ＿ ＿`, with an info at the `<math>` |
+| `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]" hide/>a</p>` | shows `1, 2 [3] a`, with an info at the `<math>` |
 
-A name on a missing tag reads it as missing. `hide` still hides it. A missing input has no box,
-so the reader can't type into something a link will later replace.
+**Exceptions.**
+- An entry that has no value yet but can be written (`<text extend="$ci.selectedValue"/>` before a
+  choice, `<feedback extend="$aw.feedback"/>`) is linked to the entry, so a write reaches it, and is
+  not missing; the bare `$ci.selectedValue` is `＿`.
+- A `<group>` or list made from what is missing: it holds nothing (VALUES-1.2).
+- Which pairs of types are allowed: REFERENCES-2.2.
 
-**Type is decided at load; presence is not required.** Whether a T can be made from x is decided
-from the DoenetML alone. It is an error only when the DoenetML can't guarantee *the type*: an
-unrelated pair, mixed types, or a composite that can hold several components (REFERENCES-2.2). When x may
-hold nothing, the tag is missing while it does:
+**Why.** An author who writes `<math>` needs to know it is a math. A value that is sometimes missing
+is still of its type, so presence needn't be guaranteed for the type to be.
 
-| Cause | Diagnostic | While it lasts |
-|---|---|---|
-| no referent, an ambiguous name, a property the type doesn't have, a literal index below 1 | the same error as the bare reference (`e0104`–`e0106`, DIAGNOSTICS-2.7, **done by #2855**); the cases of #2674 still open keep the warning (`w0104`, `w0181`) | missing, for good, shown as the error where its parent can show one, else with the error after the tag holding it (with the warning for the cases still open) |
-| a name or index D74's every-branch rule rejects | the same error as the bare reference (`e0093`–`e0095`, since #2679) | in error |
-| no case active, a `<conditionalContent>` with no `<else>`, a case or option holding nothing | info | missing while no case holds one |
-| an index that names nothing because of its value | info `i0054` | missing until it names one |
-| a value that does not convert (`<point extend="$mi"/>` while mi is not a tuple) | info `i0053` | missing until it converts |
+**Related.** REFERENCES-1.2, REFERENCES-2.2, COPIES-1.8, VALUES-1.2, DIAGNOSTICS-2.2,
+DIAGNOSTICS-2.7, CHOICES-1.5.
 
-So the bare form and the tag report the same diagnostics, at the same level (REFERENCES-1.2).
+**Status.** Known violations: #3235 (the JavaScript core's flat document names a missing tag by its
+type, with `<T/>`'s value; a missing label reads `""`; a few missing tags made through a `<group>`
+or a repeat's iteration lack their info).
 
-**Done by #2458** (closing #2456):
-- a missing tag is a component of its type, with its own attributes (so `hide` hides it) and none
-  of its children, holding `<T/>`'s value with `valueMissing` true. It is drawn by the shared
-  `_blank` renderer. A composite or list tag whose source is missing (`<group extend="$nothing"/>`,
-  `<numberList extend="$nothing"/>`) is a `_missing`, one blank;
-- on a tag, `w0104`, `w0105`, `w0181` and `w0183` are warnings with the tag missing. The `noElse`
-  reason of `e0064` is gone. A `<conditionalContent>` with no `<else>`, or a branch holding
-  nothing, gives a missing tag with the new info **`doenet-i0055`** while no case is true;
-- `i0053` and `i0054` say the tag is missing. A tag's `i0054` is left out where a warning or
-  error at the tag, or in its `extend`/`copy` reference, already says why.
+**Cases.**
 
-**Known violations and gaps:**
-- **A bare reference's index info is postponed to the new core (#2281).** A bare `$r[$i]` that
-  names nothing shows `＿` but reports as before D37: silent past the end, a `w0104` for a
-  dynamic index below 1 that stays after the index changes, and `w0181` past what a composite
-  made, which can go stale. Deciding its info again after every update made a 1000-iteration
-  repeat with 2000 bare indexed references about 30 ms slower per update, so it was taken out.
-  The tag form has its `i0054`;
-- **fixed by #2524:** a list tag over an index that names nothing at run time holds one blank
-  entry, and a list keeps a missing entry as a blank (`<mathList>$l[5] 2</mathList>` is `＿, 2`);
-- **fixed by #2524** (closing #2244): a list extend through a path resolved only at run time
-  (`<mathList extend="$r[1].ml"/>`) follows the list it names, and its `fixed`;
-- a `<group>` tag of an index that names nothing (`<group extend="$r[$i]"/>`) shows nothing with
-  `w0181`/`w0104`. It is not a scalar tag, so it is not made missing;
-- a tag of an iteration has its `i0054` until the iteration is made, but not again once the
-  repeat shrinks past it: the iteration is withheld, and the tag is missing with no info;
-- a `<group>` holding a `<conditionalContent>` with no `<else>`, as a scalar tag, is missing
-  without `i0055`, and so is a tag of a case or option written empty;
-- **a deliberate exception:** a tag of an array entry that has no value yet but can be written
-  (`<text extend="$ci.selectedValue"/>` before a choice, `<feedback extend="$award.feedback"/>`)
-  is not missing, because it is linked to the entry so that a write reaches it. The bare
-  `$ci.selectedValue` is `＿`;
-- a missing `<label>` used as a point's or input's label shows `""`, and a bare reference to a
-  missing `<label>` reads `""`, since it is a copy rather than a value reference;
-- an entry of `_repeatValueList` (a repeat whose iteration is one `<number>`) does not carry
-  missingness, so `$r[1].m.value` of a missing `m` reads `NaN`;
-- `<group><group/><math/></group>`, one component beside a child that holds nothing, is not
-  decided at load;
-- B22 (a nested `<conditionalContent>` or `<select>`, or a component reached through a `_copy`)
-  was fixed by #2484: the one component a composite holds is found through references.
+```yaml case
+name: a tag whose referent can never be found is an error at the reference
+doenetML: <p><math extend="$nothing"/></p><p>a</p>
+expect:
+    shows: ⟦e0104⟧ a
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    cells: { ref: "#3075", reason: "a blank and the box, the error not marked as the bare one's" }
+```
 
-History: #2447 (closing #2445) implemented D36, deciding at load and making a missing referent on
-a tag an error. D37 kept the load-time type check and reversed the errors for missing (#2458).
+```yaml case
+name: a tag of an index that names nothing now is missing, with an info, until it names one
+doenetML: <list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]"/></p>
+expect:
+    shows: 1, 2 [3] ＿
+    diagnostics:
+        - { level: info, marks: '<math extend="$l[$i]"/>', code: doenet-i0054 }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          shows: 1, 2 [1] 1
+          diagnostics: []
+expectedFailures:
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: a missing number is a blank, not NaN
+doenetML: <list name="l" type="number">1 2</list><mathInput name="i" prefill="3"/><p><number extend="$l[$i]"/></p>
+expect:
+    shows: 1, 2 [3] ＿
+    diagnostics:
+        - { level: info, marks: '<number extend="$l[$i]"/>', code: doenet-i0054 }
+expectedFailures:
+    js: { ref: "#3235", reason: the flat document shows the missing <number> as NaN }
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: a missing container is a blank, and comes back with its own children
+doenetML: <repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat><mathInput name="i" prefill="3"/><p extend="$r[$i]">note</p><p>end</p>
+expect:
+    shows: 1 2 [3] ＿ end
+    diagnostics:
+        - { level: info, marks: '<p extend="$r[$i]">note</p>', code: doenet-i0054 }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          shows: 1 2 [1] 1note end
+          diagnostics: []
+expectedFailures:
+    js: { ref: "#3235", reason: the flat document shows the missing <p> as nothing }
+    cells: { ref: "#3163", reason: a <p> extend through an index is refused }
+```
+
+```yaml case
+name: a missing input has no box
+doenetML: <repeat name="r" for="1 2"><mathInput name="mi"/></repeat><mathInput name="i" prefill="3"/><p><mathInput extend="$r[$i].mi"/></p>
+expect:
+    shows: "[] [] [3] ＿"
+    diagnostics:
+        - { level: info, marks: '<mathInput extend="$r[$i].mi"/>', code: doenet-i0054 }
+steps:
+    - do: typeMath
+      name: i
+      value: "2"
+      expect:
+          shows: "[] [] [2] []"
+          diagnostics: []
+expectedFailures:
+    js: { ref: "#3235", reason: the flat document shows the missing input as a box }
+    cells: { ref: "#3163", reason: an input extend through an index is refused }
+```
+
+```yaml case
+name: a point from a value that isn't a tuple is missing, with an info, and not drawn
+doenetML: <mathInput name="mi" prefill="(1,2)"/><graph><point name="P" extend="$mi"/></graph><p>$P.x</p>
+expect:
+    shows: "[(1, 2)] [graph] 1"
+    diagnostics: []
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect:
+          shows: "[x] [graph] ＿"
+          diagnostics:
+              - { level: info, marks: <point name="P" extend="$mi"/>, code: doenet-i0053 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <point> from a <mathInput> is refused }
+```
+
+```yaml case
+name: a tag of a conditionalContent holding nothing now is missing, with an info
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case></conditionalContent><p><math extend="$cc"/></p>
+expect:
+    shows: "[false] ＿"
+    diagnostics:
+        - { level: info, marks: <math extend="$cc"/>, code: doenet-i0055 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 1 1"
+          diagnostics: []
+expectedFailures:
+    cells: { ref: "#3163", reason: a <math> from a <conditionalContent> is refused }
+```
+
+```yaml case
+name: a name on a missing tag reads it as missing
+doenetML: <list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math name="m" extend="$l[$i]"/> $m.value</p>
+expect:
+    shows: 1, 2 [3] ＿ ＿
+    diagnostics:
+        - { level: info, marks: '<math name="m" extend="$l[$i]"/>', code: doenet-i0054 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: hide still hides a missing tag
+doenetML: <list name="l">1 2</list><mathInput name="i" prefill="3"/><p><math extend="$l[$i]" hide/>a</p>
+expect:
+    shows: 1, 2 [3] a
+    diagnostics:
+        - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no info }
+```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
-`$x` means `<T extend="$x"/>`, where T is the referent's own tag. Write the `extend` out only to
-change the type, or to add a name, attributes or children.
 
-The equivalence holds both ways, missing included (D37, #2458). With no referent, `$m` and
-`<math extend="$m"/>` are both a blank, with the same warning. **Known violation:** an index that
-names nothing has `i0054` on a tag but not bare (REFERENCES-1.1; postponed to the new core).
+**Rule.** `$x` means `<T extend="$x"/>`, where T is the tag `$x` stands for: x's own tag, or an
+input's value type (REFERENCES-1.3). The two show, link and report the same, a missing referent
+included. Write the `extend` out only to change the type, or to add a name, attributes or children;
+once it has any of these it is no longer the bare form.
 
-Exceptions:
-- An extend of a `case`, `else` or `option` is an error, bare `$c` included (D32, REFERENCES-1.9). Such a
-  part means something only inside the tag that chooses it.
-- An extend stops being bare-equivalent as soon as it has a name, an attribute, children or a
-  different type.
-- A name alone already changes the click identity (REFERENCES-2.3).
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math name="m">x</math><p>$m</p><p><math extend="$m"/></p>` | shows `x x x` |
+| `<p>$nothing</p><p><math extend="$nothing"/></p>` | shows two error boxes; an error at each `$nothing` |
+| `<mathInput name="mi" prefill="x"/><p>$mi <math extend="$mi"/></p>` | shows `[x] x x`. Type `y` in `mi`: `[y] y y` |
+| `<list name="l">1 2</list><mathInput name="i" prefill="3"/><p>$l[$i]</p>` | shows `1, 2 [3] ＿`, with an info at `$l[$i]`. Type `1` in `i`: `1, 2 [1] 1` |
+| `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>` | shows `a`, then an error box; an error at `$c` (today `e0061`) |
+
+**Exceptions.**
+- A `<case>`, `<else>` or `<option>` can't be extended, bare `$c` included: REFERENCES-1.9.
+- A name alone already changes the click identity: REFERENCES-2.3.
+
+**Why.** Authors write `$x` all the time; it must mean the one thing they can also write out.
+
+**Related.** REFERENCES-1.1, REFERENCES-1.3, REFERENCES-2.1, REFERENCES-1.9, VALUES-1.5.
+
+**Status.** Known violations: #1499 (a bare index that names nothing now has no info).
+
+**Cases.**
+
+```yaml case
+name: $m and <math extend="$m"/> show the same
+doenetML: <math name="m">x</math><p>$m</p><p><math extend="$m"/></p>
+expect: { shows: x x x }
+```
+
+```yaml case
+name: with no referent, the bare form and the tag report the same error
+doenetML: <p>$nothing</p><p><math extend="$nothing"/></p>
+expect:
+    shows: ⟦e0104⟧ ⟦e0104⟧
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the tag shows a blank beside its box }
+```
+
+```yaml case
+name: a bare reference to an input and a math made from it agree
+doenetML: <mathInput name="mi" prefill="x"/><p>$mi <math extend="$mi"/></p>
+expect: { shows: "[x] x x" }
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[y] y y" }
+```
+
+```yaml case
+name: a bare index that names nothing now is a blank with an info, as the tag is
+doenetML: <list name="l">1 2</list><mathInput name="i" prefill="3"/><p>$l[$i]</p>
+expect:
+    shows: 1, 2 [3] ＿
+    diagnostics:
+        - { level: info, marks: "$l[$i]", code: doenet-i0054 }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect:
+          shows: 1, 2 [1] 1
+          diagnostics: []
+expectedFailures:
+    js: { ref: "#1499", reason: a bare index past an end that can change has no info }
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: a bare reference to a case is an error, as its extend is
+doenetML: <conditionalContent><case name="c" condition="true">a</case></conditionalContent><p>$c</p>
+expect:
+    shows: a ⟦e0061⟧
+    diagnostics:
+        - { level: error, marks: $c, code: doenet-e0061 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a named case is refused with a warning }
+```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
-The two forms are built the same way, so they behave the same in every container. That
-includes `fixed` containers, `<math>…+1</math>` and `<text>…!</text>`, and holds before and after
-the source is hidden.
 
-Evidence:
-- `T/copying/extend_parity.test.ts:52` "are made and shown the same way": 7 references ×
-  4 containers;
-- #2233.
+**Rule.** The two forms are built the same way, so they agree on every property and behave the
+same in every container: in a `fixed` one, as an operand (`<math>$m+1</math>`), in a `<text>`, and
+before and after the source is hidden.
 
-Code: `packages/doenetml-worker-rust/lib-doenetml-core/src/dast/ref_expand.rs:43-91` turns bare
-into extend. `W/utils/dast/valueReferences.ts:780` `unadornedExtendType` plans both the same way.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math name="m">x</math><p><math>$m+1</math> <math><math extend="$m"/>+1</math></p>` | shows `x x + 1 x + 1` |
+| `<number name="n" displayDigits="2">3.14159</number><p>$n <number extend="$n"/></p>` | shows `3.1 3.1 3.1` |
 
-### REFERENCES-1.3: a bare reference to an input is the input's value
-`$mi` is the math the reader entered, not a second input. `<mathInput extend="$mi"/>` gives a
-second input tied to the first. So for these components, a bare reference and the unadorned
-extend differ.
+**Related.** REFERENCES-1.2, INHERITANCE-2.4.
 
-**[probe]** `<p>$mi $ti $bi $s</p>` (a mathInput, a textInput, a booleanInput and a slider)
-holds four value references. `<p><mathInput extend="$mi"/></p>` holds a `mathInput`.
+**Status.** Holds.
 
-The mechanism is `variableForImplicitProp` on the referent's class
-(`W/components/abstract/Copy.js:493-595`). An implicit prop is used unless `createComponentOfType`
-names the referent's own type, which the written-out extend does.
-- **Classes that read as a different type:** every input (`Input.js`, `MathInput`, `TextInput`,
-  `BooleanInput`, `ChoiceInput`, `Slider`, `MatrixInput`, `FractionInput`, `CodeEditor`,
-  `SubsetOfRealsInput`, `OrbitalDiagramInput`), `Answer` (`submittedResponses`), `Award`
-  (`awarded`) and `Choice` (`submitted`).
-- **Classes where it is only an optimization:** `Math`, `Text`, `Number`, `Boolean` and `Label`
-  read their own `value`, which gives the same type.
+**Cases.**
 
-Evidence: `T/copying/extend_references.test.ts:6040` "implicitProp from an input", `:6172`
-"references of composites ignore implicitProp", and `:6209` (`$repeat[1]` gives an input, while
-`$repeat[1].mi` gives a math).
+```yaml case
+name: as an operand, the two forms agree
+doenetML: <math name="m">x</math><p><math>$m+1</math> <math><math extend="$m"/>+1</math></p>
+expect: { shows: x x + 1 x + 1 }
+```
 
-The input case is a long-standing author idiom. The answer, award and choice cases are less
-obvious, and none is documented as a rule (D21).
+```yaml case
+name: the two forms show the source's display settings alike
+doenetML: <number name="n" displayDigits="2">3.14159</number><p>$n <number extend="$n"/></p>
+expect: { shows: 3.1 3.1 3.1 }
+```
 
-**A written input is never its value** (decided November 2026, on review of #2716; D46 part 2
-item 1 as amended). An input written as a tag is an input: it is shown where it is written. So
-it may be a child only of a tag that shows its children: a container (`<p>`, a section,
-`<graph>`, `<answer>`, …) or a composite that shows what it holds (a `<group>`, a case, an
-option, a repeat's template). **Not in a `<label>`, `<title>` or `<shortDescription>`**
-(decided): these name something, often an input, in a few words, and an input inside one has no
-meaning, so it is `e0100` too. **Not in a `<ref>`** (decided December 2026, on review of #2716):
-its children are the text of a link, clicked as a whole, so an input there can't be used; a
-reference there (`<ref to="$s">go to $mi</ref>`) is the input's value. **Not in a `<choice>` of an inline `<choiceInput>`**
-(decided, revised December 2026): an inline choice input is a dropdown and can't show an input
-in a choice, so it is `e0100` there. A choice of a choice input that is not inline (radio
-buttons or checkboxes) shows its content and may hold an input
-(`<choiceInput><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>`,
-pinned in `test-cypress/…/tagSpecific/choiceinput.cy.js`). **`inline` is a literal attribute, decided at load**
-(decided December 2026): whether a choice input is a dropdown or a list of choices is part of
-what it is, not a value that changes, so this error is decided at load (DIAGNOSTICS-1.1). A reference
-there (`inline="$b"`) is an error at load, as for other literal attributes (D63); `inline` was a
-`<boolean>` attribute before. The converter (#2457) reports a document that wrote one. **The
-same for an inline `<answer>`** (decided December 2026): its choices are an inline choice
-input's, so an input in one is `e0100`, and an `<answer>`'s `inline` is literal too
-(`inline="$b"` is `e0090`). A `<choiceInput>` or `<answer>` made with `copy` or `extend` is
-inline by its own written `inline`, else by its source's (through copies of copies), else, for a
-`<choiceInput>`, by an inline `<answer>` holding it. **Allowed in a `<caption>` or a
-`<description>`:** they can hold long rendered content, paragraphs included, where an author may
-want an input; there is no reason to refuse it unless it causes a problem. **Allowed in a `<setup>`**
-(decided): a `<setup>` neither shows nor reads its children; it defines components to be
-referenced elsewhere. An input there is not shown itself: `$mi` is its value, and
-`<mathInput extend="$mi"/>` shows it, in as many places as the author wants, all tied to the one
-input. A tag that does not show its children but reads them
-(a value tag such as `<math>` or `<boolean>`, an operator such as `<sum>`, a `<when>`, a list, a
-`<sort>`, `<shuffle>` or `<collect>`, a list operator such as `<sortIndices>`, `<tally>` or
-`<argMin>`, a graphical object such as `<point>`; also a `<mathInput>`, `<matrixInput>` or
-`<textInput>`, which read their children, other than their own `<label>` and descriptions, as
-their value) may not hold one: it is an error at load,
-`doenet-e0100`, at the input, suggesting the input written outside with a name and `$name`
-where its value is wanted. This holds also when the input is the one component of a wrapper
-there (LISTS-2.4). **It holds at any depth** (decided December 2026, on review of #2716): an input
-must be written where it is shown, so it is `e0100` whenever any tag around it, up to a
-`<setup>`, does not show its children. A wrapper of several holding an input and other content
-(`<tally><group><mathInput/> <math>4</math></group></tally>`), or a `<p>` holding one, is the
-same error under a `<tally>` or a `<math>`, since nothing under them is shown. Under a tag that
-*does* show its items, a wrapper of several is content and is shown, so an input in it is
-valid: `<shuffle><group><mathInput/> text</group> …</shuffle>` shuffles the parts, inputs and
-all; so does a `<list>` of content (D46 part 1 item 12). Only the input written directly as an
-item, or as a wrapper's one component, is an error there, since it would stand for a value.
-A `<callAction>`'s children are what its action adds, neither shown nor read in place, and
-may be any tag. **A `copy` pastes an input** (decided December 2026, on review of #2716; COPIES-1.1):
-a `copy` or `copyWithState` is its source's DoenetML pasted in place, so an input the source
-holds is a new input written where the copy is, not a value and not tied to the source. In a
-tag that doesn't show its children, the copy is `e0100` (at any depth of the source; in a
-`<list>`, `<sort>` or `<shuffle>`, when the source is the input alone or a wrapper of one); for
-the value, write a reference. In a tag that shows its children, the copy shows its own input,
-unlinked: `copy` from the written prefill, `copyWithState` from the source's state when made
-(D33). A copy of another tag than its source's is made from the source's value (D26, REFERENCES-2.2) and
-is no error.
+### REFERENCES-1.3: a reference that names an input is its value; one to what shows content shows it again
 
-**Fixed by #2773** (closing #2731): an input in a `<textInput>` is `e0100`; a copy through an iteration (`copy="$r[1].g"`) is read; an input made from an `<answer>` is `e0065`; a copy of an inline choice input pasting an input in a choice is `e0100`; `e0057` no longer beside `e0100`. **Known violations:** **fixed by #2716:** a written input was read as its value, or dropped, in
-lists, sorts, value tags, operators, the list operators, a `<matrix>`'s rows, a `<label>`, a
-`<ref>` and an inline choice; each is `e0100` now (a `<choiceInput>` in `<considerAsResponses>`
-stopped the document). **Left (#2731):** an input in a `<textInput>` is `w0107` from its sugar's
-`<text>`, not `e0100`; a `copy` whose source is named through an index (`copy="$r[1].g"`) is not
-read at load, so its pasted input is no `e0100`; `<choiceInput copy="$a0">` of an `<answer>`
-gets a false `e0100` (read as inline at load, not as the document runs); a copy of an inline
-choice input pastes an input in a choice shown as `＿`, with no diagnostic.
-
-**What a reference to something holding an input gives** (decided December 2026; issue
-#2727). One meaning per place:
-1. **A reference that names an input is its value, everywhere**: `$mi`, and a path ending at
-   the input (`$g.mi`, `$r[1].mi`, `$s.mi`).
+**Rule.** One meaning per place:
+1. **A reference that names an input is its value, everywhere:** `$mi`, and a path ending at the
+   input (`$g.mi`, `$r[1].mi`). `<mathInput extend="$mi"/>` is the input again, a second box tied
+   to the first. The same holds for an `<answer>` with one response (its submitted response,
+   ANSWERS-1.2), an `<award>` (whether it was awarded) and a `<choice>` (whether it was submitted).
 2. **A bare reference to what shows content shows that content again**, its inputs as inputs
    linked to the originals: `$p`, `$g`, `$r[1]`, `$cc`, whatever the count, a group of one
-   included. Otherwise adding a second component to a group would flip `$g` from a value to an
-   input.
+   included. Adding a second component to a group doesn't flip `$g` from a value to an input.
 3. **Where a value is read, a wrapper of one stands for its component and an input for its
-   value** (LISTS-2.4 for the bare reference): in a value tag's content, a list, a sort, an operator
-   or an attribute, `$g` of a group holding one `<mathInput>` is mi's value (`<math>$g</math>`,
-   `<text>$g</text>`, `<sum>$g</sum>`, `<list>$g</list>`). A wrapper of several, or a container
-   (`$p`), is content there: the usual type mismatch. So no linked input lands where a value is
-   read, which `e0100` would refuse.
+   value:** in a value tag's content, a list, a sort, an operator or an attribute, `$g` of a group
+   holding one `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is
+   content there: a type mismatch (VALUES-1.4). So no linked input lands where a value is read.
 
-Today 1 and 2 hold (`extend_references.test.ts` "references of composites ignore
-implicitProp"). Since #2716, 3 holds for a wrapper of one in every tag that doesn't render its
-children and in attributes (`<text>$g</text>` is `7`, `<point x="$gs"/>` of a group holding a
-slider moves the slider). **Left (#2727, PR 89), each decided by the rules above:**
-- a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows its children but holds
-  no input (REFERENCES-1.3) and reads text, so `$g` there gives the value; today it shows the linked
-  input;
-- where the load decides a type, a wrapper of one is read as its input's value type
-  (`<list>$gs</list>` of a slider is a number list); today it is a math list;
-- a wrapper of several where a value is read is the type mismatch; today it is read (`$g2` is a
-  product in `<math>`, a sum in `<sum>`);
-- what a wrapper holds is counted at load (LISTS-2.4), not as the document runs (a group of an input
-  and a `<conditionalContent>`);
-- `<text>$g</text>` of a `<choiceInput>` is its value (`cat`); today a blank.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="mi" prefill="x"/><p>$mi</p><p><mathInput extend="$mi"/></p>` | shows `[x] x [x]`. Type `y` in `mi`: `[y] y [y]` |
+| `<textInput name="ti" prefill="hi"/><booleanInput name="bi"/><p>$ti $bi</p>` | shows `[hi] [false] hi false` |
+| `<group name="g"><mathInput name="mi" prefill="1"/></group><p>$g.mi</p>` | shows `[1] 1` |
+| `<group name="g"><mathInput name="mi" prefill="1"/></group><p>$g</p><p><math>$g + 1</math></p>` | shows `[1] [1] 1 + 1`. Type `2` in `mi`: `[2] [2] 2 + 1` |
+| `<p name="p">a <mathInput name="mi" prefill="1"/></p>$p` | shows `a [1] a [1]`. Type `2` in `mi`: `a [2] a [2]` |
+| `<group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>` | shows `[7] 7` |
+| `<answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>` | shows `[answer] false`. Type `x` in `mi`, submit `a`: `[answer] true` |
 
-Tier 3: that both forms are built as a `_ref` value reference is an implementation choice
-(the `_ref` assertions in `extend_parity.test.ts` and `extend_references.test.ts`).
+**Exceptions.**
+- What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
+- Where an input may be written at all: REFERENCES-1.11.
+- A hidden input's value is shown: INHERITANCE-2.4.
+
+**Why.** "A reference to an input is the value the reader entered" is a long-standing author idiom;
+`extend` with the input's tag is how to show the input twice.
+
+**Related.** REFERENCES-1.2, REFERENCES-1.11, LISTS-2.4, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2,
+INHERITANCE-2.4.
+
+**Status.** Open: #3192. Known violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`,
+`<choice>` or `<ref>` shows the linked input for `$g` where it should read its value; a wrapper of
+one isn't typed at load as its input's value; a wrapper of several is read, not a mismatch; what a
+wrapper holds is counted as the document runs).
+
+**Cases.**
+
+```yaml case
+name: a reference to an input is its value; an extend with its tag is the input again
+doenetML: <mathInput name="mi" prefill="x"/><p>$mi</p><p><mathInput extend="$mi"/></p>
+expect: { shows: "[x] x [x]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "[y] y [y]" }
+```
+
+```yaml case
+name: a text input and a boolean input are their values
+doenetML: <textInput name="ti" prefill="hi"/><booleanInput name="bi"/><p>$ti $bi</p>
+expect: { shows: "[hi] [false] hi false" }
+```
+
+```yaml case
+name: a path ending at an input is its value
+doenetML: <group name="g"><mathInput name="mi" prefill="1"/></group><p>$g.mi</p>
+expect: { shows: "[1] 1" }
+```
+
+```yaml case
+name: a bare group shows its input again, linked; where a value is read it is the value
+doenetML: <group name="g"><mathInput name="mi" prefill="1"/></group><p>$g</p><p><math>$g + 1</math></p>
+expect: { shows: "[1] [1] 1 + 1" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "[2] [2] 2 + 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a bare $g is refused }
+```
+
+```yaml case
+name: a bare reference to a paragraph shows its input again, linked
+doenetML: <p name="p">a <mathInput name="mi" prefill="1"/></p>$p
+expect: { shows: "a [1] a [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "a [2] a [2]" }
+```
+
+```yaml case
+name: a group of one input in a text is the input's value
+doenetML: <group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>
+expect: { shows: "[7] 7" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a bare $g is refused }
+```
+
+```yaml case
+name: a reference to an award is whether it was awarded
+doenetML: <answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>
+expect: { shows: "[answer] false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x
+      expect: {}
+    - do: submit
+      name: a
+      expect: { shows: "[answer] true" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a bare $aw is refused }
+```
+
+### REFERENCES-1.11: an input you write is shown where you write it
+
+**Rule.** An input written as a tag is an input, shown where it is written, never a value. So it may
+be written only where its parent, and every tag around that up to a `<setup>`, shows its children:
+a container (`<p>`, a section, a `<graph>`, an `<answer>`, a `<caption>`, a `<description>`, …), or
+what shows what it holds (a `<group>`, a case, an option, what is written inside a repeat, a
+`<shuffle>` or a `<list>` of content). Anywhere else it is an error at load at the input, which
+suggests writing the input outside with a name and `$name` where its value is wanted:
+- in a tag that reads its children rather than showing them: a value tag (`<math>`, `<boolean>`,
+  …), an operator, a `<when>`, a list of values, `<sort>`, `<collect>`, a list operator (`<tally>`,
+  `<sortIndices>`, …), a graphical object, or an input that reads its children as its value
+  (`<mathInput>`, `<textInput>`, `<matrixInput>`), its own label and descriptions aside;
+- in a `<label>`, `<title>` or `<shortDescription>`, which name something in a few words, and in a
+  `<ref>`, whose children are the text of one link; a reference there is the input's value;
+- in a `<choice>` of an inline `<choiceInput>` or `<answer>`, a dropdown. A choice input that is not
+  inline shows its choices' content and may hold an input. `inline` is written literally, decided at
+  load: `inline="$b"` is an error at the attribute.
+
+Under a tag that shows its items, only an input written as an item, or as a wrapper's one component,
+is the error, since it would stand for a value; a wrapper of several is content and is shown. A
+`<setup>` shows nothing: an input there is shown wherever `<mathInput extend="$mi"/>` is written,
+and `$mi` is its value. A `<callAction>`'s children are what it adds, and may be any tag. A `copy`
+pastes an input (COPIES-1.1): it is a new input where the copy is written, under the same rule.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math><mathInput/></math><p>a</p>` | shows an error box, then `a`; an error at `<mathInput/>` (today `e0100`) |
+| `<tally><group><mathInput/> <math>4</math></group></tally>` | shows an error box, then `1`; an error at `<mathInput/>` |
+| `<shuffle><group><mathInput/> text</group></shuffle>` | shows `[] text` |
+| `<choiceInput inline><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>` | an error at `<textInput prefill="alpha"/>` |
+| `<boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</choice><choice>b</choice></choiceInput>` | an error at `inline="$b"` (today `e0090`) |
+| `<mathInput name="mi" prefill="1"/><ref to="$mi">go to $mi</ref>` | shows `[1] go to 1` |
+| `<setup><mathInput name="mi" prefill="2"/></setup><p>$mi</p><p><mathInput extend="$mi"/><mathInput extend="$mi"/></p>` | shows `2 [2] [2]`. Type `3` in `mi`: `3 [3] [3]` |
+| `<mathInput name="mi" prefill="1"/><math><mathInput copy="$mi"/></math><p>a</p>` | shows `[1]`, an error box, then `a`; an error at `<mathInput copy="$mi"/>` |
+
+**Why.** An input written inside something that only reads a value would be a box nobody sees, or
+an input read as a number; the error says where it belongs.
+
+**Related.** REFERENCES-1.3, LISTS-2.5, COPIES-1.1, DIAGNOSTICS-1.1, TYPES-2.5.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+principle: LISTS-2.8
+name: an input in a group in a list of maths is an error, as in any list of values
+doenetML: <list type="math"><group><mathInput/> 4</group> 3</list>
+expect:
+    shows: ⟦e0100⟧ 4, 3
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a group in a list of values: cells-no-default-prop" }
+```
+
+```yaml case
+name: an input in a value tag is an error at the input
+doenetML: <math><mathInput/></math><p>a</p>
+expect:
+    shows: ⟦e0100⟧ a
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3075", reason: an unsupported error at the <math> }
+```
+
+```yaml case
+name: an input under a tag that reads its children is an error at any depth
+doenetML: <tally><group><mathInput/> <math>4</math></group></tally>
+expect:
+    shows: ⟦e0100⟧ 1
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3075", reason: an error at the <tally> }
+```
+
+```yaml case
+name: a wrapper of several under a tag that shows its items is content, inputs and all
+doenetML: <shuffle><group><mathInput/> text</group></shuffle>
+expect: { shows: "[] text" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <shuffle> of a <group> is refused }
+```
+
+```yaml case
+name: an input in a choice of an inline choice input is an error
+doenetML: <choiceInput inline><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>
+expect:
+    diagnostics:
+        - { level: error, marks: <textInput prefill="alpha"/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
+```yaml case
+name: inline is written literally
+doenetML: <boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</choice><choice>b</choice></choiceInput>
+expect:
+    diagnostics:
+        - { level: error, marks: inline="$b", code: doenet-e0090 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
+```yaml case
+name: a reference in a ref is the input's value
+doenetML: <mathInput name="mi" prefill="1"/><ref to="$mi">go to $mi</ref>
+expect: { shows: "[1] go to 1" }
+```
+
+```yaml case
+name: an input in a setup is shown wherever it is extended, all tied to one input
+doenetML: <setup><mathInput name="mi" prefill="2"/></setup><p>$mi</p><p><mathInput extend="$mi"/><mathInput extend="$mi"/></p>
+expect: { shows: "2 [2] [2]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect: { shows: "3 [3] [3]" }
+```
+
+```yaml case
+name: a copy pastes an input, under the same rule
+doenetML: <mathInput name="mi" prefill="1"/><math><mathInput copy="$mi"/></math><p>a</p>
+expect:
+    shows: "[1] ⟦e0100⟧ a"
+    diagnostics:
+        - { level: error, marks: <mathInput copy="$mi"/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3075", reason: an unsupported error at the <math> }
+```
 
 ### REFERENCES-1.4: a reference is linked in both directions
-`$x` and `<T extend="$x"/>` show x's current state. Typing into, dragging or `updateValue` on
-the reference changes x.
 
-Evidence:
-- `T/copying/unlinked copy.test.ts:285` "copy no link, base test": `updateValue` on an extend
-  doubles the source.
-- `T/copying/extend_references.test.ts`:
-  - `:3320` "add children with extend": dragging `g1a.P1` moves `P1`;
-  - `:511` "extend props of extend still updatable".
-- Per-component "all updatable with copies" tests, e.g. `T/tagSpecific/circle.test.ts:5099`.
-- **[probe]** `<point name="pv" extend="$v"/>` of a vector: dragging `pv` changes `v`.
+**Rule.** `$x` and `<T extend="$x"/>` show x's current state, and a change made through the reference
+(typing, a drag, an `<updateValue>`) changes x. Across a type change the link runs backward where the
+conversion can (REFERENCES-2.2).
 
-Code: shadowing in `W/core/StateVariableDefinitionFactory.ts:496-800`. Writes go to the shadow
-source through `W/core/EssentialValueWriter.ts`.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><p>$P</p>` | shows `[graph] (1, 2)`. Drag `Q` to (3, 4): `[graph] (3, 4)` |
+| `<graph><vector name="v" head="(1,2)"/><point name="pv" extend="$v"/></graph><p>$v.head</p>` | shows `[graph] (1, 2)`. Drag `pv` to (3, 4): `[graph] (3, 4)` |
+| `<number name="n">1</number><number name="e" extend="$n"/><updateValue name="u" target="$e" newValue="2$e" type="number"/>` | shows `1 1`. Click `u`: `2 2` |
 
-### REFERENCES-1.5: an attribute written on an extend replaces the source's; the rest are inherited
-- The extend's `name` is never inherited.
-- **A reference that names a `<label>` never takes its `for`** (#2529, decided). `$l`, `<label
-  extend="$l"/>`, `<label copy="$l"/>`, `$g.l` and `$ti.label` show the label again without
-  becoming a second label of the input it is `for`. Like `name`, `for` says what the label is,
-  not what it shows. A `for` written on the reference itself applies. A label copied because it
-  is inside what a reference names keeps its `for` (`$g` of a group holding it, `$r[1]`), so
-  `$g` agrees with `<group extend="$g"/>` (REFERENCES-1.2). The list of attributes a reference never
-  takes from what it names: `name`, `for` (of a label named directly) and `labelIsName`
-  (INHERITANCE-1.7).
-- Along a chain of extends, each link's own attribute wins.
+**Exceptions.** A write the source refuses (`fixed`, `disabled`): INHERITANCE-1.6, INHERITANCE-2.4.
+Whether a write lands and what the reader sees when it can't: INTERACTION-1.1.
 
-**[probe]**
-```xml
-<math name="m" hide="$h" displayDigits="2">1.2345</math>
-<math name="e"  extend="$m" displayDigits="4"/>   <!-- 1.235, hides with h -->
-<math name="e2" extend="$m" hide="false"/>        <!-- shown even when h is true -->
+**Related.** REFERENCES-1.2, REFERENCES-2.2, REFERENCES-2.3, INTERACTION-1.1, INHERITANCE-1.6.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: dragging an extend moves its source
+doenetML: <graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><p>$P</p>
+expect: { shows: "[graph] (1, 2)" }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect: { shows: "[graph] (3, 4)" }
 ```
 
-Evidence:
-- `T/copying/attribute_values.test.ts:33` "an attribute written on an extend beats the one it
-  would take from the referent";
-- `:72` "along a chain of extends … each link's own attribute wins";
-- `T/copying/extend_references.test.ts:86` "extend overwrites properties".
-- The same pattern is tested ad hoc in about 15 tag files:
-  - `angle.test.ts:1381`, `graph.test.ts:2148`, `line.test.ts:5630`;
-  - `circle.test.ts:5469`, `boolean.test.ts:1604`, `hint.test.ts:103`, `label.test.ts:1401`;
-  - `functionTag.test.ts:645` and four more in that file;
-  - `math.test.ts:2759`, `:3140`.
+```yaml case
+name: a point made from a vector drags the vector
+doenetML: <graph><vector name="v" head="(1,2)"/><point name="pv" extend="$v"/></graph><p>$v.head</p>
+expect: { shows: "[graph] (1, 2)" }
+steps:
+    - do: drag
+      name: pv
+      to: [3, 4]
+      expect: { shows: "[graph] (3, 4)" }
+```
 
-Code: `W/components/abstract/Copy.js:1697-1745`. Extends also use per-variable
-`dontRecurseToShadowsIfHaveAttribute` lists.
+```yaml case
+name: an updateValue on an extend changes its source
+doenetML: <number name="n">1</number><number name="e" extend="$n"/><updateValue name="u" target="$e" newValue="2$e" type="number"/>
+expect: { shows: 1 1 }
+steps:
+    - do: click
+      name: u
+      expect: { shows: 2 2 }
+```
 
+---
+
+## What an extend may change
+
+### REFERENCES-1.5: an attribute written on an extend replaces the source's; the rest come from the source
+
+**Rule.** An attribute written on an extend replaces the source's; every other attribute is the
+source's, with references in it keeping their meaning. Along a chain of extends, each link's own
+attribute wins. An extend that makes another tag (REFERENCES-2.2) takes the source's attributes
+that its own tag has, a list's and a single value's alike.
+
+An extend never takes the source's `name`, and a reference that names a `<label>` never takes its
+`for`: `$l`, `<label extend="$l"/>` and `$ti.label` show the label again without becoming a second
+label of its input. A `for` written on the reference applies. A label inside what a reference names
+(`$g` of a group holding it) keeps its `for` (REFERENCES-1.8).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math name="m" displayDigits="2">1.2345</math><p><math extend="$m" displayDigits="4"/></p>` | shows `1.2 1.235` |
+| `<booleanInput name="h" prefill="true"/><math name="m" hide="$h">1</math><p><math extend="$m"/><math extend="$m" hide="false"/></p>` | shows `[true] 1`. Uncheck `h`: `[false] 1 1 1` |
+| `<math name="m" displayDigits="2">1.2345</math><math name="a" extend="$m" displayDigits="3"/><math name="b" extend="$a" displayDigits="4"/><math extend="$b"/>` | shows `1.2 1.23 1.235 1.235` |
+| `<math name="m" displayDigits="2">1.2345</math><p><number extend="$m"/></p>` | shows `1.2 1.2` |
+| `<textInput name="ti" prefill="a"><label name="l">T</label></textInput><p>$l</p><p>$ti.label</p>` | shows `[a] T T` |
+
+**Exceptions.** Two spellings of one attribute: REFERENCES-2.5. What an extend can't change at all:
+REFERENCES-1.9. What a reference takes from where its source sits: INHERITANCE-2.4. `labelIsName`:
+INHERITANCE-1.9. On a copy: COPIES-1.9.
+
+**Why.** `name` and `for` say what a component is, not what it shows.
+
+**Related.** REFERENCES-2.5, REFERENCES-1.9, COPIES-1.9, INHERITANCE-1.9, INHERITANCE-2.4.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an attribute written on an extend replaces the source's
+doenetML: <math name="m" displayDigits="2">1.2345</math><p><math extend="$m" displayDigits="4"/></p>
+expect: { shows: 1.2 1.235 }
+```
+
+```yaml case
+name: the source's hide carries, unless the extend writes its own
+doenetML: <booleanInput name="h" prefill="true"/><math name="m" hide="$h">1</math><p><math extend="$m"/><math extend="$m" hide="false"/></p>
+expect: { shows: "[true] 1" }
+steps:
+    - do: setBoolean
+      name: h
+      value: false
+      expect: { shows: "[false] 1 1 1" }
+```
+
+```yaml case
+name: along a chain of extends each link's own attribute wins
+doenetML: <math name="m" displayDigits="2">1.2345</math><math name="a" extend="$m" displayDigits="3"/><math name="b" extend="$a" displayDigits="4"/><math extend="$b"/>
+expect: { shows: 1.2 1.23 1.235 1.235 }
+```
+
+```yaml case
+name: an extend making another tag takes the source's attributes its tag has
+doenetML: <math name="m" displayDigits="2">1.2345</math><p><number extend="$m"/></p>
+expect: { shows: 1.2 1.2 }
+```
+
+```yaml case
+name: a reference to a label shows it again
+doenetML: <textInput name="ti" prefill="a"><label name="l">T</label></textInput><p>$l</p><p>$ti.label</p>
+expect: { shows: "[a] T T" }
+```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
-When an attribute has an alternative spelling (`displayDigits`/`displayDecimals`,
-`variable`/`variables`, `derivVariable(s)`), writing either one on an extend replaces both of
-the source's.
-- Tests: `T/copying/unlinked copy.test.ts:2504`, which covers extend, copy, a copy of a prop and
-  a copy of a list entry.
-- Implemented twice: `replacesOnReference` for copies and hand-written dependency lists for
-  extends (#2241). One rule should have one mechanism.
+
+**Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
+`variable`/`variables`, `derivVariable`/`derivVariables`), writing either one on an extend replaces
+both of the source's.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math name="m" displayDecimals="1">1.23456</math><p><math extend="$m" displayDigits="3"/></p>` | shows `1.2 1.23`, the extend by `displayDigits` alone |
+
+**Related.** REFERENCES-1.5, COPIES-2.3.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: either spelling of an attribute replaces both of the source's
+doenetML: <math name="m" displayDecimals="1">1.23456</math><p><math extend="$m" displayDigits="3"/></p>
+expect: { shows: 1.2 1.23 }
+```
 
 ### REFERENCES-1.6: children written inside an extend come after the source's
-`<p name="pe" extend="$p">b</p>` of `<p name="p">a<text name="t">x</text></p>` shows "axb".
-`$pe.t` resolves (**[probe]**).
 
-Evidence: `T/copying/extend_references.test.ts`:
-- `:3320` "add children with extend";
-- `:3470`, `:3614`, `:3763` (groups, including several levels);
-- `:4335` "recreated replacements include added children";
-- `:4482` (with a prop and an index);
-- `:3266` and `:6876` (children still appear when the referent is invalid).
+**Rule.** Children written inside the extend of a container (REFERENCES-1.9) come after the
+source's, and are the extend's own; a name among them is reached through the extend's name. A child
+is read as it would be written inside the tag on its own.
 
-Code: `W/components/abstract/Copy.js:1747-1758`, `addChildrenFromComposite` (`:4448`).
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p name="p">a<text name="t">x</text></p><p name="pe" extend="$p">b</p><p>$pe.t</p>` | shows `ax axb x` |
+| `<group name="g"><text>a</text></group><p><group extend="$g"><text>b</text></group></p>` | shows `a ab` |
+| `<list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>` | shows `1, 2 1, 2, 3, 4 2 4` |
 
-Exception: composites (REFERENCES-1.9).
+**Exceptions.** A child a tag takes only one of, such as a `<label>` or `<title>`: REFERENCES-1.7.
+Children inside the extend of a value or an object: REFERENCES-1.9. On a copy: COPIES-1.10.
 
-Since #2483 the children written on a `copy` or `extend` are read with the type's sugar, as on a
-tag written on its own: `<point copy="$P">(3,4)</point>` is at (3,4) (B13, #2395), as are a
-`<vector>`, `<line>` or `<angle>` child; on `<sum>`, `<series>` and `<sortIndices>` the child is
-appended to the source's terms; on an input it is what the input is bound to, as `bindValueTo`.
-A child's sugar overrides an attribute written on the copy. `<row>` children on a `<matrix>` copy
-or extend are appended to the source's rows, as this rule says. (`[[5,6],[7,8]]` is how a matrix's
-text is shown, not how one is written; `<math>` reads it as a list of lists.)
+**Related.** REFERENCES-1.7, REFERENCES-1.9, REFERENCES-1.10, COPIES-1.10, PLACEMENT-1.2.
 
-**Done by #2542** (closing #2486): a child the component wouldn't use beside its source's is not
-added, with `doenet-w0190` on a copy and `doenet-w0169` on an extend:
-- a child group read once (a `<function>`'s formula, `<matchesPattern>`'s maths, an
-  `<orbitalDiagram>`'s diagram): on a copy the written child replaces the source's (REFERENCES-1.7); on an
-  extend it is ignored, since an extend can't change what the tag makes (REFERENCES-1.9);
-- a `<math>` beside a `<matrix>`'s rows or beside its source's `<math>`, and a `<curve>`'s functions
-  beside `through`;
-- on an extend of an input, any child but a label or a description.
+**Status.** Known violations: #2594 (a `<function>`'s formula written as a reference to a `<group>`
+isn't recognized as its formula).
 
-A copy made from a value (`<point copy="$pl[1]">(7,8)</point>`) takes the written child.
+**Cases.**
 
-**Fixed by #2591:** a child written on a copy of a `<substitute>` replaces the source's; a
-`<function>` whose formula is a reference (`<function name="f">$m</function>`) recognizes it, so a
-formula written on its copy replaces it, and on an extend it is ignored with `w0169`; a `<math>`
-written on a copy of a `<matrix>` replaces the source's (REFERENCES-1.7, below). A reference child is typed
-as what it stands for when sorting a copy's children, so `<curve copy="$c">$f</curve>` of a curve
-with `through` points ignores `$f` with `w0190`. **Left** (#2594): a `<function>` whose formula is
-a reference to a composite (`$g`) still isn't recognized, and `$g` written on its copy is kept,
-unused, with no warning; a `<row>` written on a copy of a matrix made from a `<math>` is added,
-and the source's `<math>` goes unused, with no warning.
+```yaml case
+name: children inside a paragraph's extend come after the source's, and are reached through its name
+doenetML: <p name="p">a<text name="t">x</text></p><p name="pe" extend="$p">b</p><p>$pe.t</p>
+expect: { shows: ax axb x }
+```
+
+```yaml case
+name: children inside a group's extend come after the source's
+doenetML: <group name="g"><text>a</text></group><p><group extend="$g"><text>b</text></group></p>
+expect: { shows: a ab }
+```
+
+```yaml case
+name: entries inside a list's extend come after the source's, and are its own
+doenetML: <list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>
+expect: { shows: "1, 2 1, 2, 3, 4 2 4" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the extend shows only its own entries }
+```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
-A component uses only one `<label>`, `<title>` or `<shortDescription>`. When more than one is
-written, the last one is used. REFERENCES-1.6 appends added children after the source's, so a `<label>`
-or `<title>` written inside an `extend` or `copy` replaces the source's. That is not an
-exception to REFERENCES-1.6; it is the same rule an author meets when writing two labels directly.
 
-**[probe]** These were checked by writing two labels directly, and by adding one in an
-`extend` and in a `copy`:
+**Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>` (a `<table>`'s
+and a `<document>`'s `<title>` included), a `<figure>` one `<caption>`, an `<award>` one `<when>`.
+When more than one is written, the last is used. A `<matrix>` uses its last `<math>` too, and warns
+that the others are unused. Children written inside an `extend` come after the source's
+(REFERENCES-1.6), so one written there replaces the source's: the same rule an author meets writing
+two directly, not an exception. A `<legend>` takes one `<label>` per item, and is not such a child.
 
-| What | Components | Two written | Added in `extend` or `copy` |
-|---|---|---|---|
-| `<label>` | `point`, `vector`, `line`, `lineSegment`, `ray`, `circle`, `polygon`, `polyline`, `curve`, `function`, `piecewiseFunction`, `mathInput`, `textInput`, `booleanInput`, `choiceInput`, `slider`, `matrixInput`, `fractionInput`, `updateValue`, `callAction`, `triggerSet`, `answer` | the second | the added one |
-| `<title>` | `section`, `hint` | the second | the added one |
-| `<title>` | `<table>` | **the first** | **the source's** |
-| `<caption>` | `<figure>` | **the first** | **the source's** |
-| `<shortDescription>` | `graph`, `image` | the second | the added one |
-| `<math>` | `matrix` (done by #2591) | the second, with `w0194` | the added one; on an extend, ignored with `w0169` |
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point name="P"><label>A</label><label>B</label>(1,2)</point><p>$P.label</p>` | shows `(1, 2) B` |
+| `<graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"><label>B</label></point></graph><p>$P.label $Q.label</p>` | shows `[graph] A B` |
+| `<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>` | shows `B x B` |
+| `<graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>` | shows `[graph] B` |
+| `<section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>` | shows `x x Old New` |
+| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>` | type `y` in `mi`, submit `a`: `[answer] 1` |
+| `<table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>` | shows `B 1 B` |
+| `<table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>` | shows `Old 1 New 1 Old New` |
+| `<figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>` | shows `B x B` |
+| `<matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>` | shows the matrix `[[5, 6], [7, 8]]`, with a warning at the `<matrix>` (today `w0194`) |
 
-Code:
-- `<label>`: one shared definition in `W/utils/label.ts:454`, which takes the last label child.
-  The renderer's `labelChildInd` (`:239`) also uses the last.
-- `<title>`: `SectioningComponent.js:509`, `Hint.js:109` and `Chart.js:1022` take the last.
-- `<shortDescription>`: `Input.js:949` and `Video.js:169` take the last.
-- The two exceptions: `Table.js:140`, `:165` and `Figure.js:155`, `:181` take index `[0]`. So
-  does `Document.js:199`, though a document is not extended. On a table or figure, an `extend`
-  cannot change the title or caption at all. This looks like an accident, and D25 proposes
-  making them follow the rule.
+**Related.** REFERENCES-1.6, COPIES-1.10, COPIES-1.11.
 
-`<legend>` is different on purpose: it takes one `<label>` per item.
+**Status.** Known violations: #2580 (an `<award>` uses its first `<when>`), #3245 (a `<table>`,
+`<figure>` and `<document>` take their first `<title>`/`<caption>`).
 
-**A `<matrix>` takes one `<math>` child** (decided, #2546; done by #2591). It used to join its
-`<math>` children into one expression, as a `<math>` joins its children, so
-`<matrix><math>$A</math><math>$B</math></matrix>` was a 1×1 matrix holding the unevaluated product
-`A B`. Now a second `<math>` is warning **`doenet-w0194`** and the last one is used (a matrix reads
-it with `childIndices: [-1]`), and so a `<math>` written on a copy of a matrix replaces the
-source's: `<matrix copy="$M"><math>$A - $B</math></matrix>` of
-`<matrix name="M"><math>$A + $B</math></matrix>` is `A − B`. Plain text in a matrix is one `<math>`
-child (`<matrix>1 2</matrix>` is the 1×1 matrix `1 * 2`), so it isn't affected, and neither are
-bare references (`<matrix>$A $B</matrix>`). A `<math>` beside `<row>`s or `<column>`s is dropped,
-with `w0194` (it was dropped silently on a matrix written whole).
+**Cases.**
 
-No test pins the "last one wins" rule, for any component, either written directly or through an
-`extend`. The only related test is a point's label being overridden on an extend
-(`extend_references.test.ts:86`). This rule should be one schema-driven sweep over every
-component with a single-child group ([testing-principles.md](testing-principles.md) §2.3).
-
-**Known violation:** an `<award>` with two `<when>` children uses the **first**, silently,
-whether written out or copied with a `<when>` added (#2571's probe; before it, an extend adding
-a `<when>` gave no credit for it, #2531). Tracked in #2580; the rule belongs in the cells core's
-shared mechanism. Enforcing the rule
-component by component leaves gaps like this one. In the cells core it should be one mechanism:
-each component declares which child groups take one child, and one shared rule picks the last.
-That is worth doing there, not retrofitting into the JavaScript core.
-
-### REFERENCES-2.2: a different tag is allowed only between related types; any other pair is an error
-`<T extend="$x"/>` with T different from x's type asks for a T made from x. The same table decides
-`copy` and `copyWithState` (D26). The allowed cases:
-- **between value types:**
-  - math, number and text among each other, and text from a boolean (shown as the word). **A
-    text is not a boolean** (D68): `<boolean extend="$t"/>` is an error suggesting
-    `<boolean>$t = true</boolean>`; a text where a boolean is wanted is a blank with `w0203`.
-    **Done by #2672** (closing #2659). A text in a `<group>` inside a `<booleanList>`
-    is judged too (pinned by #2705). **A boolean is not a number
-    or a math** (D47 decision 3): `<math extend="$b"/>` is an error that suggests
-    `<number convertBoolean>$b</number>`, the one place a boolean is read as `1` or `0`. A number
-    is not a boolean either (D47 decision 4): `<boolean extend="$n"/>` is an error suggesting
-    `<boolean>$n != 0</boolean>`. **Done by #2651** (closing #2582): `e0065` with the suggestion,
-    and a mix in content or an attribute is a blank with **`doenet-w0203`**. A list from a list
-    of another kind (`<booleanList extend="$ml"/>`) is `e0065` (done by #2672), and an index into
-    a `<conditionalContent>` is type-checked at load (done by #2670);
-  - point, vector and coords, among each other;
-  - math from a point, vector or coords, as the tuple of its coordinates;
-  - a point, vector or coords from a math whose value is a tuple;
-  - a value type from an input: `<math extend="$mi"/>` is mi's value, as `$mi` is (REFERENCES-1.3);
-  - a list from the matching scalar or list (#2231).
-- **from a composite that always stands for one component (D36):** a composite, or an instance
-  of one, counts as its component when the DoenetML guarantees it always holds exactly one, of
-  one type. This is NAMES-1.3's pass-through applied to type changes. From the DoenetML:
-  - in a `<conditionalContent>`, each case and the `<else>`, if there is one, holds at most one
-    component, all of the same type. No `<else>`, no case active, or a case holding nothing gives
-    a missing T with an info (REFERENCES-1.1, D37);
-  - a `<select>` or other selector has `numToSelect` written as `1`, or left out. A reference
-    is an error, even if its value is 1;
-  - a `<group>`, `<sort>` or `<shuffle>` holds at most one component;
-  - a part's type is its tag:
-    - a bare `$y` is y's tag, and a nested composite is looked through;
-    - a bare string is a text (#2433);
-    - a case, `<else>` or option written with `copy` is what it copies;
-    - an index into a list is the list's entry type. An index into a select, repeat or
-      `<repeatForSequence>` is one pick or iteration. An index into a `<collect>` with a written
-      `componentType` is one component of that type;
-    - a name inside a composite (`$s.go`) is each component of that name in its written
-      descendants, including in what a copy among them copies. `<math name="go">` in one option
-      and `<number name="go">` in another are two types;
-    - a property is typed at load (TYPES-1.1, D45; done by #2602 and #2603), and a repeat's
-      `valueName` has the one type of its `for`'s items (D44, #2600). Only a property whose type
-      the DoenetML doesn't decide is TYPES-2.3's **`doenet-e0091`**, at the reference (#2642).
-      `doenet-e0067` remains only for a composite holding such a reference (#2646).
-  - a type that already is the tag written counts as that tag: an `<integer>` case and a
-    `<number>` else are one type for a `<number>` or a `<numberList>`, but not for an
-    `<integer>` or a `<math>`.
-
-  Authors write `<math extend="$s"/>` for a one-pick select, `<text extend="$cc"/>` of text cases,
-  `<math extend="$g"/>`, and `<number extend="$s"/>` of a one-value
-  `selectFromSequence`. An iteration, `<math extend="$r[1]"/>`, is an index (REFERENCES-1.1).
-- **a list from a composite whose components all have one type that matches its entry type**,
-  at any count, none included: `<mathList extend="$g"/>`, `<numberList extend="$c"/>` of a
-  `<collect>`, a `<conditionalContent>` with no `<else>`, a select with `numToSelect="$n"`.
-
-Not allowed, each an error whose message gives the clearer form (DIAGNOSTICS-2.3):
-- **an input from a value type.** An input is not the same thing as its value. "To edit `$m1`,
-  write `<mathInput bindValueTo="$m1"/>`; to start from its value, `prefill="$m1"`."
-- **a container** (`<p>`, `<section>`, `<div>`) as another tag: "use `$p.text`".
-- **a composite the DoenetML does not guarantee stands for one component**, as a scalar tag:
-  - a case or option of another type, or two types that could each become T ("wrap it:
-    `<math>$cc</math>`");
-  - `numToSelect` that is not a literal 1, a `<repeat>`, `<collect>`, `<sequence>` or
-    `<intersection>` ("use `$x[1]`").
-  `<point extend="$i"/>` of an intersection is `<point extend="$i[1]"/>`.
-  A literal index past what a selector picks (`$s[2]` of a one-pick select) is warning
-  `doenet-w0181`, and the tag is missing (D37, #2458; #2447 had made it an error on a scalar tag).
-- **a list from components of more than one type** ("wrap it: `<mathList>$g</mathList>`").
-- **a `<group>` from a collection** (a list, `<repeat>`, `<collect>`, a select of several, …).
-  A collection keeps its kind (LISTS-1.3); "write `<group>$r</group>`, or `<repeat extend="$r"/>`".
-  Decided (D64), also for a list: `<group extend="$pl"/>`. **Known violation** (#2649): allowed today. A group made from a list or a `<collect>` acts as
-  the list (`$g[2]`, `$g.numItems`), and one made from a `<repeat>` or a select of several shows
-  nothing, with no message.
-- **any other pair.**
-
-What the composite holds is decided at load and not again (D36). Only a value conversion is
-checked as the value changes: while a math is not a tuple, `<point extend="$m"/>` is a missing
-point, not drawn, with an info (REFERENCES-1.1, DIAGNOSTICS-2.2).
-
-For the allowed pairs the result is x's value as a T. It is linked both ways where the conversion
-can be run backward: **[probe]** `<point extend="$v"/>` of a vector is draggable, and dragging it
-moves `v`.
-
-Done by #2427 (content fixed at load) and #2436 (content made at run time). #2447 (D36) replaced
-#2436's run-time check of the composite with a load-time check of every case:
-`W/utils/dast/typeChangeAtLoad.ts`, a pass over the serialized document after sugar and before
-the list forms, which records `typeChangeAtLoad` on each `_copy` written as a tag. The table is
-`typeChangeRule` in `W/utils/typeChange.js`, applied only to author-written extends and copies.
-**A component becomes only what it stands in as** (D69): its adapters' types (`<math
-extend="$line"/>`, `<text extend="$ion"/>`, `<text extend="$l"/>` of a label), and no chain past
-them; an `<angle>` is a math, made only from a value. **Done by #2672** (closing #2659 and
-#478): each chain past an adapter is `e0065` naming the property to write (`$l.slope`,
-`$f.formula`), the same in content of a value tag a blank with `w0203`, a `<label>` from a value
-`e0065` suggesting `<label>$m</label>`, and a number from a text that isn't a number missing with
-`i0053`. **Done by #2705** (closing #2677): a reference
-to a composite showing one stand-in is judged (`<number>$cc</number>` showing a line: `w0203`
-naming `$cc.slope`); `<number>$t</number>` of `hello` is missing with `i0053`; an angle writes back
-to its math; an angle reads a text as a math (D78.3). **Left** (#2707): a composite written in
-place in a value tag is not judged.
-
-`<coords>` follows the point group, though it inherits from `<math>`.
-
-Diagnostics:
-- **`doenet-e0062`:** an input from a value;
-- **`doenet-e0063`:** a container with a `text` (`<p>`, `<li>`) as another tag, suggesting
-  `$p.text`;
-- **`doenet-e0064`:** a composite that can hold several components. Its reason says why:
-  `numToSelect`, any number, or a case, option or iteration holding several. Its
-  `noElse` reason is gone since #2458: a part holding nothing gives a missing tag, with info
-  **`doenet-i0055`** while no case of a `<conditionalContent>` with no `<else>` is true;
-- **`doenet-e0065`:** any other pair;
-- **`doenet-e0066`:** different types, suggesting `<T>$x</T>`, for a scalar or a list tag;
-- **`doenet-e0067`:** a composite holding a reference to a property whose type isn't decided at
-  load; to be replaced by `e0091` at the reference (#2646);
-- **`doenet-i0053`:** an info for a value that does not allow the tag (a point from a non-tuple,
-  a boolean from a math that is not true or false). The tag is missing (D37, #2458);
-- **`doenet-i0054`:** an info for an index that names nothing now (REFERENCES-1.1).
-
-The run-time `e0064` and `e0065` infos from #2436 are gone (#2447).
-
-A linked extend takes the converted value again when it converts. A copy stays as it was made.
-
-Evidence: `T/copying/type_change.test.ts`, `T/copying/type_change_run_time.test.ts`.
-
-Not decided yet (behave as before): content holding a list (written there or by a bare `$l`), a
-list or `<group>` written as the tag, internal list forms, and unresolved paths. An index after a
-reference to a copy (`$a1[2]` of `<group name="a1" extend="$a"/>`) selects a child of the copy,
-not a pick of what it copies, so it is left to run time (compare B26). Since #2518 the rule
-decides it: the copy passes the index through if it holds one component, else names nothing.
-
-**Done by #2484** (closing #2440, #2429, #2437; B22, B24, B30): an input written as a related
-tag reads its value, so `<point extend="$mi"/>` is `(1, 2)` and dragging it edits `mi`. A boolean
-is `1`/`0` as a number or math (`convertBoolean`, which an author's `<number convertBoolean>`
-can now be written through). A `<boolean>` from a text reads the word `true`/`false`, and any
-other text is missing with `i0053`. A property source is checked against its value as it
-changes (`<point extend="$P.x"/>` is missing). `bindValueTo` of a `<subsetOfRealsInput>` works.
-
-**Done by #2542** (closing #2488, #2501):
-- `<point extend="$ci"/>` of a `<choiceInput>` is decided again as the selection changes;
-- a component in error beside others in what a tag is made from is missing, so the tag is made
-  from the rest;
-- **a tag that makes its list of values itself** (`<sequence>`, `<sampleRandomNumbers>`,
-  `<selectPrimeNumbers>`, `<samplePrimeNumbers>`, `<sampleMultivariateRandomNumber>`,
-  `<sortIndices>`) is made only from one component of its own type. Anything else, a property or
-  an entry included (`<sequence extend="$s.value"/>`, `$s[1]`), is `doenet-e0071`, which says to
-  write the reference bare. A `<conditionalContent>` or `<select>` holding one sequence in each
-  part is one sequence, and `<sequence extend="$cc"/>` is `＿` while no case is true.
-
-Known violations:
-- **fixed by #2591:** a point, vector or coords made from a property holding a list of values
-  (`<point extend="$ci"/>` of a `<choiceInput>`, `$a.submittedResponses` of an `<answer>`,
-  `$t.categories` of a `<tally>`) is
-  missing while it holds none or several, with info **`doenet-i0061`** (it was `(0, 0)`, or the
-  first). A text choice among the choices is `e0065` at load, also while nothing is selected. A
-  `<point copy>` of it is decided when it is made (COPIES-1.1);
-- **fixed by #2591:** a component in error is dropped from a group's content whenever the content
-  changes, not only when the copy is first made;
-- **fixed by #2591:** a composite tag (`<repeat>`, `<select>`, `<collect>`, `<sort>`, …) made
-  from a property or an entry (`$s.value`, `$l[2]`) is `doenet-e0071` ("a `<repeat>` makes its
-  content itself, so it can be made only from another `<repeat>`"); it showed nothing;
-- **done by #2670** (#2594 item 2, D48 decision 2): `e0071` for every tag that makes its own
-  content, made from anything but the very same tag (`<repeat extend="$n"/>`, `$r[1]`); only from a
-  reference that always names the same written tag, not through a branch or a wrapper (D78.1,
-  #2676); also
-  `<sampleRandomNumbers extend="$s"/>` of a `<selectRandomNumbers>` (closing #1986);
-- a tag made from a group whose only content is
-  a case that comes to show an error is still `(0, 0)`; a point from a property whose entries'
-  type appears only later (an answer's `submittedResponses` with a `<textInput>` response, a
-  `<tally>`'s categories that start empty, a `<choiceInput>` whose text choices a `<repeat>`
-  makes) was `e0065` after load (DIAGNOSTICS-1.1); **fixed by #2602 and #2603**, it is `e0065` at load; a selection that names
-  no choice makes `selectedValues` `[undefined]`, and a point from it gets `i0053` naming
-  `undefined`;
-- a copy that made nothing could report a different info after a reload (B37). #2447 removed
-  the run-time `e0065` of its example; whether two infos can still differ is not checked;
-- a `<select>` whose options are all written with `copy` failed to load (B39); fixed by #2468.
-
-Fixed: a type-changed copy keeps its decision through a reload since #2443 (B31). Infos follow
-their condition since #2444 (B33). Bare-text cases convert since #2447 (B23).
-
-Cost (Tier 3): a linked extend that follows run-time content is about twice as slow as before
-(#2436). #2447 did not recover it. It keeps `typeChangeContent` watching the composite, though
-that no longer decides anything. The watching is still needed to:
-- make the copy from the one component a case or pick holds, which changes when a case further
-  in changes;
-- stop two `<conditionalContent>`s extending each other from recursing.
-
-The perf census is unchanged.
-
-Evidence for the related pairs:
-- `T/copying/extend_references.test.ts:3200` "extend wraps to match specified type" (math,
-  number and coords from a mathInput and a point), and `:6366`;
-- `T/copying/list_extend_attributes.test.ts` (#2231).
-
-**Current behavior for unrelated pairs does not need to be reproduced.** Today an unrelated pair
-gives a default T, sometimes with a confusing "Invalid children" warning and sometimes with no
-warning at all. For example, `<boolean extend="$m"/>` of a math is silently `false`. A
-container tag (`<p extend="$m"/>`) just holds the referent. A new core should give the error
-instead, and no test should pin today's results. The test named "handle extending or copying
-with invalid component type" covers an unrecognized tag name, not an unrelated pair.
-
-Inconsistency within the related pairs: across a type change, a list extend takes the source's
-same-named attributes (`hide`, `fixed`, display settings, #2231), but a scalar extend does not
-(D19).
-
-### REFERENCES-1.8: a reference inside an extend means what it means in the source, or its counterpart in the extend
-An extend is the same component again. A reference inside the extended subtree:
-- **to something outside the subtree** means what it means in the source, through any number of
-  chained extends;
-- **to something inside the subtree** means its counterpart in the extend, as in a copy (COPIES-1.4).
-
-So extend and copy follow one rule for references, and differ only in whether they share state.
-For values the two readings agree, since the counterpart is the same component again. They
-differ where identity matters, or where the extend changes its own root:
-- a `<label for>`, a legend label's `forObject`, an input's `forAnswer` inside the subtree point to
-  the extend's own input, object or answer. One that points outside the subtree is dropped, as
-  for a reference that names a label (REFERENCES-1.5, #2529);
-- a reference to the root's own part sees what the extend gives it: an attribute written on the
-  extend (REFERENCES-1.5), a replaced single child (REFERENCES-1.7), an added child (REFERENCES-1.6).
-
-**Known violation, postponed to the cells core** (D43): the JavaScript core keeps every reference
-inside an extend bound to the source. It builds an extend's internal references as shadows of the
-source's resolved ones (below), and remapping them isn't worth the change there. Fixes that depend
-on remapping (#2537 items 2 and 3) wait for the cells core. These examples are its tests; each
-shows the current result and the one wanted:
-
-| Document | Today | Wanted |
-|---|---|---|
-| `<section name="s"><title>Old</title><p>This section: $s.title</p></section>` and `<section extend="$s"><title>New</title></section>` | the extend's paragraph says "Old" | "New" |
-| `<group name="g"><textInput name="ti3"/><label name="l3" for="$ti3">M</label></group>` and `<group name="g3" extend="$g"/>` | `g3.l3` labels `g.ti3`, which has two labels; `g3.ti3` has none | `g3.l3` labels `g3.ti3` |
-| `<textInput name="t"/><group name="g"><label for="$t">T</label></group>` and `<group extend="$g"/>` | `t` has two labels | the extend's label labels nothing |
-| `<repeat name="r" …><textInput name="tr"/><label for="$tr">…</label></repeat>` and `$r[1]` | the label labels no input (#2537 item 3) | the counterpart input, or nothing |
-| `<group name="g"><answer name="a">x</answer><mathInput forAnswer="$a"/></group>` and `<group extend="$g"/>` | the extend's input is for `g.a` | the extend's `a` (same state; the link follows the extend) |
-| `<graph name="gr"><point name="P"/><legend><label forObject="$P">P</label></legend></graph>` and `<graph extend="$gr"/>` | the extend's legend entry is for `gr.P` | the extend's `P` |
-
-The first is **[probe]**d; the others follow from the code and should be confirmed when the tests
-are written.
-
-**[probe]** (a reference to something outside the subtree)
-```xml
-<section name="A"><number name="n">1</number><group name="g"><p name="p">$n</p></group></section>
-<section name="T"><number name="n">2</number><group extend="$A.g" name="ge"/></section>
+```yaml case
+name: of two labels, the last is used
+doenetML: <point name="P"><label>A</label><label>B</label>(1,2)</point><p>$P.label</p>
+expect: { shows: "(1, 2) B" }
 ```
-`T.ge.p` is 1, even though `T` has its own `n`.
 
-Evidence:
-- `T/copying/extend_references.test.ts`: `:2401` (four levels), `:6408` (three levels), `:2908`,
-  and `:3153`/`:3177` "extend repeat";
-- `T/copying/external_references.test.ts:409`.
+```yaml case
+name: a label written inside an extend replaces the source's
+doenetML: <graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"><label>B</label></point></graph><p>$P.label $Q.label</p>
+expect: { shows: "[graph] A B" }
+```
 
-Code: `expandShadowingComposite` (`W/core/CompositeExpander.ts:426`) copies the source's
-replacements without resolving them again. When a linked shadow does have to re-resolve and
-fails, it falls back to the source's binding (#1805,
-`W/core/dependencies/refResolutionDependencies.ts:278`).
+```yaml case
+name: of two titles, the last is used
+doenetML: <hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>
+expect: { shows: B x B }
+expectedFailures:
+    cells: { ref: "#3163", reason: no title property }
+```
+
+```yaml case
+name: of two short descriptions, the last is used
+doenetML: <graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>
+expect: { shows: "[graph] B" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no shortDescription property }
+```
+
+```yaml case
+name: a title written inside a section's extend replaces the source's
+doenetML: <section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>
+expect: { shows: x x Old New }
+```
+
+```yaml case
+name: of two whens in an award, the last is used
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>
+expect: {}
+steps:
+    - do: typeMath
+      name: mi
+      value: y
+      expect: {}
+    - do: submit
+      name: a
+      expect:
+          shows: "[answer] 1"
+          diagnostics: []
+expectedFailures:
+    js: { ref: "#2580", reason: "the first <when> is used, with a stray w0203 at each" }
+    cells: { ref: "#3163", reason: an award with two <when>s is refused }
+```
+
+```yaml case
+name: of two titles in a table, the last is used
+doenetML: <table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>
+expect: { shows: B 1 B }
+expectedFailures:
+    js: { ref: "#3245", reason: "draws B, but `$t.title` is A" }
+    cells: { ref: "#3163", reason: "no title is drawn, and no title property" }
+```
+
+```yaml case
+name: a title written inside a table's extend replaces the source's
+doenetML: <table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>
+expect: { shows: Old 1 New 1 Old New }
+expectedFailures:
+    js:
+        ref: "#3245"
+        reason: the source's title isn't drawn, the extend draws New after its tabular, and `$t2.title` is Old
+    cells: { ref: "#3163", reason: "no title is drawn, and no title property" }
+```
+
+```yaml case
+name: of two captions in a figure, the last is used
+doenetML: <figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>
+expect: { shows: B x B }
+expectedFailures:
+    js: { ref: "#3245", reason: "draws B, but `$f.caption` is A" }
+    cells: { ref: "#3163", reason: "no caption is drawn, and no caption property" }
+```
+
+```yaml case
+name: of two maths in a matrix, the last is used, with a warning
+doenetML: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
+expect:
+    shows: \begin{bmatrix} 5 & 6 \ 7 & 8 \end{bmatrix}
+    diagnostics:
+        - level: warning
+          code: doenet-w0194
+          marks: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: both maths are used, as a matrix of two matrices, with no warning
+```
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
-An `extend` shares its source's content and state. It can have its own name and can look
-different, but it cannot change what the component makes or what its state can hold. Trying to
-is an error located on the extend, which shows the error in place of its content. The rest of
-the document renders.
 
-- **Allowed on any extend:** a bare extend (the same as `$x`, REFERENCES-1.2), a name, and attributes that
-  only change appearance (`hide`, `styleNumber`, display settings, `asList`, `disabled`,
-  `fixed`), and a `<label>`, `<shortDescription>` or `<description>` written inside a tag that
-  takes one (D71).
-- **A container's extend can present more** (D71). A value or an object *is* what it holds, so an
-  extend can't change that: children written inside one are an error that suggests a new tag
-  (`<math>$m+1</math>`) or `copy`. A container (`<section>`, `<p>`, `<graph>`, `<group>`,
-  `<module>`, …) *presents* what it holds: an extend shows the same content again, still linked,
-  and may add to it, so `<section extend="$mySec"><title>New Title</title></section>` is the
-  same section presented with a new title. Its properties that describe how it presents itself
-  (`.title`, `.text`) are the extend's own, as `hide` is; its shared state never differs. The
-  line falls there because a value has an equivalent written form (`<math>$m+1</math>`, and
-  `<m>$e+1</m>` for an `<m>`, which counts as a value here) and a container doesn't
-  (`<section>$mySec</section>` nests a section), so an extend is the only way to get a linked
-  container presented differently.
-- **Errors** (Tier 2, the list authors are not given):
-  - on a tag whose content is made rather than written, an attribute its class declares beyond
-    those an extend applies, `doenet-e0056` (on a `pretzel`, only `mode`), and children written
-    inside, `doenet-e0057`. The tags are `repeat`, `repeatForSequence`, the `select…` and
-    `sample…` tags, `shuffle`, `conditionalContent`, `collect`, `sort`, `sortIndices`,
-    `sequence`, `intersection`, `substitute`, `split`, `lorem`, `idx` and `pretzel`;
-  - on a `<module>`, a module attribute declared in its `<moduleAttributes>`, `doenet-e0060`;
-  - on a `<choiceInput>`, choices written inside, `doenet-e0058`, and `shuffleOrder`,
-    `doenet-e0059`;
-  - any extend of `case`, `else` or `option`, `doenet-e0061`, including a bare `$c` (REFERENCES-1.2's one
-    exception). `<case copy="$c"/>` still works;
-  - on an `<answer>` (D32, done by #2603): an attribute that decides what it records or how it
-    grades (`type`, `weight`, `handGraded`, `matchPartial`, `maxNumAttempts`, `creditByAttempt`,
-    the comparison and choice attributes, …) is `doenet-e0083`, and anything written inside but
-    a `<label>`, `<shortDescription>` or `<description>` (an input, an `<award>`, text the sugar
-    would read) is `doenet-e0084`. An appearance attribute (`showCorrectness`, `submitLabel`, …) is
-    allowed, and `<answer copy>` makes an answer of its own, which may add anything.
+**Rule.** An `extend` shares its source's content and state. It can have its own name and look
+different, but it can't change what the component makes or what its state can hold. Trying to is an
+error at load at the extend, which shows the error box in place of its content; the rest renders, and a
+reference to the extend in error is a blank (DIAGNOSTICS-2.5). The message names the tag, what it
+makes, why an extend can't change it, and what to write instead.
+- **Allowed on any extend:** a name, the attributes that change only how it looks (`hide`,
+  `styleNumber`, display settings, `disabled`, `fixed`), and a `<label>`, `<shortDescription>` or
+  `<description>` inside a tag that takes one.
+- **A value or an object is what it holds** (a `<math>`, `<number>`, `<text>`, `<boolean>`, an input,
+  a `<point>`, `<line>`, `<matrix>`, `<function>`, `<answer>`, `<m>`, …): children written inside
+  its extend are an error, which suggests a new tag holding the reference (`<math>$m+1</math>`) or a
+  `copy`.
+- **A container presents what it holds** (a `<section>`, `<p>`, `<graph>`, `<group>`, `<module>`,
+  a `<tabular>` and its `<row>`, `<feedback>`, `<hint>`, …): its extend shows the same content again,
+  still linked, and may add to it (REFERENCES-1.6); a `<title>` written inside replaces the title.
+  Its properties that describe how it presents itself (`.title`, `.text`, its credit over what it
+  holds) are the extend's own, as `hide` is. A `<list>` and a `<spreadsheet>` add in the same way:
+  the source's entries or rows, shared, then the extend's own. A `<list>` made from any collection
+  adds too. A `<matrix>`'s `<row>` is part of one value, and can't. A `<list>`'s `type` decides how
+  its entries are read and held, so `type` on its extend is an error at the attribute, whatever its
+  value, even the source's; the message suggests writing `type` on the source, or a `copy`. Its
+  added children are read with its source's type (LISTS-2.8).
+- **A tag that makes its own content** (a repeat, a selection or sampler, `<shuffle>`, `<sort>`,
+  `<sortIndices>`, `<collect>`, `<sequence>`, `<conditionalContent>`, `<intersection>`,
+  `<substitute>`, `<split>`, `<lorem>`, `<idx>`, `<pretzel>`): an attribute that decides the content
+  (`for`, `numToSelect`, `condition`, `from`, …) and children written inside are errors; its extend
+  is made only from a reference that always names the same written tag of its kind (COPIES-2.4).
+- **A `<module>`:** an attribute it declares in `<moduleAttributes>` is an error (PLACEMENT-1.3).
+- **A `<choiceInput>`:** choices written inside, and `shuffleOrder`, are errors.
+- **An `<answer>`:** an attribute that decides what it records or how it grades (`type`, `weight`,
+  `maxNumAttempts`, the comparison attributes, …), and anything written inside but a label or
+  description, are errors; an appearance attribute (`showCorrectness`) is allowed.
+- **A `<case>`, `<else>` or `<option>`** can't be extended at all, bare `$c` included: a branch means
+  something only inside the tag that chooses it.
 
-  ```xml
-  <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
-  <answer extend="$a" weight="2"/>                 <!-- error: weight changes how it grades -->
-  <answer extend="$a"><award><when>$mi = y</when></award></answer>  <!-- error -->
-  <answer extend="$a" showCorrectness="false"/>    <!-- allowed -->
-  ```
-- **The message** names the tag, what it makes, why an extend can't change it, and what to write
-  instead, citing the reference: "A `<repeat>` makes its content from `for`. An `extend` shows
-  the same content as `$r2`, so it can't change `for`. To show the content of `$r2` again, remove
-  `for`. To make a new `<repeat>` with a different `for`, use `copy`."
-- **Still warnings:** `doenet-w0168` and `doenet-w0169` remain for composites and lists outside
-  the list above. **An attribute a module neither has nor declares** is `e0004` in every form
-  since #2726 (DIAGNOSTICS-2.8 wins over the earlier warning): a module has no `displayDigits`, so it can't
-  take effect there.
-- **Done by #2672** (closing #2668; D71): children inside an extend of a value or an object are
-  `e0057`, suggesting `<math>$m+1</math>` for a value, a `<boolean>` joining them with `and`/`or`,
-  and `copy` for an object or an input (`<point copy="$P">(3,4)</point>`); a container's, a list's or a `<spreadsheet>`'s extend (D71 item 8: the original stays recognizably present as parts; a list's shared entries then its own)
-  takes children. #2705 fixed the double report, the forms for `<slider>`
-  and `<isNumber>`, and the quoting. On a `copy`, a value's or object's children replace its
-  content (D78.2, COPIES-1.1).
-- **A reference to an errored extend** (`$e`, `<repeat copy="$e"/>`) shows the error again and
-  reports it again at its own location.
-- **Through a composite** (done by #2642): an extend of a `<conditionalContent>` holding the
-  tag in every case, or of a one-pick `<select>` holding it (`<answer extend="$cc" weight="2"/>`,
-  a `<choiceInput>`'s `e0058`/`e0059`), gets the same errors, as one through a `<group>` did.
-  `<answer copyWithState="$a">` with an `<award>` added is allowed (D52 decision 3): it is its own
-  answer starting from a snapshot (COPIES-1.2), as `copy` makes one; pinned by a test (#2642).
+The same errors apply through a `<conditionalContent>` or a one-pick selection that holds the tag
+in every branch.
 
-Evidence: `T/copying/extend_cannot_change_content.test.ts` (91 tests, #2409): bare, named and
-appearance-only extends of 18 tags, display settings taking effect, a named extend reaching
-inside, one error test per banned attribute and kind of child, `module`, `choiceInput`,
-`case`/`else`/`option`, an extended `group` holding a repeat.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat extend="$r" for="3"/></p>` | shows `1, 2`, then an error box; an error at the extend (today `e0056`) |
+| `<number name="n">2</number><number extend="$n">5</number>` | shows `2`, then an error box; an error at the extend (today `e0057`) |
+| `<number name="n">2</number><number name="e" extend="$n">5</number><p>$e</p>` | shows `2`, an error box, then `＿`; one error, at the extend |
+| `<m name="e">x</m><m extend="$e">+1</m>` | shows `x`, then an error box; an error at the extend |
+| `<math name="m" displayDigits="2">1.2345</math><p><math extend="$m" displayDigits="4"/></p>` | shows `1.2 1.235` |
+| `<section name="s"><title>A</title><p>hi</p></section><section name="e" extend="$s"><title>B</title><p>more</p></section><p>$s.title $e.title</p>` | shows `hi hi more A B` |
+| `<p name="p">a</p><p extend="$p">b</p>` | shows `a ab` |
+| `<tabular><row name="r"><cell>1</cell></row><row extend="$r"><cell>2</cell></row></tabular>` | shows `1 1 2` |
+| `<p><sequence name="s" from="1" to="3"/></p><p><sequence extend="$s">7</sequence></p>` | shows `1, 2, 3`, then an error box; an error at the extend |
+| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | shows `I like apple.`, then an error box; an error at the extend (today `e0060`) |
+| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"><choice>c</choice></choiceInput>` | shows `[]`, then an error box; an error at the extend (today `e0058`) |
+| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" shuffleOrder/>` | shows `[]`, then an error box; an error at the extend (today `e0059`) |
+| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" weight="2"/>` | shows `[answer]`, then an error box; an error at the extend (today `e0083`) |
+| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a"><award><when>$mi = y</when></award></answer>` | shows `[answer]`, then an error box; an error at the extend (today `e0084`) |
+| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>` | shows `[answer] [answer]` |
+| `<conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>` | shows `a`, then an error box; an error at the extend (today `e0061`) |
+| `<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>` | shows `1`, an error box, then `＿`; an error at `type="math"` (today `e0056`) |
 
-Code: `extendChangesContentErrors` and `attributesAnExtendApplies` in
-`W/components/abstract/Copy.js`. The parser's `conditionalContent` and `repeat` sugar skips an
-element written with `extend`, which fixed B12.
+**Exceptions.** What a copy may change instead: COPIES-1.12. An attribute no tag has: DIAGNOSTICS-2.8.
 
-**Done by #2542** (closing #2217, #2211, #2216; D4, B5): `condition` on a copy of a
-`<conditionalContent>` written without `<case>` becomes the condition of the case the sugar made
-(beside written cases it is ignored with `w0079`, as on the tag written whole); a copy that writes
-`valueName` or `indexName` gets aliases for each name; `replacement` on a copy of a `<substitute>`
-is read with its `type`. **Fixed by #2591:** `<substitute copy="$t" type="math">` of a text
-substitute (and the reverse) loads and substitutes, and a substitute with no `match` passes a
-written value to its child. **Decided** (D48 decision 1): a child written in a copy of a repeat
-doesn't see the source's `valueName` or `indexName` (NAMES-1.5); the copy writes its own, which
-overrides the source's as any attribute written on a copy does.
-**[probe]** at `894d3ea`, #2218 and the copy half of #2215 look fixed. #2219
-(`styleNumber` on an extend of `<intersection>`) was fixed by #2426.
+**Why.** A value has a written form that adds to it (`<math>$m+1</math>`); a container doesn't
+(`<section>$s</section>` nests a section), so an extend is the only way to present a linked container
+differently. A tag that makes its content would make other content, and then it is not the same
+thing again: that is a `copy`.
+
+**Related.** REFERENCES-1.2, REFERENCES-1.6, REFERENCES-1.7, COPIES-1.12, COPIES-2.4, PLACEMENT-1.2,
+PLACEMENT-1.3, ANSWERS-2.2, DIAGNOSTICS-2.5.
+
+**Status.** Known violations: #2764 (`list="false"` on an extend), #2686 (an extend of a tag that
+makes its content, through a copy or an index into what a case shows), #3075 (the cells core: `type`
+on a `<list>`'s extend is no error).
+
+**Cases.**
+
+```yaml case
+name: an attribute that decides a repeat's content is an error on its extend
+doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat extend="$r" for="3"/></p>
+expect:
+    shows: 1, 2 ⟦e0056⟧
+    diagnostics:
+        - { level: error, marks: <repeat extend="$r" for="3"/>, code: doenet-e0056 }
+```
+
+```yaml case
+name: children inside a value's extend are an error
+doenetML: <number name="n">2</number><number extend="$n">5</number>
+expect:
+    shows: 2 ⟦e0057⟧
+    diagnostics:
+        - { level: error, marks: <number extend="$n">5</number>, code: doenet-e0057 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the children are added }
+```
+
+```yaml case
+name: a reference to an extend in error is a blank, with the one error
+doenetML: <number name="n">2</number><number name="e" extend="$n">5</number><p>$e</p>
+expect:
+    shows: 2 ⟦e0057⟧ ＿
+    diagnostics:
+        - level: error
+          marks: <number name="e" extend="$n">5</number>
+          code: doenet-e0057
+expectedFailures:
+    cells: { ref: "#3075", reason: the children are added }
+```
+
+```yaml case
+name: "an m counts as a value: children inside its extend are an error"
+doenetML: <m name="e">x</m><m extend="$e">+1</m>
+expect:
+    shows: x ⟦e0057⟧
+    diagnostics:
+        - { level: error, marks: <m extend="$e">+1</m>, code: doenet-e0057 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the children are added }
+```
+
+```yaml case
+name: a display setting on an extend takes effect
+doenetML: <math name="m" displayDigits="2">1.2345</math><p><math extend="$m" displayDigits="4"/></p>
+expect: { shows: 1.2 1.235 }
+```
+
+```yaml case
+name: "a section's extend presents more: a new title, added content"
+doenetML: <section name="s"><title>A</title><p>hi</p></section><section name="e" extend="$s"><title>B</title><p>more</p></section><p>$s.title $e.title</p>
+expect: { shows: hi hi more A B }
+```
+
+```yaml case
+name: a paragraph's extend adds its children
+doenetML: <p name="p">a</p><p extend="$p">b</p>
+expect: { shows: a ab }
+```
+
+```yaml case
+name: a table row's extend adds its cells
+doenetML: <tabular><row name="r"><cell>1</cell></row><row extend="$r"><cell>2</cell></row></tabular>
+expect: { shows: 1 1 2 }
+```
+
+```yaml case
+name: children inside a sequence's extend are an error
+doenetML: <p><sequence name="s" from="1" to="3"/></p><p><sequence extend="$s">7</sequence></p>
+expect:
+    shows: 1, 2, 3 ⟦e0057⟧
+    diagnostics:
+        - { level: error, marks: <sequence extend="$s">7</sequence>, code: doenet-e0057 }
+expectedFailures:
+    cells: { ref: "#3075", reason: the children are ignored }
+```
+
+```yaml case
+name: a declared module attribute on a module's extend is an error
+doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>
+expect:
+    shows: I like apple. ⟦e0060⟧
+    diagnostics:
+        - { level: error, marks: <module extend="$m" item="banana"/>, code: doenet-e0060 }
+expectedFailures:
+    cells: { ref: "#3163", reason: <moduleAttributes> is an unknown tag }
+```
+
+```yaml case
+name: choices inside a choice input's extend are an error
+doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"><choice>c</choice></choiceInput>
+expect:
+    shows: "[] ⟦e0058⟧"
+    diagnostics:
+        - level: error
+          marks: <choiceInput extend="$ci"><choice>c</choice></choiceInput>
+          code: doenet-e0058
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
+```yaml case
+name: shuffleOrder on a choice input's extend is an error
+doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci" shuffleOrder/>
+expect:
+    shows: "[] ⟦e0059⟧"
+    diagnostics:
+        - level: error
+          marks: <choiceInput extend="$ci" shuffleOrder/>
+          code: doenet-e0059
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
+
+```yaml case
+name: an attribute that decides how an answer grades is an error on its extend
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" weight="2"/>
+expect:
+    shows: "[answer] ⟦e0083⟧"
+    diagnostics:
+        - { level: error, marks: <answer extend="$a" weight="2"/>, code: doenet-e0083 }
+```
+
+```yaml case
+name: an award inside an answer's extend is an error
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a"><award><when>$mi = y</when></award></answer>
+expect:
+    shows: "[answer] ⟦e0084⟧"
+    diagnostics:
+        - level: error
+          marks: <answer extend="$a"><award><when>$mi = y</when></award></answer>
+          code: doenet-e0084
+```
+
+```yaml case
+name: an appearance attribute on an answer's extend is allowed
+doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>
+expect: { shows: "[answer] [answer]" }
+expectedFailures:
+    cells: { ref: "#3015", reason: an extend of an answer is refused }
+```
+
+```yaml case
+name: a case can't be extended
+doenetML: <conditionalContent><case name="c" condition="true">a</case></conditionalContent><case extend="$c"/>
+expect:
+    shows: a ⟦e0061⟧
+    diagnostics:
+        - { level: error, marks: <case extend="$c"/>, code: doenet-e0061 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a named case is refused with a warning }
+```
+
+```yaml case
+principle: LISTS-2.8
+name: "`type` on a list's extend is an error, even naming the source's type"
+doenetML: <list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>
+expect:
+    shows: 1 ⟦e0056⟧ ＿
+    diagnostics:
+        - { level: error, marks: type="math", code: doenet-e0056 }
+expectedFailures:
+    cells: { ref: "#3075", reason: no error }
+```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
-- **Through a name.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of
-  p's `t`, which is linked to it.
-- **Without a name.** A reference with no name of its own adds no names to the document, as a
-  reference never does. That stays true when the path goes through an ancestor, so the
-  ancestor's name does not help:
 
-  ```xml
-  <p name="p"><text name="t">hi</text></p>
-  <section name="sec1">$p</section>
-  <section name="sec2"><group name="g">$p</group></section>
-  ```
+**Rule.** With `<p name="e" extend="$p"/>`, `$e.t` reaches e's own counterpart of p's `t`, linked to
+it; the same holds for a list's extend and an extend of an extend. A reference with no name of its
+own adds no names to the document, also when the path goes through an ancestor, whose name doesn't
+help: name the reference to reach into it.
 
-  | Reference | Result |
-  |---|---|
-  | `$sec1.p`, `$sec1.t` | do not resolve: the bare `$p` brings neither p's name nor t's into `sec1` |
-  | `$sec2.g.p`, `$sec2.g.t` | do not resolve, for the same reason |
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p name="p"><text name="t">hi</text></p><p name="e" extend="$p"/><p>$e.t</p>` | shows `hi hi hi` |
+| `<list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p>$e.h</p>` | shows `x, 2 x, 2 x` |
+| `<p name="p"><text name="t">hi</text></p><section name="sec1">$p</section><p>$sec1.t</p>` | shows `hi hi`, then an error box; an error at `$sec1.t` |
 
-  Evidence: `T/copying/extend_references.test.ts:6549` "reference inside composite adds to index
-  resolution but not names". That test also asserts that `$sec2.g[1].t` reaches `t` by its
-  position in the group. That part changes under D27, which decides that an index never selects
-  a child of a group (#2518).
+**Exceptions.** An index into an extend of a `<group>`: LISTS-2.4. Names inside a copy:
+COPIES-1.13. How a name is found: NAMES-1.4.
 
-To reach into a reference, name it: `<p extend="$p" name="e"/>`, then `$e.t`.
+**Related.** NAMES-1.4, COPIES-1.13, REFERENCES-1.6.
 
-**List extends (fixed by #2393).** `$e.h` reaches e's counterpart of `h` for
-`<mathList name="e" extend="$l"/>` of `<mathList name="l"><math name="h">x</math> 2</mathList>`,
-as `$E.h` does for `<p name="E" extend="$P"/>` of `<p name="P"><math name="h">x</math></p>`.
-Before #2393 a linked list extend had no children of its own to name (defect B10, #2376). This
-holds for every authored list, an extend of an extend (`$e2.h`), a reference written before the
-extend, and a list inside an extended component (`$Pe.Q.h` of `<p name="Pe" extend="$P2"/>`, where
-`P2` holds a `<mathList name="Q">` with a `<math name="h">`). `$e.l` still names
-nothing (NAMES-1.4).
-Evidence: `T/tagSpecific/listcomponentvaluelists.test.ts:753`, `:843`, `:934`, `:995`, `:1040`.
+**Status.** Known violations: #2674 (a path through a reference with no name is a blank, with no
+error).
 
-Other tests: `:1626`, `:1837`, `:6408`, `:5773`.
+**Cases.**
+
+```yaml case
+name: what an extend holds is reached through its name
+doenetML: <p name="p"><text name="t">hi</text></p><p name="e" extend="$p"/><p>$e.t</p>
+expect: { shows: hi hi hi }
+```
+
+```yaml case
+name: a name in a list is reached through the list's extend
+doenetML: <list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p>$e.h</p>
+expect: { shows: "x, 2 x, 2 x" }
+expectedFailures:
+    cells: { ref: "#3163", reason: $e.h is an unknown property }
+```
+
+```yaml case
+name: a reference with no name adds no names, even through an ancestor
+doenetML: <p name="p"><text name="t">hi</text></p><section name="sec1">$p</section><p>$sec1.t</p>
+expect:
+    shows: hi hi ⟦e0104⟧
+    diagnostics:
+        - { level: error, marks: $sec1.t, code: doenet-e0104 }
+expectedFailures:
+    js: { ref: "#2674", reason: "a blank, with no error" }
+```
+
+---
+
+## Making another tag
+
+### REFERENCES-2.2: a different tag is allowed only between related types; any other pair is an error
+
+**Rule.** `<T extend="$x"/>` with T other than x's tag asks for a T made from x. The same table
+decides `copy` and `copyWithState` (COPIES-2.2). It is decided at load, from the DoenetML; only a
+value conversion is checked as values change, and while it fails the tag is missing, with an info
+(REFERENCES-1.1). The allowed pairs:
+- **between value types:** math, number and text among each other, and a text from a boolean (shown
+  as the word); point, vector and coords among each other; a math from a point, vector or coords, as
+  the tuple of its coordinates; a point, vector or coords from a math whose value is a tuple; a list
+  from the matching single value or list;
+- **from an input,** what its value allows: `<number extend="$mi"/>` and `<point extend="$mi"/>` of a
+  `<mathInput>`;
+- **into what a component stands in as, and no further:** a line's equation as a `<math>`, an ion's
+  name or a label's text as a `<text>`, an `<m>`'s math or text. A further conversion is an error
+  naming the property meant (`$l.slope`, `<text>$l.equation</text>`). In a value tag's content
+  the same reading is a blank, with a warning naming the property (`<text>$l</text>`), as a type
+  mix is (VALUES-1.4);
+- **an `<angle>`** is a math: read as math's pairs allow, and made only from a math, number or text
+  (a text as math); from a math that is not a measure it is missing;
+- **from a composite the DoenetML guarantees stands for one component, of one type:** a
+  `<conditionalContent>` each of whose cases and `<else>` holds at most one, all of one type; a
+  selection with `numToSelect` left out or written `1`; a `<group>`, `<sort>` or `<shuffle>` holding
+  at most one. A part's type is its tag (TYPES-2.1); a `<number>` beside a `<math>` is one type, the
+  math. While it holds none, the tag is missing (REFERENCES-1.1);
+- **a list from what holds any number of components** whose type matches its entries: a `<group>`, a
+  `<collect>`, a selection of several, a `<conditionalContent>` with no `<else>`.
+
+Any other pair is an error at load at the tag, whose message gives the clearer form:
+- **a boolean is not a number or a math**, and a number or a text is not a boolean: the error
+  suggests `<number convertBoolean>$b</number>`, `<boolean>$n != 0</boolean>` or
+  `<boolean>$t = true</boolean>` (VALUES-1.4);
+- **an input from a value:** "to edit `$m`, write `<mathInput bindValueTo="$m"/>`; to start from its
+  value, `prefill="$m"`";
+- **a container as another tag:** "use `$p.text`";
+- **a composite that can hold several components, or a type the branches decide differently,** as a
+  single tag: "use `$x[1]`", or "wrap it: `<math>$cc</math>`";
+- **a `<group>` from anything but a composite:** from a collection (a list, a repeat, a
+  `<collect>`, a selection of several), which keeps its kind (LISTS-1.3): "write `<group>$r</group>`,
+  or `<repeat extend="$r"/>`"; from one component that isn't a composite (a value, an input, an
+  object, a container): "write `<group>$m</group>`, or `<math extend="$m"/>`";
+- **a `<label>` from a value:** "write `<label>$m</label>`";
+- **a tag that makes its own content from anything but the very same tag** (`<repeat extend="$n"/>`,
+  a property, an entry, a branch that can name different written tags): REFERENCES-1.9;
+- **any other pair.**
+
+The tag made is linked both ways where the conversion can run backward (REFERENCES-1.4).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<number name="n">3</number><p><text extend="$n"/></p>` | shows `3 3` |
+| `<boolean name="b">true</boolean><p><text extend="$b"/></p>` | shows `true true` |
+| `<point name="P">(1,2)</point><p><math extend="$P"/></p>` | shows `(1, 2) (1, 2)` |
+| `<mathInput name="mi" prefill="3"/><p><number extend="$mi"/></p>` | shows `[3] 3`. Type `5` in `mi`: `[5] 5` |
+| `<line name="l" through="(0,0) (1,1)"/><p><math extend="$l"/></p>` | shows `0 = -x + y` |
+| `<text name="t">x</text><p><angle extend="$t"/></p>` | shows `x x` |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p><math extend="$cc"/></p>` | shows `[false] 2 2`. Check `b`: `[true] 1 1` |
+| `<group name="g"><math>x</math></group><p><math extend="$g"/></p>` | shows `x x` |
+| `<group name="g"><math>1</math><math>x</math></group><p><list extend="$g"/></p>` | shows `1 x 1, x` |
+| `<text name="t">hello</text><p><number extend="$t"/></p>` | shows `hello ＿`, with an info at the `<number>` (today `i0053`) |
+| `<text name="t">true</text><p><boolean extend="$t"/></p>` | shows `true`, then an error box; an error at the `<boolean>` (today `e0065`) |
+| `<boolean name="b">true</boolean><p><math extend="$b"/></p>` | shows `true`, then an error box; an error at the `<math>` |
+| `<number name="n">1</number><p><boolean extend="$n"/></p>` | shows `1`, then an error box; an error at the `<boolean>` |
+| `<textInput name="ti" prefill="true"/><boolean extend="$ti"/>` | shows `[true]`, then an error box; an error at the `<boolean>` |
+| `<math name="m">x</math><mathInput extend="$m"/>` | shows `x`, then an error box; an error at the `<mathInput>` (today `e0062`) |
+| `<p name="p">hi</p><text extend="$p"/>` | shows `hi`, then an error box; an error at the `<text>` (today `e0063`) |
+| `<group name="g"><math>1</math><math>2</math></group><p><math extend="$g"/></p>` | shows `1 2`, then an error box; an error at the `<math>` (today `e0064`) |
+| `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>` | shows `1 2`, then an error box; an error at the `<math>` |
+| `<line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then an error box; an error at the `<point>` |
+| `<line name="l" through="(0,0) (1,1)"/><p><text>$l</text></p>` | shows `＿`, with a warning at `$l` (today `w0203`) |
+| `<line name="l" through="(0,0) (1,1)"/><number extend="$l"/>` | shows an error box; an error at the `<number>` |
+| `<point name="P">(1,2)</point><angle extend="$P"/>` | shows `(1, 2)`, then an error box; an error at the `<angle>` |
+| `<math name="m">x</math><label extend="$m"/>` | shows `x`, then an error box; an error at the `<label>` |
+| `<math name="m">x</math><group extend="$m"/>` | shows `x`, then an error box; an error at the `<group>` |
+| `<list name="l">1 2</list><group extend="$l"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
+| `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><group extend="$r"/>` | shows `1, 2`, then an error box; an error at the `<group>` |
+| `<number name="n">3</number><repeat extend="$n"/>` | shows `3`, then an error box; an error at the `<repeat>` (today `e0071`) |
+| `<conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat extend="$cc.r"/></p>` | shows `1, 2`, then an error box; an error at the `<repeat>` |
+
+**Exceptions.**
+- Reading a value of another type inside a value tag (`<math>$b</math>`): VALUES-1.4.
+- An index after a reference to a `<group>`'s extend passes to its one component: LISTS-2.4.
+- Making a list from a list of another type, and lists of points and vectors: LISTS-2.5,
+  LISTS-2.10.
+
+**Why.** `<T extend="$x"/>` says "a T that behaves like x"; a default T made from an unrelated x
+behaves like nothing. What the DoenetML can decide, it decides at load, so the type never changes
+as the reader works.
+
+**Related.** REFERENCES-1.1, REFERENCES-1.4, REFERENCES-1.9, COPIES-2.2, COPIES-2.4, TYPES-1.1,
+TYPES-2.1, VALUES-1.4, LISTS-1.3, CHOICES-1.5.
+
+**Status.** Known violations: #2727 (a wrapper of one input is typed at load as the input, not its
+value), #2646 (a composite holding a reference whose type the DoenetML doesn't decide still gets
+`e0067`, not the error at the reference), #2854 (a composite written in place in a value tag isn't
+judged).
+
+**Cases.**
+
+```yaml case
+name: a text from a number
+doenetML: <number name="n">3</number><p><text extend="$n"/></p>
+expect: { shows: 3 3 }
+```
+
+```yaml case
+name: a text from a boolean is the word
+doenetML: <boolean name="b">true</boolean><p><text extend="$b"/></p>
+expect: { shows: true true }
+```
+
+```yaml case
+name: a math from a point is its tuple
+doenetML: <point name="P">(1,2)</point><p><math extend="$P"/></p>
+expect: { shows: "(1, 2) (1, 2)" }
+```
+
+```yaml case
+name: a number from a math input is its value
+doenetML: <mathInput name="mi" prefill="3"/><p><number extend="$mi"/></p>
+expect: { shows: "[3] 3" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "[5] 5" }
+```
+
+```yaml case
+name: a math from a line is its equation
+doenetML: <line name="l" through="(0,0) (1,1)"/><p><math extend="$l"/></p>
+expect: { shows: 0 = -x + y }
+```
+
+```yaml case
+name: an angle from a text reads it as a math
+doenetML: <text name="t">x</text><p><angle extend="$t"/></p>
+expect: { shows: x x }
+```
+
+```yaml case
+name: a math from a conditionalContent whose every branch holds one math
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p><math extend="$cc"/></p>
+expect: { shows: "[false] 2 2" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 1 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the bridge reads a cell no component marks rendered (math.hide) }
+```
+
+```yaml case
+name: a math from a group of one math
+doenetML: <group name="g"><math>x</math></group><p><math extend="$g"/></p>
+expect: { shows: x x }
+```
+
+```yaml case
+name: a list from a group of maths
+doenetML: <group name="g"><math>1</math><math>x</math></group><p><list extend="$g"/></p>
+expect: { shows: "1 x 1, x" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <list> from a <group> is refused }
+```
+
+```yaml case
+name: a number from a text that isn't a number is missing, with an info
+doenetML: <text name="t">hello</text><p><number extend="$t"/></p>
+expect:
+    shows: hello ＿
+    diagnostics:
+        - { level: info, marks: <number extend="$t"/>, code: doenet-i0053 }
+expectedFailures:
+    js: { ref: "#3235", reason: the flat document shows the missing <number> as NaN }
+    cells: { ref: "#3075", reason: no info }
+```
+
+```yaml case
+name: a boolean from a text is an error
+doenetML: <text name="t">true</text><p><boolean extend="$t"/></p>
+expect:
+    shows: true ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <boolean extend="$t"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a math from a boolean is an error
+doenetML: <boolean name="b">true</boolean><p><math extend="$b"/></p>
+expect:
+    shows: true ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <math extend="$b"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a boolean from a number is an error
+doenetML: <number name="n">1</number><p><boolean extend="$n"/></p>
+expect:
+    shows: 1 ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <boolean extend="$n"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a boolean from a text input is an error
+doenetML: <textInput name="ti" prefill="true"/><boolean extend="$ti"/>
+expect:
+    shows: "[true] ⟦e0065⟧"
+    diagnostics:
+        - { level: error, marks: <boolean extend="$ti"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: an input from a value is an error
+doenetML: <math name="m">x</math><mathInput extend="$m"/>
+expect:
+    shows: x ⟦e0062⟧
+    diagnostics:
+        - { level: error, marks: <mathInput extend="$m"/>, code: doenet-e0062 }
+```
+
+```yaml case
+name: a container as another tag is an error
+doenetML: <p name="p">hi</p><text extend="$p"/>
+expect:
+    shows: hi ⟦e0063⟧
+    diagnostics:
+        - { level: error, marks: <text extend="$p"/>, code: doenet-e0063 }
+```
+
+```yaml case
+name: a group of two as a single tag is an error
+doenetML: <group name="g"><math>1</math><math>2</math></group><p><math extend="$g"/></p>
+expect:
+    shows: 1 2 ⟦e0064⟧
+    diagnostics:
+        - { level: error, marks: <math extend="$g"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: a selection of two as a single tag is an error
+doenetML: <select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>
+expect:
+    shows: 1 2 ⟦e0064⟧
+    diagnostics:
+        - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: an intersection as a point is an error
+doenetML: <line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>
+expect:
+    shows: (0.5, 0.5) ⟦e0064⟧
+    diagnostics:
+        - { level: error, marks: <point extend="$i"/>, code: doenet-e0064 }
+```
+
+```yaml case
+name: in a value tag's content, a component read past what it stands in as is a blank with a warning
+doenetML: <line name="l" through="(0,0) (1,1)"/><p><text>$l</text></p>
+expect:
+    shows: ＿
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a bare reference to a line in a text is an error, no default prop
+```
+
+```yaml case
+name: a number from a line is an error
+doenetML: <line name="l" through="(0,0) (1,1)"/><number extend="$l"/>
+expect:
+    shows: ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <number extend="$l"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: an angle from a point is an error
+doenetML: <point name="P">(1,2)</point><angle extend="$P"/>
+expect:
+    shows: (1, 2) ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <angle extend="$P"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a label from a value is an error
+doenetML: <math name="m">x</math><label extend="$m"/>
+expect:
+    shows: x ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <label extend="$m"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a group from a value is an error
+doenetML: <math name="m">x</math><group extend="$m"/>
+expect:
+    shows: x ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <group extend="$m"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a group from a list is an error
+doenetML: <list name="l">1 2</list><group extend="$l"/>
+expect:
+    shows: 1, 2 ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <group extend="$l"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a group from a repeat is an error
+doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><group extend="$r"/>
+expect:
+    shows: 1, 2 ⟦e0065⟧
+    diagnostics:
+        - { level: error, marks: <group extend="$r"/>, code: doenet-e0065 }
+```
+
+```yaml case
+name: a repeat from a number is an error
+doenetML: <number name="n">3</number><repeat extend="$n"/>
+expect:
+    shows: 3 ⟦e0071⟧
+    diagnostics:
+        - { level: error, marks: <repeat extend="$n"/>, code: doenet-e0071 }
+```
+
+```yaml case
+name: a repeat through a branch is an error
+doenetML: <conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat extend="$cc.r"/></p>
+expect:
+    shows: 1, 2 ⟦e0071⟧
+    diagnostics:
+        - { level: error, marks: <repeat extend="$cc.r"/>, code: doenet-e0071 }
+```
+
+---
+
+## References inside an extend
+
+### REFERENCES-1.8: a reference inside an extend means what it means in the source, or its counterpart in the extend
+
+**Rule.** An extend is the same component again. A reference inside the extended content:
+- **to something outside it** means what it means in the source, through any number of chained
+  extends and copies;
+- **to something inside it** means its counterpart in the extend, as in a copy (COPIES-1.4).
+
+For values the two readings agree, since the counterpart is the same component again. They differ
+where identity matters, or where the extend changes its own root: a `<label for>`, a legend label's
+`forObject` and an input's `forAnswer` inside the content point to the extend's own input, object
+or answer (one pointing outside is dropped, as REFERENCES-1.5 drops a label's `for`); a reference to
+the root's own part sees what the extend gives it: an attribute written on it, a replaced title, an
+added child.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<section name="A"><number name="n">1</number><group name="g"><p name="p">$n</p></group></section><section name="T"><number name="n">2</number><group extend="$A.g" name="ge"/></section>` | shows `1 1 2 1` |
+| `<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>` | shows `This section: Old This section: New` |
+| `<section name="A"><number name="n">1</number><group name="g"><p>n is $n</p></group></section><section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section><section name="C"><number name="n">3</number><group name="gC" extend="$B.gB"/></section><section name="D"><number name="n">4</number><group name="gD" copy="$C.gC"/></section><section name="E"><number name="n">6</number><group name="gE" extend="$D.gD"/></section>` | shows `1 n is 1 2 n is 1 3 n is 1 4 n is 1 6 n is 1` |
+
+**Exceptions.** References inside a copy: COPIES-1.4, COPIES-1.6. Where a reference written on an
+extend resolves: NAMES-1.5.
+
+**Why.** Extend and copy then follow one rule for references, and differ only in whether they share
+state.
+
+**Related.** COPIES-1.4, COPIES-1.6, NAMES-1.5, REFERENCES-1.5, REFERENCES-1.7, INHERITANCE-1.9.
+
+**Status.** Known violations: #3236 (the JavaScript core keeps every reference inside an extend bound
+to the source; with #2537, #376, #2063).
+
+**Cases.**
+
+```yaml case
+name: a reference to outside the extended content keeps its meaning
+doenetML: <section name="A"><number name="n">1</number><group name="g"><p name="p">$n</p></group></section><section name="T"><number name="n">2</number><group extend="$A.g" name="ge"/></section>
+expect: { shows: 1 1 2 1 }
+```
+
+```yaml case
+name: a reference to the root's own part sees the extend's
+doenetML: '<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>'
+expect: { shows: "This section: Old This section: New" }
+expectedFailures:
+    js: { ref: "#3236", reason: the extend's $s.title is the source's }
+    cells: { ref: "#3163", reason: the extend's $s.title is the source's }
+```
+
+```yaml case
+name: chains of extends and copies keep what a name meant
+doenetML: <section name="A"><number name="n">1</number><group name="g"><p>n is $n</p></group></section><section name="B"><number name="n">2</number><group name="gB" extend="$A.g"/></section><section name="C"><number name="n">3</number><group name="gC" extend="$B.gB"/></section><section name="D"><number name="n">4</number><group name="gD" copy="$C.gC"/></section><section name="E"><number name="n">6</number><group name="gE" extend="$D.gD"/></section>
+expect: { shows: 1 n is 1 2 n is 1 3 n is 1 4 n is 1 6 n is 1 }
+```
+
+---
+
+## Consistency
 
 ### REFERENCES-2.3: an extend shares state, not identity
-A bare `$P` stands for P as a click target. A *named* extend or copy is a component of its own:
-- a trigger on `$P` fires only for clicks on P;
-- a trigger on `$Q`, where Q extends P, fires only for clicks on Q;
-- a click on a copy fires neither.
 
-Evidence:
-- `T/tagSpecific/clickTarget.test.ts:165` "a bare reference to a click target is a click target,
-  but an extension is not";
-- **[probe]** for points.
+**Rule.** A bare `$P` stands for P as a click target. A named extend or a copy is a component of its
+own: a trigger on `$P` fires only for clicks on P, one on `$Q`, where Q extends P, only for clicks
+on Q, and a click on a copy fires neither.
 
-Gap: no test of a named extend of a point as its own target.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$P"/>` | shows `[graph] 0`. Click `Q`: the same. Click `P`: `[graph] 1` |
+| `<graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$Q"/>` | shows `[graph] 0`. Click `P`: the same. Click `Q`: `[graph] 1` |
+
+**Related.** REFERENCES-1.2, ACTIONS-1.1, SAVING-2.5.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a click on an extend doesn't fire a trigger on its source
+doenetML: <graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$P"/>
+expect: { shows: "[graph] 0" }
+steps:
+    - do: click
+      name: Q
+      expect: { shows: "[graph] 0" }
+    - do: click
+      name: P
+      expect: { shows: "[graph] 1" }
+```
+
+```yaml case
+name: a trigger on a named extend fires only for clicks on it
+doenetML: <graph><point name="P">(1,2)</point><point name="Q" extend="$P"/></graph><number name="n">0</number><updateValue target="$n" newValue="$n+1" type="number" triggerWhenObjectsClicked="$Q"/>
+expect: { shows: "[graph] 0" }
+steps:
+    - do: click
+      name: P
+      expect: { shows: "[graph] 0" }
+    - do: click
+      name: Q
+      expect: { shows: "[graph] 1" }
+```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value
-- `<math extend="$m" simplify="none"/>` of `<math simplify>x+x</math>` gives `x+x`. The extend
-  re-reads m's children with its own `simplify`.
-- `<math extend="$m.value" simplify="none"/>` gives `2x` (`T/tagSpecific/math.test.ts:2759`).
-- `splitSymbols` likewise re-parses (`:3140`).
 
-This is defensible: an extend means "same definition, my attributes", and a property means
-"that value". The cost is that it pins exactly which state is shared: the unnormalized children,
-not the visible value. A rewrite has to decide which inputs an extend shares. The rule worth
-keeping is "attributes that control how the content is read apply to the extend's reading of
-the same content".
+**Rule.** An extend reads the source's content again with its own attributes: those that control
+how the content is read (`simplify`, `splitSymbols`, …) apply to the extend's reading of the same
+content. An extend of a property is the property's value.
 
----
-
-## Nesting: the rules compose
-
-When references are chained, each link follows its own rule:
-- **an `extend`** keeps the meaning its source's references already have (REFERENCES-1.8);
-- **a `copy` or `copyWithState`** pastes the source's DoenetML, and keeps what its names meant
-  there too (COPIES-1.6, #2397).
-
-The example below chains extends and copies of one group. The group holds a paragraph that
-shows `$n`, and every section except F has its own number named `n`.
-
-```xml
-<section name="A">
-  <number name="n">1</number>
-  <group name="g"><p name="p">n is $n</p></group>
-</section>
-
-<section name="B"><number name="n">2</number> <group name="gB" extend="$A.g"/></section>
-<section name="C"><number name="n">3</number> <group name="gC" extend="$B.gB"/></section>
-<section name="D"><number name="n">4</number> <group name="gD" copy="$C.gC"/></section>
-<section name="E"><number name="n">5</number> <group name="gE" copy="$D.gD"/></section>
-<section name="F">                            <group name="gF" copy="$E.gE"/></section>
-<section name="G"><number name="n">6</number> <group name="gG" extend="$E.gE"/></section>
-```
-
-Each group's paragraph shows (**[probe]** on main at `a53fbb9`, after #2400):
-
-| Paragraph | Shows | Why |
-|---|---|---|
-| `A.g.p` | n is 1 | the original; its `$n` is A's `n` |
-| `B.gB.p` | n is 1 | `gB` extends `g`, so its `$n` still means A's `n`, though B has its own `n` |
-| `C.gC.p` | n is 1 | an extend of an extend: still A's `n` |
-| `D.gD.p` | n is 1 | `gD` copies `gC`, which stands for `g` (COPIES-2.1). Its `$n` keeps A's `n` (D1). Before #2397 it found D's `n` (4), and between #2397 and #2400 C's (3), where the extend `gC` is written (B14) |
-| `E.gE.p` | n is 1 | a copy of a copy keeps what `$n` meant in `gD`. Before #2397, 5 |
-| `F.gF.p` | n is 1 | the same. Before #2397 it was empty: from F, which has no `n`, the `n`s in A to E and G were equally near |
-| `G.gG.p` | n is 1 | `gG` extends the copy `gE`, so it keeps what `$n` means in `gE`. Before #2397, 5 |
-
-The same holds for a reference in an attribute written on a copy (NAMES-1.5):
-
-```xml
-<section name="T">
-  <number name="m">-3</number>
-  <graph name="G1"/>
-  <graph name="G2" copy="$G1" xMin="$m"/>     <!-- xMin -3: T's m -->
-</section>
-<section name="U">
-  <number name="m">-5</number>
-  <graph name="G3" extend="$T.G2"/>            <!-- xMin -3: keeps G2's meaning of $m -->
-  <graph name="G4" copy="$T.G2"/>              <!-- xMin -3: keeps G2's meaning of $m (-5 before #2397) -->
-</section>
-```
-
-**[probe]** confirms the three values. The test is `extend_references.test.ts:7759`, updated by
-#2397.
-
-Coverage of nesting is thin. `copy_keeps_referents.test.ts` (#2397, #2400) now covers copy
-chains at depths 1–3, capture inside copied content, a copy of repeat-iteration content
-(`copy="$r[2].p"`), chains that mix extends and copies such as the one above, and copies of
-direct extends of content-making tags. These cases still have no tests:
-- live references at depth 3 through extends;
-- modules nested three deep.
-
-Privacy of names inside a copy (NAMES-1.4) is tested since #2367.
-
-See [testing-principles.md](testing-principles.md) §4 for a sweep that runs every component
-through extend and copy at depths 1–3.
-
----
-
-## Tier 3: tests that pin incidental behavior (names, references and copies)
-
-| Test | Why it is incidental |
+**Examples.**
+| Written | Result |
 |---|---|
-| `_ref` versus full-component assertions in `extend_parity.test.ts` and `extend_references.test.ts` (#2233) | Which internal kind a reference becomes. Keep the "same text, same `fixed`" half |
-| `copy_of_extend.test.ts:150-280`, the #2199 repros (`essentialVarName` for vector `tail2`, ray `direction2`) | Load-without-crashing checks of an internal naming quirk. Keep "a copy of an extend of a ray loads" |
-| `copy_of_extend.test.ts` `bothWays` toggle (expression attributes on and off) | Proves two internal representations agree. Keep the expected values; drop the toggle |
-| `unlinked_copy_reload.test.ts:84` "holds nothing when no copy's source changed" | A saved-state size optimization |
-| `unlinked_copy_reload.test.ts:229-421` (`stateId` type matching across cases) | Follows from positional `stateId`s |
-| `module.test.ts:1474`, `:1505` (module attributes named `constructor`, `toString`, `link`) | Robustness against prototype maps and `_copy` attribute collisions |
-| `utils/copy.test.ts` (whole file) | Unit test of an internal fallback. Keep one integration test of "a reference to a point in its own label shows its value" |
-| `warningsInfos.test.ts` w0168/w0169 exemptions for `_copy`'s own attributes | Artifacts of the `_copy` encoding |
-| `circularReferences.test.ts:27-67` `rejects.toThrow` | Pins "the document fails to load" as the failure mode (DIAGNOSTICS-2.5) |
+| `<math name="m" simplify>x+x</math><p><math extend="$m" simplify="none"/> <math extend="$m.value" simplify="none"/></p>` | shows `2x x + x 2x` |
 
-## The critical tests for names, references and copies
+**Why.** An extend means "the same definition, my attributes"; a property means "that value".
 
-A new core should pass these before anything else in this area:
-- `T/copying/extend_parity.test.ts` (REFERENCES-1.2)
-- `T/copying/attribute_values.test.ts:33`, `:72` (REFERENCES-1.5)
-- `T/copying/extend_references.test.ts`:
-  - `:3200` (REFERENCES-2.2);
-  - `:3266-4609`, the added-children tests (REFERENCES-1.6);
-  - `:2401`, `:6408` (REFERENCES-1.8, NAMES-1.3);
-  - `:7583-7790` (NAMES-1.5).
-- `T/copying/unlinked copy.test.ts`:
-  - `:285`, `:981`, `:1056`, `:1118` (COPIES-1.1, COPIES-1.4);
-  - `:2112-2312` (COPIES-1.2);
-  - `:1689` (COPIES-1.5);
-  - `:2406`, `:2504` (COPIES-2.1, REFERENCES-2.5).
-- `T/copying/copy_of_extend.test.ts` (COPIES-2.1), minus the Tier 3 items above
-- `T/copying/unlinked_copy_reload.test.ts:20` (COPIES-1.2 through reload)
-- `T/copying/external_references.test.ts` (NAMES-1.6)
-- `T/tagSpecific/module.test.ts:68`, `:539`, `:1715-1930` (modules)
-- `RS/resolve.test.rs`, `RS/build_resolver.test.rs` (NAMES-1.2, NAMES-1.4)
+**Related.** REFERENCES-1.5, PROPERTIES-1.1.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an extend reads the source's content with its own simplify; a property's extend is its value
+doenetML: <math name="m" simplify>x+x</math><p><math extend="$m" simplify="none"/> <math extend="$m.value" simplify="none"/></p>
+expect: { shows: 2x x + x 2x }
+```
+
+---
+
+## Tier 3
+
+- **How the JavaScript core builds a reference.** Both forms become a `_copy` and, for a value, a
+  `_ref` value reference (`ref_expand.rs` turns bare into extend; `unadornedExtendType` in
+  `utils/dast/valueReferences.ts` plans both the same way); a test that asserts which internal kind a
+  reference becomes pins this. Linking is shadowing (`StateVariableDefinitionFactory.ts`), and
+  writes reach the source through `EssentialValueWriter.ts`. A bare reference reads a value for the
+  classes with a `variableForImplicitProp`. Which attributes an extend applies is
+  `attributesAnExtendApplies` and `extendChangesContentErrors` in `components/abstract/Copy.js`; the
+  type table is `typeChangeRule` in `utils/typeChange.js`, decided at load by
+  `utils/dast/typeChangeAtLoad.ts`. An attribute's two spellings are handled twice
+  (`replacesOnReference` for copies, hand-written dependency lists for extends).
+- **Cost.** A linked extend that follows content made as the document runs keeps watching the
+  composite (`typeChangeContent`), though that no longer decides anything; it is about twice as slow
+  as before the load-time check.
+- **A missing tag** is a component of its type with `valueMissing` true, drawn by the shared `_blank`
+  renderer; a group or list whose source is missing is a `_missing`, one blank.
+- **One child of each kind** is picked per class today (`utils/label.ts` for a `<label>`, each class
+  for its `<title>`); in the cells core it should be one mechanism, each component declaring which
+  child groups take one child.
+- **The typed list tags** (`<mathList>`, `<numberList>`, …), being phased out, name their type in
+  the tag, so they are not `<list type="…">` under `extend`, where `type` is an error. A typed
+  list extending a list of another kind is not checked at load on the JavaScript core today
+  (`<mathList extend="$tl"/>` shows the texts, with no diagnostic). Their deprecation rewrite to
+  `<list>` drops the type for a tag with `extend` (`<mathList extend="$ml">` becomes `<list
+  extend="$ml">`). `type` on a `<list>`'s extend is `e0056`, decided at load in
+  `listTypesAtLoad.ts`.
+- **Incidental behavior that tests pin**: a load-without-crashing check of an internal naming quirk
+  in a copy of an extend (`essentialVarName` of a vector's `tail2`), two internal representations of
+  expression attributes compared, module attributes named `constructor` or `toString`, and the
+  `w0168`/`w0169` exemptions for `_copy`'s own attributes.
+- **Diagnostic codes** today: `e0056`–`e0061`, `e0083`, `e0084` (what an extend can't change),
+  `e0062`–`e0067`, `e0071` (a tag that can't be made from its source), `e0100` (an input written
+  where it isn't shown), `e0090` (`inline` not literal), `i0053` (a value that doesn't convert),
+  `i0054` (an index that names nothing now), `i0055` (a composite holding nothing now), `w0194` (a
+  second `<math>` in a matrix).
+
+## Coverage gaps
+
+- REFERENCES-1.8's other examples need the cells core: a `<label for>`, a legend label's `forObject`
+  and an input's `forAnswer` inside an extended group or graph, and a `<label for>` inside an
+  iteration reached by `$r[1]`. The case runner can't yet read which input a label labels.
+- Live references at depth three through extends, and modules nested three deep, are not tested.
+- [testing-principles.md](testing-principles.md) §4 describes a sweep running every component
+  through extend and copy at depths 1–3.

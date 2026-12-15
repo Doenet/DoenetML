@@ -19,11 +19,11 @@ inverses. `ARCHITECTURE.md` is the map, `GLOSSARY.md` the vocabulary,
 Tags the core understands: `document`, `graph`, `point`, `number`,
 `numberInput`, `booleanInput`, `slider` (numeric mode), `math`, `evaluate` (and a function macro `$$f(x)` in text, ADR 0075),
 `repeatForSequence`, `collect`, `line`, `lineSegment`, `circle`, `polygon`
-(and `triangle`), `list` (the one list tag, D46: its entry type from a
+(and `triangle`), `list` (the one list tag, LISTS-1.8: its entry type from a
 literal `type` — `math`, `number`, `text`, `boolean`, `point`, `interval`
 — else its items, else math, `docs/list-plan.md`; from text, references,
 element children and nested lists, literal `maxNumber`; a math one entry,
-D81; each entry a row, ADR 0041; a list of points extending one entry by
+LISTS-1.7; each entry a row, ADR 0041; a list of points extending one entry by
 an index, `extend="$l.points[$n]"`, a list of that point or of none, ADR
 0074; a list of objects or content, its items; the typed tags it replaced,
 `mathList` and the rest, are `doenet-e0002`), `p`, `setup`, `stickyGroup`, `mathInput`,
@@ -163,10 +163,21 @@ its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
   `packages/doenetml-worker` builds into `dist-cells/cells-worker.js` and
   copies beside it (not into `dist/`, which the published packages ship); its build depends on this through wireit, so it rebuilds a stale
   `pkg/`. The prototype's dev page (`npm run dev -w
-  @doenet/doenetml-prototype`, core `cells`) shows a document.
+@doenet/doenetml-prototype`, core `cells`) shows a document.
   wasm-pack then runs `wasm-opt`, from its PATH or the binaryen it
   downloads once; a system binaryen older than 110 breaks the build's
-  output, as `crates/cells-wasm/Cargo.toml` explains.
+  output, as `crates/cells-wasm/Cargo.toml` explains. CI holds
+  `dist-cells/` to `packages/doenetml-worker/cells-size-budgets.json`
+  (`npm run check:size -w packages/doenetml-worker`): a file more than 8%
+  over its last observation, raw or brotli, fails the build.
+- `node scripts/wasm-memory.mjs --session` (after `npm run build`): a long
+  session in one wasm instance (symbolic drags, reloads, keystrokes) and
+  the linear memory after each; `--check` compares it, in 64 KiB pages
+  (within 2% or 2 pages), with `scripts/wasm-memory-session.json`, as CI
+  does, and
+  `SPEC_UPDATE=1` records it. Its native half,
+  `crates/cells-bench/tests/long_session.rs`, records the engine's and
+  the runtime strings' growth in `tests/long_session.json` the same way.
 - `npm run lint`: fmt and clippy, warnings denied.
 - `npm run doc`: the API docs, private items included, at
   `target/doc/cells_core/index.html` (`npm run doc -- --open` opens it).

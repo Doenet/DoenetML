@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "./test-core";
 import { movePoint, moveText, updateMathInputValue } from "./actions";
 
@@ -51,55 +52,63 @@ describe("saved state is keyed by an identifier a rebuild reproduces @group4", (
             .join(",");
     }
 
-    it("restores one saved payload to one document, every time", async () => {
-        // The sharpest form of the bug: saving happens once, and the same bytes
-        // are then loaded over and over. Before the fix this produced (3,-5)
-        // about fourteen times in twenty and (-5,3) the rest.
-        const first = await createTestCore({ doenetML: DOC });
-        await movePoint({
-            componentIdx: await first.resolvePathToNodeIdx("P"),
-            x: 3,
-            y: -5,
-            core: first.core,
-        });
-        await first.core.saveImmediately();
-        const saved = first.scoreState.state as string;
-        expect(
-            saved,
-            "nothing was saved, so the replay proves nothing",
-        ).toContain("expressionWithCodes");
+    it(
+        "restores one saved payload to one document, every time",
+        { tags: principle("SAVING-2.3") },
+        async () => {
+            // The sharpest form of the bug: saving happens once, and the same bytes
+            // are then loaded over and over. Before the fix this produced (3,-5)
+            // about fourteen times in twenty and (-5,3) the rest.
+            const first = await createTestCore({ doenetML: DOC });
+            await movePoint({
+                componentIdx: await first.resolvePathToNodeIdx("P"),
+                x: 3,
+                y: -5,
+                core: first.core,
+            });
+            await first.core.saveImmediately();
+            const saved = first.scoreState.state as string;
+            expect(
+                saved,
+                "nothing was saved, so the replay proves nothing",
+            ).toContain("expressionWithCodes");
 
-        const outcomes = new Set<string>();
-        for (let i = 0; i < REPEATS; i++) {
-            outcomes.add(await pointCoordsFrom(saved));
-        }
+            const outcomes = new Set<string>();
+            for (let i = 0; i < REPEATS; i++) {
+                outcomes.add(await pointCoordsFrom(saved));
+            }
 
-        expect(
-            [...outcomes],
-            "the same saved bytes restored to more than one document",
-        ).eqls(["3,-5"]);
-    });
+            expect(
+                [...outcomes],
+                "the same saved bytes restored to more than one document",
+            ).eqls(["3,-5"]);
+        },
+    );
 
-    it("keys the reader's work by where it sits in the document", async () => {
-        // The shape of the key is the fix, so it is worth pinning rather than
-        // left implied: `x` and `y` are told apart by their attribute names,
-        // which is what makes the swap in #1944 unrepresentable — as opposed to
-        // merely unlikely, which is what ordering the attributes alone buys.
-        const first = await createTestCore({ doenetML: DOC });
-        await movePoint({
-            componentIdx: await first.resolvePathToNodeIdx("P"),
-            x: 3,
-            y: -5,
-            core: first.core,
-        });
-        await first.core.saveImmediately();
+    it(
+        "keys the reader's work by where it sits in the document",
+        { tags: principle("SAVING-2.3") },
+        async () => {
+            // The shape of the key is the fix, so it is worth pinning rather than
+            // left implied: `x` and `y` are told apart by their attribute names,
+            // which is what makes the swap in #1944 unrepresentable — as opposed to
+            // merely unlikely, which is what ordering the attributes alone buys.
+            const first = await createTestCore({ doenetML: DOC });
+            await movePoint({
+                componentIdx: await first.resolvePathToNodeIdx("P"),
+                x: 3,
+                y: -5,
+                core: first.core,
+            });
+            await first.core.saveImmediately();
 
-        const keys = Object.keys(
-            JSON.parse(first.scoreState.state as string),
-        ).filter((key) => !key.startsWith("__"));
+            const keys = Object.keys(
+                JSON.parse(first.scoreState.state as string),
+            ).filter((key) => !key.startsWith("__"));
 
-        expect(keys.sort()).eqls(["/~P@x", "/~P@y"]);
-    });
+            expect(keys.sort()).eqls(["/~P@x", "/~P@y"]);
+        },
+    );
 
     // The document walk is not the only thing that mints a `stateId`. A
     // composite mints one per replacement, `<composite stateId>|<n>`, from a
@@ -145,50 +154,60 @@ describe("saved state is keyed by an identifier a rebuild reproduces @group4", (
             .join("\n");
     }
 
-    it("hands a composite's replacements the same keys on every build", async () => {
-        const first = keyedValues(await savedDragOfTheCopy());
-        expect(
-            first.split("\n").length,
-            "the drag was not saved under the copy's own keys, so the repeat proves nothing",
-        ).eq(2);
-
-        for (let i = 1; i < REPEATS; i++) {
+    it(
+        "hands a composite's replacements the same keys on every build",
+        { tags: principle("SAVING-2.3") },
+        async () => {
+            const first = keyedValues(await savedDragOfTheCopy());
             expect(
-                keyedValues(await savedDragOfTheCopy()),
-                "a rebuild of the same document saved the reader's drag under different keys",
-            ).eq(first);
-        }
-    });
+                first.split("\n").length,
+                "the drag was not saved under the copy's own keys, so the repeat proves nothing",
+            ).eq(2);
 
-    it("restores an unlinked copy's drag to the same place, every time", async () => {
-        // The half of the above that the reader sees. Saving and restoring
-        // each pick their keys from a build of their own, so they can disagree
-        // in either direction; with one payload restored over and over, a
-        // disagreement shows up as the copy coming back at (-5, 3).
-        const saved = await savedDragOfTheCopy();
+            for (let i = 1; i < REPEATS; i++) {
+                expect(
+                    keyedValues(await savedDragOfTheCopy()),
+                    "a rebuild of the same document saved the reader's drag under different keys",
+                ).eq(first);
+            }
+        },
+    );
 
-        const outcomes = new Set<string>();
-        for (let i = 0; i < REPEATS; i++) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: COPY_DOC,
-                initialState: saved,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            outcomes.add(
-                stateVariables[await resolvePathToNodeIdx("A2")].stateValues.xs
-                    .map((x: any) => x.evaluate_to_constant())
-                    .join(","),
-            );
-        }
+    it(
+        "restores an unlinked copy's drag to the same place, every time",
+        { tags: principle("SAVING-2.3") },
+        async () => {
+            // The half of the above that the reader sees. Saving and restoring
+            // each pick their keys from a build of their own, so they can disagree
+            // in either direction; with one payload restored over and over, a
+            // disagreement shows up as the copy coming back at (-5, 3).
+            const saved = await savedDragOfTheCopy();
 
-        expect(
-            [...outcomes],
-            "the same saved bytes restored the copy to more than one place",
-        ).eqls(["3,-5"]);
-    });
+            const outcomes = new Set<string>();
+            for (let i = 0; i < REPEATS; i++) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: COPY_DOC,
+                    initialState: saved,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                outcomes.add(
+                    stateVariables[
+                        await resolvePathToNodeIdx("A2")
+                    ].stateValues.xs
+                        .map((x: any) => x.evaluate_to_constant())
+                        .join(","),
+                );
+            }
+
+            expect(
+                [...outcomes],
+                "the same saved bytes restored the copy to more than one place",
+            ).eqls(["3,-5"]);
+        },
+    );
 
     it("survives an edit elsewhere in the document", async () => {
         // The point of keying on the document rather than on the build. A

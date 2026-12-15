@@ -22,7 +22,7 @@ export default class Slider extends BaseComponent {
         });
     }
     static componentType = "slider";
-    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
     static renderChildren = true;
 

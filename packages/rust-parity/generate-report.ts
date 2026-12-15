@@ -456,14 +456,16 @@ function count(counts: PrincipleCounts, test: PrincipleTestRecord) {
  * how many of the tests tagged with it hold; the same for each tier; and the
  * tests tagged with no principle ("unclassified").
  *
- * A test's tier is its `tierN` tag, the lowest tier of what it is tagged
- * with.
+ * A test's tier is its `tierN` tag, the lowest tier of the principles it
+ * is tagged with. A tag statement of `docs/tags/` has no tier, so a test
+ * tagged only with tag statements counts in their rows and in no tier's.
  */
 function summarizeByPrinciple(report: PrincipleTestReport) {
     const registry: Record<string, PrincipleEntry> = principles;
     type Row = PrincipleCounts & {
         id: string;
-        tier: number;
+        /** Null for a tag statement, which has no tier. */
+        tier: number | null;
         family: string;
         statement: string;
     };
@@ -471,7 +473,7 @@ function summarizeByPrinciple(report: PrincipleTestReport) {
     for (const [id, entry] of Object.entries(registry)) {
         rows.set(id, {
             id,
-            tier: entry.tier,
+            tier: entry.kind === "principle" ? entry.tier : null,
             family: entry.family,
             statement: entry.statement,
             ...emptyCounts(),

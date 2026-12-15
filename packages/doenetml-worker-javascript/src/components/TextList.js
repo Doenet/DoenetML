@@ -2,6 +2,10 @@ import AuthoredValueList from "./abstract/AuthoredValueList";
 
 export default class TextList extends AuthoredValueList {
     static componentType = "textList";
+    // Not a tag: the parser rewrites `<textList>` to a `<list>` (#2678), and
+    // this class is what a `<list>` of its type is made when the document
+    // loads (`utils/dast/listTypesAtLoad.ts`).
+    static excludeFromSchema = true;
 
     static componentDocs = {
         summary: "A list of texts",

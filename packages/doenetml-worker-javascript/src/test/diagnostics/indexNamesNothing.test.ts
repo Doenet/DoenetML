@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateMathInputValue, updateValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
@@ -35,7 +38,9 @@ async function shownAndReported(body: string) {
     const stateVariables = await core.returnAllStateVariables(false, true);
     const text =
         stateVariables[await resolvePathToNodeIdx("p")].stateValues.text;
-    const { warnings, errors, infos } = getDiagnosticsByType(core);
+    const { errors, infos, ...all } = getDiagnosticsByType(core);
+    // the deprecation of each typed list tag written is checked apart
+    const warnings = besideTypedListTagDeprecations(all.warnings, doenetML);
     return { text, warnings, errors, infos, doenetML };
 }
 
@@ -257,7 +262,7 @@ describe("An index that names nothing @group4", async () => {
     it("warns for a property that does not exist after an index into picks or iterations", async () => {
         // The index is resolved at run time, and what follows it is a
         // property of what it picks, not a name of the document. A one-pick
-        // select stands for its pick (D72), so the property follows `$s`.
+        // select stands for its pick (CHOICES-1.8), so the property follows `$s`.
         for (const { body, reference } of [
             {
                 body: `<select name="s"><option><math name="x">1</math></option></select>[$s.nonexistent]`,
@@ -318,8 +323,7 @@ describe("An index that names nothing @group4", async () => {
             }
 
             // A list with no limit has the property `maxNumber`. (A
-            // `<collect>`'s `maxNumber` is an attribute, not a property, D41
-            // decision 2.)
+            // `<collect>`'s `maxNumber` is an attribute, not a property, LISTS-2.3.)
             const { warnings, errors, infos } = await shownAndReported(
                 `<mathList name="c">1 2</mathList><p name="p">[$c.maxNumber]</p>`,
             );
@@ -361,7 +365,13 @@ describe("An index that names nothing @group4", async () => {
                     false,
                     true,
                 );
-                const { errors, warnings } = getDiagnosticsByType(c);
+                const { errors, warnings: allWarnings } =
+                    getDiagnosticsByType(c);
+                // the deprecation of each typed list tag written is checked apart
+                const warnings = besideTypedListTagDeprecations(
+                    allWarnings,
+                    doenetML,
+                );
                 return {
                     text: stateVariables[await resolve("p")].stateValues.text,
                     errors: errors.map((d) => d.code),
@@ -417,7 +427,12 @@ describe("An index that names nothing @group4", async () => {
             }
 
             expect(await text()).eq("[2]");
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
+            expect(
+                besideTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                    doenetML,
+                ),
+            ).eqls([]);
 
             await updateMathInputValue({
                 latex: "0",
@@ -426,7 +441,12 @@ describe("An index that names nothing @group4", async () => {
             });
             expect(await text()).eq("[＿]");
             // an info, as the index comes from a value that can change (DIAGNOSTICS-2.2)
-            const { warnings, infos } = getDiagnosticsByType(core);
+            const { warnings: allWarnings, infos } = getDiagnosticsByType(core);
+            // the deprecation of each typed list tag written is checked apart
+            const warnings = besideTypedListTagDeprecations(
+                allWarnings,
+                doenetML,
+            );
             expect(warnings).eqls([]);
             const indexInfos = infos.filter((d) => d.code === "doenet-w0104");
             expect(indexInfos.length).eq(1);
@@ -483,9 +503,12 @@ describe("An index that names nothing @group4", async () => {
             core,
         });
         expect(await text()).eq("7, 5");
-        expect(getDiagnosticsByType(core).warnings.map((w) => w.code)).eqls([
-            "doenet-w0100",
-        ]);
+        expect(
+            besideTypedListTagDeprecations(
+                getDiagnosticsByType(core).warnings,
+                doenetML,
+            ).map((w) => w.code),
+        ).eqls(["doenet-w0100"]);
     });
 
     it("gives an action a target with an index below 1 nothing to change", async () => {
@@ -503,7 +526,9 @@ describe("An index that names nothing @group4", async () => {
         // variable resolves the target again, which repeats the index
         // warning, as it repeats `doenet-w0100` for an index that cannot be
         // applied.
-        const { warnings } = getDiagnosticsByType(core);
+        const { warnings: allWarnings } = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const warnings = besideTypedListTagDeprecations(allWarnings, doenetML);
         expect(warnings.map((w) => w.code)).eqls([
             "doenet-w0104",
             "doenet-w0044",
@@ -542,8 +567,8 @@ describe("An index that names nothing @group4", async () => {
             // A warning in what is written in the tag says nothing about its
             // index; one in its reference (`$l[$nothing]`) does. The index is
             // past the iterations of a repeat: after a `<group>`, it would name
-            // nothing by a warning of its own (D27). A `copy`, as an extend of a
-            // value can't be given children (D71).
+            // nothing by a warning of its own (NAMES-1.3). A `copy`, as an extend of a
+            // value can't be given children (REFERENCES-1.9).
             const { warnings, errors, infos } = await shownAndReported(
                 `<mathInput name="i" prefill="5"/><repeat name="pg" for="a b" valueName="v"><text>$v</text></repeat><p name="p"><text copy="$pg[$i]">$nothing</text><math extend="$l[$nothing]"/></p>`,
             );
@@ -582,7 +607,7 @@ describe("An index that names nothing @group4", async () => {
         { tags: errorAtLoad },
         async () => {
             // `Extend` is applied as `extend` for now, with a warning that names
-            // are case-sensitive (D51): the warning in its index says why the
+            // are case-sensitive (NAMES-1.1): the warning in its index says why the
             // index names nothing, as for the lowercase attribute.
             for (const attribute of ["extend", "Extend", "COPY"]) {
                 const { warnings, errors, infos } = await shownAndReported(

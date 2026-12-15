@@ -1,6 +1,6 @@
 /**
  * What a document shows, as the principle cases write it (`shows` in
- * `docs/principles/cases/README.md`), computed from the flat DAST a core
+ * `docs/principles/README.md`, "Cases"), computed from the flat DAST a core
  * gives its renderers (`HeadlessCore.getFlatDast`). The same function for
  * every core: what it reads is what a renderer reads.
  *
@@ -31,13 +31,19 @@ const OPAQUE = new Set(["graph", "answer"]);
 /** Elements that show a value: its text, from the props a renderer draws. */
 const VALUES = new Set([
     "math",
+    "matrix",
     "m",
     "me",
     "men",
     "md",
     "mdn",
     "number",
+    "integer",
+    "sum",
+    "mean",
+    "angle",
     "text",
+    "latex",
     "boolean",
     "vector",
     "point",
@@ -64,6 +70,29 @@ export function latexToText(latex: string): string {
 
 /** What `flatDast` shows, as one line of text. */
 export function shows(flatDast: HeadlessFlatDast): string {
+    return renderer(flatDast).document();
+}
+
+/**
+ * What the component `componentIdx` shows where it is drawn in `flatDast`:
+ * the `shows` of the element whose `data.id` it is, read the same way as
+ * the whole document. `null` if the document draws no such element: none
+ * was made for it (in a `<setup>`), it is hidden or inside something
+ * hidden or not drawn, or it draws only its children (a `<group>`). A
+ * component inside a graph is read from the props its element is sent
+ * with, which the cores don't send alike (the cells core sends a point's
+ * `x` and `y` only, read as a blank).
+ */
+export function showsOf(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): string | null {
+    return renderer(flatDast).component(componentIdx);
+}
+
+/** The `shows` of a flat DAST: of the whole document, or of one drawn
+ * component. */
+function renderer(flatDast: HeadlessFlatDast) {
     const elementOf = (child: HeadlessFlatDastContent): Element | null =>
         typeof child === "string"
             ? null
@@ -159,11 +188,72 @@ export function shows(flatDast: HeadlessFlatDast): string {
         return el.children.map(render).join("");
     }
 
-    return flatDast.children.map(render).join("");
+    /** The id in `elements` of the element drawn for `componentIdx`,
+     * found from the root through what is drawn. */
+    function drawnId(
+        children: HeadlessFlatDastContent[],
+        componentIdx: number,
+    ): number | null {
+        for (const child of children) {
+            if (typeof child === "string") continue;
+            const element = elementOf(child);
+            if (!element || propsOf(element).hidden === true) continue;
+            if (
+                element.type === "element" &&
+                NOT_DRAWN.has((element as HeadlessFlatDastElement).name)
+            ) {
+                continue;
+            }
+            if (element.data?.id === componentIdx) return child.id;
+            const inside = drawnId(element.children ?? [], componentIdx);
+            if (inside !== null) return inside;
+        }
+        return null;
+    }
+
+    return {
+        document: () => flatDast.children.map(render).join(""),
+        component(componentIdx: number): string | null {
+            const id = drawnId(flatDast.children, componentIdx);
+            return id === null ? null : render({ id });
+        },
+    };
 }
 
 /** What `shows` compares: whitespace and commas aside, and a box as `⟦⟧`,
  * whatever code it names. */
 export function canonicalShows(s: string): string {
     return s.replace(/[\s,]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
+}
+
+/** Whether `got` shows what `expected` states, each `«name»` in it standing
+ * for any text: the text bound to that name in `bound` if there is one, and
+ * otherwise the same text wherever it appears, which is then bound. */
+export function showsMatch(
+    expected: string,
+    got: string,
+    bound: Map<string, string>,
+): boolean {
+    const want = canonicalShows(expected);
+    const have = canonicalShows(got);
+    const parts = want.split(/«(\w+)»/);
+    if (parts.length === 1) return want === have;
+    function escape(t: string) {
+        return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    const seen = new Set<string>();
+    let pattern = "";
+    for (const [i, part] of parts.entries()) {
+        if (i % 2 === 0) pattern += escape(part);
+        else if (bound.has(part)) pattern += escape(bound.get(part)!);
+        else if (seen.has(part)) pattern += `\\k<${part}>`;
+        else {
+            seen.add(part);
+            pattern += `(?<${part}>.+?)`;
+        }
+    }
+    const match = new RegExp(`^${pattern}$`, "u").exec(have);
+    if (!match) return false;
+    for (const name of seen) bound.set(name, match.groups![name]);
+    return true;
 }

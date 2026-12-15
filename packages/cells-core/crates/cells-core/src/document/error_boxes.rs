@@ -42,6 +42,18 @@ pub struct ErrorBox {
     pub place: BoxPlace,
 }
 
+/// Where a refused rebuild's error box goes (#3042): at the input whose
+/// change was refused, in the build the document kept. Unlike an
+/// [`ErrorBox`] it shows no diagnostic of [`Document::diagnostics`]: its
+/// diagnostic is the tick's `rebuild_failure`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RebuildBox {
+    /// The component the error box goes before or after.
+    pub at: CompIdx,
+    /// Before `at` (an input not shown now), or after it.
+    pub place: BoxPlace,
+}
+
 impl Document {
     /// Where the box of every error that no shown `_error` component
     /// already stands for goes (DIAGNOSTICS-1.2), in the diagnostics' order: at the
@@ -61,27 +73,7 @@ impl Document {
                 by_node.entry(node).or_insert(c);
             }
         }
-        // Shown now: rendered, not hidden, and not in a case not chosen.
-        let placed = self.rendered_components();
-        let value_of = |c: CompIdx, prop: &str| {
-            self.prop_cells(c, prop)
-                .and_then(|v| v.first().map(|&cell| self.cells[cell.index()]))
-        };
-        let rendered: Vec<bool> = CompIdx::below(n)
-            .map(|c| {
-                let mut at = Some(c);
-                while let Some(k) = at {
-                    let hidden = value_of(k, "hide").is_some_and(|h| h != 0.0 && !h.is_nan());
-                    let inactive = self.component_type(k).plays(Role::Case)
-                        && value_of(k, "active").is_some_and(|a| a != 1.0);
-                    if !placed[k.index()] || hidden || inactive {
-                        return false;
-                    }
-                    at = self.parent(k);
-                }
-                true
-            })
-            .collect();
+        let rendered = self.shown_components();
         let shown_box = |node: NodeId| {
             CompIdx::below(n).any(|c| {
                 self.components.dast_node[c.index()] == node
@@ -97,46 +89,95 @@ impl Document {
             }
             // The component made for the cause, else for the nearest
             // element around it (an attribute's tag, a case not made).
-            let Some((k, mut c)) = chain
+            let Some((k, c)) = chain
                 .iter()
                 .enumerate()
                 .find_map(|(k, a)| by_node.get(a).map(|&c| (k, c)))
             else {
                 continue;
             };
-            let mut place = if k == 0 && *reference {
+            let place = if k == 0 && *reference {
                 BoxPlace::Instead
             } else {
                 BoxPlace::After
             };
-            // What isn't shown: the outermost such component takes the box
-            // in its place.
-            if !rendered[c.index()] {
-                while let Some(p) = self.parent(c) {
-                    if rendered[p.index()] {
-                        break;
-                    }
-                    c = p;
-                }
-                place = BoxPlace::Before;
-            }
-            // A graph shows no box among its objects: the box follows the
-            // outermost graph.
-            let mut up = self.parent(c);
-            while let Some(g) = up {
-                if self.component_type(g).graph_bounds().is_some() {
-                    c = g;
-                    place = BoxPlace::After;
-                }
-                up = self.parent(g);
-            }
+            let (at, place) = self.move_out(c, place, &rendered);
             out.push(ErrorBox {
                 diagnostic: *i,
-                at: c,
+                at,
                 place,
             });
         }
         out
+    }
+
+    /// Where the error box of a rebuild refused at `input`, the input whose
+    /// change asked for it, goes (#3042): after the input, by the rules
+    /// [`Document::error_boxes`] places an error's box by (DIAGNOSTICS-1.2).
+    /// An input not shown now marks its place, and one in a graph is
+    /// followed by the outermost graph's error box. `input` is the
+    /// instance that was changed, so a repeat's error box follows the
+    /// iteration whose input it was.
+    pub(crate) fn rebuild_box(&self, input: CompIdx) -> RebuildBox {
+        let rendered = self.shown_components();
+        let (at, place) = self.move_out(input, BoxPlace::After, &rendered);
+        RebuildBox { at, place }
+    }
+
+    /// Whether each component is shown now: rendered, not hidden, and not
+    /// in a case not chosen.
+    fn shown_components(&self) -> Vec<bool> {
+        let n = self.n_components();
+        let placed = self.rendered_components();
+        let value_of = |c: CompIdx, prop: &str| {
+            self.prop_cells(c, prop)
+                .and_then(|v| v.first().map(|&cell| self.cells[cell.index()]))
+        };
+        CompIdx::below(n)
+            .map(|c| {
+                let mut at = Some(c);
+                while let Some(k) = at {
+                    let hidden = value_of(k, "hide").is_some_and(|h| h != 0.0 && !h.is_nan());
+                    let inactive = self.component_type(k).plays(Role::Case)
+                        && value_of(k, "active").is_some_and(|a| a != 1.0);
+                    if !placed[k.index()] || hidden || inactive {
+                        return false;
+                    }
+                    at = self.parent(k);
+                }
+                true
+            })
+            .collect()
+    }
+
+    /// An error box at `c`, `place`, moved out to where the document shows
+    /// one: before the outermost component not shown around a component
+    /// not shown, and after the outermost graph around one in a graph,
+    /// which shows no error box among its objects.
+    fn move_out(
+        &self,
+        mut c: CompIdx,
+        mut place: BoxPlace,
+        rendered: &[bool],
+    ) -> (CompIdx, BoxPlace) {
+        if !rendered[c.index()] {
+            while let Some(p) = self.parent(c) {
+                if rendered[p.index()] {
+                    break;
+                }
+                c = p;
+            }
+            place = BoxPlace::Before;
+        }
+        let mut up = self.parent(c);
+        while let Some(g) = up {
+            if self.component_type(g).graph_bounds().is_some() {
+                c = g;
+                place = BoxPlace::After;
+            }
+            up = self.parent(g);
+        }
+        (c, place)
     }
 }
 

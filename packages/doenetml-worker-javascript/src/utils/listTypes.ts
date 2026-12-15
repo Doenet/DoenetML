@@ -1,11 +1,11 @@
 import type { ComponentInfoObjects } from "./componentInfoObjects";
 
 /**
- * The types with a typed list, each a tag name matched exactly (D63.4), with
+ * The types with a typed list, each a tag name matched exactly (TYPES-2.5), with
  * the typed list class a `<list>` of that type is made
  * (`utils/dast/listTypesAtLoad.ts`): the value types and the objects
  * `point`, `vector` and `interval`. A `<list>` of any other object, or of
- * content, stays a `<list>` (`listTypeNamed`, D83).
+ * content, stays a `<list>` (`listTypeNamed`, LISTS-2.8).
  */
 export const LIST_TYPES: Readonly<Record<string, string>> = Object.freeze({
     math: "mathList",
@@ -18,8 +18,8 @@ export const LIST_TYPES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 /**
- * The value types a `<list>`'s `type` names (D83 item 1): how its entries are
- * read and held. Integer, number and math are one type (D44 decision 3), so
+ * The value types a `<list>`'s `type` names (LISTS-2.8): how its entries are
+ * read and held. Integer, number and math are one type (LISTS-2.5), so
  * there is no `integer`.
  */
 export const LIST_VALUE_TYPES: readonly string[] = Object.freeze([
@@ -29,13 +29,13 @@ export const LIST_VALUE_TYPES: readonly string[] = Object.freeze([
     "boolean",
 ]);
 
-/** What a `<list>`'s `type` names (D83), by `listTypeNamed`. */
+/** What a `<list>`'s `type` names (LISTS-2.8), by `listTypeNamed`. */
 export type ListTypeNamed =
     /** a value type, `LIST_VALUE_TYPES` */
     | { kind: "value"; type: string }
     /** an object tag, admitting that tag and the tags built on it */
     | { kind: "object"; tag: string }
-    /** `content`, which is one type (D46 part 2) */
+    /** `content`, which is one type (LISTS-2.5) */
     | { kind: "content" }
     /**
      * no type of list (`doenet-e0099`), with the type to write instead, if
@@ -44,10 +44,10 @@ export type ListTypeNamed =
     | { kind: "none"; suggestion?: "number" | "content" };
 
 /**
- * What `type`, written on a `<list>` (matched exactly, D63.4), names (D83):
+ * What `type`, written on a `<list>` (matched exactly, TYPES-2.5), names (LISTS-2.8):
  * 1. a value type: `math`, `number`, `text` or `boolean`; `integer` is no
  *    type of list, suggesting `number`;
- * 2. an object tag (D46 part 2: neither a value nor content, nor a
+ * 2. an object tag (LISTS-2.5: neither a value nor content, nor a
  *    composite, a list or an input), as `point`, `atom` or `polygon`;
  * 3. `content`; a content tag (`p`, `section`) is no type of list,
  *    suggesting `content`;
@@ -99,7 +99,10 @@ export function listTypeNamed(
 
 /**
  * The count properties of the typed lists that `<list>` doesn't have: it has
- * only `numItems` (D46 part 1 item 10). The typed tags keep them.
+ * only `numItems` (LISTS-1.8). A typed list class still defines them, for
+ * the lists the core makes itself (an attribute's, such as a `<polyline>`'s
+ * `vertices`), but after a `<list>` made one (`writtenComponentType`), and
+ * so after every list an author writes, they name nothing.
  */
 export const COUNT_PROPERTIES_NOT_ON_LIST: readonly string[] = Object.freeze([
     "numComponents",

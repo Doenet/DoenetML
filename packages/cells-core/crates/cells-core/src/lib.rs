@@ -67,7 +67,7 @@
 //!   [`lint()`], [`compare_versions`].
 //! - [`session`] (API): what a session accumulates and every build reads.
 //! - [`build`] (API, for tests): the compile stamped into cells and
-//!   instructions; `tests/every_count.rs` builds at chosen counts.
+//!   instructions; `tests/load_check_is_sound.rs` builds at chosen counts.
 //! - [`program`] (API): the instruction set the build emits and a tick runs.
 //! - [`sym`] (API): the symbolic engine behind math cells; a math cell holds
 //!   a [`Handle`](sym::Handle) into it.
@@ -95,9 +95,15 @@
 #![warn(unreachable_pub)]
 // Every item of the API has a doc (`npm run doc:public` is what it reads).
 #![warn(missing_docs)]
+// What the core computes depends on the source, the seed and what the
+// student did, never on a hash map's iteration order (#3044): a loop over a
+// `HashMap` or `HashSet` either sorts or says why its order cannot reach an
+// output (`tests/replay.rs` checks the outputs).
+#![warn(clippy::iter_over_hash_type)]
 
 mod index;
 
+mod aggregate;
 pub mod build;
 mod compile;
 pub mod components;
@@ -105,16 +111,18 @@ pub mod dast;
 pub(crate) mod diagnostics;
 mod document;
 mod error;
+pub mod fmath;
 pub(crate) mod limits;
 mod profile;
 pub mod program;
 pub mod session;
 mod style;
 pub mod sym;
-#[cfg(feature = "testing")]
+#[cfg(feature = "dast-builder")]
 pub mod testing;
 pub mod tick;
 pub mod trace;
+pub mod words;
 
 /// Reading paths through the crate, by what you came to do. The text of
 /// each chapter is a file under `docs/guide/`, readable on GitHub too.
@@ -140,15 +148,19 @@ pub use compile::lint::lint;
 pub use compile::variants::ChosenVariant;
 pub use compile::{Compiled, diagnose, lint};
 pub use diagnostics::{Diagnostic, Kind as DiagnosticKind};
+pub use document::compile_cache::{
+    clear_compile_cache, compile_cache_len, set_compile_cache_capacity,
+};
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
-    LeadChild, LoadOptions, LoadTimings, NONE, Revealed, TEXT_BIT,
+    LeadChild, LoadOptions, LoadTimings, NONE, RebuildBox, Revealed, TEXT_BIT,
 };
 pub use error::{Error, Result};
 pub use program::ValueType;
 pub use tick::eval::{DirtyClosure, Recompute};
 pub use tick::invert::PointRequest;
 pub use tick::{Request, TickOutcome};
+pub use words::Words;
 
 /// This build's release id: the crate version and the source revision.
 /// Saved state records it, and only a core with the same id restores it.

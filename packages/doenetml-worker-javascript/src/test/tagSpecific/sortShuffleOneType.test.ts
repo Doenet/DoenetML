@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { setListFormsEnabled } from "../../utils/dast/listForms";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateMathInputValue,
     updateSelectedIndices,
@@ -14,8 +17,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<sort>` and `<shuffle>` take one type, decided at load (LISTS-2.5, D41
- * decision 4): a list or a collection among the children is flattened into
+ * `<sort>` and `<shuffle>` take one type, decided at load (LISTS-2.5): a list or a collection among the children is flattened into
  * its items; a wrapper (a `<group>`, an iteration, a pick) is not, and with
  * one component it stands for that component. Items of more than one type
  * are an error at load, and so is a `<sort>` of an item holding several
@@ -80,7 +82,11 @@ describe("sort and shuffle take one type @group4", () => {
                         await resolvePathToNodeIdx(name)
                     ].stateValues.text;
             }
-            const diagnostics = getDiagnosticsByType(core);
+            // the deprecation of each typed list tag written is checked apart
+            const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            );
             results.push({
                 texts,
                 errors: diagnostics.errors.map(
@@ -143,7 +149,7 @@ describe("sort and shuffle take one type @group4", () => {
         "content is one type",
         { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
-            // A `<shuffle>` of paragraphs and feedback is not a mix (D46)
+            // A `<shuffle>` of paragraphs and feedback is not a mix (LISTS-2.5)
             const result = await bothBuilds({
                 doenetML: `<div name="d"><shuffle>
               <p name="a">A</p>
@@ -160,7 +166,7 @@ describe("sort and shuffle take one type @group4", () => {
         "text read as a type is named as written",
         { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
-            // Text is a math with no `type` (D46 part 1 item 8), so beside a
+            // Text is a math with no `type` (TYPES-2.6), so beside a
             // reference to a math it is one type, and beside a reference to a
             // text it is another.
             const result = await bothBuilds({
@@ -286,7 +292,7 @@ describe("sort and shuffle take one type @group4", () => {
                 names: ["p2", "p3", "p4", "p6", "p7"],
             });
             // (`<sort>$r.n</sort>`, which it also suggested, names nothing since
-            // D59: a name after a repeat is the repeat's own.)
+            // LISTS-2.3: a name after a repeat is the repeat's own.)
             expect(result.texts).eqls({
                 p2: "1, 2, 3",
                 p3: "4, 5",
@@ -628,12 +634,12 @@ describe("sort and shuffle take one type @group4", () => {
     );
 
     it(
-        "values, objects and content are kinds of type (D46)",
+        "values, objects and content are kinds of type (LISTS-2.5)",
         { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const cases: { doenetML: string; error: string }[] = [
                 {
-                    // an object and content, one class before D46
+                    // an object and content, one class before LISTS-2.5
                     doenetML: `<div><shuffle name="s"><atom symbol="H"/><p>x</p></shuffle></div>`,
                     error: "doenet-e0076: `<shuffle>` takes items of one type, but it has a `<atom>` and a `<p>`. Give each type a `<shuffle>` of its own.",
                 },

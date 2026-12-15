@@ -40,8 +40,29 @@ fn core() -> Core {
         Some(false),
         None,
         None,
+        None,
+        None,
+        None,
     )
     .unwrap_or_else(|_| panic!("loads"))
+}
+
+#[test]
+fn words_reach_the_load_and_a_refused_one_is_reported() {
+    let words = r#"{"section-name.problem": "Problema", "section-name.section": "Sec\ue000ción"}"#;
+    let loaded = Core::new(
+        dast_json(SOURCE).into_bytes(),
+        None,
+        Some(false),
+        None,
+        None,
+        None,
+        None,
+        Some(words.into()),
+    )
+    .unwrap_or_else(|_| panic!("loads"));
+    assert_eq!(loaded.refused_words_json(), r#"["section-name.section"]"#);
+    assert_eq!(core().refused_words_json(), "[]");
 }
 
 /// Component indices to try: every one, one past the end, and the largest.
@@ -74,6 +95,7 @@ fn every_export_takes_any_component_index() {
         let _ = core.answer_submitted_list(idx);
         let _ = core.answer_recorded_inputs(idx);
         let _ = core.component_tag(idx);
+        let _ = core.written_tag(idx);
         let _ = core.prop_cells(idx, "value");
         let _ = core.prop_cells(idx, "points");
         let _ = core.prop_cells(idx, "nope");
@@ -101,6 +123,7 @@ fn every_export_takes_any_component_index() {
         let _ = core.style_number(idx);
         let _ = core.selected_style(idx);
         let _ = core.list_item_targets(idx);
+        let _ = core.link_target(idx);
         let _ = core.renders_inline_for_list_item(idx);
         let _ = core.list_item_inline_alignment(idx);
         let _ = core.first_child_list_item_alignment(idx);
@@ -159,6 +182,7 @@ fn the_exports_without_an_index_answer() {
     let mut core = core();
     let _ = core.variant_json();
     let _ = core.generated_variant_json();
+    let _ = (core.all_possible_variants_json(), core.refused_words_json());
     let _ = Core::release_id();
     let _ = core.n_samples();
     let _ = core.save_state();
@@ -182,8 +206,15 @@ fn the_exports_without_an_index_answer() {
     let _ = core.resolve_path("nope.x[99999999999]");
     let _ = core.resolve_path("r[4294967295]");
     let _ = core.resolve_path("");
+    for origin in [0, u32::MAX, core.n_components() as u32] {
+        let _ = core.resolve_path_from("m", origin);
+        let _ = core.resolve_path_from("r[2]", origin);
+        let _ = core.resolve_path_from("", origin);
+    }
     let _ = (core.interactive_cells(), core.output_cells());
     let _ = (core.last_rebuilt(), core.last_rebuild_error());
+    let _ = core.last_rebuild_diagnostic_json();
+    let _ = core.last_rebuild_failure_box_json();
     let _ = core.last_warnings();
     for v in [0.0, f64::NAN, f64::INFINITY, -1e300, 1e-300] {
         let _ = core.number_display_latex(v, DISPLAY);
@@ -196,4 +227,51 @@ fn the_exports_without_an_index_answer() {
     let mi = core.resolve_path("mi");
     let _ = core.parse_math_for(mi, "y");
     let _ = core.set_evaluator("full");
+}
+
+// A rebuild that fails is a diagnostic the bridge can show (#3042): what
+// `last_rebuild_diagnostic_json` returns after a change past the size
+// budget, and `None` after one that rebuilds.
+#[test]
+fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
+    let src = r#"<numberInput name="n" value="2"><label>n</label></numberInput>
+<repeatForSequence name="a" length="$n" maxNumber="1e9">
+  <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
+</repeatForSequence>"#;
+    let mut core = Core::new(
+        dast_json(src).into_bytes(),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .unwrap_or_else(|_| panic!("loads"));
+    let n = core.resolve_path("n");
+    let cell = core.prop_cells(n, "value")[0];
+    assert_eq!(core.last_rebuild_diagnostic_json(), None);
+    core.request(&[cell], &[3000.0]);
+    let json = core.last_rebuild_diagnostic_json().expect("a diagnostic");
+    let d: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(d["kind"], "warning", "{json}");
+    assert_eq!(d["code"], "cells-too-large");
+    assert!(
+        d["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("A change was refused")
+    );
+    assert!(d["node"].is_number(), "located: {json}");
+    assert!(core.last_rebuild_error().is_some());
+    // Its error box follows the input in the build the document kept.
+    let placed = core.last_rebuild_failure_box_json().expect("an error box");
+    let b: serde_json::Value = serde_json::from_str(&placed).unwrap();
+    assert_eq!(b["at"], n, "{placed}");
+    assert_eq!(b["place"], "after", "{placed}");
+    core.request(&[cell], &[3.0]);
+    assert!(core.last_rebuilt());
+    assert_eq!(core.last_rebuild_diagnostic_json(), None);
+    assert_eq!(core.last_rebuild_failure_box_json(), None);
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { principle } from "../principles/principle";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -22,7 +25,9 @@ async function shownAndReported(doenetML: string) {
     const stateVariables = await core.returnAllStateVariables(false, true);
     const text =
         stateVariables[await resolvePathToNodeIdx("p")].stateValues.text;
-    const { warnings, errors, infos } = getDiagnosticsByType(core);
+    const { errors, infos, ...all } = getDiagnosticsByType(core);
+    // the deprecation of each typed list tag written is checked apart
+    const warnings = besideTypedListTagDeprecations(all.warnings, doenetML);
     return { text, warnings, errors, infos };
 }
 
@@ -84,12 +89,12 @@ describe("An attribute a copy or extend does not have @group4", async () => {
                     // a list, which keeps the attributes on the list itself
                     doenetML: `<mathList name="ml">x y</mathList><mathList name="a" extend="$ml" blink="true"/><p name="p">$a</p>`,
                     text: "x, y",
-                    componentType: "mathList",
+                    componentType: "list",
                 },
                 {
                     doenetML: `<mathList name="ml">x y</mathList><mathList name="a" copy="$ml" blink="true"/><p name="p">$a</p>`,
                     text: "x, y",
-                    componentType: "mathList",
+                    componentType: "list",
                 },
                 {
                     // a v0.6 idiom: `link` is not an attribute (#2329)
@@ -257,7 +262,7 @@ describe("An attribute a copy or extend of nothing does not have @group4", async
                 ],
                 [
                     `<mathList name="a" extend="$nothing" blink="true"/><p name="p">$a</p>`,
-                    "mathList",
+                    "list",
                 ],
                 [
                     `<group name="a" extend="$nothing" blink="true"/><p name="p">$a</p>`,

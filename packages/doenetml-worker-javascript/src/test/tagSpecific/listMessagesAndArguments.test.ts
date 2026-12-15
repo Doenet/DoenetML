@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
@@ -15,9 +18,9 @@ vi.mock("hyperformula");
  * What a `<list>` says and gives beyond its type (#2713 items 7–12): an info
  * for a text entry holding a comma, messages naming a `<list>` as written
  * (`e0005`) and suggesting an index into a list of components (`e0064`), a
- * list of what aren't values given to a function (`w0203`, D47, D81), and a
+ * list of what aren't values given to a function (`w0203`, VALUES-1.4, LISTS-1.7), and a
  * `<conditionalContent>` given to a function standing for what it shows
- * (D72, D73). The editor's `e0099` is tested in `@doenet/lsp-tools`.
+ * (CHOICES-1.8, VALUES-1.2). The editor's `e0099` is tested in `@doenet/lsp-tools`.
  */
 describe("list messages and arguments @group3", async () => {
     /** The core, the text of each named component, and the diagnostics. */
@@ -33,7 +36,11 @@ describe("list messages and arguments @group3", async () => {
             return stateVariables[await resolvePathToNodeIdx(name)].stateValues
                 .text;
         }
-        const diagnostics = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+            core,
+            doenetML,
+        );
         return { core, resolvePathToNodeIdx, textOf, diagnostics };
     }
 
@@ -66,7 +73,7 @@ describe("list messages and arguments @group3", async () => {
             ]);
             expect(diagnostics.infos.map((info) => info.args)).eqls([
                 { entry: "red, green", component: "list" },
-                { entry: "x,y", component: "textList" },
+                { entry: "x,y", component: "list" },
                 { entry: "b, c", component: "sort" },
             ]);
             expect(diagnostics.infos[0].message).eq(
@@ -85,7 +92,7 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p1")).eq("a, b, c");
             expect(diagnostics.infos.map((info) => info.args)).eqls([
                 { entry: "a, b", component: "none" },
-                { entry: "a, b", component: "textList" },
+                { entry: "a, b", component: "list" },
             ]);
             expect(diagnostics.infos[0].message).eq(
                 "The entry `a, b` of this list holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.",
@@ -233,7 +240,8 @@ describe("list messages and arguments @group3", async () => {
                 "Circular dependency detected involving `<list>` component.",
                 "Circular dependency detected involving `<list>` component.",
                 "Circular dependency detected involving `<list>` component.",
-                "Circular dependency detected involving `<mathList>` component.",
+                // a `<mathList>` is a `<list>` (it was named as written)
+                "Circular dependency detected involving `<list>` component.",
             ]);
         });
     });
@@ -384,7 +392,7 @@ describe("list messages and arguments @group3", async () => {
             // a point is made from a math, so `$ml[1]` is suggested
             [
                 "doenet-e0064",
-                'A `<point>` can be made from a `<mathList>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To keep them all, write `<list extend="$ml"/>`.',
+                'A `<point>` can be made from a `<list>` only when it holds one component, and `$ml` holds 2. To use one of them, write `$ml[1]` or name it. To keep them all, write `<list extend="$ml"/>`.',
             ],
             // counted as the document runs (`Copy.js`)
             fit("text", "$pr"),
@@ -503,7 +511,7 @@ describe("list messages and arguments @group3", async () => {
             ]);
         });
 
-        it("of objects that stand in as maths gives their maths, as one does (D69)", async () => {
+        it("of objects that stand in as maths gives their maths, as one does (REFERENCES-2.2)", async () => {
             const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>
     <function name="g">10x</function>
@@ -529,7 +537,7 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p1")).eq("C + H");
             expect(await textOf("p2")).eq("10 H");
             expect(await textOf("p3")).eq("(4, 6)");
-            // a point is one argument (D81 item 5), so `f` of two variables
+            // a point is one argument (LISTS-1.7), so `f` of two variables
             // is missing its second
             expect(await textOf("p4")).eq("＿");
             expect(await textOf("p6")).eq("7");
@@ -589,7 +597,7 @@ describe("list messages and arguments @group3", async () => {
         });
 
         it(
-            "a group of several is w0203, directly and as what a conditionalContent shows, pointing to a collect (D81 item 5)",
+            "a group of several is w0203, directly and as what a conditionalContent shows, pointing to a collect (LISTS-1.7)",
             { tags: principle("LISTS-2.4") },
             async () => {
                 const { textOf, diagnostics } = await load(`
@@ -629,7 +637,7 @@ describe("list messages and arguments @group3", async () => {
                 }
                 // a case holding several components without a written
                 // `<group>` is a wrapper of several too (LISTS-2.4), so the same
-                // (D81 item 5)
+                // (LISTS-1.7)
                 expect(texts).eqls([
                     "＿",
                     "＿²",
@@ -753,7 +761,7 @@ describe("list messages and arguments @group3", async () => {
             });
             expect(await all()).eqls(["3", "3", "＿", "＿", "＿"]);
 
-            // an empty case shows nothing, so gives no argument (D73)
+            // an empty case shows nothing, so gives no argument (VALUES-1.2)
             await updateBooleanInputValue({
                 boolean: false,
                 componentIdx: b,
@@ -901,7 +909,7 @@ describe("list messages and arguments @group3", async () => {
             }
             // the list's items are the arguments, a math is one, and an
             // iteration of several is a container, as a `<group>` of
-            // several is (D81 item 5)
+            // several is (LISTS-1.7)
             expect(texts).eqls(["7", "7", "9", "＿²", "＿²"]);
             expect(diagnostics.errors).eqls([]);
             expect(
@@ -920,7 +928,7 @@ describe("list messages and arguments @group3", async () => {
         });
 
         it(
-            "stands for what it shows when nested, through a reload, but not a case of several (D81 item 5)",
+            "stands for what it shows when nested, through a reload, but not a case of several (LISTS-1.7)",
             { tags: principle("LISTS-2.4") },
             async () => {
                 const doenetML = `
@@ -972,18 +980,21 @@ describe("list messages and arguments @group3", async () => {
                 // A case holding several components (a math and a list, or
                 // three maths) is a wrapper of several, a container (LISTS-2.4),
                 // so `$mix` given to a function is a type mix, a blank with
-                // `doenet-w0203`, whichever case shows (D81 item 5, #2731 item
-                // 20). #2717 had it spread them (18, then 6); that predates D81
-                // item 5, which says a `<group>` of several shown is not
+                // `doenet-w0203`, whichever case shows (LISTS-1.7, #2731 item
+                // 20). #2717 had it spread them (18, then 6); that predates LISTS-1.7, which says a `<group>` of several shown is not
                 // spread, and a case of several is the same.
                 const mixWarnings = [
                     ["doenet-w0203", 20],
                     ["doenet-w0203", 21],
                 ];
                 const warningsOf = (c: typeof core) =>
-                    getDiagnosticsByType(c).warnings.map(
-                        ({ code, position }) => [code, position?.start.line],
-                    );
+                    getDiagnosticsBesideTypedListTagDeprecations(
+                        c,
+                        doenetML,
+                    ).warnings.map(({ code, position }) => [
+                        code,
+                        position?.start.line,
+                    ]);
                 expect(warningsOf(core)).eqls(mixWarnings);
                 expect(await all()).eqls(["7", "7", "＿", "＿"]);
                 // the inner one shows one value
@@ -1042,7 +1053,7 @@ describe("list messages and arguments @group3", async () => {
                 // spreads: two arguments to a function of one (#2794)
                 expect(await textOf("p6")).eq("＿");
                 // several components shown, in a case or a `<group>`, are a
-                // container, not spread (D81 item 5, #2731 item 20)
+                // container, not spread (LISTS-1.7, #2731 item 20)
                 expect(await textOf("p7")).eq("＿");
                 expect(await textOf("p8")).eq("＿ + 1");
                 expect(await textOf("p9")).eq("＿");
@@ -1063,7 +1074,7 @@ describe("list messages and arguments @group3", async () => {
                     ["doenet-w0203", "`$gtwo` can show sever"],
                     ["doenet-w0203", "`$para` can show conte"],
                     // one argument to a function of two, and two to a
-                    // function of one (D81 item 5, #2794)
+                    // function of one (LISTS-1.7, #2794)
                     ["doenet-w0249", "`$$f($none, 4)` gives "],
                     ["doenet-w0249", "This `<evaluate>` give"],
                     ["doenet-w0249", "`$$h($gr)` gives the f"],

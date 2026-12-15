@@ -1,0 +1,1193 @@
+/**
+ * The cells worker as a viewer drives it (`DoenetCoreWorker`): `initialize`
+ * names the variant and the state a load restores, and `returnDast` can name
+ * another variant.
+ */
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import { data_format_version } from "@doenet/utils";
+import fs from "node:fs";
+import path from "node:path";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { initCellsCore } from "./loadCellsCore";
+import type { CellsScoreAndState, CellsStateReport } from "./stateReport";
+import type { CellsEvent } from "./events";
+import { createJavascriptHeadlessCore } from "@doenet/doenetml-worker-javascript/headless";
+
+vi.hoisted(() => {
+    // `worker.ts` exposes an instance over Comlink as it loads, which in a
+    // worker is `self.addEventListener`; node has no such global.
+    const realm = globalThis as Record<string, unknown>;
+    realm.addEventListener ??= () => {};
+});
+
+const {
+    CellsCoreWorker,
+    STATE_REPORT_DELAY_MS,
+    attemptsCap,
+    displayFlags,
+    localStateStore,
+} = await import("./worker");
+
+beforeAll(async () => {
+    await initCellsCore(
+        fs.readFileSync(
+            path.resolve(
+                __dirname,
+                "../../../cells-core/pkg/cells_wasm_bg.wasm",
+            ),
+        ),
+    );
+});
+
+const FLAGS = { showCorrectness: true };
+
+async function start(source: string) {
+    const worker = new CellsCoreWorker();
+    worker.setCoreType("cells");
+    await worker.setSource({
+        source,
+        dast: normalizeDocumentDast(lezerToDast(source)),
+    });
+    return worker;
+}
+
+/** The text of every `text` and `number` element, in id order. */
+function shown(root: { elements: any[] }) {
+    return root.elements
+        .filter((e) => e?.name === "number" || e?.name === "text")
+        .map((e) => JSON.stringify(e.data.props));
+}
+
+const SELECT = `<select name="s" numToSelect="2">
+    <option><number>1</number></option>
+    <option><number>2</number></option>
+    <option><number>3</number></option>
+    <option><number>4</number></option>
+    <option><number>5</number></option>
+</select>`;
+
+describe("initializing the cells worker", () => {
+    it("loads the variant initialize requests, and the one returnDast names", async () => {
+        const worker = await start(SELECT);
+        await worker.initialize({ flags: FLAGS, requestedVariantIndex: 1 });
+        const first = shown(await worker.returnDast());
+        expect(worker._cells.variant()?.index).toBe(1);
+
+        await worker.initialize({ flags: FLAGS, requestedVariantIndex: 2 });
+        const second = shown(await worker.returnDast());
+        expect(worker._cells.variant()?.index).toBe(2);
+        expect(second).not.toEqual(first);
+
+        // Variant 1 again picks as it did; `returnDast` overrides.
+        expect(shown(await worker.returnDast({ variantIndex: 1 }))).toEqual(
+            first,
+        );
+        expect(worker._cells.variant()?.index).toBe(1);
+    });
+
+    it("loads at a seed when no variant is requested", async () => {
+        const worker = await start(SELECT);
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        expect(worker._cells.variant()).toBeNull();
+    });
+
+    it("restores in one load the state reported from another", async () => {
+        const source = `<booleanInput name="b"/><boolean>$b</boolean>`;
+        const worker = await start(source);
+        const reports: CellsStateReport[] = [];
+        worker.setStateReporter((r) => reports.push(r.state));
+        await worker.initialize({
+            flags: FLAGS,
+            activityId: "act",
+            docId: "doc",
+            attemptNumber: 2,
+            requestedVariantIndex: 3,
+        });
+        const root = await worker.returnDast();
+        await check(worker, root, true);
+        await worker.flushState();
+        expect(reports).toHaveLength(1);
+        const report = reports[0];
+        expect(report).toMatchObject({
+            coreKind: "cells",
+            activityId: "act",
+            docId: "doc",
+            attemptNumber: 2,
+            onSubmission: false,
+        });
+        expect(report.data_format_version).toMatch(/^cells-\d+$/);
+
+        const other = await start(source);
+        await other.initialize({
+            flags: FLAGS,
+            requestedVariantIndex: 3,
+            initialState: report,
+        });
+        const restored = await other.returnDast();
+        expect(await other.stateRestore()).toBe("restored");
+        const element = (name: string) =>
+            restored.elements.find((e: any) => e?.name === name) as any;
+        expect(element("booleanInput").data.props.immediateValue).toBe(true);
+        expect(element("boolean").data.props.value).toBe(true);
+        expect(other._cells.saveState()).toBe(report.state);
+    });
+});
+
+/** Check or uncheck the document's boolean input. */
+async function check(worker: any, root: any, value: boolean) {
+    const input = root.elements.find((e: any) => e?.name === "booleanInput");
+    return worker.dispatchAction({
+        component: "booleanInput",
+        actionName: "updateBoolean",
+        componentIdx: input.data.id,
+        args: { boolean: value },
+    });
+}
+
+describe("state reports", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    const SOURCE = `<booleanInput name="b"/><boolean>$b</boolean>`;
+
+    async function loaded() {
+        const worker = await start(SOURCE);
+        const reports: CellsStateReport[] = [];
+        worker.setStateReporter((r) => reports.push(r.state));
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        return { worker, root, reports };
+    }
+
+    it("reports once, a while after the last of a run of ticks", async () => {
+        vi.useFakeTimers();
+        const { worker, root, reports } = await loaded();
+        await check(worker, root, true);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS / 2);
+        await check(worker, root, false);
+        await check(worker, root, true);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS / 2);
+        expect(reports).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(STATE_REPORT_DELAY_MS);
+        expect(reports).toHaveLength(1);
+        // Nothing changed since: flushing reports nothing more.
+        expect(await worker.flushState()).toBe(true);
+        expect(reports).toHaveLength(1);
+    });
+
+    it("reports at once on a submission", async () => {
+        const { worker, reports } = await loaded();
+        await worker.submitAllAnswers();
+        expect(reports).toHaveLength(1);
+        expect(reports[0].onSubmission).toBe(true);
+    });
+
+    it("reports a pending change when saved immediately", async () => {
+        const { worker, root, reports } = await loaded();
+        await check(worker, root, true);
+        expect(reports).toHaveLength(0);
+        await worker.saveImmediately();
+        expect(reports).toHaveLength(1);
+        expect(reports[0].onSubmission).toBe(false);
+    });
+
+    it("reports a pending change when terminated", async () => {
+        const { worker, root, reports } = await loaded();
+        // A hosted core's `terminate` leaves the worker open: node has no
+        // `close`.
+        worker._isHostedCore = true;
+        await check(worker, root, true);
+        expect(reports).toHaveLength(0);
+        await worker.terminate();
+        expect(reports).toHaveLength(1);
+    });
+
+    it("says there is no state before a load", async () => {
+        const worker = await start(SOURCE);
+        expect(await worker.flushState()).toBe(false);
+    });
+
+    it("refuses a state from another core or release, loading fresh", async () => {
+        const { worker, root, reports } = await loaded();
+        await check(worker, root, true);
+        await worker.flushState();
+        const report = reports[0];
+        const cases: [unknown, string][] = [
+            // The JavaScript core's report: no `coreKind`.
+            [
+                {
+                    data_format_version: "0.8",
+                    coreState: "{}",
+                    coreInfo: "{}",
+                },
+                "otherCore",
+            ],
+            [{ ...report, release: "0.0.0+elsewhere" }, "otherRelease"],
+            [{ coreKind: "cells" }, "malformed"],
+            ["a string", "malformed"],
+        ];
+        for (const [initialState, refusal] of cases) {
+            const other = await start(SOURCE);
+            await other.initialize({
+                flags: FLAGS,
+                initialState: initialState as Record<string, any>,
+            });
+            const fresh = await other.returnDast();
+            expect(await other.stateRestore()).toBe(refusal);
+            const input = fresh.elements.find(
+                (e: any) => e?.name === "booleanInput",
+            ) as any;
+            expect(input.data.props.immediateValue).toBe(false);
+        }
+    });
+});
+
+describe("score reports", () => {
+    // Two answers, the first weighing twice the second; each awards full
+    // credit when its boolean input is checked.
+    const SOURCE = `<answer name="a" weight="2"><award><when>$b</when></award></answer>
+<booleanInput name="b"/>
+<answer name="c"><award><when>$e</when></award></answer>
+<booleanInput name="e"/>`;
+
+    it("reports the document's credit as the JavaScript core does, on every submission", async () => {
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const inputs = (root.elements as any[]).filter(
+            (e) => e?.name === "booleanInput",
+        );
+        await worker.dispatchAction({
+            component: "booleanInput",
+            actionName: "updateBoolean",
+            componentIdx: inputs[0].data.id,
+            args: { boolean: true },
+        });
+        // Checking is not submitting: the credit stays where it was (#3009).
+        await worker.flushState();
+        expect(reports[reports.length - 1]).toMatchObject({
+            score: 0,
+            answerCredits: [0, 0],
+        });
+
+        await worker.submitAllAnswers();
+        const submitted = reports[reports.length - 1]!;
+        expect(submitted.state.onSubmission).toBe(true);
+        expect(submitted.answerCredits).toEqual([1, 0]);
+
+        // A submission reports even when nothing else changed.
+        const before = reports.length;
+        await worker.submitAllAnswers();
+        expect(reports.length).toBe(before + 1);
+
+        // The JavaScript core, given the same responses.
+        const core = await createJavascriptHeadlessCore({
+            doenetML: SOURCE,
+            wasm: fs.readFileSync(
+                path.resolve(
+                    __dirname,
+                    "../../../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+                ),
+            ),
+        });
+        const idx = async (name: string) => {
+            const r = await core.resolvePath(name);
+            if (r.status !== "resolved") throw Error(name);
+            return r.component.componentIdx;
+        };
+        await core.dispatchAction({
+            componentIdx: await idx("b"),
+            actionName: "updateBoolean",
+            args: { boolean: true },
+        });
+        for (const answer of ["a", "c"]) {
+            await core.dispatchAction({
+                componentIdx: await idx(answer),
+                actionName: "submitAnswer",
+            });
+        }
+        const expected = (await core.getDocumentCredit()).stored.creditAchieved;
+        await core.terminate();
+        expect(expected).toBeCloseTo(2 / 3);
+        expect(submitted.score).toBeCloseTo(expected);
+    });
+
+    it("lists the answers' credits in document order, and numbers their events as the JavaScript core does", async () => {
+        // What the repeat makes comes after the written answer in the
+        // core's table, and before it in the document. The JavaScript core
+        // numbers the answers written in the source (`numberAnswers`): the
+        // repeat's share its number, and the case not taken keeps one.
+        const worker = await start(`<repeatForSequence length="2">
+    <answer><award><when>false</when></award></answer>
+</repeatForSequence>
+<conditionalContent condition="false">
+    <answer name="hidden"><award><when>true</when></award></answer>
+</conditionalContent>
+<answer name="copy" extend="$last"/>
+<answer name="last"><award><when>true</when></award></answer>`);
+        const reports: CellsScoreAndState[] = [];
+        const events: CellsEvent[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        await worker.submitAllAnswers();
+        const { answerCredits } = reports[reports.length - 1];
+        expect(answerCredits.slice(0, 2)).toEqual([0, 0]);
+        const submitted = events.map((e) => ({
+            object: JSON.parse(e.object),
+            result: JSON.parse(e.result),
+        }));
+        const numbers = submitted.map((e) => [
+            e.object.rootName,
+            e.object.answerNumber,
+            e.result.creditAchieved,
+        ]);
+        expect(numbers.slice(0, 2)).toEqual([
+            [null, 1, 0],
+            [null, 1, 0],
+        ]);
+        // An `<answer extend>` is a copy, which takes no number.
+        expect(numbers).toContainEqual(["last", 3, 1]);
+    });
+});
+
+describe("the host's readOnly flag", () => {
+    it("refuses a drag and sends the point back where it was", async () => {
+        const worker = await start(
+            `<graph><point name="p">(1,2)</point></graph>`,
+        );
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const point = (root.elements as any[]).find((e) => e?.name === "point");
+        const before = point.data.props;
+        const response = await worker.dispatchAction({
+            component: "point",
+            actionName: "move",
+            componentIdx: point.data.id,
+            args: { x: 5, y: 7 },
+        });
+        expect(response.payload[point.data.id]).toEqual({
+            type: "elementUpdate",
+            changedState: before,
+        });
+        expect(await worker.flushState()).toBe(true);
+        expect(reports).toHaveLength(0);
+
+        // The same document, writable, takes the drag.
+        const writable = await start(
+            `<graph><point name="p">(1,2)</point></graph>`,
+        );
+        await writable.initialize({ flags: FLAGS });
+        const root2 = await writable.returnDast();
+        const point2 = (root2.elements as any[]).find(
+            (e) => e?.name === "point",
+        );
+        const moved = await writable.dispatchAction({
+            component: "point",
+            actionName: "move",
+            componentIdx: point2.data.id,
+            args: { x: 5, y: 7 },
+        });
+        expect(moved.payload[point2.data.id]).not.toEqual({
+            type: "elementUpdate",
+            changedState: point2.data.props,
+        });
+    });
+});
+
+describe("the host's behavior flags", () => {
+    const SOURCE = `<booleanInput name="b"/>
+<answer name="a"><award><when>$b</when></award></answer>`;
+
+    async function loaded(flags: Record<string, unknown>) {
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const root = await worker.returnDast();
+        const element = (name: string) =>
+            (root.elements as any[]).find((e) => e?.name === name);
+        return { worker, reports, element };
+    }
+
+    it("caps an answer's attempts with maxNumAttempts", async () => {
+        const { worker } = await loaded({ maxNumAttempts: "2" });
+        const a = worker._cells.bridge!.core.resolve_path("a");
+        const value = (prop: string) => {
+            const bridge = worker._cells.bridge!;
+            bridge.table.sync();
+            return bridge.table.value(bridge.core.prop_cells(a, prop)[0]);
+        };
+        expect(value("maxNumAttempts")).toBe(2);
+        await worker.submitAllAnswers();
+        await worker.submitAllAnswers();
+        await worker.submitAllAnswers();
+        expect(value("numSubmissions")).toBe(2);
+        expect(value("numAttemptsLeft")).toBe(0);
+    });
+
+    it("reads the cap as the JavaScript core does", () => {
+        expect(attemptsCap(3)).toBe(3);
+        expect(attemptsCap("2")).toBe(2);
+        expect(attemptsCap(2.5)).toBe(2.5);
+        for (const none of [null, undefined, "", " ", "x", NaN]) {
+            expect(attemptsCap(none)).toBeUndefined();
+        }
+    });
+
+    it("submits an answer as its response changes with autoSubmit, and reports it as a submission", async () => {
+        const { worker, reports, element } = await loaded({
+            autoSubmit: true,
+        });
+        await worker.dispatchAction({
+            component: "booleanInput",
+            actionName: "updateBoolean",
+            componentIdx: element("booleanInput").data.id,
+            args: { boolean: true },
+        });
+        expect(reports).toHaveLength(1);
+        expect(reports[0].state.onSubmission).toBe(true);
+        expect(reports[0].score).toBe(1);
+    });
+});
+
+describe("the host's display flags", () => {
+    const SOURCE = `<booleanInput name="b"/>
+<answer name="a"><award><when>$b</when></award></answer>
+<feedback condition="$b"><p>feedback-text</p></feedback>
+<hint><p>hint-text</p></hint>
+<solution><p>solution-text</p></solution>`;
+
+    async function loaded(flags: Record<string, unknown>) {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const root = await worker.returnDast();
+        const of = (name: string) =>
+            (root.elements as any[]).find((e) => e?.name === name);
+        return { worker, root, of };
+    }
+
+    /** Check the box and submit: what the renderers are sent. */
+    async function answerCorrectly(worker: any, of: (n: string) => any) {
+        const sent = [
+            await worker.dispatchAction({
+                component: "booleanInput",
+                actionName: "updateBoolean",
+                componentIdx: of("booleanInput").data.id,
+                args: { boolean: true },
+            }),
+            await worker.submitAllAnswers(),
+        ];
+        return JSON.stringify(sent);
+    }
+
+    it("sends everything with the default flags", async () => {
+        const { worker, root, of } = await loaded({});
+        const text = JSON.stringify(root);
+        expect(text).toContain("hint-text");
+        expect(of("solution")).toBeDefined();
+        expect(of("answer").data.props).toHaveProperty("creditAchieved");
+        const updates = await answerCorrectly(worker, of);
+        expect(updates).toContain("feedback-text");
+        expect(updates).toContain('"creditAchieved":1');
+    });
+
+    it("withholds the credit with showCorrectness false", async () => {
+        const { worker, of } = await loaded({ showCorrectness: false });
+        expect(of("answer").data.props).not.toHaveProperty("creditAchieved");
+        expect(of("answer").data.props.showCorrectness).toBe(false);
+        expect(of("booleanInput").data.props).not.toHaveProperty(
+            "creditAchieved",
+        );
+        const updates = await answerCorrectly(worker, of);
+        expect(updates).not.toContain("creditAchieved");
+        expect(updates).not.toContain('"justSubmitted":true');
+        // The core still grades: the score is the host's.
+        expect(worker._cells.credits()?.score).toBe(1);
+    });
+
+    it("withholds feedback with showFeedback false", async () => {
+        const { worker, root, of } = await loaded({ showFeedback: false });
+        expect(of("feedback")).toBeUndefined();
+        const updates = await answerCorrectly(worker, of);
+        expect(JSON.stringify(root) + updates).not.toContain("feedback-text");
+    });
+
+    it("withholds hints with showHints false", async () => {
+        const { root, of } = await loaded({ showHints: false });
+        expect(of("hint")).toBeUndefined();
+        expect(JSON.stringify(root)).not.toContain("hint-text");
+    });
+
+    it("withholds solutions in mode none, and shows them open in mode displayed", async () => {
+        const none = await loaded({ solutionDisplayMode: "none" });
+        expect(none.of("solution")).toBeUndefined();
+        expect(JSON.stringify(none.root)).not.toContain("solution-text");
+
+        const shown = await loaded({ solutionDisplayMode: "displayed" });
+        expect(shown.of("solution").data.props).toMatchObject({
+            open: true,
+            canBeClosed: false,
+        });
+        expect(JSON.stringify(shown.root)).toContain("solution-text");
+    });
+
+    it("reads the flags as the JavaScript core's defaults", () => {
+        expect(displayFlags({})).toEqual({
+            showCorrectness: true,
+            showFeedback: true,
+            showHints: true,
+            solutionDisplayMode: "button",
+        });
+        expect(
+            displayFlags({
+                showCorrectness: false,
+                showFeedback: false,
+                showHints: false,
+                solutionDisplayMode: "none",
+            }),
+        ).toEqual({
+            showCorrectness: false,
+            showFeedback: false,
+            showHints: false,
+            solutionDisplayMode: "none",
+        });
+    });
+});
+
+describe("saved state, local and the host's", () => {
+    const SOURCE = `<booleanInput name="b"/><boolean>$b</boolean>`;
+    const ATTEMPT = { activityId: "act", docId: "doc", attemptNumber: 1 };
+    let kept: Map<string, unknown>;
+
+    beforeEach(() => {
+        kept = new Map();
+        vi.spyOn(localStateStore, "get").mockImplementation(async (k) =>
+            kept.get(k),
+        );
+        vi.spyOn(localStateStore, "set").mockImplementation(async (k, v) => {
+            kept.set(k, v);
+        });
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    async function open(flags: Record<string, unknown>, initialState?: any) {
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({
+            flags: { ...FLAGS, ...flags },
+            ...ATTEMPT,
+            initialState,
+        });
+        const root = await worker.returnDast();
+        const props = (name: string) =>
+            (root.elements as any[]).find((e) => e?.name === name).data.props;
+        return { worker, root, reports, props };
+    }
+
+    it("keeps the state locally with allowLocalState, under a key of its own, and restores it", async () => {
+        const first = await open({ allowLocalState: true });
+        await check(first.worker, first.root, true);
+        await first.worker.flushState();
+        expect([...kept.keys()]).toEqual(["cells|act|doc|1"]);
+        expect(kept.get("cells|act|doc|1")).toMatchObject({
+            coreKind: "cells",
+        });
+
+        const second = await open({ allowLocalState: true });
+        expect(await second.worker.stateRestore()).toBe("restored");
+        expect(second.props("boolean").value).toBe(true);
+    });
+
+    it("ignores a local record it cannot read, unannounced", async () => {
+        kept.set("cells|act|doc|1", { data_format_version: "0.8" });
+        const { worker, props } = await open({ allowLocalState: true });
+        expect(await worker.stateRestore()).toBe("none");
+        expect(props("boolean").value).toBe(false);
+    });
+
+    it("reports to the host only with allowSaveState, and loads its state only with allowLoadState", async () => {
+        const quiet = await open({
+            allowSaveState: false,
+            allowLocalState: true,
+        });
+        await check(quiet.worker, quiet.root, true);
+        await quiet.worker.flushState();
+        expect(quiet.reports).toHaveLength(0);
+        expect(kept.size).toBe(1);
+
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        const report = host.reports[0].state;
+
+        const refused = await open({ allowLoadState: false }, report);
+        expect(await refused.worker.stateRestore()).toBe("none");
+        expect(refused.props("boolean").value).toBe(false);
+    });
+
+    it("loads fresh when the core cannot restore a state that passed the checks", async () => {
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        const broken = { ...host.reports[0].state, state: "not a state" };
+        const { worker, props } = await open({}, broken);
+        expect(await worker.stateRestore()).toBe("unrestorable");
+        expect(props("boolean").value).toBe(false);
+    });
+
+    it("restores the host's state when the local one cannot be restored", async () => {
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        const report = host.reports[0].state;
+        kept.set("cells|act|doc|1", { ...report, state: "not a state" });
+
+        const { worker, props } = await open({ allowLocalState: true }, report);
+        expect(await worker.stateRestore()).toBe("restored");
+        expect(props("boolean").value).toBe(true);
+
+        // With no host state to fall back on, it loads fresh, unannounced.
+        const fresh = await open({ allowLocalState: true });
+        expect(await fresh.worker.stateRestore()).toBe("none");
+        expect(fresh.props("boolean").value).toBe(false);
+    });
+
+    it("writes a report the JavaScript viewer refuses as another version's", async () => {
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        // DocViewer's `savedStateIsReadable` compares this field alone.
+        expect(host.reports[0].state.data_format_version).not.toBe(
+            data_format_version,
+        );
+    });
+});
+
+describe("a solution's content, withheld until it is revealed", () => {
+    const SOURCE = `<p>question</p>
+<solution><p>solution-text</p></solution>`;
+
+    async function loaded(flags: Record<string, unknown> = {}) {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const root = await worker.returnDast();
+        const solution = (root.elements as any[]).find(
+            (e) => e?.name === "solution",
+        );
+        return { worker, root, solution };
+    }
+
+    it("sends no descendant of a closed solution, and all of it once revealed", async () => {
+        const { worker, root, solution } = await loaded();
+        expect(solution).toBeDefined();
+        expect(JSON.stringify(root)).toContain("question");
+        expect(JSON.stringify(root)).not.toContain("solution-text");
+
+        const revealed = await worker.dispatchAction({
+            component: "solution",
+            actionName: "revealSolution",
+            componentIdx: solution.data.id,
+            args: {},
+        });
+        const text = JSON.stringify(revealed);
+        expect(text).toContain("solution-text");
+        expect(revealed.payload[solution.data.id]).toMatchObject({
+            changedState: { open: true },
+        });
+        // The new children reach the renderer whole.
+        expect(
+            Object.values(revealed.payload).some(
+                (u: any) => u.newFlatDastElement !== undefined,
+            ),
+        ).toBe(true);
+    });
+
+    it("sends a solution open, with its content, under solutionDisplayMode displayed", async () => {
+        const { root, solution } = await loaded({
+            solutionDisplayMode: "displayed",
+        });
+        expect(solution.data.props.open).toBe(true);
+        expect(JSON.stringify(root)).toContain("solution-text");
+    });
+
+    it("withholds what an aside that postpones rendering holds until it is opened", async () => {
+        const worker = await start(
+            `<aside postponeRendering><title>Aside</title><p>aside-text</p></aside>`,
+        );
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const text = JSON.stringify(root);
+        expect(text).toContain("aside");
+        expect(text).not.toContain("aside-text");
+    });
+});
+
+describe("diagnostics through the worker", () => {
+    it("sends each diagnostic with its code, args, level and position", async () => {
+        const source = `<p>$nope</p>\n<graph name="g"/>`;
+        const worker = await start(source);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const diagnostics = root.diagnostics!;
+
+        const reference = diagnostics.find((d) => d.code === "doenet-w0104");
+        expect(reference).toMatchObject({
+            type: "error",
+            args: { reference: "$nope" },
+        });
+        // The reference, where it is written.
+        expect(reference!.position!.start).toMatchObject({
+            line: 1,
+            column: 4,
+        });
+
+        const a11y = diagnostics.find((d) => d.type === "accessibility");
+        expect(a11y).toMatchObject({ code: "doenet-a0001", level: 1 });
+        // Narrowed to the opening tag's `<graph`.
+        expect(a11y!.position).toMatchObject({
+            start: { line: 2, column: 1 },
+            end: { line: 2, column: 7 },
+        });
+
+        // In document order.
+        expect(diagnostics.indexOf(reference!)).toBeLessThan(
+            diagnostics.indexOf(a11y!),
+        );
+    });
+
+    it("lists an element's diagnostic before its contents', as written", async () => {
+        // The core numbers an element after its contents, so it lists the
+        // graph's finding after the reference inside it.
+        const source = `<graph name="g"><point>($nope, 1)</point></graph>`;
+        const worker = await start(source);
+        await worker.initialize({ flags: FLAGS });
+        const diagnostics = (await worker.returnDast()).diagnostics!;
+        expect(diagnostics.map((d) => d.code)).toEqual([
+            "doenet-a0001",
+            "doenet-w0104",
+        ]);
+    });
+});
+
+describe("variant information for a host", () => {
+    const SOURCE = `<variantControl numVariants="3" variantNames="x y z"/>
+<selectFromSequence name="n" from="1" to="10"/>
+<p>$n</p><p>more</p>`;
+
+    it("gives the document's structure and the variant it loaded as, in the callbacks' shapes", async () => {
+        const worker = await start(SOURCE);
+        expect(await worker.documentStructure()).toBeNull();
+        await worker.initialize({
+            flags: FLAGS,
+            activityId: "act",
+            docId: "doc",
+            requestedVariantIndex: 2,
+        });
+        await worker.returnDast();
+
+        expect(await worker.documentStructure()).toEqual({
+            activityId: "act",
+            docId: "doc",
+            args: {
+                allPossibleVariants: ["x", "y", "z"],
+                baseComponentCounts: {
+                    variantControl: 1,
+                    selectFromSequence: 1,
+                    p: 2,
+                },
+            },
+        });
+        const generated = await worker.generatedVariant();
+        expect(generated).toMatchObject({
+            activityId: "act",
+            docId: "doc",
+            allPossibleVariants: ["x", "y", "z"],
+            variantInfo: { index: 2, name: "y" },
+        });
+        expect((generated!.variantInfo as any).subvariants).toHaveLength(1);
+    });
+
+    it("lists the variants of a load at a seed, which names none", async () => {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        expect(
+            (await worker.documentStructure())!.args.allPossibleVariants,
+        ).toEqual(["x", "y", "z"]);
+        expect(await worker.generatedVariant()).toBeNull();
+    });
+});
+
+describe("events for a host", () => {
+    async function recording(source: string, flags = {}) {
+        const worker = await start(source);
+        const events: CellsEvent[] = [];
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({
+            flags: { ...FLAGS, ...flags },
+            activityId: "act",
+            docId: "doc",
+            attemptNumber: 1,
+        });
+        const root = await worker.returnDast();
+        const id = (name: string) =>
+            (root.elements as any[]).find((e) => e?.name === name).data.id;
+        const parsed = () =>
+            events.map((e) => ({
+                ...e,
+                object: JSON.parse(e.object),
+                result: JSON.parse(e.result),
+                context: JSON.parse(e.context),
+            }));
+        return { worker, events, id, parsed };
+    }
+
+    // The fields the JavaScript core's `Core.performRecordEvent` writes.
+    const ENVELOPE = [
+        "activityId",
+        "attemptNumber",
+        "cid",
+        "context",
+        "docId",
+        "object",
+        "result",
+        "timestamp",
+        "variantIndex",
+        "verb",
+        "version",
+    ];
+
+    it("records a submission as the JavaScript core does", async () => {
+        const { worker, events, id, parsed } = await recording(
+            `<answer name="ans" maxNumAttempts="3"><mathInput name="mi"/>x</answer>`,
+        );
+        const type = (text: string) =>
+            worker.dispatchAction({
+                component: "mathInput",
+                actionName: "updateValue",
+                componentIdx: id("mathInput"),
+                args: { text },
+            });
+        const submit = () =>
+            worker.dispatchAction({
+                component: "answer",
+                actionName: "submitAnswer",
+                componentIdx: id("answer"),
+                args: {},
+            });
+        await type("y");
+        await submit();
+        await type("x");
+        await submit();
+
+        expect(Object.keys(events[0]).sort()).toEqual(ENVELOPE);
+        const submitted = parsed().filter((e) => e.verb === "submitted");
+        expect(submitted).toHaveLength(2);
+        expect(submitted[0]).toMatchObject({
+            activityId: "act",
+            docId: "doc",
+            attemptNumber: 1,
+            variantIndex: 1,
+            version: "0.2.0",
+            object: {
+                componentIdx: id("answer"),
+                componentType: "answer",
+                answerNumber: 1,
+                rootName: "ans",
+            },
+            result: {
+                response: ["y"],
+                responseText: ["y"],
+                componentTypes: ["math"],
+                creditAchieved: 0,
+                numSubmissions: 1,
+                maxNumAttempts: 3,
+                numAttemptsLeft: 2,
+            },
+            context: {},
+        });
+        expect(submitted[1].result).toMatchObject({
+            response: ["x"],
+            creditAchieved: 1,
+            numSubmissions: 2,
+            numAttemptsLeft: 1,
+        });
+        expect(Number.isNaN(Date.parse(submitted[0].timestamp))).toBe(false);
+    });
+
+    it("records a drag as the JavaScript core does", async () => {
+        const { worker, id, parsed } = await recording(
+            `<graph><point name="P">(1,2)</point></graph>`,
+        );
+        await worker.dispatchAction({
+            component: "point",
+            actionName: "move",
+            componentIdx: id("point"),
+            args: { x: 3, y: 4 },
+        });
+        expect(parsed()).toMatchObject([
+            {
+                verb: "interacted",
+                object: { componentIdx: id("point"), componentType: "point" },
+                result: { x: 3, y: 4 },
+            },
+        ]);
+    });
+
+    it("records no drag for a move a newer one superseded", async () => {
+        const { worker, id, parsed } = await recording(
+            `<graph><point name="P">(1,2)</point></graph>`,
+        );
+        const move = (x: number) =>
+            worker.dispatchAction({
+                component: "point",
+                actionName: "move",
+                componentIdx: id("point"),
+                args: { x, y: 4 },
+            });
+        await Promise.all([move(3), move(5)]);
+        expect(parsed().map((e) => e.result)).toEqual([{ x: 5, y: 4 }]);
+    });
+
+    it("records nothing under allowSaveEvents false, nor what a read-only document refused", async () => {
+        for (const flags of [{ allowSaveEvents: false }, { readOnly: true }]) {
+            const { worker, events, id } = await recording(
+                `<graph><point>(1,2)</point></graph>`,
+                flags,
+            );
+            await worker.dispatchAction({
+                component: "point",
+                actionName: "move",
+                componentIdx: id("point"),
+                args: { x: 3, y: 4 },
+            });
+            expect(events).toHaveLength(0);
+        }
+    });
+});
+
+describe("a solution that needs the host's permission", () => {
+    async function withSolution(allow: boolean | null | "fails") {
+        const worker = await start(`<solution><p>solution-text</p></solution>`);
+        const asked: number[] = [];
+        if (allow !== null) {
+            worker.setSolutionViewRequester(async (componentIdx) => {
+                asked.push(componentIdx);
+                if (allow === "fails") throw Error("no host");
+                return { allowView: allow };
+            });
+        }
+        const events: CellsEvent[] = [];
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({
+            flags: { ...FLAGS, solutionDisplayMode: "buttonRequirePermission" },
+        });
+        const root = await worker.returnDast();
+        const solution = (root.elements as any[]).find(
+            (e) => e?.name === "solution",
+        );
+        const response = await worker.dispatchAction({
+            component: "solution",
+            actionName: "revealSolution",
+            componentIdx: solution.data.id,
+            args: {},
+        });
+        return { asked, events, response, id: solution.data.id };
+    }
+
+    it("opens only when the host allows it, and records that it was viewed", async () => {
+        const allowed = await withSolution(true);
+        expect(allowed.asked).toEqual([allowed.id]);
+        expect(JSON.stringify(allowed.response)).toContain("solution-text");
+        expect(allowed.events.map((e) => e.verb)).toEqual(["viewed"]);
+        expect(JSON.parse(allowed.events[0].object)).toEqual({
+            componentIdx: allowed.id,
+            componentType: "solution",
+        });
+
+        const refused = await withSolution(false);
+        expect(refused.asked).toEqual([refused.id]);
+        expect(refused.response).toEqual({ payload: {} });
+        expect(refused.events).toHaveLength(0);
+    });
+
+    it("stays closed with no one to ask", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const unasked = await withSolution(null);
+        expect(unasked.response).toEqual({ payload: {} });
+        vi.restoreAllMocks();
+    });
+
+    it("stays closed when asking the host fails", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const failed = await withSolution("fails");
+        expect(failed.asked).toEqual([failed.id]);
+        expect(failed.response).toEqual({ payload: {} });
+        expect(failed.events).toHaveLength(0);
+        vi.restoreAllMocks();
+    });
+});
+
+describe("a failed rebuild, shown where the change was made", () => {
+    const SOURCE = `<numberInput name="n" value="2"><label>n</label></numberInput>
+<repeatForSequence name="a" length="$n" maxNumber="1e9">
+  <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
+</repeatForSequence>`;
+
+    it("warns at the input whose change asked past the size budget, and clears on the next good tick", async () => {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const input = (root.elements as any[]).find(
+            (e) => e?.name === "numberInput",
+        );
+        const set = (value: number) =>
+            worker.dispatchAction({
+                component: "numberInput",
+                actionName: "updateValue",
+                componentIdx: input.data.id,
+                args: { value },
+            });
+
+        const refused = await set(3000);
+        const boxes = Object.values(refused.payload).filter(
+            (u: any) => u.newFlatDastElement?.type === "error",
+        ) as any[];
+        expect(boxes).toHaveLength(1);
+        const box = boxes[0].newFlatDastElement;
+        expect(box.error_type).toBe("warning");
+        expect(box.message).toMatch(/^A change was refused/);
+        // Right after the input, in the element that holds it.
+        const owner = Object.values(refused.payload).find(
+            (u: any) => u.newChildren,
+        ) as any;
+        const ids = owner.newChildren.map((c: any) => c.id);
+        expect(ids[ids.indexOf(input.data.id) + 1]).toBe(box.data.id);
+        // And among the worker's diagnostics, at the input.
+        const diagnostics = await worker.diagnostics();
+        const failure = diagnostics.find((d) => d.code === "cells-too-large");
+        expect(failure).toMatchObject({ type: "warning" });
+        expect(failure!.position!.start.line).toBe(1);
+
+        // The next good tick takes the error box away.
+        const accepted = await set(3);
+        const after = Object.values(accepted.payload).find(
+            (u: any) => u.newChildren,
+        ) as any;
+        expect(after.newChildren.map((c: any) => c.id)).not.toContain(
+            box.data.id,
+        );
+        expect(
+            (await worker.diagnostics()).some(
+                (d) => d.code === "cells-too-large",
+            ),
+        ).toBe(false);
+    });
+
+    // The core places the error box (DIAGNOSTICS-1.2) and the bridge finds
+    // its element by the component, from what it computed: it reads none of
+    // the core's tables to do it. Once, a walk up the parents of a table the
+    // next rebuild had made stale spun forever (#3268); here any read of
+    // them while a failure is recorded or taken away throws.
+    it("places the error box without reading the core's tables", async () => {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const input = (root.elements as any[]).find(
+            (e) => e?.name === "numberInput",
+        );
+        const set = (value: number) =>
+            worker.dispatchAction({
+                component: "numberInput",
+                actionName: "updateValue",
+                componentIdx: input.data.id,
+                args: { value },
+            });
+        const bridge = (worker as any)._cells.bridge;
+        const { table } = bridge;
+        const setRebuildFailure = bridge._setRebuildFailure;
+        let calls = 0;
+        bridge._setRebuildFailure = function (...args: unknown[]) {
+            calls++;
+            const no = () => {
+                throw Error("read the core's tables");
+            };
+            table.parent = no;
+            table.node = no;
+            try {
+                return setRebuildFailure.apply(bridge, args);
+            } finally {
+                delete table.parent;
+                delete table.node;
+            }
+        };
+        const refused = await set(3000);
+        const errorBox = (
+            Object.values(refused.payload).find(
+                (u: any) => u.newFlatDastElement?.type === "error",
+            ) as any
+        ).newFlatDastElement;
+        const accepted = await set(3);
+        expect(calls).toBe(2);
+        const after = Object.values(accepted.payload).find(
+            (u: any) => u.newChildren,
+        ) as any;
+        expect(after.newChildren.map((c: any) => c.id)).not.toContain(
+            errorBox.data.id,
+        );
+    });
+
+    it("follows the input of the repeat's iteration whose change was refused", async () => {
+        const worker = await start(
+            `<repeatForSequence name="r" length="3"><numberInput name="k" value="1"><label>k</label></numberInput>` +
+                `<repeatForSequence length="$k" maxNumber="1e9"><repeatForSequence length="$k" maxNumber="1e9"><number>1</number></repeatForSequence></repeatForSequence>` +
+                `</repeatForSequence>`,
+        );
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const inputs = (root.elements as any[]).filter(
+            (e) => e?.name === "numberInput",
+        );
+        expect(inputs).toHaveLength(3);
+        const refused = await worker.dispatchAction({
+            component: "numberInput",
+            actionName: "updateValue",
+            componentIdx: inputs[1].data.id,
+            args: { value: 3000 },
+        });
+        const errorBox = (
+            Object.values(refused.payload).find(
+                (u: any) => u.newFlatDastElement?.type === "error",
+            ) as any
+        ).newFlatDastElement;
+        const owner = Object.values(refused.payload).find(
+            (u: any) => u.newChildren,
+        ) as any;
+        const ids = owner.newChildren.map((c: any) => c.id);
+        // After the second iteration's input, not the first's, which the
+        // same source wrote.
+        expect(ids[ids.indexOf(inputs[1].data.id) + 1]).toBe(errorBox.data.id);
+        expect(ids[ids.indexOf(inputs[0].data.id) + 1]).not.toBe(
+            errorBox.data.id,
+        );
+    });
+});

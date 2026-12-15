@@ -1,506 +1,2235 @@
 # Lists and collections
 
-Lists (`<list>` and the typed lists), what a tag gathers or repeats seen as a list, `<sort>` and
-`<shuffle>`, list entries, and a list written as text.
+`<list>`, what a tag repeats, picks or gathers seen as a list, `<sort>` and `<shuffle>`, the type
+of a list's items, list entries, and a list written as text.
 
 Part of the [DoenetML principles](README.md). `LISTS-1.n` are Tier 1, author guarantees;
 `LISTS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case under its principle, in its **Cases.**, run on the JavaScript core and the
+cells core, except LISTS-2.6's (Coverage gaps). A result reads "shows" for what the rendered
+document shows, and `＿` for a blank; an input shows its value in brackets, `[x]`, and a graph shows
+as `[graph]`.
+A math shows its LaTeX (`\{1, 2\}`). "Type `x` in `mi`" is a reader entering `x` in the input
+`mi`. A diagnostic is given by its level and the text it marks; its code and words are today's
+(DIAGNOSTICS' Tier 3 note). The cases compare text without its commas and spaces, so where a
+result's commas are the point, the example states them and the case checks the rest.
+
+Every list is written with `<list>`. The typed list tags (`<mathList>`, `<numberList>`,
+`<pointList>`, …) are being phased out; until they are removed, each acts as a `<list>` of its type
+(Tier 3).
 
 ---
 
+## Lists, and how they show
+
 ### LISTS-1.1: several items a tag repeats, picks or gathers show separated by commas; a `<group>` only with `displayWithCommas`
-The items of `repeat`, `repeatForSequence`, `select`, `collect`, `sort`, `shuffle`, `sequence` and
-the value lists are separated by commas. That applies in text, on screen, and inside `<math>`.
-- `asList="false"` turns it off. **It only changes how the list is shown, never what it is**
-  (D82, decided December 2026; TYPES-2.1): in a math, `(<sequence asList="false"/>)` is the tuple of
-  its items, as with commas, not their product; outside brackets a list is the same type mismatch
-  either way (D81).
-- `<group>` and `<module>` are never lists: `asList` puts commas between their items when shown,
-  and their value is their content either way (D46 item 7, PLACEMENT-1.1). **Known violation** (#2747):
-  `<math><group asList><math>x</math><text>t</text></group></math>` is the math list `x, t`, and
-  in brackets the tuple `(x, t)`, where they are `x·t` and `(x·t)`.
-- **`asList` is to be renamed `displayWithCommas`** (D92), a display setting only; until the cells
-  core, `asList` is read as it with a deprecation warning.
-- **In `<m>`, `<me>` and `<md>` (an `<mrow>`), a list shows its items separated by commas**
-  (decided December 2026): `<m>$l</m>` of `1 2 3` is `1, 2, 3`, of a number, text or sequence
-  likewise, and `<m>($l)</m>` is `(1, 2, 3)`. An `<m>` shows LaTeX and computes nothing (D46),
-  so a list there is shown as if its items were written there, not judged as a type:
-  `<m>$l + 1</m>` shows `1, 2, 3 + 1` with no diagnostic, where `<math>$l + 1</math>` is a type
-  mismatch (D81). Since this is display, `asList="false"` applies there (items with spaces,
-  not commas), unlike in a `<math>` (D82). An empty list shows nothing. Already so on main
-  (`mathdisplay.test.ts:165`, sequences in an `<m>`).
-- `conditionalContent` has no `asList` at all.
 
-So a composite is not literal paste:
+**Rule.** The items of a `<list>`, a `<sequence>`, a `<repeat>` or `<repeatForSequence>`, a
+selection of several, a `<collect>`, a `<sort>` or a `<shuffle>` are shown separated by commas: in
+text, on screen, inside a `<math>`, and inside `<m>`, `<me>` and `<md>`. `displayWithCommas="false"`
+shows them with spaces instead. It only changes how the items are shown, never what they are: in
+brackets a list is its items, with commas or without (LISTS-2.9).
 
-| Written | Result |
-|---|---|
-| `<math><repeat for="2 3" valueName="v">$v</repeat></math>` | `2, 3` |
-| the same with a `<group>` | `2 * 3` |
+A `<group>` and a `<module>` are never lists. Their value is their content, so in a `<math>` the
+items of a `<group>` multiply. `displayWithCommas` on a group puts commas between its items when
+shown, and changes nothing else. A `<conditionalContent>` has no `displayWithCommas`.
 
-(**[probe]**)
+An `<m>`, `<me>` or `<md>` shows LaTeX and computes nothing, so a list there is shown as if its
+items were written there, with commas (spaces under `displayWithCommas="false"`), and is never
+judged as a type: `<m>$l + 1</m>` shows the items and then `+ 1`, with no diagnostic. An empty
+list shows nothing.
 
-### LISTS-2.1: commas in nested lists, and the whitespace around them
-Sub-rules, from `T/baseComponent/compositeCommas.test.tsx`, whose header lists them:
-- **The innermost composite decides** (`:102`).
-- **An inner composite is one item of the outer list** (`:122`).
-- **Each repeat iteration is one item.** A two-component template gives `ab, ab` (`:139`).
-- **One item that cannot sit in a list turns commas off** (`:175`).
-- **Empty composites and hidden items are skipped** (`:211`, `:228`).
-- **Whitespace becomes the comma** (`:241-300`).
-- **References keep the commas** (`:301-382`).
-- **Inside `<math>`, a list next to a non-delimiter is wrapped in parentheses** (`:403`).
+`displayWithCommas` was written `asList` before; `asList` is still read, with a deprecation
+warning, until the cells core. The `<asList>` tag is gone: write `<group displayWithCommas>`.
 
-Code: `compositeLists.ts` in `@doenet/utils`, used by four consumers: the renderer, `text.ts`,
-`parseMath.ts`, and the prototype FlatDast.
+**Examples.**
 
-Small inconsistencies:
-- `<group>` defaults to `asList="false"` while every other multi-item composite defaults to
-  true (D19).
-- Lists used to treat a hidden child three different ways. Since #2368 every list leaves it out
-  of what is drawn, and still counts it as a value (D29).
+| Written                                                                | Result                      |
+| ---------------------------------------------------------------------- | --------------------------- |
+| `<math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>`           | shows `(2, 3)`              |
+| `<math simplify>(<group><math>2</math><math>3</math></group>)</math>`  | shows `6`                   |
+| `<math>(<sequence from="2" to="3" displayWithCommas="false"/>)</math>` | shows `(2, 3)`              |
+| `<p><group displayWithCommas><text>a</text><text>b</text></group></p>` | shows `a, b`                |
+| `<list name="l">1 2 3</list><m>$l + 1</m>`                             | shows `1, 2, 3 1, 2, 3 + 1` |
 
-The rule worth stating is: "`hide` affects display, never the values a list holds" (D29).
+**Exceptions.**
+
+- A list alone in a `<math>`, outside brackets, is a type mismatch: LISTS-1.7.
+- Commas in nested lists, and around items that can't be in a list: LISTS-2.1.
+- A `<group>` holding one component stands for it: LISTS-2.4.
+
+**Why.** An author who repeats or gathers values means several values; one who writes a group
+means its content.
+
+**Related.** LISTS-2.1, LISTS-2.9, LISTS-1.7, PLACEMENT-1.1.
+
+**Status.** Known violations: #2845 (`displayWithCommas` is not a name yet: it is an error, and
+`asList` is read with no warning), #2747 (`asList` makes a `<group>` in a `<math>` a list).
+
+**Cases.**
+
+```yaml case
+name: a repeat in brackets is a tuple of its items
+doenetML: <math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>
+expect: { shows: "(2, 3)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "unsupported: a <repeat> inside math" }
+```
+
+```yaml case
+name: "a group in a math is its content: its items multiply"
+doenetML: <math simplify>(<group><math>2</math><math>3</math></group>)</math>
+expect: { shows: "6" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "unsupported: a <group> inside math" }
+```
+
+```yaml case
+principle: LISTS-2.9
+name: displayWithCommas off changes only how items show
+doenetML: <math>(<sequence from="2" to="3" displayWithCommas="false"/>)</math>
+expect: { shows: "(2, 3)" }
+expectedFailures:
+    js: { ref: "#2845", reason: "displayWithCommas is not a name yet: e0004" }
+    cells: { ref: "#3163", reason: displayWithCommas is not supported }
+```
+
+```yaml case
+name: displayWithCommas on a group puts commas between its items
+doenetML: <p><group displayWithCommas><text>a</text><text>b</text></group></p>
+expect: { shows: "a, b" }
+expectedFailures:
+    js: { ref: "#2845", reason: "displayWithCommas is not a name yet: e0004" }
+    cells: { ref: "#3163", reason: displayWithCommas is not supported }
+```
+
+```yaml case
+name: a list in an m shows its items, with no diagnostic
+doenetML: <list name="l">1 2 3</list><m>$l + 1</m>
+expect: { shows: "1, 2, 3 1, 2, 3 + 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the list in the <m> shows nothing }
+```
+
+### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
+
+**Rule.** Where lists and groups nest, each list puts commas between its own items:
+
+- the innermost tag decides for what it holds; a list inside a `<group>` keeps its commas, and a
+  group's items stay without them;
+- an inner list, and each iteration of a repeat, is one item of the outer list: a repeat whose
+  template holds a list of two shows `1, 9, 2, 9`;
+- one item that can't sit in a list (a block such as a `<p>`) turns the list's commas off;
+- an empty item and a hidden item are skipped, so no comma is doubled;
+- whitespace between items becomes the comma;
+- a reference to a list keeps its commas;
+- inside a `<math>`, a list beside anything but a bracket or a comma is wrapped in parentheses.
+
+`hide` decides what is shown, never what a list holds (LISTS-1.5).
+
+**Examples.**
+
+| Written                                                                                         | Result             |
+| ----------------------------------------------------------------------------------------------- | ------------------ |
+| `<p><group><list>1 2</list><list>3 4</list></group></p>`                                        | shows `1, 23, 4`   |
+| `<p><repeatForSequence from="1" to="2" valueName="v"><list>$v 9</list></repeatForSequence></p>` | shows `1, 9, 2, 9` |
+| `<p><list><number hide>1</number><number>2</number><number>3</number></list></p>`               | shows `2, 3`       |
+
+**Related.** LISTS-1.1, LISTS-1.5.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a list inside a group keeps its commas
+doenetML: <p><group><list>1 2</list><list>3 4</list></group></p>
+expect: { shows: "1, 23, 4" }
+```
+
+```yaml case
+name: each iteration is one item of the outer list
+doenetML: <p><repeatForSequence from="1" to="2" valueName="v"><list>$v 9</list></repeatForSequence></p>
+expect: { shows: "1, 9, 2, 9" }
+```
+
+```yaml case
+principle: LISTS-1.5
+name: a hidden item is skipped
+doenetML: <p><list><number hide>1</number><number>2</number><number>3</number></list></p>
+expect: { shows: "2, 3" }
+```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
-Any parent reads a `<mathList>`, `<numberList>` or `<sequence>`, or a collect, sort or shuffle of
-values, as one child per entry. `$l[2]` is the second entry. A write to an entry goes to its
-source: a `<mathInput bindValueTo="$s[1]">` on `<sort>5 3 1</sort>` changes the 1, and the result
-re-sorts.
 
-Evidence:
-- `T/tagSpecific/listcomponentvaluelists.test.ts:36`, `:113`, `:152`, `:253`, `:843`;
-- `listcomponents.test.ts:71`;
-- `listcomponentcollections.test.ts:93`, `:374`, `:569`, `:674`;
-- `sort.test.ts:966-1006`.
+**Rule.** Any tag that reads a list reads one child per entry, whether the list is written, a
+`<sequence>`, or a `<collect>`, `<sort>` or `<shuffle>` of values. `$l[2]` is the second entry, and
+`$l.numItems` the number of entries. A change written to an entry goes to where the entry comes
+from: an input bound to `$s[1]` of `<sort>5 3 1</sort>` changes the `1`, and the sort sorts again.
 
-### LISTS-2.2: whether a list is built as one component or as its items is invisible
-Building a repeat, collect, sort or shuffle as a list component must not change anything an
-author can observe:
-- values, text and commas;
-- drags and saved state;
-- variants, and the random draws that come after it.
+**Examples.**
 
-Evidence: `repeatValueLists.test.ts:57-95` (`compare`, which loads each document both ways),
-`repeatPointLists.test.ts`, `fixedFalseDrags.test.ts`, and `repeatTemplateLists.test.ts:276`,
-`:311`, `:362`.
+| Written                                                                         | Result                                               |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `<list name="l">5 3 1</list><p>$l[2] $l.numItems</p>`                           | shows `5, 3, 1 3 3`                                  |
+| `<list name="l">1 2 3</list><list name="m" type="number">$l</list><p>$m[2]</p>` | shows `1, 2, 3 1, 2, 3 2`                            |
+| `<sort name="s">5 3 1</sort><mathInput name="mi">$s[1]</mathInput>`             | shows `1, 3, 5 [1]`. Type `7` in `mi`: `3, 5, 7 [3]` |
 
-This invariant exists only because main has two mechanisms. A core that stamps templates needs
-neither the dual implementation nor the guard list of about 40 forms that must stay composites
-(`repeatValueLists.test.ts:836-920`). Keep the observable expectations and drop the "which form
-was built" assertions.
+**Exceptions.** An index past the end: VALUES-1.2. An index after a tag that is one thing:
+LISTS-1.3.
 
-**Conformance matrix** (#2719, item 1 of #2712): `collections.test.ts` in the worker's
-`src/test/conformance/` runs every source of several things (18, with 3, 2, 1 and 0 items, a
-reference to each and an index into each) against every behavior below, each cell asserting what
-the principles say. A gap still open is an `it.fails` group that names its principle; the fix
-that closes one removes it from `gapOf`. Gap 1, a list in a math, closed by #2733 (248 cells); gap 9, a sort or shuffle typed at load, by #2758 (14 cells). Gaps 4–6, 8 and 10 by #2787 (closing #2732), and `$P.xs[1].text` by #2834 (#2810). A list a property makes has a list's own properties, not its owner's: `$P.xs.hide` names nothing (`w0200`, suggesting `$P.hide`; decided December 2026, #2794 item 2, done by #2833). `$P.xs[1].text` is the entry's text, as `$v.xs[1].text` is of a vector's `xs` (D19, done by #2834). A name, ambiguous name or property proved to name nothing is an error (`e0104`–`e0106`, DIAGNOSTICS-2.7, done by #2855, part of #2674). Open gaps: an index past the end, and the rest of #2674.
+**Related.** LISTS-1.3, LISTS-2.3, LISTS-1.4, INTERACTION-1.2.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: an index is an entry, numItems the count
+doenetML: <list name="l">5 3 1</list><p>$l[2] $l.numItems</p>
+expect: { shows: "5, 3, 1 3 3" }
+```
+
+```yaml case
+name: a list read by a list is its entries
+doenetML: <list name="l">1 2 3</list><list name="m" type="number">$l</list><p>$m[2]</p>
+expect: { shows: "1, 2, 3 1, 2, 3 2" }
+```
+
+```yaml case
+name: a change to a sort's entry goes to its source, and it sorts again
+doenetML: <sort name="s">5 3 1</sort><mathInput name="mi">$s[1]</mathInput>
+expect: { shows: "1, 3, 5 [1]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "7"
+      expect: { shows: "3, 5, 7 [3]" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the change is dropped }
+```
+
+### LISTS-2.2: how a list is built never shows
+
+**Rule.** A repeat, a collect, a sort or a shuffle may be built as one list or as its items, and
+nothing an author can observe depends on which: values, text and commas, drags and saved state,
+variants and the random draws after it, and what an index, a name or a property after it reaches.
+A `<sort>` or `<shuffle>` only reorders its items and never changes one: a point keeps its own
+dimension beside points of another.
+
+**Examples.**
+
+| Written                                                                                             | Result                            |
+| --------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `<repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat><p>$r[2] $r.numItems</p>` | shows `1, 4, 9 4 3`               |
+| `<sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort>`                       | shows `(0, 1), (1, 2), (3, 4, 5)` |
+
+**Related.** LISTS-1.3, LISTS-2.5.
+
+**Status.** Known violations: #2569 (`<collect fixed|disabled|hide>` passes them to what it
+collects in one build; a name after a collect differs between the builds).
+
+**Cases.**
+
+```yaml case
+name: a repeat of values is indexed and counted as its items
+doenetML: <repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat><p>$r[2] $r.numItems</p>
+expect: { shows: "1, 4, 9 4 3" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no `numItems` there }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: a sort keeps each point's dimension
+doenetML: <sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort>
+expect: { shows: "(0, 1), (1, 2), (3, 4, 5)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a point of three coordinates beside points of two is not parsed }
+```
 
 ### LISTS-1.3: one thing or many things
-> **What an index, a name or a property after a tag reaches depends on what the tag is to you,
-> not on how it is built.**
-> - **One thing** (a point, a vector, a matrix, a math holding a tuple) has its own properties.
->   An index reaches an entry of its value.
-> - **Many things** (a list, a sequence, a collect, a sort or shuffle, a repeat, a select of
->   several): an index picks an item. A name or a property after it is the tag's own
->   (`$r.numItems`, `$r.hide`), never an item's. To reach into an item, index it: `$r[2].P`,
->   `$pl[1].x`. This holds even when it happens to hold one item.
-> - **One shown thing** (a `<conditionalContent>`, and a `<select>` or other random chooser that
->   picks one) stands for what it shows: `$cc.x` is the shown case's `x`, and `$s.P` the pick's
->   `P`. A name must be declared in every case or option (CHOICES-1.5).
-> - **A `<group>`** holding one component stands for it. Holding several, name the one you mean.
->
-> Which of these a tag is comes from the tag as written, never from how many items it holds as
-> the document runs. So `.x` after a tag always means the same thing.
 
-How this is built from smaller rules is Tier 2: an item of a repeat, select or conditional is a
-*wrapper* (an iteration, a pick or a shown case), as a `<group>` is. A conditional and a
-one-pick chooser stand for their one wrapper, which stands for its component (LISTS-2.4). Authors
-don't need the word.
+**Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to
+an author, never on how it is built or on how many items it holds as the document runs.
 
-**Reaching into every item later.** If authors need a property or name of every item, it will be
-written as a slice, `$r[:].P` or `$pl[:].x` (D59), so a name or property after a collection stays
-free for the collection's own (such as `maxNumber`, if attributes are exposed one day).
+- **One thing** (a point, a vector, a matrix, a math holding a tuple, a math or matrix input,
+  `<solveEquations>`) has its own properties. An index reaches an entry of its value.
+- **Many things**, a collection (a `<list>`, a `<sequence>`, a `<collect>`, a `<sort>` or
+  `<shuffle>`, a `<repeat>` or `<repeatForSequence>`, `<functionIterates>`, the list operators, a
+  selection or sampler of several): an index picks an item; a name or a property after it is the
+  tag's own (LISTS-2.3). To reach into an item, index it: `$r[2].P`, `$l[1].x`. This holds even
+  when it holds one item.
+- **One shown thing** (a `<conditionalContent>`, and a selection that picks one) stands for what it
+  shows: CHOICES-1.8.
+- **A `<group>`** holding one component stands for it; holding several, it only holds them
+  (LISTS-2.4).
 
-The kinds, precisely (Tier 2):
-- **One thing:** a point, vector, coords, a math holding a tuple or vector, a matrix, a math or
-  matrix input, and `<solveEquations>`. A set would be one thing with no index.
-- **Many things:** the lists (`<mathList>` … `<intervalList>`), `<sequence>`, the random
-  selectors and samplers with `numToSelect` (or `numSamples`) written as anything but a literal
-  `1`, the list operators, `<collect>`, `<sort>`, `<shuffle>`, `<repeat>`, `<repeatForSequence>`
-  and `<functionIterates>`.
-- **One shown thing:** a `<conditionalContent>`, and a `<select>` or other random chooser with no
-  `numToSelect`, or a literal `1`. It is not a collection (D72): an index after it reaches into
-  what it shows, as after a `<group>` of one (`$cc[2]` of a shown `(1,2)` is `2`), and through a
-  case or pick of several it names nothing. It has no `numItems`. **Done by #2679** (closing
-  #2673). A select written with `extend`, or with `copy` and no `numToSelect`, of a one-pick
-  select picks one too, and a copy writing `numToSelect="1"` is read as one at load (done by
-  #2698, closing #2682). The editor follows the source too (done by #2739).
-- **Wrappers:** `<group>`, an iteration, a pick and a shown case. A wrapper is not indexable
-  itself (LISTS-2.4).
+Which of these a tag is comes from the tag as written. A selection is many things when
+`numToSelect` (or `numSamples`) is written as anything but a literal `1`. A set would be one thing,
+with no index.
 
-Whether a tag is built as a composite or a list component never changes which kind it is
-(LISTS-2.2).
+**Coordinates.** `.x`, `.y` and `.z` are coordinates, and exist only on a tuple or vector, as its
+first, second and third entries. On a scalar, or on any matrix (a row or column matrix too), they
+name nothing, as does a coordinate past the last (`.z` of `(1, 2)`): the result is a blank with the
+index diagnostic, an error when the DoenetML proves it can never name anything and an info when the
+value may change (NAMES-1.3, DIAGNOSTICS-2.7). An index into a matrix gives a row: `$M[1]` is its
+first row. The value's shape decides, not the tag it came from, so a `<math>` holding a matrix and
+a `<matrix>` behave the same.
+
+**Examples.**
+
+| Written                                                                                                                           | Result                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `<point name="P">(1,2)</point><p>$P[2] $P.x</p>`                                                                                  | shows `(1, 2) 2 1`                                                                                    |
+| `<list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>`                                                        | shows `(1, 2), (3, 4) 3 2`                                                                            |
+| `<list name="l" type="point">(1,2)</list><p>$l.x</p>`                                                                             | shows `(1, 2)` and an error box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`)                    |
+| `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>`                                                                     | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`)                   |
+| `<math name="m">x+1</math><p>$m.x</p>`                                                                                            | shows `x + 1` and an error box; an error at `$m.x`                                                           |
+| `<math name="v">(1,2)</math><p>$v.z</p>`                                                                                          | shows `(1, 2)` and an error box; an error at `$v.z`                                                          |
+| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>`                            | shows the matrix, an error box, then its first row `\begin{bmatrix} 1 & 2 \end{bmatrix}`; an error at `$M.x` |
+| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p>$M[1]</p>` | the same                                                                                              |
+
+**Exceptions.** A one-shown thing: CHOICES-1.8. A tag made from a collection keeps its kind:
+REFERENCES-2.2.
+
+**Why.** `.x` after a tag must always mean the same thing. If it reached into the items of some
+collections and not others, or changed with the number of items, an author could not tell what
+it reaches. For the same reason an author reading `$M.x` shouldn't have to know whether the matrix
+came from a `<math>` or a `<matrix>`: one rule, coordinates only on a tuple or vector, applies
+everywhere.
+
+**Related.** LISTS-2.3, LISTS-2.4, CHOICES-1.8, NAMES-1.3, DIAGNOSTICS-2.7.
+
+**Status.** Known violations: #2674 (a name or property after a collection is a warning, or an
+error with no error box), #3241 (`.x` of a scalar or a matrix is the whole value, or a matrix's first row,
+with no error; `.z` past the last coordinate is a silent blank; `$M[1]` of a `<matrix>` is nothing
+in JavaScript, and a `<matrix>` of `<row>`s fails to load on cells).
+
+**Cases.**
+
+```yaml case
+name: "a point is one thing: an index reaches an entry, a property is its own"
+doenetML: <point name="P">(1,2)</point><p>$P[2] $P.x</p>
+expect: { shows: "(1, 2) 2 1" }
+```
+
+```yaml case
+name: "a list of points is many things: an index picks an item"
+doenetML: <list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>
+expect: { shows: "(1, 2), (3, 4) 3 2" }
+```
+
+```yaml case
+principle: LISTS-2.3
+name: a property after a list of one doesn't reach its item
+doenetML: <list name="l" type="point">(1,2)</list><p>$l.x</p>
+expect:
+    shows: (1, 2) ⟦w0200⟧
+    diagnostics:
+        - { level: error, marks: $l.x, code: doenet-w0200 }
+expectedFailures:
+    js: { ref: "#2674", reason: the error shows no box }
+```
+
+```yaml case
+name: an index after a solveEquations names nothing
+doenetML: <solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>
+expect:
+    shows: ＿
+    diagnostics:
+        - { level: warning, marks: "$s[1]", code: doenet-w0182 }
+expectedFailures:
+    cells: { ref: "#3163", reason: <solveEquations> is not supported }
+```
+
+```yaml case
+name: a scalar has no coordinates
+doenetML: <math name="m">x+1</math><p>$m.x</p>
+expect:
+    shows: x + 1 ⟦⟧
+    diagnostics:
+        - { level: error, marks: $m.x }
+expectedFailures:
+    js: { ref: "#3241", reason: "`$m.x` is the whole value, with no error" }
+    cells: { ref: "#3241", reason: "`$m.x` is the whole value, with no error" }
+```
+
+```yaml case
+name: a coordinate past the last names nothing
+doenetML: <math name="v">(1,2)</math><p>$v.z</p>
+expect:
+    shows: (1, 2) ⟦⟧
+    diagnostics:
+        - { level: error, marks: $v.z }
+expectedFailures:
+    js: { ref: "#3241", reason: a blank with no error }
+```
+
+```yaml case
+name: a math holding a matrix has no coordinates; an index gives a row
+doenetML: <math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>
+expect:
+    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ⟦⟧ \begin{bmatrix} 1 & 2 \end{bmatrix}
+    diagnostics:
+        - { level: error, marks: $M.x }
+expectedFailures:
+    js: { ref: "#3241", reason: "`$M.x` is the whole matrix, with no error" }
+    cells: { ref: "#3241", reason: "`$M.x` and `$M[1]` are both the tuple `(1, 2)`, with no error" }
+```
+
+```yaml case
+name: a matrix tag has no coordinates; an index gives a row
+doenetML: <matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p>$M[1]</p>
+expect:
+    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ⟦⟧ \begin{bmatrix} 1 & 2 \end{bmatrix}
+    diagnostics:
+        - { level: error, marks: $M.x }
+expectedFailures:
+    js: { ref: "#3241", reason: "`$M.x` is the whole matrix, with no error" }
+    cells: { ref: "#3241", reason: a `<matrix>` of `<row>`s and `<cell>`s fails to load }
+```
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
-- **Index:** an item (NAMES-1.3): `$r[2]`, `$r[2].P`, `$pl[1].x`. The item reached is the component
-  itself, with all its properties, so what follows an index works as on the item named alone:
-  `$g[2].list` and `$g[2].list[2]` of a `<mathList>` entry `(3,4)` are `3, 4` and `4`, as
-  `$w.list` and `$w.list[2]` of a `<math name="w">` are, and `$g[2].xs` names nothing, as `$w.xs`
-  does (a math has no `xs`). **Done by #2696** (closing #2684). `$g[2].matrix[1]` (a row) and
-  `$g[2].xs`'s `w0104` follow the math written alone since #2704. Decided (D80): an
-  index after any property whose value has entries selects them, so `$pl[2].coords[1]` is `3`,
-  as `$P.coords[1]` is (done by #2844, closing #2702; both were `w0100`).
-- **Property:** the collection's own, never an item's. Its own properties are `numItems`
-  (entries, iterations, picks), the settings every component has (`hide`, `fixed`, `disabled`),
-  and the properties the tag declares for itself. `$pl.x` of a `<pointList>` names nothing, with
-  a warning suggesting `$pl[1].x`.
-- **Name:** names nothing after a collection, with a warning suggesting an index: `$r.P` →
-  `$r[1].P`. Names inside an item are reached through the item (NAMES-1.4).
-- **A one-shown-thing tag** (a `<conditionalContent>`, a one-pick chooser) is not a collection
-  for this: a name or property after it reaches the shown component, through its wrapper
-  (LISTS-2.4). A name must be declared in every case or option, with one type (CHOICES-1.5). When
-  options or cases differ (some holding one component, some several), a property after it works
-  only for some, so the author gets a warning at load naming the ones that hold several
-  (#2520 item 1).
-- **Later:** every item's property or name would be a slice, `$r[:].P` (D59). Not implemented.
 
-**Reverted by D59** (decided November 2026): D41 decision 1 had a name or property after a
-collection reach into every item (`$pl.x` was `1, 3`, `$r.P` every iteration's `P`). Authors
-found that confusing: `$r.fixed` was the repeat's own but `$r.x` each item's. #2565 and #2611
-implemented it; the work to remove it is #2626.
+**Rule.**
 
-**Done by #2565** (closing #2523 and #2271):
-- `numItems` is on every collection, in both builds (`W/utils/numItems.ts`), and wins over an
-  item's property of that name.
-- A name after a collection is each item's: `$rmix.P`, `$rmix.P.x`, `$s.P.x`, `$c.P` of a collect
-  holding `P` more than once. After a select of several it follows the every-option rule at load.
-  **Reverted by D59** for collections (#2626); it stays for a one-pick select and a conditional.
-- An item lacking a property gives a blank with `w0192` at load, for repeats too (`$rmix.x` over
-  a point and a text is `1, ＿, 2`). **Reverted by D59** for collections: `$rmix.x` names nothing.
-- A collection's settings are its own (`$s.fixed`, `$r.fixed`).
-- A collection's attributes are not properties (`attributesAreProperties = false`): `$c.maxNumber`
-  of a collect is each item's. A collect, sort or shuffle built as a list no longer inherits that
-  list's aliases (`$cp.numPoints` of a `<collect componentType="point">` names nothing).
-- A tag of a property after a collection of several is `e0064`, like a tag of the collection
-  (`<point extend="$s.x"/>` was `(0, 0)`).
+- **Index:** an item. The item reached is the component itself, with all its properties, so what
+  follows an index works as on the item named alone: `$l[2].x`, `$r[2].P`.
+- **Property:** the collection's own, never an item's. A collection's own properties are
+  `numItems` (its entries, iterations or picks), the settings every component has (`hide`,
+  `fixed`, `disabled`), and the ones that describe it as a whole: `<tally>`'s `categories`, a
+  sampler's distribution (`type`, `from`, `to`, `mean`, `variance`, …, and the computed ones such
+  as the expected mean), `<sampleMultivariateRandomNumber>`'s `means` and `variances`, and a
+  list's `maxNumber` and `unordered`. A list's `text`, `latex` and `value` are not its own: write
+  `<text>$l</text>`, `$l`, or `$l[2].text`.
+- **Name:** a name after a collection is an error, suggesting an index: `$r.P` → `$r[1].P`. A
+  name written inside a `<list>`, `<sort>` or `<shuffle>` is that component (`$l.P`), found as any
+  name is.
+- **Anything else** names nothing: an error at the reference, decided at load, which suggests an
+  index in the item's spelling (`$l.x` → `$l[1].x`) or the collection's own (`numItems`). A
+  collection reached through a branch or an item (`$cc.r.P`, `$o[1].t.T`) follows the same rule.
+- **Counts:** `numItems` is the one name for how many items a collection has. The older count
+  names (`numComponents`, `numPoints`, `numVectors`, `numValues`, …) name nothing on a `<list>`,
+  and the error suggests `numItems`.
 
-**Kept by #2565, for a decision (D41):**
-- the older count names on authored lists (`numComponents`, `numPoints`, …);
-- attributes that a reference page documents as properties: an authored list's `maxNumber`,
-  `unordered` and `mergeMathLists`; `<tally>`'s `categories`; a sampler's distribution (`mean`,
-  `variance`, …).
+A property of every item will be written as a slice, `$r[:].P`, if authors need it; that keeps a
+name or property after a collection free for the collection's own.
 
-**Known violations** (#2569):
-- **fixed by #2636** (D59, closing #2626): a name or property after a collection is the
-  collection's own. Anything else names nothing, with **`doenet-w0200`** at load suggesting an index
-  in the item's spelling (`$pl.x` → `$pl[1].x`, `$r.P` → `$r[1].P`, `$r.X` → `$r[1].x`). A tag
-  made from one (`<point extend="$pl.x"/>`) is missing. A list's `text`, `latex` and `value` were
-  its entries read together, not its own, so they name nothing too (`$ml.text` → `<text>$ml</text>`).
-  A collection reached through a branch or an item (`$cc.r.P`, `$o[1].t.T`) follows the same rule,
-  with CHOICES-1.5's every-branch rule deciding what a name in branches names. A name written inside a
-  list, sort or shuffle is still that component (`$pl.P`). An action's `target="$r.mi"` names
-  nothing. The older violations (a name each item lacks, `$c.P` latching onto one item) went with
-  the per-item reach;
-- **fixed by #2644** (closing #2638): two indices into an item holding a branch container that
-  holds a list (`$o3[1][1].x`) name nothing, with `w0200` suggesting `$o3[1][1][1].x`; a name from
-  a repeat or a select of several in a sort, shuffle or list (`$so.P`) is `w0200`, not `w0105`
-  or a silent blank; a name that is an item itself (`$c.A` of a collected `A`) is told `$c[1]`,
-  which works; nothing more is reported after an error (no `w0180` naming `<_error>`, no `w0200`
-  beside a cycle's `e0005`); `w0191` speaks of a pick or the shown case, not each pick;
-- **left** (#2652): `$g.P[1]` through a group holding a list is a silent blank, and so is
-  `$r[2].g.P` from outside a repeat; some suggestions name nothing (`w0193` suggesting an internal
-  tag, `w0200` for an index past what exists);
-- `<collect fixed|disabled|hide>` passes these to the collected copies, so they aren't the
-  collect's own;
-- **fixed by #2624** (D51): a collection's own property spelled in another case (`$r.numitems`,
-  `$g.Fixed`) names nothing in both builds, with a suggestion of `numItems` or `fixed`;
-- a name after a collect differs between the builds (LISTS-2.2).
+**Examples.**
+
+| Written                                                                                                         | Result                                                                                    |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0) (2, 0) 2 2`                                                                 |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>`                  | shows `(1, 0) (2, 0)` and an error box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
+| `<list name="l">x y</list><p>$l.text</p>`                                                                       | shows `x, y` and an error box; an error at `$l.text`                                             |
+| `<list name="l">1 2 3</list><p>$l.numComponents</p>`                                                            | shows `1, 2, 3` and an error box; an error at `$l.numComponents`, suggesting `$l.numItems`       |
+| `<list name="l" hide>1 2</list><p>$l.hide</p>`                                                                  | shows `true`                                                                              |
+| `<list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>`                                                  | shows `1, 2 2`                                                                            |
+| `<list name="l" unordered>1 2</list><list name="l2" extend="$l"/><p>$l.unordered $l2.unordered</p>`             | shows `1, 2 1, 2 true true`                                                               |
+| `<tally name="t">1 3 1</tally><p>$t.categories</p>`                                                             | shows `2, 1 1, 3`                                                                         |
+| `<list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>`                          | shows `(1, 2), (3, 4) 1`                                                                  |
+
+**Exceptions.** A target of an action is named the same way: ACTIONS-1.4. A one-shown thing
+reaches what it shows: CHOICES-1.8.
+
+**Related.** LISTS-1.3, LISTS-2.4, NAMES-1.3, NAMES-1.4, DIAGNOSTICS-2.7.
+
+**Status.** Known violations: #2674 (an error here is a warning, or has no error box: `$l.numComponents`
+is a blank), #2652 (`$g.P[1]`
+through a group holding a list, and `$r[2].g.P` from outside a repeat, are silent blanks), #2569
+(`<collect fixed|disabled|hide>` gives them to what it collects).
+
+**Cases.**
+
+```yaml case
+name: an index then a name reaches into an item
+doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>
+expect: { shows: "(1, 0) (2, 0) 2 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no `numItems` there }
+```
+
+```yaml case
+name: a name after a collection is an error
+doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>
+expect:
+    shows: (1, 0) (2, 0) ⟦w0200⟧
+    diagnostics:
+        - { level: error, marks: $r.P, code: doenet-w0200 }
+expectedFailures:
+    js: { ref: "#2674", reason: "a warning, with no box" }
+```
+
+```yaml case
+name: a list's text is not its own
+doenetML: <list name="l">x y</list><p>$l.text</p>
+expect:
+    shows: x, y ⟦w0200⟧
+    diagnostics:
+        - { level: error, marks: $l.text, code: doenet-w0200 }
+expectedFailures:
+    js: { ref: "#2674", reason: the error shows no box }
+    cells: { ref: "#3163", reason: "`$l.text` is the list's text, with no error" }
+```
+
+```yaml case
+name: a collection's settings are its own
+doenetML: <list name="l" hide>1 2</list><p>$l.hide</p>
+expect: { shows: "true" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "`$l.hide` shows 1" }
+```
+
+```yaml case
+name: a name written inside a list is that component
+doenetML: <list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>
+expect: { shows: "(1, 2), (3, 4) 1" }
+```
+
+```yaml case
+name: a list's maxNumber is its own property
+doenetML: <list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>
+expect:
+    shows: 1, 2 2
+    diagnostics: []
+expectedFailures:
+    cells: { ref: "#3163", reason: "`$l.maxNumber` is an error: the list has no such prop" }
+```
+
+```yaml case
+name: a list's unordered is its own property, carried by an extend
+doenetML: <list name="l" unordered>1 2</list><list name="l2" extend="$l"/><p>$l.unordered $l2.unordered</p>
+expect:
+    shows: 1, 2 1, 2 true true
+    diagnostics: []
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "`unordered` is unsupported on a list, and `$l.unordered` is an error"
+```
+
+```yaml case
+name: a tally's categories describe it as a whole
+doenetML: <tally name="t">1 3 1</tally><p>$t.categories</p>
+expect: { shows: "2, 1 1, 3" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "`$t.categories` shows only the first category" }
+```
+
+```yaml case
+name: an older count name names nothing on a list
+doenetML: <list name="l">1 2 3</list><p>$l.numComponents</p>
+expect:
+    shows: 1, 2, 3 ⟦⟧
+    diagnostics:
+        - { level: error, marks: $l.numComponents, code: doenet-w0200 }
+expectedFailures:
+    js: { ref: "#2674", reason: the error shows no box }
+    cells: { ref: "#3163", reason: "$l.numComponents is the count, 3, with no error" }
+```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
-A wrapper is a `<group>`, or an item a repeat, select or conditional makes: an iteration, a pick
-or a shown case. Authors see a `<group>` (LISTS-1.3's last bullet); the others they meet only as
-"what you write for an item".
-- **One component:** a tag, an index or a property after the wrapper applies to that component
-  (`<math extend="$g"/>`, `$g[2]`, `$g.x`), and so does a bare reference where a value is read
-  (`<math>$g</math>`; proposed, REFERENCES-1.3). Where content is shown (`<p>$g</p>`), a bare reference
-  shows the wrapper's content again, an input as a linked input, whatever the count. "One component" ignores blank text, comments and a
-  `<setup>`, and is decided at load (NAMES-1.3).
+
+**Rule.** A `<group>`, and each iteration of a repeat, pick of a selection and case shown, is a
+wrapper of what it holds.
+
+- **One component:** a tag made from the wrapper, an index or a property after it, and a bare
+  reference where a value is read apply to that component (`<math extend="$g"/>`, `$g[2]`, `$g.x`,
+  `<math>$g</math>`). Where content is shown (`<p>$g</p>`), a bare reference shows the wrapper's
+  content again. "One component" ignores blank text, comments and a `<setup>`, and is decided at
+  load.
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
-  nothing, with a warning that says to name the component.
-- **None:** the wrapper shows nothing, bare or by reference: an empty `<group>` or case says
-  nothing is there (D73). A tag made from it (`<math extend="$g"/>`) is missing, since a tag needs
-  one component (D37), and an index into it names nothing.
+  nothing: an error, which says to name the component.
+- **None:** the wrapper shows nothing, bare or by reference (VALUES-1.2).
 - **Its own settings** are its own either way: `$g.hide` is the group's.
 
-**Done by #2547** (`W/utils/wrappers.ts`): a property after a wrapper of several names nothing,
-with **`doenet-w0193`**, which names a child that has the property (`$g.A.x`), or suggests
-`name="P"`, or writing a lone reference as a tag with a name. Its level follows DIAGNOSTICS-2.2: a `<group>`
-the author wrote is a warning; when every option or case holds several, it is `w0191` at load. A
-wrapper's own settings are its own: `$g.fixed` of a group of several is the group's (it was each
-child's run together).
+A `<conditionalContent>` or a selection that picks one stands for what it shows, a wrapper. A
+property after it that what some branch holds lacks is a warning at load, at the reference, and a
+blank while that branch is shown.
 
-**Done by #2565** (#2548 items 1–5 and 7):
-- `<group name="g">$r</group>` then `$g.x` is `$r.x`, with commas;
-- a repeat whose template holds several gives `w0193` at load, also with 0 iterations;
-- an `<option>` holding only a reference counts as what it names;
-- a property some iterations lack through a `<conditionalContent>` gives a blank with `w0192`;
-- `$r[1].x` at 0 iterations gives `w0181` live as after a reload.
+**Examples.**
 
-**Done by #2644** (#2638 item 5): a `<group>` holding only a list stands for it for a name:
-`$g.P` of `<group name="g">$pl</group>`, with `P` written in `pl`, is `P`, as `$pl.P` is (D59
-decision 8). This holds when the group holds `<pointList extend="$pl"/>`, and in each iteration
-of a repeat holding the group and the list.
+| Written                                                                                                                                                                  | Result                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `<group name="g"><point>(1,2)</point></group><p>$g.x $g[2]</p>`                                                                                                          | shows `(1, 2) 1 2`                                                                     |
+| `<group name="g"><point>(1,2)</point><point>(3,4)</point></group><p>$g.x</p>`                                                                                            | shows `(1, 2) (3, 4)` and an error box; an error at `$g.x` (today `w0193`, suggesting a name) |
+| `<group name="g"><point name="P">(1,2)</point><point>(3,4)</point></group><p>$g.P.x</p>`                                                                                 | shows `(1, 2) (3, 4) 1`                                                                |
+| `<group name="g"/><p>\|$g\|</p>`                                                                                                                                         | shows `\|\|`                                                                           |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><text>a</text></else></conditionalContent><p>\|$cc.x\|</p>` | shows `[false] a \|＿\|`, with a warning at `$cc.x`. Check `b`: `[true] (1, 2) \|1\|`  |
 
-**Known violations:**
-- (#2569, from #2548 item 6) a reference whose one item goes away keeps its value in a `<text>`,
-  a `<math>`, an attribute or `bindValueTo`, where a `<p>` and a reload show nothing;
-- **done by #2670** (closing #2649; D64, D77): a `<group>` made from a collection, a list
-  included, is `e0065` at load, naming `<group>$r</group>` or `<repeat extend="$r"/>`; so is one
-  made from one component that isn't a composite, also as a property or a list's entry. #2683
-  (closing #2676) added a one-pick chooser (`<group extend="$sfs"/>`), a name after an index
-  inside a case, and checked the list forms of `<collect>`/`<sort>`/`<shuffle>` (LISTS-2.2).
-  `<repeat extend="$cc"/>` and `<repeat extend="$cc.r"/>` are `e0071` (D78.1): a tag that makes
-  its content is made only from a reference that always names the same written tag; show it
-  (`$cc.r`) or, once `<list>` exists, `<list extend="$cc.r"/>`. **Done by #2683**, also through an
-  iteration or a copy holding the branches (`$outer[1].cc.r`, `$sec2.s.r`). **Left** (#2686): a
-  copy of a section reached through a case, and `$cc[1].r`, are allowed with no message.
+**Exceptions.** A `<group>` made with `extend` or `copy` from anything but a wrapper is an error:
+REFERENCES-2.2. A group holding a list, as an item of a list: LISTS-2.11. A `<group>` given to a
+function: LISTS-1.7.
 
-### LISTS-2.5: `<sort>` and `<shuffle>` take one type, decided at load
-- A child that is a list or a collection is flattened into its items, so several lists sort
-  together.
-- A wrapper is not flattened. A `<shuffle>` of wrappers shuffles them as units; a `<sort>` of
-  wrappers with several components is an error, having nothing to compare. A wrapper with one
-  component stands for it.
-- **Lists are one-dimensional, and the forms that would make a list of lists are errors at load**
-  (D93; two-dimensional lists may come later, #2846): as an item of a `<list>` (and the typed
-  lists), a `<sort>` or a `<shuffle>`, a `<group>` holding one list or other collection, a
-  `<group>` holding text the list would split into several entries, and a collection each of
-  whose items (an iteration, a pick) holds one collection, such as `<list>$r</list>` of nested
-  repeats. A list written directly in a list is joined, as before. Not done yet (#2847).
-- Items of more than one type (a number and a text; a math and a group of several) are an error
-  at load. Integer, number and math count as one type (D44).
-- **Every list has a type, also when empty** (D46 part 1 item 16); a `<list>` with no `type` and
-  no items is a list of maths. An empty list adds no items (D82) but takes part in every type
-  check with its type: `<list>$e <text>hi</text></list>` of an empty `<list name="e"/>` is
-  `e0076`, as is an empty `<textList>` beside an empty `<numberList>`. A reference that names
-  nothing (`$nothing`) is not a list: it is a blank of no type. **Decided** (D46 item 16 amended, #2735; done by #2753): a `<list>`
-  with no `type` and nothing written, written as an item of a list, takes that list's type
-  (`<list>$a $b <list name="l2"/></list>` of texts makes `l2` a text list).
-- **An input written as an item is an error** (`doenet-e0100`, D46 part 2 item 1, amended): an
-  input is shown where it is written; a reference to it (`$mi`) is its value and may be an item.
-  The same holds for every tag that reads its children rather than showing them (REFERENCES-1.3): a
-  written input is never read as its value.
-- **What a type is** (D46): a **value** (`<math>`, `<number>`, `<text>`, `<boolean>`, a reference to an input)
-  has its value's type; an **object** (`<point>`, `<line>`, `<atom>`, `<answer>`, …) has its tag,
-  with the tags built on it; **content** (`<p>`, sections, `<feedback>`, `<graph>`, `<image>`,
-  `<table>`, `<m>`, `<label>`, and a wrapper of several) is one type. A `<sort>` of objects or
-  content needs `sortByProp`; without it, it is an error at load.
+**Related.** LISTS-1.3, LISTS-2.3, PLACEMENT-1.2, VALUES-1.2, CHOICES-1.8.
 
-**Done by #2565** (`W/utils/dast/reorderedItemsAtLoad.ts`), for `<sortIndices>` too:
-- items of more than one type are **`e0076`**, and a `<sort>` of a wrapper of several is
-  **`e0077`**, which suggests a `<collect>` or the name to sort by (`<sort>$r.n</sort>`). The sort
-  or shuffle shows one `_error`;
-- a `<shuffle>` moves a wrapper of several whole (`5 6, 1 2, 3 4`). This changes the variants of
-  documents that shuffle groups (accepted, D17);
-- blanks are kept and placed last (`<sort>$nothing 3 1</sort>` is `1, 3, ＿`; VALUES-1.2);
-- text beside components is read as their type, where it reads as that type
-  (`<sort><math>d</math> a <math>b</math></sort>` is `a, b, d`).
+**Status.** Known violations: #2674 (an index or property after a wrapper of several is a
+warning), #2569 (a reference whose one item goes away keeps its value in a `<text>`, a `<math>`,
+an attribute or `bindValueTo`, where a `<p>` and a reload show nothing).
 
-**D46's kinds done by #2599** (closing #2570; `W/utils/componentKinds.ts`, `kindOfComponentType`):
-- each author tag declares its kind (`static isValue`, `static isContent`; everything else is an
-  object), and a test lists every author tag with its kind, so a new one must be placed;
-- **an input stands for what it holds**: a `<mathInput>` is a math, a `<textInput>` a text, a
-  `<booleanInput>` a boolean. A sort, shuffle and the list operators (`<argMin>`, `<tally>`, …)
-  compare an input by its value, where they used to drop it;
-- an object's type is the first author tag in its class chain that is still an object: a
-  `<triangle>` or `<rectangle>` is a `<polyline>`, a `<circle>` a `<curve>`. A `<matrix>`,
-  `<interval>`, `<subsetOfReals>` and `<periodicSet>` are objects, though built on `<math>`;
-- a `<sort>` or `<sortIndices>` of content, or of objects other than points and vectors, without
-  `sortByProp` is **`doenet-e0080`**, which suggests `sortByProp="text"` for content;
-- `e0076` for an `<m>` beside a math (or a `<label>` beside a text) says to wrap it in
-  `<math>` (or `<text>`), and an `<m>` whose LaTeX isn't math gives **`doenet-w0196`** when it is
-  read as math.
+**Cases.**
 
-**Fixed by #2602** (TYPES-1.1): a `<slider>` and a `<choiceInput>` are values of their load-time type,
-so a `<choiceInput>` of text choices beside a `<number>` is `e0076` at load (it sorted `10` before
-`9`).
+```yaml case
+name: a group of one stands for it
+doenetML: <group name="g"><point>(1,2)</point></group><p>$g.x $g[2]</p>
+expect: { shows: "(1, 2) 1 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no `x` there }
+```
 
-**Known violation** (#2581): a `<math>` whose own content doesn't parse (`<math>(((</math>`) is a blank with no diagnostic. The same holds for written text read as math elsewhere, which D46 item 8 (amended) makes more common: `<indexOf target="x²">x² y</indexOf>` is `0` with no hint. Written text, so a warning (DIAGNOSTICS-2.2): it can't be read as math; write `x^2`, or `type="text"` to compare it as text.
+```yaml case
+name: a property after a group of several is an error
+doenetML: <group name="g"><point>(1,2)</point><point>(3,4)</point></group><p>$g.x</p>
+expect:
+    shows: (1, 2) (3, 4) ⟦w0193⟧
+    diagnostics:
+        - { level: error, marks: $g.x, code: doenet-w0193 }
+expectedFailures:
+    js: { ref: "#2674", reason: "a warning, with no box" }
+```
 
-**Known violations** (#2569):
-- **fixed by #2599:** `<sort><p>b</p><p>a</p></sort>` showed nothing, silently; it is `e0080`;
-- not checked at load: a `copy` with another `type`, a wrapper of several the DoenetML doesn't
-  reveal, and items whose type isn't known at load (a `valueName`, until D44 and D45);
-- text beside a reference isn't read as its type: `<sort>$A (0,1)</sort>` with `A` a point is
-  `e0076`, where a written `<point>` works (TYPES-2.1 types `$A` at load);
-- `e0077`'s suggested `<collect>` names one tag, so for a group of a `<number>` and a `<math>`
-  it collects only some;
-- `<sort sortByProp="atomicNumber">$g</sort>` of a `<group asList>` of atoms is now `e0077`.
-  The fix is `<collect componentType="atom" from="$g"/>`; under D46 part 1 it becomes a
-  `<list>` of the atoms, one tag that also replaces the typed lists.
-- points of different dimensions in a sort are `(1, 2, 0)` as a list and `(1, 2)` as a
-  composite. Decided (D53): each point keeps its own dimension, since a sort only reorders.
+```yaml case
+name: a name reaches a component of a group of several
+doenetML: <group name="g"><point name="P">(1,2)</point><point>(3,4)</point></group><p>$g.P.x</p>
+expect: { shows: "(1, 2) (3, 4) 1" }
+```
+
+```yaml case
+name: an empty group shows nothing by reference
+doenetML: <group name="g"/><p>|$g|</p>
+expect: { shows: "||" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a reference to a group is not supported }
+```
+
+```yaml case
+principle: CHOICES-1.8
+name: a property some branch lacks warns at load and is a blank there
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><text>a</text></else></conditionalContent><p>|$cc.x|</p>
+expect:
+    shows: "[false] a |＿|"
+    diagnostics:
+        - { level: warning, marks: $cc.x, code: doenet-w0192 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] (1, 2) |1|"
+          diagnostics:
+              - { level: warning, marks: $cc.x, code: doenet-w0192 }
+expectedFailures:
+    cells: { ref: "#3163", reason: no warning at "$cc.x" }
+```
+
+### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
+
+**Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and a `<sortIndices>`, and a
+repeat's `for`, REPEATS-2.1) are found the same way:
+
+- a list or collection among them is its items, so several lists sort together;
+- a wrapper of one component is that component; a wrapper of several is one item, moved whole by a
+  `<shuffle>`.
+
+They have one type, decided at load from what is written. Items of more than one type are an
+error at load, at the tag, and it shows an error box. The types are:
+
+- **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
+  input, `$mi`) has its value's type. **Integer, number and math are one type**, the widest
+  present (a math, if any item is one); so they are wherever one type is asked for: a list, a
+  `<sort>`, a repeat's `for`, the branches of a choice (CHOICES-1.5), an `<updateValue>`'s target;
+- **an object** (`<point>`, `<line>`, `<circle>`, `<function>`, `<interval>`, `<matrix>`,
+  `<angle>`, `<atom>`, `<answer>`, …) has its tag, taking the tags built on it (a `<triangle>` is
+  a `<polygon>`);
+- **content** (`<p>`, `<div>`, sections, `<feedback>`, `<graph>`, `<image>`, `<table>`, `<m>`,
+  `<label>`, and a wrapper of several) is one type.
+
+Text beside components is read as their type. Values compare pair by pair, for ordering and
+equality alike: two that have a numerical value by value (a number and a math alike: `0.5` equals
+`1/2`); when only one has, it comes first; when neither has, by their text as shown. Ties keep
+their written order. A blank equals nothing, and a value holding a blank goes after every other
+value, in the order written; `<argMin>`, `<argMax>` and `<searchSorted>` skip blanks, though the
+position still counts them. Points and vectors sort as they are. Objects and content have nothing to compare, so a
+`<sort>` of them needs `sortByProp`, and without it is an error at load. An `<m>` is content, not
+a math: to sort it with maths, write `<math><m>…</m></math>`.
+
+**An input written as an item is an error** at load, at the input: it is shown where it is
+written, and a list shows no children. Write it outside with a name and put `$name` in the list.
+This holds for every tag that reads its children rather than showing them (REFERENCES-1.3).
+
+**Examples.**
+
+| Written                                                                                                                                                | Result                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `<sort><number>3</number><math>2.5</math><integer>1</integer></sort>`                                                                                  | shows `1, 2.5, 3`                                                                     |
+| `<sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>`                                                                           | shows `2, 10, a, b`                                                                   |
+| `<sort><number>3</number><text>a</text></sort><p>c</p>`                                                                                                | shows an error box, then `c`; an error at the `<sort>` (today `e0076`)                       |
+| `<list name="a">5 1</list><list name="b">3</list><sort>$a $b</sort>`                                                                                   | shows `5, 1 3 1, 3, 5`                                                                |
+| `<shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>` | shows `1 2, 1 2, 1 2`, in every variant                                               |
+| `<sort><group><math>1</math><math>2</math></group><math>3</math></sort>`                                                                               | shows an error box; an error at the `<sort>` (today `e0077`)                                 |
+| `<sort><p>b</p><p>a</p></sort>`                                                                                                                        | shows an error box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
+| `<sort sortByProp="text"><p>b</p><p>a</p></sort>`                                                                                                      | shows `a b`                                                                           |
+| `<sort>$nothing 3 1</sort>`                                                                                                                            | shows `1, 3, ＿` and an error box; an error at `$nothing`                                    |
+| `<list><mathInput/></list>`                                                                                                                            | shows an error box; an error at `<mathInput/>` (today `e0100`)                               |
+| `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                      |
+
+**Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
+LISTS-1.6. A list's own `type`, and the entries of another type it reads: LISTS-2.8.
+Points among vectors: LISTS-2.10. A list as an item of a list: LISTS-2.11.
+
+**Why.** Sorting `10` and `a` together, or a `<p>` by nothing, gives an order nobody asked for;
+one type is what makes an index, a property after an item and a sort mean one thing.
+
+**Related.** LISTS-1.8, LISTS-2.8, LISTS-2.11, TYPES-1.1, TYPES-2.6, REPEATS-2.1, CHOICES-1.5.
+
+**Status.** Known violations: #2569 (a `copy` with another `type` and a wrapper of several the
+DoenetML doesn't reveal are not checked at load; text beside a reference isn't read as its type;
+`e0077`'s suggested `<collect>` names one tag), #2581 (a `<math>` whose content doesn't parse is a
+blank with no diagnostic).
+
+**Cases.**
+
+```yaml case
+name: integer, number and math are one type
+doenetML: <sort><number>3</number><math>2.5</math><integer>1</integer></sort>
+expect: { shows: "1, 2.5, 3" }
+```
+
+```yaml case
+name: values with a numerical value come first, by value; the rest by text
+doenetML: <sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>
+expect: { shows: "2, 10, a, b" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a number and maths are compared by text }
+```
+
+```yaml case
+name: a number and a text are an error at the sort
+doenetML: <sort><number>3</number><text>a</text></sort><p>c</p>
+expect:
+    shows: ⟦e0076⟧ c
+    diagnostics:
+        - level: error
+          marks: <sort><number>3</number><text>a</text></sort>
+          code: doenet-e0076
+```
+
+```yaml case
+name: lists in a sort sort together
+doenetML: <list name="a">5 1</list><list name="b">3</list><sort>$a $b</sort>
+expect: { shows: "5, 1 3 1, 3, 5" }
+```
+
+```yaml case
+name: a shuffle moves a group of several whole
+doenetML: <shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>
+variants: [1, 2, 3]
+expect: { shows: "1 2, 1 2, 1 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a group of several can't be an item }
+```
+
+```yaml case
+name: a sort of a group of several is an error
+doenetML: <sort><group><math>1</math><math>2</math></group><math>3</math></sort>
+expect:
+    shows: ⟦e0077⟧
+    diagnostics:
+        - level: error
+          marks: <sort><group><math>1</math><math>2</math></group><math>3</math></sort>
+          code: doenet-e0077
+```
+
+```yaml case
+name: a sort of content needs sortByProp
+doenetML: <sort><p>b</p><p>a</p></sort>
+expect:
+    shows: ⟦e0080⟧
+    diagnostics:
+        - { level: error, marks: <sort><p>b</p><p>a</p></sort>, code: doenet-e0080 }
+```
+
+```yaml case
+name: a sort of content by its text
+doenetML: <sort sortByProp="text"><p>b</p><p>a</p></sort>
+expect: { shows: a b }
+expectedFailures:
+    cells: { ref: "#3163", reason: the items are not sorted }
+```
+
+```yaml case
+principle: VALUES-1.2
+name: a blank is kept and sorted last
+doenetML: <sort>$nothing 3 1</sort>
+expect:
+    shows: 1, 3, ＿ ⟦e0104⟧
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+```
+
+```yaml case
+name: an input written as an item is an error
+doenetML: <list><mathInput/></list>
+expect:
+    shows: ⟦e0100⟧
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the input is shown, with no error" }
+```
+
+```yaml case
+name: a reference to an input is its value
+doenetML: <mathInput name="mi" prefill="2"/><list>$mi 1</list>
+expect: { shows: "[2] 2, 1" }
+```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
-Every list written as text (a value list, an attribute created as one such as `vertices` or
-`exclude`, `<select>` options, `<repeat for>`, the operands of a math or boolean operator, a
-grid, variant names) is split the same way:
-- **the separator:** if the written text has a comma outside brackets, commas separate the
-  entries and the spaces around each are trimmed. Otherwise spaces separate them, a run of
-  spaces counting as one. `<mathList>x + 1, y</mathList>` is two entries,
-  `<mathList>x y z</mathList>` three, and `<mathList>x y, z</mathList>` is `x y` (a product) and
-  `z`;
-- **brackets** `( [ {` and `) ] }` keep their contents together, any closer closing any opener:
-  `(1, 2], [3, 4)` is two intervals. The vector brackets `⟨ ⟩` do too (D53): `⟨1,2⟩ ⟨0,3⟩` is two
-  vectors (done by #2820; a tuple list's own entries, such as `excludeCombinations`, still take
-  only `( [ {`). If they don't balance, they are ignored for the whole list,
-  with **`doenet-i0058`**: a warning, since #2495, except in a list of texts (`type="text"`, a
-  `<textList>`), where it is an info because such text is valid and often meant
-  (`a) apple, b) banana`; DIAGNOSTICS-2.1, DIAGNOSTICS-2.2);
-- **empty entries:** with commas, every comma separates two entries, so `a,,b` has a blank (`＿`)
+
+**Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`
+or `exclude`, a `<select>`'s options, a repeat's `for`, the operands of an operator, a grid,
+variant names) is split the same way:
+
+- **the separator:** if the text has a comma outside brackets, commas separate the entries and the
+  spaces around each are trimmed. Otherwise spaces separate them, a run of spaces counting as one.
+  `x + 1, y` is two entries, `x y z` three, and `x y, z` two: the product `x y`, and `z`;
+- **brackets** `( [ {` and `) ] }`, and `⟨ ⟩`, keep their contents together, any closer closing
+  any opener: `(1, 2], [3, 4)` is two intervals. If they don't balance, they are ignored for the
+  whole list, with a warning at the list, or an info in a list of texts, where such text is valid
+  and often meant (`a) apple, b) banana`);
+- **empty entries:** with commas, every comma separates two entries, so `a,,b` has an empty entry
   in the middle. Spaces never make one;
-- **only written text counts.** A comma in a reference's or component's value never chooses
-  commas, and in an operator each reference is an operand of its own (`<sum>$a$b$c</sum>` adds
-  three).
-- **An entry that can't be a value on its own is a warning** (decided December 2026, #2747):
-  in a list of maths or numbers split by spaces, an entry that is only an operator (`/`, `+`,
-  `=`) or otherwise half an expression gives a warning at load, at the entry, saying the spaces
-  split one expression into several entries and suggesting writing it without spaces (`3/4`),
-  separating entries with commas, or a `<math>` child. The entry stays as it is (`＿/＿`, `NaN`,
-  `+`). This covers every such list: `<list>`, the typed lists, an operator's operands, a
-  `for`, an attribute made as a list (`xs`), a select's options, and `<constrainToAngles>`. A
-  list of texts is exempt, as a lone `+` is valid text. **Known violation:** today only
-  `<constrainToAngles>` says anything (`w0222`); `<mathList>3 / 4</mathList>` is `3, ＿/＿, 4`
-  and `<numberList>3 / 4</numberList>` `3, NaN, 4`, silently. The entries are not rejoined: how
-  spaces split a list stays simple (D40), with the editor's hint `i0059`.
-- **Several angles in `<constrainToAngles>` or `<attractToAngles>`** are such a list (decided
-  December 2026, on review of #2733): `pi/4 3pi/4` and `0, pi/2, pi` are lists of angles, and
-  `$a $b` is two angles whether or not a list is beside it, not their product. A single angle
-  is written without spaces (`pi/4`) or as an `<angle>` or `<math>` child. (#2724 wrapped the
-  text in one `<math>`, which D81 makes an error with commas.) **Done by #2733:** an entry that
-  is no angle is dropped with `doenet-w0222`, naming it (a condition diagnostic). For a written
-  piece that can't be a value on its own, the list-wide warning above replaces it; `w0222`
-  stays for a value that is no angle. **Decided** (December
-  2026, #2747 item 1): it is an info when the angle comes from a value that can change (an
-  input, a case, a random choice) and a warning when it is written (DIAGNOSTICS-2.2). Left (#2747): an
-  empty entry, a `<number>` child, naming a text as written.
+- **only written text counts.** A comma in a reference's value never chooses commas, and in an
+  operator each reference is an operand of its own (`<sum>$a$b$c</sum>` adds three). A space beside
+  a reference decides the entries as it does beside text: `2$a` is one entry, `2 $a` two (the
+  editor hints at it);
+- **an entry that can't be a value on its own is a warning** at load, at the entry: in a list of
+  maths or numbers split by spaces, an entry that is only an operator (`/`, `+`, `=`) or otherwise
+  half an expression. The warning says the spaces split one expression and suggests writing it
+  without spaces (`3/4`), with commas, or as a `<math>` child. The entry stays as it is. A list of
+  texts is exempt, as a lone `+` is valid text.
 
-**Kept as is (D40; #2168):** whether a space separates a reference from text beside it changes
-the entries (`2$a` is one entry, `2 $a` two). The editor hints at it: `doenet-i0059`, a Hint in
-the language server for an entry of a space-separated list tag where a reference meets text or
-another reference outside brackets (#2522). It isn't given for `<sort>` or a `for` attribute,
-which join the same way.
+Several angles in `<constrainToAngles>` or `<attractToAngles>` are such a list: `$a $b` is two
+angles, not their product. An entry that is no angle is dropped, with a warning (an info when the
+angle comes from a value that can change).
 
-**The one exception:** `removeStrings` on a `<mathInput>` keeps spaces only, since a comma is
-its common entry (thousands separators). Since #2534 it applies to `prefillLatex` too, so
-`prefillLatex="\$10,000" removeStrings="$ ,"` is `10000` while the field still shows `$10,000`;
-it doesn't apply to `prefill`.
+**Examples.**
 
-The rule is `splitListItems` in `packages/parser/src/list-separation.ts`, shared by the parser
-and the worker. A list records how it split its text (`_listSplitting`), so it splits it again
-the same way. Evidence: `T/tagSpecific/listSeparation.test.ts`,
-`packages/parser/test/list-separation.test.ts`.
+| Written                                                                   | Result                                                      |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `<list name="l">x + 1, y</list><p>$l.numItems</p>`                        | shows `x + 1, y 2`                                          |
+| `<list name="l">x y z</list><p>$l.numItems</p>`                           | shows `x, y, z 3`                                           |
+| `<list name="l">x y, z</list><p>$l[1] $l.numItems</p>`                    | shows `x y, z x y 2`                                        |
+| `<list name="l">(1, 2), (3, 4)</list><p>$l.numItems</p>`                  | shows `(1, 2), (3, 4) 2`                                    |
+| `<list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems</p>`       | shows `(1, 2), (0, 3) 2`                                    |
+| `<list name="l" type="text">a,,b</list><p>$l.numItems</p>`                | shows `a, , b 3`                                            |
+| `<list name="l">(1, 2</list><p>$l.numItems</p>`                           | shows `＿, 2 2`, with a warning at the `<list>`             |
+| `<list name="l" type="text">a) apple, b) banana</list><p>$l.numItems</p>` | shows `a) apple, b) banana 2`, with an info at the `<list>` |
+| `<math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>` | shows `2 2 2, 2, 2 3`                                       |
+| `<list name="l">3 / 4</list><p>$l.numItems</p>`                           | shows `3, ＿/＿, 4 3`, with a warning at `/`                |
 
-Before #2494, lists split on spaces outside parentheses only, so text with a comma usually gave
-something broken (`(a, ＿)`, `NaN`).
+**Exceptions.** `removeStrings` on a `<mathInput>` splits on spaces only, since a comma there is
+usually a thousands separator; it applies to `prefillLatex` and not to `prefill`. A tuple or
+interval list's own entry brackets take only `( [ {` (Tier 3).
+
+**Why.** One rule an author can learn once. Text with a comma meant one thing in one place and
+another elsewhere before.
+
+**Related.** LISTS-1.8, TYPES-2.6, REPEATS-2.1, DIAGNOSTICS-2.2.
+
+**Status.** Known violations: #2747 (an entry that is half an expression is silent, except in
+`<constrainToAngles>`; an empty angle entry and a `<number>` child among angles).
+
+**Cases.**
+
+```yaml case
+name: a comma decides the separator
+doenetML: <list name="l">x + 1, y</list><p>$l.numItems</p>
+expect: { shows: "x + 1, y 2" }
+```
+
+```yaml case
+name: with no comma, spaces separate
+doenetML: <list name="l">x y z</list><p>$l.numItems</p>
+expect: { shows: "x, y, z 3" }
+```
+
+```yaml case
+name: with a comma, spaces stay inside an entry
+doenetML: <list name="l">x y, z</list><p>$l[1] $l.numItems</p>
+expect: { shows: "x y, z x y 2" }
+```
+
+```yaml case
+name: brackets keep their contents together
+doenetML: <list name="l">(1, 2), (3, 4)</list><p>$l.numItems</p>
+expect: { shows: "(1, 2), (3, 4) 2" }
+```
+
+```yaml case
+name: angle brackets keep their contents together
+doenetML: <list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems</p>
+expect: { shows: "(1, 2), (0, 3) 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: 'unsupported: a <list type="vector">' }
+```
+
+```yaml case
+name: every comma separates two entries
+doenetML: <list name="l" type="text">a,,b</list><p>$l.numItems</p>
+expect: { shows: "a, , b 3" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the empty entry is dropped }
+```
+
+```yaml case
+name: unbalanced brackets are ignored, with a warning
+doenetML: <list name="l">(1, 2</list><p>$l.numItems</p>
+expect:
+    shows: ＿, 2 2
+    diagnostics:
+        - { level: warning, marks: '<list name="l">(1, 2</list>', code: doenet-i0058 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "one entry, with no warning" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: in a list of texts, unbalanced brackets are an info
+doenetML: <list name="l" type="text">a) apple, b) banana</list><p>$l.numItems</p>
+expect:
+    shows: a) apple, b) banana 2
+    diagnostics:
+        - level: info
+          marks: <list name="l" type="text">a) apple, b) banana</list>
+          code: doenet-i0058
+expectedFailures:
+    cells: { ref: "#3163", reason: no info }
+```
+
+```yaml case
+name: a space beside a reference decides the entries
+doenetML: <math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>
+expect: { shows: "2 2 2, 2, 2 3" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "`2$a` is two entries" }
+```
+
+```yaml case
+name: an entry that is half an expression is a warning
+doenetML: <list name="l">3 / 4</list><p>$l.numItems</p>
+expect:
+    shows: 3, ＿/＿, 4 3
+    diagnostics:
+        - { level: warning, marks: / }
+expectedFailures:
+    js: { ref: "#2747", reason: no warning }
+    cells: { ref: "#3163", reason: no warning at "/" }
+```
+
+### LISTS-1.7: a math is one value; several values are a `<list>`
+
+**Rule.** A `<math>` holds one value. Text read as one value (the content of `<math>`, `<number>`
+and `<integer>`, the content and `coords` of `<point>`, `<vector>` and `<interval>`, a math
+attribute) with a comma outside brackets is an error at load, at the tag, which suggests a
+`<list>`, brackets for a tuple, or, for a number, writing it without a thousands separator. A
+comma in `assumptions` is the error too, suggesting `and`. A `<math>` in error is not a list.
+
+Several values are a `<list>`, and each math in a list is one entry, whatever its value.
+
+- **A list in a math**, outside brackets, is a type mismatch: a blank in its place, with a warning
+  at the reference, whatever its count. In brackets it is its items (LISTS-2.9).
+- **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`),
+  takes its items as its arguments. An entry, a property of one value, a math, a tuple and a
+  wrapper of one are each one argument. A `<group>` of several is not a value: given to a function
+  it is a type mismatch, a blank with a warning; collect its maths into a list first. Too many or
+  too few arguments is a warning, or an info when a value decides the count.
+- **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. A
+  plain `<mathInput>` refuses an entry with a comma outside brackets, with an info. On an `extend`,
+  `list` can't be written (the extend is the same input); a `copy` decides it for itself, or keeps
+  its source's.
+
+**Examples.**
+
+| Written                                                                                                                     | Result                                                          |
+| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `<math>1, 2</math><p>c</p>`                                                                                                 | shows an error box, then `c`; an error at the `<math>` (today `e0098`) |
+| `<number>1,000</number>`                                                                                                    | shows an error box; an error at the `<number>`                         |
+| `<point>1, 2</point>`                                                                                                       | shows an error box; an error at the `<point>`                          |
+| `<list name="l">1 2 3</list><math>$l + 1</math>`                                                                            | shows `1, 2, 3 ＿ + 1`, with a warning at `$l` (today `w0203`)  |
+| `<function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>`                   | shows `1, 2 3`                                                  |
+| `<group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g`                          |
+| `<mathInput name="mi" list/><p>$mi[2]</p>`                                                                                  | shows `[] ＿`. Type `1, 2` in `mi`: `[1, 2] 2`                  |
+
+**Exceptions.** An answer whose award is a list: ANSWERS-1.8. An input bound to a list:
+INTERACTION-1.7.
+
+**Why.** A math that is several values would be a second way to write a list, of a second type,
+with special cases in every list, operator and answer.
+
+**Related.** LISTS-1.8, LISTS-2.9, VALUES-1.4, ANSWERS-1.8, INTERACTION-1.7, DIAGNOSTICS-2.2.
+
+**Status.** Known violations: #2747 (a list where one value is read, a list input bound to a
+math), #2764 (`list` on an extend or copy of an input).
+
+**Cases.**
+
+```yaml case
+name: a math with a comma is an error
+doenetML: <math>1, 2</math><p>c</p>
+expect:
+    shows: ⟦e0098⟧ c
+    diagnostics:
+        - { level: error, marks: "<math>1, 2</math>", code: doenet-e0098 }
+```
+
+```yaml case
+name: a number with a comma is an error
+doenetML: <number>1,000</number>
+expect:
+    shows: ⟦e0098⟧
+    diagnostics:
+        - { level: error, marks: "<number>1,000</number>", code: doenet-e0098 }
+```
+
+```yaml case
+name: a point's content with a comma outside brackets is an error
+doenetML: <point>1, 2</point>
+expect:
+    shows: ⟦e0098⟧
+    diagnostics:
+        - { level: error, marks: "<point>1, 2</point>", code: doenet-e0098 }
+```
+
+```yaml case
+name: a list in a math, outside brackets, is a type mismatch
+doenetML: <list name="l">1 2 3</list><math>$l + 1</math>
+expect:
+    shows: 1, 2, 3 ＿ + 1
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a tuple, with no warning" }
+```
+
+```yaml case
+name: a function given a list takes its items as arguments
+doenetML: <function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>
+expect: { shows: "1, 2 3" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "unsupported: an evaluation inside a math given a list" }
+```
+
+```yaml case
+name: a group of several given to a function is a type mismatch
+doenetML: <group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>
+expect:
+    shows: 1 2 ＿
+    diagnostics:
+        - { level: warning, marks: $g, code: doenet-w0203 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "unsupported: an evaluation inside a math given a group" }
+```
+
+```yaml case
+name: a list input holds a list of maths
+doenetML: <mathInput name="mi" list/><p>$mi[2]</p>
+expect: { shows: "[] ＿" }
+steps:
+    - do: typeMath
+      name: mi
+      value: 1, 2
+      expect: { shows: "[1, 2] 2" }
+```
+
+### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
+
+**Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a
+collection (LISTS-1.3): an index picks an item, `numItems` counts them, a `<sort>` or `<shuffle>`
+reads its items, and a list written in a list is joined into it.
+
+- **Its type** is decided at load from what is written: `type` when written (LISTS-2.8), else the
+  components in it, else math. Pieces of text are maths unless `type` says otherwise:
+  `<list>1, 2, 3</list>` is a list of maths, and `type="number"` asks for numbers (`1/4` is
+  `0.25`).
+- **Every list has a type, an empty one too:** `<list/>` is a list of maths, and takes part in
+  every type check with that type, though it adds no items. A `<list>` with no `type` and nothing
+  written, written as an item of a list, takes that list's type, so `<list>$a $b <list
+name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always wins; a
+  reference to an empty list doesn't take the type of the list it is in.
+- **A list-valued attribute or property decides its own type:** `xs="1 2"` is a list of maths and
+  `vertices` a list of points.
+- **It shows** its items with commas when they are values or objects, and one after another, as a
+  `<group>` does, when they are content.
+- **`<ol>` and `<ul>` stay**, as content: a block moved whole by a `<shuffle>`. An `<li>` in a
+  `<list>` is left out, with a warning suggesting `<ul>` or `<ol>`. A list shown as bullets is a
+  repeat in a `<ul>`.
+- **Hints:** an info when a math list's pieces are runs of letters, which a math reads as products
+  (`red` is `r e d`), suggesting `type="text"`; and one for a math list of tuples in a `<graph>`,
+  which draws nothing, suggesting `type="point"`. Where a list sits never changes its type.
+
+**Examples.**
+
+| Written                                                                                 | Result                                                       |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `<list name="l">1, 2, 3</list><p>$l[2]</p>`                                             | shows `1, 2, 3 2`                                            |
+| `<list type="number">1/4 1</list>`                                                      | shows `0.25, 1`                                              |
+| `<list><point>(1,2)</point> (3,4)</list>`                                               | shows `(1, 2), (3, 4)`                                       |
+| `<list name="e"/><list>$e <text>hi</text></list>`                                       | shows an error box; an error at the second `<list>` (today `e0076`) |
+| `<list name="l"><text>a</text> <list name="l2"/></list><list>$l2 <text>b</text></list>` | shows `a b`                                                  |
+| `<list type="content"><p>a</p><p>b</p></list>`                                          | shows `a b`                                                  |
+| `<list><li>a</li></list>`                                                               | shows nothing, with a warning at `<li>a</li>`                |
+| `<list>red, green</list>`                                                               | shows `r e d, g r e e n`, with an info at the `<list>`       |
+
+**Exceptions.** How text is split: LISTS-1.6. Items of one type: LISTS-2.5. A list in brackets:
+LISTS-2.9.
+
+**Why.** Eight typed tags for one component drifted apart, and a `<group>` of several is one item,
+so authors had no tag for a list of components.
+
+**Related.** LISTS-1.3, LISTS-2.5, LISTS-2.8, LISTS-1.6, TYPES-2.1.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: pieces of text are maths
+doenetML: <list name="l">1, 2, 3</list><p>$l[2]</p>
+expect: { shows: "1, 2, 3 2" }
+```
+
+```yaml case
+name: type number asks for numbers
+doenetML: <list type="number">1/4 1</list>
+expect: { shows: "0.25, 1" }
+```
+
+```yaml case
+name: text beside components is read as their type
+doenetML: <list><point>(1,2)</point> (3,4)</list>
+expect: { shows: "(1, 2), (3, 4)" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: an empty list has a type
+doenetML: <list name="e"/><list>$e <text>hi</text></list>
+expect:
+    shows: ⟦e0076⟧
+    diagnostics:
+        - { level: error, marks: <list>$e <text>hi</text></list>, code: doenet-e0076 }
+```
+
+```yaml case
+name: an empty list written in a list takes its type
+doenetML: <list name="l"><text>a</text> <list name="l2"/></list><list>$l2 <text>b</text></list>
+expect: { shows: a b }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the empty list stays a list of maths: e0076" }
+```
+
+```yaml case
+principle: LISTS-2.8
+name: a list of content shows its items one after another
+doenetML: <list type="content"><p>a</p><p>b</p></list>
+expect: { shows: a b }
+expectedFailures:
+    cells: { ref: "#3163", reason: '`type="content"` is e0099' }
+```
+
+```yaml case
+name: an li in a list is left out
+doenetML: <list><li>a</li></list>
+expect:
+    shows: ""
+    diagnostics:
+        - { level: warning, marks: <li>a</li>, code: doenet-w0212 }
+```
+
+```yaml case
+name: words in a math list get a hint
+doenetML: <list>red, green</list>
+expect:
+    shows: r e d, g r e e n
+    diagnostics:
+        - { level: info, marks: "<list>red, green</list>", code: doenet-i0062 }
+```
+
+### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
+
+**Rule.** `type` on a `<list>` is one of:
+
+- **a value type:** `math`, `number`, `text` or `boolean`. It says how entries are read and held,
+  not which tags may be items: a `<number>` or `<integer>` in a list of maths, or a `<math>` in a
+  list of numbers (holding its numerical value), converts with no error. There is no
+  `type="integer"`;
+- **an object tag**, matched exactly: it takes that tag and the tags built on it, decided by the
+  tag written, never by a value. `type="polygon"` takes a `<triangle>`; `type="triangle"` takes no
+  `<polygon>`, however many vertices it has;
+- **`content`**, since all content is one type.
+
+With a value type, `point`, `vector` or `interval`, an entry of another type is read as if wrapped
+in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what that tag reads
+(VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`). An entry of
+the type keeps its identity, with its properties, and a change made through an entry, such as a
+drag, goes back through the tag. Only a `type` written on the list converts: with no `type`, the
+type is decided from the items, and items of more than one type are an error (LISTS-2.5).
+
+An extend takes its type from its source, and its added children (REFERENCES-1.6) are typed with
+the source's items: of a list with `type` written, it converts them under that type; of a list
+whose type was decided from its items, an added child of another type is an error, as in
+`<list>$ml <point/></list>`. `type` on an extend is an error at the attribute, whatever its value
+(REFERENCES-1.9): write it on the source, or use `copy`.
+
+Anything else (`integer`, a content tag such as `p`, `group`, an input) is an error at the
+attribute, which suggests `number` or `content`, and the list's type is decided from what it
+holds. `type` in another letter case is applied, with a warning at it.
+
+**Examples.**
+
+| Written                                                                                                          | Result                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `<list type="math"><number>1</number><integer>2</integer></list>`                                                | shows `1, 2`                                                                     |
+| `<list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)"/></list><p>$l.numItems</p>`                | shows `1`                                                                        |
+| `<list type="integer">1 2</list><p>c</p>`                                                                        | shows `1, 2`, an error box, then `c`; an error at `type="integer"` (today `e0099`)      |
+| `<list type="p"><p>a</p></list>`                                                                                 | shows `a` and an error box; an error at `type="p"`                                      |
+| `<list type="Text">a b</list>`                                                                                   | shows `a, b`, with a warning at `type="Text"`                                    |
+| `<mathInput name="mi" prefill="(1,2)"/><list type="point">$mi (3,4)</list>`                                      | shows `[(1, 2)] (1, 2), (3, 4)`. Type `(5,6)` in `mi`: `[(5, 6)] (5, 6), (3, 4)` |
+| `<graph><vector name="v" tail="(1,1)" head="(3,4)"/><list name="l" type="point">$v</list></graph><p>$v.head</p>` | shows `[graph] (3, 4)`. Drag `$l[1]` to `(4, 4)`: `[graph] (5, 5)`               |
+| `<math name="m">1/4</math><list type="number">$m <math>3/4</math></list>`                                        | shows `\frac{1}{4} 0.25, 0.75`                                                   |
+| `<text name="t">(1,2)</text><list type="point">$t <text>(3,4)</text></list>`                                     | shows `(1,2) (1, 2), (3, 4)`                                                     |
+| `<vector name="v" tail="(1,1)" head="(2,4)"/><list type="text">$v x</list>`                                      | shows `(1, 3) (1, 3), x`                                                         |
+| `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2`, with a warning at `$b` (today `w0203`)                        |
+| `<list type="boolean"><number>1</number> true</list>`                                                            | shows `false, true`, with a warning at the `<number>` (today `w0203`)            |
+| `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                          |
+| `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows `＿, (1, 2)`, then `c`, with a warning at `$k`                                    |
+| `<setup><label name="L">hi</label></setup><list type="text">$L x</list>`                                         | shows `hi, x`                                                                    |
+| `<line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>`                                           | shows `0 = -x + y, 2`                                                            |
+| `<line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>`                                 | shows an error box, then `c`; an error at the `<list>` (today `e0076`)                  |
+| `<list type="boolean"><atom symbol="H"/> <line through="(0,0) (1,1)"/> <m>x</m> true</list>`                   | shows `false, false, false, true`, with a warning at each of the first three (today `w0203`) |
+| `<list name="ml" type="math"><math>1</math></list><list extend="$ml"><point>(1,2)</point></list>`               | shows `1 1, (1, 2)`                                                              |
+| `<list name="ml"><math/><math/></list><list extend="$ml"><point/></list><p>c</p>`                               | shows `＿, ＿`, an error box, then `c`; an error at the extend (today `e0076`)          |
+| `<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>`     | shows `1`, an error box, then `＿`; an error at `type="math"` (today `e0056`)           |
+
+**Related.** LISTS-1.8, LISTS-2.5, LISTS-2.10, VALUES-1.1, VALUES-1.4, TYPES-2.5,
+REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
+
+**Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3263
+(`<point>`, `<vector>` and `<interval>` read an `<atom>`, an `<m>` or a line as one coordinate, so
+their lists refuse one, `e0076`, where it is to be a blank with a warning), #3075 (the cells core:
+`type` on an extend is no error), #3254 (the
+JavaScript core leaves a vector, and a point written in the list, out of a list of texts, as out
+of a `<text>`), #3163 (the cells core: a point from a math input or a text, an entry's
+`styleNumber`, a boolean among maths shown as `NaN`, a blank among booleans shown as `＿`, a group
+in a list of values, a property after an index, a `<label>` written among texts, a `<line>` or an
+`<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans, an extend that shows only its
+own entries).
+
+**Cases.**
+
+```yaml case
+name: a value type converts integers and numbers
+doenetML: <list type="math"><number>1</number><integer>2</integer></list>
+expect: { shows: "1, 2" }
+```
+
+```yaml case
+name: an object type takes the tags built on it
+doenetML: <list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)"/></list><p>$l.numItems</p>
+expect: { shows: "1" }
+```
+
+```yaml case
+name: type integer is an error
+doenetML: <list type="integer">1 2</list><p>c</p>
+expect:
+    shows: 1, 2 ⟦e0099⟧ c
+    diagnostics:
+        - { level: error, marks: type="integer", code: doenet-e0099 }
+expectedFailures:
+    js: { ref: "#2825", reason: the attribute's error shows no box }
+    cells: { ref: "#3163", reason: "the error marks the whole <list>, not `type`" }
+```
+
+```yaml case
+name: a content tag's name is an error
+doenetML: <list type="p"><p>a</p></list>
+expect:
+    shows: a ⟦e0099⟧
+    diagnostics:
+        - { level: error, marks: type="p", code: doenet-e0099 }
+expectedFailures:
+    js: { ref: "#2825", reason: the attribute's error shows no box }
+    cells: { ref: "#3163", reason: no error }
+```
+
+```yaml case
+principle: TYPES-2.5
+name: a type in another letter case is applied, with a warning
+doenetML: <list type="Text">a b</list>
+expect:
+    shows: a, b
+    diagnostics:
+        - { level: warning, marks: type="Text", code: doenet-w0197 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the warning marks the whole <list>, not `type`" }
+```
+
+```yaml case
+name: a math input in a list of points is the point of its tuple
+doenetML: <mathInput name="mi" prefill="(1,2)"/><list type="point">$mi (3,4)</list>
+expect: { shows: "[(1, 2)] (1, 2), (3, 4)" }
+steps:
+    - do: typeMath
+      name: mi
+      value: (5,6)
+      expect: { shows: "[(5, 6)] (5, 6), (3, 4)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: dragging a math input's point writes back to the input
+doenetML: <mathInput name="mi" prefill="(1,2)"/><graph><list name="l" type="point">$mi (3,4)</list><point name="Q" extend="$l[1]"/></graph>
+expect: { shows: "[(1, 2)] [graph]" }
+steps:
+    - do: drag
+      name: Q
+      to: [5, 6]
+      expect: { shows: "[(5, 6)] [graph]" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch
+```
+
+```yaml case
+name: an authored math tuple in a list of points
+doenetML: <list type="point"><math>(1,2)</math> (3,4)</list>
+expect: { shows: "(1, 2), (3, 4)" }
+```
+
+```yaml case
+principle: INTERACTION-1.2
+name: dragging an authored math's point writes back to the math
+doenetML: <graph><list name="l" type="point"><math name="m">(1,2)</math></list><point name="Q" extend="$l[1]"/></graph><p>$m</p>
+expect: { shows: "[graph] (1, 2)" }
+steps:
+    - do: drag
+      name: Q
+      to: [5, 6]
+      expect: { shows: "[graph] (5, 6)" }
+```
+
+```yaml case
+principle: LISTS-2.10
+name: an authored vector in a list of points is the point at its displacement
+doenetML: <list type="point"><vector tail="(1,1)" head="(3,4)"/></list>
+expect: { shows: "(2, 3)" }
+```
+
+```yaml case
+principle: [LISTS-2.10, INTERACTION-1.2]
+name: dragging a vector's point moves the vector's displacement
+doenetML: <graph><vector name="v" tail="(1,1)" head="(3,4)"/><list name="l" type="point">$v</list><point name="Q" extend="$l[1]"/></graph><p>$v.head</p>
+expect: { shows: "[graph] (3, 4)" }
+steps:
+    - do: drag
+      name: Q
+      to: [4, 4]
+      expect: { shows: "[graph] (5, 5)" }
+```
+
+```yaml case
+name: a number in a list of maths
+doenetML: <number name="n">0.5</number><list name="l" type="math">$n x</list>
+expect: { shows: "0.5 0.5, x" }
+```
+
+```yaml case
+name: a math in a list of numbers holds its numerical value
+doenetML: <math name="m">1/4</math><list type="number">$m <math>3/4</math></list>
+expect: { shows: "\\frac{1}{4} 0.25, 0.75" }
+```
+
+```yaml case
+name: a text in a list of maths is read as a math
+doenetML: <text name="t">x+1</text><list type="math">$t <text>2y</text></list>
+expect: { shows: "x+1 x + 1, 2 y" }
+```
+
+```yaml case
+name: text with a reference in a list of points
+doenetML: <math name="a">1</math><list type="point">($a, 3)</list>
+expect: { shows: "1 (1, 3)" }
+```
+
+```yaml case
+principle: LISTS-2.3
+name: a point in a list of points keeps its properties
+doenetML: <point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>
+expect: { shows: "(1, 2) (1, 2) 2" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "an entry of a list of points has no `styleNumber`: cells-unknown-prop"
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a boolean in a list of maths is a blank with a warning
+doenetML: <boolean name="b">true</boolean><list type="math">$b 2</list>
+expect:
+    shows: true ＿, 2
+    diagnostics:
+        - { level: warning, marks: $b, code: doenet-w0203 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the boolean's entry is NaN, not a blank" }
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a number in a list of booleans is a blank with a warning, as in a `<boolean>`
+doenetML: <list type="boolean"><number>1</number> true</list>
+expect:
+    shows: false, true
+    diagnostics:
+        - { level: warning, marks: <number>1</number>, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: the blank entry shows `＿`, where a `<boolean>` shows `false`, and the warning marks the list, not the `<number>`
+```
+
+```yaml case
+name: a text in a list of points is read as `<point>` reads it
+doenetML: <text name="t">(1,2)</text><list type="point">$t <text>(3,4)</text></list>
+expect: { shows: "(1,2) (1, 2), (3, 4)" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: a point from a text, whose tuple is known only as the document runs, is cells-arity-mismatch
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a point in a list of booleans is a blank with a warning, as in a `<boolean>`
+doenetML: <setup><point name="P">(1,2)</point></setup><list type="boolean">$P true</list>
+expect:
+    shows: false, true
+    diagnostics:
+        - { level: warning, marks: $P, code: doenet-w0203 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the blank entry shows `＿`, where a `<boolean>` shows `false`" }
+```
+
+```yaml case
+principle: VALUES-1.1
+name: a vector in a list of texts is its displacement, as in a `<text>`
+doenetML: <vector name="v" tail="(1,1)" head="(2,4)"/><list type="text">$v x</list>
+expect: { shows: "(1, 3) (1, 3), x" }
+expectedFailures:
+    js:
+        ref: "#3254"
+        reason: "`<text>$v</text>` leaves the vector out (`w0107`), and the list's entry with it"
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a line in a list of points is a blank with a warning, as `<point>` will make it
+doenetML: <line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>
+expect:
+    shows: ＿, (1, 2) c
+    diagnostics:
+        - { level: warning, marks: $k }
+expectedFailures:
+    js:
+        ref: "#3263"
+        reason: "`<point>` reads a line as one coordinate, so the list refuses it: e0076"
+    cells: { ref: "#3263", reason: "`$k` has no default prop: cells-no-default-prop" }
+```
+
+```yaml case
+name: "a label in a list of points is an error: `<point>` can't read it"
+doenetML: <list type="point"><label>hi</label> (1,2)</list><p>c</p>
+expect:
+    shows: ⟦e0076⟧ c
+    diagnostics:
+        - level: error
+          marks: <list type="point"><label>hi</label> (1,2)</list>
+          code: doenet-e0076
+```
+
+```yaml case
+name: a label in a list of texts is its text, as in a `<text>`
+doenetML: <setup><label name="L">hi</label></setup><list type="text">$L x</list>
+expect: { shows: "hi, x" }
+```
+
+```yaml case
+name: a label written in a list of texts is its text, as in a `<text>`
+doenetML: <list type="text"><label>hi</label> x</list>
+expect: { shows: "hi, x" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "`<text><label>hi</label></text>` shows nothing, so the list leaves the label out (`e0076`)"
+```
+
+```yaml case
+name: an angle in a list of maths is its measure, as in a `<math>`
+doenetML: <setup><angle name="a">pi/2</angle></setup><list type="math">$a 2</list>
+expect: { shows: "\\frac{\\pi}{2}, 2" }
+```
+
+```yaml case
+name: a line in a list of maths is its equation, as in a `<math>`
+doenetML: <line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>
+expect: { shows: "0 = -x + y, 2" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a bare reference to a `<line>`, in a `<math>` too: cells-no-default-prop"
+```
+
+```yaml case
+name: an `<m>` in a list of maths is its math, as in a `<math>`
+doenetML: <list type="math"><m>x^2</m> 2</list>
+expect: { shows: "x^{2}, 2" }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "`<math><m>x^2</m></math>` is cells-unsupported, and the list refuses the `<m>` (`e0076`)"
+```
+
+```yaml case
+name: "a line in a list of numbers is an error: `<number>` can't read it"
+doenetML: <line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>
+expect:
+    shows: ⟦e0076⟧ c
+    diagnostics:
+        - { level: error, marks: <list type="number">$k 2</list>, code: doenet-e0076 }
+```
+
+```yaml case
+name: "an `<m>` in a list of numbers is an error: `<number>` can't read it"
+doenetML: <list type="number"><m>3</m> 2</list><p>c</p>
+expect:
+    shows: ⟦e0076⟧ c
+    diagnostics:
+        - { level: error, marks: <list type="number"><m>3</m> 2</list>, code: doenet-e0076 }
+```
+
+```yaml case
+name: a point written in a list of texts is its coordinates, as in a `<text>`
+doenetML: <list type="text"><point>(1,2)</point> x</list>
+expect: { shows: "(1, 2), x" }
+expectedFailures:
+    js:
+        ref: "#3254"
+        reason: "`<text><point>(1,2)</point></text>` leaves the point out (`w0107`), and the list's entry with it"
+```
+
+```yaml case
+name: a matrix in a list of maths is one entry
+doenetML: <list type="math"><matrix><row>1 2</row></matrix> 3</list>
+expect: { shows: "\\begin{bmatrix} 1 & 2 \\end{bmatrix}, 3" }
+```
+
+```yaml case
+name: a matrix in a list of texts is read as `<text>` reads it
+doenetML: <list type="text"><matrix><row>3</row></matrix> x</list>
+expect: { shows: "[[3]], x" }
+```
+
+```yaml case
+name: a list-valued property after an index is its entries
+doenetML: <list name="g"><math>(1,2)</math><math>(3,4)</math></list><list type="number">$g[1].list $g[2].list</list>
+expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a property after an index (`$g[1].list`): cells-path-too-deep" }
+```
+
+```yaml case
+principle: LISTS-2.5
+name: with no type, a math and a text are still an error
+doenetML: <list><math>1</math><text>a</text></list>
+expect:
+    shows: ⟦e0076⟧
+    diagnostics:
+        - level: error
+          marks: <list><math>1</math><text>a</text></list>
+          code: doenet-e0076
+```
+
+```yaml case
+name: a text in a group in a list of points is read as `<point>` reads it
+doenetML: <list type="point"><group><text>(1,2)</text></group> (3,4)</list>
+expect: { shows: "(1, 2), (3, 4)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a group in a list of values: cells-no-default-prop" }
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a point in a group in a list of booleans is a blank with a warning, as in a `<boolean>`
+doenetML: <list type="boolean"><group><point>(1,2)</point></group> true</list>
+expect:
+    shows: false, true
+    diagnostics:
+        - { level: warning, marks: "<point>(1,2)</point>", code: doenet-w0203 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a group in a list of values: cells-no-default-prop" }
+```
+
+```yaml case
+principle: REFERENCES-1.6
+name: an extend of a list with `type` written reads its added children with that type
+doenetML: <list name="ml" type="math"><math>1</math></list><list extend="$ml"><point>(1,2)</point></list>
+expect: { shows: "1 1, (1, 2)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the extend shows only its own entries }
+```
+
+```yaml case
+principle: REFERENCES-1.6
+name: an extend of an extend takes the type written on the list it reaches
+doenetML: <list name="a" type="math">1</list><list name="b" extend="$a"/><list extend="$b"><point>(1,2)</point></list>
+expect: { shows: "1 1 1, (1, 2)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the extend shows only its own entries }
+```
+
+```yaml case
+principle: REFERENCES-1.6
+name: an extend in a `<repeat>` takes the type written on its source, whose entries name the repeat's value
+doenetML: <repeat for="1 2" valueName="v"><p><list name="ml" type="math">$v</list> <list extend="$ml"><text>a</text></list></p></repeat>
+expect: { shows: 1 1a2 2a }
+expectedFailures:
+    cells: { ref: "#3163", reason: the extend shows only its own entries }
+```
+
+```yaml case
+principle: [LISTS-2.5, REFERENCES-1.6]
+name: an extend of a list whose type is decided from its items is an error for an entry of another type
+doenetML: <list name="ml"><math/><math/></list><list extend="$ml"><point/></list><p>c</p>
+expect:
+    shows: ＿, ＿ ⟦e0076⟧ c
+    diagnostics:
+        - { level: error, marks: <list extend="$ml"><point/></list>, code: doenet-e0076 }
+```
+
+```yaml case
+principle: VALUES-1.4
+name: an atom, a line or an m written in a list of booleans is a blank with a warning, as in a `<boolean>`
+doenetML: <list type="boolean"><atom symbol="H"/> <line through="(0,0) (1,1)"/> <m>x</m> true</list>
+expect:
+    shows: false, false, false, true
+    diagnostics:
+        - { level: warning, marks: <atom symbol="H"/>, code: doenet-w0203 }
+        - { level: warning, marks: '<line through="(0,0) (1,1)"/>', code: doenet-w0203 }
+        - { level: warning, marks: <m>x</m>, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "`<atom>` is an unsupported tag, and a `<line>` or an `<m>` in a `<boolean>` is cells-unsupported, so the list refuses them: e0076"
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a reference to an atom, a line or an m in a list of booleans is a blank with a warning, as in a `<boolean>`
+doenetML: <setup><atom name="A" symbol="H"/><line name="k" through="(0,0) (1,1)"/><m name="mm">x</m></setup><list type="boolean">$A $k $mm true</list>
+expect:
+    shows: false, false, false, true
+    diagnostics:
+        - { level: warning, marks: $A, code: doenet-w0203 }
+        - { level: warning, marks: $k, code: doenet-w0203 }
+        - { level: warning, marks: $mm, code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "`<atom>` is an unsupported tag, and `$k` has no default prop: cells-no-default-prop"
+```
+
+```yaml case
+principle: VALUES-1.4
+name: an atom in a list of points is a blank with a warning, as `<point>` will make it
+doenetML: <list type="point"><atom symbol="H"/> (1,2)</list><p>c</p>
+expect:
+    shows: ＿, (1, 2) c
+    diagnostics:
+        - { level: warning, marks: <atom symbol="H"/> }
+expectedFailures:
+    js:
+        ref: "#3263"
+        reason: "`<point>` reads an atom as one coordinate, so the list refuses it: e0076"
+    cells: { ref: "#3263", reason: "the list refuses it: e0076" }
+```
+
+```yaml case
+principle: VALUES-1.4
+name: an m in a list of vectors is a blank with a warning, as `<vector>` will make it
+doenetML: <list type="vector"><m>x</m> (1,2)</list><p>c</p>
+expect:
+    shows: ＿, (1, 2) c
+    diagnostics:
+        - { level: warning, marks: <m>x</m> }
+expectedFailures:
+    js:
+        ref: "#3263"
+        reason: "`<vector>` reads an `<m>` as one coordinate, so the list refuses it: e0076"
+    cells: { ref: "#3263", reason: "the list refuses it: e0076" }
+```
+
+```yaml case
+principle: VALUES-1.4
+name: a line in a list of intervals is a blank with a warning, as `<interval>` will make it
+doenetML: <line name="k" through="(0,0) (1,1)"/><list name="l" type="interval" hide>$k [1,2]</list><p><math>$l[2]</math></p>
+expect:
+    shows: "[1, 2]"
+    diagnostics:
+        - { level: warning, marks: $k }
+expectedFailures:
+    js:
+        ref: "#3263"
+        reason: "`<interval>` reads a line as one coordinate, so the list refuses it: e0076"
+    cells: { ref: "#3263", reason: "`$k` has no default prop: cells-no-default-prop" }
+```
+
+### LISTS-2.9: a list in brackets is its items written there
+
+**Rule.** In a math, `($l)` is a tuple of the list's items, `[$l]` an array, `{$l}` a set and
+`⟨$l⟩` a vector; `($l, 7)` and `{$l, 7}` append. Whether the list shows commas doesn't matter.
+
+- **An empty list adds no items:** `($l)`, `[$l]` and `⟨$l⟩` are `＿`, with an info that the list
+  is empty (there is no empty tuple); `{$l}` is the empty set; `($l, 7)` is `7`.
+- **A list of one** adds one item: `($l)` is that item (there is no 1-tuple), `{$l}` a set of one.
+- **`{$l}` is exactly the set written out**, duplicates and all.
+
+The LaTeX spellings of the brackets (`\{ \}`, `\langle \rangle`, `\left( \right)`) are LaTeX, read
+only where LaTeX is read: in a `<math format="latex">`, a text with `isLatex` or a `.latex`
+property, and `<m>`, `<me>`, `<md>`.
+
+**Examples.**
+
+| Written                                                                                            | Result                                            |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `<list name="l">1 2</list><math>($l)</math><math>[$l]</math><math>{$l}</math><math>($l, 7)</math>` | shows `1, 2 (1, 2) [1, 2] \{1, 2\} (1, 2, 7)`     |
+| `<list name="l"/><math>($l)</math><math>($l, 7)</math><math>{$l}</math>`                           | shows `＿ 7 \{\}`, with an info at the first `$l` |
+| `<list name="l">5</list><math>($l)</math>`                                                         | shows `5 5`                                       |
+| `<list name="l">1 2</list><math>⟨$l⟩</math>`                                                       | shows `1, 2 \langle 1, 2 \rangle`                 |
+
+**Related.** LISTS-1.7, LISTS-1.1, VALUES-2.7.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: brackets around a list
+doenetML: <list name="l">1 2</list><math>($l)</math><math>[$l]</math><math>{$l}</math><math>($l, 7)</math>
+expect: { shows: "1, 2 (1, 2) [1, 2] \\{1, 2\\} (1, 2, 7)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a list appended in brackets is not supported }
+```
+
+```yaml case
+name: an empty list in brackets
+doenetML: <list name="l"/><math>($l)</math><math>($l, 7)</math><math>{$l}</math>
+expect:
+    shows: ＿ 7 \{\}
+    diagnostics:
+        - { level: info, marks: $l, code: doenet-i0064 }
+expectedFailures:
+    cells: { ref: "#3163", reason: a list appended in brackets is not supported }
+```
+
+```yaml case
+name: a list of one in brackets is its item
+doenetML: <list name="l">5</list><math>($l)</math>
+expect: { shows: 5 5 }
+```
+
+```yaml case
+name: a list in angle brackets is a vector
+doenetML: <list name="l">1 2</list><math>⟨$l⟩</math>
+expect: { shows: "1, 2 \\langle 1, 2 \\rangle" }
+expectedFailures:
+    cells: { ref: "#3163", reason: the brackets are dropped }
+```
+
+### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points
+
+**Rule.** Every list of points takes vectors, and every list of vectors takes points, entry by
+entry, as `<point>` and `<vector>` do: from a child, a reference, an index or a whole list. A vector
+becomes the point at its displacement (not its head); a point becomes the vector from the origin
+to it. A change goes back through the same conversion. A `<list>` with no `type` holding both
+points and vectors is an error at load, which suggests writing `type="point"` or `type="vector"`.
+A vector's head is `$v.head`.
+
+**Examples.**
+
+| Written                                                                    | Result                                                |
+| -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `<vector name="v" tail="(1,1)" head="(3,4)"/><list type="point">$v</list>` | shows `(2, 3) (2, 3)`                                 |
+| `<point name="P">(3,4)</point><list type="vector">$P</list>`               | shows `(3, 4) (3, 4)`                                 |
+| `<list><point>(1,2)</point><vector>(3,4)</vector></list>`                  | shows an error box; an error at the `<list>` (today `e0076`) |
+
+**Related.** LISTS-2.5, LISTS-2.8, REFERENCES-2.2.
+
+**Status.** Known violations: #2824 (a whole list of points written in a list of vectors is refused,
+with a warning).
+
+**Cases.**
+
+```yaml case
+name: a vector in a list of points is the point at its displacement
+doenetML: <vector name="v" tail="(1,1)" head="(3,4)"/><list type="point">$v</list>
+expect: { shows: "(2, 3) (2, 3)" }
+```
+
+```yaml case
+name: a point in a list of vectors
+doenetML: <point name="P">(3,4)</point><list type="vector">$P</list>
+expect: { shows: "(3, 4) (3, 4)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: 'unsupported: a <list type="vector">' }
+```
+
+```yaml case
+name: points and vectors with no type are an error
+doenetML: <list><point>(1,2)</point><vector>(3,4)</vector></list>
+expect:
+    shows: ⟦e0076⟧
+    diagnostics:
+        - level: error
+          marks: <list><point>(1,2)</point><vector>(3,4)</vector></list>
+          code: doenet-e0076
+```
+
+### LISTS-2.11: a list is one-dimensional: what would make a list of lists is an error
+
+**Rule.** A list written directly in a list is joined into it (`<list>$a 3</list>`), and a
+`<group>` of several is one item. The forms that would make a list of lists are an error at load,
+at the item, shown as an error box, as an item of a `<list>`, a `<sort>` or a `<shuffle>`, written or by
+reference:
+
+- a `<group>` holding one list or other collection (`<group>$l</group>`, `<group>$r</group>`, a
+  selection of several);
+- a `<group>` holding text the list would split into several entries (`<group>a, b, c</group>`);
+- a collection each of whose items holds one collection: `<list>$r</list>` of a repeat whose
+  iterations each hold a repeat or a list, and likewise picks.
+
+The message says lists of lists aren't supported yet, and to write the list without the `<group>`.
+Two-dimensional data is a repeat, or groups of several named components (`$l[2].x`).
+
+**Examples.**
+
+| Written                                                                                 | Result                                                |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `<list name="a">1 2</list><list>$a 3</list>`                                            | shows `1, 2 1, 2, 3`                                  |
+| `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two error boxes, then `c`; an error at each `<group>` |
+| `<list><group>a, b, c</group></list>`                                                   | shows an error box; an error at the `<group>`                |
+
+**Why.** Joining a list inside a group would surprise whoever meant two dimensions, and treating it
+as one item would decide a question not decided yet. As errors, nothing relies on either.
+
+**Related.** LISTS-2.4, LISTS-2.5, LISTS-1.8.
+
+**Status.** Known violations: #2847 (these forms are joined, with no error). Open: #2846
+(two-dimensional lists: a `<group>` kept whole as one item).
+
+**Cases.**
+
+```yaml case
+name: a list written in a list is joined
+doenetML: <list name="a">1 2</list><list>$a 3</list>
+expect: { shows: "1, 2 1, 2, 3" }
+```
+
+```yaml case
+name: a group holding a list, as an item, is an error
+doenetML: <list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>
+expect:
+    shows: ⟦⟧ ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: "<group><list>a, b</list></group>" }
+        - { level: error, marks: "<group><list>c, d</list></group>" }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "one error at the <list>, not at each <group>" }
+```
+
+```yaml case
+name: a group of text that would split, as an item, is an error
+doenetML: <list><group>a, b, c</group></list>
+expect:
+    shows: ⟦⟧
+    diagnostics:
+        - { level: error, marks: "<group>a, b, c</group>" }
+expectedFailures:
+    js: { ref: "#2847", reason: "split and joined, with no error" }
+    cells: { ref: "#3163", reason: "split and joined, with no error" }
+```
+
+### LISTS-1.9: an operator on one value, given a list, applies to each entry
+
+**Rule.** An operator that takes one value (`<floor>`, `<ceil>`, `<abs>`, `<round>`, `<sign>`, …),
+given a list, applies to each entry and gives a list of the results, in order, which an index
+reads. Given lists of different lengths where it combines them entry by entry, an operator is an
+error at load when the lengths are known from the DoenetML.
+
+**Examples.**
+
+| Written                                                               | Result                          |
+| --------------------------------------------------------------------- | ------------------------------- |
+| `<list name="l">1.5 2.5 -3.2</list><p><floor>$l</floor></p>`          | shows `1.5, 2.5, -3.2 1, 2, -4` |
+| `<p><abs><list>-1 2</list></abs></p>`                                 | shows `1, 2`                    |
+| `<list name="l">1.5 2.5</list><floor name="f">$l</floor><p>$f[2]</p>` | shows `1.5, 2.5 1, 2 2`         |
+
+**Exceptions.** A list read where one value is read, as in a `<math>`, is a type mismatch: LISTS-1.7.
+
+**Why.** Applying a function to each entry is what an author means by it, and it saves a repeat
+for every list.
+
+**Related.** LISTS-1.7, LISTS-1.2, LISTS-2.3.
+
+**Status.** Known violations: #1954 (an operator given a list shows nothing, and an index into it
+names nothing).
+
+**Cases.**
+
+```yaml case
+name: an operator on one value applies to each entry of a list
+doenetML: <list name="l">1.5 2.5 -3.2</list><p><floor>$l</floor></p>
+expect: { shows: "1.5, 2.5, -3.2 1, 2, -4" }
+expectedFailures:
+    js: { ref: "#1954", reason: the floor of a list shows nothing }
+    cells: { ref: "#1954", reason: "an error: <floor> takes one cell" }
+```
+
+```yaml case
+name: an operator on a list written in it
+doenetML: <p><abs><list>-1 2</list></abs></p>
+expect: { shows: "1, 2" }
+expectedFailures:
+    js: { ref: "#1954", reason: the abs of a list shows nothing }
+    cells: { ref: "#1954", reason: "an error: a <list> inside an <abs> is unsupported" }
+```
+
+```yaml case
+name: an index reads an entry of an operator's list
+doenetML: <list name="l">1.5 2.5</list><floor name="f">$l</floor><p>$f[2]</p>
+expect: { shows: "1.5, 2.5 1, 2 2" }
+expectedFailures:
+    js: { ref: "#1954", reason: "the floor shows nothing; $f[2] is a blank with w0100" }
+    cells: { ref: "#1954", reason: "an error: <floor> takes one cell" }
+```
+
+### LISTS-2.12: `<searchSorted>` and `<indexOf>` give `0` for a target that has no place
+
+**Rule.** `<searchSorted>` gives the place a target would take among the sorted items, and
+`<indexOf>` the place of the target among the items, both counted from 1. A target that has no
+place gives `0`: for `<indexOf>`, one that isn't among the items; for `<searchSorted>`, one that
+takes no part in the ordering, such as a symbol among numbers. A `<searchSorted>` target written in
+the DoenetML that can never have a place is a warning at load, at `target`.
+
+**Examples.**
+
+| Written                                                                                    | Result                                    |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `<p><searchSorted target="4">1 3 5</searchSorted> <indexOf target="3">1 3 5</indexOf></p>` | shows `3 2`                               |
+| `<p><searchSorted target="x">1 3 5</searchSorted></p>`                                     | shows `0`, with a warning at `target="x"` |
+| `<p><indexOf target="x">1 3 5</indexOf></p>`                                               | shows `0`                                 |
+
+**Exceptions.** A `<sort>` of a value that takes no part in the ordering: LISTS-2.5.
+
+**Related.** LISTS-2.5, LISTS-1.2.
+
+**Status.** Known violations: #1965 (`<searchSorted>` gives a place past the end for such a
+target, with no warning).
+
+**Cases.**
+
+```yaml case
+name: searchSorted and indexOf count places from 1
+doenetML: <p><searchSorted target="4">1 3 5</searchSorted> <indexOf target="3">1 3 5</indexOf></p>
+expect: { shows: 3 2 }
+expectedFailures:
+    cells: { ref: "#3005", reason: <searchSorted> and <indexOf> show nothing }
+```
+
+```yaml case
+name: a searchSorted target that takes no part in the ordering gives 0, with a warning
+doenetML: <p><searchSorted target="x">1 3 5</searchSorted></p>
+expect:
+    shows: "0"
+    diagnostics:
+        - { level: warning, marks: target="x" }
+expectedFailures:
+    js: { ref: "#1965", reason: "shows 4, with no warning" }
+    cells: { ref: "#3005", reason: <searchSorted> shows nothing }
+```
+
+```yaml case
+name: an indexOf target that isn't among the items gives 0
+doenetML: <p><indexOf target="x">1 3 5</indexOf></p>
+expect: { shows: "0" }
+expectedFailures:
+    cells: { ref: "#3005", reason: <indexOf> shows nothing }
+```
 
 ---
 
 ## List entries
 
-### LISTS-1.4: a list entry has the value and label of the component it came from
-`$pl[2]` is an entry of a `<pointList>`, `<collect>`, `<sort>` or `<shuffle>`. It stands for the
-point it came from:
-- it has that point's label, `fixed`, `draggable`, display settings and `hide`.
+### LISTS-1.4: a list entry stands for the component it came from
 
-A *prop* point such as `$line.point1` has no label. That is consistent with PROPERTIES-1.1: an entry was
-a component, while a prop is a value.
+**Rule.** An entry of a list, a `<collect>`, a `<sort>` or a `<shuffle>` stands for the component
+it came from: its value, its label, `fixed`, `draggable`, its display settings, its own `styleNumber`
+and its own `hide` (LISTS-1.5). A property of a component, such as `$line.point1`, is a value, not
+a component, so it has no label of its own (PROPERTIES-1.1).
 
-Evidence:
-- `T/tagSpecific/listentrytargets.test.ts:97`, `:176`, `:222`, `:275`, `:527`, `:572`, `:589`;
-- `listcomponentpointlists.test.ts` and `listcomponentcollections.test.ts` (#2187, #2193, #2195);
-- **[probe]** `<point extend="$pl[1]">` and `<point copy="$pl[1]">` both carry the authored label.
+**Examples.**
 
-`hide` holds for every list since #2368. LISTS-1.5 gives the full rule.
+| Written                                                                                                                       | Result                     |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `<list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[1].x</p>` | shows `(1, 2), (3, 4) 3 1` |
+| `<list name="l"><point fixed>(1,2)</point></list><p>$l[1].fixed</p>`                                                          | shows `(1, 2) true`        |
 
-`styleNumber` holds since #2426 (closing #2374): an entry has its source's own style, and the
-list's fills in where the source sets none.
+**Related.** LISTS-1.5, LISTS-2.6, LISTS-2.7, PROPERTIES-1.1.
 
-Follow-up, not part of D29: a write through `$l[k].hide` does nothing in any family today
-(`<booleanInput bindValueTo="$l[k].hide"/>`), while `$n.hide` is writable (**[probe]**). An entry
-stands for its source, so the write should go to the source's `hide`, as a write to its value
-does.
+**Status.** Holds.
 
-### LISTS-2.6: a list entry is a target for what targets the component it came from
-A list entry such as `$pl[2]` of a `<pointList>`, `<collect>`, `<sort>` or `<shuffle>` stands for
-the point it came from as a target too:
-- it can be the target of a trigger, a legend label, a `<ref>` or a `<callAction>`;
-- clicking it also counts as clicking the list.
+**Cases.**
 
-Known rough edges:
-- an action naming both a child and its entry (`$A $pl[1]`, where the `<pointList>` `pl` holds
-  the point `A` first) fires twice;
-- lists that are not authored (`<sequence>`, samplers, operators) take no entry click actions
-  (#2203, "Not covered").
+```yaml case
+name: an entry has its source's style and value
+doenetML: <list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[1].x</p>
+expect: { shows: "(1, 2), (3, 4) 3 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no `styleNumber` there }
+```
+
+```yaml case
+name: an entry has its source's fixed
+doenetML: <list name="l"><point fixed>(1,2)</point></list><p>$l[1].fixed</p>
+expect: { shows: "(1, 2) true" }
+```
+
+### LISTS-2.6: a list entry is a target as the component it came from is
+
+**Rule.** A list entry such as `$l[2]` stands for the component it came from as a target too: of
+a trigger, a label, a `<ref>` or an action. Clicking the component counts as clicking the entry.
+
+**Examples.**
+
+| Written                                                                                                                                                                                                | Result                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `<graph><list name="l" type="point"><point name="A">(1,2)</point></list></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$l[1]" target="$n" newValue="$n+1" type="number"/>` | shows `[graph] 0`. Click `A`: `[graph] 1` |
+
+**Related.** LISTS-1.4, ACTIONS-1.4.
+
+**Status.** Holds.
 
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
-The rules, for every list (the entry's `.hide` and `.hidden` are LISTS-2.7) (D29, done by #2367, #2368, #2388, #2391):
-1. **A hidden entry is not drawn,** so it is not in the displayed text of what holds it, such as
-   a `<p>`. It still counts for indices (`$l[k]` keeps its meaning), and wherever the list is read
-   as a value: `<math>$l</math>` and `<text>$l</text>` include it (VALUES-2.2).
-2. **A reference follows the entry's own `hide`, not `.hidden`.**
-   - `$l[k]` placed elsewhere is hidden when its source has a `hide` of its own, unless the
-     reference sets `hide` itself.
-   - It is shown when only something holding it is hidden: the list, or a hidden inner list or
-     group between the entry and the list (#2390). This is how `$n` of a number inside a hidden
-     section is shown (INHERITANCE-2.4).
-   - `$l` placed elsewhere keeps an entry hidden when that entry's source is hidden. Whether `$l`
-     of a hidden list is hidden is D9.
-3. **Properties are values and include hidden entries.** `$l.text`, `$l.maths`, the number of
-   entries and indices all include them, and `$l.text[k]` is `$l[k].text`. A property has no
-   `hide` (PROPERTIES-1.1).
+
+**Rule.** For every list:
+
+1. **A hidden entry is not drawn**, so it is not in the text shown by what holds it, such as a
+   `<p>`. It still counts for indices (`$l[k]` keeps its meaning), and wherever the list is read
+   as a value: `<math>($l)</math>` and `<text>$l</text>` include it (VALUES-2.2).
+2. **A reference follows the entry's own `hide`.** `$l[k]` placed elsewhere is hidden when its
+   source has a `hide` of its own, unless the reference sets `hide` itself, and shown when only
+   something holding it is hidden: the list, or a hidden list or group between the entry and the
+   list (INHERITANCE-2.4). `$l` placed elsewhere keeps an entry hidden when its source is hidden.
+3. **Properties are values and include hidden entries:** `numItems`, an index, and `$l[k].text`.
 4. **A copy hides the same entries as its source** (COPIES-1.1).
-5. **A list's own attributes act on its entries as a container's do** (INHERITANCE-1.5). They fill in what an
-   entry's source does not set, and never override or clear it.
-   - `hide="false"` on a list does not reveal entries whose sources are hidden.
-   - The entry's own `styleNumber` and display settings win, and the list's apply where the
-     source sets none.
-   - To override many entries, write an extend of each: D31.
-6. **A parent that ignores its own hiding counts a child exactly when the child would be drawn if
-   the parent were shown.** This covers a `<choice>`'s text, the child an `<li>` leads with, and a
-   `<chart>`'s series. Everything between the child and the parent counts toward it, including
-   the list whose entry it is.
+5. **A list's own attributes act on its entries as a container's do** (INHERITANCE-1.5): they fill
+   in what an entry's source doesn't set, and never override or clear it. `hide="false"` on a list
+   doesn't reveal entries whose sources are hidden; an entry's own `styleNumber` and display
+   settings win, and the list's apply where the source sets none. To override many entries, write
+   an extend of each.
+6. **A tag that reads its children while ignoring its own hiding** (a `<choice>`'s text, the
+   child an `<li>` leads with, a `<chart>`'s series) counts a child exactly when it would be drawn
+   if the tag were shown, counting everything between them, the list included.
 
-Evidence: `T/tagSpecific/listEntryHide.test.ts`. It is the sweep:
-- 19 list forms with a hidden first entry;
-- 22 contents where a choice's text must equal what a `<p>` draws;
-- the rows of #2390, including a `<sort>` and a `<shuffle>` over a hidden inner list.
+**Examples.**
 
-Rule 5 for `styleNumber` is done by #2426 (`T/tagSpecific/listEntryStyle.test.ts`). A source
-"sets a style" when its `styleNumber` is not a default. For a list form, a style the source has
-from where it sits (`<graph styleNumber="4">`) counts as set. A composite `<collect>` decides
-when it makes each replacement, so a source that switches between setting a style and not
-setting one is not followed (#2426, Tier 3).
+| Written                                                                                                                                    | Result                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `<list name="l"><number hide>1</number><number>2</number></list><text>$l</text><p>$l[1]</p>`                                               | shows `2 1, 2`             |
+| `<list name="l" hide><math>x</math><math>y</math></list><p>$l[1]</p>`                                                                      | shows `x`                  |
+| `<list name="l"><math hide>x</math><math>y</math></list><p>$l</p><math>($l)</math>`                                                        | shows `y y (x, y)`         |
+| `<collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>`                          | shows `y y`                |
+| `<list name="l" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[2].styleNumber</p>` | shows `(1, 2), (3, 4) 3 2` |
 
-Known violations:
-- fixed by #2483 (closing #2480): an entry's properties are read through a composite sort or
-  shuffle, also when the entry is a list entry. A composite sort or shuffle leaves out an entry hidden by a container since #2474
-  (closing #2394); one inside `<group hide>` or `<conditionalContent hide>` counts all its
-  entries as hidden, so `$s` placed elsewhere draws nothing, as the list forms do;
-- **a write through `$l[k].hide`** does nothing (above).
+**Why.** `hide` on an entry means what it means on any component, and every list is one family.
+
+**Related.** LISTS-2.7, LISTS-1.4, INHERITANCE-1.5, INHERITANCE-2.4, VALUES-2.2.
+
+**Status.** Holds.
+
+**Cases.**
+
+```yaml case
+name: a hidden entry isn't drawn but counts as a value
+doenetML: <list name="l"><number hide>1</number><number>2</number></list><text>$l</text><p>$l[1]</p>
+expect: { shows: "2 1, 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a hidden entry is drawn }
+```
+
+```yaml case
+principle: INHERITANCE-2.4
+name: an entry of a hidden list is shown by reference
+doenetML: <list name="l" hide><math>x</math><math>y</math></list><p>$l[1]</p>
+expect: { shows: x }
+```
+
+```yaml case
+principle: LISTS-2.9
+name: a reference to the list keeps the entry hidden; brackets include it
+doenetML: <list name="l"><math hide>x</math><math>y</math></list><p>$l</p><math>($l)</math>
+expect: { shows: "y y (x, y)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a hidden entry is drawn; brackets are dropped }
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a collect's hide=false doesn't reveal a hidden source
+doenetML: <collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>
+expect: { shows: y y }
+expectedFailures:
+    cells: { ref: "#3163", reason: the hidden source is shown }
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: an entry's own style wins; the list's fills in
+doenetML: <list name="l" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[2].styleNumber</p>
+expect: { shows: "(1, 2), (3, 4) 3 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: no `styleNumber` there }
+```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
-The rules, for every list:
-1. **An entry carries its source's own `hide`.** `$l[k].hide` is the source's attribute, and false
-   for a generated entry, such as a sequence's. A list's own `hide` never becomes its entries'
-   `hide`, including for `<collect hide>`.
-2. **`$l[k].hidden`** is true when the entry's `hide` is true, or when anything holding it is
-   hidden: the list, or a hidden list or group between the entry and the list.
 
-Known violation: a write through `$l[k].hide` does nothing.
+**Rule.**
 
-The Tier 3 candidates and coverage gaps of lists are in [placement.md](placement.md).
+1. **An entry carries its source's own `hide`.** `$l[k].hide` is the source's attribute, and
+   `false` for a generated entry, such as a sequence's. A list's own `hide` never becomes its
+   entries' `hide`, including for `<collect hide>`.
+2. **`$l[k].hidden`** is true when the entry's `hide` is, or when anything holding it is hidden:
+   the list, or a hidden list or group between the entry and the list.
+3. **A change to `$l[k].hide`** goes to the source's `hide`, as a change to the entry's value does.
+
+**Examples.**
+
+| Written                                                                                                                 | Result                                        |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `<list name="l"><math hide>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden $l[2].hidden</p>`                    | shows `y true true false`                     |
+| `<list name="l" hide><math>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden</p>`                                 | shows `false true`                            |
+| `<sequence name="s" from="1" to="2"/><p>$s[1].hide</p>`                                                                 | shows `1, 2 false`                            |
+| `<list name="l"><math name="m">1</math><math>2</math></list><booleanInput name="b" bindValueTo="$l[1].hide"/><p>$m</p>` | shows `1, 2 [false] 1`. Check `b`: `2 [true]` |
+
+**Related.** LISTS-1.5, LISTS-1.4, INHERITANCE-2.4.
+
+**Status.** Known violations: #3226 (a change to `$l[k].hide` does nothing).
+
+**Cases.**
+
+```yaml case
+name: an entry's hide is its source's; hidden counts the list
+doenetML: <list name="l"><math hide>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden $l[2].hidden</p>
+expect: { shows: y true true false }
+expectedFailures:
+    cells: { ref: "#3163", reason: a property after an index is not supported }
+```
+
+```yaml case
+name: a hidden list doesn't set its entries' hide
+doenetML: <list name="l" hide><math>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden</p>
+expect: { shows: false true }
+expectedFailures:
+    cells: { ref: "#3163", reason: a property after an index is not supported }
+```
+
+```yaml case
+name: a generated entry's hide is false
+doenetML: <sequence name="s" from="1" to="2"/><p>$s[1].hide</p>
+expect: { shows: "1, 2 false" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a property after an index is not supported }
+```
+
+```yaml case
+name: a change to an entry's hide goes to its source
+doenetML: <list name="l"><math name="m">1</math><math>2</math></list><booleanInput name="b" bindValueTo="$l[1].hide"/><p>$m</p>
+expect: { shows: "1, 2 [false] 1" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "2 [true]" }
+expectedFailures:
+    js: { ref: "#3226", reason: the change does nothing }
+    cells: { ref: "#3163", reason: a property after an index is not supported }
+```
+
+---
+
+## Tier 3
+
+- **The typed list tags** (`<mathList>`, `<numberList>`, `<textList>`, `<booleanList>`,
+  `<pointList>`, `<vectorList>`, `<intervalList>`, `<tupleList>`) are being phased out (#2678): the
+  converter (#2457) rewrites each to a `<list>`, writing `type` only where the default differs, and
+  a `<group asList>` sorted, shuffled or indexed as a list to a `<list>`. Until then each acts as a
+  `<list>` of its type, with these differences: it keeps `numComponents` (and `numPoints`,
+  `numVectors`, `numValues`, `numIntervals`) beside `numItems`, names that go with the tags
+  (LISTS-2.3); it reads a `<group>`'s components as
+  its items, where a `<list>` takes a group of several as one item (PLACEMENT's Tier 3); a
+  `<tupleList>` checks that each piece is in brackets. A typed list's own entry brackets
+  (`excludeCombinations`, a tuple or interval list) take only `( [ {`. Their tests that pin these
+  (`listcomponentvaluelists.test.ts`, `listcomponentpointlists.test.ts`) keep their values once
+  rewritten with `<list>`.
+- **How commas are made.** One array the core builds for each composite's items, read by four
+  consumers (the renderer, a text's value, the string a `<math>` parses, the flat DAST), through
+  `compositeLists.ts` in `@doenet/utils`; `compositeCommas.test.tsx` pins the exact range array.
+  Where implicit multiplication lands around a list in a math is not settled.
+- **Which build a tag gets** (LISTS-2.2). The JavaScript core builds a repeat, collect, sort or
+  shuffle as one list component when the result looks the same, and keeps a guard list of about 40
+  forms that stay composites (`repeatValueLists.test.ts`); the cells core has one form. The census
+  and "which form was built" assertions (`_repeatValueList`, `repeatPointLists.test.ts`,
+  `listcomponentcollections.test.ts`), whether a reorder reuses or rebuilds the items
+  (`sort.test.ts`, with its "more than half moved means rebuild" rule), the saved-state key formats
+  of `<sort>` and `<collect>`, and the known differences between the forms (#2229, #2255) are not
+  something an author can tell apart. The conformance matrix
+  (`src/test/conformance/collections.test.ts`) runs every source of a collection against every
+  behavior and reads private state.
+- **How an entry reads its settings.** Each entry's display, presentation, `fixed` and
+  `fixLocation` come from one variable that reads that entry's child once, and a list places an
+  entry by the counts of the children before it, not their values (so an entry may read an earlier
+  entry of its list, NAMES-1.7).
+- **A composite `<collect>`** decides an entry's style when it makes each replacement, so a source
+  that switches between setting a style and not setting one is not followed (#2426).
+- **An action naming both a component and its entry** (`$A $l[1]`, with `A` the list's first
+  point) fires twice. Lists that aren't written (a `<sequence>`, a sampler, an operator) take no
+  entry click actions.
+- **PreTeXt's `<list>`**, a titled, numbered block around an `<ol>` or `<ul>`, is not supported.
+  If it is added, a tag's kind would no longer come from the tag alone (LISTS-1.3).
+- **Diagnostic codes** (`e0076`, `e0077`, `e0080`, `e0098`, `e0099`, `e0100`, `w0193`, `w0200`,
+  `w0203`, `i0058`, `i0064`) and their texts.
+
+## Coverage gaps
+
+- Commas in a `<math>` for a repeat, a select, a collect and a sequence.
+- Commas themselves: the cases compare text without them.
+- LISTS-2.6: a case's `click` names a component, so it can't click a list entry as it is drawn.

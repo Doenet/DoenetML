@@ -392,7 +392,7 @@ describe("missing values", () => {
         const root = bridge.flatDast();
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        // VALUES-1.2, D40: missing is the blank; NaN stays for 0/0 (ADR 0046).
+        // VALUES-1.2, VALUES-2.3: missing is the blank; NaN stays for 0/0 (ADR 0046).
         // The last list's entries are drawn one by one (ADR 0041).
         expect(props("number").map((p) => p.text)).toEqual([
             "＿",
@@ -403,7 +403,7 @@ describe("missing values", () => {
         ]);
         expect(props("text").map((p) => p.value)).toContain("＿");
         // A missing boolean is the blank; a comparison with a missing side
-        // is false, since a blank never equals anything (D37, D40).
+        // is false, since a blank never equals anything (VALUES-1.2, VALUES-2.3).
         expect(props("boolean").map((p) => p.value)).toEqual(["＿", false]);
         // A lowered math (ADR 0005) shows the blank in its expression.
         expect(props("math").map((p) => p.latex)).toEqual([
@@ -2645,7 +2645,7 @@ describe("a cascade (ADR 0062)", () => {
     });
 });
 
-describe("a list over a math value (ADR 0063, D81)", () => {
+describe("a list over a math value (ADR 0063, LISTS-1.7)", () => {
     it("draws a list input's items as entries, and a list prop an entry per entry", async () => {
         const bridge = await load(`<mathInput name="mi" list prefill="1, x, 3"/>
 <p><list>$mi</list></p>
@@ -2662,7 +2662,7 @@ describe("a list over a math value (ADR 0063, D81)", () => {
             );
         };
         // A `<mathInput list>`'s value is a list, whose items a list takes
-        // (D81 item 3), rebuilt as their count changes.
+        // (LISTS-1.7), rebuilt as their count changes.
         expect(drawn()).toEqual([["1", "x", "3"], ["1 + x + 3"]]);
         expect(byName(root, "point")).toHaveLength(2);
         const [mi] = byName(root, "mathInput");
@@ -2765,7 +2765,7 @@ describe("images and videos", () => {
     });
 });
 
-describe("a sort or shuffle of components (D46 part 2)", () => {
+describe("a sort or shuffle of components (LISTS-2.5)", () => {
     it("draws its components in its order", async () => {
         const bridge = await load(`<graph name="g"><sort sortByProp="slope">
 <line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
@@ -2781,7 +2781,7 @@ describe("a sort or shuffle of components (D46 part 2)", () => {
     });
 });
 
-describe("a sort of a list of components given by reference (D46 part 2)", () => {
+describe("a sort of a list of components given by reference (LISTS-2.5)", () => {
     it("draws the list's items in its order", async () => {
         const bridge =
             await load(`<graph name="g"><list name="l"><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/></list>
@@ -2818,5 +2818,43 @@ describe("content and display (sweep 6)", () => {
             });
             expect(payload).toEqual({});
         }
+    });
+});
+
+describe("refs and navigation (#2947)", () => {
+    it("links each ref to the element the core resolved it to", async () => {
+        const bridge =
+            await load(`<repeatForSequence name="r" length="3" valueName="v">
+<section name="sec"><title>Part $v</title><p>body</p></section>
+<p><ref to="$sec"/></p></repeatForSequence>
+<men name="e1">x</men>
+<p><ref to="$r[2].sec"/> <ref to="$e1"/> <ref to="https://doenet.org">site</ref> <ref to="$nope">none</ref></p>`);
+        const root = bridge.flatDast();
+        const sections = byName(root, "division").map((e) => e.data.id);
+        const refs = byName(root, "ref");
+        const target = (i: number) => (refs[i].data as any).props.targetId;
+        expect(sections).toHaveLength(3);
+        expect(new Set(sections).size).toBe(3);
+        // A ref in a repeat's iteration links to that iteration's section
+        // (the core's `tests/ref_target.rs` checks it is the one whose
+        // title it shows).
+        expect([0, 1, 2].map(target)).toEqual(sections);
+        // An indexed path names that iteration's section; a numbered
+        // equation is linked to as itself.
+        expect(target(3)).toBe(sections[1]);
+        expect(target(4)).toBe(bridge.resolveName("e1"));
+        // The worker's `resolvePath` with an origin resolves as the ref
+        // does.
+        [0, 1, 2].forEach((i) => {
+            expect(bridge.resolveName("sec", refs[i].data.id)).toBe(
+                sections[i],
+            );
+        });
+        // An address links out; a name that names nothing links nowhere.
+        expect((refs[5].data as any).props).toMatchObject({
+            url: "https://doenet.org",
+            targetId: null,
+        });
+        expect(target(6)).toBeNull();
     });
 });

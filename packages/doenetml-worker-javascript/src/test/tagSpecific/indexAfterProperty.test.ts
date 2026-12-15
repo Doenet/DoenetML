@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import {
     movePoint,
     submitAnswer,
@@ -15,7 +16,7 @@ vi.mock("hyperformula");
 
 /**
  * An index after a property selects the entries of the property's value
- * (D80, decided November 2026; Doenet/DoenetML#2702), by D27's rule for that
+ * (NAMES-1.3, decided November 2026; Doenet/DoenetML#2702), by NAMES-1.3's rule for that
  * value: entry i of a tuple or vector, row i of a matrix with `[i][j]` its
  * entry. `$P.coords[1]` of `<point name="P">(3,4)</point>` is `3`, as `$P[1]`
  * and `$P.xs[1]` are. A property whose value has no entries still names
@@ -37,10 +38,11 @@ describe("An index after a property @group4", async () => {
         }
         /** Every diagnostic but accessibility ones, as level and code */
         function diagnostics() {
-            return core
-                .core!.diagnostics.filter(
-                    (d: any) => d.type !== "accessibility",
-                )
+            return besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter((d: any) => d.type !== "accessibility")
                 .map((d: any) => `${d.type} ${d.code} ${d.args?.reference}`);
         }
         return { core, resolvePathToNodeIdx, scoreState, text, diagnostics };
@@ -75,7 +77,7 @@ describe("An index after a property @group4", async () => {
     const TABLE: [string, string][] = [
         ["$P.coords[1]", "3"],
         ["$P.coords[2]", "4"],
-        // through a list entry (D59) and through an extend of the point
+        // through a list entry (LISTS-2.3) and through an extend of the point
         ["$pl[2].coords[1]", "5"],
         ["$l.points[1].coords[2]", "8"],
         ["$Q.coords[1]", "3"],
@@ -278,8 +280,8 @@ describe("An index after a property @group4", async () => {
         "selects the entry of an answer's current response, as of its submitted one, not a response by position (NAMES-1.3)",
         { tags: [...principle("NAMES-1.3"), "changed"] },
         async () => {
-            // `currentResponse` names the one response (D84), so an index
-            // after it selects the entries of its value (D80), as after
+            // `currentResponse` names the one response (ANSWERS-1.2), so an index
+            // after it selects the entries of its value (NAMES-1.3), as after
             // `submittedResponse`. It used to select a response by position:
             // `[1]` the whole response and `[2]` a blank.
             const { core, resolvePathToNodeIdx, text, diagnostics } =
@@ -320,7 +322,7 @@ describe("An index after a property @group4", async () => {
         "selects the entry of a property whose value is a list, live and after a reload (NAMES-1.3, TYPES-2.1)",
         { tags: [...principle("NAMES-1.3", "TYPES-2.1"), "changed"] },
         async () => {
-            // D80 item 1: "the entries of a list". A response holding a list
+            // NAMES-1.3: "the entries of a list". A response holding a list
             // (typed at load, TYPES-2.1), a list-typed property
             // (`matrixSize`), and one of a list's entry
             // (`$ml[1].functionSymbols`). They were `w0100`.
@@ -469,7 +471,7 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "an index after an alias of an array's entry selects the entries of that entry's value (D80, NAMES-1.3, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
+        "an index after an alias of an array's entry selects the entries of that entry's value (NAMES-1.3, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
         {
             tags: [
                 ...principle("NAMES-1.3", "DIAGNOSTICS-2.1", "DIAGNOSTICS-2.2"),
@@ -479,8 +481,8 @@ describe("An index after a property @group4", async () => {
         async () => {
             // `x` stands for `x1`, a choice input's `selectedValue` for
             // `selectedValue1`. An index after either reads that entry's
-            // value by D27, never the array's other entries, by the
-            // maintainer's decision on #2844 (D80 supersedes #2518's record
+            // value by NAMES-1.3, never the array's other entries, by the
+            // maintainer's decision on #2844 (NAMES-1.3 supersedes #2518's record
             // that `$P.x[2]` is `x2`). A scalar has no entries: `w0100`, an
             // info where the reader can change the value (DIAGNOSTICS-2.2).
             const doenetML = `

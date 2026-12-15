@@ -29,15 +29,25 @@ export class Reads {
     _idOf: (component: number) => number;
     /** Throws on a cell that is not an output; null when unchecked. */
     check: ((cell: number) => void) | null;
+    /** The bridge's words in the document's language, by the tag they
+     * name (`CellsWords.bridge`); empty in English. */
+    words: Readonly<Record<string, string>>;
 
     constructor(
         table: CellsTable,
         idOf: (component: number) => number,
         check: ((cell: number) => void) | null,
+        words: Readonly<Record<string, string>> = {},
     ) {
         this.table = table;
         this._idOf = idOf;
         this.check = check;
+        this.words = words;
+    }
+
+    /** The word for `tag` in the document's language, else `english`. */
+    word(tag: string, english: string): string {
+        return this.words[tag] ?? english;
     }
 
     /** The element id of a component a prop names. */
@@ -254,6 +264,18 @@ export type Contract = {
     noChildren?: boolean;
 };
 
+/** The element a ref's `to` names (`to="$sec"`): the component the core
+ * resolved where the ref is written, the one its `linkText` reads (#2947),
+ * so a ref in a repeat's iteration links to that iteration's section. The
+ * bridge only maps it to an element; null for a web address, or a
+ * reference that names nothing. */
+function refTarget(r: Reads, c: number): number | null {
+    const target = r.table.core.link_target(c);
+    if (target === NONE) return null;
+    const id = r.idOf(target);
+    return id === undefined ? null : id;
+}
+
 /** How a number shows as text: `displayDecimals` when the author gave it,
  * else ten significant digits, as the other cores' default. */
 export function formatNumber(v: number, decimals: string | null): string {
@@ -318,6 +340,8 @@ function ownSetting(
  * not write (ADR 0071); then, for a copy of a prop, the prop's owner and
  * its referents (ADR 0107), as the core's text reads them. */
 function settingsChain(table: CellsTable, c: number): number[] {
+    const known = table.settingsChains.get(c);
+    if (known) return known;
     const chain: number[] = [];
     const from = (start: number | null | undefined) => {
         for (let k = start ?? null; k !== null; k = table.referent(k)) {
@@ -332,6 +356,7 @@ function settingsChain(table: CellsTable, c: number): number[] {
         if (owner !== undefined && owner !== null) break;
     }
     from(owner);
+    table.settingsChains.set(c, chain);
     return chain;
 }
 
@@ -1393,7 +1418,7 @@ export const CONTRACTS: Record<string, Contract> = {
                 divisionDepth: sectionDepth(r.table, c),
                 divisionType: tag,
                 xrefLabel: {
-                    label: word,
+                    label: r.word(tag, word),
                     global_ident: number,
                     local_ident: number,
                     preferred_form: "Global",
@@ -1418,7 +1443,7 @@ export const CONTRACTS: Record<string, Contract> = {
                 divisionDepth: sectionDepth(r.table, c),
                 divisionType: "aside",
                 xrefLabel: {
-                    label: "Aside",
+                    label: r.word("aside", "Aside"),
                     global_ident: number,
                     local_ident: number,
                     preferred_form: "Global",
@@ -1433,10 +1458,13 @@ export const CONTRACTS: Record<string, Contract> = {
     hint: {
         props: (r, c) => ({ open: r.num(c, "open") === 1 }),
     },
+    // A web address it links to, or the element it names (`to="$sec"`),
+    // which the core resolves where the ref is written (#2947).
     ref: {
         props: (r, c) => {
             const to = r.table.attr(c, "to");
-            return { url: to && /^https?:/.test(to) ? to : null };
+            const url = to && /^https?:/.test(to) ? to : null;
+            return { url, targetId: refTarget(r, c) };
         },
     },
     // Its panels' widths, margins, gap and alignments, in percent of the
@@ -1553,7 +1581,7 @@ export const CONTRACTS: Record<string, Contract> = {
                 divisionDepth: sectionDepth(r.table, c),
                 divisionType: "proof",
                 xrefLabel: {
-                    label: title === null ? "Proof" : "",
+                    label: title === null ? r.word("proof", "Proof") : "",
                     global_ident: "",
                     local_ident: "",
                     preferred_form: "Global",
@@ -1570,7 +1598,7 @@ export const CONTRACTS: Record<string, Contract> = {
         props: (r, c) => ({
             open: r.bool(c, "open"),
             canBeClosed: true,
-            sectionName: "Solution",
+            sectionName: r.word("solution", "Solution"),
             hide: false,
         }),
     },

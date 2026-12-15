@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { movePoint, updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -162,8 +165,7 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
             // `$a+pi/4`); `3 pi / 4` is the angles 3, π and 4 (`/` is no
             // number, dropped with `doenet-w0222`); a reference to a list is
             // one angle per entry (a `<math>` holding one would be `doenet-e0098`)
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+            const doenetML = `
 <list name="l">0 pi</list>
 <math name="a">pi/3</math>
 <math name="b">pi/2</math>
@@ -181,7 +183,9 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
   <point name="Y"><constrainToAngles name="spaced">3 pi / 4</constrainToAngles></point>
   <point name="Z"><constrainToAngles name="commaKeepsSpaces">3 pi / 4, 0</constrainToAngles></point>
 </graph>
-`,
+`;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
             });
             const stateVariables = await core.returnAllStateVariables(
                 false,
@@ -211,7 +215,10 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
                 );
             }
             expect(
-                (core as any).core.diagnostics
+                besideTypedListTagDeprecations(
+                    (core as any).core.diagnostics as any[],
+                    doenetML,
+                )
                     .filter((d: any) => d.type !== "accessibility")
                     .map((d: any) => [d.code, d.position?.start.line]),
                 // `spaced`, line 16: `/`
@@ -354,7 +361,7 @@ ${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} nam
             // as a list (LISTS-1.6): `$a $b $l` is a, b and the items; a list
             // that is an operand within an entry (`$l + 1` between commas, or
             // `$l $m` between commas, their product) is still the mismatch
-            // (D81)
+            // (LISTS-1.7)
             const pi = Math.PI;
             const cases: [string, string, number[], string[]][] = [
                 ["listThenText", "$l, pi/4", [0, pi, pi / 4], []],
