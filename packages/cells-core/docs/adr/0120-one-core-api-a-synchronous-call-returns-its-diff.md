@@ -217,9 +217,13 @@ diffs of the animation clock it drives; the core still does not.
 
 A consumer passes DoenetML text, never a DAST. Parsing and normalization
 (`lezerToDast`, `normalizeDocumentDast`, the typed-list rewrites, the
-schema) happen once, inside the API's TypeScript layer. The WebAssembly core
-keeps taking a DAST from that layer, in the binary encoding of ADR 0002, so
-nothing in Rust changes.
+schema) happen once, behind the API: each binding parses the source before
+calling the core, and only the Rust core takes a DAST. The WebAssembly
+binding parses in its TypeScript layer with `@doenet/parser`'s Lezer
+grammar, and passes the DAST in the binary encoding of ADR 0002. The parser
+stays in TypeScript until someone wants a native core: porting the grammar is
+large, gains nothing on the web, and the language server depends on Lezer
+too. A native binding needs a Rust parser first.
 
 Today every load path parses on its own: the main viewer on its main thread,
 the prototype in its thunks, the cells headless core (always as JSON), the
@@ -637,6 +641,14 @@ These stay outside the API, in the cells core's own test utilities:
   are the viewer's and `packages/doenetml` does not change.
 - The cells implementation is today's bridge and the document parts of
   `CellsSession` and `loadCellsDocument`, joined behind the new API.
+- **The flat DAST is built in Rust.** Building the flat DAST and its diffs is
+  core behaviour, not glue: it decides what a viewer sees (the visibility
+  boundary, Decision 3). Left in TypeScript, the contract would not really
+  be Rust, and every binding would need its own copy of the most
+  security-sensitive part. So before the cut-over, `bridge.ts`'s element
+  ids, its withholding under the display flags and its `_afterTick`/`_diff`
+  move into the Rust core, and a binding's TypeScript layer only passes the
+  flat DAST and its diffs through.
 - A consumer picks a core by which module it imports. With the JavaScript
   core outside the API, only the comparison tests choose between cores, and
   they do it through `HeadlessCore` until the JavaScript core goes.
@@ -648,7 +660,8 @@ principle cases and the prototype's tests already import
 `doenetml-worker/src/cells` today:
 
 - the bridge and its table (`bridge.ts`, `table.ts`, `layout.ts`,
-  `contracts.ts`), so flat DAST, ids and diffs are computed once;
+  `contracts.ts`), so flat DAST, ids and diffs are computed once, until the
+  Rust core builds them (migration step 5);
 - loading the WebAssembly and the DAST (`initCellsCore`,
   `loadCellsDocument` and the binary encoding);
 - diagnostics (`diagnostics.ts`), words (`words.ts`) and the saved state
@@ -660,7 +673,9 @@ cut-over the shared files move into the new package, and the worker imports
 them from there. Drift is kept out by tests, not by care: the principle cases
 and the docs examples get a third runner on the new API, and a parity test
 loads each of their documents through the new API and through the cells
-worker and requires the same flat DAST, diagnostics and credit.
+worker and requires the same flat DAST, diagnostics and credit. Once the
+Rust core builds the flat DAST, the same test checks it against the
+TypeScript bridge it replaces.
 
 ```mermaid
 flowchart LR
@@ -770,9 +785,10 @@ choices of defaults, errors and what is reported.
 
 ## Migration
 
-Each step is one PR and leaves every consumer working. Steps 1–4 add the new
-package and change no existing package (except moving `DoenetMLFlags`, with
-a re-export). The cut-over starts at step 5, once the API is ready.
+Each step is one PR and leaves every consumer working. Steps 1–5 add the new
+package and the Rust flat DAST, and change no existing consumer package
+(except moving `DoenetMLFlags`, with a re-export). The cut-over starts at
+step 6, once the API is ready.
 
 1. **New package and generated types.** Create the package. Declare the
    API's types in Rust as serde types and generate their TypeScript into the
@@ -792,7 +808,14 @@ a re-export). The cut-over starts at step 5, once the API is ready.
    API alone.
 4. **Parity.** Give the principle cases and the docs examples a runner on the
    new API, and add the parity test against the cells worker.
-5. **Cells worker on the API.** Move the shared files into the new package.
+5. **Flat DAST in Rust.** Move the building of the flat DAST and its diffs
+   from `bridge.ts` into the Rust core: stable element ids, the withholding
+   under the display flags and `_afterTick`/`_diff`. The new package's
+   TypeScript layer passes them through. The parity test checks the Rust
+   flat DAST against the TypeScript bridge, which the cells worker still
+   uses, and the #3307 audit of step 3 carries over to the Rust code.
+6. **Cells worker on the API.** Move the remaining shared files into the new
+   package, and remove the TypeScript bridge's flat-DAST building.
    Make the cells worker a consumer: it calls the API, and its worker-only
    parts (animation clock, save scheduling, IndexedDB, visibility, the
    permission round trip, recreating a document after a fatal result)
@@ -801,25 +824,25 @@ a re-export). The cut-over starts at step 5, once the API is ready.
    its statements from the calls and their results instead of reading the
    bridge. It still translates renderer actions into requests, for the
    prototype.
-6. **Cells headless.** Make `headless.ts` a thin `HeadlessCore` wrapper over
+7. **Cells headless.** Make `headless.ts` a thin `HeadlessCore` wrapper over
    the API, for the comparison tests. This fixes drift 1–11.
-7. **Headless grading.** Let `doenetml-headless` call the cells API
+8. **Headless grading.** Let `doenetml-headless` call the cells API
    directly when it runs the cells core: `setValue` becomes property
    requests, grading reads the credit as last submitted, and
    `checkSavedState` reads the envelope.
-8. **Prototype viewer.** Move it to the wrapper's protocol, in which a
+9. **Prototype viewer.** Move it to the wrapper's protocol, in which a
    call's reply is the viewer-facing part of its `CallResult`, and its
    renderers to property requests and the verbs. Remove `cells/actions.ts`.
-9. **PreTeXt export and printing.** Call the cells API in process, with
+10. **PreTeXt export and printing.** Call the cells API in process, with
    source and the `graphRenderer` and `revealCascades` flags, when the cells
    core's props meet the PreTeXt renderers' contract (#2952). Remove
    `preprocessDastForPretext` and its two rewrites.
-10. **Language server.** Add `analyze` to the cells core, in the shape step 2
+11. **Language server.** Add `analyze` to the cells core, in the shape step 2
     chose. Check it against the JavaScript core's resolver on the #3047
     corpus, then switch the language server's adapter to it. This retires
     its Rust core worker, `returnNormalizedDastRoot` and the adapter's own
     `ResolverCore`.
-11. **When the JavaScript core is retired.** Remove `CoreWorker`,
+12. **When the JavaScript core is retired.** Remove `CoreWorker`,
     `javascriptHeadlessCore.ts`, `HeadlessCore` and `DoenetCoreWorker`.
 
 ## Open questions
@@ -830,8 +853,10 @@ source, Decision 2), credit if submitted (dropped, Decision 5), which events
 are the core's (none, Decision 3), a rebuild's diff (the ordinary diff, over
 stable ids, Decision 3), a core panic (a fatal result, Decision 3),
 `render` (per document, Decision 3), where the implementation lives (a new
-package, Decision 10) and PreTeXt export's rewrites (two display flags,
-Decision 2).
+package, Decision 10), PreTeXt export's rewrites (two display flags,
+Decision 2) and the parts written in TypeScript today (the flat DAST moves
+into Rust before the cut-over; the parser stays in TypeScript until a native
+core is wanted; Decisions 2 and 10).
 
 1. **Analysis cost.** The cells core resolves names during its compile. Can
    that resolution run without the later stages, fast enough for every
@@ -852,11 +877,3 @@ Decision 2).
    flags. Should they become load options of the attempt, beside
    `attemptNumber`, which a host sets the same way but which the rule does
    not cover, or stay flags as a named exception?
-5. **The parts written in TypeScript today.** With the Rust API as the
-   contract, a native binding needs everything the API does. Two parts of
-   the cells implementation are TypeScript today: the parse (the `@doenet/parser`
-   Lezer grammar, Decision 2) and the building of the flat DAST and its diffs
-   (`cells/bridge.ts`). For the WebAssembly binding they stay in its
-   TypeScript layer. Do they move into Rust before a native binding is
-   built, or does a native binding get a parser and a flat-DAST builder of
-   its own?
