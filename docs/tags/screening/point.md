@@ -16,9 +16,11 @@ by the line it starts on, sorted into one of:
   belong to the spec of another tag.
 
 The last column is the tags each test carries: the id of each statement or principle it checks,
-whatever it is sorted as, a duplicate included. An open test is untagged, as nothing states what
-it is there for; so is one sorted as JavaScript internals, which carries `internal`, the tag for a
-test that reads private state ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle").
+whatever it is sorted as, a duplicate included. An open test carries no id for what nothing states
+yet, only the ids of the parts a statement does cover (the drags of two tests that read coordinates
+by entry name, which #3284 proposes to retire). A test sorted as JavaScript internals carries
+`internal`, the tag for a test that reads private state ([AGENTS.md](../../../AGENTS.md), "Tagging
+tests by principle").
 
 | Line | Test | Sorted as | Where, or why | Tagged with |
 | ---- | ---- | --------- | ------------- | ----------- |
@@ -34,7 +36,7 @@ test that reads private state ([AGENTS.md](../../../AGENTS.md), "Tagging tests b
 | 486 | test invertible due to fixed | principle case | INTERACTION-1.3, already tagged; point-1.6 states it too (a coordinate that is a formula is changed through it where the formula runs backward) | INTERACTION-1.3, point-1.6 |
 | 504 | test not invertible due to two non-fixed maths | principle case | INTERACTION-2.2, already tagged; point-1.6 states it too (a formula that doesn't run backward isn't changed) | INTERACTION-2.2, point-1.6 |
 | 566 | define 2D point from 3D point | tag spec case | point-1.1: a reference to another point's coordinates (written as content, so not point-1.2); point-1.5: the third coordinate of a point of three dimensions (`$source.z`); point-1.6: a coordinate copied from another point (the drag lands in `source`) | point-1.1, point-1.5, point-1.6 |
-| 588 | define 2D point from 3D point, copying xj | spec gap now filled | point-1.5 states `x1`, `x2`, `x3` as properties; checked by point-1.5: the coordinates as properties, and the third coordinate of a point of three dimensions; the drag is point-1.6: a coordinate copied from another point | point-1.5, point-1.6 |
+| 588 | define 2D point from 3D point, copying xj | open | it reads the coordinates by entry name (`$source.x2`, `$source.x3`), a form #3284 proposes to retire, so point-1.5 no longer states it; the drag is point-1.6: a coordinate copied from another point | point-1.6 |
 | 610 | define 2D point from 3D point, separate coordinates | duplicate | of point-1.2: coordinates from another point's properties, with `$source.z` (point-1.5) and a drag (point-1.6) | point-1.2, point-1.5, point-1.6 |
 | 630 | define 2D point from double-copied 3D point, separate coordinates | duplicate | of the test above, through two extends (point-2.2) | point-1.2, point-1.6, point-2.2 |
 | 652 | point on graph that is copied in two ways | tag spec case | point-2.2: an extend in another graph drags the original | point-2.2 |
@@ -71,7 +73,7 @@ test that reads private state ([AGENTS.md](../../../AGENTS.md), "Tagging tests b
 | 3389 | point constrained to union of lines and attracted to intersections | open | constraint to a union and attraction to intersections together: no statement yet |  |
 | 3611 | point constrained to union of lines and attracted to intersections | duplicate | of the test above (the same name, a second version) |  |
 | 3834 | sugar coords with defining gap | principle case | LISTS-1.7: a list in a math, outside brackets, is a blank with a warning, whatever its count; a `<sequence>` between maths gives `＿` and `doenet-w0203`, and an input that changes its count changes nothing | LISTS-1.7 |
-| 3933 | copying via x1 and x2 | tag spec case | point-1.5: the coordinates as properties (`x1`, `x2`); the drags are point-1.6: a coordinate copied from another point | point-1.5, point-1.6 |
+| 3933 | copying via x1 and x2 | open | it reads the coordinates by entry name (`$P1.x1`, `$P1.x2`), a form #3284 proposes to retire, so point-1.5 no longer states it; the drags are point-1.6: a coordinate copied from another point | point-1.6 |
 | 3950 | updating via point children | open | a point whose content is another point, and extends of each: point-1.1 states a point as content only through a reference |  |
 | 4012 | combining different components through copies | duplicate | of point-1.2: coordinates from another point's properties, through extends, with drags (point-1.6) | point-1.2, point-1.6 |
 | 4031 | copy prop of copies | duplicate | of point-2.2: an extend in another graph drags the original, and a property of the extend (point-1.5) | point-1.5, point-2.2 |
@@ -86,7 +88,7 @@ test that reads private state ([AGENTS.md](../../../AGENTS.md), "Tagging tests b
 | 4538 | label points by combining coordinates with other point | tag spec case | point-1.11: a label written from the point's own coordinates (two points' labels) | point-1.11 |
 | 4564 | label points by combining coordinates with other point 2 | duplicate | of the test above, with the label's references as math, as in point-1.11: a label written from the point's own coordinates | point-1.11 |
 | 4594 | update point with constraints | duplicate | of point-1.10: attracted to a point, with points written from its coordinates and a fixed math (point-1.6) | point-1.6, point-1.10 |
-| 4704 | change point dimensions | principle case | INTERACTION-1.6: the forward direction changes a point's dimension (`coords="$m"` follows `m`), and INTERACTION-1.1, already tagged; its properties are point-1.5. Internal: it reads `x1`, `x2`, `x3`, which the schema doesn't list | INTERACTION-1.1, INTERACTION-1.6, point-1.5, internal |
+| 4704 | change point dimensions | principle case | INTERACTION-1.6: the forward direction changes a point's dimension (`coords="$m"` follows `m`), and INTERACTION-1.1, already tagged. Internal: it reads `x1`, `x2`, `x3`, entry names the schema doesn't list and #3284 proposes to retire | INTERACTION-1.1, INTERACTION-1.6, internal |
 | 5120 | change point dimensions, abbreviated | duplicate | of the test above, by public values | INTERACTION-1.6, point-1.5 |
 | 5194 | label positioning | open | `labelPosition`: what is rendered, left for the `renders` check |  |
 | 5487 | copy and overwrite coordinates, initial individual components | tag spec case | point-2.2: an extend may change a coordinate, and the rest follow (not COPIES-1.10, which is about children written in a copy: these extends write attributes); the extends' labels are INHERITANCE-1.9 (a reference shows its source's label), and the drag of `C3`, which writes `n` twice, INTERACTION-2.4 | INHERITANCE-1.9, INTERACTION-2.4, point-2.2 |

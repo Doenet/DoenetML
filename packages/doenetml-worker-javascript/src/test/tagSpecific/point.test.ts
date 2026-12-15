@@ -587,7 +587,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "define 2D point from 3D point, copying xj",
-        { tags: principle("point-1.5", "point-1.6") },
+        { tags: principle("point-1.6") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -3934,22 +3934,18 @@ describe("Point tag tests @group4", async () => {
         await check_items(x, y);
     }
 
-    it(
-        "copying via x1 and x2",
-        { tags: principle("point-1.5", "point-1.6") },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("copying via x1 and x2", { tags: principle("point-1.6") }, async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <graph>
     <point name="P1">(1,2)</point>
     <point name="P2">($P1.x2, $P1.x1)</point>
   </graph>
     `,
-            });
+        });
 
-            await test_reciprocal_points(core, resolvePathToNodeIdx);
-        },
-    );
+        await test_reciprocal_points(core, resolvePathToNodeIdx);
+    });
 
     it("updating via point children", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4709,7 +4705,7 @@ describe("Point tag tests @group4", async () => {
         "change point dimensions",
         {
             tags: [
-                ...principle("INTERACTION-1.1", "INTERACTION-1.6", "point-1.5"),
+                ...principle("INTERACTION-1.1", "INTERACTION-1.6"),
                 "internal",
             ],
         },

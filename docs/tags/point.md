@@ -243,10 +243,13 @@ expect:
 
 ### point-1.5: its coordinates are its properties, and an index selects one
 
-**Statement.** `$P.x`, `$P.y` and `$P.z` are its coordinates, as are `$P.x1`, `$P.x2`, `$P.x3`;
-`$P.xs` is the list of them, `$P.coords` the point's value, and `$P.numDimensions` how many it
-has. `$P[2]` is its second coordinate. A coordinate's value is exact: a display setting rounds what
-it shows, not what it is.
+**Statement.** `$P.x`, `$P.y` and `$P.z` are its coordinates; `$P.xs` is the list of them,
+`$P.coords` the point's value, and `$P.numDimensions` how many it has. An index selects a
+coordinate: `$P[2]` and `$P.xs[2]` are its second. A coordinate's value is exact: a display
+setting rounds what it shows, not what it is.
+
+The names `$P.x1`, `$P.x2`, `$P.x3` are not part of this statement: entry names like these are
+proposed for retirement in favor of the index form (#3284).
 
 ```yaml case
 name: the coordinates as properties
@@ -255,8 +258,6 @@ expect:
     references:
         - { ref: $P.x, value: 2 }
         - { ref: $P.y, value: 3 }
-        - { ref: $P.x1, value: 2 }
-        - { ref: $P.x2, value: 3 }
         - { ref: $P.coords, value: "(2,3)" }
         - { ref: $P, value: "(2,3)" }
 ```
@@ -267,7 +268,6 @@ doenetML: <point name="P">(1,2,3)</point>
 expect:
     references:
         - { ref: $P.z, value: 3 }
-        - { ref: $P.x3, value: 3 }
         - { ref: "$P[3]", value: 3 }
 expectedFailures:
     cells: { ref: "#3163", reason: "a point has two coordinates: three are refused" }
@@ -282,6 +282,9 @@ expect:
     shows: "(2,3) 2, 3"
     showsOf:
         - { name: xs, shows: "2, 3" }
+    references:
+        - { ref: "$P.xs[1]", value: 2 }
+        - { ref: "$P.xs[2]", value: 3 }
 expectedFailures:
     cells: { ref: "#3163", reason: "a point has no xs property: an error box" }
 ```

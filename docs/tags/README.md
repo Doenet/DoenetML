@@ -153,7 +153,7 @@ source.
   LaTeX as its `value` (`\(1\)`): check what it shows instead.
 - A point's `value` is its coordinates (`coords`), and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
-  its entries (`$P.x1`, `$P.x2`), or by what it shows.
+  its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
 - What is rendered (a label's position, a style, an off-graph indicator) and grading aren't
   checked yet.
 
