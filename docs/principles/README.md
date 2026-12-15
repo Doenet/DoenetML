@@ -478,8 +478,10 @@ The rendered document as one line of text, in document order:
   checks, after the load and after every step, in one variant. So `«a» |«a»|` holds for
   `595 |595|` and not for `595 |596|`. The text it stands for keeps its commas: `«a» |«a»|` holds
   for `1, 2 |1, 2|` and not for `1, 2 |12|`. It never starts or ends with a comma, so a
-  comma between values is checked rather than taken into a value: `|«a», |«b»` holds for
-  `|5, |7` and not for `|, 5, |, 7`.
+  comma written next to a `«name»` is checked rather than taken into its value: `|«a», |«b»`
+  holds for `|5, |7` and not for `|, 5, |, 7`. A `«name»` can still stand for several values
+  and the commas between them, so `«a», «b»` holds for `1, 2, 3` too: it doesn't say how many
+  values there are.
 
 So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
 `<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.
