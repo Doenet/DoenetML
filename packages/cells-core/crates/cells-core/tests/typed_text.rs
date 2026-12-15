@@ -75,6 +75,28 @@ fn equal_typed_texts_compare_equal() {
     assert_eq!(v(&doc, "same", "value"), 1.0);
 }
 
+/// A typed text equals a text computed after it was typed, which is
+/// interned under an id of its own: equal texts compare equal whatever
+/// their ids. With `Eq` on ids (before ADR 0116) this did not hold.
+#[test]
+fn a_typed_text_equals_a_text_computed_later() {
+    let mut doc = load(
+        r#"<textInput name="ti"/><textInput name="b"/>
+        <text name="joined">$b wins</text>
+        <boolean name="same">$ti = $joined</boolean>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "red wins");
+    assert_eq!(v(&doc, "same", "value"), 0.0);
+    // `joined` makes "red wins" now, after it was typed into `ti`.
+    type_text(&mut doc, "b", "red");
+    assert_eq!(text(&doc, "joined"), "red wins");
+    assert_ne!(v(&doc, "ti", "value"), v(&doc, "joined", "value"));
+    assert_eq!(v(&doc, "same", "value"), 1.0);
+    type_text(&mut doc, "b", "blue");
+    assert_eq!(v(&doc, "same", "value"), 0.0);
+}
+
 /// An iteration whose count drops keeps what was typed in it, and shows it
 /// again when the count comes back, after other keystrokes elsewhere.
 #[test]
