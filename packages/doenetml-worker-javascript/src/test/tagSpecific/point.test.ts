@@ -1443,9 +1443,12 @@ describe("Point tag tests @group4", async () => {
         await check_items(-1.3e-14, 2.5e-12, 7.1e-121);
     });
 
-    it("point constrained to two contradictory grids", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point constrained to two contradictory grids",
+        { tags: principle("point-1.9", "point-2.4") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
 
   <point name="P" xs="1 3.1">
@@ -1456,45 +1459,46 @@ describe("Point tag tests @group4", async () => {
   </graph>
 
   `,
-        });
+            });
 
-        async function check_items(x, y) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[0].tree,
-            ).eq(x);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .xs[1].tree,
-            ).eq(y);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .constraintUsed,
-            ).eq(true);
-        }
+            async function check_items(x, y) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[0].tree,
+                ).eq(x);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .xs[1].tree,
+                ).eq(y);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .constraintUsed,
+                ).eq(true);
+            }
 
-        // second constraint wins, but first constraint affects result
-        await check_items(3, 5);
+            // second constraint wins, but first constraint affects result
+            await check_items(3, 5);
 
-        // Unexpected results when moving since constraints applied twice
+            // Unexpected results when moving since constraints applied twice
 
-        // Note: the behavior isn't necessarily desired, but it is a consequence
-        // of applying the constraints in the inverse direction, and then
-        // again in the normal direction.
-        // If one can find a way to avoid this strange behavior, we can change this test
+            // Note: the behavior isn't necessarily desired, but it is a consequence
+            // of applying the constraints in the inverse direction, and then
+            // again in the normal direction.
+            // If one can find a way to avoid this strange behavior, we can change this test
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 3,
-            y: 2.9,
-            core,
-        });
-        await check_items(7, 5);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 3,
+                y: 2.9,
+                core,
+            });
+            await check_items(7, 5);
+        },
+    );
 
     it(
         "point constrained to grid and line",

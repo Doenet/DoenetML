@@ -50,7 +50,7 @@ test that reads private state ([AGENTS.md](../../../AGENTS.md), "Tagging tests b
 | 1338 | point constrained to grid, default parameters, with sugared coordinates | duplicate | of the test above | point-1.9 |
 | 1357 | point constrained to grid, non-integer grid | tag spec case | point-1.9: a grid with a spacing and an offset | point-1.9 |
 | 1380 | point constrained to grid, default parameters, 3D | open | a constraint on a point of three dimensions: no statement; the cells core has no 3D point (#3163) |  |
-| 1446 | point constrained to two contradictory grids | open | the value as written is point-1.9 (constraints in the order written), but the drag isn't: point-1.9 puts a drop at (3, 2.9) through the two grids in order at (5, 3), and the test pins (7, 5), which its comment says comes from the JavaScript core applying the constraints twice. Untagged, as point-1.9 states the other result |  |
+| 1446 | point constrained to two contradictory grids | spec gap now filled | its value at load is point-1.9 (constraints in the order written). Its drags are point-2.4: a drag writes the constrained drop point and the constraints apply again, so two grids that don't work together move a drop at (3, 2.9) to (7, 5). Checked by point-2.4: two grids that don't work together move a drag twice | `point-1.9`, `point-2.4` |
 | 1499 | point constrained to grid and line | tag spec case | point-1.9: a grid, then a line, in the order written | point-1.9 |
 | 1635 | point constrained to graph | tag spec case | point-1.9: held inside its graph; the extends in a larger graph, each held inside its own graph and so apart from the original after a drag, are stated nowhere | point-1.9 |
 | 1662 | point constrained to graph 2 | duplicate | of the test above | point-1.9 |

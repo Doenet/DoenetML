@@ -568,10 +568,14 @@ expectedFailures:
 
 **Statement.** A point takes constraints as children: `<constrainToGrid/>`, `<constrainTo>` an
 object (a line, a point, a segment, a circle, a function's graph), `<constrainToGraph/>`,
-`<constrainToInterior>`. The point is where the constraint puts its coordinates, as written and
-after every drag, and `$P.constraintUsed` is `true`. Several objects in one `<constrainTo>` hold
-the point to the nearest of them; several constraints apply in the order written, each to where
-the one before put the point.
+`<constrainToInterior>`. The point shows its coordinates as the constraints put them, and
+`$P.constraintUsed` is `true`. Several objects in one `<constrainTo>` hold the point to the nearest
+of them. Several constraints apply in the order written, each to where the one before put the
+point.
+
+When a point is dragged, it comes to rest where its constraints put the point it was dropped at.
+This holds for one constraint, and for several that work together, such as a grid and then a line
+through its points.
 
 ```yaml case
 name: constrained to a grid
@@ -942,4 +946,43 @@ steps:
           references:
               - { ref: $P.x, value: 1.7 }
               - { ref: $P.y, value: 2.32175 }
+```
+
+### point-2.4: a drag writes the constrained drop point, which the constraints apply to again
+
+**Statement.** A drag writes the point it was dropped at, with the constraints applied, as the
+point's coordinates. The point then shows those coordinates with the constraints applied again, as
+it always shows its coordinates (point-1.9). When the constraints work together, applying them a
+second time changes nothing, so the drag rests where point-1.9 says. When they don't, such as two
+grids with different offsets, the second application can move the point again, so it comes to rest
+farther from the drop point than the constraints alone would put it.
+
+**Why.** Writing what the constraints show, rather than what was dropped, is how every value that
+snaps runs backward (INTERACTION-2.3). Decided in cells ADR 0080.
+
+```yaml case
+name: two grids that don't work together move a drag twice
+doenetML: |
+    <graph>
+      <point name="P" xs="1 3.1">
+        <constrainToGrid dx="2" dy="2"/>
+        <constrainToGrid dx="2" dy="2" xOffset="1" yOffset="1"/>
+      </point>
+    </graph>
+expect:
+    references:
+        - { ref: $P.coords, value: "(3,5)" }
+steps:
+    - do: drag
+      name: P
+      to: [3, 2.9]
+      expect:
+          references:
+              - { ref: $P.coords, value: "(7,5)" }
+    - do: drag
+      name: P
+      to: [0.2, 0.2]
+      expect:
+          references:
+              - { ref: $P.coords, value: "(3,3)" }
 ```
