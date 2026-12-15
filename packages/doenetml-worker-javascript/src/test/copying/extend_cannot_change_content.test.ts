@@ -541,6 +541,38 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
     });
 
     it(
+        "`type` on a list's extend suggests writing it on the source only where it can be written",
+        { tags: principle("REFERENCES-1.9") },
+        async () => {
+            // the source, and whether `type` can be written on it: on a
+            // `<list>` or a `copy` of one, not on an extend, a typed list
+            // tag or a property
+            const sources: [string, boolean][] = [
+                [`<list name="x" type="math">1</list>`, true],
+                [`<list name="ml">1</list><list name="x" copy="$ml"/>`, true],
+                [
+                    `<list name="ml" type="math">1</list><list name="x" extend="$ml"/>`,
+                    false,
+                ],
+                [`<mathList name="x">1</mathList>`, false],
+            ];
+            for (const [source, canWrite] of sources) {
+                const { core } = await createTestCore({
+                    doenetML: `${source}<list extend="$x" type="math"/>`,
+                });
+                const errors = getDiagnosticsByType(core).errors;
+                expect(errors.map((error) => error.code)).eqls([
+                    "doenet-e0056",
+                ]);
+                expect(errors[0].message.includes("write `type` on")).eq(
+                    canWrite,
+                );
+                expect(errors[0].message).contains("use `copy`");
+            }
+        },
+    );
+
+    it(
         "a module attribute on an extend of a <module> is an error, while the extend itself is not",
         { tags: principle("PLACEMENT-1.3") },
         async () => {

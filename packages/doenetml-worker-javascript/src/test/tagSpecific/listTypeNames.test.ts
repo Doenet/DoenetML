@@ -92,12 +92,13 @@ describe("the type a <list> names (LISTS-2.8) @group3", async () => {
     );
 
     it(
-        "text and boolean are types of their own: a math in them is e0076",
+        "text and boolean read an item as their tag does: one the tag can't read is e0076",
         { tags: principle("LISTS-2.8") },
         async () => {
             const { component, diagnostics } = await load(`
-    <list name="t" type="text"><number>1</number></list>
-    <list name="b" type="boolean"><math>x</math></list>
+    <list name="t" type="text"><line through="(0,0) (1,1)"/></list>
+    <list name="b" type="boolean"><circle/></list>
+    <list name="c" type="boolean"><point>(1,2)</point> true</list>
     `);
             expect((await component("t")).componentType).eq("_error");
             expect((await component("b")).componentType).eq("_error");
@@ -105,6 +106,10 @@ describe("the type a <list> names (LISTS-2.8) @group3", async () => {
                 "doenet-e0076",
                 "doenet-e0076",
             ]);
+            // a point is not true or false: a blank with a warning, as in
+            // a `<boolean>` (VALUES-1.4)
+            expect((await component("c")).componentType).eq("booleanList");
+            expect(codes(diagnostics.warnings)).eqls(["doenet-w0203"]);
         },
     );
 
@@ -385,7 +390,7 @@ describe("the type a <list> names (LISTS-2.8) @group3", async () => {
     <list name="l6">$ea <p>a</p></list>
     <list name="l7">$eq <line /></list>
     <list name="l8">$ec <math>x</math></list>
-    <list name="l9" type="text">$em</list>
+    <list name="l9" type="line">$em</list>
     <list name="l10" type="triangle">$eq</list>
     <list name="l11" type="content">$ea</list>
     <list name="l12" type="atom">$ec</list>
