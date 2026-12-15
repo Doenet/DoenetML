@@ -26,7 +26,6 @@ import {
     type HeadlessFlatDast,
     type HeadlessSavedState,
     serializedComponentsReviver,
-    showReferenceInRewrittenSource,
 } from "@doenet/utils";
 import { PublicDoenetMLCore } from "../CoreWorker";
 import { flatDastFromJS } from "../flatDast/flatDastFromJS";
@@ -368,7 +367,7 @@ export async function createJavascriptHeadlessCore({
         };
     }
 
-    const headlessCore: HeadlessCore = {
+    return {
         capabilities: { loadState: false, grading: true },
         variantIndex:
             typeof generatedVariant.index === "number"
@@ -445,23 +444,6 @@ export async function createJavascriptHeadlessCore({
             // does nothing.
             await core.flushPendingRenderers();
             return flatDastNow() as HeadlessFlatDast;
-        },
-
-        async showReference(ref, at) {
-            if (terminated) {
-                throw Error("This headless core has been terminated.");
-            }
-            // As an author would write it: in the source, in a second core
-            // made from this one's saved state (`@doenet/utils`).
-            return showReferenceInRewrittenSource({
-                core: headlessCore,
-                doenetML,
-                dast: lezerToDast(doenetML),
-                ref,
-                at,
-                create: (options) =>
-                    createJavascriptHeadlessCore({ ...options, flags, wasm }),
-            });
         },
 
         async getAnswers() {
@@ -554,7 +536,6 @@ export async function createJavascriptHeadlessCore({
             await release();
         },
     };
-    return headlessCore;
 }
 
 /**
