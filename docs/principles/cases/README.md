@@ -105,27 +105,34 @@ An `expect` has any of:
   left out on both sides: no case says anything about them. A diagnostic's `marks` is the source
   text between the offsets of the `position` the core reports with it (`getDiagnostics`).
 
-- `references`: what references show, written where the document doesn't have them, each
-  `{ "ref", "at", "shows", "value" }`:
+- `showsOf`: what single drawn components show, each `{ "name", "shows" }`: `name` the
+  component, a path from the root as a step's name is (`p`, `sec.p`, `r[2].m`); `shows` what that
+  component's part of the document shows, in the form below. A component the document doesn't
+  draw (in a `<setup>`, hidden, or inside something hidden) fails the check.
+
+- `references`: what references are, written where the document doesn't have them, each
+  `{ "ref", "at", "value" }`:
     - `ref`: the reference, as an author writes it (`$P.x`, `$m.x[3].y`).
     - `at` (optional): where it is written, a path from the root (`$sec2`, `$r[2]`). It means
       the same as writing the reference as the last child of that component, so one case can
       check that `$x` is one thing in one scope and another in another. Without it, the reference
-      is written at the end of the document. `at` names a component whose content may hold a
-      `<span>`.
-    - `shows` (optional): what the reference shows, in the form below.
-    - `value` (optional): what it is, exactly, compared in a form both cores share: a number at
+      is written at the end of the document. `at` names an element written in the document whose
+      content may hold a `<setup>`; in a repeat, the reference is written in the template and read
+      in the iteration the path names.
+    - `value`: what it is, exactly, compared in a form both cores share: a number at
       full precision (`32.252609`, where `shows` would read `32`); a math, written as text,
       compared as math through math-expressions (`"(2,3)"`); a boolean or a text as it is; a
       list, entry by entry (`[2, 3]`).
 
-  The check doesn't change the document: the core reads it through `HeadlessCore.showReference`,
-  which writes the reference into the source and loads that in a second core from the first
-  one's saved state. So a reference check sees the document as a reload would restore it: an
-  edit typed and not entered reads as entered (SAVING-2.4), even while the document doesn't show
-  it entered. On the JavaScript core, after an `editText` of `ti` to `hello`, the document's
-  `<p>$ti</p>` shows nothing while a reference check of `$ti` shows `hello`. What the document
-  shows before the edit is entered is checked with `shows`.
+  Before the document is loaded, the runner writes each of the case's reference checks into the
+  source, in a `<setup>` that is the last child of the element `at` names, or at the document's
+  end (`<setup><span name="referenceCheck_1">$P.x</span></setup>`), and loads that source; a check
+  reads the values of what the span holds (`getChildren`, `readProperties`), after the load and
+  after each step. A setup isn't drawn, so a reference check has no `shows` (the runner refuses
+  one): write the reference in the document and check `shows` or `showsOf`. The injected setup is
+  part of the source the core loads: what it saves on a `reload` is that source's state, a
+  reference in error draws its error box at the setup's place, and the diagnostics the injected
+  text causes are left out of `diagnostics`, the others marked in the case's own source.
 
 ### `shows`
 

@@ -70,6 +70,26 @@ export function latexToText(latex: string): string {
 
 /** What `flatDast` shows, as one line of text. */
 export function shows(flatDast: HeadlessFlatDast): string {
+    return renderer(flatDast).document();
+}
+
+/**
+ * What the component `componentIdx` shows where it is drawn in `flatDast`:
+ * the `shows` of the element whose `data.id` it is, read the same way as
+ * the whole document. `null` if the document draws no such element: none
+ * was made for it (in a `<setup>`), or it is hidden or inside something
+ * hidden or not drawn.
+ */
+export function showsOf(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): string | null {
+    return renderer(flatDast).component(componentIdx);
+}
+
+/** The `shows` of a flat DAST: of the whole document, or of one drawn
+ * component. */
+function renderer(flatDast: HeadlessFlatDast) {
     const elementOf = (child: HeadlessFlatDastContent): Element | null =>
         typeof child === "string"
             ? null
@@ -165,7 +185,36 @@ export function shows(flatDast: HeadlessFlatDast): string {
         return el.children.map(render).join("");
     }
 
-    return flatDast.children.map(render).join("");
+    /** The id in `elements` of the element drawn for `componentIdx`,
+     * found from the root through what is drawn. */
+    function drawnId(
+        children: HeadlessFlatDastContent[],
+        componentIdx: number,
+    ): number | null {
+        for (const child of children) {
+            if (typeof child === "string") continue;
+            const element = elementOf(child);
+            if (!element || propsOf(element).hidden === true) continue;
+            if (
+                element.type === "element" &&
+                NOT_DRAWN.has((element as HeadlessFlatDastElement).name)
+            ) {
+                continue;
+            }
+            if (element.data?.id === componentIdx) return child.id;
+            const inside = drawnId(element.children ?? [], componentIdx);
+            if (inside !== null) return inside;
+        }
+        return null;
+    }
+
+    return {
+        document: () => flatDast.children.map(render).join(""),
+        component(componentIdx: number): string | null {
+            const id = drawnId(flatDast.children, componentIdx);
+            return id === null ? null : render({ id });
+        },
+    };
 }
 
 /** What `shows` compares: whitespace and commas aside, and a box as `⟦⟧`,

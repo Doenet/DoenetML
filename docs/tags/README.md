@@ -83,49 +83,69 @@ expectedFailures:
     cells: { ref: "#3163", reason: "a point has two coordinates: three are refused" }
 ```
 
+### Checks of one component
+
+`showsOf` lists what single drawn components show, each `{ name, shows }`: `name` is a path from
+the root, as a step's (`p`, `sec.p`, `r[2].m`), and `shows` is read as a case's `shows` is, from
+that component's part of the document:
+
+```yaml
+expect:
+    shows: "(2,3) 2, 3"
+    showsOf:
+        - { name: xs, shows: "2, 3" }
+```
+
+A component the document doesn't draw (in a `<setup>`, hidden, or inside something hidden) fails
+the check: it shows nothing to compare.
+
 ### Reference checks
 
-An `expect`, after the load or after a step, may list `references`: what a reference shows, or
-its exact value, written where the document doesn't have it.
+An `expect`, after the load or after a step, may list `references`: a reference's exact value,
+written where the document doesn't have it.
 
 ```yaml
 expect:
     references:
-        - { ref: $P.x, shows: "2", value: 2 }
+        - { ref: $P.x, value: 2 }
         - { ref: $P.coords, value: "(2,3)" }
-        - { ref: $x, at: $sec2, shows: "5" }
+        - { ref: $x, at: $sec2, value: 5 }
 ```
 
 - `ref`: the reference, as an author writes it.
 - `at` (optional): where it is written, a path from the root (`$sec2`, `$r[2]`): it means the same
   as writing the reference as the last child of that component, so one case can check that `$x` is
   one thing in one scope and another in another. Without it, the reference is written at the
-  document's end. `at` names a component whose content may hold a `<span>`.
-- `shows`: what it shows, compared as a case's `shows` is.
+  document's end. In a repeat (`$r[2]`), it is written in the template, so in every iteration, and
+  the check reads the iteration the path names.
 - `value`: what it is, exactly: a number at full precision; a math, written as text, compared as
   math through math-expressions; a boolean or a text as it is; a list, entry by entry.
 
-The check doesn't change the document: the core reads it through `HeadlessCore.showReference`,
-which writes the reference into the source, in a `<span name="showReference_">`, and loads that
-in a second core from the first one's saved state. So a reference check sees the document as a
-reload would restore it: an edit typed and not entered reads as entered (SAVING-2.4), even while
-the document doesn't show it entered. On the JavaScript core, after an `editText` of `ti` to
-`hello`, the document's `<p>$ti</p>` shows nothing while a reference check of `$ti` shows `hello`.
-What the document shows before the edit is entered is checked with `shows`.
+Before the case's document is loaded, the runner writes each of its reference checks into the
+source, in a `<setup>` that is the last child of the element `at` names (or at the document's
+end): `<setup><span name="referenceCheck_1">$P.x</span></setup>`. The core loads that source, and
+the check reads the span's content after the load and after each step, as live as any reference
+in the document. A setup isn't drawn and doesn't change the scope of its parent's other
+children, so the document shows what it would without it. The diagnostics the injected text
+causes are left out of the case's `diagnostics`, and the others are marked in the case's own
+source.
 
 ### Limits
 
-- A reference check costs a load: each one makes a second core. Keep them to what `shows` can't
-  say.
-- With `at` in a repeat (`at: $r[2]`), the reference is written in the repeat's template, so in
-  every iteration, and on the JavaScript core the second core loses what was done in the
-  iterations after the first (a drag of `$r[2].P` reads as not done). The cells core keeps it.
-- `shows` reads the text a component shows. Math shown as LaTeX the comparison can't read (a
-  `\frac`) and a label held only in a property (`labelIsName`) aren't seen: check a `value`
-  instead.
+- A reference check has no `shows`: what is in a `<setup>` isn't drawn. To check what a reference
+  shows, write it in the document and check `shows` or `showsOf`; the runner refuses a reference
+  check with `shows`.
+- The injected `<setup>` is part of the source the core loads. A document can't use the names
+  `referenceCheck_…`; `at` names an element written in the document whose content may hold a
+  `<setup>`; and the document's saved state, on a `reload`, is the state of that source.
+- A reference read in an error (`$P.nonexistent`) draws its error box at the setup's place, so
+  the document's `shows` has it there too.
+- A math shown as LaTeX the comparison can't read (a `\frac`) and a label held only in a property
+  (`labelIsName`) aren't seen by `shows`: check a `value` instead. A label that holds a math has
+  LaTeX as its `value` (`\(1\)`): check what it shows instead.
 - A point's `value` is its coordinates (`coords`), and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
-  its entries (`$P.x1`, `$P.x2`).
+  its entries (`$P.x1`, `$P.x2`), or by what it shows.
 - What is rendered (a label's position, a style, an off-graph indicator) and grading aren't
   checked yet.
 

@@ -139,6 +139,40 @@ describe("Spec-file cases", () => {
         expect(caseProblems({ name: "x", doenetML: "", expect: {} })).eqls([]);
     });
 
+    it("refuses a reference check with shows, or with no value", () => {
+        const problems = (references: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: { references } });
+        expect(problems([{ ref: "$P.x", value: 1 }])).eqls([]);
+        expect(problems([{ ref: "$P.x", value: 1, at: "$s" }])).eqls([]);
+        expect(problems([{ ref: "$P.x", shows: "1", value: 1 }]).join()).match(
+            /\$P\.x: a reference check has no shows \(it is written in a <setup>, which isn't drawn\)/,
+        );
+        expect(problems([{ ref: "$P.x" }])).eqls([
+            "expect: $P.x checks no value",
+        ]);
+        expect(problems([{ value: 1 }])).eqls([
+            "expect: a reference check has no ref",
+        ]);
+    });
+
+    it("checks the form of showsOf", () => {
+        const problems = (showsOf: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: { showsOf } });
+        expect(problems([{ name: "p", shows: "(1,2)" }])).eqls([]);
+        expect(problems({ name: "p", shows: "x" })).eqls([
+            "expect: showsOf is not a list",
+        ]);
+        expect(problems([{ shows: "x" }])).eqls([
+            "expect: a showsOf check has no name",
+        ]);
+        expect(problems([{ name: "p", shows: ["graph"] }])).eqls([
+            "expect: showsOf p: shows is not text (quote it)",
+        ]);
+        expect(problems([{ name: "p", shows: "x", value: 1 }])).eqls([
+            'expect: showsOf p: unknown key "value"',
+        ]);
+    });
+
     it("reads every file of cases, and every case is well formed and names known ids", () => {
         const files = readCaseFiles();
         expect(files.length).toBeGreaterThan(10);

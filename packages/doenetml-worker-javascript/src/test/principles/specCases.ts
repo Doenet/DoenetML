@@ -53,23 +53,32 @@ export type ExpectedDiagnostic = {
     quotes?: string[];
 };
 
-/** A check of what a reference shows, written where the case's document
- * doesn't have it: `HeadlessCore.showReference`. */
+/** A check of what a reference is, written where the case's document
+ * doesn't have it: in a `<setup>` the runner writes into the source
+ * (`./referenceChecks.ts`). Content in a setup isn't drawn, so a reference
+ * check has a `value` and no `shows`. */
 export type ReferenceCheck = {
     /** The reference, as an author writes it: `$P.x`, `$m.x[3].y`. */
     ref: string;
     /** Where it is written, as a path from the root (`$sec2`, `$r[2]`);
      * the document's end when left out. */
     at?: string;
-    /** What it shows, as `shows` is written. */
-    shows?: string;
     /** Its value, exactly: a number, a math (as text, compared as math),
      * a boolean or a text, or a list of them, entry by entry. */
-    value?: unknown;
+    value: unknown;
+};
+
+/** A check of what one drawn component shows. */
+export type ShowsOfCheck = {
+    /** The component, as a path from the root (`p`, `$sec.p`, `r[2].m`). */
+    name: string;
+    /** What it shows, as `shows` is written. */
+    shows: string;
 };
 
 export type Expectation = {
     shows?: string;
+    showsOf?: ShowsOfCheck[];
     diagnostics?: ExpectedDiagnostic[];
     references?: ReferenceCheck[];
 };
@@ -114,8 +123,9 @@ const CASE_KEYS = new Set([
     "steps",
     "expectedFailures",
 ]);
-const EXPECT_KEYS = new Set(["shows", "diagnostics", "references"]);
-const REFERENCE_KEYS = new Set(["ref", "at", "shows", "value"]);
+const EXPECT_KEYS = new Set(["shows", "showsOf", "diagnostics", "references"]);
+const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
+const SHOWS_OF_KEYS = new Set(["name", "shows"]);
 
 /** What is wrong with a case's form, as sentences; none when it is
  * well formed. The JSON cases are checked the same way. */
@@ -166,20 +176,41 @@ export function caseProblems(c: any): string[] {
                     continue;
                 }
                 for (const key of Object.keys(r)) {
-                    if (!REFERENCE_KEYS.has(key)) {
+                    if (key === "shows") {
+                        problems.push(
+                            `${where}: ${r.ref}: a reference check has no shows (it is written in a <setup>, which isn't drawn): check its value, or write the reference in the document and check what it shows with shows or showsOf`,
+                        );
+                    } else if (!REFERENCE_KEYS.has(key)) {
                         problems.push(
                             `${where}: ${r.ref}: unknown key "${key}"`,
                         );
                     }
                 }
-                if (r.shows === undefined && r.value === undefined) {
-                    problems.push(
-                        `${where}: ${r.ref} checks neither shows nor value`,
-                    );
+                if (r.value === undefined) {
+                    problems.push(`${where}: ${r.ref} checks no value`);
                 }
-                if (r.shows !== undefined && typeof r.shows !== "string") {
+            }
+        }
+        if (e.showsOf !== undefined) {
+            if (!Array.isArray(e.showsOf)) {
+                problems.push(`${where}: showsOf is not a list`);
+                continue;
+            }
+            for (const s of e.showsOf) {
+                if (typeof s?.name !== "string" || s.name === "") {
+                    problems.push(`${where}: a showsOf check has no name`);
+                    continue;
+                }
+                for (const key of Object.keys(s)) {
+                    if (!SHOWS_OF_KEYS.has(key)) {
+                        problems.push(
+                            `${where}: showsOf ${s.name}: unknown key "${key}"`,
+                        );
+                    }
+                }
+                if (typeof s.shows !== "string") {
                     problems.push(
-                        `${where}: ${r.ref}: shows is not text (quote it)`,
+                        `${where}: showsOf ${s.name}: shows is not text (quote it)`,
                     );
                 }
             }

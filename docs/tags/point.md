@@ -104,7 +104,7 @@ doenetML: |
     <point name="Q">$A$P</point>
 expect:
     references:
-        - { ref: $Q, shows: "(1,5)" }
+        - { ref: $Q, value: "(1,5)" }
 expectedFailures:
     cells: { ref: "#3163", reason: "a matrix times a point is (NaN, NaN)" }
 ```
@@ -253,11 +253,11 @@ name: the coordinates as properties
 doenetML: <point name="P">(2,3)</point>
 expect:
     references:
-        - { ref: $P.x, shows: "2", value: 2 }
-        - { ref: $P.y, shows: "3", value: 3 }
+        - { ref: $P.x, value: 2 }
+        - { ref: $P.y, value: 3 }
         - { ref: $P.x1, value: 2 }
         - { ref: $P.x2, value: 3 }
-        - { ref: $P.coords, shows: "(2,3)", value: "(2,3)" }
+        - { ref: $P.coords, value: "(2,3)" }
         - { ref: $P, value: "(2,3)" }
 ```
 
@@ -275,10 +275,13 @@ expectedFailures:
 
 ```yaml case
 name: xs is the list of its coordinates
-doenetML: <point name="P">(2,3)</point>
+doenetML: |
+    <point name="P">(2,3)</point>
+    <p name="xs">$P.xs</p>
 expect:
-    references:
-        - { ref: $P.xs, shows: "2, 3" }
+    shows: "(2,3) 2, 3"
+    showsOf:
+        - { name: xs, shows: "2, 3" }
 expectedFailures:
     cells: { ref: "#3163", reason: "a point has no xs property: an error box" }
 ```
@@ -343,7 +346,7 @@ doenetML: <graph><point name="P">(1,2)</point></graph>
 expect:
     shows: "[graph]"
     references:
-        - { ref: $P, shows: "(1,2)" }
+        - { ref: $P, value: "(1,2)" }
 steps:
     - do: drag
       name: P
@@ -793,7 +796,7 @@ name: a label child
 doenetML: <graph><point name="B">(3,4)<label>here</label></point></graph>
 expect:
     references:
-        - { ref: $B.label, shows: "here", value: "here" }
+        - { ref: $B.label, value: "here" }
 ```
 
 ```yaml case
@@ -810,16 +813,17 @@ expectedFailures:
 name: a label written from the point's own coordinates
 doenetML: |
     <graph><point name="P">(1,2)<label>$P.x</label></point></graph>
+    <p name="l">$P.label</p>
 expect:
-    references:
-        - { ref: $P.label, shows: "1" }
+    showsOf:
+        - { name: l, shows: "1" }
 steps:
     - do: drag
       name: P
       to: [3, 4]
       expect:
-          references:
-              - { ref: $P.label, shows: "3" }
+          showsOf:
+              - { name: l, shows: "3" }
 ```
 
 ---

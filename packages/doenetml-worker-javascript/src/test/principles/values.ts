@@ -1,7 +1,7 @@
 /**
  * A reference check's `value` (`docs/principles/cases/README.md`), compared
  * in a form both cores share, from the components a reference makes
- * (`HeadlessCore.showReference`) and their `value` properties, which each
+ * (`./referenceChecks.ts`) and their `value` properties, which each
  * core writes its own way (the JavaScript core a math as a tree, the cells
  * core as text):
  *
@@ -15,9 +15,7 @@
  *   entry of the one value it makes.
  */
 import me from "math-expressions";
-import type { HeadlessReferenceShown } from "@doenet/utils";
-
-type Made = HeadlessReferenceShown["components"][number];
+import type { MadeComponent as Made } from "./referenceChecks";
 
 /** The operators a math-expressions tree starts with. */
 const OPERATORS = new Set(
