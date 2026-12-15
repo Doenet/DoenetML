@@ -2,8 +2,8 @@
 
 What a `<point>` does: where its coordinates come from, what its properties give, how a reader
 drags it, and what holds it in place. This is a tag spec ([README](README.md)): each statement has
-an id, `point-t.n`, where tier 1 is what authors are told and tier 2 an invariant that follows from
-it, and under it the cases that check it, run on the JavaScript core and the cells core. What
+an id from what it says, `point.coordinates`, and under it the cases that check it, run on the
+JavaScript core and the cells core. The statements are grouped under headings that carry no id. What
 every graphical object shares (`fixed`, `fixLocation`, `draggable`, a drag passing back through
 what the point is written from) is stated by the principles, INHERITANCE and INTERACTION; a
 statement here names the principle and checks only what is particular to a point.
@@ -13,14 +13,19 @@ graph showing its coordinates, `(1, 2)`, and a graph `[graph]`; a reference chec
 shows, or its exact `value`, written at the end of the document (or inside `at`) without
 changing it.
 
----
+## Coordinates
 
-### point-1.1: a point's coordinates are written as its content, a tuple in brackets
+### point.coordinates: a point's coordinates are one value, a tuple or a vector in brackets, written as its content or in `coords`
 
-**Statement.** `<point>(1, 2)</point>` is the point (1, 2), and `(1, 2, 3)` a point of three
-dimensions. The content may be any math whose value is a tuple or a vector: arithmetic on points
-and tuples, a `<vector>`, a reference to a point or a math. A single value is a point of one
-dimension. A point with no coordinates is the origin, (0, 0).
+**Statement.** A point's coordinates are one value, a tuple or a vector in brackets, written as
+its content or in `coords`. `<point>(1, 2)</point>` is the point (1, 2), and `(1, 2, 3)` a point of
+three dimensions. The content may be any math whose value is a tuple or a vector: arithmetic on
+points and tuples, a `<vector>`, a reference to a point or a math. A vector in angle brackets,
+`⟨5,6⟩`, gives the coordinates 5 and 6. A single value is a point of one dimension. A point with no
+coordinates is the origin, (0, 0). A comma outside brackets, as in `<point>1, 2</point>` or
+`coords="1, 2"`, is an error at the point. An array in square brackets, `[5,6]`, isn't
+coordinates: it gives a blank coordinate, with a warning at the point suggesting `(5,6)`
+(VALUES-2.6).
 
 ```yaml case
 name: a tuple as content
@@ -109,7 +114,33 @@ expectedFailures:
     cells: { ref: "#3163", reason: "a matrix times a point is (NaN, NaN)" }
 ```
 
-### point-1.2: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes
+```yaml case
+name: a comma outside brackets is an error
+doenetML: <point name="P">1, 2</point>
+expect:
+    diagnostics:
+        - { level: error, marks: '<point name="P">1, 2</point>', code: doenet-e0098 }
+```
+
+```yaml case
+name: an array gives a blank coordinate, with a warning
+doenetML: <point name="P">[5,6]</point>
+expect:
+    shows: "＿"
+    diagnostics:
+        - { level: warning, marks: '<point name="P">[5,6]</point>', quotes: ["(5, 6)"] }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the array is read as the coordinates (5, 6), with no diagnostic" }
+```
+
+```yaml case
+name: a vector in angle brackets gives its coordinates
+doenetML: <point name="P">⟨5,6⟩</point>
+expect:
+    shows: "(5,6)"
+```
+
+### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes
 
 **Statement.** `coords="(1, 2)"` gives the whole location as one value, as the content does, and
 `xs="1 2"` gives it as a list of coordinates. `x`, `y` and `z` give one coordinate each. A
@@ -162,7 +193,7 @@ expect:
     shows: "(1,2) (2,1)"
 ```
 
-### point-1.3: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
+### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content
 
 **Statement.** Each coordinate is taken from `x`, `y` or `z` first, then from `coords` or `xs`, then
 from the point's content: `<point x="3">(5,6)</point>` is (3, 6), and `<point xs="2 3" x="5"/>`
@@ -208,40 +239,7 @@ expectedFailures:
     cells: { ref: "#3163", reason: "no warning for the content not used" }
 ```
 
-### point-1.4: coordinates are written in brackets, as one value
-
-**Statement.** A comma outside brackets, as in `<point>1, 2</point>` or `coords="1, 2"`, is an error
-at the point. An array in square brackets, `[5,6]`, isn't coordinates: it gives a blank coordinate,
-with a warning at the point suggesting `(5,6)` (VALUES-2.6). A vector in angle brackets, `⟨5,6⟩`,
-gives the coordinates 5 and 6.
-
-```yaml case
-name: a comma outside brackets is an error
-doenetML: <point name="P">1, 2</point>
-expect:
-    diagnostics:
-        - { level: error, marks: '<point name="P">1, 2</point>', code: doenet-e0098 }
-```
-
-```yaml case
-name: an array gives a blank coordinate, with a warning
-doenetML: <point name="P">[5,6]</point>
-expect:
-    shows: "＿"
-    diagnostics:
-        - { level: warning, marks: '<point name="P">[5,6]</point>', quotes: ["(5, 6)"] }
-expectedFailures:
-    cells: { ref: "#3163", reason: "the array is read as the coordinates (5, 6), with no diagnostic" }
-```
-
-```yaml case
-name: a vector in angle brackets gives its coordinates
-doenetML: <point name="P">⟨5,6⟩</point>
-expect:
-    shows: "(5,6)"
-```
-
-### point-1.5: its coordinates are its properties, and an index selects one
+### point.properties: its coordinates are its properties, and an index selects one
 
 **Statement.** `$P.x`, `$P.y` and `$P.z` are its coordinates; `$P.xs` is the list of them,
 `$P.coords` the point's value, and `$P.numDimensions` how many it has. An index selects a
@@ -336,7 +334,9 @@ expect:
         - { ref: $P.y, value: 0.0672854 }
 ```
 
-### point-1.6: a reader drags a point; the drag lands where the point's coordinates come from
+## Dragging
+
+### point.drag: a reader drags a point; the drag lands where the point's coordinates come from
 
 **Statement.** A point in a graph can be dragged. A drag asks for new coordinates, and each
 coordinate passes the change back to what it is written from (INTERACTION-1.2): a number written
@@ -471,75 +471,103 @@ steps:
       expect: { shows: "(6,3) [graph] (7,-1) (-9,9)" }
 ```
 
-### point-1.7: points may be written from each other, both ways, without a cycle
+### point.drag-keeps-dimension: a drag never changes a point's dimension, and keeps a coordinate it doesn't move
 
-**Statement.** A point's coordinate may come from another point whose coordinate comes from the
-first, as long as no coordinate comes from itself: `<point name="P1" x="$P2.y" y="2"/>` and
-`<point name="P2" x="$P1.y" y="1"/>` are (1, 2) and (2, 1). Each can be dragged, and the other
-follows. A coordinate may come from the point's own other coordinate,
-`(3, 2$P.x+1)`.
+**Statement.** A drag gives a point new values of the coordinates it moves in, and keeps the
+others: a point of three dimensions dragged in a graph keeps its `z` (INTERACTION-1.6).
 
 ```yaml case
-name: two points written from each other
+name: z is kept by a drag
 doenetML: |
-    <graph><point name="P1" x="$P2.y" y="2"/><point name="P2" x="$P1.y" y="1"/></graph>
-    <p>$P1 $P2</p>
+    <graph><point name="A" z="7" xs="1"/><point name="B" z="7">(1)</point></graph>
+    <p>$A $B</p>
 expect:
-    shows: "[graph] (1,2) (2,1)"
+    shows: "[graph] (1,0,7) (1,0,7)"
 steps:
     - do: drag
-      name: P1
-      to: [3, 4]
-      expect: { shows: "[graph] (3,4) (4,3)" }
+      name: A
+      to: [-1, -2]
+      expect: { shows: "[graph] (-1,-2,7) (1,0,7)" }
     - do: drag
-      name: P2
-      to: [5, 6]
-      expect: { shows: "[graph] (6,5) (5,6)" }
+      name: B
+      to: [-1, -2]
+      expect: { shows: "[graph] (-1,-2,7) (-1,-2,7)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a point has two coordinates: z is refused" }
 ```
 
-```yaml case
-name: the same, written as content
-doenetML: |
-    <graph><point name="P1">($P2.y, 2)</point><point name="P2">($P1.y, 1)</point></graph>
-    <p>$P1 $P2</p>
-expect:
-    shows: "[graph] (1,2) (2,1)"
-```
+### point.drag-saved: a dragged point is saved where it was dragged, constraints included
+
+**Statement.** A reload restores a dragged point where the drag left it, after its constraints
+(SAVING-2.1).
 
 ```yaml case
-name: three points in a ring
+name: a point constrained to a function, dragged, then reloaded
+principle: SAVING-2.1
 doenetML: |
     <graph>
-      <point name="A">($C.y, 7)</point>
-      <point name="B">($A.y, -2)</point>
-      <point name="C">($B.y, 5)</point>
+      <function name="f">-0.25*x^3+1.5*x+1</function>
+      <point name="P"><constrainTo>$f</constrainTo></point>
     </graph>
-    <p>$A $B $C</p>
 expect:
-    shows: "[graph] (5,7) (7,-2) (-2,5)"
-```
-
-```yaml case
-name: a coordinate written from the point's other coordinate
-doenetML: |
-    <graph><point name="P1">(3, 2$P1.x+1)</point><point name="P2">(2$P2.y+1, 3)</point></graph>
-    <p>$P1 $P2</p>
-expect:
-    shows: "[graph] (3,7) (7,3)"
+    references:
+        - { ref: $P.x, value: 0 }
+        - { ref: $P.y, value: 1 }
 steps:
     - do: drag
-      name: P1
-      to: [-3, 5]
-      expect: { shows: "[graph] (-3,-5) (7,3)" }
-    - do: drag
-      name: P2
-      to: [9, -7]
-      expect: { shows: "[graph] (-3,-5) (9,4)" }
-expectedFailures:
-    cells: { ref: "#3163", reason: "the drag solves x from the dropped y: (2,5) where (-3,-5) is meant" }
+      name: P
+      to: [1.7, 0.4]
+      expect:
+          references:
+              - { ref: $P.x, value: 1.7 }
+              - { ref: $P.y, value: 2.32175 }
+    - do: reload
+      expect:
+          references:
+              - { ref: $P.x, value: 1.7 }
+              - { ref: $P.y, value: 2.32175 }
 ```
 
-### point-1.8: `draggable`, `fixed` and `fixLocation` hold a point as they hold every graphical object
+### point.drag-constrained: a drag writes the constrained drop point, which the constraints apply to again
+
+**Statement.** A drag writes the point it was dropped at, with the constraints applied, as the
+point's coordinates. The point then shows those coordinates with the constraints applied again, as
+it always shows its coordinates (point.constraints). When the constraints work together, applying
+them a second time changes nothing, so the drag rests where point.constraints says. When they
+don't, such as two grids with different offsets, the second application can move the point again,
+so it comes to rest farther from the drop point than the constraints alone would put it.
+
+**Why.** Writing what the constraints show, rather than what was dropped, is how every value that
+snaps runs backward (INTERACTION-2.3). Decided in cells ADR 0080.
+
+```yaml case
+name: two grids that don't work together move a drag twice
+doenetML: |
+    <graph>
+      <point name="P" xs="1 3.1">
+        <constrainToGrid dx="2" dy="2"/>
+        <constrainToGrid dx="2" dy="2" xOffset="1" yOffset="1"/>
+      </point>
+    </graph>
+expect:
+    references:
+        - { ref: $P.coords, value: "(3,5)" }
+steps:
+    - do: drag
+      name: P
+      to: [3, 2.9]
+      expect:
+          references:
+              - { ref: $P.coords, value: "(7,5)" }
+    - do: drag
+      name: P
+      to: [0.2, 0.2]
+      expect:
+          references:
+              - { ref: $P.coords, value: "(3,3)" }
+```
+
+### point.fixed: `draggable`, `fixed` and `fixLocation` hold a point as they hold every graphical object
 
 **Statement.** `draggable="false"` refuses the reader's drag (INHERITANCE-1.3), `fixLocation`
 any change of where it is (INHERITANCE-1.2), `fixed` any change at all (INHERITANCE-1.1). Each
@@ -567,7 +595,9 @@ expectedFailures:
     cells: { ref: "#3163", reason: "draggable reads as a number, 1 or 0" }
 ```
 
-### point-1.9: a constraint written in a point holds it where the constraint says
+## Constraints and attraction
+
+### point.constraints: a constraint written in a point holds it where the constraint says
 
 **Statement.** A point takes constraints as children: `<constrainToGrid/>`, `<constrainTo>` an
 object (a line, a point, a segment, a circle, a function's graph), `<constrainToGraph/>`,
@@ -596,7 +626,7 @@ steps:
 
 ```yaml case
 name: constraintUsed says a constraint applied
-principle: point-1.10
+principle: point.attraction
 doenetML: |
     <graph>
       <point name="P" xs="1.2 3.6"><constrainToGrid/></point>
@@ -719,7 +749,7 @@ steps:
               - { ref: $A.y, value: 3 }
 ```
 
-### point-1.10: an attraction moves a point only when it is near
+### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the
 object only when it is within a threshold of it; elsewhere the point stays where it is put, and
@@ -793,84 +823,77 @@ steps:
       expect: { shows: "[graph] (-4.1,7.4)" }
 ```
 
-### point-1.11: a point's label
+## References
 
-**Statement.** A `<label>` child labels the point, and `labelIsName` labels it with its name.
-`$P.label` is the label's text.
+### point.written-from-each-other: points may be written from each other, both ways, without a cycle
 
-```yaml case
-name: a label child
-doenetML: <graph><point name="B">(3,4)<label>here</label></point></graph>
-expect:
-    references:
-        - { ref: $B.label, value: "here" }
-```
+**Statement.** A point's coordinate may come from another point whose coordinate comes from the
+first, as long as no coordinate comes from itself: `<point name="P1" x="$P2.y" y="2"/>` and
+`<point name="P2" x="$P1.y" y="1"/>` are (1, 2) and (2, 1). Each can be dragged, and the other
+follows. A coordinate may come from the point's own other coordinate,
+`(3, 2$P.x+1)`.
 
 ```yaml case
-name: a label written from another point's label
+name: two points written from each other
 doenetML: |
-    <graph><point name="P1"><label>P</label>(5,6)</point><point name="P2">(1,3)<label>$P1.label'</label></point></graph>
+    <graph><point name="P1" x="$P2.y" y="2"/><point name="P2" x="$P1.y" y="1"/></graph>
+    <p>$P1 $P2</p>
 expect:
-    references:
-        - { ref: $P1.label, value: "P" }
-        - { ref: $P2.label, value: "P'" }
-```
-
-```yaml case
-name: labelIsName
-doenetML: <graph><point name="A" labelIsName>(1,2)</point></graph>
-expect:
-    references:
-        - { ref: $A.label, value: "A" }
-expectedFailures:
-    cells: { ref: "#3163", reason: "a point has no label property: an error box" }
-```
-
-```yaml case
-name: a label written from the point's own coordinates
-doenetML: |
-    <graph><point name="P">(1,2)<label>$P.x</label></point></graph>
-    <p name="l">$P.label</p>
-expect:
-    showsOf:
-        - { name: l, shows: "1" }
+    shows: "[graph] (1,2) (2,1)"
 steps:
     - do: drag
-      name: P
+      name: P1
       to: [3, 4]
-      expect:
-          showsOf:
-              - { name: l, shows: "3" }
+      expect: { shows: "[graph] (3,4) (4,3)" }
+    - do: drag
+      name: P2
+      to: [5, 6]
+      expect: { shows: "[graph] (6,5) (5,6)" }
 ```
-
----
-
-### point-2.1: a drag never changes a point's dimension, and keeps a coordinate it doesn't move
-
-**Statement.** A drag gives a point new values of the coordinates it moves in, and keeps the
-others: a point of three dimensions dragged in a graph keeps its `z` (INTERACTION-1.6).
 
 ```yaml case
-name: z is kept by a drag
+name: the same, written as content
 doenetML: |
-    <graph><point name="A" z="7" xs="1"/><point name="B" z="7">(1)</point></graph>
-    <p>$A $B</p>
+    <graph><point name="P1">($P2.y, 2)</point><point name="P2">($P1.y, 1)</point></graph>
+    <p>$P1 $P2</p>
 expect:
-    shows: "[graph] (1,0,7) (1,0,7)"
-steps:
-    - do: drag
-      name: A
-      to: [-1, -2]
-      expect: { shows: "[graph] (-1,-2,7) (1,0,7)" }
-    - do: drag
-      name: B
-      to: [-1, -2]
-      expect: { shows: "[graph] (-1,-2,7) (-1,-2,7)" }
-expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: z is refused" }
+    shows: "[graph] (1,2) (2,1)"
 ```
 
-### point-2.2: a reference to a point is the point; a copy is a new point
+```yaml case
+name: three points in a ring
+doenetML: |
+    <graph>
+      <point name="A">($C.y, 7)</point>
+      <point name="B">($A.y, -2)</point>
+      <point name="C">($B.y, 5)</point>
+    </graph>
+    <p>$A $B $C</p>
+expect:
+    shows: "[graph] (5,7) (7,-2) (-2,5)"
+```
+
+```yaml case
+name: a coordinate written from the point's other coordinate
+doenetML: |
+    <graph><point name="P1">(3, 2$P1.x+1)</point><point name="P2">(2$P2.y+1, 3)</point></graph>
+    <p>$P1 $P2</p>
+expect:
+    shows: "[graph] (3,7) (7,3)"
+steps:
+    - do: drag
+      name: P1
+      to: [-3, 5]
+      expect: { shows: "[graph] (-3,-5) (7,3)" }
+    - do: drag
+      name: P2
+      to: [9, -7]
+      expect: { shows: "[graph] (-3,-5) (9,4)" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "the drag solves x from the dropped y: (2,5) where (-3,-5) is meant" }
+```
+
+### point.reference: a reference to a point is the point; a copy is a new point
 
 **Statement.** `$P` and `<point extend="$P"/>` are the point again (REFERENCES-1.2, REFERENCES-1.4): dragging
 either moves both. A `copy="$P"` is a point of its own, starting where `P` is written.
@@ -919,73 +942,54 @@ steps:
       expect: { shows: "[graph] (1,2) (3,4)" }
 ```
 
-### point-2.3: a dragged point is saved where it was dragged, constraints included
+## Label
 
-**Statement.** A reload restores a dragged point where the drag left it, after its constraints
-(SAVING-2.1).
+### point.label: a point's label
+
+**Statement.** A `<label>` child labels the point, and `labelIsName` labels it with its name.
+`$P.label` is the label's text.
 
 ```yaml case
-name: a point constrained to a function, dragged, then reloaded
-principle: SAVING-2.1
-doenetML: |
-    <graph>
-      <function name="f">-0.25*x^3+1.5*x+1</function>
-      <point name="P"><constrainTo>$f</constrainTo></point>
-    </graph>
+name: a label child
+doenetML: <graph><point name="B">(3,4)<label>here</label></point></graph>
 expect:
     references:
-        - { ref: $P.x, value: 0 }
-        - { ref: $P.y, value: 1 }
-steps:
-    - do: drag
-      name: P
-      to: [1.7, 0.4]
-      expect:
-          references:
-              - { ref: $P.x, value: 1.7 }
-              - { ref: $P.y, value: 2.32175 }
-    - do: reload
-      expect:
-          references:
-              - { ref: $P.x, value: 1.7 }
-              - { ref: $P.y, value: 2.32175 }
+        - { ref: $B.label, value: "here" }
 ```
 
-### point-2.4: a drag writes the constrained drop point, which the constraints apply to again
-
-**Statement.** A drag writes the point it was dropped at, with the constraints applied, as the
-point's coordinates. The point then shows those coordinates with the constraints applied again, as
-it always shows its coordinates (point-1.9). When the constraints work together, applying them a
-second time changes nothing, so the drag rests where point-1.9 says. When they don't, such as two
-grids with different offsets, the second application can move the point again, so it comes to rest
-farther from the drop point than the constraints alone would put it.
-
-**Why.** Writing what the constraints show, rather than what was dropped, is how every value that
-snaps runs backward (INTERACTION-2.3). Decided in cells ADR 0080.
-
 ```yaml case
-name: two grids that don't work together move a drag twice
+name: a label written from another point's label
 doenetML: |
-    <graph>
-      <point name="P" xs="1 3.1">
-        <constrainToGrid dx="2" dy="2"/>
-        <constrainToGrid dx="2" dy="2" xOffset="1" yOffset="1"/>
-      </point>
-    </graph>
+    <graph><point name="P1"><label>P</label>(5,6)</point><point name="P2">(1,3)<label>$P1.label'</label></point></graph>
 expect:
     references:
-        - { ref: $P.coords, value: "(3,5)" }
+        - { ref: $P1.label, value: "P" }
+        - { ref: $P2.label, value: "P'" }
+```
+
+```yaml case
+name: labelIsName
+doenetML: <graph><point name="A" labelIsName>(1,2)</point></graph>
+expect:
+    references:
+        - { ref: $A.label, value: "A" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "a point has no label property: an error box" }
+```
+
+```yaml case
+name: a label written from the point's own coordinates
+doenetML: |
+    <graph><point name="P">(1,2)<label>$P.x</label></point></graph>
+    <p name="l">$P.label</p>
+expect:
+    showsOf:
+        - { name: l, shows: "1" }
 steps:
     - do: drag
       name: P
-      to: [3, 2.9]
+      to: [3, 4]
       expect:
-          references:
-              - { ref: $P.coords, value: "(7,5)" }
-    - do: drag
-      name: P
-      to: [0.2, 0.2]
-      expect:
-          references:
-              - { ref: $P.coords, value: "(3,3)" }
+          showsOf:
+              - { name: l, shows: "3" }
 ```

@@ -150,7 +150,7 @@ it("drags a polygon rigidly", { tags: principle("INTERACTION-1.4") }, async () =
 - A test of behavior that was deliberately changed from what the JavaScript core did before (an older core fails it by design) also gets `changed`. A `D…` decision is never a tag: tag the principle that states the behavior now.
 - Tags are strict: an unknown id throws when the file loads.
 - The EDITOR principles are tested in `packages/lsp-tools` (`test/editor-principles.test.ts`), tagged the same way with `principle` from `test/principle.ts`; its `vite.config.ts` registers the same tags.
-- The registry is read from the headings of `docs/principles/*.md`, `### FAMILY-t.n: statement`, so a principle added, renamed or re-tiered there is a tag at once. The tag specs' statements, `### tag-t.n: statement` in `docs/tags/<tag>.md` (`point-1.2`), are read the same way and tagged the same way: `principle("point-1.2")`. `src/test/principles/registry.test.ts` checks the headings (each id once, numbered 1, 2, 3, … per family and tier) and every `principle()` call in a test file, and prints how many calls name each id.
+- The registry is read from the headings of `docs/principles/*.md`, `### FAMILY-t.n: statement`, so a principle added, renamed or re-tiered there is a tag at once. The tag specs' statements, `### tag.slug: statement` in `docs/tags/<tag>.md` (`point.coordinates`, under `##` group headings that carry no id), are read the same way and tagged the same way: `principle("point.coordinates")`. A tag statement has no tier, so naming only tag statements adds no `tierN` tag ([`docs/tags/README.md`](docs/tags/README.md)). `src/test/principles/registry.test.ts` checks the headings (each principle id once, numbered 1, 2, 3, … per family and tier; each tag statement id once, in its tag's file) and every `principle()` call in a test file, and prints how many calls name each id.
 
 Run by tag with `--tags-filter`, which takes `!`, `&&`, `||` and `*`:
 
@@ -159,6 +159,8 @@ npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter tier1
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INTERACTION-1.4
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VALUES-* && !internal'
 ```
+
+A tag statement has no tier, so `tier1` and `tier2` select only tests that name a principle; select a tag's tests by its statements, `--tags-filter 'point.*'`.
 
 The parity dashboard (`packages/rust-parity`) has a table "by principle and tier": for each id, how many of its tests hold on the Rust core (`npm run parity -w @doenet/rust-parity`) and on the JavaScript core (`npm run parity:js-tests -w @doenet/rust-parity`, then `npm run parity:report -w @doenet/rust-parity`), with untagged tests as "unclassified".
 

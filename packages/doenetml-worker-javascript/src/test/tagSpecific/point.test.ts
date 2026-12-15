@@ -101,7 +101,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point sugar a copy",
-        { tags: principle("point-1.1", "point-1.6") },
+        { tags: principle("point.coordinates", "point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -118,7 +118,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point sugar a copy, with labels",
-        { tags: principle("point-1.1", "point-1.6", "point-1.11") },
+        { tags: principle("point.coordinates", "point.drag", "point.label") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -136,7 +136,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "coords use a copy",
-        { tags: principle("point-1.2", "point-1.6") },
+        { tags: principle("point.attributes", "point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -153,7 +153,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "coords use a copy with label",
-        { tags: principle("point-1.2", "point-1.6", "point-1.11") },
+        { tags: principle("point.attributes", "point.drag", "point.label") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -169,7 +169,7 @@ describe("Point tag tests @group4", async () => {
         },
     );
 
-    it("label uses a copy", { tags: principle("point-1.11") }, async () => {
+    it("label uses a copy", { tags: principle("point.label") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -325,9 +325,9 @@ describe("Point tag tests @group4", async () => {
             tags: principle(
                 "VALUES-1.2",
                 "INTERACTION-1.6",
-                "point-1.1",
-                "point-1.6",
-                "point-2.2",
+                "point.coordinates",
+                "point.drag",
+                "point.reference",
             ),
         },
         async () => {
@@ -353,9 +353,9 @@ describe("Point tag tests @group4", async () => {
             tags: principle(
                 "VALUES-1.2",
                 "INTERACTION-1.6",
-                "point-1.1",
-                "point-1.6",
-                "point-2.2",
+                "point.coordinates",
+                "point.drag",
+                "point.reference",
             ),
         },
         async () => {
@@ -381,9 +381,9 @@ describe("Point tag tests @group4", async () => {
             tags: principle(
                 "VALUES-1.2",
                 "INTERACTION-1.6",
-                "point-1.1",
-                "point-1.6",
-                "point-2.2",
+                "point.coordinates",
+                "point.drag",
+                "point.reference",
             ),
         },
         async () => {
@@ -409,9 +409,9 @@ describe("Point tag tests @group4", async () => {
             tags: principle(
                 "VALUES-1.2",
                 "INTERACTION-1.6",
-                "point-1.1",
-                "point-1.6",
-                "point-2.2",
+                "point.coordinates",
+                "point.drag",
+                "point.reference",
             ),
         },
         async () => {
@@ -485,7 +485,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "test invertible due to fixed",
-        { tags: principle("INTERACTION-1.3", "point-1.6") },
+        { tags: principle("INTERACTION-1.3", "point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -503,7 +503,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "test not invertible due to two non-fixed maths",
-        { tags: principle("INTERACTION-2.2", "point-1.6") },
+        { tags: principle("INTERACTION-2.2", "point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -565,7 +565,13 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "define 2D point from 3D point",
-        { tags: principle("point-1.1", "point-1.5", "point-1.6") },
+        {
+            tags: principle(
+                "point.coordinates",
+                "point.properties",
+                "point.drag",
+            ),
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -587,7 +593,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "define 2D point from 3D point, copying xj",
-        { tags: principle("point-1.6") },
+        { tags: principle("point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -609,7 +615,13 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "define 2D point from 3D point, separate coordinates",
-        { tags: principle("point-1.2", "point-1.5", "point-1.6") },
+        {
+            tags: principle(
+                "point.attributes",
+                "point.properties",
+                "point.drag",
+            ),
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -629,7 +641,13 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "define 2D point from double-copied 3D point, separate coordinates",
-        { tags: principle("point-1.2", "point-1.6", "point-2.2") },
+        {
+            tags: principle(
+                "point.attributes",
+                "point.drag",
+                "point.reference",
+            ),
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -651,7 +669,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point on graph that is copied in two ways",
-        { tags: principle("point-2.2") },
+        { tags: principle("point.reference") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -728,7 +746,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point draggable but constrained to x = y^2/10",
-        { tags: principle("point-1.6") },
+        { tags: principle("point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -779,7 +797,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point draggable but constrained to y = sin(x)",
-        { tags: principle("point-1.6") },
+        { tags: principle("point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -830,7 +848,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point reflected across line",
-        { tags: principle("point-1.6") },
+        { tags: principle("point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -889,7 +907,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point not draggable",
-        { tags: principle("INTERACTION-1.5", "point-1.8") },
+        { tags: principle("INTERACTION-1.5", "point.fixed") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -919,7 +937,7 @@ describe("Point tag tests @group4", async () => {
         },
     );
 
-    it("point on line", { tags: principle("point-1.6") }, async () => {
+    it("point on line", { tags: principle("point.drag") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -949,7 +967,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "points draggable even with complicated dependence",
-        { tags: principle("point-1.6") },
+        { tags: principle("point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1015,7 +1033,7 @@ describe("Point tag tests @group4", async () => {
     // necessarily bad if this test starts failing.)
     it(
         "points related through intermediate math",
-        { tags: principle("INTERACTION-1.3", "INTERACTION-2.4", "point-1.6") },
+        { tags: principle("INTERACTION-1.3", "INTERACTION-2.4", "point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1131,7 +1149,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "no dependence on update order",
-        { tags: principle("INTERACTION-2.4", "point-1.6") },
+        { tags: principle("INTERACTION-2.4", "point.drag") },
         async () => {
             let doenetML1 = `
 <graph>
@@ -1319,7 +1337,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to grid, default parameters",
-        { tags: principle("point-1.9") },
+        { tags: principle("point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1337,7 +1355,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to grid, default parameters, with sugared coordinates",
-        { tags: principle("point-1.9") },
+        { tags: principle("point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1356,7 +1374,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to grid, non-integer grid",
-        { tags: principle("point-1.9") },
+        { tags: principle("point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1445,7 +1463,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to two contradictory grids",
-        { tags: principle("point-1.9", "point-2.4") },
+        { tags: principle("point.constraints", "point.drag-constrained") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1502,7 +1520,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to grid and line",
-        { tags: principle("point-1.9") },
+        { tags: principle("point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1638,7 +1656,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to graph",
-        { tags: principle("point-1.9") },
+        { tags: principle("point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1665,7 +1683,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to graph 2",
-        { tags: principle("point-1.9") },
+        { tags: principle("point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1688,7 +1706,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "three points with one constrained to grid",
-        { tags: principle("point-1.6", "point-1.9") },
+        { tags: principle("point.drag", "point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2010,7 +2028,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point attracted to grid, default parameters",
-        { tags: principle("point-1.10") },
+        { tags: principle("point.attraction") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2102,7 +2120,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point attracted to grid, including grid lines",
-        { tags: principle("point-1.10") },
+        { tags: principle("point.attraction") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2385,7 +2403,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to line",
-        { tags: principle("point-1.9") },
+        { tags: principle("point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2478,7 +2496,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point attracted to line",
-        { tags: principle("point-1.10") },
+        { tags: principle("point.attraction") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2572,7 +2590,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point constrained to lines and points",
-        { tags: principle("point-1.9") },
+        { tags: principle("point.constraints") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2671,7 +2689,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point attracted to lines and points",
-        { tags: principle("point-1.10") },
+        { tags: principle("point.attraction") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -3934,7 +3952,7 @@ describe("Point tag tests @group4", async () => {
         await check_items(x, y);
     }
 
-    it("copying via x1 and x2", { tags: principle("point-1.6") }, async () => {
+    it("copying via x1 and x2", { tags: principle("point.drag") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -4011,7 +4029,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "combining different components through copies",
-        { tags: principle("point-1.2", "point-1.6") },
+        { tags: principle("point.attributes", "point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4030,7 +4048,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "copy prop of copies",
-        { tags: principle("point-1.5", "point-2.2") },
+        { tags: principle("point.properties", "point.reference") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4105,7 +4123,7 @@ describe("Point tag tests @group4", async () => {
         },
     );
 
-    it("nested copies", { tags: principle("point-2.2") }, async () => {
+    it("nested copies", { tags: principle("point.reference") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -4196,7 +4214,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "points depending on each other",
-        { tags: principle("point-1.7") },
+        { tags: principle("point.written-from-each-other") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4214,7 +4232,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "points depending on each other 2",
-        { tags: principle("point-1.7") },
+        { tags: principle("point.written-from-each-other") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4231,7 +4249,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "points depending on each other through intermediaries",
-        { tags: principle("point-1.7") },
+        { tags: principle("point.written-from-each-other") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4254,7 +4272,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "points depending on each other through intermediaries 2",
-        { tags: principle("point-1.7") },
+        { tags: principle("point.written-from-each-other") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4278,7 +4296,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "points depending on each other, one using coords",
-        { tags: principle("point-1.7") },
+        { tags: principle("point.written-from-each-other") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4297,7 +4315,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "points depending on themselves",
-        { tags: principle("point-1.7") },
+        { tags: principle("point.written-from-each-other") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4537,7 +4555,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "label points by combining coordinates with other point",
-        { tags: principle("point-1.11") },
+        { tags: principle("point.label") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4563,7 +4581,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "label points by combining coordinates with other point 2",
-        { tags: principle("point-1.11") },
+        { tags: principle("point.label") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4593,7 +4611,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "update point with constraints",
-        { tags: principle("point-1.6", "point-1.10") },
+        { tags: principle("point.drag", "point.attraction") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -5119,7 +5137,7 @@ describe("Point tag tests @group4", async () => {
     // that wasn't caught with full test
     it(
         "change point dimensions, abbreviated",
-        { tags: principle("INTERACTION-1.6", "point-1.5") },
+        { tags: principle("INTERACTION-1.6", "point.properties") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -5486,7 +5504,13 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "copy and overwrite coordinates, initial individual components",
-        { tags: principle("INHERITANCE-1.9", "INTERACTION-2.4", "point-2.2") },
+        {
+            tags: principle(
+                "INHERITANCE-1.9",
+                "INTERACTION-2.4",
+                "point.reference",
+            ),
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -5519,7 +5543,13 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "copy and overwrite coordinates, initial xs",
-        { tags: principle("INHERITANCE-1.9", "INTERACTION-2.4", "point-2.2") },
+        {
+            tags: principle(
+                "INHERITANCE-1.9",
+                "INTERACTION-2.4",
+                "point.reference",
+            ),
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -5552,7 +5582,13 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "copy and overwrite coordinates, initial coords",
-        { tags: principle("INHERITANCE-1.9", "INTERACTION-2.4", "point-2.2") },
+        {
+            tags: principle(
+                "INHERITANCE-1.9",
+                "INTERACTION-2.4",
+                "point.reference",
+            ),
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -5585,7 +5621,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "copy and overwrite each coordinate in sequence, initial sugar",
-        { tags: principle("point-2.2") },
+        { tags: principle("point.reference") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -6013,7 +6049,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "copy point with no arguments, specify individual coordinates",
-        { tags: principle("point-1.1", "point-2.2") },
+        { tags: principle("point.coordinates", "point.reference") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -6161,7 +6197,13 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "1D point from string, xs, coords, not x",
-        { tags: principle("point-1.1", "point-1.2", "point-1.5") },
+        {
+            tags: principle(
+                "point.coordinates",
+                "point.attributes",
+                "point.properties",
+            ),
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -6220,7 +6262,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "points from vector operations",
-        { tags: principle("point-1.1", "point-1.6") },
+        { tags: principle("point.coordinates", "point.drag") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -6479,7 +6521,7 @@ describe("Point tag tests @group4", async () => {
                 "INTERACTION-1.5",
                 "INHERITANCE-1.1",
                 "INHERITANCE-1.2",
-                "point-1.8",
+                "point.fixed",
             ),
         },
         async () => {
@@ -7246,7 +7288,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "point can handle matrix-vector multiplication",
-        { tags: principle("point-1.1") },
+        { tags: principle("point.coordinates") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -7832,7 +7874,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "a dragged point constrained to a function survives a reload",
-        { tags: principle("point-2.3") },
+        { tags: principle("point.drag-saved") },
         async () => {
             const { movedTo, reloadedTo } = await dragThenReload(`
 <graph>
@@ -7852,7 +7894,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "a dragged point attracted to a function survives a reload",
-        { tags: principle("point-2.3") },
+        { tags: principle("point.drag-saved") },
         async () => {
             // `attractTo` reaches the same nearest-point code by a different route,
             // and unlike `constrainTo` it leaves the point where it was dragged.
@@ -8060,7 +8102,7 @@ describe("Point tag tests @group4", async () => {
     // as for a vector (VALUES-2.6).
     it(
         "a drag keeps a coordinate past those of xs or the content",
-        { tags: principle("point-1.2", "point-2.1") },
+        { tags: principle("point.attributes", "point.drag-keeps-dimension") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

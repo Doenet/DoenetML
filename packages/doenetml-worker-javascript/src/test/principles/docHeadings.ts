@@ -13,11 +13,13 @@ import { fileURLToPath } from "node:url";
  * (`### Decided`, `### 2.2 Tagging …`) is not a principle, and neither is a
  * heading inside a fenced code block (the README's template).
  *
- * A tag statement is a heading `### tag-t.n: statement` in
+ * A tag statement is a heading `### tag.slug: statement` in
  * `docs/tags/<tag>.md`, where `tag` is the tag as an author writes it
- * (`point`, `lineSegment`) and the file's name: `### point-1.2: …`. Tier 1
- * states what authors are told, tier 2 an invariant. `docs/tags/README.md`
- * and the files in subdirectories (`docs/tags/screening/`) state none.
+ * (`point`, `lineSegment`) and the file's name, and `slug` says what the
+ * statement is about, in lowercase words joined by hyphens:
+ * `### point.coordinates: …`. A tag statement has no tier. A `##` heading
+ * groups statements and carries no id. `docs/tags/README.md` and the files
+ * in subdirectories (`docs/tags/screening/`) state none.
  */
 
 /** The families, the part of an id before the hyphen. */
@@ -57,8 +59,11 @@ export type DocPrinciple = {
 
 export const headingRegex = /^### ([A-Z]+)-([12])\.(\d+): (.+)$/;
 
-/** A tag statement's heading: the tag starts with a lowercase letter. */
-export const tagHeadingRegex = /^### ([a-z][A-Za-z0-9]*)-([12])\.(\d+): (.+)$/;
+/** A tag statement's heading, `### tag.slug: statement`: the tag starts
+ * with a lowercase letter, and the slug is lowercase words and digits
+ * joined by hyphens. */
+export const tagHeadingRegex =
+    /^### ([a-z][A-Za-z0-9]*)\.([a-z0-9]+(?:-[a-z0-9]+)*): (.+)$/;
 
 /**
  * A heading that starts like an id, `### WORD-…`. Every such heading must
@@ -66,8 +71,13 @@ export const tagHeadingRegex = /^### ([a-z][A-Za-z0-9]*)-([12])\.(\d+): (.+)$/;
  */
 export const idLikeHeadingRegex = /^### [A-Z]+-/;
 
-/** A heading that starts like a tag statement's id, `### word-…`. */
-export const tagIdLikeHeadingRegex = /^### [a-z][A-Za-z0-9]*-/;
+/**
+ * A heading that starts like a tag statement's id, `### word.…`, or like
+ * the numbered ids tag statements had before (`### point-2.9`), which are
+ * no longer ids. Every such heading in a tag spec must match
+ * `tagHeadingRegex`.
+ */
+export const tagIdLikeHeadingRegex = /^### [a-z][A-Za-z0-9]*[-.]/;
 
 /** The repository's `docs/principles/` directory. */
 export const principlesDocsDir = path.resolve(
@@ -178,13 +188,12 @@ export function malformedIdHeadings(dir = principlesDocsDir): string[] {
 }
 
 export type TagStatement = {
-    /** `point-1.2`. */
+    /** `point.coordinates`. */
     id: string;
     /** The tag, as an author writes it: `point`. */
     tag: string;
-    tier: 1 | 2;
-    /** Its number within its tag and tier. */
-    number: number;
+    /** What the statement is about: `coordinates`. */
+    slug: string;
     statement: string;
     /** The file under `docs/tags/` that states it. */
     doc: string;
@@ -198,12 +207,11 @@ export function readTagStatements(dir = tagsDocsDir): TagStatement[] {
         for (let i = 0; i < lines.length; i++) {
             const heading = tagHeadingRegex.exec(lines[i]);
             if (heading) {
-                const [, tag, tier, number, statement] = heading;
+                const [, tag, slug, statement] = heading;
                 result.push({
-                    id: `${tag}-${tier}.${number}`,
+                    id: `${tag}.${slug}`,
                     tag,
-                    tier: Number(tier) as 1 | 2,
-                    number: Number(number),
+                    slug,
                     statement: statement.trim(),
                     doc,
                     line: i + 1,

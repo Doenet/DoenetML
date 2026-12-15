@@ -11,7 +11,9 @@ const spec = [
     "name: not a case",
     "```",
     "",
-    "### point-1.1: a point's coordinates come from its content",
+    "## Coordinates",
+    "",
+    "### point.coordinates: a point's coordinates are one value",
     "",
     "```yaml case",
     "name: from its content",
@@ -22,7 +24,7 @@ const spec = [
     "```",
     "",
     "```yaml case",
-    "principle: [INTERACTION-1.4, point-1.1]",
+    "principle: [INTERACTION-1.4, point.coordinates]",
     "name: dragged",
     'doenetML: <graph><point name="P">(1,2)</point></graph>',
     'expect: { shows: "[graph]" }',
@@ -50,8 +52,8 @@ describe("Spec-file cases", () => {
     it("reads each `yaml case` fence as a case of the statement above it", () => {
         const cases = casesFromMarkdown(spec, "tags/point.md");
         expect(cases.map((c) => [c.name, c.principle])).eqls([
-            ["from its content", ["point-1.1"]],
-            ["dragged", ["point-1.1", "INTERACTION-1.4"]],
+            ["from its content", ["point.coordinates"]],
+            ["dragged", ["point.coordinates", "INTERACTION-1.4"]],
             ["a longer fence", ["INTERACTION-1.4"]],
         ]);
         expect(cases[0].doenetML).eq('<point name="P">(1,2)</point>\n');
@@ -68,10 +70,10 @@ describe("Spec-file cases", () => {
         // `docs/principles/testing-principles.md` has such a line: read as
         // a fence, it hid every case and heading after it.
         const markdown = [
-            "### point-1.1: a statement",
+            "### point.coordinates: a statement",
             "",
             "- an annotation such as",
-            '  ```` ```doenet test="point-1.1" ````, in a paragraph',
+            '  ```` ```doenet test="point.coordinates" ````, in a paragraph',
             "",
             "```yaml case",
             "name: after the paragraph",
@@ -108,7 +110,7 @@ describe("Spec-file cases", () => {
         expect(() =>
             casesFromMarkdown(
                 [
-                    "### point-1.1: a statement",
+                    "### point.coordinates: a statement",
                     "## Notes",
                     "```yaml case",
                     "name: x",
@@ -119,12 +121,32 @@ describe("Spec-file cases", () => {
                 "tags/point.md",
             ),
         ).toThrow(/tags\/point.md:3: a case under no statement/);
+        // A tag statement's numbered heading from before is not a
+        // statement's.
+        expect(() =>
+            casesFromMarkdown(
+                [
+                    "### point-2.9: a numbered id",
+                    "```yaml case",
+                    "name: x",
+                    "doenetML: <p/>",
+                    "expect: {}",
+                    "```",
+                ].join("\n"),
+                "tags/point.md",
+            ),
+        ).toThrow(/tags\/point.md:2: a case under no statement/);
     });
 
     it("refuses a case that isn't well formed, naming its line", () => {
         const bad = (yaml: string[]) =>
             casesFromMarkdown(
-                ["### point-1.1: s", "```yaml case", ...yaml, "```"].join("\n"),
+                [
+                    "### point.coordinates: s",
+                    "```yaml case",
+                    ...yaml,
+                    "```",
+                ].join("\n"),
                 "tags/point.md",
             );
         expect(() =>
@@ -154,7 +176,7 @@ describe("Spec-file cases", () => {
         const fence = (info: string) =>
             casesFromMarkdown(
                 [
-                    "### point-1.1: s",
+                    "### point.coordinates: s",
                     "```" + info,
                     "name: x",
                     "doenetML: <p/>",
