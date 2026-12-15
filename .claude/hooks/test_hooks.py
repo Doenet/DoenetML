@@ -44,6 +44,7 @@ def main() -> int:
 
     pr = "repos/Doenet/DoenetML/pulls/2714"
     issue = "repos/o/r/issues/1 -f state=closed"
+    issue_n = "repos/Doenet/DoenetML/issues/3278"
     B = "block-dangerous-commands.py"
     ALLOW, BLOCK = 0, 2
     cases = [
@@ -56,6 +57,18 @@ def main() -> int:
         (B, f"gh api -XPATCH {pr} -F body=@{with_footer} --jq .html_url", ALLOW),
         # single spaces, absolute plain paths, each field once
         (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@~/desc.md", BLOCK),
+        # the same exception covers an issue's title and description
+        (B, f"gh api -X PATCH {issue_n} -F body=@{with_footer}", ALLOW),
+        (B, f"gh api -X PATCH {issue_n} -F title=@{title_plain} -F body=@{with_footer}", ALLOW),
+        (B, f"gh api -X PATCH {issue_n} -F body=@{with_footer} -f state=closed", BLOCK),
+        (B, f"gh api -X PATCH {issue_n} -F state=@{with_footer}", BLOCK),
+        (B, f"gh api -X PATCH {issue_n} -F body=@{with_footer} -F body=@{without_footer}", BLOCK),
+        (B, f"gh api -X PATCH {issue_n} -F body=@desc.md", BLOCK),
+        (B, f"gh api -X PATCH repos/o/r/issues/5/lock -F body=@{with_footer}", BLOCK),
+        (B, f"gh api -X PATCH repos/o/r/issues/comments/5 -F body=@{with_footer}", BLOCK),
+        (B, f"gh api -X DELETE {issue_n}", BLOCK),
+        ("gh-footer-check.sh", f"gh api -X PATCH {issue_n} -F body=@{with_footer}", ALLOW),
+        ("gh-footer-check.sh", f"gh api -X PATCH {issue_n} -F body=@{without_footer}", BLOCK),
         (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@desc.md", BLOCK),
         (B, f"gh api -X PATCH repos/o/r/pulls/5 -F body=@-", BLOCK),
         (B, f"gh  api -X PATCH {pr} -F body=@{with_footer}", BLOCK),

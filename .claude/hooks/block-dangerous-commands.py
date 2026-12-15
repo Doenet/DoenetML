@@ -9,9 +9,9 @@ and the API equivalents of blocked CLI commands (`gh api --method PUT .../merge`
 This hook parses the whole command instead, so it enforces the same intent
 regardless of surface form.
 
-One mutating `gh api` call is allowed: editing a pull request's title or
-description, when the WHOLE command is exactly that call and nothing else
-(`PR_TEXT_EDIT`). Anything that deviates from that form is checked by the
+One mutating `gh api` call is allowed: editing a pull request's or an
+issue's title or description, when the WHOLE command is exactly that call and
+nothing else (`PR_TEXT_EDIT`). Anything that deviates from that form is checked by the
 rules as if there were no exception.
 
 Contract (identical to the other PreToolUse hooks in this dir): read the hook
@@ -94,9 +94,10 @@ RULES = [
         "A mutating `gh api` call (PUT/PATCH/DELETE) is the API equivalent of "
         "merging a PR or deleting/editing a repo/secret/release. Use a read-only "
         "(GET) or comment-posting (POST) call instead. The one exception is "
-        "editing a pull request's title or description, as a command of its "
-        "own in exactly this form: `gh api -X PATCH "
-        "repos/<owner>/<repo>/pulls/<number> -F body=@<file>` (and/or "
+        "editing a pull request's or issue's title or description, as a "
+        "command of its own in exactly this form: `gh api -X PATCH "
+        "repos/<owner>/<repo>/pulls/<number> -F body=@<file>` (or "
+        "`.../issues/<number>`; and/or "
         "`-F title=@<file>`), single spaces, each field once, with an "
         "absolute plain file path.",
     ),
@@ -141,20 +142,20 @@ RULES = [
 
 COMPILED = [(re.compile(pat, re.IGNORECASE), reason) for pat, reason in RULES]
 
-# The one mutating `gh api` call agents may make: editing a pull request's title
-# or description after review. Allowed only when it is the whole command, in
+# The one mutating `gh api` call agents may make: editing a pull request's or
+# an issue's title or description (after review, or to fix a missing footer). Allowed only when it is the whole command, in
 # exactly this form (single spaces), with each field read from a file whose
 # path is absolute and plain (letters, digits, `_ . / + -`): no quotes, `$`,
 # backticks, `~`, whitespace, `#` or shell operators anywhere, so there is
 # nothing for the shell to read differently from this pattern. Only `title`
-# and `body`, each at most once: no `state` (closing the PR), `base`
+# and `body`, each at most once: no `state` (closing the PR or issue), `base`
 # (retargeting it) or `--input`. The footer and title hooks check the files'
 # contents, which is why the paths are absolute and each field appears once.
 _PLAIN_PATH = r"/[\w./+-]+"
 _PR_TEXT_FIELD = rf" (?:-F|--field)[ =](?:title|body)=@{_PLAIN_PATH}"
 PR_TEXT_EDIT = re.compile(
     r"gh api (?:-X ?PATCH|--method[ =]PATCH)"
-    r" repos/[\w.-]+/[\w.-]+/pulls/[0-9]+"
+    r" repos/[\w.-]+/[\w.-]+/(?:pulls|issues)/[0-9]+"
     rf"(?:{_PR_TEXT_FIELD}){{1,2}}"
     r"(?: (?:--jq|-q) \.[\w.]+)?"
     r"\n?"
