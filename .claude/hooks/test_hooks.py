@@ -127,6 +127,14 @@ def main() -> int:
         ("gh-footer-check.sh", f"gh api -X PATCH {pr} -F title=@{title_plain}", ALLOW),
         ("gh-footer-check.sh", f"gh api {pr}", ALLOW),
         ("gh-footer-check.sh", "gh api repos/o/r/pulls?state=open", ALLOW),
+        # gh-footer-check.sh: an issue opened or edited with gh api needs the footer
+        ("gh-footer-check.sh", f"gh api repos/o/r/issues -f title=x -F body=@{without_footer}", BLOCK),
+        ("gh-footer-check.sh", f"gh api repos/o/r/issues -f title=x -F body=@{with_footer}", ALLOW),
+        ("gh-footer-check.sh", "gh api repos/o/r/issues -f title=x -f body=hello", BLOCK),
+        ("gh-footer-check.sh", f"gh api -X PATCH repos/o/r/issues/5 -F body=@{without_footer}", BLOCK),
+        ("gh-footer-check.sh", "gh api -X PATCH repos/o/r/issues/5 -f state=closed", ALLOW),
+        ("gh-footer-check.sh", "gh api repos/o/r/issues?state=open", ALLOW),
+        ("gh-footer-check.sh", "gh api repos/o/r/issues/5", ALLOW),
         # gh-pr-title-check.sh: no issue number in a title written with gh api
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -F title=@{title_with_number}", BLOCK),
         ("gh-pr-title-check.sh", f"gh api -X PATCH {pr} -F title=@{title_plain}", ALLOW),
