@@ -111,7 +111,8 @@ Each item was checked against the code on main.
     solution-view permission, events, debounced state reports and local
     IndexedDB state have no headless counterpart. Most of these belong to a
     viewer running in a worker (Decision 6), events included (Decision 3);
-    trap recovery is open (Open question 2).
+    a WebAssembly trap is a fatal result the consumer recovers from
+    (Decision 3).
 
 **JavaScript core**, headless path against `CoreWorker`:
 
@@ -296,7 +297,9 @@ interface FlatDastDiff {
 A consumer that does not render (headless grading, the language server, a
 test that reads values) creates its document with `render: false`, and the
 core skips building the flat DAST and its diff. It can still ask for the
-whole tree with `getFlatDast()`.
+whole tree with `getFlatDast()`. `render` is fixed when the document is
+created; a consumer that wants to stop rendering creates another document
+from `saveState()`.
 
 A request that needs the host's answer, such as permission to show a
 solution under `buttonRequirePermission`, is returned in `requests`. The
@@ -346,6 +349,13 @@ the JavaScript core reports today as `documentStopped`) are each the
 `ok: false` result of the call that met them, with the diagnostics that say
 why. After a fatal result, every later call returns the same result until
 the document is loaded again.
+
+A WebAssembly trap is a fatal result too: the call that hit it returns
+`ok: false`, and so does every later call until a reload. The API does not
+recover by itself, since reinstantiating the module would discard the
+document. A consumer that wants to go on (the browser viewer's wrapper)
+creates a new document from its last `saveState()`, as the cells worker does
+inside itself today (`session.ts` 201–263).
 
 ### 4. A consumer changes values by requesting them
 
@@ -463,7 +473,8 @@ everything that exists only because there is a worker or a host:
 
 - message passing, and many documents per worker (today's
   `createCore`/`destroyCore`);
-- killing a wedged worker;
+- killing a wedged worker, and recreating a document from its last saved
+  state after a fatal result;
 - the animation clock: calling `advanceAnimation` every `animationInterval`
   while `animationOn` holds (ADR 0116);
 - superseding rapid drag moves, so a drag does not queue without bound;
@@ -507,7 +518,7 @@ resolves names as the core does (#2951, #3047). The cells core already has
 whole-document functions with no TypeScript caller that cover part of this
 (`diagnose_json`, `dast_positions_json`). The language server already runs in
 its own web worker, so the synchronous calls never block an editor. Whether
-analysis is fast enough for every keystroke is measured in migration step 8
+analysis is fast enough for every keystroke is measured in migration step 9
 (Open question 1).
 
 ### 8. The JavaScript core is not put behind this API
@@ -538,18 +549,44 @@ These stay outside the API, in the cells core's own test utilities:
 
 ### 10. Where it lives and how a consumer picks a core
 
+- **A new package.** The API, its types and the cells implementation are
+  built in a new package beside the existing ones (Open question 3 names
+  it). `@doenet/doenetml-worker` and `@doenet/doenetml-headless` are in use,
+  so they stay untouched until the API is ready, and are then moved onto it
+  or retired in later migration steps.
 - The types (`DoenetCore`, `DoenetDocument`, `CallResult`, `FlatDastDiff`,
-  `DocumentAnalysis`, the saved-state envelope) live in `@doenet/utils`.
-  `DoenetMLFlags` and the viewer's `defaultFlags` move there from
-  `packages/doenetml/src/flags.ts`, so the core's defaults are the viewer's.
+  `AnswerChange`, `DocumentAnalysis`, the saved-state envelope) live in the
+  new package. It uses `@doenet/utils` for what is already shared there
+  (`DiagnosticRecord`, `savedStateMismatch`). `DoenetMLFlags` and the
+  viewer's `defaultFlags` move from `packages/doenetml/src/flags.ts` to
+  `@doenet/utils`, re-exported from where they are, so the core's defaults
+  are the viewer's and `packages/doenetml` does not change.
 - The cells implementation is today's bridge and the document parts of
-  `CellsSession` and `loadCellsDocument`, joined. It moves out of
-  `@doenet/doenetml-worker`, since it is not a worker (Open question 4).
-- The cells worker wrapper stays where the viewer can use it, built on the
-  API like any other consumer.
+  `CellsSession` and `loadCellsDocument`, joined behind the new API.
 - A consumer picks a core by which module it imports. With the JavaScript
   core outside the API, only the comparison tests choose between cores, and
   they do it through `HeadlessCore` until the JavaScript core goes.
+
+**While both exist.** Until the cut-over, the new package and
+`@doenet/doenetml-worker` both run the cells core. Code they both need is
+imported by the new package from the worker's source, never copied, as the
+principle cases and the prototype's tests already import
+`doenetml-worker/src/cells` today:
+
+- the bridge and its table (`bridge.ts`, `table.ts`, `layout.ts`,
+  `contracts.ts`), so flat DAST, ids and diffs are computed once;
+- loading the WebAssembly and the DAST (`initCellsCore`,
+  `loadCellsDocument` and the binary encoding);
+- diagnostics (`diagnostics.ts`), words (`words.ts`) and the saved state
+  (`stateReport.ts`).
+
+What is new (the parse behind the API, `request` and the verbs, `writable`,
+`AnswerChange`, fatal results) is written once, in the new package. At the
+cut-over the shared files move into the new package, and the worker imports
+them from there. Drift is kept out by tests, not by care: the principle cases
+and the docs examples get a third runner on the new API, and a parity test
+loads each of their documents through the new API and through the cells
+worker and requires the same flat DAST, diagnostics and credit.
 
 ```mermaid
 flowchart LR
@@ -652,68 +689,71 @@ choices of defaults, errors and what is reported.
 
 ## Migration
 
-Each step is one PR and leaves every consumer working.
+Each step is one PR and leaves every consumer working. Steps 1–3 add the new
+package and change no existing package (except moving `DoenetMLFlags`, with
+a re-export). The cut-over starts at step 4, once the API is ready.
 
-1. **Types.** Add the API types and the saved-state envelope to
-   `@doenet/utils`, and move `DoenetMLFlags` there.
-2. **Cells document.** Join the bridge with the document parts of
-   `CellsSession` and `loadCellsDocument` into one object implementing
-   `DoenetDocument`, with `CallResult`, `render: false`, source as its input
-   (the parse moves behind the API) and `request` with the four verbs. Add
-   `writable` to the flat DAST and the properties the widget table names.
-   The cells worker calls it and keeps its behaviour, translating renderer
-   actions into requests for now.
-3. **Cells worker as a consumer.** Move the worker-only parts (animation
-   clock, superseded moves, save scheduling, IndexedDB, visibility, the
-   permission round trip) into the worker wrapper, which now uses only the
-   public API. `cells/events.ts` moves with them, and builds its statements
-   from the calls and their results instead of reading the bridge.
-4. **Cells headless.** Make `headless.ts` a thin `HeadlessCore` wrapper over
+1. **New package and types.** Create the package with the API types and the
+   saved-state envelope. Move `DoenetMLFlags` and `defaultFlags` to
+   `@doenet/utils`, re-exported from `packages/doenetml`.
+2. **Cells document.** Implement `DoenetDocument` in the new package over
+   the bridge, the loader and the diagnostics imported from
+   `doenetml-worker/src/cells`: source as input (the parse behind the API),
+   `CallResult` with `AnswerChange`, `render`, `request` with the four
+   verbs, `writable` and the properties the widget table names, and fatal
+   results. Its tests are on the new API alone.
+3. **Parity.** Give the principle cases and the docs examples a runner on the
+   new API, and add the parity test against the cells worker.
+4. **Cells worker on the API.** Move the shared files into the new package.
+   Make the cells worker a consumer: it calls the API, and its worker-only
+   parts (animation clock, superseded moves, save scheduling, IndexedDB,
+   visibility, the permission round trip, recreating a document after a
+   fatal result) become its wrapper. `cells/events.ts` moves with them, and
+   builds its statements from the calls and their results instead of
+   reading the bridge. It still translates renderer actions into requests,
+   for the prototype.
+5. **Cells headless.** Make `headless.ts` a thin `HeadlessCore` wrapper over
    the API, for the comparison tests. This fixes drift 1–11.
-5. **Headless grading.** Let `doenetml-headless` call the cells API
+6. **Headless grading.** Let `doenetml-headless` call the cells API
    directly when it runs the cells core: `setValue` becomes property
    requests, grading reads the credit as last submitted, and
    `checkSavedState` reads the envelope.
-6. **Prototype viewer.** Move it to the wrapper's protocol, in which a
+7. **Prototype viewer.** Move it to the wrapper's protocol, in which a
    call's reply is its `CallResult`, and its renderers to property requests
    and the verbs. Remove `cells/actions.ts`.
-7. **PreTeXt export and printing.** Call the cells API in process, with
+8. **PreTeXt export and printing.** Call the cells API in process, with
    source and the two new flags, when the cells core's props meet the
    PreTeXt renderers' contract (#2952).
-8. **Language server.** Add `analyze` to the cells core and measure it on
+9. **Language server.** Add `analyze` to the cells core and measure it on
    a keystroke's worth of change in large documents. Check it against
    the JavaScript core's resolver on the #3047 corpus, then switch the
    language server's adapter to it. This retires its Rust core worker,
    `returnNormalizedDastRoot` and the adapter's own `ResolverCore`.
-9. **When the JavaScript core is retired.** Remove `CoreWorker`,
-   `javascriptHeadlessCore.ts`, `HeadlessCore` and `DoenetCoreWorker`.
+10. **When the JavaScript core is retired.** Remove `CoreWorker`,
+    `javascriptHeadlessCore.ts`, `HeadlessCore` and `DoenetCoreWorker`.
 
 ## Open questions
 
 Decided since the first draft, and no longer open: the action vocabulary
 (property requests and four verbs, Decision 4), who parses (the API, from
 source, Decision 2), credit if submitted (dropped, Decision 5), which events
-are the core's (none, Decision 3) and a rebuild's diff (the ordinary diff,
-over stable ids, Decision 3).
+are the core's (none, Decision 3), a rebuild's diff (the ordinary diff, over
+stable ids, Decision 3), a WebAssembly trap (a fatal result, Decision 3),
+`render` (per document, Decision 3) and where the implementation lives (a
+new package, Decision 10).
 
 1. **Analysis cost.** The cells core resolves names during its compile. Can
    that resolution run without the later stages, fast enough for every
-   keystroke? Deferred: measured in migration step 8.
-2. **A WebAssembly trap.** The cells worker recovers by reinstantiating the
-   module and reloading. Is that the API's job, done synchronously inside
-   the call that trapped, or does the call report a fatal result and the
-   consumer recreate the document from its last saved state?
-3. **The diff when `render` is false.** Is `render` fixed per document, or a
-   per-call option, so a consumer can stop rendering after load?
-4. **Where the cells implementation lives.** In a new package, or in
-   `@doenet/cells-core` beside its WebAssembly, so the API ships with the
-   core?
-5. **The JavaScript core in comparison tests.** Is keeping `HeadlessCore`
+   keystroke? Deferred: measured in migration step 9.
+2. **The JavaScript core in comparison tests.** Is keeping `HeadlessCore`
    for the comparison tests enough, or should they stop comparing cores
    before the JavaScript core is retired?
-6. **Names.** `DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange`
-   and `DocumentAnalysis` are working names.
-7. **PreTeXt export's rewrites as flags.** PreTeXt export rewrites the source
+3. **Names.** The new package needs a name. `@doenet/cells-document` says
+   what it holds today; `@doenet/doenetml-core` would outlast the cells
+   name if the API is meant to be the core's for good. The types'
+   names (`DoenetDocument`, `CallResult`, `PropChange`, `AnswerChange`,
+   `DocumentAnalysis`) are working names too.
+4. **PreTeXt export's rewrites as flags.** PreTeXt export rewrites the source
    tree today (every `<graph>` rendered as PreFigure, every `<cascade>`
    revealed). With source as the only input, Decision 2 makes these two load
    flags. Is that acceptable, or should they be something else?
