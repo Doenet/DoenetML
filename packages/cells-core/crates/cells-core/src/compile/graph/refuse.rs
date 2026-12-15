@@ -161,8 +161,17 @@ pub(crate) fn refuse_warnings(
     let mut asked = Vec::new();
     let mut owner: Vec<(usize, usize, usize)> = Vec::new();
     let mut is_asked = vec![false; g.nodes.len()];
+    let cells = Cells::new(g, d);
     for (ci, comp) in g.comps.iter().enumerate() {
         let (ty, np) = (comp.component_type, comp.n_public as usize);
+        // A reader asks nothing of an input disabled for good (ADR 0116).
+        let disabled = ty
+            .hold_prop(crate::components::DISABLED)
+            .filter(|&hp| hp < comp.n_ports as usize)
+            .is_some_and(|hp| cells.constant(d.cell_of(comp.base.offset(hp))) == Some(1.0));
+        if disabled {
+            continue;
+        }
         for pi in 0..np {
             let cell = d.cell_of(comp.base.offset(pi));
             if !is_asked[cell.index()] && ty.is_interactive_prop(np, pi) {
@@ -172,7 +181,7 @@ pub(crate) fn refuse_warnings(
             }
         }
     }
-    let findings = refuse::analyze(&Cells::new(g, d), &asked);
+    let findings = refuse::analyze(&cells, &asked);
     // The findings come in the order of `asked`.
     let mut at = 0;
     let mut warnings = Vec::with_capacity(findings.len());

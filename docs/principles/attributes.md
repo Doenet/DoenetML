@@ -435,10 +435,6 @@ doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p n
 expect:
     shows: false false a [false]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`disabled` on a `<booleanInput>` is unsupported, an error, and the binding is an info"
 ```
 
 ```yaml case
@@ -447,10 +443,6 @@ doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p n
 expect:
     shows: false false a [false]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`disabled` on a `<p>` is unsupported, an error, and the binding is an info"
 ```
 
 ```yaml case

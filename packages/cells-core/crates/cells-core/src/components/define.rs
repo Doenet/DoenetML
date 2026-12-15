@@ -149,9 +149,10 @@ const fn hold_flag(name: &'static str) -> Prop {
 
 /// The props every table ends with, in order: the flags that hold the
 /// element ([`super::HOLD_PROPS`]).
-pub(super) const HOLD_FLAGS: [Prop; 2] = [
+pub(super) const HOLD_FLAGS: [Prop; 3] = [
     hold_flag(super::HOLD_PROPS[0]),
     hold_flag(super::HOLD_PROPS[1]),
+    hold_flag(super::HOLD_PROPS[2]),
 ];
 
 /// The table of a type that declares no props: the flags alone.
@@ -1434,6 +1435,7 @@ macro_rules! component {
             // The flags that hold it, which every type has (ADR 0087).
             $crate::components::define::HOLD_FLAGS[0],
             $crate::components::define::HOLD_FLAGS[1],
+            $crate::components::define::HOLD_FLAGS[2],
         ]);
 
         $(
@@ -1473,6 +1475,7 @@ macro_rules! component {
                         $crate::components::define::component!(@with $anch self.anchorX),
                         $crate::components::define::component!(@with $anch self.anchorY),
                     )?
+                    T::absent(),
                     T::absent(),
                     T::absent(),
                 ]

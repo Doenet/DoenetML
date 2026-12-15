@@ -525,6 +525,8 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
+                // Whether it takes no more submissions (ADR 0116).
+                ("closed", Is(Boolean)),
                 // A list response, live and as submitted: the places a
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),

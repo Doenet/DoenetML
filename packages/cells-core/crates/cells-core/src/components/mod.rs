@@ -88,14 +88,15 @@ pub(crate) const BOOLEAN_INPUT_LABEL_POSITIONS: &[&str] =
 pub const ANCHOR_PRESENTATION_ATTRS: &[&str] = &["positionFromAnchor", "draggable"];
 /// A point the core makes (a point list's, a reference child's of two
 /// cells): its props that no element gives, each a constant: shown, not
-/// constrained, draggable and not held (ADR 0080, ADR 0070, ADR 0087). Not
-/// state, so a made point has no essential key.
-pub const MADE_POINT: [(&str, f64); 5] = [
+/// constrained, draggable, not held and not disabled (ADR 0080, ADR 0070,
+/// ADR 0087, ADR 0116). Not state, so a made point has no essential key.
+pub const MADE_POINT: [(&str, f64); 6] = [
     ("hide", 0.0),
     ("constraintUsed", 0.0),
     ("draggable", 1.0),
     ("fixed", 0.0),
     ("fixLocation", 0.0),
+    ("disabled", 0.0),
 ];
 pub use geometry::{MAX_RIGID_VERTICES, MAX_VERTICES};
 pub use values::MAX_TUPLE;
@@ -1006,7 +1007,9 @@ impl ComponentType {
     /// a renderer reads: marked so in the table, or a point of a list
     /// marked so. An output when the component is rendered.
     pub fn is_rendered_prop(self, n_props: usize, pi: usize) -> bool {
-        self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi)
+        (self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered)
+            || (self.draws_disabled() && self.hold_prop(DISABLED) == Some(pi)))
+            && !self.is_quiet(n_props, pi)
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is in
@@ -1170,6 +1173,49 @@ impl ComponentType {
         self.def().flags.symbolic
     }
 
+    /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
+    /// an input, a button, an answer, or a container, which passes it to
+    /// what is inside (`<ref>`, `<solution>` and the spreadsheet among
+    /// them). A `<choice>`'s is not modelled.
+    pub fn takes_disabled(self) -> bool {
+        self.is_input()
+            || self.is_inner_input()
+            || self.is_button()
+            || self.takes_submissions()
+            || (self.container() && self != ComponentType::Choice)
+    }
+
+    /// Whether a renderer draws the type's `disabled` (ADR 0116): an
+    /// input, a button or an answer, which a reader works. A container's
+    /// is what it passes on, which nothing draws.
+    pub fn draws_disabled(self) -> bool {
+        self.is_input() || self.is_inner_input() || self.is_button() || self.takes_submissions()
+    }
+
+    /// Whether a reader submits to a component of the type: an answer,
+    /// whose submit copies its responses (not a response it makes).
+    pub fn takes_submissions(self) -> bool {
+        self.def().submit.is_some() && !self.def().flags.internal
+    }
+
+    /// Whether the type is an input another type makes: one it owns
+    /// ([`InnerInput`], ADR 0045), a fraction input's box, or an internal
+    /// type a reader types into, a matrix input's entry.
+    pub fn is_inner_input(self) -> bool {
+        ComponentType::ALL
+            .iter()
+            .any(|owner| owner.inner().iter().any(|i| i.ty == self))
+            || (self.def().flags.internal && self.prop_defs().iter().any(|d| d.interactive))
+    }
+
+    /// Whether the type is a button: a reader presses it, and it acts.
+    pub fn is_button(self) -> bool {
+        matches!(
+            self,
+            ComponentType::UpdateValue | ComponentType::CallAction | ComponentType::TriggerSet
+        )
+    }
+
     /// Whether every value it holds is a location.
     pub fn located(self) -> bool {
         self.def().flags.located
@@ -1182,8 +1228,8 @@ impl ComponentType {
         self.prop_type(name) == Some(PropType::Is(ComponentType::Boolean))
     }
 
-    /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0) or
-    /// `fixLocation` (1), which every table ends with (ADR 0087); none on
+    /// The table position of flag `k` of [`HOLD_PROPS`]: `fixed` (0),
+    /// `fixLocation` (1) or `disabled` (2), which every table ends with (ADR 0087); none on
     /// a type with no props (the refused box).
     pub fn hold_prop(self, k: usize) -> Option<usize> {
         debug_assert!(k < HOLD_PROPS.len());

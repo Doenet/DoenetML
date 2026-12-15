@@ -397,10 +397,6 @@ steps:
       name: mi2
       value: "7"
       expect: { shows: "7 [7] [7]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <mathInput>: an error, and typing goes through"
 ```
 
 ```yaml case
@@ -412,10 +408,6 @@ steps:
       name: ti
       value: b
       expect: { shows: "[a]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <textInput>: an error, and typing goes through"
 ```
 
 ```yaml case
@@ -427,10 +419,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "[false]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <booleanInput>: an error, and checking goes through"
 ```
 
 ```yaml case
@@ -441,10 +429,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <updateValue>: an error, and the click acts"
 ```
 
 ```yaml case
@@ -459,10 +443,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 0" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <answer>: an error, and the submission is graded"
 ```
 
 ```yaml case
@@ -500,10 +480,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#3212"
-        reason: a fixed <updateValue> changes nothing when clicked, with a warning
 ```
 
 ```yaml case
@@ -519,10 +495,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "2 [2]" }
-expectedFailures:
-    cells:
-        ref: "#3212"
-        reason: the <updateValue> in a fixed section changes nothing when clicked, with a warning
 ```
 
 ---
@@ -677,10 +649,6 @@ steps:
       name: mi2
       value: "6"
       expect: { shows: "[] [6]" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disabled isn't supported on <div> or <mathInput>: errors, and typing goes through"
 ```
 
 ```yaml case
@@ -1048,10 +1016,6 @@ steps:
       name: mi2
       value: "5"
       expect: { shows: "[] []" }
-expectedFailures:
-    cells:
-        ref: "#3212"
-        reason: "disabled on a <mathInput> is an unsupported attribute (#2982): an error box, and the extend takes the entry"
 ```
 
 ```yaml case
@@ -1066,8 +1030,8 @@ steps:
       expect: { shows: "[5] [5]" }
 expectedFailures:
     cells:
-        ref: "#3212"
-        reason: "disabled on a <mathInput> is an unsupported attribute (#2982): error boxes"
+        ref: "#3163"
+        reason: "an extend with an attribute of its own doesn't share its source's entry: typing 5 in mi2 leaves mi empty"
 ```
 
 ```yaml case
@@ -1080,10 +1044,6 @@ steps:
       name: mi2
       value: "5"
       expect: { shows: "[5] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3212"
-        reason: "disabled on a <section> is an unsupported attribute (#2982): an error box"
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
@@ -1356,10 +1316,6 @@ steps:
       name: mi
       value: y
       expect: { shows: "[answer] true" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disableAfterCorrect and the disabled property aren't supported: errors"
 ```
 
 ```yaml case
@@ -1374,8 +1330,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] true" }
-expectedFailures:
-    cells: { ref: "#2982", reason: "the disabled property isn't supported: an error" }
 ```
 
 ```yaml case
@@ -1394,10 +1348,6 @@ steps:
       name: mi
       value: y
       expect: { shows: "[y] [answer] false" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "disableAfterCorrect and the disabled property aren't supported: errors"
 ```
 
 ---

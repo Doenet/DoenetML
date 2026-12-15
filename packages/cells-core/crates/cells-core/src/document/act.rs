@@ -586,6 +586,14 @@ impl Document {
             return None;
         }
         let action = self.action(comp, name)?;
+        // A disabled component does not act (INHERITANCE-1.4, ADR 0116):
+        // what a reader does to it, and a press of a button or a submit
+        // of an answer from anywhere. An input's part in its answer's
+        // submit (`submit`) is the answer's act, not the input's.
+        let ty = self.component_type(comp);
+        if self.comp_disabled(comp) && (depth == 0 || ty.is_button() || ty.takes_submissions()) {
+            return None;
+        }
         fired.borrow_mut().push((comp, action.event));
         let view = ActionView {
             doc: self,

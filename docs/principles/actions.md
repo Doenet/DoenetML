@@ -73,10 +73,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and the click acts"
 ```
 
 ```yaml case
@@ -87,10 +83,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on a <section> is an unsupported attribute: an error box, and the click acts"
 ```
 
 ```yaml case
@@ -136,10 +128,6 @@ steps:
     - do: click
       name: a
       expect: { shows: 1 1 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and both act"
 ```
 
 ```yaml case

@@ -56,7 +56,7 @@ struct Planning<'a> {
     /// Per flag of [`HOLD_PROPS`], whether the source names it in a
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
-    flags_named: [bool; 2],
+    flags_named: [bool; 3],
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template

@@ -473,10 +473,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades
 ```
 
 ```yaml case

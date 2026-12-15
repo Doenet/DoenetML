@@ -369,10 +369,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [hello] hello" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on a <textInput> is an unsupported attribute: an error box"
 ```
 
 ```yaml case

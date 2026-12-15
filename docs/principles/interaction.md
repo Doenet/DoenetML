@@ -201,8 +201,6 @@ expectedFailures:
 name: "a disabled input bound to a fixed value only shows it: no warning"
 doenetML: <math name="m" fixed>1</math><mathInput name="mi" disabled>$m</mathInput>
 expect: { shows: "1 [1]" }
-expectedFailures:
-    cells: { ref: "#3163", reason: "disabled isn't supported on <mathInput>: an error" }
 ```
 
 ```yaml case

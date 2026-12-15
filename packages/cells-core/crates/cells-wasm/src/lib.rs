@@ -416,6 +416,21 @@ impl Core {
         self.apply(&reqs, &[])
     }
 
+    /// `request`, made by a reader of component `comp`, an input: refused
+    /// while `comp` is disabled (ADR 0116), whichever cells it names.
+    pub fn request_from(&mut self, comp: u32, cells: &[u32], values: &[f64]) -> Vec<u32> {
+        let reqs: Vec<Request> = cells
+            .iter()
+            .zip(values)
+            .map(|(&cell, &value)| Request {
+                cell: CellIdx::new(cell),
+                value,
+            })
+            .collect();
+        let comp = CompIdx::new(comp);
+        self.act(|doc| doc.request_from(comp, &reqs))
+    }
+
     /// Points dragged together, as `x0, y0, x1, y1, ...`: one point group,
     /// so a constrained point carries the others with it.
     pub fn request_points(&mut self, cells: &[u32], values: &[f64]) -> Vec<u32> {
