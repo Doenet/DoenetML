@@ -123,6 +123,7 @@ fn every_export_takes_any_component_index() {
         let _ = core.style_number(idx);
         let _ = core.selected_style(idx);
         let _ = core.list_item_targets(idx);
+        let _ = core.link_target(idx);
         let _ = core.renders_inline_for_list_item(idx);
         let _ = core.list_item_inline_alignment(idx);
         let _ = core.first_child_list_item_alignment(idx);
@@ -210,6 +211,11 @@ fn the_exports_without_an_index_answer() {
     let _ = core.resolve_path("nope.x[99999999999]");
     let _ = core.resolve_path("r[4294967295]");
     let _ = core.resolve_path("");
+    for origin in [0, u32::MAX, core.n_components() as u32] {
+        let _ = core.resolve_path_from("m", origin);
+        let _ = core.resolve_path_from("r[2]", origin);
+        let _ = core.resolve_path_from("", origin);
+    }
     let _ = (core.interactive_cells(), core.output_cells());
     let _ = (core.last_rebuilt(), core.last_rebuild_error());
     let _ = core.last_rebuild_diagnostic_json();

@@ -87,6 +87,19 @@ impl ComponentTable {
         self.linked(c, attr as u16).next()
     }
 
+    /// The component `c`'s `Link` attribute names, resolved in its scope:
+    /// a `<ref to="$sec">`'s target, the component its `linkText` reads
+    /// (#2947); none for a link written as text.
+    pub fn link_target(&self, c: CompIdx) -> Option<CompIdx> {
+        let ty = self.component_type[c.index()];
+        let attr = ty
+            .def()
+            .attributes
+            .iter()
+            .position(|a| a.kind == crate::components::AttrKind::Link)?;
+        self.linked(c, attr as u16).next()
+    }
+
     /// The cell indices of component `c`'s props, in prop order
     /// (`prop_cells` from `prop_base[c]`); the cells themselves are not
     /// contiguous.

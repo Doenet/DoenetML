@@ -614,6 +614,17 @@ impl Core {
         self.doc.resolve_path(path).map_or(u32::MAX, CompIdx::get)
     }
 
+    /// Component index of a dotted path as the component `origin` sees
+    /// it, as a reference written there resolves (a `<ref>` in a repeat
+    /// names its own iteration's section, #2947), or `u32::MAX`. An
+    /// `origin` past the table resolves from the document.
+    pub fn resolve_path_from(&self, path: &str, origin: u32) -> u32 {
+        let origin = ((origin as usize) < self.doc.n_components()).then(|| CompIdx::new(origin));
+        self.doc
+            .resolve_path_from(path, origin)
+            .map_or(u32::MAX, CompIdx::get)
+    }
+
     pub fn component_tag(&self, idx: u32) -> Option<String> {
         if (idx as usize) < self.doc.n_components() {
             Some(self.doc.component_type(CompIdx::new(idx)).tag().to_string())
@@ -919,6 +930,20 @@ impl Core {
             return String::new();
         }
         self.doc.selected_style(CompIdx::new(idx)).0
+    }
+
+    /// The component `idx`'s `Link` attribute names: a `<ref to="$sec">`'s
+    /// target, resolved in its scope as its `linkText` reads it (#2947);
+    /// `u32::MAX` for a link written as text, one that names nothing, or
+    /// an index past the table.
+    pub fn link_target(&self, idx: u32) -> u32 {
+        if (idx as usize) >= self.doc.n_components() {
+            return u32::MAX;
+        }
+        self.doc
+            .components
+            .link_target(CompIdx::new(idx))
+            .map_or(u32::MAX, |c| c.get())
     }
 
     /// The children component `idx` forwards a list item's lead to (ADR
