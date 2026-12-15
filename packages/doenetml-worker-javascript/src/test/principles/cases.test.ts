@@ -1,12 +1,16 @@
 /**
- * The principle cases (`docs/principles/cases/*.json`), run on every core
+ * The principle cases (`docs/principles/cases/*.json`) and the cases of the
+ * spec files (`docs/tags/*.md`, `docs/principles/*.md`: fenced `yaml case`
+ * blocks under the statement they check, read by `./specCases.ts`), run on
+ * every core
  * through the core-neutral `HeadlessCore` interface (`@doenet/utils`): the
  * JavaScript core (`createJavascriptHeadlessCoreFactory`) and the cells core
  * (`createCellsHeadlessCoreFactory`, `packages/doenetml-worker/src/cells/
  * headless.ts`). One test per case and core, tagged with the case's
  * principles.
  *
- * The format, and what `shows` is, are in `docs/principles/cases/README.md`.
+ * The format, and what `shows` is, are in `docs/principles/cases/README.md`;
+ * the spec files' form of it is in `docs/tags/README.md`.
  *
  * - A case passes when every check after the load and after each step holds.
  * - A case listed under its core in `expectedFailures` (`js`, `cells`) must
@@ -14,8 +18,15 @@
  *
  * What a check reads is what the interface gives any caller: the flat DAST
  * a renderer would hold (`getFlatDast`, turned into `shows` by `./shows.ts`,
- * the same function for both cores) and the diagnostics (`getDiagnostics`,
- * each marked by its source position). A step is the action a core's
+ * the same function for both cores), the diagnostics (`getDiagnostics`,
+ * each marked by its source position), what one drawn component shows
+ * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), and
+ * what a reference is, written where the document doesn't have it: before
+ * the load, each reference check is written into the source in a
+ * `<setup>` (`./referenceChecks.ts`), and a check reads the values of what
+ * its span holds (`getChildren`, `readProperties`), compared by
+ * `./values.ts`. The diagnostics the injected text causes are left out,
+ * and the others are marked in the case's own source. A step is the action a core's
  * renderer sends (`DRIVERS`); a reload saves the state (`serializeState`)
  * and creates a new core from it; a load creates a new core with no saved
  * state, from the case's DoenetML or the one the step gives. A case states
@@ -30,61 +41,30 @@
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { HeadlessAction, HeadlessCore } from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
-import { shows, showsMatch } from "./shows";
+import { lezerToDast } from "@doenet/parser";
+import { shows, showsMatch, showsOf } from "./shows";
+import {
+    diagnosticsInSource,
+    readReference,
+    siteKey,
+    writeReferenceChecks,
+    type InjectedSource,
+    type ReferenceSite,
+} from "./referenceChecks";
+import { describeMade, describeValue, valueMatches } from "./values";
+import {
+    readCaseFiles,
+    type Case,
+    type ExpectedDiagnostic,
+    type Expectation,
+} from "./specCases";
 
-type Level = "error" | "warning" | "info";
-
-type ExpectedDiagnostic = {
-    /** Today's code, a note for the reader: not compared. */
-    code?: string;
-    level: Level;
-    marks: string;
-    /** Text the message must quote: what the author wrote. */
-    quotes?: string[];
-};
-
-type Expectation = {
-    shows?: string;
-    diagnostics?: ExpectedDiagnostic[];
-};
-
-type Step = (
-    | { do: "typeMath"; name: string; value: string }
-    | { do: "typeText"; name: string; value: string }
-    | { do: "editText"; name: string; value: string }
-    | { do: "setBoolean"; name: string; value: boolean }
-    | { do: "click"; name: string }
-    | { do: "submit"; name: string }
-    | { do: "drag"; name: string; to: number[] | number[][] }
-    | { do: "reload" }
-    | { do: "load"; doenetML?: string; variant?: number }
-) & { expect: Expectation };
-
-type ExpectedFailure = { ref: string; reason: string };
-
-type Case = {
-    principle: PrincipleId | PrincipleId[];
-    name: string;
-    doenetML: string;
-    variants?: number[];
-    expect: Expectation;
-    steps?: Step[];
-    expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
-};
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const casesDir = path.resolve(here, "../../../../../docs/principles/cases");
-
-const caseFiles = fs
-    .readdirSync(casesDir)
-    .filter((f) => f.endsWith(".json"))
-    .sort();
+// The cases, and the files they come from: `./specCases.ts`.
+const caseFiles = readCaseFiles();
 
 // ---- The cores ---------------------------------------------------------------
 
@@ -107,8 +87,9 @@ function clickAction(componentType: string): string {
 }
 
 /** What a text input's renderer sends on both cores: the text typed, then
- * its commit (which the cells core, keeping no separate immediate value,
- * takes as nothing). */
+ * its commit. The cells core keeps no separate immediate value, so it takes
+ * the text as entered at once and the commit as nothing: a known gap,
+ * #3277, which `editText` cases list as expected failures on it. */
 function typeText(componentIdx: number, value: string): HeadlessAction[] {
     return [
         {
@@ -260,42 +241,11 @@ const DRIVERS: Record<
 
 // ---- Checks -----------------------------------------------------------------
 
-type ActualDiagnostic = {
-    code: string;
-    level: string;
-    marks: string;
-    message: string;
-};
-
-async function diagnostics(
-    core: HeadlessCore,
-    doenetML: string,
-): Promise<ActualDiagnostic[]> {
-    // Accessibility diagnostics are left out: no case says anything about
-    // them.
-    return (await core.getDiagnostics())
-        .filter(
-            (d) =>
-                d.type !== "accessibility" &&
-                !String(d.code ?? "").startsWith("doenet-a"),
-        )
-        .map((d) => ({
-            code: d.code ?? "",
-            level: d.type,
-            marks: d.position
-                ? doenetML.substring(
-                      d.position.start.offset ?? 0,
-                      d.position.end.offset ?? 0,
-                  )
-                : "",
-            message: d.message ?? "",
-        }));
-}
-
 /** What fails of `expectation` now, as sentences; none when it holds. */
 async function check(
     core: HeadlessCore,
     doenetML: string,
+    injected: InjectedSource,
     expectation: Expectation,
     when: string,
     bound: Map<string, string>,
@@ -309,7 +259,42 @@ async function check(
             );
         }
     }
-    const unmatched = await diagnostics(core, doenetML);
+    // What one drawn component shows.
+    if (expectation.showsOf !== undefined) {
+        const flatDast = await core.getFlatDast();
+        for (const s of expectation.showsOf) {
+            const path = s.name.startsWith("$") ? s.name.slice(1) : s.name;
+            const resolved = await core.resolvePath(path);
+            if (resolved.status !== "resolved") {
+                failures.push(
+                    `${when}: showsOf ${s.name}: it does not resolve (${resolved.status})`,
+                );
+                continue;
+            }
+            const got = showsOf(flatDast, resolved.component.componentIdx);
+            if (got === null) {
+                failures.push(
+                    `${when}: showsOf ${s.name}: no element is drawn for it (it is in a <setup>, hidden or inside something hidden, or it draws only its children, as a <group> does), so it shows nothing to check`,
+                );
+            } else if (!showsMatch(s.shows, got, bound)) {
+                failures.push(
+                    `${when}: ${s.name} shows ${JSON.stringify(got)}, expected ${JSON.stringify(s.shows)}`,
+                );
+            }
+        }
+    }
+    // What a reference is, written in a `<setup>` where the document
+    // doesn't have it (`./referenceChecks.ts`): its exact value.
+    for (const r of expectation.references ?? []) {
+        const what = `${when}: ${r.ref}${r.at ? ` at ${r.at}` : ""}`;
+        const made = await readReference(core, injected.paths.get(siteKey(r))!);
+        if (!valueMatches(r.value, made)) {
+            failures.push(
+                `${what} is ${describeMade(made)}, expected ${describeValue(r.value)}`,
+            );
+        }
+    }
+    const unmatched = await diagnosticsInSource(core, doenetML, injected);
     const missing: ExpectedDiagnostic[] = [];
     for (const want of expectation.diagnostics ?? []) {
         // A diagnostic's `code` is a note of today's code: not compared.
@@ -347,6 +332,26 @@ async function resolve(
     return resolved.component;
 }
 
+/** The reference checks made while each DoenetML is loaded: the case's
+ * from the start, then a new one at each `load` step. */
+function referenceSites(c: Case): ReferenceSite[][] {
+    const segments: ReferenceSite[][] = [[...(c.expect.references ?? [])]];
+    for (const step of c.steps ?? []) {
+        if (step.do === "load") segments.push([]);
+        segments[segments.length - 1].push(...(step.expect.references ?? []));
+    }
+    return segments;
+}
+
+/** `doenetML` with `sites` written in (`./referenceChecks.ts`). */
+function inject(doenetML: string, sites: ReferenceSite[]): InjectedSource {
+    return writeReferenceChecks({
+        doenetML,
+        dast: lezerToDast(doenetML),
+        sites,
+    });
+}
+
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
 async function run(c: Case, coreName: CoreName): Promise<string[]> {
     const made = await headlessFactory(coreName);
@@ -356,14 +361,20 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
         const v = variant === undefined ? "" : ` (variant ${variant})`;
         // The values each `«name»` stands for, in this variant.
         const bound = new Map<string, string>();
-        // The DoenetML loaded now: the case's, or a `load` step's.
+        // The DoenetML loaded now: the case's, or a `load` step's; and that
+        // DoenetML with the reference checks made while it is loaded
+        // written in, which is what the core loads.
+        const sites = referenceSites(c);
+        let segment = 0;
         let doenetML = c.doenetML;
+        let injected: InjectedSource;
         // The variant loaded now: the case's, or a `load` step's.
         let current = variant;
         let core: HeadlessCore;
         try {
+            injected = inject(doenetML, sites[segment]);
             core = await made.create({
-                doenetML: c.doenetML,
+                doenetML: injected.doenetML,
                 variantIndex: variant,
             });
         } catch (e) {
@@ -378,6 +389,7 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                     ...(await check(
                         core,
                         doenetML,
+                        injected,
                         c.expect,
                         `after the load${v}`,
                         bound,
@@ -394,15 +406,16 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                         const savedState = await core.serializeState();
                         await core.terminate();
                         core = await made.create({
-                            doenetML,
+                            doenetML: injected.doenetML,
                             variantIndex: current,
                             savedState,
                         });
                     } else if (step.do === "load") {
                         await core.terminate();
                         doenetML = step.doenetML ?? c.doenetML;
+                        injected = inject(doenetML, sites[++segment]);
                         core = await made.create({
-                            doenetML,
+                            doenetML: injected.doenetML,
                             variantIndex: (current = step.variant ?? current),
                         });
                     } else {
@@ -435,7 +448,14 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                     break;
                 }
                 failures.push(
-                    ...(await check(core, doenetML, step.expect, when, bound)),
+                    ...(await check(
+                        core,
+                        doenetML,
+                        injected,
+                        step.expect,
+                        when,
+                        bound,
+                    )),
                 );
             }
         } finally {
@@ -476,10 +496,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     () => {
         for (const coreName of ["js", "cells"] as CoreName[]) {
             describe(`${coreName} core`, () => {
-                for (const file of caseFiles) {
-                    const { cases } = JSON.parse(
-                        fs.readFileSync(path.join(casesDir, file), "utf8"),
-                    ) as { cases: Case[] };
+                for (const { file, cases } of caseFiles) {
                     describe(file, () => {
                         for (const c of cases) {
                             const ids = (

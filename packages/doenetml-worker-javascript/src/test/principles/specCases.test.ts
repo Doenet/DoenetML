@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import { principles } from "./registry";
+import { caseProblems, casesFromMarkdown, readCaseFiles } from "./specCases";
+
+const spec = [
+    "# `<point>`",
+    "",
+    "Prose, with a fence that isn't a case:",
+    "",
+    "```yaml",
+    "name: not a case",
+    "```",
+    "",
+    "### point-1.1: a point's coordinates come from its content",
+    "",
+    "```yaml case",
+    "name: from its content",
+    "doenetML: |",
+    '    <point name="P">(1,2)</point>',
+    "expect:",
+    '    shows: "(1,2)"',
+    "```",
+    "",
+    "```yaml case",
+    "principle: [INTERACTION-1.4, point-1.1]",
+    "name: dragged",
+    'doenetML: <graph><point name="P">(1,2)</point></graph>',
+    'expect: { shows: "[graph]" }',
+    "steps:",
+    "    - do: drag",
+    "      name: P",
+    "      to: [3, 4]",
+    '      expect: { shows: "[graph]" }',
+    "expectedFailures:",
+    '    cells: { ref: "#3163", reason: "a note" }',
+    "```",
+    "",
+    "#### An example of a nested heading, not a statement",
+    "",
+    "### INTERACTION-1.4: a principle's heading is a statement too",
+    "",
+    "````yaml case",
+    "name: a longer fence",
+    "doenetML: <p>```</p>",
+    "expect: {}",
+    "````",
+].join("\n");
+
+describe("Spec-file cases", () => {
+    it("reads each `yaml case` fence as a case of the statement above it", () => {
+        const cases = casesFromMarkdown(spec, "tags/point.md");
+        expect(cases.map((c) => [c.name, c.principle])).eqls([
+            ["from its content", ["point-1.1"]],
+            ["dragged", ["point-1.1", "INTERACTION-1.4"]],
+            ["a longer fence", ["INTERACTION-1.4"]],
+        ]);
+        expect(cases[0].doenetML).eq('<point name="P">(1,2)</point>\n');
+        expect(cases[1].steps).eqls([
+            { do: "drag", name: "P", to: [3, 4], expect: { shows: "[graph]" } },
+        ]);
+        expect(cases[1].expectedFailures).eqls({
+            cells: { ref: "#3163", reason: "a note" },
+        });
+        expect(cases[2].doenetML).eq("<p>```</p>");
+    });
+
+    it("reads backticks in a paragraph, with backticks after them, as inline code, not a fence", () => {
+        // `docs/principles/testing-principles.md` has such a line: read as
+        // a fence, it hid every case and heading after it.
+        const markdown = [
+            "### point-1.1: a statement",
+            "",
+            "- an annotation such as",
+            '  ```` ```doenet test="point-1.1" ````, in a paragraph',
+            "",
+            "```yaml case",
+            "name: after the paragraph",
+            "doenetML: <p/>",
+            "expect: {}",
+            "```",
+            "",
+            "~~~yaml case",
+            "name: in tildes",
+            "doenetML: <p>```</p>",
+            "expect: {}",
+            "~~~",
+        ].join("\n");
+        expect(
+            casesFromMarkdown(markdown, "tags/point.md").map((c) => c.name),
+        ).eqls(["after the paragraph", "in tildes"]);
+    });
+
+    it("refuses a case under no statement, naming its line", () => {
+        expect(() =>
+            casesFromMarkdown(
+                [
+                    "# `<point>`",
+                    "```yaml case",
+                    "name: x",
+                    "doenetML: <p/>",
+                    "expect: {}",
+                    "```",
+                ].join("\n"),
+                "tags/point.md",
+            ),
+        ).toThrow(/tags\/point.md:2: a case under no statement/);
+        // A heading that isn't a statement ends the one before it.
+        expect(() =>
+            casesFromMarkdown(
+                [
+                    "### point-1.1: a statement",
+                    "## Notes",
+                    "```yaml case",
+                    "name: x",
+                    "doenetML: <p/>",
+                    "expect: {}",
+                    "```",
+                ].join("\n"),
+                "tags/point.md",
+            ),
+        ).toThrow(/tags\/point.md:3: a case under no statement/);
+    });
+
+    it("refuses a case that isn't well formed, naming its line", () => {
+        const bad = (yaml: string[]) =>
+            casesFromMarkdown(
+                ["### point-1.1: s", "```yaml case", ...yaml, "```"].join("\n"),
+                "tags/point.md",
+            );
+        expect(() =>
+            bad(["name: x", "doenetML: <p/>", "expect:", "    shows: [graph]"]),
+        ).toThrow(/tags\/point.md:2: expect: shows is not text \(quote it\)/);
+        expect(() =>
+            bad(["name: x", "doenetML: <p/>", "expect: {}", "exepct: {}"]),
+        ).toThrow(/unknown key "exepct"/);
+        expect(() => bad(["name: [x", "doenetML: <p/>"])).toThrow(
+            /isn't valid YAML/,
+        );
+        expect(caseProblems({ name: "x", doenetML: "", expect: {} })).eqls([]);
+    });
+
+    it("refuses a reference check with shows, or with no value", () => {
+        const problems = (references: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: { references } });
+        expect(problems([{ ref: "$P.x", value: 1 }])).eqls([]);
+        expect(problems([{ ref: "$P.x", value: 1, at: "$s" }])).eqls([]);
+        expect(problems([{ ref: "$P.x", shows: "1", value: 1 }]).join()).match(
+            /\$P\.x: a reference check has no shows \(it is written in a <setup>, which isn't drawn\)/,
+        );
+        expect(problems([{ ref: "$P.x" }])).eqls([
+            "expect: $P.x checks no value",
+        ]);
+        expect(problems([{ value: 1 }])).eqls([
+            "expect: a reference check has no ref",
+        ]);
+    });
+
+    it("checks the form of showsOf", () => {
+        const problems = (showsOf: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: { showsOf } });
+        expect(problems([{ name: "p", shows: "(1,2)" }])).eqls([]);
+        expect(problems({ name: "p", shows: "x" })).eqls([
+            "expect: showsOf is not a list",
+        ]);
+        expect(problems([{ shows: "x" }])).eqls([
+            "expect: a showsOf check has no name",
+        ]);
+        expect(problems([{ name: "p", shows: ["graph"] }])).eqls([
+            "expect: showsOf p: shows is not text (quote it)",
+        ]);
+        expect(problems([{ name: "p", shows: "x", value: 1 }])).eqls([
+            'expect: showsOf p: unknown key "value"',
+        ]);
+    });
+
+    it("reads every file of cases, and every case is well formed and names known ids", () => {
+        const files = readCaseFiles();
+        expect(files.length).toBeGreaterThan(10);
+        for (const { file, cases } of files) {
+            for (const c of cases) {
+                expect(caseProblems(c), `${file}: ${c.name}`).eqls([]);
+                const ids = Array.isArray(c.principle)
+                    ? c.principle
+                    : [c.principle];
+                for (const id of ids) {
+                    expect(
+                        Object.prototype.hasOwnProperty.call(principles, id),
+                        `${file}: ${c.name}: ${id}`,
+                    ).eq(true);
+                }
+            }
+        }
+    });
+});
