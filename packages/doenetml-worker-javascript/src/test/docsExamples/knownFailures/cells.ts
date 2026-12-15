@@ -1117,7 +1117,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2963",
         reason: "doenet-e0002: unsupported tag <annotations>",
     },
-    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (224)
+    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (225)
     "concepts/references.mdx#7860ba108f": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it",
@@ -1625,6 +1625,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/lineSegment.mdx#8f90cf92e5": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'showCoordsWhenDragging' is not supported on <lineSegment> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/list.mdx#29b988282c": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'unordered' is not supported on <list> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/list.mdx#97592105dc": {
         ref: "#2982",

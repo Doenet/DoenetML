@@ -165,6 +165,19 @@ const declaringModule = `<setup><module name="m"><moduleAttributes><point name="
         );
 
         it(
+            "offers a <list>'s properties after a deprecated typed list tag, read as a <list>",
+            { tags: principle("EDITOR-2.1", "LISTS-1.8") },
+            async () => {
+                const labels = await offered(
+                    `<mathList name="l">x y</mathList><p>$l.‸</p>`,
+                );
+                expect(labels).toContain("numItems");
+                expect(labels).not.toContain("numComponents");
+                expect(labels).not.toContain("text");
+            },
+        );
+
+        it(
             "offers the singular `submittedResponse` of an answer with one response",
             { tags: principle("EDITOR-2.1", "ANSWERS-1.2") },
             async () => {

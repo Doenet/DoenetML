@@ -82,6 +82,42 @@ describe("Names are case-sensitive (NAMES-1.1) @group4", async () => {
     );
 
     it(
+        "a deprecated typed list tag in another case suggests the <list> it is read as",
+        { tags: principle("NAMES-1.1", "LISTS-1.8") },
+        async () => {
+            const cases = [
+                {
+                    doenetML: `<mathlist name="a">1 2</mathlist><p name="p">$a</p>`,
+                    written: "mathlist",
+                    suggestion: `list type="math"`,
+                },
+                {
+                    doenetML: `<PointList name="a">(1,2)</PointList><p name="p">$a</p>`,
+                    written: "PointList",
+                    suggestion: `list type="point"`,
+                },
+                {
+                    // an extend takes its type from its source
+                    // (REFERENCES-1.9)
+                    doenetML: `<list name="l">1 2</list><numberlist name="a" extend="$l"/><p name="p">$a</p>`,
+                    written: "numberlist",
+                    suggestion: "list",
+                },
+            ];
+            for (const { doenetML, written, suggestion } of cases) {
+                const { text, errors, warnings } = await load(doenetML);
+                expect(errors, doenetML).toHaveLength(1);
+                expect(warnings, doenetML).toHaveLength(0);
+                expect(errors[0].code).eq("doenet-e0002");
+                expect(errors[0].message).eq(
+                    `Invalid component type: \`<${written}>\`. Did you mean \`<${suggestion}>\`?`,
+                );
+                expect(await text("p")).eq("＿");
+            }
+        },
+    );
+
+    it(
         "an unknown tag with extend is the same error as written alone",
         { tags: principle("NAMES-1.1") },
         async () => {

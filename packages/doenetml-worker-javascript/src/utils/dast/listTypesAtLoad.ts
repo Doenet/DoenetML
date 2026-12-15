@@ -140,7 +140,7 @@ import { textToAst } from "../math";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
 import { adapterTypesOf, standsInAsValueOnly } from "../typeChange";
 
-/** The type of each typed list tag (`textList` is `text`). */
+/** The type of each typed list class (`textList` is `text`). */
 const TYPE_OF_LIST_TAG: ReadonlyMap<string, string> = new Map(
     Object.entries(LIST_TYPES).map(([type, tag]) => [tag, type]),
 );
@@ -258,7 +258,7 @@ export function decideListTypesAtLoad({
     /**
      * The type of each list decided whose type is written (LISTS-2.8): a
      * literal `type` naming a value type, `point`, `vector` or `interval`,
-     * a typed list tag (`<mathList>`), or, for an extend, its source's
+     * a typed list the core made (`mathList`), or, for an extend, its source's
      * (`typeOfSource`). Its entries of another type are read as if wrapped
      * in the type's tag; a list whose type is decided from its items reads
      * none.
@@ -1521,7 +1521,9 @@ export function decideListTypesAtLoad({
             TYPE_OF_LIST_TAG.has(source.componentType) &&
             source.doenetAttributes?.writtenAs !== "list"
         ) {
-            // a typed list tag names its type
+            // a typed list the core made itself names its type (an author
+            // writes none: the parser rewrites a typed list tag to a
+            // `<list>`)
             return TYPE_OF_LIST_TAG.get(source.componentType);
         }
         if (source.componentType === "list" && decided.get(source) !== "done") {
@@ -1602,7 +1604,8 @@ export function decideListTypesAtLoad({
                         componentType: "list",
                         // write `type` on the source only where it can be:
                         // a `<list>` (made a typed list if decided first),
-                        // not a typed list tag, nor an extend itself
+                        // not a typed list the core made, nor an extend
+                        // itself
                         sourceIsList:
                             typeof list.doenetAttributes?.extendsList ===
                                 "number" &&

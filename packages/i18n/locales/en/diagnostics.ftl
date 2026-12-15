@@ -1046,7 +1046,9 @@ math-input-invalid-function-names = <mathInput>: ignored invalid function name(s
 
 # $suggestion (when $hasSuggestion is `true`) is the tag the one written
 # differs from only in case: tags are case-sensitive, with `copy` or `extend`
-# as without (NAMES-1.1). Tag names stay in English.
+# as without (NAMES-1.1). For a deprecated typed list tag in another case
+# (`mathlist`), it is the `<list>` that tag is read as, with its attribute
+# (`list type="math"`), or `list` for an extend. Tag names stay in English.
 component-type-invalid = Invalid component type: `<{ $componentType }>`{ $hasSuggestion ->
         [true] . Did you mean `<{ $suggestion }>`?
        *[other] {""}
@@ -2510,8 +2512,10 @@ deprecated-attribute-modify-indirectly = [deprecation] Attribute `modifyIndirect
 # A typed list tag ($tag: `mathList`, `pointList`, …) is rewritten to a
 # `<list>`. $type is the value of the `type` attribute written instead
 # (`math`, `point`, …); `list` and `type` stay as written. When $extend is
-# `true`, the tag extends another list, and the `<list>` written instead takes
-# that list's type, so it has no `type`.
+# `true`, the tag has `extend`, and the `<list>` written instead takes its
+# source's type, so it has no `type`; $source is the extend's target as
+# written (`$g`), for the `<list>` to write to make a list from something
+# that isn't a list.
 
 deprecated-typed-list-tag =
     { $extend ->
