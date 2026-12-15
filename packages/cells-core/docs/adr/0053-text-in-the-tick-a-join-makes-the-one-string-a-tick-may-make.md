@@ -2,7 +2,7 @@
 
 Status: proposed 2026-11-23.
 
-Amended by ADR 0116: what a student types into a text input is not
+Amended by ADR 0120: what a student types into a text input is not
 interned; it is held by its input under an id of its own, and a text
 condition compares texts by content, not `Eq` on ids.
 

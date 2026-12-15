@@ -109,6 +109,37 @@ iterative parser as the real fix), or a budget a caller can set through
 **Workaround:** none; deeper text is refused with the engine's reason. No
 DoenetML in the test corpora nests deeper than 8.
 
+### 6. The pattern matcher is not exported
+
+`<matchesPattern>` asks what the current core asks of `math.match(pattern,
+params)`. The engine has that matcher, in `math-expressions-rs-wasm`'s
+`js_match.rs`, but the `math_expressions` crate does not export it (nor a
+default-mode entry for it), so a Rust caller cannot reach it.
+
+**Ask:** export the matcher from the `math_expressions` crate, with its
+options (`allowImplicitIdentities`, `allowPermutations`, the variables a
+placeholder may or may not be, the excluded matches).
+
+**Workaround:** `sym/pattern.rs` holds a copy of it as it stands at the
+pinned revision, on the current core's math tree; its tests in
+`components/operators/matches_pattern.spec.rs` say when the copy and the
+engine part.
+
+### 7. No numeric eigen-decomposition or root search
+
+`eigenvalues` and `eigenvectors` are exact (roots of the characteristic
+polynomial over the rationals), and there is no numeric root search of an
+expression on an interval. `<eigenDecomposition>` and `<solveEquations>`
+want what the current core's `mathjs` `eigs` and its Brent search find:
+numbers, for any square matrix of numbers and any equation in one variable.
+
+**Ask:** a numeric `eigs` over `f64` (complex eigenvalues included) and a
+bracketed root search (`fzero`, `fminbr`) over a compiled expression.
+
+**Workaround:** `sym/eigen.rs` (shifted QR on the Hessenberg form, null
+spaces by row reduction) and `sym/solve.rs` with `sym/brent.rs` implement
+them in the cells core.
+
 ## Closed
 
 *(None yet.)*

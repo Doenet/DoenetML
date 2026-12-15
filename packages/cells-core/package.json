@@ -37,6 +37,7 @@
                 "scripts/build-wasm.mjs",
                 "crates/**/*.rs",
                 "crates/**/Cargo.toml",
+                "../static-assets/src/data/atom-database.csv",
                 "Cargo.toml",
                 "Cargo.lock"
             ],
@@ -73,6 +74,7 @@
                 "docs/guide/**",
                 "scripts/**",
                 "fixtures/sir.doenet",
+                "../static-assets/src/data/atom-database.csv",
                 "fuzz/seeds/**",
                 "fuzz/regressions/**",
                 "Cargo.toml",

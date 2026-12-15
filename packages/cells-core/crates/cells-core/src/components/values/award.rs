@@ -16,6 +16,14 @@ component! {
         credit: attr(1.0),
         fractionSatisfied: by_planner,
         awarded: computed(OpSpec::Mul, [credit, fractionSatisfied]),
+        // Its feedback (the structure-pages group): its `feedbackText`
+        // as written; how many feedbacks it shows, those its
+        // `feedbackCodes` name in the `<feedbackDefinition>`s around it
+        // and its `feedbackText`, while it is awarded, else none; and the
+        // first of them, else the empty text.
+        feedbackText: by_planner,
+        numFeedbacks: by_planner,
+        feedback: by_planner,
     }
     owner: Answer,
 }

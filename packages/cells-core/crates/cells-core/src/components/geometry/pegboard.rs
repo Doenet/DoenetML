@@ -1,0 +1,24 @@
+//! `<pegboard>`: a lattice of pegs drawn over the whole of its graph,
+//! `dx` by `dy` from (`xOffset`, `yOffset`), as the current core's
+//! `Pegboard.js`. Its values are its attributes, read by the renderer and
+//! by a reference (`$pb.xOffset`).
+
+use crate::components::define::*;
+
+component! {
+    /// `<pegboard dx="1" dy="1" xOffset="0" yOffset="0"/>`: pegs at every
+    /// `(xOffset + i dx, yOffset + j dy)` the graph shows.
+    tags: ["pegboard"],
+    renders: InGraph,
+    props {
+        dx: attr(1.0) { rendered },
+        dy: attr(1.0) { rendered },
+        xOffset: attr(0.0) { rendered },
+        yOffset: attr(0.0) { rendered },
+    }
+    planner: Props,
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "pegboard.spec.rs"]
+mod spec;

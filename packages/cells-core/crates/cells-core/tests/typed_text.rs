@@ -77,7 +77,7 @@ fn equal_typed_texts_compare_equal() {
 
 /// A typed text equals a text computed after it was typed, which is
 /// interned under an id of its own: equal texts compare equal whatever
-/// their ids. With `Eq` on ids (before ADR 0116) this did not hold.
+/// their ids. With `Eq` on ids (before ADR 0120) this did not hold.
 #[test]
 fn a_typed_text_equals_a_text_computed_later() {
     let mut doc = load(
