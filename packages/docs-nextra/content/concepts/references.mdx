@@ -586,7 +586,7 @@ In a list, a missing entry is a blank entry: where `l` has fewer than five
 entries, `<list>$l[5] 2</list>{:dn}` holds two entries, `＿, 2`, and so
 does `<list>$ml[$i] 2</list>{:dn}`. A reference to that entry, or a tag
 of it, is missing, and a list tag of an index that names nothing, such as
-`<list type="number" extend="$l[$i]"/>{:dn}` past the end of `l`, holds one blank entry
+`<list extend="$l[$i]"/>{:dn}` past the end of `l`, holds one blank entry
 (none if it is written with `removeEmptyArrayEntries`). A `copy` of a blank
 entry is missing for good, and one made before the entry was blank keeps the
 value it was made with. A blank entry takes no write, and is made from its
