@@ -282,7 +282,7 @@ layer free of `test-core.ts` and `core.core`.
 
 A first form of it exists: the `HeadlessCore` interface of `@doenet/utils`, which the JavaScript
 core and the cells core both implement, and through which one runner runs the principle cases on
-both ([cases/README.md](cases/README.md)). It still names a component by its index, which a test
+both ([README.md, Cases](README.md#cases)). It still names a component by its index, which a test
 gets from the core (`resolvePath`, `getChildren`), never writes itself; `readProperties` reads public properties only, and `getFlatDast`
 gives what the renderers draw.
 
@@ -305,14 +305,15 @@ does not count them. The common shapes are:
 
 ### 2.6 Principle cases, run on both cores
 
-Each family's examples are written as cases in one JSON file, `docs/principles/cases/<family>.json`
-(format in [cases/README.md](cases/README.md)). One runner,
-`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, runs the same file on
+Each principle's examples are written as cases under it, in its family's file
+`docs/principles/<family>.md`, each a fenced `yaml case` block in the principle's **Cases.**
+(format in [README.md, Cases](README.md#cases)). One runner,
+`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, runs the same cases on
 both cores through the `HeadlessCore` interface (§2.4), one Vitest test per case and core, tagged
 with its principles. A case
 lists its expected failures per core, each with its issue or ADR; an unlisted failure fails the
 run, and so does a listed failure that passes. DIAGNOSTICS is the first family written this way
-(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth, PLACEMENT the fifth, REPEATS the sixth, ACTIONS the seventh, ANSWERS the eighth, SAVING the ninth, INTERACTION the tenth, INHERITANCE the eleventh, VALUES the twelfth, CHOICES the thirteenth, LISTS the fourteenth, COPIES the fifteenth, NAMES the sixteenth, REFERENCES the seventeenth. CI runs them in a job of its own, "Principle cases (both cores)". EDITOR, the eighteenth family folded, has no case file: its principles are about the editor, which the runner (it drives the cores) can't check. Its examples are tests in the editor's own suite, `packages/lsp-tools/test/editor-principles.test.ts`, run through the language server's tools with the Rust name resolver, tagged with the same `principle()` (from `packages/lsp-tools/test/principle.ts`, which reads the worker's registry), with `it.fails` and the issue where the editor differs today. The registry test checks the `principle()` calls in `packages/lsp-tools` too.
+(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth, PLACEMENT the fifth, REPEATS the sixth, ACTIONS the seventh, ANSWERS the eighth, SAVING the ninth, INTERACTION the tenth, INHERITANCE the eleventh, VALUES the twelfth, CHOICES the thirteenth, LISTS the fourteenth, COPIES the fifteenth, NAMES the sixteenth, REFERENCES the seventeenth. The cases were first written apart from their principles, one JSON file per family in `docs/principles/cases/`, and were moved under their principles in #3250. CI runs them in a job of its own, "Principle cases (both cores)". EDITOR, the eighteenth family folded, has no cases: its principles are about the editor, which the runner (it drives the cores) can't check. Its examples are tests in the editor's own suite, `packages/lsp-tools/test/editor-principles.test.ts`, run through the language server's tools with the Rust name resolver, tagged with the same `principle()` (from `packages/lsp-tools/test/principle.ts`, which reads the worker's registry), with `it.fails` and the issue where the editor differs today. The registry test checks the `principle()` calls in `packages/lsp-tools` too.
 
 The same rules apply when a family's examples become cases, and again when the existing tests are
 converted to the cells core:

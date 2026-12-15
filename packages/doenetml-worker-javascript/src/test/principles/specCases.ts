@@ -1,31 +1,28 @@
 /**
  * The cases the case runner (`./cases.test.ts`) runs, and where it reads
- * them:
+ * them: the spec files, Markdown, the principle files `docs/principles/*.md`
+ * and the tag specs `docs/tags/*.md`. A case there is a fenced block whose
+ * info string is `yaml case`, under the statement it checks:
  *
- * - `docs/principles/cases/*.json`: a family's cases, each naming its
- *   principles (`docs/principles/cases/README.md`);
- * - spec files, Markdown: the tag specs `docs/tags/*.md` and the principle
- *   files `docs/principles/*.md`. A case there is a fenced block whose info
- *   string is `yaml case`, under the statement it checks:
+ * ````markdown
+ * ### point-1.2: `x`, `y` and `z` come before `coords` and the content
  *
- *   ````markdown
- *   ### point-1.2: `x`, `y` and `z` come before `coords` and the content
+ * ```yaml case
+ * name: x overrides the content's first coordinate
+ * doenetML: <point name="P" x="3">(5,6)</point>
+ * expect: { shows: "(3,6)" }
+ * ```
+ * ````
  *
- *   ```yaml case
- *   name: x overrides the content's first coordinate
- *   doenetML: <point name="P" x="3">(5,6)</point>
- *   expect: { shows: "(3,6)" }
- *   ```
- *   ````
+ * The case checks the statement whose heading is the nearest above it
+ * (`### point-1.2: …`, `### INTERACTION-1.4: …`): its id is the case's
+ * first, so the YAML doesn't repeat it. `principle`, if given, names more
+ * ids the case checks too. A case under no statement heading (before the
+ * first, or after a heading that isn't one) is an error.
  *
- *   The case checks the statement whose heading is the nearest above it
- *   (`### point-1.2: …`, `### INTERACTION-1.4: …`): its id is the case's
- *   first, so the YAML doesn't repeat it. `principle`, if given, names more
- *   ids the case checks too. A case under no statement heading (before the
- *   first, or after a heading that isn't one) is an error.
- *
- * The YAML is the JSON format written as YAML (`yaml`, YAML 1.2), so a case
- * moves between the two mechanically. `docs/tags/README.md` describes it.
+ * The YAML is read as YAML 1.2 (`yaml`). The format is described in
+ * `docs/principles/README.md` ("Cases"), and the tag specs' use of it in
+ * `docs/tags/README.md`.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -98,7 +95,9 @@ export type Step = (
 export type ExpectedFailure = { ref: string; reason: string };
 
 export type Case = {
-    principle: PrincipleId | PrincipleId[];
+    /** The ids it checks: its statement's first, then those its
+     * `principle` names. */
+    principle: PrincipleId[];
     name: string;
     doenetML: string;
     variants?: number[];
@@ -107,8 +106,8 @@ export type Case = {
     expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
 };
 
-/** A file of cases: its name as the runner reports it (`interaction.json`,
- * `tags/point.md`) and its cases. */
+/** A file of cases: its name as the runner reports it
+ * (`principles/interaction.md`, `tags/point.md`) and its cases. */
 export type CaseFile = { file: string; cases: Case[] };
 
 /** The info string of a fenced case in a spec file. */
@@ -128,7 +127,7 @@ const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
 const SHOWS_OF_KEYS = new Set(["name", "shows"]);
 
 /** What is wrong with a case's form, as sentences; none when it is
- * well formed. The JSON cases are checked the same way. */
+ * well formed. */
 export function caseProblems(c: any): string[] {
     const problems: string[] = [];
     if (typeof c !== "object" || c === null || Array.isArray(c)) {
@@ -284,23 +283,11 @@ export function casesFromMarkdown(markdown: string, doc: string): Case[] {
     return cases;
 }
 
-/** The JSON cases' directory. */
-export const jsonCasesDir = path.join(principlesDocsDir, "cases");
-
-/** Every file of cases, in the order the runner runs them: the JSON cases
- * of `docs/principles/cases/`, then the cases of the principle files, then
- * those of the tag specs (a file with no case is left out). */
+/** Every file of cases, in the order the runner runs them: the cases of
+ * the principle files, then those of the tag specs (a file with no case is
+ * left out). */
 export function readCaseFiles(): CaseFile[] {
     const files: CaseFile[] = [];
-    for (const file of fs
-        .readdirSync(jsonCasesDir)
-        .filter((f) => f.endsWith(".json"))
-        .sort()) {
-        const { cases } = JSON.parse(
-            fs.readFileSync(path.join(jsonCasesDir, file), "utf8"),
-        ) as { cases: Case[] };
-        files.push({ file, cases });
-    }
     const markdown: [string, string, string[]][] = [
         [
             principlesDocsDir,

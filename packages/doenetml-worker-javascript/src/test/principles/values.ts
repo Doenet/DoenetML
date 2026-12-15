@@ -1,6 +1,6 @@
 /**
- * A reference check's `value` (`docs/principles/cases/README.md`), compared
- * in a form both cores share, from the components a reference makes
+ * A reference check's `value` (`docs/principles/README.md`, "Cases"),
+ * compared in a form both cores share, from the components a reference makes
  * (`./referenceChecks.ts`) and their `value` properties, which each
  * core writes its own way (the JavaScript core a math as a tree, the cells
  * core as text):

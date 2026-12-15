@@ -1,6 +1,6 @@
 /**
  * Reference checks (`references` in a case's `expect`,
- * `docs/principles/cases/README.md`): what a reference such as `$P.x` is,
+ * `docs/principles/README.md`, "Cases"): what a reference such as `$P.x` is,
  * written where the case's document doesn't have it.
  *
  * Before a case's document is loaded, the runner writes each of its

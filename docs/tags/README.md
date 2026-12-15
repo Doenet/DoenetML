@@ -50,9 +50,10 @@ expect:
 ```
 ````
 
-It is the format of the principle cases ([cases/README.md](../principles/cases/README.md)), written
-as YAML: `name`, `doenetML`, `expect`, `steps`, `variants` and `expectedFailures` mean what they
-mean there, and a case moves between the two mechanically. What differs:
+It is the format of the principle cases, written under the principles in `docs/principles/*.md`
+and described in the principles' README ([Cases](../principles/README.md#cases)): `name`,
+`doenetML`, `expect`, `steps`, `variants` and `expectedFailures` mean what they mean there, and a
+case moves between a principle file and a tag spec mechanically. In short:
 
 - **The id comes from the heading.** The case checks the statement it sits under, whose id is its
   first. `principle`, if given, names more ids it checks too (`principle: INTERACTION-1.2`). A

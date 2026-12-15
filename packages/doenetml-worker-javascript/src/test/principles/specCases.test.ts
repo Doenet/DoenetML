@@ -179,10 +179,7 @@ describe("Spec-file cases", () => {
         for (const { file, cases } of files) {
             for (const c of cases) {
                 expect(caseProblems(c), `${file}: ${c.name}`).eqls([]);
-                const ids = Array.isArray(c.principle)
-                    ? c.principle
-                    : [c.principle];
-                for (const id of ids) {
+                for (const id of c.principle) {
                     expect(
                         Object.prototype.hasOwnProperty.call(principles, id),
                         `${file}: ${c.name}: ${id}`,

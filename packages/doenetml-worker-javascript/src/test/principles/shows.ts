@@ -1,6 +1,6 @@
 /**
  * What a document shows, as the principle cases write it (`shows` in
- * `docs/principles/cases/README.md`), computed from the flat DAST a core
+ * `docs/principles/README.md`, "Cases"), computed from the flat DAST a core
  * gives its renderers (`HeadlessCore.getFlatDast`). The same function for
  * every core: what it reads is what a renderer reads.
  *
