@@ -254,8 +254,9 @@ impl<'a> Planning<'a> {
             // 0056).
             let source = if copy == CopyKind::CopyWithState && sites.len() > 1 {
                 let own = sites[0].node;
-                let writes =
-                    |name: Option<&str>| name.is_some_and(|n| d.attr_peek(own, n).is_some());
+                let writes = |name: Option<&str>| {
+                    own != NodeId::NONE && name.is_some_and(|n| d.attr_peek(own, n).is_some())
+                };
                 let written = writes(def.bind)
                     || writes(def.attr)
                     || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })

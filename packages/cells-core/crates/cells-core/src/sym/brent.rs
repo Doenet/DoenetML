@@ -19,7 +19,7 @@ pub(crate) fn fzero(f: &mut impl FnMut(f64) -> f64, [a0, b0]: [f64; 2]) -> f64 {
     let mut fb = f(b);
     if fa * fb > 0.0 {
         // Not bracketed: where `f` is least, settled or not.
-        return minimize(f, [a, b]).map_or(f64::NAN, |(m, _)| m.x);
+        return minimize(f, [a, b], EPS).map_or(f64::NAN, |(m, _)| m.x);
     }
     let mut c = a;
     let mut fc = fa;
@@ -93,14 +93,25 @@ pub(crate) struct Minimum {
 /// steps, as the current core's `fminbr`: none when `f` is NaN at a point
 /// it tries or it does not settle in its steps.
 pub(crate) fn fminbr(f: &mut impl FnMut(f64) -> f64, x0: [f64; 2]) -> Option<Minimum> {
-    minimize(f, x0).and_then(|(m, settled)| settled.then_some(m))
+    fminbr_to(f, x0, EPS)
+}
+
+/// [`fminbr`] to the tolerance `eps` in place of [`EPS`], as the current
+/// core's `fminbr` with its `eps_override` (a `<solveEquations>` searches
+/// an extremum to `1e-10`).
+pub(crate) fn fminbr_to(f: &mut impl FnMut(f64) -> f64, x0: [f64; 2], eps: f64) -> Option<Minimum> {
+    minimize(f, x0, eps).and_then(|(m, settled)| settled.then_some(m))
 }
 
 /// [`fminbr`]'s search: where it stopped and whether it settled there;
 /// none when `f` is NaN at a point it tries.
-fn minimize(f: &mut impl FnMut(f64) -> f64, [a0, b0]: [f64; 2]) -> Option<(Minimum, bool)> {
+fn minimize(
+    f: &mut impl FnMut(f64) -> f64,
+    [a0, b0]: [f64; 2],
+    eps: f64,
+) -> Option<(Minimum, bool)> {
     let r = (3.0 - 5f64.sqrt()) * 0.5;
-    let (tol, sqrteps) = (EPS, EPS);
+    let (tol, sqrteps) = (eps, eps);
     let (mut a, mut b) = (a0, b0);
     let mut v = a + r * (b - a);
     let mut fv = f(v);

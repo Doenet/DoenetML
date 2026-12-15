@@ -1,0 +1,49 @@
+.doenet-document {
+    .pretzel {
+        margin: 0.5em 0;
+
+        /* Up to `--pretzel-columns` problems a row, fewer where each
+         * would be narrower than 14em, as the current viewer's grid
+         * steps down with the width it has. */
+        .pretzel-grid {
+            display: grid;
+            grid-template-columns: repeat(
+                auto-fill,
+                minmax(max(14em, calc(100% / var(--pretzel-columns))), 1fr)
+            );
+            border-top: 1px solid black;
+            border-left: 1px solid black;
+            margin-bottom: 10px;
+        }
+
+        .pretzel-problem {
+            border-right: 1px solid black;
+            border-bottom: 1px solid black;
+        }
+
+        .pretzel-answer {
+            padding: 10px;
+            background-color: #eee;
+        }
+
+        .pretzel-input-statement {
+            display: flex;
+            align-items: baseline;
+            padding: 10px;
+            gap: 10px;
+        }
+
+        .pretzel-response {
+            @apply border-black border-2 px-1 py-0.5;
+            width: 3em;
+            &:disabled {
+                @apply bg-gray-100 text-gray-500;
+            }
+        }
+
+        .pretzel-statement {
+            flex: 1;
+            min-width: 0;
+        }
+    }
+}

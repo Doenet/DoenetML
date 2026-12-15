@@ -226,16 +226,12 @@ empty number is `NaN`, with no diagnostic).
 name: a copy sets a module's attribute
 doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module copy="$m" item="banana"/>
 expect: { shows: I like apple. I like banana. }
-expectedFailures:
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
 ```
 
 ```yaml case
 name: a reference in a supplied attribute resolves where the copy is written
 doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>$item</p></module><text name="fruit">pear</text><module copy="$m" item="$fruit"/>
 expect: { shows: apple pear pear }
-expectedFailures:
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
 ```
 
 ```yaml case
@@ -285,8 +281,6 @@ principle: REFERENCES-1.6
 name: an extend of a module adds children after the module's
 doenetML: <module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m"><p>Me too.</p></module>
 expect: { shows: I like apple. I like apple. Me too. }
-expectedFailures:
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
 ```
 
 ```yaml case

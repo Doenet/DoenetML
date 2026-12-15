@@ -26,6 +26,7 @@ use crate::compile::*;
 use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
 // part of planning, which `api` re-exports to the components.
+pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
@@ -232,8 +233,11 @@ impl<'a> Planning<'a> {
         let _s = crate::trace::tally(planned_as.tag());
         // A clone of a copy is planned as its original (ADR 0056).
         let row = self.rd.own_row(t, e);
+        // One a module's attribute gives the content of is planned from
+        // that content (ADR 0117).
         if row.cloned
             && row.copy.unlinked()
+            && self.rd.module_attr(&self.ar, t, e).is_none()
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
@@ -286,7 +290,29 @@ impl<'a> Planning<'a> {
         if component_type.def().machinery == Some(Machinery::OverIterations) {
             return self.plan_over_iterations(t, e);
         }
+        // A module's attribute is the content of the component of its name
+        // (ADR 0117), read as the record a type's planner plans from.
+        let module_given = self.rd.module_attr(&self.ar, t, e).is_some();
         match self.elem_shape(t, e)? {
+            // A clone a module's attribute gives the content of: a copy of
+            // its original with that content (ADR 0117).
+            ElemShape::Cloned if module_given => {
+                // A clone of a clone stands on the element written in the
+                // source that both are clones of.
+                let mut original = self.rd.own_row(t, e).extend;
+                while let Some(p) = original
+                    && let Some(r) = self.rd.plan_elem_target(&self.ar, t, p)
+                    && self.rd.referent_row(t, r).node == NodeId::NONE
+                    && self.rd.referent_row(t, r).cloned
+                    && r != e
+                {
+                    original = self.rd.referent_row(t, r).extend;
+                }
+                match Self::planner(component_type) {
+                    Planner::Plan(plan) => self.plan_with_extend(t, e, original, plan),
+                    _ => self.plan_attrs(t, e, original),
+                }
+            }
             // Every public prop aliases the original's; nothing else to
             // plan.
             ElemShape::Cloned => {
@@ -442,8 +468,11 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// What the element's own `Component` and `After` attributes name,
-    /// recorded on its plan for a build to resolve (ADR 0040, 0042). A
+    /// What the element's own `Component` and `After` attributes name, and
+    /// a `Link` attribute that is one reference (`<ref to="$sec">`),
+    /// recorded on its plan for a build to resolve (ADR 0040, 0042), in
+    /// each instance's scope: a ref in a repeat's iteration names that
+    /// iteration's component, as its text reads it (#2947). A
     /// copy's are its own, never its referent's: a copy of a button does
     /// not wait on what the original waits on. A type whose `triggers`
     /// prop the element gives (`triggerWhen`) waits on nothing else.
@@ -466,14 +495,27 @@ impl<'a> Planning<'a> {
         });
         let mut links = Vec::new();
         for (i, decl) in def.attributes.iter().enumerate() {
-            let (crate::components::AttrKind::Component | crate::components::AttrKind::After(_)) =
-                decl.kind
-            else {
+            let link = decl.kind == crate::components::AttrKind::Link;
+            if !link
+                && !matches!(
+                    decl.kind,
+                    crate::components::AttrKind::Component | crate::components::AttrKind::After(_)
+                )
+            {
                 continue;
-            };
+            }
             let Some(a) = d.attr(node, decl.name) else {
                 continue;
             };
+            // A link to one component, as its record reads it; literal text
+            // (`to="https://…"`) links to none.
+            if link {
+                if let Some(m) = self.rd.single_macro(a) {
+                    let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
+                    links.push((i as u16, p));
+                }
+                continue;
+            }
             if matches!(decl.kind, crate::components::AttrKind::After(_)) && when_given {
                 continue;
             }

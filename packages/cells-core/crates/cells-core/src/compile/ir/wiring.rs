@@ -56,6 +56,9 @@ pub(crate) enum GivenId {
     /// The `k`-th leaf of what the children give (a point's `(a, b)`).
     Children(u32),
     Param(Param),
+    /// The `k`-th of a parameter the planner introduces many of (a
+    /// cobweb's vertices as placed).
+    ParamAt(Param, u32),
     /// A load-time draw ([`ElemWiring::draw`]): not a given value, but
     /// shared by a copy as one is (ADR 0059).
     Draw,
@@ -72,6 +75,7 @@ impl GivenId {
             GivenId::Children(0) => "_children".to_string(),
             GivenId::Children(k) => format!("_children{k}"),
             GivenId::Param(p) => format!("_{}", p.name()),
+            GivenId::ParamAt(p, k) => format!("_{}{k}", p.name()),
             GivenId::Draw => "_draw".to_string(),
         }
     }
@@ -125,6 +129,15 @@ impl Wire {
     /// A parameter at its default `v`.
     pub(crate) fn param(param: Param, v: f64) -> Self {
         Wire::given(GivenId::Param(param), v)
+    }
+    /// A given value of `id` whose initial value is the value of `arg`
+    /// when the cell is first built ([`ScopeConst::SeedOf`]): state a
+    /// student's action can write, starting where another value is.
+    pub(crate) fn seeded(id: GivenId, arg: Arg) -> Self {
+        Wire {
+            source: Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg))),
+            given: Some(id),
+        }
     }
     /// A given text value, given by `attr`, initially the string `id`.
     pub(crate) fn given_text(id: GivenId, text: StrId) -> Self {

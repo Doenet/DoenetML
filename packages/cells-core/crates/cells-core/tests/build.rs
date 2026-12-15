@@ -250,7 +250,7 @@ fn error_cases() {
         code(r#"<group name="g"><number>1</number></group>$g"#),
         "cells-uncopyable-type"
     );
-    assert_eq!(code(r#"<codeEditor/>"#), "doenet-e0002");
+    assert_eq!(code(r#"<dataFrame/>"#), "doenet-e0002");
 }
 
 #[test]
