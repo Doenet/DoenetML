@@ -11,8 +11,8 @@ regardless of surface form.
 
 One mutating `gh api` call is allowed: editing a pull request's or an
 issue's title or description, when the WHOLE command is exactly that call and
-nothing else (`PR_TEXT_EDIT`). Anything that deviates from that form is checked by the
-rules as if there were no exception.
+nothing else (`PR_TEXT_EDIT`). Anything that deviates from that form is checked
+by the rules as if there were no exception.
 
 Contract (identical to the other PreToolUse hooks in this dir): read the hook
 JSON on stdin, inspect `.tool_input.command`; on a match, print an explanation
@@ -143,8 +143,9 @@ RULES = [
 COMPILED = [(re.compile(pat, re.IGNORECASE), reason) for pat, reason in RULES]
 
 # The one mutating `gh api` call agents may make: editing a pull request's or
-# an issue's title or description (after review, or to fix a missing footer). Allowed only when it is the whole command, in
-# exactly this form (single spaces), with each field read from a file whose
+# an issue's title or description (after review, or to fix a missing footer).
+# Allowed only when it is the whole command, in exactly this form (single
+# spaces), with each field read from a file whose
 # path is absolute and plain (letters, digits, `_ . / + -`): no quotes, `$`,
 # backticks, `~`, whitespace, `#` or shell operators anywhere, so there is
 # nothing for the shell to read differently from this pattern. Only `title`
