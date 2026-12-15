@@ -1258,6 +1258,7 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p><math extend="$cc"/></p>` | shows `[false] 2 2`. Check `b`: `[true] 1 1` |
 | `<group name="g"><math>x</math></group><p><math extend="$g"/></p>` | shows `x x` |
 | `<group name="g"><math>1</math><math>x</math></group><p><list name="l" extend="$g"/></p><p>$l.numItems</p>` | shows `1 x 1 x 1`: one item, the group |
+| `<p name="q"><math>1</math><math>x</math></p><p><collect name="c" from="$q" componentType="math"/></p><p><list name="l" extend="$c"/></p><p>$l.numItems</p>` | shows `1x 1, x 1, x 2`: the collection's items |
 | `<text name="t">hello</text><p><number extend="$t"/></p>` | shows `hello ＿`, with an info at the `<number>` (today `i0053`) |
 | `<text name="t">true</text><p><boolean extend="$t"/></p>` | shows `true`, then an error box; an error at the `<boolean>` (today `e0065`) |
 | `<boolean name="b">true</boolean><p><math extend="$b"/></p>` | shows `true`, then an error box; an error at the `<math>` |
@@ -1364,6 +1365,14 @@ doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" 
 expect: { shows: "1 x 1 x 1" }
 expectedFailures:
     cells: { ref: "#3163", reason: a <list> from a <group> is refused }
+```
+
+```yaml case
+name: a list from a collection is its items
+doenetML: <p name="q"><math>1</math><math>x</math></p><p><collect name="c" from="$q" componentType="math"/></p><p><list name="l" extend="$c"/></p><p>$l.numItems</p>
+expect: { shows: "1x 1, x 1, x 2" }
+expectedFailures:
+    cells: { ref: "#3163", reason: a <list> from a <collect> is refused }
 ```
 
 ```yaml case

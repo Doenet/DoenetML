@@ -1866,8 +1866,8 @@ as one item would decide a question not decided yet. As errors, nothing relies o
 
 **Status.** Known violations: #2847 (these forms are joined, with no error; in a list with a
 `type`, a group of several is read as separate entries), #3163 (the cells core: a reference to a
-group or a repeat in a list is an error for another reason, and a repeat of repeats written in a
-list is one item, with no error). Open: #2846
+group or a repeat in a list, and a group in a list with a value type, are an error for another reason,
+and a repeat of repeats written in a list is one item, with no error). Open: #2846
 (two-dimensional lists: a `<group>` kept whole as one item).
 
 **Cases.**
@@ -1955,6 +1955,14 @@ expectedFailures:
 name: a group of several in a list with no type is one content item
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>
 expect: { shows: 1 x 1 }
+```
+
+```yaml case
+name: a group of several in a list of content is one content item
+doenetML: <list name="l" type="content"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>
+expect: { shows: 1 x 1 }
+expectedFailures:
+    cells: { ref: "#3163", reason: '`type="content"` is e0099' }
 ```
 
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry
