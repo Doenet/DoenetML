@@ -9,7 +9,7 @@ use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
 
 /// `updateRowText` names the active row by the text the caller passes as a
-/// typed text (ADR 0120), as a renderer's typing does; `selectRow` picks
+/// typed text (ADR 0121), as a renderer's typing does; `selectRow` picks
 /// the row.
 #[test]
 fn a_row_is_named_by_the_text_the_student_types() {

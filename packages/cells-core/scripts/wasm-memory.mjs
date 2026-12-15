@@ -12,7 +12,7 @@
 // open: 10,000 drags of a point under a symbolic `<math>`, each to a new
 // place; 100 loads of `fixtures/sir.doenet`, each core freed before the
 // next, as the editor's Refresh does; then 5,000 keystrokes into a
-// `<textInput>` echoed by a `<text>`, each prefix a typed text (ADR 0120)
+// `<textInput>` echoed by a `<text>`, each prefix a typed text (ADR 0121)
 // requested as the bridge does. Linear memory never shrinks, so a drive's growth
 // shows only above the peak of the ones before it: they run from the
 // smallest peak to the largest. It prints linear memory after each drive

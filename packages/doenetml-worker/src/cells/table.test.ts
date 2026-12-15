@@ -1,6 +1,6 @@
 /**
  * The table's strings: one of the core's string table is decoded once and
- * cached, since an id keeps its text; a typed text (ADR 0120) is read from
+ * cached, since an id keeps its text; a typed text (ADR 0121) is read from
  * the core on every use and never cached, since the input's next keystroke
  * replaces it.
  */

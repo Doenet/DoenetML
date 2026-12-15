@@ -622,7 +622,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     },
     // chemistry group
     // An orbital diagram input's actions are the core's: a row's label
-    // passed as a typed text (ADR 0120), a selection as its index.
+    // passed as a typed text (ADR 0121), a selection as its index.
     orbitalDiagramInput: {
         ...coreActs([
             "addRow",
@@ -690,7 +690,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             args: [Number(intervalInd)],
         }),
     },
-    // A code editor's edit in progress, passed as a typed text (ADR 0120),
+    // A code editor's edit in progress, passed as a typed text (ADR 0121),
     // and its commit (ADR 0118).
     codeEditor: {
         updateImmediateValue: (t, c, { text }) => ({

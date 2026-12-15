@@ -3,7 +3,7 @@
         "What `node scripts/wasm-memory.mjs --session --check` (Doenet/DoenetML#3022)",
         "records of a long session in one wasm instance of the release build,",
         "linear memory in 64 KiB pages after each drive, and the bytes of text",
-        "the keystrokes leave (interned, and typed, ADR 0120). CI's build job",
+        "the keystrokes leave (interned, and typed, ADR 0121). CI's build job",
         "checks it: a page count may move by 2% or 2 pages, whichever is more,",
         "since unrelated changes to the core move one by a page; past that, or",
         "any change in the text's bytes, fails until this file is recorded again",

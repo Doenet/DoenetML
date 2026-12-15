@@ -534,7 +534,7 @@ describe("error boxes (DIAGNOSTICS-1.2)", () => {
 });
 
 describe("renderer actions", () => {
-    it("reads what is typed across keystrokes without keeping each one (ADR 0120)", async () => {
+    it("reads what is typed across keystrokes without keeping each one (ADR 0121)", async () => {
         const bridge = await load(
             `<textInput name="ti"/><p><text name="echo">$ti</text></p>`,
         );
