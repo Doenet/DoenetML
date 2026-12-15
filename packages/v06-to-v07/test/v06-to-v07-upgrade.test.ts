@@ -235,12 +235,12 @@ describe("v06 to v07 update", () => {
 
     it("collect with prop gets converted to its new format", async () => {
         source = `<collect componentTypes="point" name="xs" source="panel" prop="x" assignNames="x1 x2 x3 x4 x5" />`;
-        correctSource = `<setup><collect componentType="point" name="collect_xs" from="$panel" /></setup><mathList name="xs" extend="$collect_xs.x" />`;
+        correctSource = `<setup><collect componentType="point" name="collect_xs" from="$panel" /></setup><list name="xs" extend="$collect_xs.x" />`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // References to the old `assignNames` get updated
         source = `<collect componentTypes="point" name="xs" source="panel" prop="x" assignNames="x1 x2 x3 x4 x5" /> $x1 $x4`;
-        correctSource = `<setup><collect componentType="point" name="collect_xs" from="$panel" /></setup><mathList name="xs" extend="$collect_xs.x" /> $xs[1] $xs[4]`;
+        correctSource = `<setup><collect componentType="point" name="collect_xs" from="$panel" /></setup><list name="xs" extend="$collect_xs.x" /> $xs[1] $xs[4]`;
         expect(await updateSyntax(source)).toEqual(correctSource);
     });
 
@@ -249,7 +249,7 @@ describe("v06 to v07 update", () => {
         <collect source="a" componentTypes="math" prop="value"/>
 `;
         correctSource = `
-        <setup><collect from="$a" componentType="math" name="collect_list" /></setup><mathList name="list" extend="$collect_list.value" />
+        <setup><collect from="$a" componentType="math" name="collect_list" /></setup><list name="list" extend="$collect_list.value" />
 `;
         expect(await updateSyntax(source)).toEqual(correctSource);
     });
@@ -263,7 +263,7 @@ describe("v06 to v07 update", () => {
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         source = `<collect componentTypes="point" source="panel" prop="x" assignNames="x1 x2" /> $x1 $x2`;
-        correctSource = `<setup><collect componentType="point" from="$panel" name="collect_x1" /></setup><mathList name="x1" extend="$collect_x1.x" /> $x1[1] $x1[2]`;
+        correctSource = `<setup><collect componentType="point" from="$panel" name="collect_x1" /></setup><list name="x1" extend="$collect_x1.x" /> $x1[1] $x1[2]`;
         expect(await updateSyntax(source)).toEqual(correctSource);
     });
 
@@ -282,7 +282,7 @@ describe("v06 to v07 update", () => {
         // The `<collect prop>` path builds the hoisted collect's name out of this one,
         // so an untrimmed name there produced `$collect_ c .x`, which is not a reference.
         source = `<collect componentTypes="point" source="panel" prop="x" name=" c " assignNames="a b" /> $a $b`;
-        correctSource = `<setup><collect componentType="point" from="$panel" name="collect_c" /></setup><mathList name="c" extend="$collect_c.x" /> $c[1] $c[2]`;
+        correctSource = `<setup><collect componentType="point" from="$panel" name="collect_c" /></setup><list name="c" extend="$collect_c.x" /> $c[1] $c[2]`;
         expect(await updateSyntax(source)).toEqual(correctSource);
     });
 
@@ -452,11 +452,11 @@ describe("v06 to v07 update", () => {
 
         // With something more to say, it becomes the matching list.
         source = `${poly}<copy prop="vertices" source="poly" assignNames="vs" />`;
-        correctSource = `${poly}<pointList extend="$poly.vertices" name="vs" />`;
+        correctSource = `${poly}<list extend="$poly.vertices" name="vs" />`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         source = `${poly}<copy prop="vertices" source="poly" link="false" />`;
-        correctSource = `${poly}<pointList copy="$poly.vertices" />`;
+        correctSource = `${poly}<list type="point" copy="$poly.vertices" />`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // `link="true"` is what the bare reference does anyway.
@@ -465,7 +465,7 @@ describe("v06 to v07 update", () => {
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         source = `<point name="P">(1,2)</point>$(P.xs{displayDigits="3"})`;
-        correctSource = `<point name="P">(1,2)</point><mathList displayDigits="3" extend="$P.xs" />`;
+        correctSource = `<point name="P">(1,2)</point><list displayDigits="3" extend="$P.xs" />`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // A single entry is still a single component.
@@ -573,17 +573,17 @@ describe("v06 to v07 update", () => {
         // Several references, written bare or as a copy of a component. The values are
         // all maths, so the alias is one too.
         source = `<mathList name="l">1 2</mathList><math name="m">3</math><map><template><p>$(x{displayDigits="5"})</p></template><sources alias="x"><copy source="l" /> $m</sources></map>`;
-        correctSource = `<mathList name="l">1 2</mathList><math name="m">3</math><repeat for="$l $m" valueName="x"><p><math displayDigits="5" extend="$x" /></p></repeat>`;
+        correctSource = `<list type="math" name="l">1 2</list><math name="m">3</math><repeat for="$l $m" valueName="x"><p><math displayDigits="5" extend="$x" /></p></repeat>`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // Values of different types leave the alias untyped.
         source = `<mathList name="l">1 2</mathList><text name="t">a</text><map><template><p>$(x{displayDigits="5"})</p></template><sources alias="x"><copy source="l" /> $t</sources></map>`;
-        correctSource = `<mathList name="l">1 2</mathList><text name="t">a</text><repeat for="$l $t" valueName="x"><p><copy displayDigits="5" source="$x" /></p></repeat>`;
+        correctSource = `<list type="math" name="l">1 2</list><text name="t">a</text><repeat for="$l $t" valueName="x"><p><copy displayDigits="5" source="$x" /></p></repeat>`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // The entries of a single list have its item type.
         source = `<mathList name="l">1 2</mathList><map><template><p>$(x{displayDigits="5"})</p></template><sources alias="x"><copy source="l" /></sources></map>`;
-        correctSource = `<mathList name="l">1 2</mathList><repeat for="$l" valueName="x"><p><math displayDigits="5" extend="$x" /></p></repeat>`;
+        correctSource = `<list type="math" name="l">1 2</list><repeat for="$l" valueName="x"><p><math displayDigits="5" extend="$x" /></p></repeat>`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // Written components still need the group.
@@ -593,12 +593,12 @@ describe("v06 to v07 update", () => {
 
         // So does a copy that says more than what it refers to.
         source = `<mathList name="l">1 2</mathList><map><template><p>$x</p></template><sources alias="x"><copy source="l" displayDigits="2" /></sources></map>`;
-        correctSource = `<mathList name="l">1 2</mathList><setup><group name="group"><mathList extend="$l" displayDigits="2" /></group></setup><repeat for="$group" valueName="x"><p>$x</p></repeat>`;
+        correctSource = `<list type="math" name="l">1 2</list><setup><group name="group"><list extend="$l" displayDigits="2" /></group></setup><repeat for="$group" valueName="x"><p>$x</p></repeat>`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // A generated group that something else refers to has to stay.
         source = `<mathList name="l">1 2</mathList><map><template><p>$x</p></template><sources alias="x">$l</sources></map><p>$group</p>`;
-        correctSource = `<mathList name="l">1 2</mathList><setup><group name="group">$l</group></setup><repeat for="$group" valueName="x"><p>$x</p></repeat><p>$group</p>`;
+        correctSource = `<list type="math" name="l">1 2</list><setup><group name="group">$l</group></setup><repeat for="$group" valueName="x"><p>$x</p></repeat><p>$group</p>`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // Without resolving copies, sources that were bare references still fold in.
@@ -792,7 +792,7 @@ describe("v06 to v07 update", () => {
     it("a repeat alias hides a component of the same name", async () => {
         // `$x` in the template is the repeat's value, not the `<text>` outside.
         source = `<text name="x">hi</text><mathList name="l">1 2</mathList><map><template><p>$(x{displayDigits="5"})</p></template><sources alias="x"><copy source="l" /></sources></map>`;
-        correctSource = `<text name="x">hi</text><mathList name="l">1 2</mathList><repeat for="$l" valueName="x"><p><math displayDigits="5" extend="$x" /></p></repeat>`;
+        correctSource = `<text name="x">hi</text><list type="math" name="l">1 2</list><repeat for="$l" valueName="x"><p><math displayDigits="5" extend="$x" /></p></repeat>`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // It still does when its type can't be told: the `<boolean>` outside would
@@ -1133,19 +1133,19 @@ describe("v06 to v07 update", () => {
     it("list item props become indices on the list", async () => {
         // v0.6 reached a list's contents through `maths`/`math2`; v0.7 indexes the list.
         source = `<mathList name="eq">1 2 3</mathList><p>$eq.maths</p><p>$eq.math2</p>`;
-        correctSource = `<mathList name="eq">1 2 3</mathList><p>$eq</p><p>$eq[2]</p>`;
+        correctSource = `<list type="math" name="eq">1 2 3</list><p>$eq</p><p>$eq[2]</p>`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         source = `<mathList name="eq">1 2 3</mathList><copy prop="maths" source="eq" name="k" />`;
-        correctSource = `<mathList name="eq">1 2 3</mathList><mathList extend="$eq" name="k" />`;
+        correctSource = `<list type="math" name="eq">1 2 3</list><list extend="$eq" name="k" />`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         source = `<mathList name="eq">1 2 3</mathList><copy prop="math2" source="eq" name="k" />`;
-        correctSource = `<mathList name="eq">1 2 3</mathList><math extend="$eq[2]" name="k" />`;
+        correctSource = `<list type="math" name="eq">1 2 3</list><math extend="$eq[2]" name="k" />`;
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         source = `<mathList name="eq">1 2 3</mathList><math name="m" copySource="eq" copyProp="math1" />`;
-        correctSource = `<mathList name="eq">1 2 3</mathList><math name="m" extend="$eq[1]" />`;
+        correctSource = `<list type="math" name="eq">1 2 3</list><math name="m" extend="$eq[1]" />`;
         expect(await updateSyntax(source)).toEqual(correctSource);
     });
 
@@ -1355,7 +1355,7 @@ describe("regressions found by the fourth review", () => {
         // Dropping `prop` before the index was in place widened the copy from one item
         // to the whole list.
         source = `<mathList name="foo-bar">1 2 3</mathList><copy source="foo-bar" prop="math2" name="k" />`;
-        correctSource = `<mathList name="foo-bar">1 2 3</mathList><copy source="foo-bar[2]" name="k" />`;
+        correctSource = `<list type="math" name="foo-bar">1 2 3</list><copy source="foo-bar[2]" name="k" />`;
         expect(
             await updateSyntax(source, { doNotUpgradeCopyTags: true }),
         ).toEqual(correctSource);
@@ -1846,7 +1846,7 @@ describe("regressions found by the eleventh review", () => {
         });
         const xml = toXml(res.dast);
         expect(xml).toContain(`name="collect_c"`);
-        expect(xml).toContain(`<mathList name="c" extend="$collect_c.x" />`);
+        expect(xml).toContain(`<list name="c" extend="$collect_c.x" />`);
     });
 
     it("generates a list name when the collect's name is unusable", async () => {
@@ -1857,9 +1857,7 @@ describe("regressions found by the eleventh review", () => {
         const xml = toXml(res.dast);
         expect(xml).not.toContain(`name=""`);
         // Exact, so a list extending the *wrong* collect cannot pass.
-        expect(xml).toContain(
-            `<mathList name="list" extend="$collect_list.x" />`,
-        );
+        expect(xml).toContain(`<list name="list" extend="$collect_list.x" />`);
     });
 });
 
@@ -1917,9 +1915,7 @@ describe("regressions found by the thirteenth review", () => {
             doNotUpgradeCopyTags: true,
         });
         const xml = toXml(res.dast);
-        expect(xml).toContain(
-            `<mathList name="vals" extend="$collect_vals.y" />`,
-        );
+        expect(xml).toContain(`<list name="vals" extend="$collect_vals.y" />`);
         expect(xml).not.toContain(`$collect_vals.x`);
     });
 
@@ -2082,7 +2078,7 @@ describe("regressions found by the sixteenth review", () => {
     it("converts an all-items list prop written into a raw source", async () => {
         source = `<mathList name="eq"><math>1</math><math>2</math></mathList><copy source="eq.maths" />`;
         const res = await updateSyntaxFromV06toV07(source);
-        expect(toXml(res.dast)).toContain(`<mathList extend="$eq" />`);
+        expect(toXml(res.dast)).toContain(`<list extend="$eq" />`);
     });
 
     it("leaves a namespace segment named like a list prop alone", async () => {
@@ -2109,7 +2105,7 @@ describe("regressions found by the read-only review pass", () => {
         // The fallback is deliberately not a valid reference — it is there to be found
         // and fixed by hand, so pin it rather than let it drift.
         expect(toXml(res.dast)).toContain(
-            `<mathList name="q1" extend="$collect_q1.x y" />`,
+            `<list name="q1" extend="$collect_q1.x y" />`,
         );
     });
 
@@ -2121,7 +2117,7 @@ describe("regressions found by the read-only review pass", () => {
             doNotUpgradeCopyTags: true,
         });
         const xml = toXml(res.dast);
-        expect(xml).toContain(`<mathList name="q1" extend="$collect_q1.x" />`);
+        expect(xml).toContain(`<list name="q1" extend="$collect_q1.x" />`);
         expect(xml).toContain(`<p>$q1[1] $q1[2]</p>`);
         // ...and the name that was dropped is reported rather than vanishing.
         expect(res.vfile.messages.map((m) => m.ruleId)).toContain(
@@ -2214,7 +2210,7 @@ describe("regressions found by the second review pass", () => {
             doNotUpgradeCopyTags: true,
         });
         const xml = toXml(res.dast);
-        expect(xml).toContain(`<mathList name="a" extend="$collect_a.x" />`);
+        expect(xml).toContain(`<list name="a" extend="$collect_a.x" />`);
         expect(xml).not.toContain(`Prop=`);
     });
 
@@ -2383,7 +2379,7 @@ describe("regressions found by the second review pass", () => {
                 doNotUpgradeCopyTags: true,
             });
             expect(res.xml).toContain(
-                `<textList name="list" extend="$collect_list.${prop}" />`,
+                `<list name="list" extend="$collect_list.${prop}" />`,
             );
             expect(res.vfile.messages).toEqual([]);
         }
@@ -2392,7 +2388,9 @@ describe("regressions found by the second review pass", () => {
         const res = await updateSyntaxFromV06toV07(source, {
             doNotUpgradeCopyTags: true,
         });
-        expect(res.xml).toContain(`<mathList`);
+        expect(res.xml).toContain(
+            `<list name="list" extend="$collect_list.values" />`,
+        );
         expect(res.vfile.messages.map((m) => m.ruleId)).toEqual([
             "collect/unknown-prop-type",
         ]);
@@ -2417,10 +2415,10 @@ describe("regressions found by the second review pass", () => {
             doNotUpgradeCopyTags: true,
         });
         expect(res.xml).toContain(
-            `<textList name="list" extend="$collect_list.selectedValue" />`,
+            `<list name="list" extend="$collect_list.selectedValue" />`,
         );
         expect(res.xml).toContain(
-            `<pointList name="v" extend="$collect_v.vertex2" />`,
+            `<list name="v" extend="$collect_v.vertex2" />`,
         );
         expect(res.vfile.messages).toEqual([]);
     });

@@ -1369,7 +1369,9 @@ describe("Content-transparent composites in typed containers", () => {
         );
         expect(
             (await inNumberList.getSchemaViolations()).map((d) => d.message),
-        ).toEqual([]);
+        ).toEqual([
+            '[deprecation] `<numberList>` is deprecated; use `<list type="number">` instead.',
+        ]);
     });
 
     it("Doesn't offer a composite as a child of a childless element", async () => {

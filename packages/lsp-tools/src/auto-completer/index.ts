@@ -4,7 +4,7 @@ import { doenetSchema } from "@doenet/static-assets/schema";
 import type { ValidValueEntry } from "@doenet/static-assets/schema";
 import { COMPLETION_SNIPPETS } from "@doenet/static-assets/completion-snippets";
 import type { CompletionSnippetCursor } from "@doenet/static-assets/completion-snippet-protocol";
-import { DastAttribute, DastElement } from "@doenet/parser";
+import { DastAttribute, DastElement, isTypedListTag } from "@doenet/parser";
 import { getCompletionItems } from "./methods/get-completion-items";
 import { getSchemaViolations } from "./methods/get-schema-violations";
 import { getTypedListTagFixes } from "./methods/typed-list-tag-fixes";
@@ -1139,9 +1139,13 @@ export class AutoCompleter {
     /**
      * `name` if it is an element of the schema, as written, and
      * `"UNKNOWN_NAME"` otherwise. Tag names are matched exactly (NAMES-1.1,
-     * NAMES-1.1): `<MATH>` is not `<math>`.
+     * NAMES-1.1): `<MATH>` is not `<math>`. A typed list tag (`<mathList>`,
+     * …), which the parser rewrites to a `<list>`, is a `"list"`.
      */
     normalizeElementName(name: string): string | "UNKNOWN_NAME" {
+        if (isTypedListTag(name)) {
+            return "list";
+        }
         return this.findSchemaElement(name) ? name : "UNKNOWN_NAME";
     }
 
