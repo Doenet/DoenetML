@@ -850,7 +850,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-e0002: unsupported tag <annotations>",
     },
     "reference/spreadsheet.mdx#894386426c": {
-        ref: "#2970",
+        ref: "#3367",
         reason: "cells-unknown-prop: component 'foods' has no prop 'cellA2'",
     },
     "reference/stickyGroup.mdx#11ec70a085": {
