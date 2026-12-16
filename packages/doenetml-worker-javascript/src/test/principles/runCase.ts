@@ -41,7 +41,7 @@ import {
     type ReferenceSite,
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
-import type { Case, ExpectedDiagnostic, Expectation } from "./specCases";
+import type { Case, ExpectedDiagnostic, Expectation, Step } from "./specCases";
 
 /** What running a case needs: its document, what must hold after the load,
  * its steps and its variants. A spec file's case has these (`Case`), and so
@@ -349,9 +349,37 @@ async function resolve(
     return resolved.component;
 }
 
+/** Take `step`, one that acts on a component (not a `reload` or a
+ * `load`), on `core`, as `coreName`'s renderer would. */
+export async function takeStep(
+    core: HeadlessCore,
+    coreName: CoreName,
+    step: Exclude<Step, { do: "reload" } | { do: "load" }>,
+): Promise<void> {
+    const driver = DRIVERS[coreName];
+    const { componentIdx: idx, componentType } = await resolve(core, step.name);
+    const actions =
+        step.do === "typeMath"
+            ? driver.typeMath(idx, step.value)
+            : step.do === "typeText"
+              ? driver.typeText(idx, step.value)
+              : step.do === "editText"
+                ? driver.editText(idx, step.value)
+                : step.do === "setBoolean"
+                  ? driver.setBoolean(idx, step.value)
+                  : step.do === "submit"
+                    ? driver.submit(idx)
+                    : step.do === "drag"
+                      ? driver.drag(idx, componentType, step.to)
+                      : driver.click(idx, componentType);
+    for (const action of actions) {
+        await core.dispatchAction(action);
+    }
+}
+
 /** The reference checks made while each DoenetML is loaded: the case's
  * from the start, then a new one at each `load` step. */
-function referenceSites(c: RunnableCase): ReferenceSite[][] {
+export function referenceSites(c: RunnableCase): ReferenceSite[][] {
     const segments: ReferenceSite[][] = [[...(c.expect.references ?? [])]];
     for (const step of c.steps ?? []) {
         if (step.do === "load") segments.push([]);
@@ -375,7 +403,6 @@ export async function runCase(
     coreName: CoreName,
 ): Promise<string[]> {
     const made = await headlessFactory(coreName);
-    const driver = DRIVERS[coreName];
     const failures: string[] = [];
     for (const variant of c.variants ?? [undefined]) {
         const v = variant === undefined ? "" : ` (variant ${variant})`;
@@ -439,29 +466,7 @@ export async function runCase(
                             variantIndex: (current = step.variant ?? current),
                         });
                     } else {
-                        const { componentIdx: idx, componentType } =
-                            await resolve(core, step.name);
-                        const actions =
-                            step.do === "typeMath"
-                                ? driver.typeMath(idx, step.value)
-                                : step.do === "typeText"
-                                  ? driver.typeText(idx, step.value)
-                                  : step.do === "editText"
-                                    ? driver.editText(idx, step.value)
-                                    : step.do === "setBoolean"
-                                      ? driver.setBoolean(idx, step.value)
-                                      : step.do === "submit"
-                                        ? driver.submit(idx)
-                                        : step.do === "drag"
-                                          ? driver.drag(
-                                                idx,
-                                                componentType,
-                                                step.to,
-                                            )
-                                          : driver.click(idx, componentType);
-                        for (const action of actions) {
-                            await core.dispatchAction(action);
-                        }
+                        await takeStep(core, coreName, step);
                     }
                 } catch (e) {
                     failures.push(`${when}: ${e}`);

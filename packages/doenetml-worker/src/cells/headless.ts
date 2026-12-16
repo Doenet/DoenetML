@@ -20,6 +20,8 @@
  * - refused changes: the core does not report a change it refused, so
  *   `dispatchAction` resolves with none;
  * - flags: the core takes none, so `options.flags` is ignored;
+ * - `showReference`: not yet, so it rejects, `capabilities.showReference` is
+ *   `false`, and `options.references` is ignored;
  * - `notUnique`: the core resolves a path by its own rules, so a path
  *   resolves or is `notFound`.
  */
@@ -267,7 +269,11 @@ async function createCellsHeadlessCore(
     }
 
     return {
-        capabilities: { loadState: false, grading: false },
+        capabilities: {
+            loadState: false,
+            grading: false,
+            showReference: false,
+        },
         variantIndex:
             typeof variant?.index === "number" ? variant.index : variantIndex,
         numVariants: variant?.allPossibleVariants?.length ?? 1,
@@ -365,6 +371,14 @@ async function createCellsHeadlessCore(
         async getDocumentCredit() {
             throw Error(
                 "getDocumentCredit is not supported by the cells core (capabilities.grading is false).",
+            );
+        },
+
+        // A stub, to be replaced by the cells core's own: it accepts
+        // `options.references` and ignores them.
+        async showReference() {
+            throw Error(
+                "showReference is not supported by the cells core yet (capabilities.showReference is false).",
             );
         },
 

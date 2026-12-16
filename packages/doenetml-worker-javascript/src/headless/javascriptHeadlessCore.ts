@@ -31,7 +31,9 @@ import { PublicDoenetMLCore } from "../CoreWorker";
 import { flatDastFromJS } from "../flatDast/flatDastFromJS";
 import type { UpdateInstruction } from "../flatDast/flatDastFromJS";
 import { removeFunctionsMathExpressionClass } from "../utils/math";
+import { isProperty, propertyValue, publicComponentType } from "./publicValues";
 import { resolvePathFromRoot, rootNameToPath } from "./resolvePath";
+import { showReferenceInCore } from "./showReference";
 
 /**
  * The flags a headless core runs with unless the caller overrides them.
@@ -368,7 +370,7 @@ export async function createJavascriptHeadlessCore({
     }
 
     return {
-        capabilities: { loadState: false, grading: true },
+        capabilities: { loadState: false, grading: true, showReference: true },
         variantIndex:
             typeof generatedVariant.index === "number"
                 ? generatedVariant.index
@@ -418,17 +420,8 @@ export async function createJavascriptHeadlessCore({
             for (const name of propertyNames) {
                 // A property is a state variable its class marks public; any
                 // other is the core's own, and is absent like an unknown name.
-                // A value reference's value is its referent's, and public as
-                // the value of the type it presents as.
-                if (
-                    target.state[name]?.public === true ||
-                    (target.componentType === VALUE_REFERENCE &&
-                        name === "value" &&
-                        target.state.value)
-                ) {
-                    values[name] = removeFunctionsMathExpressionClass(
-                        await target.stateValues[name],
-                    );
+                if (isProperty(target, name)) {
+                    values[name] = await propertyValue(target, name);
                 }
             }
             return values;
@@ -510,6 +503,15 @@ export async function createJavascriptHeadlessCore({
                 throw Error("This headless core has been terminated.");
             }
             return [...core.diagnostics];
+        },
+
+        async showReference(ref, at) {
+            if (terminated) {
+                throw Error("This headless core has been terminated.");
+            }
+            // The references declared at load (`options.references`) are
+            // not needed: a reference is resolved when asked.
+            return showReferenceInCore({ core, rustCore, ref, at });
         },
 
         async serializeState() {
@@ -604,21 +606,6 @@ function savedStateForCore(savedState: HeadlessSavedState | null | undefined) {
         stateVariableChanges: savedState.coreState,
         initializeCounters,
     };
-}
-
-/**
- * The component a value reference (`$P.x` drawn where only its value is
- * read, `components/abstract/ValueRef.js`) is: the JavaScript core's own
- * stand-in for a component of the type it presents as.
- */
-const VALUE_REFERENCE = "_ref";
-
-/** A component's type as an author knows it: a value reference is a
- * component of the type it presents as (`presentedComponentType`). */
-function publicComponentType(component: any): string {
-    return component.componentType === VALUE_REFERENCE
-        ? (component.presentedComponentType ?? component.componentType)
-        : component.componentType;
 }
 
 /** Compare two numbers, either of which may be `Infinity`, for a sort. */
