@@ -47,7 +47,9 @@ impl Linking<'_, '_> {
             };
             if matches!(
                 error,
-                Error::UnsupportedAttribute { .. } | Error::UndeclaredModuleAttribute { .. }
+                Error::UnsupportedAttribute { .. }
+                    | Error::UndeclaredModuleAttribute { .. }
+                    | Error::ModuleAttributeReadsItself { .. }
             ) {
                 found.push(Diagnostic::error(Some(node), &error));
                 continue;
@@ -82,15 +84,30 @@ impl Linking<'_, '_> {
         let Some(&(t, e)) = at.get(&node) else {
             return Error::UnsupportedAttribute { tag, attr };
         };
-        if !self.rd.module_declares(self.ar, t, e, &attr) {
+        let Some(declared) = self.rd.module_declared(self.ar, t, e, &attr) else {
             return Error::UndeclaredModuleAttribute { attr };
-        }
-        match self.rd.outlined(t).elems[e.index()].extend {
-            Some(extend) if self.rd.is_extend_elem(t, e) => Error::ExtendModuleAttribute {
+        };
+        if let Some(extend) = self.rd.outlined(t).elems[e.index()].extend
+            && self.rd.is_extend_elem(t, e)
+        {
+            return Error::ExtendModuleAttribute {
                 referent: self.ar.ref_display(self.rd.dast, extend),
                 attr,
-            },
-            _ => Error::UnsupportedAttribute { tag, attr },
+            };
+        }
+        // One whose reference names the component it would give content
+        // to: by the attribute's own name, `e0055`, and the module keeps
+        // its default (NAMES-1.5); by a longer path, a cycle (NAMES-1.7).
+        let d = self.rd.dast;
+        let reads_itself = d
+            .attr_peek(node, &attr)
+            .and_then(|a| self.rd.attr_reads_itself(self.ar, t, declared, a));
+        match reads_itself {
+            Some(true) => Error::ModuleAttributeReadsItself { attr },
+            Some(false) => Error::Cycle(format!(
+                "the `{attr}` attribute of this module reads the module's own `{attr}`"
+            )),
+            None => Error::UnsupportedAttribute { tag, attr },
         }
     }
 }

@@ -222,6 +222,8 @@ impl Error {
             UndeclaredModuleAttribute { .. } => "doenet-e0004",
             // extend-module-attribute
             ExtendModuleAttribute { .. } => "doenet-e0060",
+            // module-attribute-refers-to-itself
+            ModuleAttributeReadsItself { .. } => "doenet-e0055",
             DuplicateName(_) => "cells-duplicate-name",
             // reference-multiple-referents
             AmbiguousName(_) => "doenet-w0105",

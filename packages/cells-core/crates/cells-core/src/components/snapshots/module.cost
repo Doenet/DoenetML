@@ -13,6 +13,8 @@ an extend of a module can't set its attribute: cells 10 · essential 0 · consta
 an attribute its moduleAttributes does not declare is an error: cells 11 · essential 0 · constant 11 · instrs 0 · components 9
 a supplied point replaces the default's coordinates: cells 16 · essential 8 · constant 8 · instrs 0 · components 9
 a copy of an attribute pastes what the module copy was given: cells 24 · essential 12 · constant 12 · instrs 0 · components 14
+an attribute naming itself is ignored, with an error: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
+a copy's attribute reading the copy's own is a cycle: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
 a declared boolean written bare is true: cells 7 · essential 0 · constant 7 · instrs 0 · components 9
 a declared number written empty keeps its default, with an error: cells 7 · essential 0 · constant 7 · instrs 0 · components 9
 a point and a boolean: cells 30 · essential 14 · constant 16 · instrs 0 · components 15

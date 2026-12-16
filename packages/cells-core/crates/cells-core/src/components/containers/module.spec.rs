@@ -275,6 +275,31 @@ spec! {
         expect { "initial.value" = 9, "m2.x.value" = 9, "m.x.value" = 5 }
     }
 
+    // An attribute whose reference is its own name would read the
+    // component it gives the content of: an error, and the attribute is
+    // ignored (NAMES-1.5).
+    case "an attribute naming itself is ignored, with an error" {
+        doenet r#"<module name="g" xmin="$xmin">
+                    <moduleAttributes><number name="xmin">1</number></moduleAttributes>
+                    <number name="shown">$xmin</number>
+                  </module>"#;
+        expect { "g.shown.value" = 1 }
+        diagnostics ["doenet-e0055"]
+    }
+
+    // One that reaches it by a longer path is a cycle, and the rest of
+    // the document is made (NAMES-1.7).
+    case "a copy's attribute reading the copy's own is a cycle" {
+        doenet r#"<module name="g">
+                    <moduleAttributes><number name="xmin">1</number></moduleAttributes>
+                    <number name="shown">$xmin</number>
+                  </module>
+                  <module copy="$g" name="m4" xmin="$m4.xmin"/>
+                  <number name="after">2</number>"#;
+        expect { "g.shown.value" = 1, "after.value" = 2 }
+        diagnostics ["doenet-e0005"]
+    }
+
     // A declared boolean written with no value is true, as any boolean
     // attribute written bare is (PLACEMENT-1.3).
     case "a declared boolean written bare is true" {

@@ -602,7 +602,7 @@ expect:
         - { level: error, marks: $xmin, code: doenet-e0055 }
 expectedFailures:
     js: { ref: "#3233", reason: "the error marks the `<moduleAttributes>`, not the attribute" }
-    cells: { ref: "#3163", reason: unsupported tag <module> }
+    cells: { ref: "ADR 0021, #3075", reason: "the error is marked at the module, not at `$xmin`, so a box follows it" }
 ```
 
 ### NAMES-1.6: content from another document is sealed
@@ -674,7 +674,7 @@ expect:
     diagnostics:
         - { level: error, marks: $p, code: doenet-e0005 }
 expectedFailures:
-    cells: { ref: "#3163", reason: unsupported tag <module> }
+    cells: { ref: "#3075", reason: "one error, at the tag, not at the reference" }
 ```
 
 ```yaml case
@@ -685,7 +685,7 @@ expect:
         - { level: error, marks: $m4.xmin, code: doenet-e0005 }
 expectedFailures:
     js: { ref: "#3233", reason: a circular dependency stops the document }
-    cells: { ref: "#3163", reason: unsupported tag <module> }
+    cells: { ref: "#3075", reason: "one error, at the tag, not at the reference" }
 ```
 
 ```yaml case

@@ -56,6 +56,12 @@ impl Reader<'_> {
                 return None;
             }
             if let Some(written) = self.written_module_attr(t, module, e) {
+                // An attribute whose reference names the component it would
+                // give the content of is left unread, which reports it
+                // (NAMES-1.5, NAMES-1.7): the component keeps its default.
+                if self.attr_reads_itself(ar, t, e, written).is_some() {
+                    return None;
+                }
                 let d = self.dast;
                 d.attr(row.node, d.attr_name(written))?;
                 return Some((module, written));
@@ -70,26 +76,51 @@ impl Reader<'_> {
             .flatten()
     }
 
-    /// Whether `module`'s `<moduleAttributes>` declares an attribute named
-    /// `name`: a component of that name there, written in the module or
-    /// cloned into it by the `copy` or `extend` it is. What reports an
-    /// attribute nothing read on a module asks it (DIAGNOSTICS-2.8,
-    /// REFERENCES-1.9).
-    pub(in crate::compile) fn module_declares(
+    /// The component of `module`'s `<moduleAttributes>` that declares an
+    /// attribute named `name`, written in the module or cloned into it by
+    /// the `copy` or `extend` it is. What reports an attribute nothing
+    /// read on a module asks it (DIAGNOSTICS-2.8, REFERENCES-1.9).
+    pub(in crate::compile) fn module_declared(
         &self,
         ar: &Arenas,
         t: TemplateId,
         module: ElemId,
         name: &str,
-    ) -> bool {
+    ) -> Option<ElemId> {
         let elems = &self.outlined(t).elems;
         let strings = &self.dast.strings;
-        (0..elems.len()).map(ElemId::from_index).any(|e| {
+        (0..elems.len()).map(ElemId::from_index).find(|&e| {
             let el = &elems[e.index()];
             el.name != StrId::NONE
                 && strings.get(el.name).trim() == name
                 && self.declares_module_attr(ar, t, e)
                 && self.module_holding(ar, t, e) == Some(module)
+        })
+    }
+
+    /// Whether attribute `a`, which gives element `e` its content, holds a
+    /// reference that names `e` itself, read where the attribute is read
+    /// (ADR 0117): `Some(true)` when the reference is the attribute's own
+    /// name alone (`xmin="$xmin"`, `doenet-e0055`), `Some(false)` when it
+    /// reaches `e` by a longer path (`xmin="$m4.xmin"` on the copy `m4`, a
+    /// cycle).
+    pub(in crate::compile) fn attr_reads_itself(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+    ) -> Option<bool> {
+        let d = self.dast;
+        let scope = self.module_attr_scope(ar, t, e);
+        d.attr_children(a).iter().find_map(|&n| {
+            let path = d.macro_path(n);
+            let (&first, rest) = path.split_first()?;
+            let mut at = self.lookup(t, scope, first).ok()??.1;
+            for &part in rest {
+                at = self.lookup(t, at, part).ok()??.1;
+            }
+            (at == e).then_some(path.len() == 1)
         })
     }
 

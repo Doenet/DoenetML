@@ -55,6 +55,16 @@ pub enum Error {
         /// The attribute written.
         attr: String,
     },
+    /// A `<module>`'s attribute whose reference is the attribute's own name
+    /// (`xmin="$xmin"`): it would read the component it gives the content
+    /// of, so it is ignored (NAMES-1.5, ADR 0117).
+    #[error(
+        "the `{attr}` attribute of this module refers to the module's own `{attr}`, so its value would depend on itself; the attribute is ignored"
+    )]
+    ModuleAttributeReadsItself {
+        /// The attribute written.
+        attr: String,
+    },
     /// Two siblings in one name scope carry the same `name`.
     #[error("duplicate name '{0}'")]
     DuplicateName(String),
