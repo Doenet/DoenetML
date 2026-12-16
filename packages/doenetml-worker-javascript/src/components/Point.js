@@ -1576,9 +1576,13 @@ export default class Point extends GraphicalComponent {
         // What its renderer needs to know of `draggable`, `fixLocation` and
         // `fixed`, computed here so that no renderer combines them: whether
         // a reader can drag it (`movable`), and whether it takes a click, a
-        // focus or a switch at all (`interactive`).
+        // focus or a switch at all (`interactive`). One definition makes
+        // both, so they share their dependencies.
         stateVariableDefinitions.movable = {
             forRenderer: true,
+            additionalStateVariablesDefined: [
+                { variableName: "interactive", forRenderer: true },
+            ],
             returnDependencies: () => ({
                 draggable: {
                     dependencyType: "stateVariable",
@@ -1600,20 +1604,8 @@ export default class Point extends GraphicalComponent {
                         !dependencyValues.fixLocation &&
                         !dependencyValues.fixed,
                     ),
+                    interactive: !dependencyValues.fixed,
                 },
-            }),
-        };
-
-        stateVariableDefinitions.interactive = {
-            forRenderer: true,
-            returnDependencies: () => ({
-                fixed: {
-                    dependencyType: "stateVariable",
-                    variableName: "fixed",
-                },
-            }),
-            definition: ({ dependencyValues }) => ({
-                setValue: { interactive: !dependencyValues.fixed },
             }),
         };
 
