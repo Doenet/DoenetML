@@ -198,6 +198,13 @@ describe("Finding the docs examples @docsExamples", () => {
         expect(() =>
             find([...example, "```yaml expects", "expect: {}", "```"]),
         ).toThrow("a fence `yaml expects` that isn't an expectation");
+        expect(() =>
+            find([...example, "```YAML expect", "expect: {}", "```"]),
+        ).toThrow("a fence `YAML expect` that isn't an expectation");
+        // never closed: the built page would drop it to the end of the file
+        expect(() =>
+            find([...example, "", "```yaml expect", "expect: {}"]),
+        ).toThrow("f.mdx:5: a code fence that is never closed");
     });
 
     for (const core of ["js", "cells"] as CoreName[]) {
@@ -440,7 +447,10 @@ describe("Finding the docs examples @docsExamples", () => {
         );
         for (const [core, list] of Object.entries(EXPECTATION_KNOWN_FAILURES)) {
             for (const key of Object.keys(list)) {
-                expect(withExpectation.has(key), `${core}: ${key}`).toBe(true);
+                expect(
+                    withExpectation.has(key),
+                    `EXPECTATION_KNOWN_FAILURES.${core} lists "${key}", but no example with an expectation has that key: its example was edited (move the entry to the key in the example's test name) or removed (delete the entry)`,
+                ).toBe(true);
             }
         }
     });

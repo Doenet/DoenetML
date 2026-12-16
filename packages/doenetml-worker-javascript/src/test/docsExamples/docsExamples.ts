@@ -135,9 +135,9 @@ const [EXPECTATION_LANG, EXPECTATION_MARKER] =
  * A `yaml expect` fence right after an example, with only blank lines
  * between, is that example's expectation. Throws, naming the line, on one
  * that follows no example (or follows one that has one already), that isn't
- * valid YAML, or that isn't well formed (`docsExpectationProblems`), and on
+ * valid YAML, or that isn't well formed (`docsExpectationProblems`), on
  * a fence whose info string looks like an expectation's but isn't
- * (`yaml expects`).
+ * (`yaml expects`, `YAML expect`), and on a YAML fence never closed.
  */
 export function findDocsExamples(content: string, file: string) {
     const examples: DocsExample[] = [];
@@ -217,7 +217,7 @@ export function findDocsExamples(content: string, file: string) {
                 last = undefined;
             } else {
                 if (
-                    /^ya?ml$/.test(open.lang) &&
+                    /^ya?ml$/i.test(open.lang) &&
                     open.meta.some((word) => /^expect/i.test(word))
                 ) {
                     throw Error(
@@ -234,7 +234,13 @@ export function findDocsExamples(content: string, file: string) {
         open.body.push(text.slice(Math.min(leading, open.indent)));
     }
 
-    if (open !== undefined && DOENETML_EXAMPLE_LANGUAGES.includes(open.lang)) {
+    // An expectation never closed runs to the end of the file in the built
+    // page, which drops it: without this it would be checked by nothing.
+    if (
+        open !== undefined &&
+        (DOENETML_EXAMPLE_LANGUAGES.includes(open.lang) ||
+            /^ya?ml$/i.test(open.lang))
+    ) {
         throw Error(`${file}:${open.line}: a code fence that is never closed`);
     }
 

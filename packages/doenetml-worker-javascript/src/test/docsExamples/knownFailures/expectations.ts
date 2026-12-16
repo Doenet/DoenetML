@@ -50,7 +50,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "the point is missing from <m>p = $p</m>",
         },
         "reference/point.mdx#a1c297c023": {
-            ref: "#3294, #2995",
+            ref: "#3294, #2995, #3178",
             reason: "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors, and an info at load says a request on p.y is dropped",
         },
         "reference/point.mdx#7bfc9eb9ef": {
