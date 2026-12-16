@@ -133279,7 +133279,7 @@
                 {
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
-                    "defaultValue": 1,
+                    "defaultValue": 0,
                     "type": "integer"
                 },
                 {
