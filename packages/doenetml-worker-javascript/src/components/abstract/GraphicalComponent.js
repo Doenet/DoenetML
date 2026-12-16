@@ -87,24 +87,29 @@ function returnLabelTextStyleDefinition(component) {
                 variableNames: ["selectedStyle"],
                 dontRecurseToShadows: true,
             },
-            // with the `<label>` children copied from the source, which
-            // `label` reads through the source (`labelFromShadowSource`)
-            labelChildIncludingShadows: {
-                dependencyType: "child",
-                childGroups: ["labels"],
-                variableNames: ["selectedStyle"],
-            },
-            labelFromShadowSource: {
-                dependencyType: "stateVariable",
-                variableName: "labelFromShadowSource",
-            },
+            // A copy or an `extend` also reads the `<label>` children copied
+            // from its source, whose label `label` takes through the source
+            // (`labelFromShadowSource`).
+            ...(component.shadows
+                ? {
+                      labelChildIncludingShadows: {
+                          dependencyType: "child",
+                          childGroups: ["labels"],
+                          variableNames: ["selectedStyle"],
+                      },
+                      labelFromShadowSource: {
+                          dependencyType: "stateVariable",
+                          variableName: "labelFromShadowSource",
+                      },
+                  }
+                : {}),
             selectedStyle: {
                 dependencyType: "stateVariable",
                 variableName: "selectedStyle",
             },
         }),
         definition({ dependencyValues }) {
-            const last = (children) => children[children.length - 1];
+            const last = (children) => children?.[children.length - 1];
             const labelChild =
                 last(dependencyValues.labelChild) ??
                 (dependencyValues.labelFromShadowSource
