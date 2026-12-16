@@ -58,3 +58,24 @@ fn a_title_caption_or_short_description_reads_the_child() {
     assert_eq!(text(&doc, "c"), "last");
     assert_eq!(text(&doc, "d"), "points");
 }
+
+/// A point, a boolean or a number referenced in a label's or a short
+/// description's text reads as a `<text>` shows it: a point as its
+/// coordinates, not two cells a join of one refused (#2866: a docs graph's
+/// `<shortDescription>A graph of the point $p</shortDescription>`).
+#[test]
+fn a_point_in_a_label_or_short_description_reads_as_text_shows_it() {
+    let doc = load(
+        r#"<graph name="g"><shortDescription>A graph of the point $p</shortDescription>
+             <point name="p" x="1" y="2"/>
+             <point name="q"><label>$p and $b and $n</label></point>
+           </graph>
+           <boolean name="b">true</boolean><number name="n">3</number>
+           <p name="d">$g.shortDescription</p>
+           <p name="l">$q.label</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "d"), "A graph of the point (1, 2)");
+    assert_eq!(text(&doc, "l"), "(1, 2) and true and 3");
+}

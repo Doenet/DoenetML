@@ -1334,14 +1334,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'f' has no prop 'variables'",
     },
-    "reference/functionIterates.mdx#d4f536ab17": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'fI' has no prop 'numItems'",
-    },
-    "reference/hint.mdx#a9f04a4a9c": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'myHint' has no prop 'title'",
-    },
     "reference/label.mdx#bc03f29e5b": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'A' has no prop 'styleNumber'",
@@ -1553,10 +1545,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/regularPolygon2.mdx#cd4d769b82": {
         ref: "#2982",
         reason: "cells-unknown-prop: component 'fixLocationTri' has no prop 'hide'",
-    },
-    "reference/repeat.mdx#49a6982ae8": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'r' has no prop 'numItems'",
     },
     "reference/repeat.mdx#78943a734d": {
         ref: "#3163",

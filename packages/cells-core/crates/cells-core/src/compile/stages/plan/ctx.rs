@@ -160,22 +160,13 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
     }
 
-    /// Reference `p` as a join of children reads it: itself, which the
-    /// join writes by the kind of cell it holds, except a boolean, which
-    /// a cell does not tell from a number: that one through a `Join` of
-    /// booleans, `true` or `false` as a `<text>` shows it (ADR 0053,
-    /// ADR 0075).
+    /// Reference `p` as a join of children reads it: as a `<text>` shows
+    /// it (ADR 0053, ADR 0075): a number as shown, a boolean as `true` or
+    /// `false`, an expression or a point as printed, a sequence's entries
+    /// joined, a text as it is. A point read raw would hand the join two
+    /// cells where it takes one.
     fn joined_ref(&mut self, wiring: &mut ElemWiring, p: RefId) -> Source {
-        if self.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::Boolean) {
-            return Source::reference(p);
-        }
-        let held = wiring.hidden(Source::reference(p));
-        let op = OpSpec::Sym(SymKind::Join {
-            n: 1,
-            kinds: 0,
-            booleans: true,
-        });
-        Source::computed(op, vec![held])
+        crate::components::values::text::text_of(self, wiring, p)
     }
 
     /// The text of a value's content joined (ADR 0053), as
