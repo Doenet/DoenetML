@@ -55,6 +55,36 @@ spec! {
         diagnostics["doenet-i0023"]
     }
 
+    // A copy of a module passes its own count: the copy chooses again
+    // with it (COPIES-1.1, PLACEMENT-1.3).
+    case "a copy of a module passes its own count" {
+        doenet r#"<module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence name="s" from="1" to="$k" numToSelect="$k" sort/></p></module>
+                  <module name="c" copy="$m" k="4"/>"#;
+        expect { "m.s.values" = [1, 2], "c.s.values" = [1, 2, 3, 4], "c.s.numComponents" = 4 }
+        diagnostics["doenet-i0023"]
+    }
+
+    // A copyWithState keeps the choices it copies: a count it passes
+    // changes none, a warning at it, while `k` shows what is passed
+    // (COPIES-1.3).
+    case "a copyWithState of a module keeps its source's count" {
+        doenet r#"<module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence name="s" from="1" to="$k" numToSelect="$k" sort/></p></module>
+                  <module name="c" copyWithState="$m" k="4"/>"#;
+        expect { "m.s.values" = [1, 2], "c.s.values" = [1, 2], "c.k.value" = 4 }
+        diagnostics["doenet-i0023", "doenet-w0186"]
+    }
+
+    // A count read through a reference is a collection of its picks
+    // even when it is 1: an index picks the item (CHOICES-1.8,
+    // LISTS-1.3).
+    case "numToSelect of 1 from a reference is a collection of one" {
+        doenet r#"<number name="k">1</number>
+                  <selectFromSequence name="s" from="5" to="5" numToSelect="$k"/>
+                  <number name="i">$s[1]</number>"#;
+        expect { "s.values" = 5, "s.numComponents" = 1, "i.value" = 5 }
+        diagnostics["doenet-i0023"]
+    }
+
     // A count computed from a value is refused: it would be read before
     // any value is computed.
     case "numToSelect from a computed value is refused" {
