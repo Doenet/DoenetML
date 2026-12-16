@@ -1,6 +1,6 @@
 /**
  * The cells document through the core API alone (ADR 0120, migration step
- * 3, its first part): load, the reads, state and the host's calls.
+ * 3): load, the reads, state, the host's calls, requests, verbs and credit.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -9,6 +9,7 @@ import {
     loadCore,
     type CallResult,
     type DoenetCore,
+    type DoenetDocument,
     type FlatDastElement,
 } from "../src";
 
@@ -280,13 +281,272 @@ describe("a panic", () => {
     });
 });
 
+describe("property requests", () => {
+    /** The component a path names. */
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    /** The element `id` as the flat DAST has it. */
+    function element(doc: DoenetDocument, id: number) {
+        const e = doc.getFlatDast().elements[id];
+        if (e?.type !== "element") throw Error(`${id} is no element`);
+        return e;
+    }
+
+    it("writes an input's value in the encoding it is read in, and lists what is writable", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<mathInput name="mi"/><textInput name="ti"/><booleanInput name="bi"/><math name="m">x</math>`,
+        });
+        const [mi, ti, bi, m] = ["mi", "ti", "bi", "m"].map((p) =>
+            idOf(doc, p),
+        );
+        expect(element(doc, mi).data.writable).toContain("value");
+        expect(element(doc, m).data.writable).toEqual([]);
+        const result = doc.request([
+            { component: mi, prop: "value", value: "x+1" },
+            { component: ti, prop: "value", value: "hello" },
+            { component: bi, prop: "value", value: true },
+        ]);
+        expect(result.ok).toBe(true);
+        expect(result.stateChanged).toBe(true);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(mi, ["value"])).toEqual({ value: "x + 1" });
+        expect(doc.readProperties(ti, ["value"])).toEqual({ value: "hello" });
+        expect(doc.readProperties(bi, ["value"])).toEqual({ value: true });
+        doc.dispose();
+    });
+
+    it("refuses what may not be written, with why", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<math name="m">x</math><mathInput name="mi"/><graph><point name="p" fixed>(1,2)</point><point name="q">(3,4)</point></graph>`,
+        });
+        const [m, mi, p, q] = ["m", "mi", "p", "q"].map((n) => idOf(doc, n));
+        expect(element(doc, q).data.writable).toEqual(
+            expect.arrayContaining(["x", "y"]),
+        );
+        expect(element(doc, p).data.writable).not.toContain("x");
+        const result = doc.request([
+            { component: m, prop: "value", value: "y" },
+            { component: mi, prop: "nonsense", value: 1 },
+            { component: mi, prop: "value", value: { x: 1 } },
+            { component: p, prop: "x", value: 5 },
+        ]);
+        expect(result.ok).toBe(true);
+        expect(result.stateChanged).toBe(false);
+        expect(result.refusedChanges).toEqual([
+            { component: m, prop: "value", reason: "notWritable" },
+            { component: mi, prop: "nonsense", reason: "notWritable" },
+            { component: mi, prop: "value", reason: "invalidValue" },
+            { component: p, prop: "x", reason: "fixed" },
+        ]);
+        doc.dispose();
+    });
+
+    it("moves a point", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: `<graph><point name="q">(3,4)</point></graph>` });
+        const q = idOf(doc, "q");
+        doc.request([
+            { component: q, prop: "x", value: 5 },
+            { component: q, prop: "y", value: -1 },
+        ]);
+        expect(doc.readProperties(q, ["x", "y"])).toEqual({ x: 5, y: -1 });
+        doc.dispose();
+    });
+
+    it("refuses every change, and writes nothing, on a read-only document", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<mathInput name="mi"/><answer name="a">x</answer>`,
+            flags: { readOnly: true },
+        });
+        const mi = idOf(doc, "mi");
+        expect(element(doc, mi).data.writable).toEqual([]);
+        expect(
+            doc.request([{ component: mi, prop: "value", value: "x" }])
+                .refusedChanges,
+        ).toEqual([{ component: mi, prop: "value", reason: "readOnly" }]);
+        expect(doc.submit().ok).toBe(false);
+        doc.dispose();
+    });
+
+    it("sends what became writable in the diff", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<booleanInput name="b"/><graph><point name="q" fixed="$b">(3,4)</point></graph>`,
+        });
+        const [b, q] = ["b", "q"].map((n) => idOf(doc, n));
+        expect(element(doc, q).data.writable).toContain("x");
+        const result = doc.request([
+            { component: b, prop: "value", value: true },
+        ]);
+        const update = result.diff?.elements[q]?.newFlatDastElement;
+        expect(update?.type === "element" && update.data.writable).toEqual(
+            expect.not.arrayContaining(["x"]),
+        );
+        doc.dispose();
+    });
+});
+
+describe("points and items", () => {
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    it("writes one item of a list with an index, and leaves the others", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><triangle name="t" vertices="(0,0) (2,0) (0,2)"/></graph>`,
+        });
+        const t = idOf(doc, "t");
+        const result = doc.request([
+            { component: t, prop: "vertices", index: 3, value: [1, 3] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(t, ["vertices"])).toEqual({
+            vertices: [0, 0, 2, 0, 1, 3],
+        });
+        expect(
+            doc.request([
+                { component: t, prop: "vertices", index: 9, value: [1, 3] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: t, prop: "vertices", index: 9, reason: "notWritable" },
+        ]);
+        doc.dispose();
+    });
+
+    it("moves points and plain values in one tick", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><point name="p">(1,2)</point></graph><mathInput name="mi"/>`,
+        });
+        const [p, mi] = ["p", "mi"].map((n) => idOf(doc, n));
+        const result = doc.request([
+            { component: p, prop: "coords", value: [3, 4] },
+            { component: mi, prop: "value", value: "y" },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(p, ["x", "y"])).toEqual({ x: 3, y: 4 });
+        expect(doc.readProperties(mi, ["value"])).toEqual({ value: "y" });
+        doc.dispose();
+    });
+});
+
+describe("verbs and credit", () => {
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    it("submits an answer, reporting what it submitted and its credit", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<answer name="a"><mathInput name="mi"/><award>x+1</award></answer><answer name="b">2</answer>`,
+        });
+        const [a, mi] = ["a", "mi"].map((n) => idOf(doc, n));
+        const typed = doc.request([
+            { component: mi, prop: "value", value: "x+1" },
+        ]);
+        // Typing is not submitting: no credit yet.
+        expect(typed.score).toBeUndefined();
+        expect(typed.answers?.some((x) => x.submitted)).toBeFalsy();
+        const result = doc.submit(a);
+        expect(result.ok).toBe(true);
+        expect(result.stateChanged).toBe(true);
+        expect(result.score).toBe(0.5);
+        expect(result.answers).toEqual([
+            {
+                component: a,
+                answerNumber: 1,
+                name: "a",
+                creditAchieved: 1,
+                numSubmissions: 1,
+                submitted: {
+                    response: [["+", "x", 1]],
+                    responseText: ["x + 1"],
+                    componentTypes: ["math"],
+                },
+            },
+        ]);
+        expect(doc.getAnswers()).toEqual([
+            {
+                component: a,
+                answerNumber: 1,
+                name: "a",
+                creditAchieved: 1,
+                numSubmissions: 1,
+            },
+            expect.objectContaining({ answerNumber: 2, creditAchieved: 0 }),
+        ]);
+        expect(doc.getDocumentCredit()).toEqual({ creditAchieved: 0.5 });
+        // Submitting all submits the other too.
+        const all = doc.submit();
+        expect(all.answers?.map((x) => x.name)).toEqual(["a", "b"]);
+        expect(doc.submit(mi).ok).toBe(false);
+        doc.dispose();
+    });
+
+    it("triggers a button", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<number name="n">1</number><updateValue name="u" target="$n" newValue="$n+1" type="number"/>`,
+        });
+        const [n, u] = ["n", "u"].map((p) => idOf(doc, p));
+        expect(doc.trigger(u).stateChanged).toBe(true);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 2 });
+        expect(doc.trigger(idOf(doc, "n")).ok).toBe(true);
+        doc.dispose();
+    });
+
+    it("opens a solution, asking the host first when it must", () => {
+        const source = `<solution name="s">It is 2.</solution>`;
+        const open = core.createDocument({ render: false });
+        open.load({ source });
+        const s = idOf(open, "s");
+        expect(open.revealSolution(s).stateChanged).toBe(true);
+        expect(open.readProperties(s, ["open"])).toEqual({ open: true });
+        // Closing is a request; opening is not.
+        expect(
+            open.request([{ component: s, prop: "open", value: false }])
+                .refusedChanges,
+        ).toEqual([]);
+        expect(
+            open.request([{ component: s, prop: "open", value: true }])
+                .refusedChanges,
+        ).toEqual([{ component: s, prop: "open", reason: "notWritable" }]);
+        open.dispose();
+
+        const asks = core.createDocument({ render: false });
+        asks.load({
+            source,
+            flags: { solutionDisplayMode: "buttonRequirePermission" },
+        });
+        const result = asks.revealSolution(s);
+        expect(result.requests).toEqual([
+            { type: "solutionView", component: s },
+        ]);
+        expect(result.stateChanged).toBe(false);
+        expect(asks.readProperties(s, ["open"])).toEqual({ open: false });
+        asks.grantSolutionView(s);
+        expect(asks.readProperties(s, ["open"])).toEqual({ open: true });
+        asks.dispose();
+    });
+});
+
 describe("calls not implemented yet", () => {
     it("are refused, naming the part of step 3 that brings them", () => {
         const doc = core.createDocument();
         doc.load({ source: `<p/>` });
-        expect(doc.request([]).diagnostics?.[0].message).toContain("3c+3d");
         expect(doc.setTime(0).diagnostics?.[0].message).toContain("3f");
-        expect(() => doc.getAnswers()).toThrow(/3c\+3d/);
         doc.dispose();
     });
 });

@@ -687,12 +687,12 @@ expectedFailures:
             - 'after the load: no error at "$xmin"'
             - 'after the load: unexpected error doenet-e0055 at "<moduleAttributes><number'
     cells:
-        ref: "#3163"
-        reason: "unsupported tag <module>"
+        ref: "ADR 0021, #3075"
+        reason: "the error is marked at the module, not at `$xmin`, so a box follows it"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$xmin"'
-            - 'after the load: unexpected error doenet-e0005 at "<number name=\"xmin\">1</number>"'
+            - 'after the load: unexpected error doenet-e0055 at "<module name=\"g\"'
 ```
 
 ### NAMES-1.6: content from another document is sealed
@@ -766,8 +766,8 @@ expect:
         - { level: error, marks: $p, code: doenet-e0005 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "unsupported tag <module>"
+        ref: "#3075"
+        reason: "one error, at the tag, not at the reference"
         fails:
             - 'after the load: no error at "$p"'
             - 'after the load: unexpected error doenet-e0005 at "<number name=\"xmin\">1</number>"'
@@ -786,10 +786,11 @@ expectedFailures:
         fails:
             - "does not load: Error: Circular dependency involving these"
     cells:
-        ref: "#3163"
-        reason: "unsupported tag <module>"
+        ref: "#3075"
+        reason: "one error, at the tag, not at the reference"
         fails:
-            - "does not load: Error: dependency cycle involving component"
+            - 'after the load: no error at "$m4.xmin"'
+            - 'after the load: unexpected error doenet-e0005 at "<module copy=\"$g\" name=\"m4\"'
 ```
 
 ```yaml case

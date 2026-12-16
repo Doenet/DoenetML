@@ -1627,13 +1627,6 @@ doenetML: <graph><point name="P">(1,2)<label><m>\alpha^2</m></label></point></gr
 expect:
     renders:
         P: { label: '\(\alpha^2\)', labelHasLatex: true }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no label"
-        fails:
-            - "after the load: renders P: label"
-            - "after the load: renders P: labelHasLatex"
 ```
 
 ### point.label-position: `labelPosition` places the label around the point
@@ -1762,15 +1755,6 @@ expect:
         F: { style: { filled: false } }
         Q: { style: { filled: true } }
         R: { style: { filled: false } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no style"
-        fails:
-            - "after the load: renders E: style.filled"
-            - "after the load: renders F: style.filled"
-            - "after the load: renders Q: style.filled"
-            - "after the load: renders R: style.filled"
 ```
 
 ### point.style: a point is drawn in the style its `styleNumber` selects, style 1 by default

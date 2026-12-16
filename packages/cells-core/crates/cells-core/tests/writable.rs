@@ -100,9 +100,12 @@ fn census() {
     // one each here. A `<title>`'s `value` (ADR 0058, amended 2026-12-14)
     // is its text joined, a given text where the title is literal, which
     // no student's action writes: `sir.doenet`'s three titles count one
-    // each here.
+    // each here. A `<cell>`'s `text`, `math`, `number` and `inHeader`
+    // (#2970) are read from its content and its row: where those are
+    // literal they are given values no student's action writes, eleven
+    // in `sir.doenet`'s twelve cells, here.
     assert_eq!(golden.0, 474, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1901, "sir.doenet as Context counted it");
+    assert_eq!(sir.0, 1912, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each.

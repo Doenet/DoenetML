@@ -1,6 +1,6 @@
 # Constants depend on the source and their scope alone
 
-Status: accepted 2026-12-14; amended 2026-12-16 (a count may be a reference to
+Status: accepted 2026-12-14; amended 2026-12-16 (a module copy's count; a count may be a reference to
 a number written). Proposed 2026-10-30; every migration step is done; see
 Migration. Drafted as 0026, and renumbered as `cells` took 0026 (composed
 inverses) and 0027 (the compile runs in passes) first.
@@ -558,3 +558,26 @@ count computed from a value is read before any value is computed".
 A `<select>`'s `numToSelect` is not a literal attribute: it is planned,
 and the check requires it to be a constant (ADR 0037), so it already
 reads a reference to a constant.
+
+## Amendment: a module copy's count, 2026-12-16
+
+A count read through a reference is resolved where the element sits, so
+in a copy of a module it is the count that copy passes: in
+`<module copy="$m" k="4"/>`, the inner `numToSelect="$k"` is 4, where the
+module itself says 2. A clone has its original's record, and is planned
+from the original's plan; a clone of a `copy` whose count is read through
+a reference has its own record instead, parsed from its original's source
+where it sits, and is planned from it, as an element written there would
+be. The copy chooses again with its own count (COPIES-1.1). Its list
+length follows the same record, so what reads its picks counts them right.
+
+A `copyWithState` keeps the choices it copies (COPIES-1.3). What a module
+copy passes that the choice reads (each attribute written as one reference
+to what the module's attribute gives) is held at the source's value: the
+clone is the source's draw, and the copy is warned once per attribute
+passed (`doenet-w0186`), while the component the attribute gives shows
+the value passed. An attribute that reaches the choice only through an
+expression (`to="$k + 1"`) is not found this way.
+
+A count is still a scope constant: it depends on the source and on where
+the element sits, and a copy of a module is a place.

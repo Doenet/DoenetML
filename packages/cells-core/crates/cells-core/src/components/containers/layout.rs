@@ -1,5 +1,5 @@
 //! Layout and presentation containers beside the text markup: a titled
-//! `<table>` around a `<tabular>`, a tabular's `<col>`, an `<sbsGroup>` of
+//! `<table>` around a `<tabular>`, a tabular's `<column>`, an `<sbsGroup>` of
 //! side-by-sides, an
 //! `<asList>`, a `<latex>` snippet, the graph's axis labels, and the
 //! PreTeXt wrappers `<pretext>`, `<article>` and `<book>`.
@@ -54,18 +54,21 @@ mod sbs_group {
     }
 }
 
-/// The definition of `<col>`.
+/// The definition of `<column>`, a table's.
 mod col {
     use crate::components::define::*;
 
     component! {
-        /// A column of a `<tabular>`: its width, alignment and borders,
-        /// which the tabular's cells fall back on. Presentation, as written
-        /// (ADR 0089): the tabular draws it, and it draws nothing itself.
-        tags: ["col"],
+        /// A column of a `<tabular>` or a `<spreadsheet>`: its width,
+        /// alignment and borders, which the cells fall back on.
+        /// Presentation, as written (ADR 0089): the table draws it, and it
+        /// draws nothing itself. A `<matrix>`'s `<column>` is its own type
+        /// (ADR 0055); `<col>` is the old name, retired as in the current
+        /// core.
+        tags: ["column"],
         flags: [container],
         renders: Never,
-        presentation { width, halign, topBorder, endBorder }
+        presentation { colNum, width, halign, topBorder, endBorder }
         planner: Props,
     }
 }
@@ -124,7 +127,7 @@ mod axis_label {
 pub(crate) const TABLE: ComponentDef = table::DEFINITION;
 /// `<sbsGroup>`.
 pub(crate) const SBS_GROUP: ComponentDef = sbs_group::DEFINITION;
-/// `<col>`.
+/// `<column>`, a table's.
 pub(crate) const COL: ComponentDef = col::DEFINITION;
 
 /// Whether `attr` is a layout attribute of `component_type` (a
@@ -243,7 +246,7 @@ mod tests {
                  <sideBySide width="40%" widths="30% 60%" margins="5%" vAlign="bottom" vAligns="top"><p>a</p><p>b</p></sideBySide>
                </sbsGroup>
                <tabular width="80%" height="200" hAlign="end" vAlign="top" topBorder="minor" startBorder="major" bottomBorder="medium" endBorder="minor">
-                 <col width="25%" hAlign="center" topBorder="major" endBorder="minor"/>
+                 <column width="25%" hAlign="center" topBorder="major" endBorder="minor"/>
                  <row header hAlign="start" vAlign="bottom" startBorder="minor" bottomBorder="major">
                    <cell hAlign="center" bottomBorder="minor" endBorder="major" colSpan="2">A</cell>
                  </row>
@@ -261,7 +264,7 @@ mod tests {
         for src in [
             r#"<text name="w">40%</text><sideBySide name="s" widths="$w"><p>a</p></sideBySide>"#,
             r#"<text name="a">end</text><tabular><row><cell name="s" hAlign="$a">B</cell></row></tabular>"#,
-            r#"<text name="w">40%</text><tabular><col name="s" width="$w"/><row><cell>B</cell></row></tabular>"#,
+            r#"<text name="w">40%</text><tabular><column name="s" width="$w"/><row><cell>B</cell></row></tabular>"#,
         ] {
             let doc = load(src).unwrap();
             let s = doc.resolve_path("s").unwrap();

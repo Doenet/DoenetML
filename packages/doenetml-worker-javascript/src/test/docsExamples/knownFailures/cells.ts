@@ -205,21 +205,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/cell.mdx#691a04f471": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'prefill' is not supported on <cell> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/cell.mdx#bd0fbda5f0": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'prefill' is not supported on <cell> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/cellBlock.mdx#5ca430e633": {
-        ref: "#2970",
-        reason: "doenet-e0002: unsupported tag <cellBlock>",
-    },
-    "reference/cellBlock.mdx#bc3fb88078": {
-        ref: "#2970",
-        reason: "doenet-e0002: unsupported tag <cellBlock>",
+        ref: "#2866",
+        reason: "cells-unknown-prop: component 'c1' has no prop 'colSpan': presentation read as a prop waits on the attribute echo",
     },
     "reference/chart.mdx#07e56601a4": {
         ref: "#2960",
@@ -861,45 +849,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2963",
         reason: "doenet-e0002: unsupported tag <annotations>",
     },
-    "reference/spreadsheet.mdx#01939944c0": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'minNumColumns' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/spreadsheet.mdx#205f8d03ba": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'colNum' is not supported on <cell> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/spreadsheet.mdx#4d3828b4b9": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'width' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/spreadsheet.mdx#515b924bf2": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'hiddenColumns' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/spreadsheet.mdx#5a059ba17b": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'columnHeaders' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/spreadsheet.mdx#5ce8a19fae": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'minNumColumns' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/spreadsheet.mdx#5d293918d3": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'fixedColumnsLeft' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/spreadsheet.mdx#894386426c": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'minNumColumns' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/spreadsheet.mdx#aa674f8d19": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'minNumColumns' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/spreadsheet.mdx#e871e4b168": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'minNumColumns' is not supported on <spreadsheet> in this core: nothing reads it, so the tag is made without it",
+        ref: "#3367",
+        reason: "cells-unknown-prop: component 'foods' has no prop 'cellA2'",
     },
     "reference/stickyGroup.mdx#11ec70a085": {
         ref: "#3163",
@@ -1181,22 +1133,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/callAction.mdx#dae6760c4a": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'p' has no prop 'styleDescriptionWithNoun'",
-    },
-    "reference/cell.mdx#4813065b14": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'inHeader'",
-    },
-    "reference/cell.mdx#6b0a9c6744": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'text'",
-    },
-    "reference/cell.mdx#71de80daaf": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'math'",
-    },
-    "reference/cell.mdx#822617d059": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'number'",
     },
     "reference/choice.mdx#3c7f5483e4": {
         ref: "#3163",
@@ -1591,8 +1527,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-e0002: unsupported tag <split>",
     },
     "reference/tabular.mdx#9315eb150b": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'tabular1' has no prop 'width'",
+        ref: "#2866",
+        reason: "cells-unknown-prop: component 'tabular1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/text.mdx#d6efe512f6": {
         ref: "#3163",
@@ -1853,37 +1789,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "doenet-e0002: unsupported tag <cardSort>",
     },
-    "reference/column_table.mdx#2cf43696a5": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
     "reference/column_table.mdx#2dbb3e34ef": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#5264582da9": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#81ce5d220f": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#861ee239f7": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#930af75a2c": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#d29fe3f7c3": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/column_table.mdx#e76b613fe0": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
+        ref: "#2866",
+        reason: "cells-unknown-prop: component 'col1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/matching.mdx#3411bfa0c4": {
         ref: "#3163",
@@ -1896,14 +1804,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/matching.mdx#dfd7d674c5": {
         ref: "#3163",
         reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/spreadsheet.mdx#9ff33fe5b3": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
-    },
-    "reference/spreadsheet.mdx#b511fcaec5": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
     },
     // error cells-uncopyable-type: cannot copy a <…> (9)
     "reference/collect.mdx#40f693b6eb": {

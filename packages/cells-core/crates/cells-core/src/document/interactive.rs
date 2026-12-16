@@ -63,4 +63,12 @@ impl Built {
             .get(cell.index() / 64)
             .is_some_and(|w| w & (1 << (cell.index() % 64)) != 0)
     }
+
+    /// Whether `cell` is held now: a `fixed`, `fixLocation` or `fixAxes`
+    /// flag that holds it is set, so a request on it is refused this tick
+    /// (`compile/stages/plan/fix.rs`).
+    #[inline]
+    pub fn is_held(&self, cell: CellIdx) -> bool {
+        self.program.holds.holds(cell, &self.cells)
+    }
 }

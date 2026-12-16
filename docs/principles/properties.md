@@ -58,12 +58,6 @@ expect: { shows: a }
 name: a tag made from a property of a hidden component is not hidden
 doenetML: <text name="t" hide>a</text><p><text extend="$t.value" name="v"/> $v.hide</p>
 expect: { shows: a false }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$v.hide shows NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -425,12 +419,6 @@ expectedFailures:
 name: hide read as a property
 doenetML: <text name="t" hide>a</text><p>$t.hide</p>
 expect: { shows: "true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$t.hide shows 1, not true"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

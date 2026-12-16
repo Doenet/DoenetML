@@ -38,12 +38,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/point.mdx#4668ac1227": {
             ref: "#3320, #3292",
             reason: "the points are missing from their <m>, and no label is sent",
-            fails: [
-                "after the load: shows",
-                "after the load: renders p1: label",
-                "after the load: renders p2: label",
-                "after the load: renders p3: label",
-            ],
+            fails: ["after the load: shows"],
         },
         "reference/point.mdx#f280ac0c4c": {
             ref: "#3320, #3292",
@@ -106,20 +101,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3320",
             reason: "the point is missing from <m>p = $p</m>",
             fails: ["after the load: shows"],
-        },
-        "reference/point.mdx#d866e3e05f": {
-            ref: "#3292",
-            reason: "no label is sent",
-            fails: [
-                "after the load: renders A: label",
-                "after the load: renders B: label",
-                "after the load: renders C: label",
-                "after the load: renders D: label",
-                "after the load: renders E: label",
-                "after the load: renders F: label",
-                "after the load: renders G: label",
-                "after the load: renders H: label",
-            ],
         },
         "reference/point.mdx#842851163a": {
             ref: "#2985",
@@ -207,7 +188,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unsupported-attribute at "<point \\n    name=\\"A\\" layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n',
                 'after the load: unexpected error cells-unsupported-attribute at "<point \\n    name=\\"B\\" \\n    applyStyleToLabel \\n',
                 "after step 1 (setBoolean): shows",
-                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<point \\n    name=\\"A\\" layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n',
                 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<point \\n    name=\\"B\\" \\n    applyStyleToLabel \\n',
             ],
         },
