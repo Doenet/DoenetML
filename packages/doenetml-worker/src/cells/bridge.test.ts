@@ -2015,7 +2015,7 @@ describe("the layout containers and the formatted values", () => {
     it("hands a tabular's alignment and borders to its rows and cells, inherited (ADR 0089)", async () => {
         const { props } =
             await open(`<tabular width="80%" halign="end" topBorder="minor" bottomBorder="medium">
-<col width="25%"/><col halign="center" endBorder="major"/>
+<column width="25%"/><column halign="center" endBorder="major"/>
 <row header valign="top" startBorder="minor">
   <cell>A</cell><cell>B</cell>
 </row>
