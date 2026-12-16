@@ -63,6 +63,41 @@ const COMPARED_AT_LEAST = 290;
  */
 const ALLOWED: Map<string, NamedFailure> = new Map();
 
+/**
+ * Props the view does not compare, each with why. `htmlId`: the bridge's
+ * is an interim rule (#3354, a bare `name` when it is unique in the
+ * table); the view's comes from the core's own name resolution, as the
+ * JavaScript core's `getRendererId`, so the two differ by design until the
+ * bridge is retired.
+ */
+const NOT_COMPARED: Map<string, string> = new Map([
+    ["htmlId", "the bridge's rule is interim (#3354); the view resolves names"],
+]);
+
+/** `value` without the props of `NOT_COMPARED`, wherever props appear. */
+function withoutUncompared(value: any): any {
+    if (Array.isArray(value)) return value.map(withoutUncompared);
+    if (typeof value !== "object" || value === null) return value;
+    const out: any = {};
+    for (const [k, v] of Object.entries(value)) {
+        if (
+            (k === "props" || k === "changedState") &&
+            v &&
+            typeof v === "object"
+        ) {
+            out[k] = Object.fromEntries(
+                Object.entries(v).filter(([p]) => !NOT_COMPARED.has(p)),
+            );
+            if (k === "changedState" && Object.keys(out[k]).length === 0) {
+                delete out[k];
+            }
+        } else {
+            out[k] = withoutUncompared(v);
+        }
+    }
+    return out;
+}
+
 /** Props that name another element by its id. */
 const ID_PROPS = new Set(["title", "captionChild"]);
 
@@ -132,7 +167,11 @@ function apiUpdates(payload: Record<number, any>) {
 }
 
 /** The first place `a` and `b` differ, as a path; null when they are equal. */
-function firstDifference(a: unknown, b: unknown, at = ""): string | null {
+function firstDifference(a: unknown, b: unknown): string | null {
+    return difference(withoutUncompared(a), withoutUncompared(b));
+}
+
+function difference(a: unknown, b: unknown, at = ""): string | null {
     if (a === b) return null;
     if (
         typeof a !== "object" ||
@@ -145,7 +184,7 @@ function firstDifference(a: unknown, b: unknown, at = ""): string | null {
     }
     const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
     for (const k of keys) {
-        const d = firstDifference((a as any)[k], (b as any)[k], `${at}/${k}`);
+        const d = difference((a as any)[k], (b as any)[k], `${at}/${k}`);
         if (d) return d;
     }
     return null;
