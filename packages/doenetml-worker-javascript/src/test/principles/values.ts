@@ -15,7 +15,11 @@
  *   entry of the one value it makes.
  */
 import me from "math-expressions";
-import type { MadeComponent as Made } from "./referenceChecks";
+import type { MadeComponent } from "./referenceChecks";
+
+/** What a reference made, as compared: each component's type and value,
+ * as `readReference` reads them, or `showReference` gives them. */
+type Made = Pick<MadeComponent, "componentType" | "value">;
 
 /** The operators a math-expressions tree starts with. */
 const OPERATORS = new Set(

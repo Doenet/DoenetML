@@ -35,6 +35,10 @@ export type {
     HeadlessCoreOptions,
     HeadlessDocumentCredit,
     HeadlessPathResolution,
+    HeadlessReferenceDiagnostic,
+    HeadlessReferenceShown,
+    HeadlessReferenceSite,
+    HeadlessReferenceValue,
     HeadlessSavedState,
     DiagnosticRecord,
 } from "@doenet/utils";
