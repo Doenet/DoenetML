@@ -243,4 +243,26 @@ describe("cells headless core", () => {
         ).toEqual({ value: "y" });
         await restored.terminate();
     });
+
+    // LaTeX typed and not entered (#3359) is entered on a reload
+    // (SAVING-2.4), so the input shows its value, not a blank.
+    it("enters LaTeX typed and not entered on a reload", async () => {
+        const doenetML = `<mathInput name="mi" /><math name="m">$mi</math>`;
+        const core = await factory.create({ doenetML });
+        await core.dispatchAction({
+            componentIdx: await componentIdx(core, "mi"),
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "\\frac{y}{2}" },
+        });
+        const savedState = await core.serializeState();
+        await core.terminate();
+
+        const restored = await factory.create({ doenetML, savedState });
+        expect(
+            await restored.readProperties(await componentIdx(restored, "m"), [
+                "value",
+            ]),
+        ).toEqual({ value: "y/2" });
+        await restored.terminate();
+    });
 });
