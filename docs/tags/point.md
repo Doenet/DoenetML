@@ -45,7 +45,14 @@ expect:
         - { ref: $P.numDimensions, value: 3 }
         - { ref: $P.z, value: 3 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: three are refused" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: three are refused"
+        fails:
+            - "after the load: shows"
+            - "after the load: $P.numDimensions is"
+            - "after the load: $P.z is"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -61,7 +68,12 @@ doenetML: <point name="P">1</point>
 expect:
     shows: "1"
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: one is an error, cells-bad-math" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: one is an error, cells-bad-math"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"'
 ```
 
 ```yaml case
@@ -113,7 +125,11 @@ expect:
     references:
         - { ref: $Q, value: "(1,5)" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a matrix times a point is (NaN, NaN)" }
+    cells:
+        ref: "#3326"
+        reason: "a matrix times a point is (NaN, NaN)"
+        fails:
+            - "after the load: $Q is"
 ```
 
 ```yaml case
@@ -132,7 +148,12 @@ expect:
     diagnostics:
         - { level: warning, marks: '<point name="P">[5,6]</point>', quotes: ["(5, 6)"] }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the array is read as the coordinates (5, 6), with no diagnostic" }
+    cells:
+        ref: "#3327"
+        reason: "the array is read as the coordinates (5, 6), with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<point name=\"P\">[5,6]</point>"'
 ```
 
 ```yaml case
@@ -174,7 +195,13 @@ doenetML: |
 expect:
     shows: "1 1"
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: one is an error" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: one is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" xs=\"1\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"C\" coords=\"1\"/>"'
 ```
 
 ```yaml case
@@ -183,7 +210,12 @@ doenetML: <point name="A" z="7" xs="1"/>
 expect:
     shows: "(1,0,7)"
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: z is refused" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: z is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" z=\"7\" xs=\"1\"/>"'
 ```
 
 ```yaml case
@@ -227,7 +259,11 @@ expect:
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3" y="4">(5,6)</point>', code: doenet-w0202 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "no warning for the content not used" }
+    cells:
+        ref: "#3163"
+        reason: "no warning for the content not used"
+        fails:
+            - 'after the load: no warning at "<point name=\"P\" x=\"3\"'
 ```
 
 ```yaml case
@@ -238,7 +274,11 @@ expect:
     diagnostics:
         - { level: warning, marks: '<point name="P" coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "no warning for the content not used" }
+    cells:
+        ref: "#3163"
+        reason: "no warning for the content not used"
+        fails:
+            - 'after the load: no warning at "<point name=\"P\" coords=\"(3,4)\">(5,6'
 ```
 
 ### point.properties: its coordinates are its properties, and an index selects one
@@ -270,7 +310,13 @@ expect:
         - { ref: $P.z, value: 3 }
         - { ref: "$P[3]", value: 3 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: three are refused" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: three are refused"
+        fails:
+            - "after the load: $P.z is"
+            - "after the load: $P[3] is"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -286,7 +332,15 @@ expect:
         - { ref: "$P.xs[1]", value: 2 }
         - { ref: "$P.xs[2]", value: 3 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has no xs property: an error box" }
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs property: an error box"
+        fails:
+            - "after the load: shows"
+            - "after the load: xs shows"
+            - "after the load: $P.xs[1] is"
+            - "after the load: $P.xs[2] is"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
 ```
 
 ```yaml case
@@ -299,7 +353,12 @@ expect:
         - { ref: $P.numDimensions, value: 2 }
         - { ref: $Q.numDimensions, value: 2 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has no numDimensions property: an error box" }
+    cells:
+        ref: "#2989"
+        reason: "a point has no numDimensions property: an error box"
+        fails:
+            - "after the load: $P.numDimensions is"
+            - "after the load: $Q.numDimensions is"
 ```
 
 ```yaml case
@@ -314,7 +373,16 @@ expect:
         - { ref: $B.numDimensions, value: 1 }
         - { ref: $C.numDimensions, value: 3 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates, and no numDimensions property" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates, and no numDimensions property"
+        fails:
+            - "after the load: $A.numDimensions is"
+            - "after the load: $B.numDimensions is"
+            - "after the load: $C.numDimensions is"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"A\">1</point>"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\" xs=\"1\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"C\">(1,2,3)</point>"'
 ```
 
 ```yaml case
@@ -439,7 +507,12 @@ steps:
               - { ref: $P.x, value: 3.6 }
               - { ref: $P.y, value: 6 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "an info at the point, at the load and at the drag: the request on x meets no inverse" }
+    cells:
+        ref: "#3178"
+        reason: "an info at the point, at the load and at the drag: the request on x meets no inverse"
+        fails:
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
+            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
 ```
 
 ```yaml case
@@ -499,7 +572,14 @@ steps:
       to: [-1, -2]
       expect: { shows: "[graph] (-1,-2,7) (-1,-2,7)" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: z is refused" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: z is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" z=\"7\" xs=\"1\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"B\" z=\"7\">(1)</point>"'
+            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ### point.drag-saved: a dragged point is saved where it was dragged, constraints included
@@ -598,7 +678,12 @@ expect:
         - { ref: $S.fixLocation, value: true }
         - { ref: $P.fixLocation, value: false }
 expectedFailures:
-    cells: { ref: "#3163", reason: "draggable reads as a number, 1 or 0" }
+    cells:
+        ref: "#3320"
+        reason: "draggable reads as a number, 1 or 0"
+        fails:
+            - "after the load: $P.draggable is"
+            - "after the load: $Q.draggable is"
 ```
 
 A point that `draggable="false"`, `fixed` or `fixLocation` holds is drawn as one the reader can't
@@ -703,7 +788,14 @@ steps:
           references:
               - { ref: $Q.constraintUsed, value: false }
 expectedFailures:
-    cells: { ref: "#3163", reason: "constraintUsed reads as a number, 1 or 0" }
+    cells:
+        ref: "#3320"
+        reason: "constraintUsed reads as a number, 1 or 0"
+        fails:
+            - "after the load: $P.constraintUsed is"
+            - "after the load: $Q.constraintUsed is"
+            - "after the load: $R.constraintUsed is"
+            - "after step 1 (drag): $Q.constraintUsed is"
 ```
 
 ```yaml case
@@ -947,7 +1039,12 @@ steps:
       to: [9, -7]
       expect: { shows: "[graph] (-3,-5) (9,4)" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the drag solves x from the dropped y: (2,5) where (-3,-5) is meant" }
+    cells:
+        ref: "#3328"
+        reason: "the drag solves x from the dropped y: (2,5) where (-3,-5) is meant"
+        fails:
+            - "after step 1 (drag): shows"
+            - "after step 2 (drag): shows"
 ```
 
 ### point.reference: a reference to a point is the point; a copy is a new point
@@ -1031,7 +1128,11 @@ expect:
     references:
         - { ref: $A.label, value: "A" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has no label property: an error box" }
+    cells:
+        ref: "#2984"
+        reason: "a point has no label property: $A.label is a number with no value"
+        fails:
+            - "after the load: $A.label is"
 ```
 
 ```yaml case
@@ -1163,7 +1264,12 @@ expect:
         Ps[1]: { kind: point, coords: [1, 2], movable: true }
         Ps[2]: { kind: point, coords: [3, 4], movable: true }
 expectedFailures:
-    js: { ref: "#3316", reason: "Ps[1] does not resolve: a list's entry is not a component" }
+    js:
+        ref: "#3316"
+        reason: "Ps[1] does not resolve: a list's entry is not a component"
+        fails:
+            - "after the load: renders Ps[1]: it does not resolve"
+            - "after the load: renders Ps[2]: it does not resolve"
 ```
 
 ```yaml case
