@@ -181,7 +181,7 @@ impl SlotCells {
 /// One cell as one of its sources defines it, and what holds it: what a
 /// walk is given for each cell it reaches.
 pub(in crate::build) struct Def<'a> {
-    #[cfg_attr(not(feature = "testing"), allow(dead_code))]
+    #[cfg_attr(not(feature = "slot-records"), allow(dead_code))]
     pub(in crate::build) slot: SlotId,
     pub(in crate::build) source: &'a BuiltSource,
     flags: &'a [SlotId],

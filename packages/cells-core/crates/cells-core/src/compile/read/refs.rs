@@ -419,18 +419,32 @@ impl<'a> SourceReader<'a> {
         m: NodeId,
     ) -> Result<RefId> {
         let key = (t, scope, m);
-        if let Some(walked) = ar.walks.as_ref().and_then(|w| w.get(&key)) {
+        let hit = ar
+            .walks
+            .as_ref()
+            .and_then(|w| w.get(&key))
+            .map(|walked| match walked {
+                Ok(p) => Ok(*p),
+                Err(e) => Err((**e).clone()),
+            });
+        if let Some(walked) = hit {
             let _s = crate::trace::tally("plan ref, walked");
-            return match walked.clone() {
-                Ok(plan) => Ok(ar.push_ref(plan)),
+            return match walked {
+                Ok(p) => {
+                    let plan = ar.walked_plan(p);
+                    Ok(ar.push_ref(plan))
+                }
                 Err(e) => Err(e),
             };
         }
         let r = self.walk_ref(ar, t, scope, m);
         if ar.walks.is_some() {
             let walked = match &r {
-                Ok(p) => Ok(ar.refs[p.index()].clone()),
-                Err(e) => Err(e.clone()),
+                Ok(p) => {
+                    ar.mark_walked(*p);
+                    Ok(*p)
+                }
+                Err(e) => Err(Box::new(e.clone())),
             };
             if let Some(w) = &mut ar.walks {
                 w.insert(key, walked);

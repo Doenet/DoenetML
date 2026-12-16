@@ -30,14 +30,40 @@ jobs:
             pull-requests: read
         outputs:
             prefigure: ${{ steps.filter.outputs.prefigure }}
+            # `true` unless this is a pull request whose every changed file is
+            # in packages/cells-core. Such a PR can't change
+            # what the JavaScript core, the viewers or the docs do, so the
+            # suites that test only those (most of CI's runner time) skip it.
+            # The cells core still runs in its own workflow, and here in
+            # Build, Test Main, Principle cases and the docs-examples group of
+            # Test Worker JS. A push to main always runs everything.
+            beyond_cells: ${{ github.event_name != 'pull_request' || steps.filter.outputs.beyond_cells == 'true' }}
+            worker_js_groups: ${{ steps.groups.outputs.groups }}
         steps:
             - uses: actions/checkout@v6
             - uses: dorny/paths-filter@v4
               id: filter
               with:
+                  # A file counts for a filter only if it matches every pattern
+                  # in it, so `beyond_cells` matches any file outside cells-core.
+                  predicate-quantifier: "every"
                   filters: |
                       prefigure:
                         - 'packages/prefigure/**'
+                      beyond_cells:
+                        - '**'
+                        - '!packages/cells-core/**'
+            # Test Worker JS's groups for this run: all of them, or only
+            # docs-examples (which loads every docs example on the cells core
+            # too) when the change is cells-only.
+            - name: Choose the Test Worker JS groups
+              id: groups
+              run: |
+                  if [ "${{ github.event_name }}" != "pull_request" ] || [ "${{ steps.filter.outputs.beyond_cells }}" = "true" ]; then
+                      echo 'groups=["group1","group2","group3","group4","docs-examples"]' >> "$GITHUB_OUTPUT"
+                  else
+                      echo 'groups=["docs-examples"]' >> "$GITHUB_OUTPUT"
+                  fi
 
     build:
         name: Build
@@ -192,7 +218,7 @@ jobs:
     test-worker-js:
         name: Test Worker JS
         runs-on: ubuntu-latest
-        needs: build
+        needs: [build, changes]
         strategy:
             fail-fast: false
             matrix:
@@ -201,7 +227,9 @@ jobs:
                 # docs-examples loads every DoenetML example in the docs on
                 # the JavaScript core and the cells core
                 # (src/test/docsExamples); group4 leaves those out.
-                test-group: [group1, group2, group3, group4, docs-examples]
+                # Every group, or only docs-examples on a cells-only PR: see
+                # `worker_js_groups` in the changes job.
+                test-group: ${{ fromJSON(needs.changes.outputs.worker_js_groups) }}
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}
@@ -328,7 +356,9 @@ jobs:
     test-cypress:
         name: Cypress Tests
         runs-on: ubuntu-latest
-        needs: build
+        needs: [build, changes]
+        # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
+        if: needs.changes.outputs.beyond_cells == 'true'
         strategy:
             fail-fast: false
             matrix:
@@ -455,6 +485,9 @@ jobs:
     test-doenetml-to-pretext-devcontainer:
         name: Devcontainer Runs Tests
         runs-on: ubuntu-latest
+        needs: changes
+        # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
+        if: needs.changes.outputs.beyond_cells == 'true'
         timeout-minutes: 25
         steps:
             - uses: actions/checkout@v6
@@ -485,7 +518,9 @@ jobs:
     test-doenetml-to-pretext-full-devcontainer:
         name: DoenetML to PreTeXt Tests
         runs-on: ubuntu-latest
-        needs: build
+        needs: [build, changes]
+        # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
+        if: needs.changes.outputs.beyond_cells == 'true'
         timeout-minutes: 25
         steps:
             - uses: actions/checkout@v6
@@ -543,7 +578,10 @@ jobs:
 
     build-docs:
         runs-on: ubuntu-latest
-        needs: build
+        needs: [build, changes]
+        # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
+        # Docs Accessibility, which needs this job, is skipped with it.
+        if: needs.changes.outputs.beyond_cells == 'true'
         name: Build Docs
 
         strategy:

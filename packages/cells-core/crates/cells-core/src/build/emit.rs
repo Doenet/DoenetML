@@ -29,9 +29,9 @@ impl Emit<'_> {
         } = defined;
         // What this build's own walks find, whatever the record says: what
         // the record is checked against (`tests/live.rs`, `load_check_is_sound.rs`).
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         let walked_slot = slot_cells.live_slots(&self.x);
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         let walked_writable = slot_cells.writable_slots(&self.x);
         // A dead class gets no cell (ADR 0019): its slots name the one dead
         // cell, unless the load asked for every cell (`LoadOptions::prune`).
@@ -106,7 +106,7 @@ impl Emit<'_> {
         let mut fold_defs = Vec::new();
         let mut outputs = Vec::with_capacity(counts[3]);
         let mut dead_defs = Vec::new();
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         let mut walked_essential_slots = Vec::new();
         for slot in SlotId::below(n) {
             let s = slot.index();
@@ -117,7 +117,7 @@ impl Emit<'_> {
                 dead_defs.push(s);
                 continue;
             }
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             if walked_writable[s] && matches!(self.x.sources[s], BuiltSource::Given(_)) {
                 let (scope, tslot, _) = self.x.slots().essential_key(SlotId::from_index(s));
                 walked_essential_slots.push((scope, tslot));
@@ -165,7 +165,7 @@ impl Emit<'_> {
                 pooled_at.push((slot, at));
             }
         }
-        let n_out = |s: usize| match self.x.sources[s] {
+        let n_out = |s: usize| match &self.x.sources[s] {
             BuiltSource::Op(spec, ..) => spec.n_out(),
             _ => 1,
         };
@@ -274,7 +274,7 @@ impl Emit<'_> {
         };
         let live = crate::build::Live {
             cells: live_bits(&live_slot),
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             walked: live_bits(&walked_slot),
         };
         let slot_to_cell: Vec<CellIdx> = SlotId::below(n)
@@ -372,7 +372,7 @@ impl Emit<'_> {
         let mut folded = Vec::with_capacity(fold_defs.len());
         for &s in derived_defs.iter().chain(&fold_defs) {
             let (planned, start, count) = match &self.x.sources[s] {
-                BuiltSource::Op(op, start, count) => (*op, *start, *count),
+                BuiltSource::Op(op, start, count) => (**op, *start, *count),
                 _ => unreachable!(),
             };
             bound.clear();
@@ -532,7 +532,7 @@ impl Emit<'_> {
                 &mut cells,
             );
         }
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         // What each template slot's cell is (`Structure::slot_classes`).
         let slot_classes: Vec<_> = {
             use crate::build::structure::SlotClass;
@@ -571,7 +571,7 @@ impl Emit<'_> {
                 })
                 .collect()
         };
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         // What each template slot's cell holds (`Structure::slot_types`).
         let slot_types: Vec<_> = SlotId::below(n)
             .filter(|&s| Some(slot_to_cell[s.index()]) != dead_cell)
@@ -626,11 +626,11 @@ impl Emit<'_> {
             repeats: self.x.repeats,
             copy_seeds,
             late_seeds,
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             walked_essential_slots,
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             slot_classes,
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             slot_types,
         };
 
@@ -726,15 +726,19 @@ impl Emit<'_> {
         if let Some(&h) = memo.get(&root) {
             return h;
         }
-        let h = match self.x.sources[root.index()] {
-            BuiltSource::Const(h) if !h.is_nan() => Some(Handle::from_value(h)),
-            BuiltSource::Op(
+        let source = match &self.x.sources[root.index()] {
+            BuiltSource::Const(h) => Shaped::Const(*h),
+            BuiltSource::Op(op, start, _) => Shaped::Op(**op, *start),
+            _ => Shaped::Other,
+        };
+        let h = match source {
+            Shaped::Const(h) if !h.is_nan() => Some(Handle::from_value(h)),
+            Shaped::Op(
                 PlannedOp::Template {
                     template,
                     blank: false,
                     ..
                 },
-                _,
                 _,
             ) => {
                 let tree = rebind(&self.x.sym_templates[template.index()], slot_to_cell);
@@ -744,12 +748,12 @@ impl Emit<'_> {
                     Some(self.x.engine.import(&tree))
                 }
             }
-            BuiltSource::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Derivative)), start, _) => {
+            Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Derivative)), start) => {
                 let input = self.x.op_inputs[start.index()];
                 self.constant_shape(input, slot_to_cell, memo)
                     .map(|h| self.x.engine.derivative(h, "x"))
             }
-            BuiltSource::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::DerivativeBy)), start, _) => {
+            Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::DerivativeBy)), start) => {
                 let input = self.x.op_inputs[start.index()];
                 match self.const_symbol(self.x.op_inputs[start.index() + 1]) {
                     Some(var) => self
@@ -925,6 +929,14 @@ impl Emit<'_> {
             inner = self.x.scopes[inner].0;
         }
     }
+}
+
+/// What `constant_shape` reads of a slot's source, copied out of the
+/// build's sources so the engine can be used while matching on it.
+enum Shaped {
+    Const(f64),
+    Op(PlannedOp, OpInputIdx),
+    Other,
 }
 
 /// A template with its slot leaves replaced by cells.
