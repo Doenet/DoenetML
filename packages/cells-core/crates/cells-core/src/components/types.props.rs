@@ -58,6 +58,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numItems", Is(C::Integer)),
     // The most entries a list keeps.
     ("maxNumber", Is(C::Number)),
+    // A section's own place among its siblings.
+    ("ownNumber", Is(C::Integer)),
     ("number", Is(C::Integer)),
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.

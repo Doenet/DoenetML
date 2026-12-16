@@ -386,8 +386,6 @@ section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
 name: sectionNumber is the number shown; ownNumber is the section's own place
 doenetML: <section name="a"/><section name="b"><section name="b1"/><section name="b2"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>
 expect: { shows: 2.2 2 2 }
-expectedFailures:
-    cells: { ref: "#2994", reason: a section has no ownNumber property }
 ```
 
 ```yaml case
@@ -402,16 +400,12 @@ expectedFailures:
 name: ownNumber compares as a number
 doenetML: <section name="s1"/><section name="s2"/><section name="s3"><section name="t1"/><section name="t2"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>
 expect: { shows: true true }
-expectedFailures:
-    cells: { ref: "#2994", reason: a section has no ownNumber property }
 ```
 
 ```yaml case
 name: ownNumber computes as a number
 doenetML: <section name="s"/><section name="t"/><p><number>$t.ownNumber + 1</number></p>
 expect: { shows: "3" }
-expectedFailures:
-    cells: { ref: "#2994", reason: a section has no ownNumber property }
 ```
 
 ```yaml case
