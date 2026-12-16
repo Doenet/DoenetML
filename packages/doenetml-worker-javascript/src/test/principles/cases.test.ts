@@ -13,7 +13,9 @@
  *
  * - A case passes when every check after the load and after each step holds.
  * - A case listed under its core in `expectedFailures` (`js`, `cells`) must
- *   fail: if it passes, the test fails, so the lists stay true.
+ *   fail as its `fails` names (`./namedFailures.ts`): if it passes, fails
+ *   in a way `fails` doesn't name, or no longer fails in a way it names,
+ *   the test fails, so the lists stay true.
  *
  * How a case is run on a core, its steps and its checks, is in
  * `./runCase.ts`, which the docs-example runner shares
@@ -25,23 +27,32 @@
  * case's checks for one variant.
  *
  * `PRINCIPLE_CASES_REPORT=<path>` appends each case's result on each core,
- * with its failures, to that file.
+ * with its failure lines, to that file: what an expected failure's `fails`
+ * is written from.
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import { type CoreName } from "../utils/headless-cores";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
+import { namedFailuresProblem } from "./namedFailures";
 import { runCase } from "./runCase";
 import { readCaseFiles, type Case } from "./specCases";
 
 // The cases, and the files they come from: `./specCases.ts`.
 const caseFiles = readCaseFiles();
 
-/** Each case's result, appended to `PRINCIPLE_CASES_REPORT` when it is set. */
-function report(coreName: CoreName, c: Case, failures: string[]) {
-    const file = process.env.PRINCIPLE_CASES_REPORT;
-    if (!file) return;
+/** Each case's result, appended to `PRINCIPLE_CASES_REPORT` when it is set:
+ * the core, the result and the case's file and name, then its failure
+ * lines, which are what an expected failure's `fails` names. */
+function report(
+    coreName: CoreName,
+    caseFile: string,
+    c: Case,
+    failures: string[],
+) {
+    const reportFile = process.env.PRINCIPLE_CASES_REPORT;
+    if (!reportFile) return;
     const expected = c.expectedFailures?.[coreName];
     const result =
         failures.length === 0
@@ -52,9 +63,9 @@ function report(coreName: CoreName, c: Case, failures: string[]) {
               ? `expected fail (${expected.ref})`
               : "FAIL";
     fs.appendFileSync(
-        file,
+        reportFile,
         [
-            `[${coreName}] ${result}: ${c.name}`,
+            `[${coreName}] ${result}: ${caseFile}: ${c.name}`,
             ...failures.map((f) => `    ${f}`),
         ]
             .map((line) => `${line}\n`)
@@ -82,12 +93,16 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                                 { tags: principle(...ids) },
                                 async () => {
                                     const failures = await runCase(c, coreName);
-                                    report(coreName, c, failures);
+                                    report(coreName, file, c, failures);
                                     if (expected) {
-                                        expect(
-                                            failures.length,
-                                            `expected to fail (${expected.ref}: ${expected.reason}), but it passes: remove it from expectedFailures.${coreName}`,
-                                        ).toBeGreaterThan(0);
+                                        const problem = namedFailuresProblem(
+                                            failures,
+                                            expected,
+                                            `expectedFailures.${coreName}`,
+                                        );
+                                        // Thrown whole: an assertion's
+                                        // message would be cut short.
+                                        if (problem) throw Error(problem);
                                     } else {
                                         expect(failures.join("\n")).toBe("");
                                     }
