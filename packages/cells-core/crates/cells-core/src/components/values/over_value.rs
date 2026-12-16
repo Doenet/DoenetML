@@ -150,7 +150,7 @@ fn plan_over(
                 )
             };
             return Ok((
-                capped(Source::Leaf(Leaf::GivenMath(tree))),
+                capped(Source::Leaf(Leaf::given_math(tree))),
                 Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
             ));
         }

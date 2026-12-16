@@ -133,8 +133,8 @@ impl SlotCells {
     /// value (a `Copy` of the number the build counted) the number itself.
     pub(in crate::build) fn seed_source(&self, x: &Expanded<'_>, from: SlotId) -> SlotId {
         let cell = self.cell_of(from);
-        if let BuiltSource::Op(PlannedOp::Spec(OpSpec::Copy), start, 1) =
-            x.sources[self.def(cell).index()]
+        if let BuiltSource::Op(op, start, 1) = &x.sources[self.def(cell).index()]
+            && matches!(**op, PlannedOp::Spec(OpSpec::Copy))
             && self.counted_cell(x, cell)
         {
             return self.cell_of(x.op_inputs[start.index()]);
