@@ -956,8 +956,6 @@ expect:
                 markerColor: "#a6510c"
                 labelColor: "#BE5A0E"
                 labelColorDarkMode: "#FFA94D"
-expectedFailures:
-    cells: { ref: "#3292", reason: "a point is sent with no label and no style" }
 ```
 
 ```yaml case
@@ -970,8 +968,6 @@ expect:
                 markerColor: "#1f5dff"
                 labelColor: black
                 labelColorDarkMode: white
-expectedFailures:
-    cells: { ref: "#3292", reason: "a point is sent with no label and no style" }
 ```
 
 ```yaml case

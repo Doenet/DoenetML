@@ -37,10 +37,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3320, #3292",
             reason: "the points are missing from their <m>, and no label is sent",
         },
-        "reference/point.mdx#d2e27b8573": {
-            ref: "#3292",
-            reason: "no marker or label style is sent",
-        },
         "reference/point.mdx#3a12466c70": {
             ref: "#3320",
             reason: "the points are missing from their <m>",
@@ -65,10 +61,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3320",
             reason: "the point is missing from <m>p = $p</m>",
         },
-        "reference/point.mdx#d866e3e05f": {
-            ref: "#3292",
-            reason: "no label is sent",
-        },
         "reference/point.mdx#842851163a": {
             ref: "#2985",
             reason: "showCoordsWhenDragging is an unsupported attribute, and no property",
@@ -76,18 +68,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/point.mdx#0b601ff63b": {
             ref: "#2985",
             reason: "hideOffGraphIndicator is an unsupported attribute, and no property",
-        },
-        "reference/point.mdx#709d712646": {
-            ref: "#3292",
-            reason: "no marker style is sent",
-        },
-        "reference/point.mdx#29dcf4a62d": {
-            ref: "#3292",
-            reason: "no marker size is sent",
-        },
-        "reference/point.mdx#a4b84b13cd": {
-            ref: "#3292",
-            reason: "whether the marker is filled is not sent",
         },
         "reference/point.mdx#61d7f73106": {
             ref: "#2985, #3292",

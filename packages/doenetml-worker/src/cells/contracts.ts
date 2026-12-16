@@ -1055,6 +1055,19 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
     const fixedInPlace =
         r.table.cell(c, "draggable") !== undefined &&
         r.num(c, "draggable") === 0;
+    // Its label, and the style each is drawn in, as the core resolves it
+    // (ADR 0084): the point's, and its label's text color, the label's
+    // own style's (a label takes its point's unless it writes its own).
+    const text = label(r.table, c);
+    const labels = labelChildren(r.table, c);
+    const styleOf = (k: number) =>
+        JSON.parse(r.table.core.selected_style(k) || "{}") as Record<
+            string,
+            unknown
+        >;
+    const labelStyle = text
+        ? styleOf(labels.length ? labels[labels.length - 1] : c)
+        : null;
     return {
         x: mathObject(x),
         y: mathObject(y),
@@ -1064,6 +1077,24 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
             ? { labelPosition: pointLabelPosition(r, c) }
             : {}),
         ...(fixedInPlace ? { draggable: false } : {}),
+        // Held still by `fixed` or `fixLocation` too (INHERITANCE-1.1,
+        // 1.2), which the core decides.
+        ...(r.table.core.movable(c) ? {} : { movable: false }),
+        selectedStyle: styleOf(c),
+        // A presentation attribute: its label drawn in its marker's color.
+        ...(flag(r.table, c, "applyStyleToLabel")
+            ? { applyStyleToLabel: true }
+            : {}),
+        ...(labelStyle
+            ? {
+                  labelForGraph: text,
+                  labelHasLatex: labelHasLatex(text),
+                  labelTextStyle: {
+                      textColor: labelStyle.textColor,
+                      textColorDarkMode: labelStyle.textColorDarkMode,
+                  },
+              }
+            : {}),
     };
 }
 
