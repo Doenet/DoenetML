@@ -489,6 +489,11 @@ jobs:
         # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
         if: needs.changes.outputs.beyond_cells == 'true'
         timeout-minutes: 25
+        # Read the private prebuilt devcontainer image
+        # (`.github/scripts/devcontainer-up-prebuilt.sh`).
+        permissions:
+            contents: read
+            packages: read
         steps:
             - uses: actions/checkout@v6
 
@@ -496,6 +501,9 @@ jobs:
               run: npm install -g @devcontainers/cli@0
 
             - name: Build and test in devcontainer
+              env:
+                  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GHCR_USER: ${{ github.actor }}
               run: |
                   set -eu
                   # The prebuilt image when there is one, else a build, retried
@@ -534,6 +542,11 @@ jobs:
         # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
         if: needs.changes.outputs.beyond_cells == 'true'
         timeout-minutes: 25
+        # Read the private prebuilt devcontainer image
+        # (`.github/scripts/devcontainer-up-prebuilt.sh`).
+        permissions:
+            contents: read
+            packages: read
         steps:
             - uses: actions/checkout@v6
 
@@ -546,6 +559,9 @@ jobs:
               run: npm install -g @devcontainers/cli@0
 
             - name: Build and test in devcontainer
+              env:
+                  GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GHCR_USER: ${{ github.actor }}
               run: |
                   set -eu
                   # The prebuilt image when there is one, else a build, retried

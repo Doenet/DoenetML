@@ -15,9 +15,11 @@ name: Devcontainer image
 # It is built again weekly, so that OS security updates and node's "lts" reach
 # it, when a change to `.devcontainer/` reaches main, and by hand.
 #
-# The package must be public for pull requests from forks to pull it (their
-# token can't read a private package). Until then, and for a pull request that
-# changes `.devcontainer/`, the jobs build the image themselves, as before.
+# The package is private and linked to this repository: a package a workflow
+# pushes with its GITHUB_TOKEN is linked to the workflow's repository, and the
+# repository's workflows can read it. It is a developer convenience, not a
+# release, so it stays private. A pull request from a fork can't read it, and
+# builds the image itself, as does a pull request that changes `.devcontainer/`.
 
 on:
     push:
