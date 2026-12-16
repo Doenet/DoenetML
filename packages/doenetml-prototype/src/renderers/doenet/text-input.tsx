@@ -4,6 +4,7 @@ import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
+import { suffixedId } from "../utils";
 
 /** Validation state for answer submissions */
 export type ValidationState =
@@ -37,6 +38,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
 
     // TODO: change style to gray out when disabled
     const control = {
+        id: suffixedId(htmlId, "_input"),
         value,
         ...ariaProps(labelProps),
         onChange: (

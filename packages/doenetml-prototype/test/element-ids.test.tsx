@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+/**
+ * Every element the prototype draws carries its html id on its root, so a
+ * test or a host can find it (#3352): `doenet-id-<id>` today, the author's
+ * name once the flat DAST carries an `htmlId`.
+ */
+import "../src/index";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { renderToString } from "react-dom/server";
+import { Provider } from "react-redux";
+import { beforeAll, describe, expect, test } from "vitest";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { store } from "../src/state/store";
+import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { Element } from "../src/renderers";
+import { generateHtmlId } from "../src/renderers/utils";
+import { TextInput } from "../src/renderers/doenet/text-input";
+import { BooleanInput } from "../src/renderers/doenet/boolean-input";
+import { Slider } from "../src/renderers/doenet/slider";
+import { Button } from "../src/renderers/doenet/_button";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** A store of a page in a browser, that ignores what is dispatched. */
+function clientStore() {
+    return {
+        getState: () => ({ global: { renderingOnServer: false } }),
+        subscribe: () => () => {},
+        dispatch: () => Promise.resolve(),
+    } as any;
+}
+import {
+    initCellsCore,
+    loadCellsDocument,
+} from "../../doenetml-worker/src/cells/loadCellsCore";
+
+const packages = resolve(__dirname, "../..");
+const VOCABULARY = resolve(__dirname, "cells-vocabulary.doenet");
+
+type FlatElement = {
+    type: "element";
+    name: string;
+    children: ({ id: number } | string)[];
+    data: { id: number };
+};
+
+/**
+ * Elements drawn as their children alone, as characters, or as nothing,
+ * which have no element of their own to carry an id: `DoenetViewer` gives
+ * none to the quotation marks and dashes either.
+ */
+const NO_ELEMENT_OF_THEIR_OWN = new Set([
+    // Drawn as their children.
+    "pretext",
+    "article",
+    "book",
+    "choice",
+    // Drawn as their children in quotation marks.
+    "q",
+    "sq",
+    // Drawn as characters.
+    "lq",
+    "rq",
+    "lsq",
+    "rsq",
+    "mdash",
+    "ndash",
+    "nbsp",
+    // Drawn as nothing: it is its animation's clock.
+    "animateFromSequence",
+]);
+
+beforeAll(async () => {
+    await initCellsCore(
+        readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
+    );
+});
+
+async function render(source: string) {
+    const bridge = await loadCellsDocument(
+        normalizeDocumentDast(lezerToDast(source)),
+    );
+    const root = bridge.flatDast() as unknown as {
+        children: { id: number }[];
+        elements: FlatElement[];
+    };
+    store.dispatch(_dastReducerActions._setFlatDastRoot(root as any));
+    const html = renderToString(
+        <Provider store={store}>
+            <Element
+                id={root.children[0].id}
+                ancestors=""
+                annotation="original"
+            />
+        </Provider>,
+    );
+    return { html, elements: root.elements };
+}
+
+/** The elements outside a graph that the page draws as it loads. */
+function textModeElements(elements: FlatElement[], rootId: number) {
+    const found: FlatElement[] = [];
+    const visit = (id: number) => {
+        const element = elements[id];
+        if (!element || element.type !== "element") return;
+        found.push(element);
+        // A graph draws its objects on its board, not as elements, and a
+        // hint or a solution draws its content only once it is opened.
+        if (["graph", "hint", "solution"].includes(element.name)) return;
+        for (const child of element.children) {
+            if (typeof child === "object") {
+                visit(child.id);
+            }
+        }
+    };
+    visit(rootId);
+    return found;
+}
+
+describe("element ids", () => {
+    test("generateHtmlId takes the flat DAST's htmlId when it has one", () => {
+        const node = { data: { id: 7, htmlId: "s1.z" } } as any;
+        expect(generateHtmlId(node, "original", "")).toBe("s1.z");
+        expect(generateHtmlId({ data: { id: 7 } } as any, "original", "")).toBe(
+            "doenet-id-7",
+        );
+        expect(generateHtmlId(node, "duplicate", "")).toBeUndefined();
+    });
+
+    test("every element of the vocabulary outside a graph has its id", async () => {
+        const { html, elements } = await render(
+            readFileSync(VOCABULARY, "utf8"),
+        );
+        const missing = new Set<string>();
+        for (const element of textModeElements(elements, 0)) {
+            if (NO_ELEMENT_OF_THEIR_OWN.has(element.name)) continue;
+            if (!html.includes(`id="doenet-id-${element.data.id}"`)) {
+                missing.add(element.name);
+            }
+        }
+        expect([...missing].sort()).toEqual([]);
+    });
+    test("an input's field and a button carry DoenetViewer's suffixes", async () => {
+        const label = {
+            label: "",
+            labelHasLatex: false,
+            labelPosition: "start",
+        };
+        const node = (name: string, props: object) =>
+            ({
+                type: "element",
+                name,
+                attributes: {},
+                children: [],
+                data: { id: 1, props: { ...label, ...props } },
+            }) as any;
+        const container = document.createElement("div");
+        const root = createRoot(container);
+        await act(() =>
+            root.render(
+                <Provider store={clientStore()}>
+                    <TextInput
+                        node={node("textInput", {
+                            immediateValue: "",
+                            expanded: false,
+                        })}
+                        htmlId="ti"
+                    />
+                    <BooleanInput
+                        node={node("booleanInput", {
+                            immediateValue: false,
+                            asToggleButton: false,
+                        })}
+                        htmlId="bi"
+                    />
+                    <Slider
+                        node={node("slider", {
+                            from: 0,
+                            to: 10,
+                            step: 1,
+                            value: 2,
+                        })}
+                        htmlId="s"
+                    />
+                    <Button
+                        node={node("button", { disabled: false })}
+                        htmlId="b"
+                    />
+                </Provider>,
+            ),
+        );
+        for (const [id, tag] of [
+            ["ti_input", "INPUT"],
+            ["bi_input", "INPUT"],
+            ["s_input", "INPUT"],
+            ["b_button", "BUTTON"],
+        ]) {
+            expect(container.querySelector(`#${id}`)?.tagName).toBe(tag);
+        }
+        expect(container.querySelector("#b")?.tagName).toBe("SPAN");
+        await act(() => root.unmount());
+    });
+});

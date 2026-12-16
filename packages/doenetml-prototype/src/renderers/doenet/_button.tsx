@@ -6,6 +6,7 @@ import { coreActions } from "../../state/redux-slices/core";
 import { processLabelWithMath } from "./_labeled-input";
 
 import "./_button.css";
+import { suffixedId } from "../utils";
 
 type ButtonData = {
     props: {
@@ -62,13 +63,15 @@ export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
     const displayLabel = processLabelWithMath(label, labelHasLatex);
 
     return (
-        <button
-            className="button action-button"
-            id={htmlId}
-            disabled={disabled}
-            onClick={onClick}
-        >
-            {displayLabel}
-        </button>
+        <span id={htmlId}>
+            <button
+                className="button action-button"
+                id={suffixedId(htmlId, "_button")}
+                disabled={disabled}
+                onClick={onClick}
+            >
+                {displayLabel}
+            </button>
+        </span>
     );
 };
