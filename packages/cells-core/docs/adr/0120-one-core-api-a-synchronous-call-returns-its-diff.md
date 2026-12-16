@@ -3,7 +3,9 @@
 Status: proposed 2026-12-15. Nothing is implemented yet. It concerns every
 consumer of a DoenetML core; the API it defines is the cells core's, and the
 JavaScript core is left on its current paths until it is retired (Decision
-8). It lives here because this is the repository's only ADR folder.
+8). At its migration it supersedes ADR 0116's host-called `advanceAnimation`
+(time becomes an input, Decision 1). It lives here because this is the
+repository's only ADR folder.
 
 ## Context
 
@@ -191,8 +193,31 @@ The invariant is: **nothing in a document changes except in response to a
 call.** The core runs no timers and pushes nothing. A call is one tick (with
 its follow-up ticks, ADR 0042), and when it returns, the document is settled.
 The cells core already works this way: a tick is a request or an action
-carried out at once (ADR 0004, ADR 0040), and since ADR 0116 an animation's
-clock is its host's, which calls `advanceAnimation`.
+carried out at once (ADR 0004, ADR 0040).
+
+**Time is an input.** The core keeps no clock. The host tells the document
+what time it is with `setTime(now)`, in milliseconds, and each such call is
+one tick like any other. Every `CallResult` may carry `nextWakeAt`, the next
+time the document needs to hear from the host; the host keeps one timer for
+it and calls `setTime` when it fires. Elapsed time is computed from `now`,
+not from a count of steps, so it stays right across a sleeping laptop and a
+reload. Tests and headless grading choose the time and get the same result
+on every run. On an exam server the server wrapper supplies `now`, so a
+client cannot tamper with a timed exam.
+
+An animation (`<animateFromSequence>`) is the first user. `animationOn` is a
+writable property, so starting and stopping one is a plain request; a step
+happens when `now` passes the time of the next step. This supersedes ADR
+0116's actions, in which the host calls `advanceAnimation` every
+`animationInterval` while the animation is rendered: with time an input,
+headless use and PreTeXt export can drive an animation too (PreTeXt export
+sets one fixed time).
+
+A `<timer>` component may come later; it is named here only to check the
+design. It would store when it started and ask to wake at its next
+displayed second and at its expiry. What it does (whether it keeps running
+while the page is closed, and what happens when it expires) is for a later
+decision, and this ADR's migration implements none of it.
 
 **The contract is the Rust API.** The API is the cells core's Rust
 `Document` (`crates/cells-core/src/document`) and the serde types it takes
@@ -211,7 +236,7 @@ inspect), is a server wrapper that calls the API synchronously and a client
 wrapper that turns renderer actions into requests and applies the diffs it
 gets back. That is mechanical, because every call is plain data in and out
 and the core pushes nothing. The server wrapper may push, for example the
-diffs of the animation clock it drives; the core still does not.
+diffs of the `setTime` calls its clock makes; the core still does not.
 
 ### 2. The input is DoenetML source
 
@@ -298,13 +323,13 @@ interface DoenetDocument {
     request(changes: PropChange[], options?: { transient?: boolean }): CallResult; // section 4
     submit(answer?: ComponentIdx): CallResult; // one answer, or all of them
     trigger(componentIdx: ComponentIdx): CallResult; // a button, callAction, triggerSet, a clicked point
-    animate(componentIdx: ComponentIdx, step: "start" | "stop" | "advance"): CallResult;
     revealSolution(componentIdx: ComponentIdx): CallResult;
     grantSolutionView(componentIdx: ComponentIdx): CallResult;
     setFlags(flags: Partial<DoenetMLFlags>): CallResult;
     setLocale(locale: LocaleData): CallResult;
     setVariant(variantIndex: number): CallResult; // a reload at another variant
     loadState(savedState: SavedState): CallResult;
+    setTime(now: number): CallResult; // milliseconds; section 1
     // ...the reads in section 5, and dispose()
 }
 ```
@@ -318,7 +343,7 @@ One value carries everything a call produced. Its fields are of two kinds,
 and the API declares which is which. **Viewer-facing** fields are what a
 renderer needs: `diff` and `requests`. **Host-only** fields are for the
 program that runs the document, never for the student's browser: `answers`,
-`score`, `stateChanged`, and (probably) `diagnostics`, together with
+`score`, `stateChanged`, `nextWakeAt`, and (probably) `diagnostics`, together with
 `saveState()` and the source. A remote wrapper forwards only the
 viewer-facing part.
 
@@ -330,6 +355,7 @@ interface CallResult {
     requests: HostRequest[]; // e.g. permission to show a solution
     // host-only
     stateChanged: boolean; // the saved state is now out of date
+    nextWakeAt?: number; // when to call setTime next, in ms; absent: never
     score?: number; // the document's credit, when it changed
     answers?: AnswerChange[]; // each answer whose credit or submission changed
     diagnostics?: DiagnosticRecord[]; // the whole list, when it changed
@@ -473,7 +499,6 @@ of a type are ever writable, for tools that need to know before loading.
 - `submit`: one answer, or all of them;
 - `trigger`: a button, `<callAction>`, `<triggerSet>`, `<updateValue>`, and a
   point clicked or focused (which fires the triggers that wait on it);
-- `animate`: start, stop and advance an animation (ADR 0116);
 - `revealSolution`, with its permission request, and `grantSolutionView`.
 
 **Widget edits become writes of the whole value.** The edits the cells
@@ -489,6 +514,7 @@ request for that value:
 | `codeEditor` `updateImmediateValue`, `updateValue` | `value`, transient while typing |
 | `parsons` `updateArrangement` | the arrangement (order and indents) |
 | `paginator` `setPage` | `currentPage` |
+| `animateFromSequence` `startAnimation`, `stopAnimation`, `toggleAnimation` | `animationOn`; its steps come from `setTime` (Decision 1) |
 | `hint` open and close, `solution` close | `open` (opening a solution is `revealSolution`, for its permission) |
 
 Where the property a table row names does not exist yet under that name, the
@@ -552,8 +578,8 @@ everything that exists only because there is a worker or a host:
   `createCore`/`destroyCore`);
 - killing a wedged worker, and recreating a document from its last saved
   state after a fatal result;
-- the animation clock: calling `advanceAnimation` every `animationInterval`
-  while `animationOn` holds (ADR 0116);
+- one clock: calling `setTime` at the `nextWakeAt` of the last result
+  (Decision 1);
 - superseding rapid drag moves, so a drag does not queue without bound
   (shared with a network client, below);
 - save scheduling (the 1-second debounce, immediate on submission), local
@@ -751,12 +777,16 @@ these change:
 - A call returns its diff and everything else it produced. There is no
   callback and no subscription.
 - There are no renderer action names. A consumer requests property values
-  and uses four verbs; the cells core's named widget actions become writes
+  and uses three verbs; the cells core's named widget actions become writes
   of whole values.
 - A consumer passes DoenetML source, never a DAST, and fetches external
   references when a load asks for them. PreTeXt export's rewrites of the
   source tree become two display flags, `graphRenderer` and
   `revealCascades`, which win over the author's attributes when set.
+- Time is an input: the host calls `setTime` when a result's `nextWakeAt`
+  comes, and the core keeps no clock. ADR 0116's `advanceAnimation` every
+  `animationInterval` is superseded, and an animation is started and stopped
+  by writing `animationOn`.
 - Flags change only presentation, never values, credit or structure.
   `autoSubmit` and `maxNumAttempts` are no longer flags: a host sets them in
   the attempt options of `load`, beside `attemptNumber`.
@@ -831,8 +861,9 @@ choices of defaults, errors and what is reported.
 - The JavaScript core keeps its drift until it is retired. A consumer that
   must stay on the JavaScript core (the 0.7 viewer, PreTeXt export until
   #2952) does not benefit.
-- The browser viewer must run the animation clock and save scheduling
-  itself. The cells worker does both now, so this is a move, not new work.
+- The browser viewer must run its one clock (`setTime` at `nextWakeAt`) and
+  save scheduling itself. The cells worker runs an animation clock and save
+  scheduling now, so this is mostly a move.
 
 ## Migration
 
@@ -855,7 +886,7 @@ step 6, once the API is ready.
    the bridge, the loader and the diagnostics imported from
    `doenetml-worker/src/cells`: source as input (the parse behind the API),
    `CallResult` with its viewer-facing and host-only parts and
-   `AnswerChange`, `render`, `request` with the four verbs, `writable` and
+   `AnswerChange`, `render`, `request` with the three verbs, `writable` and
    the properties the widget table names, and fatal results for panics.
    Audit the flat DAST as a visibility boundary (#3307). Its tests are on the new
    API alone.
@@ -875,7 +906,8 @@ step 6, once the API is ready.
 6. **Cells worker on the API.** Move the remaining shared files into the new
    package, and remove the TypeScript bridge's flat-DAST building.
    Make the cells worker a consumer: it calls the API, and its worker-only
-   parts (animation clock, save scheduling, IndexedDB, visibility, the
+   parts (the clock, now `setTime` at `nextWakeAt` in place of ADR 0116's
+   `advanceAnimation`, save scheduling, IndexedDB, visibility, the
    permission round trip, recreating a document after a fatal result)
    become its wrapper. Drag coalescing becomes a wrapper of its own, which a
    network client can share. `cells/events.ts` moves with them, and builds
@@ -909,7 +941,7 @@ step 6, once the API is ready.
 ## Open questions
 
 Decided since the first draft, and no longer open: the action vocabulary
-(property requests and four verbs, Decision 4), who parses (the API, from
+(property requests and three verbs, Decision 4), who parses (the API, from
 source, Decision 2), credit if submitted (dropped, Decision 5), which events
 are the core's (none, Decision 3), a rebuild's diff (the ordinary diff, over
 stable ids, Decision 3), a core panic (a fatal result, Decision 3),
