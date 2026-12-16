@@ -313,10 +313,13 @@ export const DEFAULT_STYLE_VALUES = {
     markerColorDarkMode: "#648FFF",
     fillColor: "#1f5dff",
     fillColorDarkMode: "#648FFF",
-    // The same as the high-contrast color. The page's text is style 0
-    // (`PAGE_TEXT_STYLE_NUMBER` in `style.ts`), not a style a palette sets.
-    textColor: "#2963FF",
-    textColorDarkMode: "#92B4FF",
+    // The page's text colors (`CANVAS_TEXT_LIGHT_MODE_COLOR` and its
+    // dark-mode partner), so a style that states no text color of its own,
+    // an added style number (`<styleDefinition styleNumber="10">`) or a
+    // missing key at resolve time, shows ordinary text. A palette's style
+    // states its own (the default palette's style 1, `palettes/default.ts`).
+    textColor: "black",
+    textColorDarkMode: "white",
     highContrastColor: "#2963FF",
     highContrastColorDarkMode: "#92B4FF",
 } as const satisfies Partial<
