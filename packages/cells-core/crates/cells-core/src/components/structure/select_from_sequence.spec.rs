@@ -60,7 +60,7 @@ spec! {
     case "a copy of a module passes its own count" {
         doenet r#"<module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence name="s" from="1" to="$k" numToSelect="$k" sort/></p></module>
                   <module name="c" copy="$m" k="4"/>"#;
-        expect { "m.s.values" = [1, 2], "c.s.values" = [1, 2, 3, 4], "c.s.numComponents" = 4 }
+        expect { "m.s.values" = [1, 2], "c.s.values" = [1, 2, 3, 4], "c.s.numItems" = 4 }
         diagnostics["doenet-i0023"]
     }
 
@@ -81,7 +81,7 @@ spec! {
         doenet r#"<number name="k">1</number>
                   <selectFromSequence name="s" from="5" to="5" numToSelect="$k"/>
                   <number name="i">$s[1]</number>"#;
-        expect { "s.values" = 5, "s.numComponents" = 1, "i.value" = 5 }
+        expect { "s.values" = 5, "s.numItems" = 1, "i.value" = 5 }
         diagnostics["doenet-i0023"]
     }
 
