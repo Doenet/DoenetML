@@ -1400,6 +1400,7 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
                     "defaultValue": 0,
+                    "inheritsParentDefault": true,
                     "type": "integer"
                 },
                 {
@@ -1883,6 +1884,7 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
                     "defaultValue": 0,
+                    "inheritsParentDefault": true,
                     "type": "integer"
                 },
                 {
@@ -37257,6 +37259,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -38425,6 +38430,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -39386,6 +39394,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -40347,6 +40358,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -63615,6 +63629,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -64478,6 +64495,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -65242,6 +65262,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -65916,6 +65939,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -80806,6 +80832,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -82413,6 +82442,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -82989,6 +83021,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -83581,6 +83616,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -84083,6 +84121,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -84694,6 +84735,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -85442,6 +85486,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -86190,6 +86237,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -86975,6 +87025,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -87891,6 +87944,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -88796,6 +88852,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -89533,6 +89592,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -90755,6 +90817,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -91196,6 +91261,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -91995,6 +92063,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -100126,6 +100197,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -100978,6 +101052,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -107875,6 +107952,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -121606,6 +121686,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -122235,6 +122318,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -122580,6 +122666,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -125144,6 +125233,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -129340,6 +129432,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -129913,6 +130008,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -130240,6 +130338,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -130658,6 +130759,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -131041,6 +131145,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -131357,6 +131464,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {
@@ -133727,6 +133837,7 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
                     "defaultValue": 0,
+                    "inheritsParentDefault": true,
                     "type": "integer"
                 },
                 {
@@ -137735,6 +137846,9 @@
                     "name": "styleNumber",
                     "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "defaultValue": 1,
+                    "notInheritedValues": [
+                        0
+                    ],
                     "type": "integer"
                 },
                 {

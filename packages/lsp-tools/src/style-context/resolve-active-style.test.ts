@@ -71,6 +71,117 @@ describe("resolveActiveStyleNumber", () => {
         const point = findElement(sourceObj, "point");
         expect(resolveActiveStyleNumber(sourceObj, point)).toBe(1);
     });
+
+    // The default follows the runtime's, from the generated schema
+    // (INHERITANCE-1.5): 0, the page's text, for what doesn't draw in a
+    // style's colors; 1 by tag for what does, which doesn't inherit 0.
+    it("defaults text to style 0, the page's text", () => {
+        const sourceObj = new DoenetSourceObject(
+            `<p><text>a</text></p><graph><text name="u">b</text></graph>`,
+        );
+        expect(
+            resolveActiveStyleNumber(sourceObj, findElement(sourceObj, "text")),
+        ).toBe(0);
+        expect(
+            resolveActiveStyleNumber(sourceObj, findElement(sourceObj, "p")),
+        ).toBe(0);
+        const resolved = resolveActiveStyle(
+            sourceObj,
+            findElement(sourceObj, "text"),
+        );
+        expect(resolved.style.textColor).toBe("black");
+        expect(resolved.style.textColorDarkMode).toBe("white");
+    });
+
+    it("defaults a point to style 1, in prose or in a graph", () => {
+        const sourceObj = new DoenetSourceObject(
+            `<p><point name="A"/></p><graph><point name="B"/></graph>`,
+        );
+        const [A, B] = sourceObj.dast.children.flatMap((c: any) =>
+            c.type === "element" ? c.children : [],
+        ) as DastElement[];
+        expect(resolveActiveStyleNumber(sourceObj, A)).toBe(1);
+        expect(resolveActiveStyleNumber(sourceObj, B)).toBe(1);
+    });
+
+    it("a styleNumber written on a container reaches text and points in it", () => {
+        const sourceObj = new DoenetSourceObject(
+            `<section styleNumber="2"><text>a</text><point/></section>`,
+        );
+        expect(
+            resolveActiveStyleNumber(sourceObj, findElement(sourceObj, "text")),
+        ).toBe(2);
+        expect(
+            resolveActiveStyleNumber(
+                sourceObj,
+                findElement(sourceObj, "point"),
+            ),
+        ).toBe(2);
+    });
+
+    it("a 0 around a point stops at it: the point is style 1, the text beside it 0", () => {
+        const sourceObj = new DoenetSourceObject(
+            `<p styleNumber="2"><group styleNumber="0"><point/><text>a</text></group></p>`,
+        );
+        expect(
+            resolveActiveStyleNumber(
+                sourceObj,
+                findElement(sourceObj, "point"),
+            ),
+        ).toBe(1);
+        expect(
+            resolveActiveStyleNumber(sourceObj, findElement(sourceObj, "text")),
+        ).toBe(0);
+        const resolved = resolveActiveStyle(
+            sourceObj,
+            findElement(sourceObj, "point"),
+        );
+        expect(resolved.style.markerColor).toBe("#1f5dff");
+    });
+
+    it('reads styleNumber="0" written on a point, which it can\'t take, as not written', () => {
+        const sourceObj = new DoenetSourceObject(
+            `<section styleNumber="3"><point styleNumber="0"/></section><point styleNumber="0"/>`,
+        );
+        const [section, Q] = sourceObj.dast.children.filter(
+            (c: any) => c.type === "element",
+        ) as DastElement[];
+        const P = section.children.find(
+            (c: any) => c.type === "element",
+        ) as DastElement;
+        expect(resolveActiveStyleNumber(sourceObj, P)).toBe(3);
+        expect(resolveActiveStyleNumber(sourceObj, Q)).toBe(1);
+    });
+
+    it("a label takes its object's style, written or default; a legend is style 0", () => {
+        const sourceObj = new DoenetSourceObject(
+            `<graph><point><label>A</label></point><legend><label>B</label></legend></graph>`,
+        );
+        expect(
+            resolveActiveStyleNumber(
+                sourceObj,
+                findElement(sourceObj, "label"),
+            ),
+        ).toBe(1);
+        expect(
+            resolveActiveStyleNumber(
+                sourceObj,
+                findElement(sourceObj, "legend"),
+            ),
+        ).toBe(0);
+    });
+
+    it("a <styleDefinition> is the style it defines, 1 when it names none", () => {
+        const sourceObj = new DoenetSourceObject(
+            `<section styleNumber="0"><setup><styleDefinition markerStyle="square"/></setup></section>`,
+        );
+        expect(
+            resolveActiveStyleNumber(
+                sourceObj,
+                findElement(sourceObj, "styleDefinition"),
+            ),
+        ).toBe(1);
+    });
 });
 
 describe("resolveActiveStyle — built-in presets", () => {

@@ -17,8 +17,8 @@
  *     are component-typed (`integer` and `text`), so the runtime resolves
  *     the reference and styles accordingly; we read attribute text only and
  *     cannot. The fallbacks then differ in shape but not in cause: the
- *     literal `"$n"` is not an integer, so the active default comes from the
- *     built-in preset for styleNumber=1, and the literal `"$p"` is not a
+ *     literal `"$n"` is not an integer, so the active default comes from
+ *     what is inherited or the element's default style, and the literal `"$p"` is not a
  *     registered palette name, so we report the default palette.
  *   - `<styleDefinition>` blocks (and `<stylePalette>` selections) parented
  *     by an element that doesn't host a `styleDefinitions` state variable
@@ -39,6 +39,7 @@ import { toXml } from "@doenet/parser";
 import {
     DEFAULT_PALETTE_NAME,
     DEFAULT_STYLE_VALUES,
+    PAGE_TEXT_STYLE_NUMBER,
     STYLE_PALETTES,
     addMissingChildStyleColorFields,
     colorValueToWord,
@@ -47,6 +48,7 @@ import {
     deriveMissingStyleWords,
     resolveStyleDefinition,
     returnPaletteStyleDefinitions,
+    selectStyleForStyleNumber,
     setStyleValue,
     styleAttributes,
     unwrapStyleDefinition,
@@ -57,6 +59,7 @@ import {
     type StyleDefinitionKey,
     type StyleDefinitionPrimitive,
 } from "@doenet/utils/style";
+import { doenetSchema } from "@doenet/static-assets/schema";
 import type { DoenetSourceObject } from "../doenet-source-object";
 
 /**
@@ -228,12 +231,13 @@ function readAttributeText(
 
 /**
  * Parse a `styleNumber` attribute. Returns the integer when the text parses
- * cleanly to a positive integer; returns undefined otherwise so the caller
- * can fall back to its own rule (typically: inherit, then default to 1).
+ * cleanly to an integer 0 or above (0 is the page's text); returns undefined
+ * otherwise so the caller can fall back to its own rule (inherit, then the
+ * element's default).
  *
  * Dynamic values like `$n` parse to NaN and are intentionally treated as
  * "unknown" — the LSP doesn't evaluate macros, and we prefer a clean fallback
- * to the built-in styleNumber=1 over a misleading guess.
+ * to the element's default over a misleading guess.
  */
 function parseStyleNumberAttribute(element: DastElement): number | undefined {
     const raw = readAttributeText(element, "styleNumber");
@@ -241,7 +245,7 @@ function parseStyleNumberAttribute(element: DastElement): number | undefined {
     const n = Number(raw);
     if (!Number.isFinite(n)) return undefined;
     const asInt = Math.trunc(n);
-    return asInt >= 1 ? asInt : undefined;
+    return asInt >= 0 ? asInt : undefined;
 }
 
 /**
@@ -258,26 +262,150 @@ function namesPageTextStyle(styleDef: DastElement): boolean {
 }
 
 /**
- * Resolve the styleNumber active at `element`. For a `<styleDefinition>` we
- * read its own `styleNumber` attribute (it's the styleNumber being defined).
- * For every other element we follow the runtime's
- * `fallBackToParentStateVariable: "styleNumber"` rule: walk parents until we
- * see an explicit `styleNumber` attribute, then default to 1.
+ * How an element's `styleNumber` is decided when none is written on it, as
+ * the generated schema gives it for each tag (from the runtime's attribute
+ * definition, `utils/defaultStyleNumber.ts` in the JavaScript core): its
+ * default, the values it doesn't inherit from around it, and whether it takes
+ * its parent's value even when that is the parent's default.
+ */
+type StyleNumberRule = {
+    defaultValue: number;
+    notInherited: readonly unknown[];
+    inheritsParentDefault: boolean;
+};
+
+type SchemaAttributeLike = {
+    name: string;
+    defaultValue?: unknown;
+    notInheritedValues?: unknown[];
+    inheritsParentDefault?: boolean;
+};
+
+let styleNumberRulesByTag: Map<string, StyleNumberRule | null> | undefined;
+
+/**
+ * The {@link StyleNumberRule} of each tag in the bundled schema, keyed by its
+ * lower-cased name; `null` for a tag with no `styleNumber` (`<document>`,
+ * `<collect>`), which passes its parent's through. Built once, on first use.
+ */
+function styleNumberRules(): Map<string, StyleNumberRule | null> {
+    if (styleNumberRulesByTag) return styleNumberRulesByTag;
+    const rules = new Map<string, StyleNumberRule | null>();
+    const elements = [
+        ...(doenetSchema.elements as unknown as {
+            name: string;
+            attributes: SchemaAttributeLike[];
+        }[]),
+        ...(Object.values(doenetSchema.aliasedElements ?? {}) as unknown as {
+            name: string;
+            attributes: SchemaAttributeLike[];
+        }[]),
+    ];
+    for (const element of elements) {
+        const attribute = element.attributes.find(
+            (a) => a.name === "styleNumber",
+        );
+        rules.set(
+            element.name.toLowerCase(),
+            attribute
+                ? {
+                      defaultValue:
+                          typeof attribute.defaultValue === "number"
+                              ? attribute.defaultValue
+                              : PAGE_TEXT_STYLE_NUMBER,
+                      notInherited: attribute.notInheritedValues ?? [],
+                      inheritsParentDefault:
+                          attribute.inheritsParentDefault === true,
+                  }
+                : null,
+        );
+    }
+    styleNumberRulesByTag = rules;
+    return rules;
+}
+
+/**
+ * The rule of `element`'s tag; a tag the schema doesn't know (mid-edit, a
+ * typo) is read as text, style 0.
+ */
+function styleNumberRuleOf(element: DastElement): StyleNumberRule | null {
+    const rule = styleNumberRules().get(element.name.toLowerCase());
+    if (rule !== undefined) return rule;
+    return {
+        defaultValue: PAGE_TEXT_STYLE_NUMBER,
+        notInherited: [],
+        inheritsParentDefault: false,
+    };
+}
+
+/**
+ * The style number of `element` and whether it is its default (nothing
+ * written on it or around it that it takes), following the runtime's
+ * attribute fall-back (`fallBackToParentStateVariable: "styleNumber"`): a
+ * value written on the element; else its parent's, when the parent's was
+ * written or inherited (or, for an element that `inheritsParentDefault`,
+ * whatever it is) and isn't one it doesn't inherit; else its own default.
+ * A value it doesn't inherit stops there: a graphical object in a
+ * `<section styleNumber="0">` is style 1. A written value it doesn't take
+ * (`styleNumber="0"` on a graphical object, an error the runtime drops) is
+ * read as not written.
+ */
+function resolveStyleNumberWithSource(
+    sourceObj: DoenetSourceObject,
+    element: DastElement,
+): { styleNumber: number; isDefault: boolean } {
+    const rule = styleNumberRuleOf(element);
+    const written = parseStyleNumberAttribute(element);
+    if (
+        rule !== null &&
+        written !== undefined &&
+        !rule.notInherited.includes(written)
+    ) {
+        return { styleNumber: written, isDefault: false };
+    }
+    const parent = sourceObj.getParent(element);
+    const fromParent =
+        parent && parent.type === "element"
+            ? resolveStyleNumberWithSource(sourceObj, parent)
+            : undefined;
+    if (rule === null) {
+        // no `styleNumber` of its own: what is around it passes through
+        return (
+            fromParent ?? {
+                styleNumber: PAGE_TEXT_STYLE_NUMBER,
+                isDefault: true,
+            }
+        );
+    }
+    if (
+        fromParent &&
+        (!fromParent.isDefault || rule.inheritsParentDefault) &&
+        !rule.notInherited.includes(fromParent.styleNumber)
+    ) {
+        return fromParent;
+    }
+    return { styleNumber: rule.defaultValue, isDefault: true };
+}
+
+/**
+ * Resolve the styleNumber active at `element`, as the runtime would. For a
+ * `<styleDefinition>` we read its own `styleNumber` attribute (it's the
+ * styleNumber being defined), 1 when it has none. For every other element:
+ * the value written on it or inherited from around it, or else its tag's
+ * default, as the generated schema gives it: 1 for what draws in a style's
+ * colors (graphical objects, functions, buttons, `<chart>`), which doesn't
+ * inherit 0, and 0, the page's text, for everything else (INHERITANCE-1.5). A
+ * `<label>` takes its object's style.
  */
 export function resolveActiveStyleNumber(
     sourceObj: DoenetSourceObject,
     element: DastElement,
 ): number {
     if (element.name === "styleDefinition") {
-        return parseStyleNumberAttribute(element) ?? 1;
+        const own = parseStyleNumberAttribute(element);
+        return own !== undefined && own >= 1 ? own : 1;
     }
-    let current: DastElement | DastRoot | null = element;
-    while (current && current.type === "element") {
-        const parsed = parseStyleNumberAttribute(current);
-        if (parsed !== undefined) return parsed;
-        current = sourceObj.getParent(current);
-    }
-    return 1;
+    return resolveStyleNumberWithSource(sourceObj, element).styleNumber;
 }
 
 /**
@@ -566,6 +694,18 @@ export function resolveActiveStyle(
     options: { excludeAttribute?: ExcludeAttribute } = {},
 ): ActiveStyleResolution {
     const styleNumber = resolveActiveStyleNumber(sourceObj, element);
+
+    // Style 0 is the page's text: no palette or `<styleDefinition>` reaches
+    // it, so it is the same everywhere.
+    if (styleNumber === PAGE_TEXT_STYLE_NUMBER) {
+        return {
+            styleNumber,
+            style: selectStyleForStyleNumber({
+                styleNumber,
+                ancestorWithStyle: undefined,
+            }),
+        };
+    }
 
     const chain = ancestorChainRootToLeaf(sourceObj, element);
 
