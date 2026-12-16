@@ -330,7 +330,7 @@ containers! {
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
 
-    /// `<tabular>`: a table of `<row>`s, after its `<col>`s. Its size,
+    /// `<tabular>`: a table of `<row>`s, after its `<column>`s. Its size,
     /// alignment and borders are presentation, as written (ADR 0089); a
     /// cell's alignment and borders fall back on its row's, its column's
     /// and the tabular's.
@@ -339,23 +339,38 @@ containers! {
         presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
     };
 
-    /// `<spreadsheet>`: a grid of `<row>`s. The prototype shows the cells'
-    /// values and does not edit them.
+    /// `<spreadsheet>`: a grid of `<row>`s and `<column>`s. The prototype
+    /// shows the cells' values and does not edit them. Its size, the
+    /// least rows and columns it shows, its headers, what stays in view
+    /// and what is hidden are presentation, as written (ADR 0089).
     spreadsheet: ["spreadsheet"] {
         list_item: Top,
-        presentation { height }
+        presentation {
+            width,
+            height,
+            minNumRows,
+            minNumColumns,
+            columnHeaders,
+            rowHeaders,
+            fixedRowsTop,
+            fixedColumnsLeft,
+            hiddenColumns,
+            hiddenRows,
+        }
     };
 
-    /// `<row>` of a tabular or spreadsheet: its alignment and borders, and
-    /// whether it is a header, are presentation, as written (ADR 0089).
-    row: ["row"] {
-        presentation { header, halign, valign, startBorder, bottomBorder }
-    };
-
-    /// `<cell>` of a row: its alignment, borders and span are
+    /// `<row>` of a tabular or spreadsheet: where it lands (`rowNum`), its
+    /// alignment and borders, and whether it is a header, are
     /// presentation, as written (ADR 0089).
+    row: ["row"] {
+        presentation { rowNum, header, halign, valign, startBorder, bottomBorder }
+    };
+
+    /// `<cell>` of a row: where it lands (`rowNum`, `colNum`), its
+    /// alignment, borders and span are presentation, as written (ADR
+    /// 0089).
     cell: ["cell"] {
-        presentation { halign, bottomBorder, endBorder, colSpan }
+        presentation { rowNum, colNum, halign, bottomBorder, endBorder, colSpan }
     };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the
