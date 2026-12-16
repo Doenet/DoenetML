@@ -113,7 +113,7 @@ jobs:
             # must be within 2% (at least 2 pages) of what
             # packages/cells-core/scripts/wasm-memory-session.json records, the
             # runtime strings' bytes must equal it, and the 100th reload must
-            # hold what the first does. A few seconds.
+            # hold what the 10th does. A few seconds.
             - name: Check cells core long-session memory
               run: node packages/cells-core/scripts/wasm-memory.mjs --session --check
 
