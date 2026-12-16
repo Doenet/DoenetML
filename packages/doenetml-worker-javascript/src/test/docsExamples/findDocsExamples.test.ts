@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+    checkExpectation,
     docsFiles,
     exampleKey,
     exampleName,
@@ -14,6 +15,8 @@ import {
     readAllProperties,
 } from "./docsExamples";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
+import { EXPECTATION_KNOWN_FAILURES } from "./knownFailures/expectations";
+import { runCase } from "../principles/runCase";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -85,6 +88,208 @@ describe("Finding the docs examples @docsExamples", () => {
         expect(() =>
             findDocsExamples("```doenet-example\n<p/>\n", "f.mdx"),
         ).toThrow("f.mdx:1");
+    });
+
+    it("reads a `yaml expect` fence right after an example as its expectation", () => {
+        const content = [
+            "```doenet-example", // 1
+            '<p name="p">one</p>',
+            "```",
+            "",
+            "```yaml expect", // 5
+            "expect:",
+            "    shows: one",
+            "```",
+            "<Tabs>",
+            "    ```doenet-editor-horiz", // 10
+            "    <p>two</p>",
+            "    ```",
+            "    ```yaml expect", // 13
+            "    expect: { shows: two }",
+            "    steps:",
+            "        - do: reload",
+            "          expect: { shows: two }",
+            "    ```",
+            "</Tabs>",
+            "```doenet-example", // 20: no expectation
+            "<p>three</p>",
+            "```",
+        ].join("\n");
+        const examples = findDocsExamples(content, "f.mdx");
+        expect(examples.map((e) => e.expectation)).eqls([
+            { line: 5, expect: { expect: { shows: "one" } } },
+            {
+                line: 13,
+                expect: {
+                    expect: { shows: "two" },
+                    steps: [{ do: "reload", expect: { shows: "two" } }],
+                },
+            },
+            undefined,
+        ]);
+        // The expectation's fence isn't an example.
+        expect(examples.map((e) => e.line)).eqls([1, 10, 20]);
+    });
+
+    it("rejects an expectation that follows no example, or is not well formed", () => {
+        const expectation = (...lines: string[]) => [
+            "```yaml expect",
+            ...lines,
+            "```",
+        ];
+        const example = ["```doenet-example", "<p>one</p>", "```"];
+        const find = (lines: string[]) =>
+            findDocsExamples(lines.join("\n"), "f.mdx");
+
+        // at the start, after prose, after a plain `doenet` block, a second
+        // one after an example, and one outside its example's JSX element
+        expect(() => find(expectation("expect: {}"))).toThrow(
+            "f.mdx:1: an expectation (`yaml expect`) that doesn't follow an example",
+        );
+        expect(() =>
+            find([...example, "Some prose.", ...expectation("expect: {}")]),
+        ).toThrow("f.mdx:5: an expectation");
+        expect(() =>
+            find(["```doenet", "<p/>", "```", ...expectation("expect: {}")]),
+        ).toThrow("f.mdx:4: an expectation");
+        expect(() =>
+            find([
+                ...example,
+                ...expectation("expect: {}"),
+                ...expectation("expect: {}"),
+            ]),
+        ).toThrow("f.mdx:7: an expectation");
+        // outside the JSX element that holds its example
+        expect(() =>
+            find([
+                "<Callout>",
+                ...example,
+                "</Callout>",
+                ...expectation("expect: {}"),
+            ]),
+        ).toThrow(
+            "an expectation (`yaml expect`) that doesn't follow an example",
+        );
+
+        // what the case format refuses, and what a docs expectation leaves
+        // to its example or the runner
+        expect(() =>
+            find([...example, ...expectation("expect: { shows: [graph] }")]),
+        ).toThrow("f.mdx:4: expect: shows is not text (quote it)");
+        expect(() =>
+            find([...example, ...expectation("expect: { bogus: 1 }")]),
+        ).toThrow('expect: unknown key "bogus"');
+        expect(() =>
+            find([...example, ...expectation("doenetML: <p/>", "expect: {}")]),
+        ).toThrow('no "doenetML" in an expectation');
+        expect(() =>
+            find([...example, ...expectation("name: one", "expect: {}")]),
+        ).toThrow('no "name" in an expectation');
+        expect(() =>
+            find([
+                ...example,
+                ...expectation(
+                    "expect: {}",
+                    "expectedFailures:",
+                    '    cells: { ref: "#1", reason: "r" }',
+                ),
+            ]),
+        ).toThrow('no "expectedFailures" in an expectation');
+        expect(() =>
+            find([
+                ...example,
+                ...expectation("principle: point.coordinates", "expect: {}"),
+            ]),
+        ).toThrow('no "principle" in an expectation');
+        expect(() => find([...example, ...expectation("shows: one")])).toThrow(
+            "expect is not a mapping",
+        );
+        expect(() =>
+            find([...example, ...expectation("expect: { shows: one")]),
+        ).toThrow("the expectation isn't valid YAML");
+        expect(() =>
+            find([...example, "```yaml expects", "expect: {}", "```"]),
+        ).toThrow("a fence `yaml expects` that isn't an expectation");
+        expect(() =>
+            find([...example, "```YAML expect", "expect: {}", "```"]),
+        ).toThrow("a fence `YAML expect` that isn't an expectation");
+        // never closed: the built page would drop it to the end of the file
+        expect(() =>
+            find([...example, "", "```yaml expect", "expect: {}"]),
+        ).toThrow("f.mdx:5: a code fence that is never closed");
+    });
+
+    for (const core of ["js", "cells"] as CoreName[]) {
+        it.skipIf(core === "cells" && process.env.DOENET_TEST_CORE === "rust")(
+            `an expectation runs as a case on the example's source, steps included (${core})`,
+            async () => {
+                const [example] = findDocsExamples(
+                    [
+                        "```doenet-example",
+                        '<graph><point name="P">(1,2)</point></graph>',
+                        "```",
+                        "```yaml expect",
+                        "expect:",
+                        '    shows: "[graph: point]"',
+                        "    renders:",
+                        "        P: { coords: [1, 2] }",
+                        "steps:",
+                        "    - do: drag",
+                        "      name: P",
+                        "      to: [3, 4]",
+                        "      expect:",
+                        "          references:",
+                        "              - { ref: $P.x, value: 3 }",
+                        "```",
+                    ].join("\n"),
+                    "f.mdx",
+                );
+                const run = (expectation: typeof example.expectation) =>
+                    runCase(
+                        {
+                            doenetML: example.source,
+                            ...expectation!.expect,
+                        },
+                        core,
+                    );
+                expect(await run(example.expectation)).eqls([]);
+                // and it fails where the page would be wrong
+                const failures = await run({
+                    line: 4,
+                    expect: {
+                        expect: { renders: { P: { coords: [2, 1] } } },
+                    },
+                });
+                expect(failures.join("\n")).toMatch(/renders P: coords/);
+            },
+        );
+    }
+
+    it("an expectation fails unless it holds, and when listed as a known failure it must fail", async () => {
+        const [example] = findDocsExamples(
+            [
+                "```doenet-example",
+                "<p>hi</p>",
+                "```",
+                "```yaml expect",
+                "expect: { shows: hi }",
+                "```",
+            ].join("\n"),
+            "f.mdx",
+        );
+        const wrong = {
+            ...example,
+            expectation: { line: 4, expect: { expect: { shows: "bye" } } },
+        };
+        const listed = { ref: "#1", reason: "r" };
+        await checkExpectation("js", example, undefined);
+        await expect(checkExpectation("js", wrong, undefined)).rejects.toThrow(
+            "the expectation of f.mdx:1 (line 4)",
+        );
+        await checkExpectation("js", wrong, listed);
+        await expect(checkExpectation("js", example, listed)).rejects.toThrow(
+            'but it passes: remove "f.mdx#',
+        );
     });
 
     it("an example fails with an error unless marked, and when marked without one", async () => {
@@ -269,6 +474,22 @@ describe("Finding the docs examples @docsExamples", () => {
         for (const [core, list] of Object.entries(KNOWN_FAILURES)) {
             for (const key of Object.keys(list)) {
                 expect(all.has(key), `${core}: ${key}`).toBe(true);
+            }
+        }
+    });
+
+    it("every known failure of an expectation is a docs example with an expectation", () => {
+        const withExpectation = new Set(
+            examplesInFiles(docsFiles())
+                .filter((e) => e.expectation)
+                .map(exampleKey),
+        );
+        for (const [core, list] of Object.entries(EXPECTATION_KNOWN_FAILURES)) {
+            for (const key of Object.keys(list)) {
+                expect(
+                    withExpectation.has(key),
+                    `EXPECTATION_KNOWN_FAILURES.${core} lists "${key}", but no example with an expectation has that key: its example was edited (move the entry to the key in the example's test name) or removed (delete the entry)`,
+                ).toBe(true);
             }
         }
     });
