@@ -1,0 +1,74 @@
+name: Devcontainer image
+
+# Builds the devcontainer image from `.devcontainer/` and pushes it to
+# ghcr.io/doenet/doenetml-devcontainer, tagged `latest` and by a hash of
+# `.devcontainer/` (`.github/scripts/devcontainer-image-tag.sh`). The CI jobs
+# that run in the devcontainer pull it (`devcontainer-up-prebuilt.sh`) instead
+# of building it, because a build runs `apt-get install`, and the Ubuntu
+# security mirror sometimes publishes its package index before all of its
+# servers have the files, so the install gets `404 Not Found` at random.
+#
+# The image holds only the toolchain: the OS packages, node, rustup, python and
+# chrome that the features install. No source of this repository is in it; the
+# jobs check out, install, build and test inside the container on every run.
+#
+# It is built again weekly, so that OS security updates and node's "lts" reach
+# it, when a change to `.devcontainer/` reaches main, and by hand.
+#
+# The package must be public for pull requests from forks to pull it (their
+# token can't read a private package). Until then, and for a pull request that
+# changes `.devcontainer/`, the jobs build the image themselves, as before.
+
+on:
+    push:
+        branches: [main]
+        paths:
+            - ".devcontainer/**"
+            - ".github/workflows/devcontainer-image.yml"
+            - ".github/scripts/devcontainer-image-tag.sh"
+    schedule:
+        - cron: "41 4 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    packages: write
+
+concurrency:
+    group: devcontainer-image
+    cancel-in-progress: false
+
+jobs:
+    build:
+        name: Build and push the devcontainer image
+        runs-on: ubuntu-latest
+        timeout-minutes: 40
+        steps:
+            - uses: actions/checkout@v6
+
+            - name: Install devcontainer CLI
+              run: npm install -g @devcontainers/cli@0
+
+            - name: Log in to ghcr.io
+              run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+            - name: Build and push
+              run: |
+                  set -euo pipefail
+                  image=ghcr.io/doenet/doenetml-devcontainer
+                  tag=$(bash .github/scripts/devcontainer-image-tag.sh)
+                  # The build installs from the Ubuntu mirrors and clones nvm
+                  # from github.com, so a failure is retried, as
+                  # `devcontainer-up-with-retry.sh` retries the build in CI.
+                  for attempt in 1 2 3; do
+                      if devcontainer build --workspace-folder . \
+                          --image-name "${image}:${tag}" \
+                          --image-name "${image}:latest" \
+                          --push; then
+                          echo "Pushed ${image}:${tag} and ${image}:latest" >> "$GITHUB_STEP_SUMMARY"
+                          exit 0
+                      fi
+                      echo "devcontainer build failed (attempt ${attempt}/3)" >&2
+                      sleep $((attempt * 60))
+                  done
+                  exit 1
