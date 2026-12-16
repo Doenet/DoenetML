@@ -9,7 +9,9 @@ what the point is written from) is stated by the principles, INHERITANCE and INT
 statement here names the principle and checks only what is particular to a point.
 
 A result reads as the principle cases do: `shows` is what the document shows, a point outside a
-graph showing its coordinates, `(1, 2)`, and a graph `[graph]`; a reference check is what `$ref`
+graph showing its coordinates, `(1, 2)`, and a graph the kinds it draws, `[graph: point]` (or
+`[graph]`, when a case doesn't check them); `renders` is what a point in a graph is drawn as (its
+coordinates, label, style, and whether a reader can drag it); a reference check is what `$ref`
 shows, or its exact `value`, written at the end of the document (or inside `at`) without
 changing it.
 
@@ -347,9 +349,11 @@ through it where the formula runs backward (INTERACTION-1.3).
 name: a dragged point is where it is dropped
 doenetML: <graph><point name="P">(1,2)</point></graph>
 expect:
-    shows: "[graph]"
+    shows: "[graph: point]"
     references:
         - { ref: $P, value: "(1,2)" }
+    renders:
+        P: { coords: [1, 2] }
 steps:
     - do: drag
       name: P
@@ -358,6 +362,8 @@ steps:
           references:
               - { ref: $P.x, value: 3 }
               - { ref: $P.y, value: -4 }
+          renders:
+              P: { coords: [3, -4], movable: true }
 ```
 
 ```yaml case
@@ -367,12 +373,12 @@ doenetML: |
     <graph><point name="A" coords="(1,2)"/><point name="B" xs="3 4"/><point name="C" x="5" y="6"/></graph>
     <p>$A $B $C</p>
 expect:
-    shows: "[graph] (1,2) (3,4) (5,6)"
+    shows: "[graph: point, point, point] (1,2) (3,4) (5,6)"
 steps:
     - do: drag
       name: A
       to: [-1, -2]
-      expect: { shows: "[graph] (-1,-2) (3,4) (5,6)" }
+      expect: { shows: "[graph: point, point, point] (-1,-2) (3,4) (5,6)" }
     - do: drag
       name: B
       to: [-3, -4]
@@ -595,6 +601,61 @@ expectedFailures:
     cells: { ref: "#3163", reason: "draggable reads as a number, 1 or 0" }
 ```
 
+A point that `draggable="false"`, `fixed` or `fixLocation` holds is drawn as one the reader can't
+drag (`movable: false`), and a drag of it leaves it where it is.
+
+```yaml case
+name: draggable="false" is drawn as not movable
+principle: INHERITANCE-1.3
+doenetML: <graph><point name="P" draggable="false">(1,2)</point></graph>
+expect:
+    renders:
+        P: { coords: [1, 2], movable: false }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect:
+          renders:
+              P: { coords: [1, 2], movable: false }
+```
+
+```yaml case
+name: fixed is drawn as not movable
+principle: INHERITANCE-1.1
+doenetML: <graph><point name="P" fixed>(1,2)</point></graph>
+expect:
+    renders:
+        P: { coords: [1, 2], movable: false }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect:
+          renders:
+              P: { coords: [1, 2], movable: false }
+expectedFailures:
+    cells: { ref: "#3292", reason: "a fixed point is sent with only its x and y, so it is drawn as movable" }
+```
+
+```yaml case
+name: fixLocation is drawn as not movable
+principle: INHERITANCE-1.2
+doenetML: <graph><point name="P" fixLocation>(1,2)</point></graph>
+expect:
+    renders:
+        P: { coords: [1, 2], movable: false }
+steps:
+    - do: drag
+      name: P
+      to: [3, 4]
+      expect:
+          renders:
+              P: { coords: [1, 2], movable: false }
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point with fixLocation is sent with only its x and y, so it is drawn as movable" }
+```
+
 ## Constraints and attraction
 
 ### point.constraints: a constraint written in a point holds it where the constraint says
@@ -672,7 +733,7 @@ doenetML: |
     </graph>
     <p>$A</p>
 expect:
-    shows: "[graph] (3,-1)"
+    shows: "[graph: line, point] (3,-1)"
 steps:
     - do: drag
       name: A
@@ -906,7 +967,7 @@ doenetML: |
     <graph><point extend="$P" name="Q"/></graph>
     <p>$P $Q</p>
 expect:
-    shows: "[graph] [graph] (1,2) (1,2)"
+    shows: "[graph: point] [graph: point] (1,2) (1,2)"
 steps:
     - do: drag
       name: Q
@@ -992,4 +1053,157 @@ steps:
       expect:
           showsOf:
               - { name: l, shows: "3" }
+```
+
+```yaml case
+name: a label is drawn beside the point, in the point's style's text color
+principle: INHERITANCE-1.9
+doenetML: <graph><point name="P">(1,2)<label>A</label></point></graph>
+expect:
+    renders:
+        P:
+            label: A
+            labelHasLatex: false
+            style: { labelColor: "#2963FF", labelColorDarkMode: "#92B4FF" }
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no label and no style" }
+```
+
+```yaml case
+name: a label with math is typeset
+doenetML: <graph><point name="P">(1,2)<label><m>\alpha^2</m></label></point></graph>
+expect:
+    renders:
+        P: { label: '\(\alpha^2\)', labelHasLatex: true }
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no label" }
+```
+
+```yaml case
+name: with applyStyleToLabel, the label is drawn in the marker's color
+doenetML: <graph><point name="P" styleNumber="2" applyStyleToLabel>(1,2)<label>A</label></point></graph>
+expect:
+    renders:
+        P:
+            label: A
+            style: { markerColor: "#D4042D", labelColor: "#D4042D", labelColorDarkMode: "#F1466A" }
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no label and no style, and applyStyleToLabel is refused with an error" }
+```
+
+### point.label-position: `labelPosition` places the label around the point
+
+**Statement.** `labelPosition` says where a point's label is drawn: `upperRight` (the default),
+`upperLeft`, `lowerRight`, `lowerLeft`, `top`, `bottom`, `left` or `right`, in any case.
+
+```yaml case
+name: the default and a position written
+doenetML: |
+    <graph>
+      <point name="P">(1,2)</point>
+      <point name="Q" labelPosition="lowerLeft">(3,4)</point>
+    </graph>
+expect:
+    shows: "[graph: point, point]"
+    renders:
+        P: { labelPosition: upperright }
+        Q: { labelPosition: lowerleft }
+```
+
+## Drawing
+
+### point.drawn: in a graph, a point is drawn as a marker at its coordinates
+
+**Statement.** A point in a graph is drawn as a marker at its coordinates, with its label, if it has
+one, beside it. With nothing written but its coordinates, it has no label and a reader can drag it.
+
+```yaml case
+name: a plain point
+doenetML: <graph><point name="P">(1,2)</point></graph>
+expect:
+    shows: "[graph: point]"
+    renders:
+        P:
+            kind: point
+            coords: [1, 2]
+            label: ""
+            labelHasLatex: false
+            labelPosition: upperright
+            movable: true
+```
+
+```yaml case
+name: points in a graph, in the order written
+doenetML: |
+    <graph>
+      <point name="P">(1,2)</point>
+      <circle/>
+      <point name="Q" hide>(3,4)</point>
+      <point name="R">(5,6)</point>
+    </graph>
+expect:
+    shows: "[graph: point, circle, point]"
+    renders:
+        P: { coords: [1, 2] }
+        R: { coords: [5, 6] }
+```
+
+### point.style: a point is drawn in the style its `styleNumber` selects, style 1 by default
+
+**Statement.** A point's marker is drawn in the colors, shape, size and opacity of its style: style
+1 unless a `styleNumber` is written on it or around it (INHERITANCE-1.5). Style 1 draws a filled
+blue circle; style 2 a red square. A `<styleDefinition>` changes what a style draws, and a style
+attribute written on the point (`markerStyle`, `markerSize`, `markerColor`) overrides its style's.
+
+```yaml case
+name: style 1 by default
+principle: INHERITANCE-1.5
+doenetML: <graph><point name="P">(1,2)</point></graph>
+expect:
+    renders:
+        P:
+            style:
+                markerColor: "#1f5dff"
+                markerColorDarkMode: "#648FFF"
+                markerStyle: circle
+                markerSize: 5
+                filled: true
+                markerOpacity: 0.7
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no style" }
+```
+
+```yaml case
+name: styleNumber="2"
+doenetML: <graph><point name="P" styleNumber="2">(1,2)<label>A</label></point></graph>
+expect:
+    renders:
+        P:
+            style:
+                markerColor: "#D4042D"
+                markerColorDarkMode: "#F1466A"
+                markerStyle: square
+                filled: true
+                labelColor: "#D4042D"
+                labelColorDarkMode: "#FF7A7A"
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no label and no style" }
+```
+
+```yaml case
+name: a style definition, and attributes written on the point
+doenetML: |
+    <setup><styleDefinition styleNumber="5" markerColor="green" markerStyle="triangle" markerSize="9"/></setup>
+    <graph>
+      <point name="P" styleNumber="5">(1,2)</point>
+      <point name="Q" styleNumber="5" markerStyle="diamond" markerSize="8">(3,4)</point>
+      <point name="R" markerFilled="false">(5,6)</point>
+    </graph>
+expect:
+    renders:
+        P: { style: { markerColor: green, markerStyle: triangle, markerSize: 9, filled: true } }
+        Q: { style: { markerColor: green, markerStyle: diamond, markerSize: 8 } }
+        R: { style: { markerColor: "#1f5dff", filled: false } }
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no style" }
 ```

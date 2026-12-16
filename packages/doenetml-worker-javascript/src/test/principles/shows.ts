@@ -9,7 +9,12 @@
  *   composite's items) shows its children with `, ` between them, as its
  *   renderer draws them; the cells core sends those commas as text.
  * - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]`.
- * - A `<graph>` and an `<answer>` show as `[graph]` and `[answer]`.
+ * - A `<graph>` shows as `[graph: ` the kinds it draws, in document order,
+ *   with `, ` between them `]` (`[graph: point, point, circle]`, `[graph:]`
+ *   when it draws nothing), from the elements `./graphics.ts` finds drawn
+ *   in it. A `[graph]` written in a case matches any graph
+ *   (`showsMatch`).
+ * - An `<answer>` shows as `[answer]`.
  * - An error box shows as `⟦` its code `⟧` (`⟦e0104⟧`), or `⟦⟧` when the
  *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
  * - A box drawn inside a value, an input, a graph or an answer shows right
@@ -24,12 +29,14 @@ import type {
     HeadlessFlatDastElement,
     HeadlessFlatDastError,
 } from "@doenet/utils";
+import { drawnInGraph } from "./graphics";
 
 const BLANK = "＿";
 
 /** Elements drawn as one piece: what they show, then the boxes of the
- * errors inside them. Any other element shows its children in its place. */
-const OPAQUE = new Set(["graph", "answer"]);
+ * errors inside them. A graph is too, listing what it draws. Any other
+ * element shows its children in its place. */
+const OPAQUE = new Set(["answer"]);
 
 /** Elements that show a value: its text, from the props a renderer draws. */
 const VALUES = new Set([
@@ -181,6 +188,11 @@ function renderer(flatDast: HeadlessFlatDast) {
         // What a reference to nothing is made as (the JavaScript core's
         // `_missing`), drawn as a blank.
         if (el.name === "_missing") return BLANK;
+        if (el.name === "graph") {
+            const kinds = drawnInGraph(flatDast, el).map((e) => e.name);
+            const listed = kinds.length > 0 ? ` ${kinds.join(", ")}` : "";
+            return `[graph:${listed}]${boxesInside(el)}`;
+        }
         if (OPAQUE.has(el.name)) return `[${el.name}]${boxesInside(el)}`;
         if (el.name.endsWith("Input")) return inputText(el) + boxesInside(el);
         if (VALUES.has(el.name)) {
@@ -232,11 +244,15 @@ export function canonicalShows(s: string): string {
     return s.replace(/\s+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
 }
 
+/** A graph whose contents a case doesn't check, as it writes it. */
+const ANY_GRAPH = "[graph]";
+
 /** Whether `got` shows what `expected` states, each `«name»` in it standing
  * for any text: the text bound to that name in `bound` if there is one, and
  * otherwise the same text wherever it appears, which is then bound. Both
  * are compared as `canonicalShows` gives them, so a bound text keeps its
- * commas, but it never starts or ends with one. */
+ * commas, but it never starts or ends with one. A `[graph]` in `expected`
+ * stands for any graph, whatever it draws (`[graph: point, circle]`). */
 export function showsMatch(
     expected: string,
     got: string,
@@ -245,14 +261,18 @@ export function showsMatch(
     const want = canonicalShows(expected);
     const have = canonicalShows(got);
     const parts = want.split(/«(\w+)»/);
-    if (parts.length === 1) return want === have;
+    if (parts.length === 1 && !want.includes(ANY_GRAPH)) return want === have;
     function escape(t: string) {
         return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    // The case's text, a `[graph]` in it matching any graph's listing.
+    function written(t: string) {
+        return t.split(ANY_GRAPH).map(escape).join("\\[graph(?::[^\\]]*)?\\]");
     }
     const seen = new Set<string>();
     let pattern = "";
     for (const [i, part] of parts.entries()) {
-        if (i % 2 === 0) pattern += escape(part);
+        if (i % 2 === 0) pattern += written(part);
         else if (bound.has(part)) pattern += escape(bound.get(part)!);
         else if (seen.has(part)) pattern += `\\k<${part}>`;
         else {

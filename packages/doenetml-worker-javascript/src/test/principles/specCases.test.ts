@@ -228,6 +228,44 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("checks the form of renders", () => {
+        const problems = (renders: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: { renders } });
+        expect(
+            problems({
+                P: {
+                    kind: "point",
+                    coords: [1, null],
+                    label: "A",
+                    movable: false,
+                    style: { markerColor: "red", filled: true },
+                },
+            }),
+        ).eqls([]);
+        expect(problems([{ P: { coords: [1, 2] } }])).eqls([
+            "expect: renders is not a mapping from names to fields",
+        ]);
+        expect(problems({ P: "(1,2)" })).eqls([
+            "expect: renders P is not a mapping",
+        ]);
+        expect(
+            problems({
+                P: {
+                    color: "red",
+                    coords: "(1,2)",
+                    style: { styleNumber: 2 },
+                },
+            }),
+        ).eqls([
+            'expect: renders P: unknown field "color"',
+            "expect: renders P: coords is not a list of numbers",
+            'expect: renders P: unknown style field "styleNumber"',
+        ]);
+        expect(problems({ P: { style: "red" } })).eqls([
+            "expect: renders P: style is not a mapping",
+        ]);
+    });
+
     it("reads every file of cases, and every case is well formed and names known ids", () => {
         const files = readCaseFiles();
         expect(files.length).toBeGreaterThan(10);

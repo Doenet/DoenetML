@@ -71,8 +71,8 @@ case moves between a principle file and a tag spec mechanically. In short:
   A case under no statement heading is an error, and so is one between a `##` group heading and
   the group's first statement: any heading that isn't a statement's ends the statement above it.
 - **Quote what YAML would read otherwise.** `shows: [graph]` is a YAML list and `shows: true` a
-  boolean: write `shows: "[graph]"`. The runner refuses a `shows` that isn't text, and any key it
-  doesn't know.
+  boolean: write `shows: "[graph]"` (or `"[graph: point]"`). The runner refuses a `shows` that
+  isn't text, and any key it doesn't know.
 - **Write a document of more than one line as a block**, `doenetML: |`, indented. Its trailing
   line break changes nothing a case checks.
 
@@ -83,9 +83,9 @@ steps:
     - do: drag
       name: P
       to: [3, -4]
-      expect: { shows: "[graph]" }
+      expect: { shows: "[graph: point]" }
     - do: reload
-      expect: { shows: "[graph]" }
+      expect: { shows: "[graph: point]" }
 ```
 
 `expectedFailures` name a core that fails the case, with the issue that explains it; the runner
@@ -113,7 +113,22 @@ A component the document draws no element for fails the check: one in a `<setup>
 inside something hidden, and one that draws only its children (a `<group>`: check what is in it,
 or the element it is in). A component inside a graph is read from what its element is sent with,
 which the cores don't send alike (the cells core sends a point there its `x` and `y` only, read as
-a blank): check its `value` with a reference check instead.
+a blank): check its `value` with a reference check, or what it `renders`, instead.
+
+`renders` checks what components drawn in a graph render, by name, each with the fields of its
+description the case is about: the others aren't compared. A point's are `kind`, `coords`,
+`label`, `labelHasLatex`, `labelPosition`, `movable` and `style` (its resolved colors, marker shape
+and size, whether it is filled, its opacity and its label's color), described in the principles'
+README ([Checks](../principles/README.md#checks)):
+
+```yaml
+expect:
+    shows: "[graph: point]"
+    renders:
+        P: { coords: [1, 2], label: A, movable: false, style: { markerStyle: square } }
+```
+
+`shows` lists a graph's kinds, `[graph: point, circle]`; `[graph]` matches any graph.
 
 ### Reference checks
 
@@ -167,7 +182,8 @@ source.
 - A point's `value` is its coordinates (`coords`), and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- What is rendered (a label's position, a style, an off-graph indicator) and grading aren't
+- What is rendered is checked, through `renders`, only for a `<point>`: another graphical
+  object has no description yet, and an off-graph indicator isn't described. Grading isn't
   checked yet.
 
 ## Running them
