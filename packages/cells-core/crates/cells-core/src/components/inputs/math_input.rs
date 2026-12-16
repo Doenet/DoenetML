@@ -264,8 +264,13 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     {
         return Vec::new();
     }
+    // The edit is done with: its base is -1, which no value is (as at
+    // load), so `immediateValue` is `expr` again: the edit where the
+    // request lands, what was there where it is refused (a value that
+    // does not run backward snaps back, as on the current core).
     vec![
         view.request(at.expr, edit),
+        view.request(at.immediateBase, -1.0),
         view.request(at.valueChanged, 1.0),
         view.request(at.immediateValueChanged, 1.0),
     ]

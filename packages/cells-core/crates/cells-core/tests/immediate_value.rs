@@ -113,3 +113,21 @@ fn an_edit_saved_unentered_is_entered_on_reload() {
     assert_eq!(text(&fresh, "ti", "value"), "typed");
     assert_eq!(shown(&fresh, "m"), "2 y");
 }
+
+/// An input whose value does not run backward (a text of several pieces,
+/// INTERACTION-2.2): entering is refused, and the input shows its value
+/// again, not the edit.
+#[test]
+fn a_refused_edit_snaps_back_to_the_value() {
+    let mut doc = load(
+        r#"<text name="t">world</text><text name="h">Hello $t</text>
+           <textInput name="ti">$h</textInput>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "Hi");
+    assert_eq!(text(&doc, "ti", "immediateValue"), "Hi");
+    enter(&mut doc, "ti");
+    assert_eq!(text(&doc, "h", "value"), "Hello world");
+    assert_eq!(text(&doc, "ti", "value"), "Hello world");
+    assert_eq!(text(&doc, "ti", "immediateValue"), "Hello world");
+}
