@@ -85,7 +85,11 @@ expect:
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells: { ref: "#3075", reason: "a blank and the box, the error not marked as the bare one's" }
+    cells:
+        ref: "#3075"
+        reason: "a blank and the box, the error not marked as the bare one's"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -103,7 +107,11 @@ steps:
           shows: 1, 2 [1] 1
           diagnostics: []
 expectedFailures:
-    cells: { ref: "#3075", reason: no info }
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<math extend=\"$l[$i]\"/>"'
 ```
 
 ```yaml case
@@ -114,8 +122,16 @@ expect:
     diagnostics:
         - { level: info, marks: '<number extend="$l[$i]"/>', code: doenet-i0054 }
 expectedFailures:
-    js: { ref: "#3235", reason: the flat document shows the missing <number> as NaN }
-    cells: { ref: "#3075", reason: no info }
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the missing <number> as NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<number extend=\"$l[$i]\"/>"'
 ```
 
 ```yaml case
@@ -133,8 +149,20 @@ steps:
           shows: 1 2 [1] 1note end
           diagnostics: []
 expectedFailures:
-    js: { ref: "#3235", reason: the flat document shows the missing <p> as nothing }
-    cells: { ref: "#3163", reason: a <p> extend through an index is refused }
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the missing <p> as nothing"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "a <p> extend through an index is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<p extend=\"$r[$i]\">note</p>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$r[$i]\">note</p>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<p extend=\"$r[$i]\">note</p>"'
 ```
 
 ```yaml case
@@ -152,8 +180,20 @@ steps:
           shows: "[], [] [2] []"
           diagnostics: []
 expectedFailures:
-    js: { ref: "#3235", reason: the flat document shows the missing input as a box }
-    cells: { ref: "#3163", reason: an input extend through an index is refused }
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the missing input as a box"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "an input extend through an index is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<mathInput extend=\"$r[$i].mi\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
 ```
 
 ```yaml case
@@ -171,7 +211,15 @@ steps:
           diagnostics:
               - { level: info, marks: <point name="P" extend="$mi"/>, code: doenet-i0053 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a <point> from a <mathInput> is refused }
+    cells:
+        ref: "#3163"
+        reason: "a <point> from a <mathInput> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<point name=\"P\" extend=\"$mi\"/>"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<point name=\"P\" extend=\"$mi\"/>"'
 ```
 
 ```yaml case
@@ -189,7 +237,15 @@ steps:
           shows: "[true] 1 1"
           diagnostics: []
 expectedFailures:
-    cells: { ref: "#3163", reason: a <math> from a <conditionalContent> is refused }
+    cells:
+        ref: "#3163"
+        reason: "a <math> from a <conditionalContent> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<math extend=\"$cc\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc\"/>"'
 ```
 
 ```yaml case
@@ -200,7 +256,11 @@ expect:
     diagnostics:
         - { level: info, marks: '<math name="m" extend="$l[$i]"/>', code: doenet-i0054 }
 expectedFailures:
-    cells: { ref: "#3075", reason: no info }
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<math name=\"m\" extend=\"$l[$i]\"/>"'
 ```
 
 ```yaml case
@@ -211,7 +271,11 @@ expect:
     diagnostics:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
 expectedFailures:
-    cells: { ref: "#3075", reason: no info }
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<math extend=\"$l[$i]\" hide/>"'
 ```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
@@ -257,7 +321,11 @@ expect:
         - { level: error, marks: $nothing, code: doenet-e0104 }
         - { level: error, marks: $nothing, code: doenet-e0104 }
 expectedFailures:
-    cells: { ref: "#3075", reason: the tag shows a blank beside its box }
+    cells:
+        ref: "#3075"
+        reason: "the tag shows a blank beside its box"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -286,8 +354,16 @@ steps:
           shows: 1, 2 [1] 1
           diagnostics: []
 expectedFailures:
-    js: { ref: "#1499", reason: a bare index past an end that can change has no info }
-    cells: { ref: "#3075", reason: no info }
+    js:
+        ref: "#1499"
+        reason: "a bare index past an end that can change has no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
 ```
 
 ```yaml case
@@ -298,7 +374,11 @@ expect:
     diagnostics:
         - { level: error, marks: $c, code: doenet-e0061 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a named case is refused with a warning }
+    cells:
+        ref: "#3163"
+        reason: "a named case is refused with a warning"
+        fails:
+            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
@@ -419,7 +499,16 @@ steps:
       value: "2"
       expect: { shows: "[2] [2] 2 + 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a bare $g is refused }
+    cells:
+        ref: "#3163"
+        reason: "a bare $g is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$g"'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
 ```yaml case
@@ -438,7 +527,12 @@ name: a group of one input in a text is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>
 expect: { shows: "[7] 7" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a bare $g is refused }
+    cells:
+        ref: "#3163"
+        reason: "a bare $g is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<text>$g</text>"'
 ```
 
 ```yaml case
@@ -454,7 +548,15 @@ steps:
       name: a
       expect: { shows: "[answer] true" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a bare $aw is refused }
+    cells:
+        ref: "#3163"
+        reason: "a bare $aw is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$aw"'
+            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$aw"'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "$aw"'
 ```
 
 ```yaml case
@@ -462,7 +564,12 @@ name: a wrapper of one input, as an item of a list, is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><list>$g 1</list>
 expect: { shows: "[2] 2, 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "an error at the <list>, for another reason: `g` has no default prop" }
+    cells:
+        ref: "#3163"
+        reason: "an error at the <list>, for another reason: `g` has no default prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<list>$g 1</list>"'
 ```
 
 ```yaml case
@@ -470,8 +577,17 @@ name: a wrapper of one input, as an item of a sort, is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><sort>$g 1</sort>
 expect: { shows: "[2] 1, 2" }
 expectedFailures:
-    js: { ref: "#2727", reason: "the input is sorted as a linked input, shown as an input: `[2]1, [2]`" }
-    cells: { ref: "#3163", reason: "an error at the <sort>, for another reason: `g` has no default prop" }
+    js:
+        ref: "#2727"
+        reason: "the input is sorted as a linked input, shown as an input: `[2]1, [2]`"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "an error at the <sort>, for another reason: `g` has no default prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<sort>$g 1</sort>"'
 ```
 
 ```yaml case
@@ -482,8 +598,19 @@ expect:
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
 expectedFailures:
-    js: { ref: "#2727", reason: "the group's maths are read: 1 + x, with no warning" }
-    cells: { ref: "#3163", reason: "an error at the <sum>, for another reason: `l` has no default prop" }
+    js:
+        ref: "#2727"
+        reason: "the group's maths are read: 1 + x, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$l"'
+    cells:
+        ref: "#3163"
+        reason: "an error at the <sum>, for another reason: `l` has no default prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$l"'
+            - 'after the load: unexpected error cells-no-default-prop at "<sum>$l</sum>"'
 ```
 
 ```yaml case
@@ -494,8 +621,19 @@ expect:
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
 expectedFailures:
-    js: { ref: "#2727", reason: "the group's maths are read: 1 x, with no warning" }
-    cells: { ref: "#3163", reason: "an error at the <math>, for another reason: `l` has no default prop" }
+    js:
+        ref: "#2727"
+        reason: "the group's maths are read: 1 x, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$l"'
+    cells:
+        ref: "#3163"
+        reason: "an error at the <math>, for another reason: `l` has no default prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$l"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>($l)</math>"'
 ```
 
 ```yaml case
@@ -506,8 +644,19 @@ expect:
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
 expectedFailures:
-    js: { ref: "#2727", reason: "the group's maths are read: (1, x), with no warning" }
-    cells: { ref: "#3163", reason: "an error at the <point>, for another reason: a point with 1 coordinates is unsupported" }
+    js:
+        ref: "#2727"
+        reason: "the group's maths are read: (1, x), with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$l"'
+    cells:
+        ref: "#3163"
+        reason: "an error at the <point>, for another reason: a point with 1 coordinates is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$l"'
+            - 'after the load: unexpected error cells-unsupported at "<point xs=\"$l\"/>"'
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it
@@ -566,8 +715,17 @@ expect:
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
-    js: { ref: "#2857", reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`" }
-    cells: { ref: "#3075", reason: "shows `＿, 3`, with no error at the input" }
+    js:
+        ref: "#2857"
+        reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3075"
+        reason: "shows `＿, 3`, with no error at the input"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -578,7 +736,12 @@ expect:
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
-    cells: { ref: "#3075", reason: an unsupported error at the <math> }
+    cells:
+        ref: "#3075"
+        reason: "an unsupported error at the <math>"
+        fails:
+            - 'after the load: no error at "<mathInput/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math><mathInput/></math>"'
 ```
 
 ```yaml case
@@ -589,7 +752,13 @@ expect:
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
-    cells: { ref: "#3075", reason: an error at the <tally> }
+    cells:
+        ref: "#3075"
+        reason: "an error at the <tally>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<mathInput/>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<tally><group><mathInput/>'
 ```
 
 ```yaml case
@@ -597,7 +766,12 @@ name: a wrapper of several under a tag that shows its items is content, inputs a
 doenetML: <shuffle><group><mathInput/> text</group></shuffle>
 expect: { shows: "[] text" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a <shuffle> of a <group> is refused }
+    cells:
+        ref: "#3163"
+        reason: "a <shuffle> of a <group> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle><group><mathInput/>'
 ```
 
 ```yaml case
@@ -607,7 +781,11 @@ expect:
     diagnostics:
         - { level: error, marks: <textInput prefill="alpha"/>, code: doenet-e0100 }
 expectedFailures:
-    cells: { ref: "#3075", reason: no error }
+    cells:
+        ref: "#3075"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "<textInput prefill=\"alpha\"/>"'
 ```
 
 ```yaml case
@@ -617,7 +795,11 @@ expect:
     diagnostics:
         - { level: error, marks: inline="$b", code: doenet-e0090 }
 expectedFailures:
-    cells: { ref: "#3075", reason: no error }
+    cells:
+        ref: "#3075"
+        reason: "no error"
+        fails:
+            - 'after the load: no error at "inline=\"$b\""'
 ```
 
 ```yaml case
@@ -645,7 +827,12 @@ expect:
     diagnostics:
         - { level: error, marks: <mathInput copy="$mi"/>, code: doenet-e0100 }
 expectedFailures:
-    cells: { ref: "#3075", reason: an unsupported error at the <math> }
+    cells:
+        ref: "#3075"
+        reason: "an unsupported error at the <math>"
+        fails:
+            - 'after the load: no error at "<mathInput copy=\"$mi\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math><mathInput copy=\"$mi\"/></math>"'
 ```
 
 ### REFERENCES-1.4: a reference is linked in both directions
@@ -837,7 +1024,11 @@ name: entries inside a list's extend come after the source's, and are its own
 doenetML: <list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>
 expect: { shows: "1, 2 1, 2, 3, 4 2 4" }
 expectedFailures:
-    cells: { ref: "#3163", reason: the extend shows only its own entries }
+    cells:
+        ref: "#3163"
+        reason: "the extend shows only its own entries"
+        fails:
+            - "after the load: shows"
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
@@ -887,7 +1078,12 @@ name: of two titles, the last is used
 doenetML: <hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>
 expect: { shows: B x B }
 expectedFailures:
-    cells: { ref: "#3163", reason: no title property }
+    cells:
+        ref: "#3163"
+        reason: "no title property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$h.title"'
 ```
 
 ```yaml case
@@ -917,8 +1113,23 @@ steps:
           shows: "[answer] 1"
           diagnostics: []
 expectedFailures:
-    js: { ref: "#2580", reason: "the first <when> is used, with a stray w0203 at each" }
-    cells: { ref: "#3163", reason: an award with two <when>s is refused }
+    js:
+        ref: "#2580"
+        reason: "the first <when> is used, with a stray w0203 at each"
+        fails:
+            - 'after the load: unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
+            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
+            - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
+    cells:
+        ref: "#3163"
+        reason: "an award with two <when>s is refused"
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput'
+            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -926,8 +1137,17 @@ name: of two titles in a table, the last is used
 doenetML: <table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>
 expect: { shows: B 1 B }
 expectedFailures:
-    js: { ref: "#3245", reason: "draws B, but `$t.title` is A" }
-    cells: { ref: "#3163", reason: "no title is drawn, and no title property" }
+    js:
+        ref: "#3245"
+        reason: "draws B, but `$t.title` is A"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "no title is drawn, and no title property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$t.title"'
 ```
 
 ```yaml case
@@ -937,8 +1157,16 @@ expect: { shows: Old 1 New 1 Old New }
 expectedFailures:
     js:
         ref: "#3245"
-        reason: the source's title isn't drawn, the extend draws New after its tabular, and `$t2.title` is Old
-    cells: { ref: "#3163", reason: "no title is drawn, and no title property" }
+        reason: "the source's title isn't drawn, the extend draws New after its tabular, and `$t2.title` is Old"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "no title is drawn, and no title property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$t.title"'
+            - 'after the load: unexpected error cells-unknown-prop at "$t2.title"'
 ```
 
 ```yaml case
@@ -946,8 +1174,17 @@ name: of two captions in a figure, the last is used
 doenetML: <figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>
 expect: { shows: B x B }
 expectedFailures:
-    js: { ref: "#3245", reason: "draws B, but `$f.caption` is A" }
-    cells: { ref: "#3163", reason: "no caption is drawn, and no caption property" }
+    js:
+        ref: "#3245"
+        reason: "draws B, but `$f.caption` is A"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "no caption is drawn, and no caption property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$f.caption"'
 ```
 
 ```yaml case
@@ -962,7 +1199,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: both maths are used, as a matrix of two matrices, with no warning
+        reason: "both maths are used, as a matrix of two matrices, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<matrix name=\"M\"><math'
 ```
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
@@ -1059,7 +1299,12 @@ expect:
     diagnostics:
         - { level: error, marks: <number extend="$n">5</number>, code: doenet-e0057 }
 expectedFailures:
-    cells: { ref: "#3075", reason: the children are added }
+    cells:
+        ref: "#3075"
+        reason: "the children are added"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<number extend=\"$n\">5</number>"'
 ```
 
 ```yaml case
@@ -1072,7 +1317,12 @@ expect:
           marks: <number name="e" extend="$n">5</number>
           code: doenet-e0057
 expectedFailures:
-    cells: { ref: "#3075", reason: the children are added }
+    cells:
+        ref: "#3075"
+        reason: "the children are added"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<number name=\"e\" extend=\"$n\">5</'
 ```
 
 ```yaml case
@@ -1083,7 +1333,12 @@ expect:
     diagnostics:
         - { level: error, marks: <m extend="$e">+1</m>, code: doenet-e0057 }
 expectedFailures:
-    cells: { ref: "#3075", reason: the children are added }
+    cells:
+        ref: "#3075"
+        reason: "the children are added"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<m extend=\"$e\">+1</m>"'
 ```
 
 ```yaml case
@@ -1118,7 +1373,12 @@ expect:
     diagnostics:
         - { level: error, marks: <sequence extend="$s">7</sequence>, code: doenet-e0057 }
 expectedFailures:
-    cells: { ref: "#3075", reason: the children are ignored }
+    cells:
+        ref: "#3075"
+        reason: "the children are ignored"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<sequence extend=\"$s\">7</sequence>"'
 ```
 
 ```yaml case
@@ -1129,7 +1389,11 @@ expect:
     diagnostics:
         - { level: error, marks: <module extend="$m" item="banana"/>, code: doenet-e0060 }
 expectedFailures:
-    cells: { ref: "#3163", reason: <moduleAttributes> is an unknown tag }
+    cells:
+        ref: "#3163"
+        reason: "<moduleAttributes> is an unknown tag"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1142,7 +1406,12 @@ expect:
           marks: <choiceInput extend="$ci"><choice>c</choice></choiceInput>
           code: doenet-e0058
 expectedFailures:
-    cells: { ref: "#3075", reason: no error }
+    cells:
+        ref: "#3075"
+        reason: "no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<choiceInput extend=\"$ci\"><choice>c</'
 ```
 
 ```yaml case
@@ -1155,7 +1424,12 @@ expect:
           marks: <choiceInput extend="$ci" shuffleOrder/>
           code: doenet-e0059
 expectedFailures:
-    cells: { ref: "#3075", reason: no error }
+    cells:
+        ref: "#3075"
+        reason: "no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<choiceInput extend=\"$ci\"'
 ```
 
 ```yaml case
@@ -1183,7 +1457,12 @@ name: an appearance attribute on an answer's extend is allowed
 doenetML: <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer extend="$a" showCorrectness="false"/>
 expect: { shows: "[answer] [answer]" }
 expectedFailures:
-    cells: { ref: "#3015", reason: an extend of an answer is refused }
+    cells:
+        ref: "#3015"
+        reason: "an extend of an answer is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<answer extend=\"$a\" showCorrectness='
 ```
 
 ```yaml case
@@ -1194,7 +1473,11 @@ expect:
     diagnostics:
         - { level: error, marks: <case extend="$c"/>, code: doenet-e0061 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a named case is refused with a warning }
+    cells:
+        ref: "#3163"
+        reason: "a named case is refused with a warning"
+        fails:
+            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ```yaml case
@@ -1206,7 +1489,12 @@ expect:
     diagnostics:
         - { level: error, marks: type="math", code: doenet-e0056 }
 expectedFailures:
-    cells: { ref: "#3075", reason: no error }
+    cells:
+        ref: "#3075"
+        reason: "no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "type=\"math\""'
 ```
 
 ### REFERENCES-1.10: what an extend holds is reached through the extend's own name; a reference with no name makes no names
@@ -1244,7 +1532,12 @@ name: a name in a list is reached through the list's extend
 doenetML: <list name="l"><math name="h">x</math> 2</list><list name="e" extend="$l"/><p>$e.h</p>
 expect: { shows: "x, 2 x, 2 x" }
 expectedFailures:
-    cells: { ref: "#3163", reason: $e.h is an unknown property }
+    cells:
+        ref: "#3163"
+        reason: "$e.h is an unknown property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$e.h"'
 ```
 
 ```yaml case
@@ -1255,7 +1548,12 @@ expect:
     diagnostics:
         - { level: error, marks: $sec1.t, code: doenet-e0104 }
 expectedFailures:
-    js: { ref: "#2674", reason: "a blank, with no error" }
+    js:
+        ref: "#2674"
+        reason: "a blank, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$sec1.t"'
 ```
 
 ---
@@ -1415,7 +1713,11 @@ steps:
       value: true
       expect: { shows: "[true] 1 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: the bridge reads a cell no component marks rendered (math.hide) }
+    cells:
+        ref: "#3163"
+        reason: "the bridge reads a cell no component marks rendered (math.hide)"
+        fails:
+            - "after the load: Error: the cells bridge read cell 35 (math.hide), which no"
 ```
 
 ```yaml case
@@ -1429,7 +1731,12 @@ name: a list from a group of several is one item, the group
 doenetML: <group name="g"><math>1</math><math>x</math></group><p><list name="l" extend="$g"/></p><p>$l.numItems</p>
 expect: { shows: "1 x 1 x 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a <list> from a <group> is refused }
+    cells:
+        ref: "#3163"
+        reason: "a <list> from a <group> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -1437,7 +1744,12 @@ name: a list from a collection is its items
 doenetML: <p name="q"><math>1</math><math>x</math></p><p><collect name="c" from="$q" componentType="math"/></p><p><list name="l" extend="$c"/></p><p>$l.numItems</p>
 expect: { shows: "1x 1, x 1, x 2" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a <list> from a <collect> is refused }
+    cells:
+        ref: "#3163"
+        reason: "a <list> from a <collect> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -1448,8 +1760,16 @@ expect:
     diagnostics:
         - { level: info, marks: <number extend="$t"/>, code: doenet-i0053 }
 expectedFailures:
-    js: { ref: "#3235", reason: the flat document shows the missing <number> as NaN }
-    cells: { ref: "#3075", reason: no info }
+    js:
+        ref: "#3235"
+        reason: "the flat document shows the missing <number> as NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "<number extend=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -1543,7 +1863,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a bare reference to a line in a text is an error, no default prop
+        reason: "a bare reference to a line in a text is an error, no default prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$l"'
+            - 'after the load: unexpected error cells-no-default-prop at "<text>$l</text>"'
 ```
 
 ```yaml case
@@ -1667,8 +1991,16 @@ name: a reference to the root's own part sees the extend's
 doenetML: '<section name="s"><title>Old</title><p>This section: $s.title</p></section><section extend="$s"><title>New</title></section>'
 expect: { shows: "This section: Old This section: New" }
 expectedFailures:
-    js: { ref: "#3236", reason: the extend's $s.title is the source's }
-    cells: { ref: "#3163", reason: the extend's $s.title is the source's }
+    js:
+        ref: "#3236"
+        reason: "the extend's $s.title is the source's"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "the extend's $s.title is the source's"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

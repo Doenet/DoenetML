@@ -65,6 +65,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a <repeat> whose for is another repeat is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$rounded\"'
 ```
 
 ```yaml case
@@ -77,10 +80,19 @@ expect:
 expectedFailures:
     js:
         ref: "#3189"
-        reason: a warning at the repeat, then an error at each `$v`, with a box in each iteration
+        reason: "a warning at the repeat, then an error at each `$v`, with a box in each iteration"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "indexName=\"v\""'
+            - 'after the load: unexpected error doenet-e0105 at "$v"'
+            - 'after the load: unexpected warning doenet-w0189 at "<repeatForSequence from=\"1\" to=\"2\"'
     cells:
         ref: "#3163"
-        reason: one error, but at the whole tag, with a box in place of the repeat
+        reason: "one error, but at the whole tag, with a box in place of the repeat"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "indexName=\"v\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<repeatForSequence from=\"1\" to=\"2\"'
 ```
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
@@ -127,6 +139,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "$r[$n].t, an index from a value then a name, is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "$r[$n].t"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$n].t"'
 ```
 
 ```yaml case
@@ -137,6 +154,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "$r[2][1], an index into the repeat an iteration holds, is cells-uncopyable-type: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$r[2][1]"'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
@@ -194,6 +214,8 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "an iteration withheld at a reload comes back empty: its input's value is not saved"
+        fails:
+            - "after step 6 (typeMath): shows"
 ```
 
 ```yaml case
@@ -261,7 +283,12 @@ expect:
     diagnostics:
         - { level: error, marks: for="2 $t", code: doenet-e0081 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "no error: a math and a text in a for are iterated" }
+    cells:
+        ref: "#3163"
+        reason: "no error: a math and a text in a for are iterated"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "for=\"2 $t\""'
 ```
 
 ```yaml case
@@ -281,7 +308,11 @@ name: a group of several is one item
 doenetML: '<group name="g"><text>a</text><text>b</text></group><repeat for="$g" valueName="v"><p>item: $v</p></repeat>'
 expect: { shows: "ab item: ab" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a group of several in for is iterated child by child }
+    cells:
+        ref: "#3163"
+        reason: "a group of several in for is iterated child by child"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -292,6 +323,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a <repeat> whose for is another repeat is cells-unsupported, and $d.P is cells-unknown-prop: error boxes"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
+            - 'after the load: unexpected error cells-unknown-prop at "$d.L"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$data\" valueName=\"d\"><'
 ```
 
 ```yaml case
@@ -305,6 +341,8 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: 'for="$g1 $g2", two references, is cells-unsupported: an error box'
+        fails:
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g1 $g2\" valueName=\"d\"'
 ```
 
 ---

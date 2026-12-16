@@ -1,0 +1,14 @@
+{
+    "extends": "../../tsconfig.build.json",
+    // Not a composite project: the document imports the cells bridge, the
+    // loader and their helpers from `doenetml-worker/src/cells` (ADR 0120,
+    // "While both exist"), which lie outside this package.
+    "compilerOptions": {
+        "composite": false,
+        "incremental": false,
+        "noEmit": true,
+        "types": ["vite/client"]
+    },
+    "include": ["./src/**/*.ts"],
+    "exclude": ["node_modules", "**/dist/**/*", "./**/*.test.ts"]
+}

@@ -632,19 +632,77 @@ describe("renderer actions", () => {
         expect(xs()).toEqual(shuffled[0] === "1" ? ["8", "-3"] : ["1", "8"]);
     });
 
-    it("draws a shuffled choice input's choices in the order drawn, the same on every load (ADR 0053)", async () => {
-        const source = `<choiceInput shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice></choiceInput>
+    // A shuffled choice input's choices are sent in the order drawn, with
+    // their ids assigned in that order (#3307): what is sent does not tell
+    // the order the author wrote them in, and `choiceOrder` draws them as
+    // sent.
+    it("sends a shuffled choice input's choices in the order drawn, the same on every load (ADR 0053, #3307)", async () => {
+        const source = `<choiceInput name="ci" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice></choiceInput>
 <choiceInput shuffleOrder preserveLastChoice><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
-<choiceInput><choice>a</choice><choice>b</choice></choiceInput>`;
-        const orders = async () =>
-            byName((await load(source)).flatDast(), "choiceInput").map(
-                (e) => (e.data as any).props.choiceOrder,
-            );
-        const [shuffled, last, plain] = await orders();
-        expect([...shuffled].sort()).toEqual([1, 2, 3, 4]);
-        expect(last[2]).toBe(3);
-        expect(plain).toEqual([1, 2]);
-        expect(await orders()).toEqual([shuffled, last, plain]);
+<choiceInput><choice>a</choice><choice>b</choice></choiceInput>
+<p><text>$ci</text></p>`;
+        const sent = async () => {
+            const bridge = await load(source);
+            const root = bridge.flatDast();
+            const inputs = byName(root, "choiceInput").map((e: any) => {
+                const ids = e.children
+                    .filter((c: any) => typeof c !== "string")
+                    .map((c: any) => c.id);
+                return {
+                    id: e.data.id,
+                    order: e.data.props.choiceOrder,
+                    ids,
+                    texts: ids.map(
+                        (id: number) => (root.elements[id] as any).children[0],
+                    ),
+                };
+            });
+            return { bridge, inputs };
+        };
+        const { bridge, inputs } = await sent();
+        const [shuffled, last, plain] = inputs;
+        expect(shuffled.order).toEqual([1, 2, 3, 4]);
+        expect([...shuffled.texts].sort()).toEqual(["a", "b", "c", "d"]);
+        expect(shuffled.ids).toEqual([...shuffled.ids].sort((a, b) => a - b));
+        expect(last.texts[2]).toBe("c");
+        expect(plain.texts).toEqual(["a", "b"]);
+        expect((await sent()).inputs.map((i) => i.texts)).toEqual(
+            inputs.map((i) => i.texts),
+        );
+        // Place 1 is the choice sent first.
+        bridge.dispatch({
+            component: "choiceInput",
+            actionName: "updateSelectedIndices",
+            componentIdx: shuffled.id,
+            args: { selectedIndices: [1] },
+        });
+        const [text] = byName(bridge.flatDast(), "text") as any[];
+        expect(text.data.props.value).toBe(shuffled.texts[0]);
+    });
+
+    // A Parsons problem's blocks too: sent as its source column shows them,
+    // and a block named by its place there (#3307).
+    it("sends a Parsons problem's blocks in the order drawn, and places the block the renderer names (#3307)", async () => {
+        const bridge = await load(
+            `<parsons name="pz"><block>one</block><block>two</block><block>three</block><block>four</block></parsons>`,
+        );
+        const [parsons] = byName(bridge.flatDast(), "parsons") as any[];
+        const { blocks, initialOrder } = parsons.data.props;
+        expect(initialOrder).toEqual([1, 2, 3, 4]);
+        expect(blocks).toEqual([...blocks].sort((a, b) => a - b));
+        bridge.dispatch({
+            component: "parsons",
+            actionName: "updateArrangement",
+            componentIdx: parsons.data.id,
+            args: { order: [1], indents: [0] },
+        });
+        const [after] = byName(bridge.flatDast(), "parsons") as any[];
+        expect(after.data.props.allSolutionOrder).toEqual([1]);
+        // The block placed is the one shown first.
+        const first = bridge._componentById.get(blocks[0])!;
+        expect(
+            bridge.table.value(bridge.table.cell(first, "solutionRow")!),
+        ).toBe(1);
     });
 
     it("moves an entry of a point list to its source, and a click on it presses what names it (ADR 0041)", async () => {
@@ -3355,7 +3413,9 @@ describe("values, chemistry, markup and math operators", () => {
             ["<insert>", "added"],
             ".",
         ]);
-        expect(answer).toEqual(["<solution>", ["<p>", "3"]]);
+        // Closed, it holds nothing yet: what it holds is sent once it is
+        // opened, as a solution's is (#3307).
+        expect(answer).toBe("<solution>");
         expect((byName(root, "solution")[0] as any).data.props).toMatchObject({
             sectionName: "Answer",
             open: false,
