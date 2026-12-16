@@ -223,24 +223,29 @@ spec! {
         expect { "m2.P.x" = 4, "m.P.x" = 3 }
     }
 
-    case "an extend of a module shows the same module" {
+    // An extend shows the same module, so it can't change an attribute
+    // the module declares: an error, and the extend is boxed
+    // (REFERENCES-1.9).
+    case "an extend of a module can't set its attribute" {
         doenet r#"<module name="m">
                     <moduleAttributes><text name="item">who?</text></moduleAttributes>
                     <text name="t">Hello $item!</text>
                   </module>
                   <module extend="$m" item="plant" name="m2" />"#;
-        expect { "m2.t.value" = "Hello who?!" }
-        diagnostics ["cells-unsupported-attribute"]
+        expect { "m.t.value" = "Hello who?!" }
+        diagnostics ["doenet-e0060"]
     }
 
-    case "an attribute its moduleAttributes does not declare is unsupported" {
+    // An attribute the module doesn't declare is one it doesn't have
+    // (DIAGNOSTICS-2.8): the copy is made without it.
+    case "an attribute its moduleAttributes does not declare is an error" {
         doenet r#"<module name="m">
                     <moduleAttributes><text name="item">who?</text></moduleAttributes>
                     <text name="t">Hello $item!</text>
                   </module>
                   <module copy="$m" thing="plant" name="m2" />"#;
         expect { "m2.t.value" = "Hello who?!" }
-        diagnostics ["cells-unsupported-attribute"]
+        diagnostics ["doenet-e0004"]
     }
 
     // The current core's "a module attribute replaces a default whose

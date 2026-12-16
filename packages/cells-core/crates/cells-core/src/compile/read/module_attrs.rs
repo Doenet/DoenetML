@@ -70,6 +70,35 @@ impl Reader<'_> {
             .flatten()
     }
 
+    /// Whether `module`'s `<moduleAttributes>` declares an attribute named
+    /// `name`: a component of that name there, written in the module or
+    /// cloned into it by the `copy` or `extend` it is. What reports an
+    /// attribute nothing read on a module asks it (DIAGNOSTICS-2.8,
+    /// REFERENCES-1.9).
+    pub(in crate::compile) fn module_declares(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        module: ElemId,
+        name: &str,
+    ) -> bool {
+        let elems = &self.outlined(t).elems;
+        let strings = &self.dast.strings;
+        (0..elems.len()).map(ElemId::from_index).any(|e| {
+            let el = &elems[e.index()];
+            el.name != StrId::NONE
+                && strings.get(el.name).trim() == name
+                && self.declares_module_attr(ar, t, e)
+                && self.module_holding(ar, t, e) == Some(module)
+        })
+    }
+
+    /// Whether element `e` is written as an `extend`, which shows its
+    /// referent.
+    pub(in crate::compile) fn is_extend_elem(&self, t: TemplateId, e: ElemId) -> bool {
+        is_extend(&self.outlined(t).elems[e.index()])
+    }
+
     /// The attribute `module`, as written, writes of element `e`'s name;
     /// none on a clone or an `extend`. Matched exactly (NAME-0, D51), as
     /// the current core does.

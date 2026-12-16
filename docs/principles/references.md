@@ -1130,8 +1130,6 @@ expect:
     shows: I like apple. ⟦e0060⟧
     diagnostics:
         - { level: error, marks: <module extend="$m" item="banana"/>, code: doenet-e0060 }
-expectedFailures:
-    cells: { ref: "#3163", reason: <moduleAttributes> is an unknown tag }
 ```
 
 ```yaml case

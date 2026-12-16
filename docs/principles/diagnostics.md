@@ -962,7 +962,7 @@ expect:
         - { level: error, marks: b="2", code: doenet-e0004 }
 expectedFailures:
     js: { ref: "#2825", reason: no box after a tag with an attribute in error }
-    cells: { ref: "#3075", reason: "`<module>` is an unsupported tag" }
+    cells: { ref: "ADR 0021, #3075", reason: the attribute's error is marked at the whole tag }
 ```
 
 ```yaml case

@@ -39,7 +39,16 @@ impl Linking<'_, '_> {
             }
         }
         for (node, error) in unread {
-            if matches!(error, Error::UnsupportedAttribute { .. }) {
+            let error = match error {
+                Error::UnsupportedAttribute { tag, attr } if tag == "module" => {
+                    self.module_attribute_error(&at, node, tag, attr)
+                }
+                error => error,
+            };
+            if matches!(
+                error,
+                Error::UnsupportedAttribute { .. } | Error::UndeclaredModuleAttribute { .. }
+            ) {
                 found.push(Diagnostic::error(Some(node), &error));
                 continue;
             }
@@ -55,6 +64,34 @@ impl Linking<'_, '_> {
                 .box_in_place(&self.rd.settled().templates, self.tables, t, e, error);
         }
         found
+    }
+
+    /// The error of attribute `attr`, which nothing read, on the `<module>`
+    /// at `node` (ADR 0117): an `extend` writing one its module declares
+    /// can't change it (`e0060`, REFERENCES-1.9), and boxes the extend;
+    /// one the module doesn't declare is an attribute it doesn't have
+    /// (`e0004`, DIAGNOSTICS-2.8). One it declares that nothing took (on
+    /// a container, which reads more than its content) stays unsupported.
+    fn module_attribute_error(
+        &self,
+        at: &HashMap<NodeId, (TemplateId, ElemId)>,
+        node: NodeId,
+        tag: String,
+        attr: String,
+    ) -> Error {
+        let Some(&(t, e)) = at.get(&node) else {
+            return Error::UnsupportedAttribute { tag, attr };
+        };
+        if !self.rd.module_declares(self.ar, t, e, &attr) {
+            return Error::UndeclaredModuleAttribute { attr };
+        }
+        match self.rd.outlined(t).elems[e.index()].extend {
+            Some(extend) if self.rd.is_extend_elem(t, e) => Error::ExtendModuleAttribute {
+                referent: self.ar.ref_display(self.rd.dast, extend),
+                attr,
+            },
+            _ => Error::UnsupportedAttribute { tag, attr },
+        }
     }
 }
 
