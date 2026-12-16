@@ -136,9 +136,6 @@ pub struct Built {
     /// The answer whose credit each input shows (`Document::input_answer`),
     /// by input, made on first use.
     input_answers: std::sync::OnceLock<Vec<Option<CompIdx>>>,
-    /// The components by the name each was given, in table order, made on
-    /// first use: what a path's names are looked up in.
-    named: std::sync::OnceLock<HashMap<String, Vec<CompIdx>>>,
 }
 
 impl std::ops::Deref for Document {
@@ -225,7 +222,6 @@ impl Built {
             pressed: Vec::new(),
             watches: std::sync::OnceLock::new(),
             input_answers: std::sync::OnceLock::new(),
-            named: std::sync::OnceLock::new(),
         };
         built.sticky = built.sticky_tables();
         built.interactive = built.interactive_bits();
