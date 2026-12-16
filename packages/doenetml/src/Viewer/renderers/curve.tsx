@@ -199,7 +199,10 @@ export default React.memo(function Curve(props: UseDoenetRendererProps) {
             if (SVs.applyStyleToLabel) {
                 curveAttributes.label.strokeColor = lineColor;
             } else {
-                curveAttributes.label.strokeColor = "var(canvasText)";
+                curveAttributes.label.strokeColor = resolveLabelTextColor(
+                    SVs.labelTextStyle,
+                    darkMode,
+                );
             }
         } else {
             curveAttributes.label = {

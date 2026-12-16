@@ -19,6 +19,7 @@ import {
     isNotCoordinates,
 } from "../../utils/coordinateContent";
 import { levelFromSource } from "../../utils/decidedByDoenetML";
+import { returnWhereDrawnStateVariableDefinitions } from "../../utils/defaultStyleNumber";
 
 /**
  * Base class for the lists of graphical objects an author writes out:
@@ -171,6 +172,9 @@ export default class GraphicalValueList extends AuthoredValueList {
             variables[name] = entryVariableName(name);
         }
         variables.fixed = "entryFixed";
+        // Drawn as text outside a graph, an entry is in its list's
+        // container's text color, as a point there is (INHERITANCE-1.5).
+        variables.textStyleWhereDrawn = "textStyleWhereDrawn";
         return variables;
     }
 
@@ -268,6 +272,13 @@ export default class GraphicalValueList extends AuthoredValueList {
         const rowPrefix = this.listEntryComponentType;
         const shadowName = this.primaryStateVariableForDefinition;
         const childRendererVariables = this.listEntryChildRendererVariables;
+
+        // Its entries are drawn as text outside a graph in its container's
+        // text color, as a point there is (INHERITANCE-1.5).
+        Object.assign(
+            stateVariableDefinitions,
+            returnWhereDrawnStateVariableDefinitions(),
+        );
 
         // The values of a shadowed array of entries, each the array of its
         // coordinates (a polygon's `vertices`).

@@ -867,10 +867,8 @@ function pageTextStyleDefinition(): StyleDefinition {
  * first if the palette left it out, so the two cannot split apart in dark
  * mode), and any `*Word` the palette pinned for them.
  *
- * `highContrastColor` is a style's own color at text-contrast strength, which
- * every built-in palette also gives styles 2 and up as their text color. So a
- * palette may leave `textColor` off a style, and its text then matches its
- * graphics; the built-in palettes do so for style 1.
+ * `highContrastColor` is a style's own color at text-contrast strength, so a
+ * palette may leave `textColor` off a style.
  */
 function applyStyleColorToText(styleDef: StyleDefinition): void {
     if ("textColor" in styleDef) {

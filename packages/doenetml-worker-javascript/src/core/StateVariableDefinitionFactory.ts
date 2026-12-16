@@ -379,13 +379,24 @@ function createAdapterStateVariableDefinitions({
             );
         }
 
-        if (varName in adapterTargetComponent.state) {
+        // An object drawn as text outside a graph (a point's coordinates in a
+        // `<p>`) is drawn as the component that stands for it there, this
+        // adapter, which is in the style of its container, not the object's
+        // own (`styleNumberWhereDrawn`, INHERITANCE-1.5).
+        const adapterTargetVariableName =
+            varName === "styleNumber" &&
+            adapterTargetComponent.constructor.drawnAsTextOutsideGraph &&
+            "styleNumberWhereDrawn" in adapterTargetComponent.state
+                ? "styleNumberWhereDrawn"
+                : varName;
+
+        if (adapterTargetVariableName in adapterTargetComponent.state) {
             stateVarDef.returnDependencies = () => ({
                 adapterTargetVariable: {
                     dependencyType: "stateVariable",
                     componentIdx:
                         redefineDependencies.adapterTargetIdentity.componentIdx,
-                    variableName: varName,
+                    variableName: adapterTargetVariableName,
                 },
             });
         } else {
@@ -413,7 +424,10 @@ function createAdapterStateVariableDefinitions({
             }
         };
 
-        if (!attributeSpecification.noInverse) {
+        if (
+            !attributeSpecification.noInverse &&
+            adapterTargetVariableName === varName
+        ) {
             stateVarDef.inverseDefinition = async function ({
                 desiredStateVariableValues,
                 dependencyValues,

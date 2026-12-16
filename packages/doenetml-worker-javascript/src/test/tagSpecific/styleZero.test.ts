@@ -315,4 +315,46 @@ describe("Style 0, the page's text @group4", async () => {
             expect(infos[0].position.start.line).eq(5);
         },
     );
+
+    // What the reader sees: the color the renderer of each thing a `<p>`
+    // draws is sent, a point's coordinates drawn by the component standing
+    // for the point in prose, an entry of a list by the point renderer.
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+        "in a <p>, a graphical object's text is drawn in the <p>'s or group's text color, a reference's and a list entry's too",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<graph><point name="P" styleNumber="3">(1,1)</point></graph>
+<p name="p1"><point styleNumber="2">(2,2)</point> <vector styleNumber="2">(1,0)</vector> <line styleNumber="2" through="(0,0) (1,1)"/></p>
+<p name="p2" styleNumber="4"><point>(3,3)</point></p>
+<p name="p3">$P <point extend="$P" /></p>
+<p name="p4"><group styleNumber="4">$P <point extend="$P" /></group></p>
+<p name="p5"><list type="point">(4,4)</list> <list type="point"><point styleNumber="3">(5,5)</point></list></p>
+<p name="p6" styleNumber="4"><list type="point">(6,6)</list></p>
+`,
+            });
+            await core.returnAllStateVariables(false, true);
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            async function colorsDrawn(name: string) {
+                return rendererState[
+                    await resolvePathToNodeIdx(name)
+                ].childrenInstructions
+                    .filter((child: any) => child?.componentIdx !== undefined)
+                    .map((child: any) => {
+                        const sv =
+                            rendererState[child.componentIdx].stateValues;
+                        return (sv.textStyleWhereDrawn ?? sv.selectedStyle)
+                            .textColor;
+                    });
+            }
+            expect(await colorsDrawn("p1")).eqls(["black", "black", "black"]);
+            expect(await colorsDrawn("p2")).eqls(["#644CD6"]);
+            expect(await colorsDrawn("p3")).eqls(["black", "black"]);
+            expect(await colorsDrawn("p4")).eqls(["#644CD6", "#644CD6"]);
+            expect(await colorsDrawn("p5")).eqls(["black", "black"]);
+            expect(await colorsDrawn("p6")).eqls(["#644CD6"]);
+        },
+    );
 });

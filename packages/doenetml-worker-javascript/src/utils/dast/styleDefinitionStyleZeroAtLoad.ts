@@ -2,9 +2,9 @@
  * A `<styleDefinition>` that names style 0 (or a number below it) is an error
  * at its `styleNumber` attribute, decided when the document loads (`doenet-e0107`).
  * Style 0 is the page's text, which an author can't redefine: no palette or
- * style definition reaches it (INHERITANCE-1.5, #2695). A `styleNumber`
- * written with a reference (`styleNumber="$n"`) decides nothing at load; the
- * section's merge ignores such a definition when it does name style 0.
+ * style definition reaches it (INHERITANCE-1.5, #2695). Its `styleNumber`
+ * can't be written with a reference (`doenet-e0090`), so it is known here;
+ * the section's merge also ignores such a definition.
  */
 import { codedDiagnostic } from "../diagnostics";
 import type { DiagnosticRecord } from "@doenet/utils";

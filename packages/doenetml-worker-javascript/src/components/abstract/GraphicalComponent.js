@@ -3,9 +3,8 @@ import {
     STYLE_OVERRIDE_CATEGORIES,
     attributeSpecFromStyleAttribute,
     returnSelectedStyleStateVariableDefinition,
-    returnTextStyleWhereDrawnStateVariableDefinition,
 } from "@doenet/utils";
-import { PAGE_TEXT_STYLE } from "../../utils/defaultStyleNumber";
+import { returnWhereDrawnStateVariableDefinitions } from "../../utils/defaultStyleNumber";
 import {
     returnLabelAttributes,
     returnLabelStateVariableDefinitions,
@@ -162,44 +161,9 @@ export default class GraphicalComponent extends BaseComponent {
         Object.assign(stateVariableDefinitions, selectedStyleDefinition);
 
         if (this.drawnAsTextOutsideGraph) {
-            // Drawn as text outside a graph, the object is in the text color
-            // of its container's style, as a `<text>` there would be: the
-            // style number a `<text>` in its place would have. Its own
-            // `styleNumber`, written or default, doesn't color that text
-            // (INHERITANCE-1.5, #2695).
-            stateVariableDefinitions.styleNumberWhereDrawn = {
-                returnDependencies: () => ({
-                    sourceCompositeStyleNumber: {
-                        dependencyType: "sourceCompositeStateVariable",
-                        variableName: "styleNumber",
-                    },
-                    parentStyleNumber: {
-                        dependencyType: "parentStateVariable",
-                        variableName: "styleNumber",
-                    },
-                }),
-                definition({ dependencyValues, usedDefault }) {
-                    let styleNumberWhereDrawn = PAGE_TEXT_STYLE;
-                    if (
-                        dependencyValues.sourceCompositeStyleNumber != null &&
-                        !usedDefault.sourceCompositeStyleNumber
-                    ) {
-                        styleNumberWhereDrawn =
-                            dependencyValues.sourceCompositeStyleNumber;
-                    } else if (
-                        dependencyValues.parentStyleNumber != null &&
-                        !usedDefault.parentStyleNumber
-                    ) {
-                        styleNumberWhereDrawn =
-                            dependencyValues.parentStyleNumber;
-                    }
-                    return { setValue: { styleNumberWhereDrawn } };
-                },
-            };
-
             Object.assign(
                 stateVariableDefinitions,
-                returnTextStyleWhereDrawnStateVariableDefinition(),
+                returnWhereDrawnStateVariableDefinitions(),
             );
         }
 

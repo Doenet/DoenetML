@@ -31,8 +31,7 @@ import type { RawStyleDefinitions } from "../styleDefinitionHelpers";
  * Three expansion rules shape what a palette needs to say:
  * - A style that states no `textColor` writes its text in its own
  *   `highContrastColor`, dark mode and pinned words included (see
- *   `applyStyleColorToText`). The built-in palettes leave `textColor` off
- *   style 1 and so get exactly that.
+ *   `applyStyleColorToText`).
  * - Lines and markers render fully opaque unless the style states
  *   `lineOpacity` / `markerOpacity` (see `applyFullGraphicOpacity`). A
  *   palette that wants a softer stroke states the opacity, and its colors

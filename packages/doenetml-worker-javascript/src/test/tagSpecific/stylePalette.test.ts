@@ -468,7 +468,12 @@ describe("Style palette tag tests @group4", async () => {
             // styles, so 11 cycles to 1) paints its text in style 1's color.
             expect(await textColorOf("wrapped")).eq("#1f77b4");
 
-            // The palette owns style 1's graphics.
+            // The palette owns style 1's graphics, and doesn't reach those of
+            // unstyled text, style 0.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("t")].stateValues
+                    .selectedStyle.lineColor,
+            ).eq("black");
             expect(
                 stateVariables[await resolvePathToNodeIdx("wrapped")]
                     .stateValues.selectedStyle.lineColor,
@@ -480,13 +485,15 @@ describe("Style palette tag tests @group4", async () => {
         "a styleDefinition can still paint style 1's text on top of a palette",
         { tags: ["internal"] },
         async () => {
-            // Unstyled text is style 0, the page's text, so a styleDefinition
-            // for style 1 doesn't reach it (#2695).
+            // It paints text written in style 1. Unstyled text is style 0,
+            // the page's text, which a styleDefinition for style 1 doesn't
+            // reach (#2695).
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <stylePalette palette="categorical" />
 <styleDefinition styleNumber="1" textColor="green" />
 <text name="t">hello</text>
+<text name="one" styleNumber="1">hello</text>
 `,
             });
 
@@ -496,6 +503,12 @@ describe("Style palette tag tests @group4", async () => {
                 "t",
             );
             expect(style.textColor).eq("black");
+            const styleOne = await selectedStyleOf(
+                core,
+                resolvePathToNodeIdx,
+                "one",
+            );
+            expect(styleOne.textColor).eq("green");
         },
     );
 
