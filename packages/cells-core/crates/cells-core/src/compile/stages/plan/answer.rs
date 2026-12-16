@@ -1241,6 +1241,7 @@ impl<'a> Planning<'a> {
                     valueChanged: Source::given(0.0),
                     // Its default (`plan_display`).
                     labelPosition: Source::absent(),
+                    label: Source::absent(),
                 }
                 .into_vec();
                 bi
@@ -1821,6 +1822,7 @@ impl<'a> Planning<'a> {
             ),
             valueChanged: Source::given(0.0),
             labelPosition: Source::absent(),
+            label: Source::absent(),
         }
         .into_vec();
         Ok(mi)
@@ -1947,6 +1949,7 @@ impl<'a> Planning<'a> {
             value: Source::Leaf(Leaf::GivenText(Some(empty))),
             valueChanged: Source::given(0.0),
             labelPosition: Source::absent(),
+            label: Source::absent(),
         }
         .into_vec();
         Ok(ti)

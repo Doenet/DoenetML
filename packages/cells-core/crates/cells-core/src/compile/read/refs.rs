@@ -121,10 +121,9 @@ impl<'a> SourceReader<'a> {
     /// The last `<label>` child of element `e` of template `t`, as written,
     /// when its type has no prop named `label` (ADR 0075).
     fn label_child(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        // Read before a `label` prop, which stands for a label where there
+        // is no child (INHERITANCE-1.9): the child keeps its markup.
         let el = &self.outlined(t).elems[e.index()];
-        if el.component_type.prop_index("label").is_some() {
-            return None;
-        }
         el.children.iter().rev().find_map(|ch| match *ch {
             Child::Elem(k) => {
                 let node = self.outlined(t).elems[k.index()].node;

@@ -14,6 +14,7 @@ mod entries;
 mod fix;
 mod items;
 mod iterates;
+mod label;
 mod lists;
 mod over_iterations;
 mod planner;
@@ -336,6 +337,7 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
+        self.plan_label(t, e)?;
         self.plan_links(t, e)?;
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
