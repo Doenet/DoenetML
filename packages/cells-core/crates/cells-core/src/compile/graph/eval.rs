@@ -61,8 +61,9 @@ pub(crate) struct Constants<'a, 'c> {
     nonconst: Vec<bool>,
     /// Per need of `g.needs`, what it comes to.
     verdicts: Vec<Verdict>,
-    /// Each node's range, once computed.
-    memo: Vec<Option<Range>>,
+    /// The range of each node computed so far: sparse, since a check
+    /// computes few ranges and a graph has a node per port (#3021).
+    memo: FxMap<GraphNode, Range>,
     /// Each node's later definitions, by position in `g.later`.
     later: FxMap<GraphNode, Vec<usize>>,
     /// Who reads each node, through a definition or as a hold's flag:
@@ -112,6 +113,9 @@ impl<'a, 'c> Constants<'a, 'c> {
         for v in 0..n {
             reader_start[v + 1] = reader_start[v] + count[v];
         }
+        // Free what only building the readers needs before `settle`, where a
+        // load's heap peaks (#3021).
+        drop(count);
         let mut fill = reader_start.clone();
         let mut readers = vec![GraphNode::NONE; reader_start[n] as usize];
         let mut place = |v: GraphNode, u: GraphNode| {
@@ -126,6 +130,8 @@ impl<'a, 'c> Constants<'a, 'c> {
         for &(s, f) in &holds {
             place(f, s);
         }
+        drop(fill);
+        drop(holds);
         let verdicts = g
             .needs
             .iter()
@@ -140,7 +146,7 @@ impl<'a, 'c> Constants<'a, 'c> {
             c,
             nonconst: vec![false; n],
             verdicts,
-            memo: vec![None; n],
+            memo: FxMap::default(),
             later,
             reader_start,
             readers,
@@ -157,7 +163,7 @@ impl<'a, 'c> Constants<'a, 'c> {
     fn settle(&mut self) {
         loop {
             self.mark();
-            self.memo.iter_mut().for_each(|m| *m = None);
+            self.memo.clear();
             let mut changed = false;
             for k in 0..self.g.needs.len() {
                 if self.verdicts[k] == Verdict::Unstable {
@@ -397,7 +403,7 @@ impl<'a, 'c> Constants<'a, 'c> {
 
     /// The range of node `n`: ⊤ when it is no constant.
     pub(crate) fn range(&mut self, n: GraphNode) -> Range {
-        if let Some(r) = self.memo[n.index()] {
+        if let Some(&r) = self.memo.get(&n) {
             return r;
         }
         // Depth first, each node after what it reads; a node met again
@@ -406,31 +412,31 @@ impl<'a, 'c> Constants<'a, 'c> {
         let mut open = FxMap::default();
         let mut stack = vec![(n, false)];
         while let Some((u, ready)) = stack.pop() {
-            if self.memo[u.index()].is_some() {
+            if self.memo.contains_key(&u) {
                 continue;
             }
             if self.nonconst[u.index()] {
-                self.memo[u.index()] = Some(Range::Top);
+                self.memo.insert(u, Range::Top);
                 continue;
             }
             if ready {
                 open.remove(&u);
                 let r = self.compute(u);
-                self.memo[u.index()] = Some(r);
+                self.memo.insert(u, r);
                 continue;
             }
             if open.insert(u, ()).is_some() {
-                self.memo[u.index()] = Some(Range::Top);
+                self.memo.insert(u, Range::Top);
                 continue;
             }
             stack.push((u, true));
             for v in self.deps(u) {
-                if self.memo[v.index()].is_none() {
+                if !self.memo.contains_key(&v) {
                     stack.push((v, false));
                 }
             }
         }
-        self.memo[n.index()].unwrap_or(Range::Top)
+        self.memo.get(&n).copied().unwrap_or(Range::Top)
     }
 
     /// What node `u`'s range is computed from.
@@ -466,7 +472,7 @@ impl<'a, 'c> Constants<'a, 'c> {
 
     /// The range of what has computed: ⊤ for what has not.
     fn known(&self, v: GraphNode) -> Range {
-        self.memo[v.index()].unwrap_or(Range::Top)
+        self.memo.get(&v).copied().unwrap_or(Range::Top)
     }
 
     /// The range of the read `u -> v`: ⊤ for a read of the missing value.
@@ -512,21 +518,26 @@ impl<'a, 'c> Constants<'a, 'c> {
             Def::Given(None) | Def::Const(None) | Def::Unset => Range::Top,
             Def::Alias(v) => self.read(u, *v),
             // A math constant's number, as the engine evaluates it.
-            Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)), inputs) => match inputs[..] {
-                [x] if self.edge(u, x) != Verdict::Missing => self.math_value(x),
-                _ => Range::Top,
-            },
-            Def::Op(GraphOp::Spec(spec), inputs) => {
-                let rs: Vec<Range> = inputs.iter().map(|&v| self.read(u, v)).collect();
-                apply(*spec, &rs, 0)
-            }
-            // A symbolic template: its value is the engine's.
-            Def::Op(GraphOp::Template(_), _) => Range::Top,
-            Def::VecOut(head, k) => match &self.g.defs[head.index()] {
-                Def::Op(GraphOp::Spec(spec), inputs) => {
-                    let rs: Vec<Range> = inputs.iter().map(|&v| self.read(*head, v)).collect();
-                    apply(*spec, &rs, *k as usize)
+            Def::Op(op, inputs) => match **op {
+                GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)) => match inputs[..] {
+                    [x] if self.edge(u, x) != Verdict::Missing => self.math_value(x),
+                    _ => Range::Top,
+                },
+                GraphOp::Spec(spec) => {
+                    let rs: Vec<Range> = inputs.iter().map(|&v| self.read(u, v)).collect();
+                    apply(spec, &rs, 0)
                 }
+                // A symbolic template: its value is the engine's.
+                GraphOp::Template(_) => Range::Top,
+            },
+            Def::VecOut(head, k) => match &self.g.defs[head.index()] {
+                Def::Op(op, inputs) => match **op {
+                    GraphOp::Spec(spec) => {
+                        let rs: Vec<Range> = inputs.iter().map(|&v| self.read(*head, v)).collect();
+                        apply(spec, &rs, *k as usize)
+                    }
+                    GraphOp::Template(_) => Range::Top,
+                },
                 _ => Range::Top,
             },
         }
@@ -799,10 +810,12 @@ fn check_sequence(
     let tpl = &c.plans.templates[t.index()];
     let node = tpl.row(e).node;
     let Some((op, args)) = tpl.plan(e).props.iter().find_map(|s| match s {
-        Source::Flow(Flow::Op(
-            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })),
-            args,
-        )) => Some((*op, args)),
+        Source::Flow(Flow::Op(spec, args)) => match **spec {
+            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
+                Some((op, args))
+            }
+            _ => None,
+        },
         _ => None,
     }) else {
         return Ok(());
