@@ -344,7 +344,9 @@ expect: { shows: 3.1 3.1 3.1 }
 3. **Where a value is read, a wrapper of one stands for its component and an input for its
    value:** in a value tag's content, a list, a sort, an operator or an attribute, `$g` of a group
    holding one `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is
-   content there: a type mismatch (VALUES-1.4). So no linked input lands where a value is read.
+   content there: a type mismatch (VALUES-1.4), except that a wrapper of several as an item of a
+   list, a sort or a shuffle is decided by the exception below. So no linked input lands where a
+   value is read.
 
 **Examples.**
 | Written | Result |
@@ -356,22 +358,31 @@ expect: { shows: 3.1 3.1 3.1 }
 | `<p name="p">a <mathInput name="mi" prefill="1"/></p>$p` | shows `a [1] a [1]`. Type `2` in `mi`: `a [2] a [2]` |
 | `<group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>` | shows `[7] 7` |
 | `<answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>` | shows `[answer] false`. Type `x` in `mi`, submit `a`: `[answer] true` |
+| `<list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>` | shows `1 x ＿`, a warning at `$l` |
 
 **Exceptions.**
 - What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
 - Where an input may be written at all: REFERENCES-1.11.
 - A hidden input's value is shown: INHERITANCE-2.4.
+- A group of several as an item of a list whose `type` converts its entries, and a group holding a
+  list or other collection as an item of a list, a sort or a shuffle: LISTS-2.11 (an error at
+  load). Otherwise a group of several in a list, sort or shuffle is one content item: LISTS-2.5.
 
 **Why.** "A reference to an input is the value the reader entered" is a long-standing author idiom;
 `extend` with the input's tag is how to show the input twice.
 
-**Related.** REFERENCES-1.2, REFERENCES-1.11, LISTS-2.4, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2,
-INHERITANCE-2.4.
+**Related.** REFERENCES-1.2, REFERENCES-1.11, LISTS-2.4, LISTS-2.5, LISTS-2.11, LISTS-2.9,
+LISTS-1.7, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2, INHERITANCE-2.4.
 
-**Status.** Open: #3192. Known violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`,
-`<choice>` or `<ref>` shows the linked input for `$g` where it should read its value; a wrapper of
-one isn't typed at load as its input's value; a wrapper of several is read, not a mismatch; what a
-wrapper holds is counted as the document runs).
+**Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known
+violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the
+linked input for `$g` where it should read its value; a wrapper of one isn't typed at load as its
+input's value; a wrapper of several is read, not a mismatch, also when it is an item of a list read
+where a value is read (`<sum>$l</sum>`, `<math>($l)</math>`, `<point xs="$l"/>`); what a wrapper
+holds is counted as the document runs; a wrapper of one input in a `<sort>` is sorted as a linked
+input), #3163 (the cells core: a list holding a group of several, read where a value is read, and a
+wrapper of one input in a list or a sort, are an error for another reason, at the tag that reads
+it).
 
 **Cases.**
 
@@ -446,6 +457,59 @@ expectedFailures:
     cells: { ref: "#3163", reason: a bare $aw is refused }
 ```
 
+```yaml case
+name: a wrapper of one input, as an item of a list, is the input's value
+doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><list>$g 1</list>
+expect: { shows: "[2] 2, 1" }
+expectedFailures:
+    cells: { ref: "#3163", reason: "an error at the <list>, for another reason: `g` has no default prop" }
+```
+
+```yaml case
+name: a wrapper of one input, as an item of a sort, is the input's value
+doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><sort>$g 1</sort>
+expect: { shows: "[2] 1, 2" }
+expectedFailures:
+    js: { ref: "#2727", reason: "the input is sorted as a linked input, shown as an input: `[2]1, [2]`" }
+    cells: { ref: "#3163", reason: "an error at the <sort>, for another reason: `g` has no default prop" }
+```
+
+```yaml case
+name: a list holding a group of several, in a sum, is a type mismatch
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>
+expect:
+    shows: 1 x ＿
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    js: { ref: "#2727", reason: "the group's maths are read: 1 + x, with no warning" }
+    cells: { ref: "#3163", reason: "an error at the <sum>, for another reason: `l` has no default prop" }
+```
+
+```yaml case
+name: a list holding a group of several, in brackets in a math, is a type mismatch
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><math>($l)</math></p>
+expect:
+    shows: 1 x ＿
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    js: { ref: "#2727", reason: "the group's maths are read: 1 x, with no warning" }
+    cells: { ref: "#3163", reason: "an error at the <math>, for another reason: `l` has no default prop" }
+```
+
+```yaml case
+name: a list holding a group of several, in a point's xs, is a type mismatch
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><point xs="$l"/></p>
+expect:
+    shows: 1 x ＿
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    js: { ref: "#2727", reason: "the group's maths are read: (1, x), with no warning" }
+    cells: { ref: "#3163", reason: "an error at the <point>, for another reason: a point with 1 coordinates is unsupported" }
+```
+
 ### REFERENCES-1.11: an input you write is shown where you write it
 
 **Rule.** An input written as a tag is an input, shown where it is written, never a value. So it may
@@ -476,6 +540,7 @@ pastes an input (COPIES-1.1): it is a new input where the copy is written, under
 | `<math><mathInput/></math><p>a</p>` | shows an error box, then `a`; an error at `<mathInput/>` (today `e0100`) |
 | `<tally><group><mathInput/> <math>4</math></group></tally>` | shows an error box, then `1`; an error at `<mathInput/>` |
 | `<shuffle><group><mathInput/> text</group></shuffle>` | shows `[] text` |
+| `<list type="math"><mathInput/> 3</list>` | shows `＿, 3`, then an error box; an error at `<mathInput/>` |
 | `<choiceInput inline><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>` | an error at `<textInput prefill="alpha"/>` |
 | `<boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</choice><choice>b</choice></choiceInput>` | an error at `inline="$b"` (today `e0090`) |
 | `<mathInput name="mi" prefill="1"/><ref to="$mi">go to $mi</ref>` | shows `[1] go to 1` |
@@ -487,20 +552,22 @@ an input read as a number; the error says where it belongs.
 
 **Related.** REFERENCES-1.3, LISTS-2.5, COPIES-1.1, DIAGNOSTICS-1.1, TYPES-2.5.
 
-**Status.** Holds.
+**Status.** Known violations: #2857 (the JavaScript core: an input written as an item of a list
+shows its error box in the item's place, not `＿` with the box after the list).
 
 **Cases.**
 
 ```yaml case
 principle: LISTS-2.8
-name: an input in a group in a list of maths is an error, as in any list of values
-doenetML: <list type="math"><group><mathInput/> 4</group> 3</list>
+name: an input in a list of maths is an error, as in any list of values
+doenetML: <list type="math"><mathInput/> 3</list>
 expect:
-    shows: ⟦e0100⟧ 4, 3
+    shows: ＿, 3 ⟦e0100⟧
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a group in a list of values: cells-no-default-prop" }
+    js: { ref: "#2857", reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`" }
+    cells: { ref: "#3075", reason: "shows `＿, 3`, with no error at the input" }
 ```
 
 ```yaml case

@@ -120,8 +120,10 @@ expectedFailures:
   group's items stay without them;
 - an inner list, and each iteration of a repeat, is one item of the outer list: a repeat whose
   template holds a list of two shows `1, 9, 2, 9`;
-- one item that can't sit in a list (a block such as a `<p>`) turns the list's commas off; an
-  error box is inline when what it marks is, so in an inline item it leaves the commas on;
+- one item that can't sit in a list (a block such as a `<p>`) turns the list's commas off. In an
+  iteration of a repeat, an error box is inline when what it marks is, so in an inline iteration
+  it leaves the commas on. An item of a `<list>`, a `<sort>` or a `<shuffle>` never holds an error
+  box: an item in error shows `＿`, and the box follows the list (DIAGNOSTICS-2.5);
 - an empty item and a hidden item are skipped, so no comma is doubled;
 - whitespace between items becomes the comma;
 - a reference to a list keeps its commas;
@@ -669,8 +671,9 @@ position still counts them. Points and vectors sort as they are. Objects and con
 a math: to sort it with maths, write `<math><m>…</m></math>`.
 
 **An input written as an item is an error** at load, at the input: it is shown where it is
-written, and a list shows no children. Write it outside with a name and put `$name` in the list.
-This holds for every tag that reads its children rather than showing them (REFERENCES-1.3).
+written, and a list shows no children. The item shows `＿`, and the error box follows the list
+(DIAGNOSTICS-2.5). Write it outside with a name and put `$name` in the list. This holds for every
+tag that reads its children rather than showing them (REFERENCES-1.3).
 
 **Examples.**
 
@@ -685,7 +688,7 @@ This holds for every tag that reads its children rather than showing them (REFER
 | `<sort><p>b</p><p>a</p></sort>`                                                                                                                        | shows an error box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
 | `<sort sortByProp="text"><p>b</p><p>a</p></sort>`                                                                                                      | shows `a b`                                                                           |
 | `<sort>$nothing 3 1</sort>`                                                                                                                            | shows `1, 3, ＿` and an error box; an error at `$nothing`                                    |
-| `<list><mathInput/></list>`                                                                                                                            | shows an error box; an error at `<mathInput/>` (today `e0100`)                               |
+| `<list><mathInput/></list>`                                                                                                                            | shows `＿` and an error box; an error at `<mathInput/>` (today `e0100`)                       |
 | `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                      |
 
 **Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
@@ -700,7 +703,9 @@ one type is what makes an index, a property after an item and a sort mean one th
 **Status.** Known violations: #2569 (a `copy` with another `type` and a wrapper of several the
 DoenetML doesn't reveal are not checked at load; text beside a reference isn't read as its type;
 `e0077`'s suggested `<collect>` names one tag), #2581 (a `<math>` whose content doesn't parse is a
-blank with no diagnostic).
+blank with no diagnostic), #2857 (the JavaScript core: an input written as an item shows its error
+box in the item's place, not `＿` with the box after the list), #3312 (a list of groups of several
+shows no commas between its items).
 
 **Cases.**
 
@@ -745,6 +750,15 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list of groups of several shows commas between its items
+doenetML: <list><group><math>1</math><math>x</math></group><group><math>1</math><math>x</math></group></list>
+expect: { shows: "1 x, 1 x" }
+expectedFailures:
+    js: { ref: "#3312", reason: "no commas between the groups: `1x1x`" }
+    cells: { ref: "#3312", reason: "no commas between the groups: `1x1x`" }
+```
+
+```yaml case
 name: a sort of a group of several is an error
 doenetML: <sort><group><math>1</math><math>2</math></group><math>3</math></sort>
 expect:
@@ -786,10 +800,11 @@ expect:
 name: an input written as an item is an error
 doenetML: <list><mathInput/></list>
 expect:
-    shows: ⟦e0100⟧
+    shows: ＿ ⟦e0100⟧
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
+    js: { ref: "#2857", reason: "the error box takes the item's place, with no `＿`: `⟦e0100⟧`" }
     cells: { ref: "#3163", reason: "the input is shown, with no error" }
 ```
 
@@ -1833,9 +1848,9 @@ expect:
 ### LISTS-2.11: a list is one-dimensional: what would make a list of lists is an error
 
 **Rule.** A list written directly in a list is joined into it (`<list>$a 3</list>`), and a
-`<group>` of several is one item. The forms that would make a list of lists are an error at load,
-at the item, shown as an error box, as an item of a `<list>`, a `<sort>` or a `<shuffle>`, written or by
-reference:
+`<group>` of several is one item. The forms that would make a list of lists, as an item of a
+`<list>`, a `<sort>` or a `<shuffle>`, written or by reference, are an error at load, marked at
+the item. The item shows `＿`, and the error box follows the list (DIAGNOSTICS-2.5):
 
 - a `<group>` holding one list or other collection (`<group>$l</group>`, `<group>$r</group>`, a
   selection of several);
@@ -1856,22 +1871,29 @@ Two-dimensional data is a repeat, or groups of several named components (`$l[2].
 | Written                                                                                 | Result                                                |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `<list name="a">1 2</list><list>$a 3</list>`                                            | shows `1, 2 1, 2, 3`                                  |
-| `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two error boxes, then `c`; an error at each `<group>` |
-| `<list><group>a, b, c</group></list>`                                                   | shows an error box; an error at the `<group>`                |
-| `<repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list>` | shows `4, 5, 5, 6`, then an error box; an error at `$r` |
-| `<list type="math"><group><math>1</math><math>x</math></group></list>`                  | shows an error box; an error at the `<group>`                |
+| `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows `＿, ＿`, two error boxes, then `c`; an error at each `<group>` |
+| `<list><group>a, b, c</group></list>`                                                   | shows `＿` and an error box; an error at the `<group>`       |
+| `<repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list>` | shows `4, 5, 5, 6 ＿`, then an error box; an error at `$r` |
+| `<list type="math"><group><math>1</math><math>x</math></group></list>`                  | shows `＿` and an error box; an error at the `<group>`       |
+| `<list name="l"><group><math>1</math><math>x</math></group></list><list type="math">$l</list>` | shows `1 x ＿`, then an error box; an error at `$l`     |
 | `<list name="l"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>`   | shows `1 x 1`: one content item                              |
 
 **Why.** Joining a list inside a group would surprise whoever meant two dimensions, and treating it
 as one item would decide a question not decided yet. As errors, nothing relies on either.
 
-**Related.** LISTS-2.4, LISTS-2.5, LISTS-1.8.
+**Related.** LISTS-2.3, LISTS-2.4, LISTS-2.5, LISTS-2.8, LISTS-1.8, DIAGNOSTICS-2.5.
 
-**Status.** Known violations: #2847 (these forms are joined, with no error; in a list with a
-`type`, a group of several is read as separate entries), #3163 (the cells core: a reference to a
-group or a repeat in a list, and a group in a list with a value type, are an error for another reason,
-and a repeat of repeats written in a list is one item, with no error). Open: #2846
-(two-dimensional lists: a `<group>` kept whole as one item).
+**Status.** Known violations: #2847 (these forms are joined, with no error, in a `<list>`, a
+`<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as separate entries,
+also through a list that holds it), #3163 (the cells core: a group holding a collection, a group of
+several in a list with a value type, a list holding a group of several in a list with a value
+type, and a reference to a group, a repeat or a selection of several in a list, are an error for
+another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not at each item; a
+group of text that would split is joined, and a repeat of repeats written in a list is one item,
+with no error; an index into, a repeat over, or a shuffle of a list holding a group of several is
+an error), #3309 (the cells core: the items after a group that expands to several values are
+dropped, with no diagnostic). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one
+item).
 
 **Cases.**
 
@@ -1885,7 +1907,7 @@ expect: { shows: "1, 2 1, 2, 3" }
 name: a group holding a list, as an item, is an error
 doenetML: <list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>
 expect:
-    shows: ⟦⟧ ⟦⟧ c
+    shows: ＿, ＿ ⟦⟧ ⟦⟧ c
     diagnostics:
         - { level: error, marks: "<group><list>a, b</list></group>" }
         - { level: error, marks: "<group><list>c, d</list></group>" }
@@ -1895,10 +1917,46 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a group holding a list by reference, as an item, is an error
+doenetML: <list name="l">1 2</list><list><group>$l</group> 3</list><p>c</p>
+expect:
+    shows: 1, 2 ＿, 3 ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: <group>$l</group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3309", reason: "joined, and the `3` after the group is dropped, with no error" }
+```
+
+```yaml case
+name: a group holding a repeat, as an item, is an error
+doenetML: <repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><list><group>$r</group> 3</list>
+expect:
+    shows: 1, 2 ＿, 3 ⟦⟧
+    diagnostics:
+        - { level: error, marks: <group>$r</group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "an error for another reason at `$r`: a <repeat> can't be copied; the `3` is dropped, and the list shows only the error box" }
+```
+
+```yaml case
+name: a group holding a selection of several, as an item, is an error
+doenetML: <list><group><select numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></group> 3</list>
+expect:
+    shows: ＿, 3 ⟦⟧
+    diagnostics:
+        - { level: error, marks: <group><select numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "one error at the <list>, for another reason: the group has no default prop" }
+```
+
+```yaml case
 name: a group of text that would split, as an item, is an error
 doenetML: <list><group>a, b, c</group></list>
 expect:
-    shows: ⟦⟧
+    shows: ＿ ⟦⟧
     diagnostics:
         - { level: error, marks: "<group>a, b, c</group>" }
 expectedFailures:
@@ -1907,10 +1965,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an item after a group of text that would split survives
+doenetML: <list><group>a, b, c</group> d</list>
+expect:
+    shows: ＿, d ⟦⟧
+    diagnostics:
+        - { level: error, marks: "<group>a, b, c</group>" }
+expectedFailures:
+    js: { ref: "#2847", reason: "split and joined, with no error" }
+    cells: { ref: "#3309", reason: "shows `a, b, c` and drops `d`, with no error" }
+```
+
+```yaml case
 name: a list of a repeat of repeats is an error
 doenetML: <repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list><p>c</p>
 expect:
-    shows: 4, 5, 5, 6 ⟦⟧ c
+    shows: 4, 5, 5, 6 ＿ ⟦⟧ c
     diagnostics:
         - { level: error, marks: $r }
 expectedFailures:
@@ -1919,10 +1989,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list of a repeat whose iterations each hold a list is an error
+doenetML: <repeat name="r" for="1 2" valueName="v"><list>$v 9</list></repeat><list>$r</list><p>c</p>
+expect:
+    shows: 1, 9, 2, 9 ＿ ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $r }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "an error at the <list>, for another reason: the repeat has no default prop" }
+```
+
+```yaml case
 name: a repeat of repeats written in a list is an error
 doenetML: <list><repeat for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat></list><p>c</p>
 expect:
-    shows: ⟦⟧ c
+    shows: ＿ ⟦⟧ c
     diagnostics:
         - { level: error, marks: '<repeat for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat>' }
 expectedFailures:
@@ -1931,10 +2013,47 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list of picks that each hold a list is an error
+doenetML: <setup><select name="s" numToSelect="2"><option><list>1 2</list></option><option><list>3 4</list></option></select></setup><list>$s</list><p>c</p>
+expect:
+    shows: ＿ ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $s }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "an error at the <list>, for another reason: `$s` needs an index" }
+```
+
+```yaml case
+name: a group holding a list, as an item of a sort, is an error
+doenetML: <sort><group><list>3 1</list></group></sort><p>c</p>
+expect:
+    shows: ＿ ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: <group><list>3 1</list></group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined and sorted, with no error" }
+    cells: { ref: "#3163", reason: "an error at the <sort>, for another reason: the group has no default prop" }
+```
+
+```yaml case
+name: groups holding lists, as items of a shuffle, are errors
+doenetML: <shuffle><group><list>1 2</list></group><group><list>3 4</list></group></shuffle><p>c</p>
+expect:
+    shows: ＿, ＿ ⟦⟧ ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: <group><list>1 2</list></group> }
+        - { level: error, marks: <group><list>3 4</list></group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined and shuffled, with no error" }
+    cells: { ref: "#3163", reason: "one error at the <shuffle>, for another reason: the group has no default prop" }
+```
+
+```yaml case
 name: a group of several, as an item of a list with a value type, is an error
 doenetML: <list type="math"><group><math>1</math><math>x</math></group></list><p>c</p>
 expect:
-    shows: ⟦⟧ c
+    shows: ＿ ⟦⟧ c
     diagnostics:
         - { level: error, marks: <group><math>1</math><math>x</math></group> }
 expectedFailures:
@@ -1946,12 +2065,24 @@ expectedFailures:
 name: a group of several by reference, in a list of points, is an error
 doenetML: <group name="g"><math>1</math><math>2</math></group><list type="point">$g</list><p>c</p>
 expect:
-    shows: 1 2 ⟦⟧ c
+    shows: 1 2 ＿ ⟦⟧ c
     diagnostics:
         - { level: error, marks: $g }
 expectedFailures:
     js: { ref: "#2847", reason: "read as two entries, with no error" }
     cells: { ref: "#3163", reason: "an error for another reason: the group has no default prop" }
+```
+
+```yaml case
+name: a list holding a group of several, by reference in a list with a value type, is an error
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><list type="math">$l</list><p>c</p>
+expect:
+    shows: 1 x ＿ ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $l }
+expectedFailures:
+    js: { ref: "#2847", reason: "read as two entries, with no error" }
+    cells: { ref: "#3163", reason: "an error at the <list>, for another reason: `l` has no default prop" }
 ```
 
 ```yaml case
@@ -1966,6 +2097,38 @@ doenetML: <list name="l" type="content"><group><math>1</math><math>x</math></gro
 expect: { shows: 1 x 1 }
 expectedFailures:
     cells: { ref: "#3163", reason: '`type="content"` is e0099' }
+```
+
+```yaml case
+principle: LISTS-2.3
+name: an index into a list holding a group of several reads the group
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p>$l[1]</p>
+expect: { shows: 1 x 1 x }
+expectedFailures:
+    cells: { ref: "#3163", reason: "an error at `$l[1]`: a <group> can't be copied" }
+```
+
+```yaml case
+name: a repeat over a list holding a group of several has one iteration, the group
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><repeat name="r" for="$l" valueName="v"><p>$v</p></repeat><p>$r.numItems</p>
+expect: { shows: 1 x 1 x 1 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "an error at the <repeat>: its `for` doesn't take a list holding a group" }
+```
+
+```yaml case
+name: a list holding a group of several, written in a list with no type, adds one item to it
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><setup><list name="m">$l $l</list></setup><p>$m.numItems</p>
+expect: { shows: 1 x 2 }
+```
+
+```yaml case
+name: a shuffle of a list holding a group of several keeps the group whole
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><shuffle name="s">$l</shuffle><p>$s.numItems</p>
+variants: [1, 2]
+expect: { shows: 1 x 1 x 1 }
+expectedFailures:
+    cells: { ref: "#3163", reason: "an error at the <shuffle>, for another reason: `l` has no default prop" }
 ```
 
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry
