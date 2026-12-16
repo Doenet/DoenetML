@@ -187,3 +187,7 @@ export interface DocumentAnalysis {
 }
 
 export { loadCore, type LoadCoreOptions } from "./cells/core";
+export {
+    createCellsApiHeadlessCoreFactory,
+    type CellsApiHeadlessCoreFactoryOptions,
+} from "./headless";
