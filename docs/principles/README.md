@@ -401,8 +401,8 @@ style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`,
 The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
 and now fails, or a new reason to fail: the message prints those lines), and when an entry names
 no failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or,
-when a line contains it but goes on with a name or path there, cut too short: the message says
-which). Keep
+when a line no other entry names contains it but goes on with a name or path there, cut too
+short: the message says which). Keep
 each entry short, but name the moment, the check and the component, so that another failure of
 the same kind doesn't match it: `after the load: renders P: movable`, not `renders`. A
 diagnostic's marks may be cut short once they name the tag, at the end of a name or path or after a

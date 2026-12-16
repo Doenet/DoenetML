@@ -106,9 +106,11 @@ export function namedFailuresProblem(
             ].join("\n"),
         );
     }
-    // An entry a line contains but doesn't name ends mid-name there: the
-    // failure still happens, and the entry is cut too short.
-    const cut = stale.filter((f) => failures.some((line) => line.includes(f)));
+    // An entry that a line no entry names contains ends mid-name there: the
+    // failure still happens, and the entry is cut too short. A line another
+    // entry names doesn't count: `renders P: style.markerColor` is fixed, not
+    // cut short, while `style.markerColorDarkMode` fails under its own entry.
+    const cut = stale.filter((f) => unnamed.some((line) => line.includes(f)));
     const gone = stale.filter((f) => !cut.includes(f));
     if (cut.length > 0) {
         problems.push(

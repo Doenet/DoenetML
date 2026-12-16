@@ -342,6 +342,20 @@ describe("Spec-file cases", () => {
             /ends mid-name in a failure line[^\n]*: write it to the end of the name or path:\n {4}"after the load: no error at \\"\$cc"/,
         );
         expect(cut).not.toMatch(/no longer happens/);
+        // but an entry whose longer line another entry names was fixed: it
+        // no longer happens, and isn't cut short
+        const fixed = namedFailuresProblem(
+            ['after the load: renders P: style.markerColorDarkMode is "x"'],
+            listed([
+                "after the load: renders P: style.markerColor",
+                "after the load: renders P: style.markerColorDarkMode",
+            ]),
+            where,
+        );
+        expect(fixed).toMatch(
+            /no longer happens: remove it from fails:\n {4}"after the load: renders P: style.markerColor"$/,
+        );
+        expect(fixed).not.toMatch(/ends mid-name/);
         // a `.` that ends a sentence doesn't go on with a name
         expect(
             namedFailuresProblem(
