@@ -150,6 +150,20 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Whether element `e` of template `t` is a selection that picks one
+    /// (CHOICES-1.8): a `select…` tag written with no `numToSelect`, or
+    /// with `numToSelect="1"`. Which it is comes from what is written.
+    fn selects_one(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.tag().starts_with("select") || el.node == NodeId::NONE {
+            return false;
+        }
+        match self.dast.attr(el.node, "numToSelect") {
+            None => true,
+            Some(a) => self.attr_text(a).is_some_and(|v| v.trim() == "1"),
+        }
+    }
+
     /// The element a plan names, if it is in template `t` itself (a path of
     /// names without indices, no prop).
     pub(in crate::compile) fn plan_elem_target(
@@ -1002,6 +1016,12 @@ impl<'a> SourceReader<'a> {
                             prop = Some(prop_of(hsel));
                             break;
                         }
+                        // A selection that picks one is no collection and
+                        // has no count (CHOICES-1.8).
+                        let sel = sel.filter(|_| {
+                            component_type.canonical_prop(name) != "numItems"
+                                || !self.selects_one(cur_t, e)
+                        });
                         let Some(sel) = sel else {
                             return Err(Error::UnknownProp {
                                 name: self.elem_label(cur_t, e),

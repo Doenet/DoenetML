@@ -36,7 +36,9 @@ component! {
     flags: [copyable],
     default_prop: values,
     props {
-        numComponents: list_len { rendered },
+        // How many it picks: `numItems`, the one name a collection's count
+        // has (LISTS-2.3).
+        numItems: list_len { rendered },
         value: by_planner,
         hide: by_planner { rendered },
     }
@@ -45,9 +47,6 @@ component! {
         item: number,
         values: number of Number,
         rendered: true,
-    }
-    alternate_names {
-        numValues: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

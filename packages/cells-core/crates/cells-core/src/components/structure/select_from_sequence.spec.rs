@@ -11,7 +11,7 @@ spec! {
         doenet r#"<selectFromSequence name="s" from="3" to="3"/>
                   <number name="n">$s + 1</number>
                   <math name="m">$s x + 1</math>"#;
-        expect { "s.value" = 3, "s.values" = 3, "s.numComponents" = 1, "n.value" = 4, "m.expr" = "3 x + 1" }
+        expect { "s.value" = 3, "s.values" = 3, "s.numItems" = 1, "n.value" = 4, "m.expr" = "3 x + 1" }
     }
 
     case "1 to 10 by default" {
@@ -27,7 +27,7 @@ spec! {
 
     case "several, no value twice, sorted" {
         doenet r#"<selectFromSequence name="s" from="1" to="3" numToSelect="3" sort="increasing"/>"#;
-        expect { "s.values" = [1, 2, 3], "s.numComponents" = 3, "s.value" = 1 }
+        expect { "s.values" = [1, 2, 3], "s.numItems" = 3, "s.value" = 1 }
     }
 
     case "several, decreasing, less what it excludes" {
@@ -51,7 +51,7 @@ spec! {
     case "numToSelect from a number written elsewhere" {
         doenet r#"<number name="k">3</number>
                   <selectFromSequence name="s" from="1" to="3" numToSelect="$k" sort/>"#;
-        expect { "s.values" = [1, 2, 3], "s.numComponents" = 3 }
+        expect { "s.values" = [1, 2, 3], "s.numItems" = 3 }
         diagnostics["doenet-i0023"]
     }
 
