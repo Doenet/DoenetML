@@ -7,6 +7,7 @@
 import {
     CONTROL_DIRECTIONS,
     cobwebVertexCells,
+    parsonsAuthoredPlace,
     vertexCells,
 } from "./contracts";
 import { CellsTable } from "./table";
@@ -730,17 +731,28 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // its rows then as many indents. Rows and indents of different lengths
     // are no arrangement, and change nothing, as there.
     parsons: {
-        updateArrangement: (_t, c, { order, indents }) =>
-            Array.isArray(order) &&
-            Array.isArray(indents) &&
-            order.length === indents.length
-                ? {
-                      kind: "act",
-                      component: c,
-                      action: "updateArrangement",
-                      args: [...order, ...indents].map(Number),
-                  }
-                : { kind: "none" },
+        // The renderer names a block by its place as shown, which the
+        // contract sends in place of where it was written (#3307); the
+        // core's arrangement names it by the latter.
+        updateArrangement: (t, c, { order, indents }) => {
+            if (
+                !Array.isArray(order) ||
+                !Array.isArray(indents) ||
+                order.length !== indents.length
+            ) {
+                return { kind: "none" };
+            }
+            const authored = parsonsAuthoredPlace(t, c);
+            return {
+                kind: "act",
+                component: c,
+                action: "updateArrangement",
+                args: [
+                    ...order.map((p) => authored(Number(p))),
+                    ...indents.map(Number),
+                ],
+            };
+        },
     },
     // structure viewer group
     // A paginator's page, turned by the core's `setPage` (`number` the

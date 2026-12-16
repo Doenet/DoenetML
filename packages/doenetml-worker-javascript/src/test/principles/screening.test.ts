@@ -1,0 +1,318 @@
+/**
+ * The screening records, `docs/tags/screening/*.md`, checked against the
+ * test files they cover and the spec files (`./screening.ts`; the format is
+ * in `docs/tags/README.md`, "The screening records"). No core is loaded:
+ * the tests are read from their source, the cases from the spec files.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { tagsDocsDir } from "./docHeadings";
+import { principles } from "./registry";
+import {
+    checkScreeningRecord,
+    readFormatFeatures,
+    testsInSource,
+    type ScreeningContext,
+} from "./screening";
+import { readCaseFiles } from "./specCases";
+
+const screeningDir = path.join(tagsDocsDir, "screening");
+
+/** The names of the cases that check each id, from every spec file. */
+function caseNames(): Map<string, Set<string>> {
+    const names = new Map<string, Set<string>>();
+    for (const { cases } of readCaseFiles()) {
+        for (const c of cases) {
+            for (const id of c.principle) {
+                if (!names.has(id)) names.set(id, new Set());
+                names.get(id)!.add(c.name);
+            }
+        }
+    }
+    return names;
+}
+
+const repoContext: ScreeningContext = {
+    readTestFile: (file) =>
+        fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined,
+    ids: Object.fromEntries(
+        Object.entries(principles).map(([id, entry]) => [
+            id,
+            { kind: entry.kind },
+        ]),
+    ),
+    caseNames: caseNames(),
+    features: readFormatFeatures(
+        fs.readFileSync(path.join(tagsDocsDir, "README.md"), "utf8"),
+    ),
+};
+
+describe("The screening records", () => {
+    const records = fs
+        .readdirSync(screeningDir)
+        .filter((f) => f.endsWith(".md"))
+        .sort();
+
+    it("finds the records and the README's format features", () => {
+        expect(records).toContain("point.md");
+        expect(repoContext.features.length).toBeGreaterThan(3);
+    });
+
+    for (const record of records) {
+        it(`${record} lists every test it covers, as it is`, () => {
+            const file = path.join(screeningDir, record);
+            expect(
+                checkScreeningRecord(
+                    fs.readFileSync(file, "utf8"),
+                    file,
+                    repoContext,
+                ),
+            ).eqls([]);
+        });
+    }
+});
+
+describe("The screening check (fixtures)", () => {
+    const testFile = "/repo/tests/thing.test.ts";
+    const recordFile = "/repo/docs/tags/screening/thing.md";
+    const source = [
+        'import { it } from "vitest";', // 1
+        'import { principle } from "./principle";', // 2
+        'it("plain", { tags: principle("thing.drag") }, async () => {});', // 3
+        "it(", // 4
+        '    "tagged two ways",', // 5
+        '    { tags: [...principle("ALPHA-1.1"), "internal"] },', // 6
+        "    async () => {},", // 7
+        ");", // 8
+        'it("untagged", async () => {});', // 9
+        'it("again", async () => {});', // 10
+    ].join("\n");
+    const context: ScreeningContext = {
+        readTestFile: (file) => (file === testFile ? source : undefined),
+        ids: {
+            "thing.drag": { kind: "tag" },
+            "ALPHA-1.1": { kind: "principle" },
+        },
+        caseNames: new Map([
+            ["thing.drag", new Set(["a drag"])],
+            ["ALPHA-1.1", new Set(["alpha holds"])],
+        ]),
+        features: ["theme"],
+    };
+
+    const header = [
+        "# Screening",
+        "",
+        "**Covers:**",
+        "",
+        "- [`thing.test.ts`](../../../tests/thing.test.ts)",
+        "",
+        "## [`thing.test.ts`](../../../tests/thing.test.ts)",
+        "",
+        "| Line | Test | Sorted as | Where | Why | Tagged with |",
+        "| ---- | ---- | --------- | ----- | --- | ----------- |",
+    ];
+    const good = {
+        3: "| 3 | plain | tag spec case | `thing.drag: a drag` | why | thing.drag |",
+        4: "| 4 | tagged two ways | principle case | `ALPHA-1.1: alpha holds` | why | ALPHA-1.1, internal |",
+        9: "| 9 | untagged | open: needs a format feature | `theme` | why |  |",
+        10: "| 10 | again | duplicate | `9: untagged` | why |  |",
+    };
+    /** The problems of the record with the rows given (the good ones by
+     * default), with `header` replaced if given. */
+    function problems(
+        rows: Partial<Record<keyof typeof good, string | null>> = {},
+        head: string[] = header,
+        extra: string[] = [],
+    ) {
+        const lines = (Object.keys(good) as unknown as (keyof typeof good)[])
+            .map((k) => (k in rows ? rows[k] : good[k]))
+            .filter((r): r is string => r !== null);
+        return checkScreeningRecord(
+            [...head, ...lines, ...extra].join("\n"),
+            recordFile,
+            context,
+        );
+    }
+
+    it("reads a test file's tests, lines, names and tags", () => {
+        expect(testsInSource(source, testFile)).eqls({
+            tests: [
+                { line: 3, name: "plain", tags: ["thing.drag"] },
+                {
+                    line: 4,
+                    name: "tagged two ways",
+                    tags: ["ALPHA-1.1", "internal"],
+                },
+                { line: 9, name: "untagged", tags: [] },
+                { line: 10, name: "again", tags: [] },
+            ],
+            unnamed: [],
+        });
+    });
+
+    it("passes a record that holds", () => {
+        expect(problems()).eqls([]);
+    });
+
+    it("fails a row whose line doesn't start a test with that name", () => {
+        expect(
+            problems({
+                3: "| 5 | plain | tag spec case | `thing.drag: a drag` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/no test starts on thing.test.ts:5/);
+        expect(
+            problems({
+                3: "| 3 | plane | tag spec case | `thing.drag: a drag` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/the test on thing.test.ts:3 is "plain"/);
+    });
+
+    it("fails a row whose tags aren't the test's", () => {
+        expect(
+            problems({
+                4: "| 4 | tagged two ways | principle case | `ALPHA-1.1: alpha holds` | why | ALPHA-1.1 |",
+            }).join("\n"),
+        ).toMatch(/"Tagged with" is "ALPHA-1.1", but the test is tagged/);
+        expect(
+            problems({
+                9: "| 9 | untagged | open: needs a format feature | `theme` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/"Tagged with" is "thing.drag"/);
+    });
+
+    it("fails when a test of a covered file isn't listed, or a file has no section", () => {
+        expect(problems({ 10: null })).eqls([
+            'thing.test.ts:10: the test "again" isn\'t listed in thing.md',
+        ]);
+        expect(
+            problems(
+                {},
+                header.filter((l) => !l.startsWith("- ")),
+            ).join("\n"),
+        ).toMatch(/"\*\*Covers:\*\*" lists no file/);
+        expect(
+            problems(
+                {},
+                header.filter((l) => !l.startsWith("## ")),
+            ).join("\n"),
+        ).toMatch(/thing.test.ts is covered, so it needs one section/);
+    });
+
+    it("fails a test whose name a record can't list", () => {
+        const withTemplate = `${source}\nfor (const t of ["a"]) it(\`made \${t}\`, async () => {});`;
+        expect(
+            checkScreeningRecord(
+                [...header, ...Object.values(good)].join("\n"),
+                recordFile,
+                { ...context, readTestFile: () => withTemplate },
+            ),
+        ).eqls([
+            "thing.test.ts:11: a test whose name isn't a string, which a record can't list",
+        ]);
+    });
+
+    it("fails a category that isn't one, or one that doesn't name what it needs", () => {
+        expect(
+            problems({
+                9: "| 9 | untagged | open | | why |  |",
+            }).join("\n"),
+        ).toMatch(/"open" isn't a category/);
+        expect(
+            problems({
+                3: "| 3 | plain | tag spec case |  | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/names no case of a tag statement/);
+        expect(
+            problems({
+                4: "| 4 | tagged two ways | principle case | `thing.drag: a drag` | why | ALPHA-1.1, internal |",
+            }).join("\n"),
+        ).toMatch(/names no case of a principle/);
+        expect(
+            problems({
+                4: "| 4 | tagged two ways | principle, no case yet | `thing.drag` | why | ALPHA-1.1, internal |",
+            }).join("\n"),
+        ).toMatch(/names no principle/);
+        expect(
+            problems({
+                3: "| 3 | plain | tag statement, no case yet | `thing.drag` | why | thing.drag |",
+            }),
+        ).eqls([]);
+        expect(
+            problems({
+                3: "| 3 | plain | tag statement, no case yet | `ALPHA-1.1` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/names no tag statement/);
+        expect(
+            problems({
+                3: "| 3 | plain | tag statement, no case yet | `thing.drop` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/thing.drop isn't a principle or a tag statement/);
+        expect(
+            problems({ 10: "| 10 | again | duplicate | | why |  |" }).join(
+                "\n",
+            ),
+        ).toMatch(/names no test it duplicates/);
+        expect(
+            problems({
+                9: "| 9 | untagged | open: needs a format feature | `speed` | why |  |",
+            }).join("\n"),
+        ).toMatch(/names no format feature of the README's list/);
+        expect(
+            problems({
+                9: "| 9 | untagged | open: another spec | | why |  |",
+            }).join("\n"),
+        ).toMatch(/names no other spec/);
+        expect(
+            problems({
+                9: "| 9 | untagged | open: pending a decision | `#12` | why |  |",
+            }).join("\n"),
+        ).toMatch(/names no issue/);
+        expect(
+            problems({
+                9: "| 9 | untagged | open: pending a decision | #12 | why |  |",
+            }),
+        ).eqls([]);
+    });
+
+    it("fails a name that doesn't exist: an id, a case, a test", () => {
+        expect(
+            problems({
+                3: "| 3 | plain | tag spec case | `thing.drag: a drag`, `thing.dropped: a drag` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/thing.dropped isn't a principle or a tag statement/);
+        expect(
+            problems({
+                4: "| 4 | tagged two ways | principle, no case yet | `ALPHA-1.9` | why | ALPHA-1.1, internal |",
+            }).join("\n"),
+        ).toMatch(/ALPHA-1.9 isn't a principle or a tag statement/);
+        expect(
+            problems({
+                3: "| 3 | plain | tag spec case | `thing.drag: a drop` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/no case "a drop" checks thing.drag/);
+        expect(
+            problems({
+                10: "| 10 | again | duplicate | `9: plain` | why |  |",
+            }).join("\n"),
+        ).toMatch(/no test "plain" starts on line 9/);
+        expect(
+            problems({
+                10: "| 10 | again | duplicate | `10: again` | why |  |",
+            }).join("\n"),
+        ).toMatch(/names itself/);
+    });
+
+    it("fails a row listed twice, or outside a section", () => {
+        expect(problems({}, header, [good[9]]).join("\n")).toMatch(
+            /line 9 is listed twice/,
+        );
+        expect(
+            problems(
+                {},
+                header.filter((l) => !l.startsWith("## ")),
+            ).join("\n"),
+        ).toMatch(/a row outside a section/);
+    });
+});

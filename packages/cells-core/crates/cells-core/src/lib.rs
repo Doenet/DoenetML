@@ -59,6 +59,8 @@
 //! # Modules, in pipeline order
 //!
 //! - [`_guide`]: reading paths through the crate, by what you came to do.
+//! - [`api`] (API): the consumer API's data (ADR 0120), every value a
+//!   consumer passes to a document or gets back, as serde types.
 //! - [`dast`] (API): the input, the parser's DAST in flat, columnar form.
 //! - [`components`] (API): the tag vocabulary: each type's props and where
 //!   their values come from.
@@ -104,6 +106,7 @@
 mod index;
 
 mod aggregate;
+pub mod api;
 pub mod build;
 mod compile;
 pub mod components;

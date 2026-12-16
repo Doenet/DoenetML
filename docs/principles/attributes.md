@@ -65,6 +65,8 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: 'displayDigits="2+2" is not read as 4: shows the default digits'
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -106,8 +108,18 @@ expect:
     diagnostics:
         - { level: error, marks: displayDigits="bad" }
 expectedFailures:
-    js: { ref: "#3072", reason: "silent; the digits read as NaN, so no rounding" }
-    cells: { ref: "#3163", reason: silent; shows the default digits with no box }
+    js:
+        ref: "#3072"
+        reason: "silent; the digits read as NaN, so no rounding"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "displayDigits=\"bad\""'
+    cells:
+        ref: "#3163"
+        reason: "silent; shows the default digits with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "displayDigits=\"bad\""'
 ```
 
 ```yaml case
@@ -119,8 +131,20 @@ expect:
     diagnostics:
         - { level: error, marks: simplify="nonsense" }
 expectedFailures:
-    js: { ref: "#3072", reason: "info i0048 at the whole tag, simplify read as none, no box" }
-    cells: { ref: "#3075", reason: "cells-unsupported at the whole tag, and the math is not shown" }
+    js:
+        ref: "#3072"
+        reason: "info i0048 at the whole tag, simplify read as none, no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "simplify=\"nonsense\""'
+            - 'after the load: unexpected info doenet-i0048 at "<math simplify=\"nonsense\">x+x</math>"'
+    cells:
+        ref: "#3075"
+        reason: "cells-unsupported at the whole tag, and the math is not shown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "simplify=\"nonsense\""'
+            - 'after the load: unexpected error cells-unsupported at "<math simplify=\"nonsense\">x+x</math>"'
 ```
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept
@@ -397,10 +421,18 @@ steps:
       value: false
       expect: { shows: "true a [false]" }
 expectedFailures:
-    js: { ref: "#3208", reason: "not in an attribute doesn't run backward: the input snaps back" }
+    js:
+        ref: "#3208"
+        reason: "not in an attribute doesn't run backward: the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3208"
         reason: "not in an attribute doesn't run backward: an info at the input, and it snaps back"
+        fails:
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -423,8 +455,20 @@ steps:
                 marks: <booleanInput name="bi" bindValueTo="$p.hide"/>
                 quotes: [$p.hide, $a or $b]
 expectedFailures:
-    js: { ref: "#3178", reason: "no warning: the input snaps back silently" }
-    cells: { ref: "#3178", reason: "an info at the bound input, not a warning" }
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<booleanInput name=\"bi\"'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\"'
+    cells:
+        ref: "#3178"
+        reason: "an info at the bound input, not a warning"
+        fails:
+            - 'after the load: no warning at "<booleanInput name=\"bi\"'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\"'
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -437,6 +481,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "`disabled` on a `<booleanInput>` is unsupported, an error, and the binding is an info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -449,6 +497,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "`disabled` on a `<p>` is unsupported, an error, and the binding is an info"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<p disabled><booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -539,7 +591,12 @@ steps:
     - do: reload
       expect: { shows: "(1,2) (1,2) [true] false" }
 expectedFailures:
-    cells: { ref: "#3163", reason: the change to fixLocation is dropped }
+    cells:
+        ref: "#3163"
+        reason: "the change to fixLocation is dropped"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -552,7 +609,11 @@ steps:
       value: true
       expect: { shows: "1 1 [true] false" }
 expectedFailures:
-    cells: { ref: "#3163", reason: the change lands on the source }
+    cells:
+        ref: "#3163"
+        reason: "the change lands on the source"
+        fails:
+            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -565,7 +626,11 @@ steps:
       value: true
       expect: { shows: "1 1 [false] false" }
 expectedFailures:
-    cells: { ref: "#3163", reason: the change lands on the source }
+    cells:
+        ref: "#3163"
+        reason: "the change lands on the source"
+        fails:
+            - "after step 1 (setBoolean): shows"
 ```
 
 ---

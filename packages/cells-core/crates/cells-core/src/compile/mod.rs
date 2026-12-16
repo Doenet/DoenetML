@@ -399,7 +399,8 @@ impl Compiler {
             &work.to_plan,
         );
         boxes.enter(Stage::Plan);
-        let (mut tables, mut ar, mut boxes, mut planned) = stages::plan::plan(
+        let prior = boxes.prior;
+        let (mut tables, mut ar, boxes, mut planned) = stages::plan::plan(
             Reader::new(dast, &settled),
             &parsed,
             tables,
@@ -408,6 +409,10 @@ impl Compiler {
             work,
             host,
         );
+        // Only planning reads the parse's records: free them before the
+        // stages after it, during which a load reaches its peak heap.
+        let mut boxes = boxes.relink(prior);
+        drop(parsed);
         boxes.restart_if_needed().map_err(one)?;
         boxes.enter(Stage::Link);
         let root_warnings = stages::link::link(
