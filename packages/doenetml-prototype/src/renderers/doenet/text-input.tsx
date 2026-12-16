@@ -36,7 +36,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
                 actionName: "updateImmediateValue",
                 args: { text },
             };
-            dispatch(coreActions.dispatchAction(action));
+            // Settles once the core's answer is in the store.
+            return dispatch(coreActions.dispatchAction(action));
         },
         [dispatch, id],
     );
