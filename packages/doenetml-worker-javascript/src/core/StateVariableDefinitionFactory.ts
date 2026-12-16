@@ -382,10 +382,13 @@ function createAdapterStateVariableDefinitions({
         // An object drawn as text outside a graph (a point's coordinates in a
         // `<p>`) is drawn as the component that stands for it there, this
         // adapter, which is in the style of its container, not the object's
-        // own (`styleNumberWhereDrawn`, INHERITANCE-1.5).
+        // own (`styleNumberWhereDrawn`, INHERITANCE-1.5). An adapter that is
+        // itself drawn in a style's colors (a vector's point, in a list of
+        // points in a graph) keeps the object's style.
         const adapterTargetVariableName =
             varName === "styleNumber" &&
             adapterTargetComponent.constructor.drawnAsTextOutsideGraph &&
+            !componentClass.drawsInStyleColors &&
             "styleNumberWhereDrawn" in adapterTargetComponent.state
                 ? "styleNumberWhereDrawn"
                 : varName;
@@ -1673,7 +1676,18 @@ function _buildAttributeDerivedDefinitions({
         dependencyValues.sourceCompositeValue != null &&
         !usedDefault.sourceCompositeValue &&
         inheritsValue(dependencyValues.sourceCompositeValue);
+    // A value the spec doesn't inherit stops there: set on the source
+    // composite (a `<group styleNumber="0">`), the parent's value beyond it
+    // isn't read either, and the component takes its own default.
+    const sourceCompositeValueIsIgnored = (
+        dependencyValues: any,
+        usedDefault: any,
+    ) =>
+        dependencyValues.sourceCompositeValue != null &&
+        !usedDefault.sourceCompositeValue &&
+        !inheritsValue(dependencyValues.sourceCompositeValue);
     const parentValueIsSet = (dependencyValues: any, usedDefault: any) =>
+        !sourceCompositeValueIsIgnored(dependencyValues, usedDefault) &&
         dependencyValues.parentValue != null &&
         (!usedDefault.parentValue ||
             attributeSpecification.fallBackToParentDefault === true) &&

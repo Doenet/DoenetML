@@ -228,6 +228,53 @@ describe("Style 0, the page's text @group4", async () => {
     );
 
     it(
+        "a style 0 on a group stops at a graphical object in it, not reaching past it to the style around the group",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<p styleNumber="2"><group styleNumber="0"><point name="P" /><text name="t">a</text></group></p>
+<p styleNumber="2"><group><point name="Q" /></group></p>
+`,
+            });
+            const P = await stateValuesOf(core, resolvePathToNodeIdx, "P");
+            expect(P.styleNumber).eq(1);
+            const t = await stateValuesOf(core, resolvePathToNodeIdx, "t");
+            expect(t.styleNumber).eq(0);
+            const Q = await stateValuesOf(core, resolvePathToNodeIdx, "Q");
+            expect(Q.styleNumber).eq(2);
+        },
+    );
+
+    it(
+        "a vector in a list of points in a graph is drawn in its own style",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core } = await createTestCore({
+                doenetML: `
+<graph><list type="point"><vector styleNumber="2">(1,2)</vector><vector>(3,4)</vector></list></graph>
+`,
+            });
+            // The point standing for each vector in the list is in the
+            // vector's style, not the text style around the graph.
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const markerColors = Object.values(stateVariables)
+                .filter((c: any) => c.componentType === "point")
+                .map((c: any) => [
+                    c.stateValues.styleNumber,
+                    c.stateValues.selectedStyle.markerColor,
+                ]);
+            expect(markerColors).eqls([
+                [2, "#D4042D"],
+                [1, "#1f5dff"],
+            ]);
+        },
+    );
+
+    it(
         "a graphical object's default is style 1 wherever it is",
         { tags: [...principle("INHERITANCE-1.5"), "internal"] },
         async () => {

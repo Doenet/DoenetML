@@ -839,7 +839,10 @@ export default class BaseComponent {
                 fallBackToParentStateVariable: "styleNumber",
                 fallBackToSourceCompositeStateVariable: "styleNumber",
                 description:
-                    "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "The style number used to select this component's visual styling from the available style definitions. " +
+                    (this.drawsInStyleColors
+                        ? "Style 0, the page's text, draws no lines or markers, so it can't be used here."
+                        : "Style 0 is the page's text."),
             },
             isResponse: {
                 createPrimitiveOfType: "boolean",

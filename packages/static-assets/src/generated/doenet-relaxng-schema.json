@@ -803,7 +803,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -1397,7 +1397,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -2364,7 +2364,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
                     "fromAttribute": true
                 },
                 {
@@ -3087,7 +3087,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
                     "fromAttribute": true
                 },
                 {
@@ -4084,7 +4084,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -5079,7 +5079,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -6074,7 +6074,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -6274,7 +6274,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -6400,7 +6400,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -7060,7 +7060,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -8009,7 +8009,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -8643,7 +8643,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -9334,7 +9334,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -10025,7 +10025,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -10293,7 +10293,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -10549,7 +10549,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -11241,7 +11241,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -11874,7 +11874,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -12261,7 +12261,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -12648,7 +12648,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -13035,7 +13035,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -13422,7 +13422,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -13809,7 +13809,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -14415,7 +14415,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -15021,7 +15021,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -15640,7 +15640,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -16346,7 +16346,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -17276,7 +17276,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -18204,7 +18204,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -19132,7 +19132,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -20060,7 +20060,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -20982,7 +20982,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -21884,7 +21884,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -22780,7 +22780,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -23682,7 +23682,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -24584,7 +24584,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -25486,7 +25486,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -26402,7 +26402,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -27332,7 +27332,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -28269,7 +28269,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -29213,7 +29213,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -30150,7 +30150,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -31080,7 +31080,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -32010,7 +32010,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -32940,7 +32940,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -33870,7 +33870,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -34800,7 +34800,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -35738,7 +35738,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -36549,7 +36549,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -37062,7 +37062,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -37575,7 +37575,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -38088,7 +38088,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -38601,7 +38601,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -39666,7 +39666,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -41009,7 +41009,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -42239,7 +42239,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -43205,7 +43205,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -44157,7 +44157,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -45119,7 +45119,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -45758,7 +45758,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -47138,7 +47138,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -48185,7 +48185,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -49232,7 +49232,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -50120,7 +50120,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -50851,7 +50851,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -51452,7 +51452,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -52053,7 +52053,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -52654,7 +52654,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -53255,7 +53255,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -53856,7 +53856,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -54457,7 +54457,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -55058,7 +55058,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -55659,7 +55659,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -56260,7 +56260,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -56861,7 +56861,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -57462,7 +57462,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -57594,7 +57594,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -57726,7 +57726,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -57858,7 +57858,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -57990,7 +57990,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -58122,7 +58122,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -58254,7 +58254,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -58386,7 +58386,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -58518,7 +58518,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -59576,7 +59576,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -60794,7 +60794,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -62012,7 +62012,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -63230,7 +63230,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -64455,7 +64455,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -65673,7 +65673,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -66898,7 +66898,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -68123,7 +68123,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -69348,7 +69348,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -70573,7 +70573,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -71791,7 +71791,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -73009,7 +73009,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -74227,7 +74227,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -75445,7 +75445,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -76663,7 +76663,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -77881,7 +77881,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -79091,7 +79091,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -80294,7 +80294,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -81518,7 +81518,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -81921,7 +81921,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -82234,7 +82234,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -83229,7 +83229,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -83563,7 +83563,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -84161,7 +84161,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -85089,7 +85089,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -85875,7 +85875,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -86741,7 +86741,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -87294,7 +87294,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -87652,7 +87652,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -87923,7 +87923,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -88541,7 +88541,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -89294,7 +89294,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -89491,7 +89491,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -89672,7 +89672,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -90177,7 +90177,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -90548,7 +90548,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -90802,7 +90802,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -91718,7 +91718,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -92639,7 +92639,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -93634,7 +93634,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -94570,7 +94570,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -95432,7 +95432,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -96324,7 +96324,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -96486,7 +96486,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -96820,7 +96820,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -97573,7 +97573,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -98485,7 +98485,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -99256,7 +99256,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -100746,7 +100746,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -101542,7 +101542,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -102186,7 +102186,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -102870,7 +102870,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -104296,7 +104296,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -105291,7 +105291,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -105941,7 +105941,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -106719,7 +106719,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -107601,7 +107601,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -108134,7 +108134,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -108599,7 +108599,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -109094,7 +109094,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -109679,7 +109679,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -110309,7 +110309,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -110959,7 +110959,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -111656,7 +111656,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -112584,7 +112584,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -113450,7 +113450,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -114301,7 +114301,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -115104,7 +115104,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -115603,7 +115603,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -116299,7 +116299,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -117125,7 +117125,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -118012,7 +118012,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -118987,7 +118987,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -119739,7 +119739,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -120475,7 +120475,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -121317,7 +121317,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -122035,7 +122035,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -122373,7 +122373,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -123449,7 +123449,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -124065,7 +124065,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -124737,7 +124737,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -125654,7 +125654,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -126091,7 +126091,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -126289,7 +126289,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -126934,7 +126934,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -127673,7 +127673,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -128638,7 +128638,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -129831,7 +129831,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -130048,7 +130048,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -130618,7 +130618,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -130977,7 +130977,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -132130,7 +132130,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -132414,7 +132414,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -132657,7 +132657,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -132879,7 +132879,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -133127,7 +133127,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -133969,7 +133969,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -134767,7 +134767,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -135758,7 +135758,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -136756,7 +136756,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -136911,7 +136911,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -137108,7 +137108,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -137282,7 +137282,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -137476,7 +137476,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -137944,7 +137944,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -138355,7 +138355,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -138555,7 +138555,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -138748,7 +138748,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -139153,7 +139153,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -139363,7 +139363,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -140289,7 +140289,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -140884,7 +140884,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -141125,7 +141125,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -142149,7 +142149,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -143125,7 +143125,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -143264,7 +143264,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -143503,7 +143503,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -143731,7 +143731,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -144693,7 +144693,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -144869,7 +144869,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -145224,7 +145224,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -145863,7 +145863,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -146319,7 +146319,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -146660,7 +146660,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -146969,7 +146969,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -147201,7 +147201,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -148183,7 +148183,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -148544,7 +148544,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -149252,7 +149252,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -149624,7 +149624,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -150568,7 +150568,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -151098,7 +151098,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -151764,7 +151764,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -152775,7 +152775,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -153637,7 +153637,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -154506,7 +154506,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -154680,7 +154680,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -154948,7 +154948,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -155933,7 +155933,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -156210,7 +156210,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -156440,7 +156440,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -158295,7 +158295,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -159214,7 +159214,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -159785,7 +159785,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -160563,7 +160563,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -161199,7 +161199,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -162394,7 +162394,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -163329,7 +163329,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -164324,7 +164324,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -164778,7 +164778,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -165029,7 +165029,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -165720,7 +165720,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -166986,7 +166986,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -167245,7 +167245,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -167705,7 +167705,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -168009,7 +168009,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -168555,7 +168555,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -169109,7 +169109,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -169396,7 +169396,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -170397,7 +170397,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -171020,7 +171020,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -171592,7 +171592,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -171922,7 +171922,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -172624,7 +172624,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
                     "fromAttribute": true
                 },
                 {
@@ -173263,7 +173263,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -173982,7 +173982,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -174423,7 +174423,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -175199,7 +175199,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -175853,7 +175853,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -176857,7 +176857,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -177719,7 +177719,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -178165,7 +178165,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0, the page's text, draws no lines or markers, so it can't be used here.",
                     "fromAttribute": true
                 },
                 {
@@ -178427,7 +178427,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -178869,7 +178869,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -179943,7 +179943,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -180811,7 +180811,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -180999,7 +180999,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -181264,7 +181264,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -182332,7 +182332,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -182517,7 +182517,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -183422,7 +183422,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -184309,7 +184309,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {
@@ -184910,7 +184910,7 @@
                     "name": "styleNumber",
                     "type": "integer",
                     "isArray": false,
-                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text, the default for everything but graphical objects, which default to style 1.",
+                    "description": "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text.",
                     "fromAttribute": true
                 },
                 {

@@ -54,6 +54,8 @@ export default class Label extends InlineComponent {
         attributes.styleNumber = {
             ...attributes.styleNumber,
             fallBackToParentDefault: true,
+            description:
+                "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
         };
 
         attributes.for = {
