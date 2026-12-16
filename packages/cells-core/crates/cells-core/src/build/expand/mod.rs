@@ -3,6 +3,7 @@
 //! [`Source`] into a [`BuiltSource`] (an essential value, an alias, or an
 //! operator over slots).
 
+use super::chunk_vec::ChunkVec;
 use super::*;
 use crate::compile::variants::Desired;
 use crate::components::{Collection, PropAt, PropSel};
@@ -164,9 +165,9 @@ pub(in crate::build) struct Builder<'c> {
     /// not its type table's count (an element whose list holds points).
     /// NONE: the table's.
     pub(in crate::build) n_public: Vec<u32>,
-    pub(in crate::build) sources: Vec<BuiltSource>,
+    pub(in crate::build) sources: ChunkVec<BuiltSource>,
     /// Owning component of each slot (prop index = `slot - slot_base[comp]`).
-    pub(in crate::build) slot_comp: Vec<CompIdx>,
+    pub(in crate::build) slot_comp: ChunkVec<CompIdx>,
     pub(in crate::build) op_inputs: Vec<SlotId>,
     /// Carried over from the previous build and extended.
     pub(in crate::build) scopes: ScopeTable,
@@ -217,7 +218,7 @@ pub(in crate::build) struct Builder<'c> {
     /// How many iterations each repeat is stamped with.
     pub(in crate::build) counts: &'c Counts,
     /// The scope each slot was made in.
-    pub(in crate::build) slot_scope: Vec<ScopeId>,
+    pub(in crate::build) slot_scope: ChunkVec<ScopeId>,
     /// Per scope, the repeat component whose iteration it is, or NONE.
     pub(in crate::build) scope_repeat: Vec<CompIdx>,
     /// Collects whose count reads the counts of the
@@ -274,9 +275,9 @@ pub(in crate::build) struct Expanded<'c> {
     /// Per component, how many of its slots are public props when that is
     /// not its type table's count. NONE: the table's.
     pub(in crate::build) n_public: Vec<u32>,
-    pub(in crate::build) sources: Vec<BuiltSource>,
+    pub(in crate::build) sources: ChunkVec<BuiltSource>,
     /// Owning component of each slot (prop index = `slot - slot_base[comp]`).
-    pub(in crate::build) slot_comp: Vec<CompIdx>,
+    pub(in crate::build) slot_comp: ChunkVec<CompIdx>,
     pub(in crate::build) op_inputs: Vec<SlotId>,
     /// Carried over from the previous build and extended.
     pub(in crate::build) scopes: ScopeTable,
@@ -305,7 +306,7 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) copy_makes: Vec<(CompIdx, SlotId, SlotId)>,
     pub(in crate::build) root: CompIdx,
     /// The scope each slot was made in.
-    pub(in crate::build) slot_scope: Vec<ScopeId>,
+    pub(in crate::build) slot_scope: ChunkVec<ScopeId>,
     /// The slots of the counted values (ADR 0028).
     pub(in crate::build) counted_slots: Vec<SlotId>,
     /// The binary operators lowered from the author's math, in the order
@@ -323,7 +324,7 @@ pub(in crate::build) struct Slots<'s> {
     components: &'s ComponentTable,
     slot_base: &'s [SlotId],
     n_public: &'s [u32],
-    slot_comp: &'s [CompIdx],
+    slot_comp: &'s ChunkVec<CompIdx>,
     comp_instance: &'s [InstanceId],
     instances: &'s [Instance],
 }
@@ -599,8 +600,8 @@ impl<'c> Builder<'c> {
             },
             slot_base: Vec::with_capacity(guess),
             n_public: Vec::with_capacity(guess),
-            sources: Vec::with_capacity(slots),
-            slot_comp: Vec::with_capacity(slots),
+            sources: ChunkVec::with_chunks_for(slots),
+            slot_comp: ChunkVec::with_chunks_for(slots),
             op_inputs: Vec::new(),
             scopes: session.scopes.clone(),
             scope_comps: Vec::new(),
@@ -625,7 +626,7 @@ impl<'c> Builder<'c> {
             arena: Arena::default(),
             root: CompIdx::new(0),
             counts,
-            slot_scope: Vec::with_capacity(slots),
+            slot_scope: ChunkVec::with_chunks_for(slots),
             scope_repeat: Vec::new(),
             follows_counts: HashSet::new(),
             step_gates: HashMap::new(),
@@ -716,11 +717,10 @@ impl<'c> Builder<'c> {
 
     pub(in crate::build) fn allocate_slots(&mut self, comp: CompIdx, n: usize) {
         self.slot_base[comp.index()] = SlotId::from_index(self.sources.len());
-        self.sources
-            .extend(std::iter::repeat_n(BuiltSource::Unset, n));
-        self.slot_comp.extend(std::iter::repeat_n(comp, n));
+        self.sources.extend_repeat(BuiltSource::Unset, n);
+        self.slot_comp.extend_repeat(comp, n);
         self.slot_scope
-            .extend(std::iter::repeat_n(self.components.scope[comp.index()], n));
+            .extend_repeat(self.components.scope[comp.index()], n);
     }
 
     /// Slots for a `$ref` child shown as a value of `ty`: every prop of
