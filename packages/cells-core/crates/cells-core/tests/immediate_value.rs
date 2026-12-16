@@ -137,10 +137,9 @@ fn a_refused_edit_snaps_back_to_the_value() {
 /// sight.
 #[test]
 fn an_edit_in_an_input_hidden_is_entered() {
-    let mut doc = load(
-        r#"<booleanInput name="b"/><textInput name="ti" hide="$b"/><p name="t">$ti</p>"#,
-    )
-    .unwrap();
+    let mut doc =
+        load(r#"<booleanInput name="b"/><textInput name="ti" hide="$b"/><p name="t">$ti</p>"#)
+            .unwrap();
     type_text(&mut doc, "ti", "hello");
     assert_eq!(text(&doc, "ti", "value"), "");
     doc.request(&[common::req(&doc, "b", "value", 1.0)]);
