@@ -913,7 +913,7 @@ expect:
     diagnostics:
         - { level: error, marks: styleNumber="0", code: doenet-e0108 }
 expectedFailures:
-    cells: { ref: "#3292", reason: "a point is sent with no style" }
+    cells: { ref: "#3292", reason: "a point is sent with no style; also no error at styleNumber=\"0\" (#3163)" }
 ```
 
 ```yaml case
@@ -943,7 +943,7 @@ steps:
                       labelColorDarkMode: "#FF7A7A"
           diagnostics: []
 expectedFailures:
-    cells: { ref: "#3292", reason: "a point is sent with no label and no style" }
+    cells: { ref: "#3292", reason: "a point is sent with no label and no style; also no info at styleNumber=\"$n\" (#2983)" }
 ```
 
 ```yaml case
@@ -984,7 +984,7 @@ expect:
         - { level: info, marks: styleNumber="$mi", code: doenet-i0048 }
 expectedFailures:
     js: { ref: "#3313", reason: "the copy is drawn in style 1, the tag's default, not its source's 4" }
-    cells: { ref: "#3292", reason: "a point is sent with no style" }
+    cells: { ref: "#3292", reason: "a point is sent with no style; also no info at styleNumber=\"$mi\" (#2983)" }
 ```
 
 ```yaml case
