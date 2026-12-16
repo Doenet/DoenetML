@@ -320,7 +320,7 @@ The calls that change a document:
 ```ts
 interface DoenetDocument {
     load(input: LoadInput): CallResult;
-    request(changes: PropChange[], options?: { transient?: boolean }): CallResult; // section 4
+    request(changes: PropChange[]): CallResult; // section 4
     submit(answer?: ComponentIdx): CallResult; // one answer, or all of them
     trigger(componentIdx: ComponentIdx): CallResult; // a button, callAction, triggerSet, a clicked point
     revealSolution(componentIdx: ComponentIdx): CallResult;
@@ -477,9 +477,26 @@ interface PropChange {
 Typing, dragging, sliders, choices, a Parsons arrangement, a matrix's size
 and a graph's bounding box are all property requests. The changes in one
 `request` are one tick, so points dragged together move together (ADR
-0006). `transient: true` marks a write in progress, such as a drag before
-it is dropped or text before it is committed; a later request without it
-commits.
+0006).
+
+**Inputs have two properties.** A typed input has `immediateValue`, written
+while the student types, and `value`, the committed answer. Typing is a
+request for `immediateValue`; Enter or leaving the input is a request for
+`value`. Authors can use either (`$mi.immediateValue` for a live preview,
+`$mi.value` for grading); half-typed math such as `x+` never reaches answers
+or graphs; uncommitted text is in the saved state and survives a reload;
+and no flag on the request is needed. Today the cells core makes them one
+cell, so typing commits (ADR 0045, `text_input.rs`); separating them is
+migration work for each typed input. The code editor already has both (ADR
+0118).
+
+**A drag is plain requests.** Mid-drag, the dragged position is the
+position, and each move is an ordinary request. Skipping saves and events
+during a drag is the wrapper's job: it debounces saves on `stateChanged` and
+records one event for a drag, at its end. Nothing in the cells core depends
+on a drag being in progress: the prototype's number line sends a
+`transient` argument that the bridge drops, and superseding stale moves is
+already the worker's (`session.ts`), not the core's.
 
 The core decides each requested change the way its tick already does:
 carried out exactly, projected onto what is allowed (a point attracted to a
@@ -494,12 +511,32 @@ replaces today's `action_names`, and a diff updates it when it changes (a
 point made `fixed` loses its coordinates). The schema says which properties
 of a type are ever writable, for tools that need to know before loading.
 
-**The few verbs** are for what is not a value:
+**The few verbs** are for events that are not values:
 
-- `submit`: one answer, or all of them;
+- `submit`, one answer or all of them: it records an attempt and computes
+  credit, it is not idempotent, and it must not be forgeable as a request
+  for `numSubmissions + 1`;
 - `trigger`: a button, `<callAction>`, `<triggerSet>`, `<updateValue>`, and a
-  point clicked or focused (which fires the triggers that wait on it);
-- `revealSolution`, with its permission request, and `grantSolutionView`.
+  point clicked or focused (which fires the triggers that wait on it), where
+  there is no value to set;
+- `revealSolution`, with its permission request, and `grantSolutionView`: a
+  round trip through the host.
+
+**The verb set is closed.** Values change through property requests, and
+only events that are not values get verbs. A new kind of event needs a
+change to this ADR, not just a new verb, so that the API does not drift
+back into a vocabulary per component. Against the JavaScript core's
+per-component actions, requests are discoverable through `writable`; one
+generic call serves tests, fuzzing, the network and the exam server alike;
+and they match how the core already resolves requests. The costs are that a
+request does not say what the student meant, and that a renderer computes
+whole values (a subset with one point toggled) instead of naming an edit.
+
+**Intent is derived, not sent.** A request carries no label of intent:
+the core would then hear two stories about the same change. Where analytics
+need intent ("added a point"), the wrapper that builds events derives it by
+comparing the value before and after, for the few widgets where it
+matters.
 
 **Widget edits become writes of the whole value.** The edits the cells
 core now takes as named actions all produce a plain value, so each becomes a
@@ -511,7 +548,8 @@ request for that value:
 | `subsetOfRealsInput` `addPoint`, `deletePoint`, `movePoint`, `togglePoint`, `toggleInterval`, `clear`, `setToR` | `value`, the new subset; the renderer already draws its points and intervals, so it computes the edited subset |
 | `orbitalDiagramInput` `addRow`, `removeRow`, `addBox`, `removeBox`, `addUpArrow`, `addDownArrow`, `removeArrow`, `updateRowText` | `value`, the new diagram |
 | `orbitalDiagramInput` `selectRow`, `selectBox` | `selectedRowIndex`, `selectedBoxIndex` |
-| `codeEditor` `updateImmediateValue`, `updateValue` | `value`, transient while typing |
+| `codeEditor` `updateImmediateValue`, `updateValue` | `immediateValue` while typing, `value` on commit |
+| `textInput`, `mathInput` and the other typed inputs: typing, then Enter or blur | `immediateValue`, then `value` (separate cells after migration) |
 | `parsons` `updateArrangement` | the arrangement (order and indents) |
 | `paginator` `setPage` | `currentPage` |
 | `animateFromSequence` `startAnimation`, `stopAnimation`, `toggleAnimation` | `animationOn`; its steps come from `setTime` (Decision 1) |
@@ -776,8 +814,8 @@ these change:
 
 - A call returns its diff and everything else it produced. There is no
   callback and no subscription.
-- There are no renderer action names. A consumer requests property values
-  and uses three verbs; the cells core's named widget actions become writes
+- There are no renderer action names and no `transient` flag. A consumer
+  requests property values and uses three verbs, a closed set; the cells core's named widget actions become writes
   of whole values.
 - A consumer passes DoenetML source, never a DAST, and fetches external
   references when a load asks for them. PreTeXt export's rewrites of the
@@ -887,7 +925,8 @@ step 6, once the API is ready.
    `doenetml-worker/src/cells`: source as input (the parse behind the API),
    `CallResult` with its viewer-facing and host-only parts and
    `AnswerChange`, `render`, `request` with the three verbs, `writable` and
-   the properties the widget table names, and fatal results for panics.
+   the properties the widget table names (including a separate
+   `immediateValue` for each typed input), and fatal results for panics.
    Audit the flat DAST as a visibility boundary (#3307). Its tests are on the new
    API alone.
 4. **Parity.** Add the cells `HeadlessCore` adapter over the new API, in the
