@@ -76,6 +76,20 @@ export default class GraphicalValueList extends AuthoredValueList {
     // since it, too, makes it on demand.
     static listEntryAdditionalRendererVariables = ["textStyleWhereDrawn"];
 
+    /**
+     * The variables an entry's renderer reads that its type computes from
+     * others, computed from the entry's values of those
+     * (`RendererInstructionBuilder.listEntryRendererState`), as a point
+     * computes them (`Point.js`): whether a reader can drag the entry, and
+     * whether it takes a click at all. Sent only to a renderer that reads
+     * them.
+     */
+    static listEntryDerivedRendererVariables = {
+        movable: (values) =>
+            Boolean(values.draggable && !values.fixLocation && !values.fixed),
+        interactive: (values) => !values.fixed,
+    };
+
     // The values a parent reads are the coordinates, held as one math per
     // entry, which a parent that takes maths reads as it reads a point.
     static additionalSchemaChildren = ["string", "math"];
