@@ -3,8 +3,8 @@
 //! [`Source`] into a [`BuiltSource`] (an essential value, an alias, or an
 //! operator over slots).
 
-use super::*;
 use super::chunk_vec::ChunkVec;
+use super::*;
 use crate::compile::variants::Desired;
 use crate::components::{Collection, PropAt, PropSel};
 

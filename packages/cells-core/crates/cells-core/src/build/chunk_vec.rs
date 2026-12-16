@@ -139,7 +139,12 @@ mod tests {
         let mut c = ChunkVec::with_chunks_for(0);
         for n in [1, CHUNK - 1, CHUNK, 3 * CHUNK + 1] {
             c.extend_repeat(0u8, n);
-            assert!(c.capacity() - c.len() < CHUNK, "{} of {}", c.len(), c.capacity());
+            assert!(
+                c.capacity() - c.len() < CHUNK,
+                "{} of {}",
+                c.len(),
+                c.capacity()
+            );
         }
     }
 

@@ -50,9 +50,9 @@ use crate::program::{Instr, OpSpec, Post, SymKind};
 use crate::program::{Operands, Program, ValueType};
 use crate::session::{Counts, MathStore, Session};
 
+mod chunk_vec;
 #[cfg(feature = "testing")]
 pub(crate) mod coverage;
-mod chunk_vec;
 mod define;
 mod emit;
 mod expand;
