@@ -99,6 +99,56 @@ describe("dropDoenetExpectations", () => {
         );
     });
 
+    it("cuts blocks from CRLF source and at the end of the file, and keeps the lines of what follows", async () => {
+        const page = [
+            "```doenet-example",
+            "<p>a</p>",
+            "```",
+            "",
+            "```yaml expect",
+            "expect: { shows: a }",
+            "```",
+            "",
+            "## After", // line 9
+            "",
+            "```doenet-example",
+            "<p>b</p>",
+            "```",
+            "```yaml expect",
+            "expect: { shows: b }",
+            "```",
+        ].join("\r\n");
+        let source = "";
+        let headingLine = 0;
+        const keepSource =
+            () =>
+            (
+                tree: { children: { type: string; position?: any }[] },
+                file: { value: unknown },
+            ) => {
+                source = String(file.value);
+                headingLine = tree.children.find((n) => n.type === "heading")
+                    ?.position?.start?.line;
+            };
+        await compile(page, {
+            remarkPlugins: [dropDoenetExpectations, keepSource],
+        });
+        expect(source).toBe(
+            [
+                "```doenet-example",
+                "<p>a</p>",
+                "```",
+                "",
+                "## After",
+                "",
+                "```doenet-example",
+                "<p>b</p>",
+                "```",
+            ].join("\r\n"),
+        );
+        expect(headingLine).toBe(9);
+    });
+
     it("throws on an expectation that doesn't follow an example", async () => {
         await expect(
             compiled("Prose.\n\n```yaml expect\nexpect: {}\n```\n", "p.mdx"),

@@ -684,31 +684,41 @@ function report(
 }
 
 /**
- * The test of `example`'s expectation on `core`: the expectation run as a
- * case, on the example's source, by the case runner's code (`runCase`). An
- * expectation listed in `knownFailures/expectations.ts` for the core must
- * fail: if it passes, the test fails.
+ * Checks `example`'s expectation on `core`: runs it as a case, on the
+ * example's source, by the case runner's code (`runCase`). `expected` is the
+ * core's known failure of it, from `knownFailures/expectations.ts`: an
+ * expectation listed there must fail, and one not listed must pass. Throws
+ * (through `expect`) otherwise.
  */
-function itExpectation(core: CoreName, example: DocsExample) {
-    const key = exampleKey(example);
-    const expected = EXPECTATION_KNOWN_FAILURES[core][key];
+export async function checkExpectation(
+    core: CoreName,
+    example: DocsExample,
+    expected: KnownFailure | undefined = EXPECTATION_KNOWN_FAILURES[core][
+        exampleKey(example)
+    ],
+) {
     const { line, expect: expectation } = example.expectation!;
-    it(`${exampleName(example)} (#${exampleHash(example)}): its expectation, at line ${line}`, async () => {
-        const failures = await runCase(
-            { doenetML: example.source, ...expectation },
-            core,
-        );
-        if (expected) {
-            expect(
-                failures.length,
-                `the expectation of ${exampleName(example)} is expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${key}" from EXPECTATION_KNOWN_FAILURES.${core} in knownFailures/expectations.ts`,
-            ).toBeGreaterThan(0);
-        } else {
-            expect(
-                failures.join("\n"),
-                `the expectation of ${exampleName(example)} (line ${line})`,
-            ).toBe("");
-        }
+    const failures = await runCase(
+        { doenetML: example.source, ...expectation },
+        core,
+    );
+    if (expected) {
+        expect(
+            failures.length,
+            `the expectation of ${exampleName(example)} is expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${exampleKey(example)}" from EXPECTATION_KNOWN_FAILURES.${core} in knownFailures/expectations.ts`,
+        ).toBeGreaterThan(0);
+    } else {
+        expect(
+            failures.join("\n"),
+            `the expectation of ${exampleName(example)} (line ${line})`,
+        ).toBe("");
+    }
+}
+
+/** The test of `example`'s expectation on `core` (`checkExpectation`). */
+function itExpectation(core: CoreName, example: DocsExample) {
+    it(`${exampleName(example)} (#${exampleHash(example)}): its expectation, at line ${example.expectation!.line}`, async () => {
+        await checkExpectation(core, example);
     });
 }
 

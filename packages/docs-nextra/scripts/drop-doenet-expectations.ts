@@ -24,6 +24,9 @@ const EXAMPLE_LANGUAGES = [
  *
  * Also drops the blocks from the page's source text (`file.value`), which
  * Nextra exports as the page's `sourceCode` for its "Copy page" button.
+ * The nodes keep their positions in the file as written, so the lines and
+ * columns of later errors stay right; an offset no longer indexes
+ * `file.value` past a cut, so a later plugin must not slice it by offsets.
  */
 export const dropDoenetExpectations: Plugin<void[], MdastRoot, MdastRoot> =
     function () {

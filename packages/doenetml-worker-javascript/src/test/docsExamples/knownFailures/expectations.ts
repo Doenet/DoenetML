@@ -50,7 +50,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "the point is missing from <m>p = $p</m>",
         },
         "reference/point.mdx#a1c297c023": {
-            ref: "#3294, #2995, #3178",
+            ref: "#3000, #2985, #3178",
             reason: "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors, and an info at load says a request on p.y is dropped",
         },
         "reference/point.mdx#7bfc9eb9ef": {
@@ -94,7 +94,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "applyStyleToLabel and maskLabel are unsupported attributes, and no label or style is sent",
         },
         "reference/point.mdx#1a85207c2b": {
-            ref: "#3163",
+            ref: "#3163, #2985",
             reason: "a point has no xs or showCoordsWhenDragging property",
         },
         "reference/point.mdx#63a51aec9f": {

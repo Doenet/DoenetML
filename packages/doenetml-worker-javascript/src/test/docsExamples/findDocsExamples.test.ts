@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+    checkExpectation,
     docsFiles,
     exampleKey,
     exampleName,
@@ -252,6 +253,33 @@ describe("Finding the docs examples @docsExamples", () => {
             },
         );
     }
+
+    it("an expectation fails unless it holds, and when listed as a known failure it must fail", async () => {
+        const [example] = findDocsExamples(
+            [
+                "```doenet-example",
+                "<p>hi</p>",
+                "```",
+                "```yaml expect",
+                "expect: { shows: hi }",
+                "```",
+            ].join("\n"),
+            "f.mdx",
+        );
+        const wrong = {
+            ...example,
+            expectation: { line: 4, expect: { expect: { shows: "bye" } } },
+        };
+        const listed = { ref: "#1", reason: "r" };
+        await checkExpectation("js", example, undefined);
+        await expect(checkExpectation("js", wrong, undefined)).rejects.toThrow(
+            "the expectation of f.mdx:1 (line 4)",
+        );
+        await checkExpectation("js", wrong, listed);
+        await expect(checkExpectation("js", example, listed)).rejects.toThrow(
+            'but it passes: remove "f.mdx#',
+        );
+    });
 
     it("an example fails with an error unless marked, and when marked without one", async () => {
         const example = (source: string, meta: string[] = []) => ({
