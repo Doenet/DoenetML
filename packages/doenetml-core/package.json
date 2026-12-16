@@ -1,0 +1,42 @@
+{
+    "name": "@doenet/doenetml-core",
+    "type": "module",
+    "description": "The DoenetML core API (ADR 0120): a synchronous document whose every call returns its diff. Its data types are generated from the cells core's Rust types.",
+    "version": "0.1.0",
+    "license": "AGPL-3.0-or-later",
+    "homepage": "https://github.com/Doenet/DoenetML#readme",
+    "private": true,
+    "repository": "github:Doenet/DoenetML",
+    "files": [
+        "/dist"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts"
+        }
+    },
+    "scripts": {
+        "build": "wireit"
+    },
+    "wireit": {
+        "build": {
+            "command": "tsc -p tsconfig.json",
+            "files": [
+                "src/**/*.ts",
+                "tsconfig.json"
+            ],
+            "output": [
+                "dist/**/*.d.ts",
+                "dist/**/*.d.ts.map",
+                "tsconfig.tsbuildinfo"
+            ],
+            "dependencies": [
+                "../cells-core:build:rust"
+            ],
+            "clean": true
+        }
+    },
+    "dependencies": {
+        "@doenet/cells-core": "*"
+    }
+}

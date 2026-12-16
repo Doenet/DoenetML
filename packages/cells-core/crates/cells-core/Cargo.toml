@@ -17,8 +17,16 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 web-time = "1"
+# The `tsify` feature: TypeScript for the consumer API's types (`api`, ADR
+# 0120), which the WebAssembly binding emits into its `.d.ts`.
+tsify-next = { version = "0.5", default-features = false, features = ["js"], optional = true }
+wasm-bindgen = { version = "0.2", optional = true }
 
 [features]
+# TypeScript for the consumer API's types (`api`), generated with
+# `tsify-next` into the binding's `.d.ts`. The WebAssembly binding
+# (crates/cells-wasm) turns it on.
+tsify = ["dep:tsify-next", "dep:wasm-bindgen"]
 # Test-only hooks: `LoadOptions::check_cycles`, to load with the cycle
 # check off, and the abstract-build coverage helpers (`testing::abstract_edges`,
 # `testing::uncovered`). Enabled for this crate's own tests by the
