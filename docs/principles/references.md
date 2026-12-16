@@ -356,6 +356,7 @@ expect: { shows: 3.1 3.1 3.1 }
 | `<p name="p">a <mathInput name="mi" prefill="1"/></p>$p` | shows `a [1] a [1]`. Type `2` in `mi`: `a [2] a [2]` |
 | `<group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>` | shows `[7] 7` |
 | `<answer name="a"><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><p>$aw</p>` | shows `[answer] false`. Type `x` in `mi`, submit `a`: `[answer] true` |
+| `<list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>` | shows `1 x ＿`, a warning at `$l` |
 
 **Exceptions.**
 - What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
@@ -370,8 +371,11 @@ INHERITANCE-2.4.
 
 **Status.** Open: #3192. Known violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`,
 `<choice>` or `<ref>` shows the linked input for `$g` where it should read its value; a wrapper of
-one isn't typed at load as its input's value; a wrapper of several is read, not a mismatch; what a
-wrapper holds is counted as the document runs).
+one isn't typed at load as its input's value; a wrapper of several is read, not a mismatch, also
+when it is an item of a list read where a value is read (`<sum>$l</sum>`, `<math>($l)</math>`,
+`<point xs="$l"/>`); what a wrapper holds is counted as the document runs), #3163 (the cells core:
+a list holding a group of several, read where a value is read, is an error for another reason, at
+the tag that reads it).
 
 **Cases.**
 
@@ -444,6 +448,42 @@ steps:
       expect: { shows: "[answer] true" }
 expectedFailures:
     cells: { ref: "#3163", reason: a bare $aw is refused }
+```
+
+```yaml case
+name: a list holding a group of several, in a sum, is a type mismatch
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><sum>$l</sum></p>
+expect:
+    shows: 1 x ＿
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    js: { ref: "#2727", reason: "the group's maths are read: 1 + x, with no warning" }
+    cells: { ref: "#3163", reason: "an error at the <sum>, for another reason: `l` has no default prop" }
+```
+
+```yaml case
+name: a list holding a group of several, in brackets in a math, is a type mismatch
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><math>($l)</math></p>
+expect:
+    shows: 1 x ＿
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    js: { ref: "#2727", reason: "the group's maths are read: 1 x, with no warning" }
+    cells: { ref: "#3163", reason: "an error at the <math>, for another reason: `l` has no default prop" }
+```
+
+```yaml case
+name: a list holding a group of several, in a point's xs, is a type mismatch
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><point xs="$l"/></p>
+expect:
+    shows: 1 x ＿
+    diagnostics:
+        - { level: warning, marks: $l, code: doenet-w0203 }
+expectedFailures:
+    js: { ref: "#2727", reason: "the group's maths are read: (1, x), with no warning" }
+    cells: { ref: "#3163", reason: "an error at the <point>, for another reason: a point with 1 coordinates is unsupported" }
 ```
 
 ### REFERENCES-1.11: an input you write is shown where you write it

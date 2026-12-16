@@ -1857,6 +1857,7 @@ Two-dimensional data is a repeat, or groups of several named components (`$l[2].
 | `<list><group>a, b, c</group></list>`                                                   | shows an error box; an error at the `<group>`                |
 | `<repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list>` | shows `4, 5, 5, 6`, then an error box; an error at `$r` |
 | `<list type="math"><group><math>1</math><math>x</math></group></list>`                  | shows an error box; an error at the `<group>`                |
+| `<list name="l"><group><math>1</math><math>x</math></group></list><list type="math">$l</list>` | shows `1 x`, then an error box; an error at `$l`        |
 | `<list name="l"><group><math>1</math><math>x</math></group></list><p>$l.numItems</p>`   | shows `1 x 1`: one content item                              |
 
 **Why.** Joining a list inside a group would surprise whoever meant two dimensions, and treating it
@@ -1865,12 +1866,14 @@ as one item would decide a question not decided yet. As errors, nothing relies o
 **Related.** LISTS-2.4, LISTS-2.5, LISTS-1.8.
 
 **Status.** Known violations: #2847 (these forms are joined, with no error, in a `<list>`, a
-`<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as separate
-entries), #3163 (the cells core: a group holding a collection, a group of several in a list with a
-value type, and a reference to a group, a repeat or a selection of several in a list, are an error
-for another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not at each
-item; a group of text that would split is joined, and a repeat of repeats written in a list is one
-item, with no error). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one item).
+`<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as separate entries,
+also through a list that holds it), #3163 (the cells core: a group holding a collection, a group of
+several in a list with a value type, and a reference to a group, a repeat or a selection of several
+in a list, are an error for another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the
+reference, not at each item; a group of text that would split is joined, and a repeat of repeats
+written in a list is one item, with no error), #3309 (the cells core: the items after a group that
+expands to several values are dropped, with no diagnostic). Open: #2846 (two-dimensional lists: a
+`<group>` kept whole as one item).
 
 **Cases.**
 
@@ -1914,7 +1917,7 @@ expect:
         - { level: error, marks: <group><select numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></group> }
 expectedFailures:
     js: { ref: "#2847", reason: "joined, with no error" }
-    cells: { ref: "#3163", reason: "one error at the <list>, for another reason: the group has no default prop" }
+    cells: { ref: "#3309", reason: "the `3` after the group is dropped, with no diagnostic of its own; one error at the <list>, for another reason: the group has no default prop" }
 ```
 
 ```yaml case
@@ -1927,6 +1930,18 @@ expect:
 expectedFailures:
     js: { ref: "#2847", reason: "split and joined, with no error" }
     cells: { ref: "#3163", reason: "split and joined, with no error" }
+```
+
+```yaml case
+name: an item after a group of text that would split survives
+doenetML: <list><group>a, b, c</group> d</list>
+expect:
+    shows: ⟦⟧, d
+    diagnostics:
+        - { level: error, marks: "<group>a, b, c</group>" }
+expectedFailures:
+    js: { ref: "#2847", reason: "split and joined, with no error" }
+    cells: { ref: "#3309", reason: "shows `a, b, c` and drops `d`, with no error" }
 ```
 
 ```yaml case
@@ -2012,6 +2027,18 @@ expect:
 expectedFailures:
     js: { ref: "#2847", reason: "read as two entries, with no error" }
     cells: { ref: "#3163", reason: "an error for another reason: the group has no default prop" }
+```
+
+```yaml case
+name: a list holding a group of several, by reference in a list with a value type, is an error
+doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><list type="math">$l</list><p>c</p>
+expect:
+    shows: 1 x ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $l }
+expectedFailures:
+    js: { ref: "#2847", reason: "read as two entries, with no error" }
+    cells: { ref: "#3163", reason: "an error at the <list>, for another reason: `l` has no default prop" }
 ```
 
 ```yaml case
