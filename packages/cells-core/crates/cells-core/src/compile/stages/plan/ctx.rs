@@ -475,6 +475,91 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_from_expr(&self.p.ar, id)
     }
 
+    /// The element's own children as written, blanks left out: what a
+    /// container's value props read as its content (a `<cell>`'s `text`,
+    /// `math`). None written for a clone.
+    pub(crate) fn content_nodes(&self) -> Vec<NodeId> {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return Vec::new();
+        }
+        let rd = &self.p.rd;
+        rd.dast
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&c| !rd.is_blank(c))
+            .collect()
+    }
+
+    /// The nodes of attribute `name` as the element writes it, or None.
+    pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
+    }
+
+    /// The text attribute `name` holds as the element writes it, when it
+    /// is text alone.
+    pub(crate) fn written_attr_text(&self, name: &str) -> Option<String> {
+        let node = self.node();
+        if node == NodeId::NONE {
+            return None;
+        }
+        let rd = &self.p.rd;
+        rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// Whether the element's parent writes flag `name` on (`<row header>`):
+    /// presentation as written (ADR 0089), which a child's prop may read.
+    pub(crate) fn parent_flag(&self, name: &str) -> bool {
+        self.p
+            .rd
+            .enclosing_row(self.t, self.e)
+            .map(|(_, _, row)| row.node)
+            .filter(|&n| n != NodeId::NONE)
+            .is_some_and(|n| self.p.rd.attr_flag(n, name))
+    }
+
+    /// The element's content read as math: its one element child's value
+    /// when that is all it holds, else its text and references as math
+    /// text. None when it holds nothing, or what it holds is no math.
+    pub(crate) fn content_math(&mut self, nodes: &[NodeId]) -> Option<ExprId> {
+        let children = self.elem().children.clone();
+        let mut elems = children.iter().filter_map(|c| match c {
+            Child::Elem(k) => Some(*k),
+            _ => None,
+        });
+        if let (Some(k), None) = (elems.next(), elems.next())
+            && children.len() == 1
+        {
+            let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
+            ty.def().default_prop?;
+            let p = self.p.ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(k)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled("(a child)".into()),
+                node: NodeId::NONE,
+            });
+            let id = self.p.ar.arena.push(Expr::Cell(p));
+            self.p.ar.sym_text.insert(id, SymText::Leaf(p));
+            return Some(id);
+        }
+        if nodes.is_empty() {
+            return None;
+        }
+        let scope = self.scope_for(nodes);
+        self.p
+            .rd
+            .plan_math(&mut self.p.ar, self.t, scope, nodes)
+            .ok()
+    }
+
     /// Math text tokenized, its `$ref`s not yet planned: to read its
     /// shape before parsing it once (`sym_math`).
     pub(crate) fn math_text(&self, nodes: &[NodeId]) -> Result<MathText> {
