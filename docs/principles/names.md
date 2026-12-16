@@ -725,8 +725,9 @@ renders (DIAGNOSTICS-2.5). What a reference reads:
   so an entry may read an earlier entry of its own list;
 - a section's number reads what decides how many sections come before it.
 
-A point's own label is not its content: a reference to the point there shows the point's value. A
-reference inside one branch reads only that branch's names.
+A point's own label is not its content: a reference to the point there shows the point's value.
+Inside a child the label doesn't take, such as a `<section>`, it is an error; whether as a cycle or
+as another error is not specified. A reference inside one branch reads only that branch's names.
 
 **Examples.**
 | Written | Result |
@@ -877,6 +878,68 @@ expectedFailures:
         reason: "doesn't load: the structure doesn't settle"
         fails:
             - "does not load: Error: a build after the load found an error"
+```
+
+```yaml case
+name: a reference to a point inside an m or a math in its own label shows the point
+doenetML: |
+    <graph>
+      <point name="viaM">(2,3)<label><m>$viaM</m></label></point>
+      <point name="viaMath">(2,3)<label><math>$viaMath</math></label></point>
+      <point name="ref">(2,3)<label>$ref.coords</label></point>
+    </graph>
+expect:
+    renders:
+        viaM: { label: "\\(\\left( 2, 3 \\right)\\)" }
+        viaMath: { label: "\\(\\left( 2, 3 \\right)\\)" }
+        ref: { label: "\\(\\left( 2, 3 \\right)\\)" }
+expectedFailures:
+    cells:
+        ref: "#3320, #3372"
+        reason: "the labels are empty, and a label written from coords is an arity error"
+        fails:
+            - "after the load: renders viaM: label"
+            - "after the load: renders viaMath: label"
+            - "after the load: renders ref: label"
+            - 'after the load: unexpected error cells-arity-mismatch at "<label>$ref.coords</label>"'
+```
+
+```yaml case
+name: a reference to a point inside a boolean, a number or a point in its own label is no cycle; the boolean warns, as for any point
+doenetML: |
+    <graph>
+      <point name="viaBoolean">(2,3)<label><boolean>$viaBoolean</boolean></label></point>
+      <point name="viaNumber">(2,3)<label><number>$viaNumber</number></label></point>
+      <point name="viaInnerPoint">(2,3)<label><point>$viaInnerPoint</point></label></point>
+    </graph>
+expect:
+    renders:
+        viaBoolean: { coords: [2, 3] }
+        viaNumber: { coords: [2, 3] }
+        viaInnerPoint: { coords: [2, 3] }
+    diagnostics:
+        - { level: warning, marks: $viaBoolean }
+expectedFailures:
+    cells:
+        ref: "#3372"
+        reason: "a point read inside a number or an inner point in a label is an arity error"
+        fails:
+            - 'after the load: unexpected error cells-arity-mismatch at "<number>$viaNumber</number>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<label><point>$viaInnerPoint</point></label>"'
+```
+
+```yaml case
+name: a reference to a point inside a section in its own label is an error
+doenetML: <point name="a">(2,3)<label><section>$a</section></label></point><p>b</p>
+expect:
+    diagnostics:
+        - { level: error, marks: $a }
+expectedFailures:
+    cells:
+        ref: "#3334"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no error at "$a"'
 ```
 
 ---

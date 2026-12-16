@@ -503,6 +503,38 @@ expectedFailures:
             - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
+```yaml case
+name: a point follows its source through one, two and three coordinates, and so do its extends
+doenetML: <mathInput name="m" prefill="(1,2)"/><point name="P" coords="$m"/><point name="Q" extend="$P"/><p name="n">$P.numDimensions $Q.numDimensions</p>
+expect: { shows: "[(1,2)] (1,2) (1,2) 2 2" }
+steps:
+    - do: typeMath
+      name: m
+      value: "5"
+      expect: { shows: "[5] 5 5 1 1" }
+    - do: typeMath
+      name: m
+      value: (1,2,3)
+      expect: { shows: "[(1,2,3)] (1,2,3) (1,2,3) 3 3" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point's dimension is set at the load: coords from a math input is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$Q.numDimensions"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
+```
+
 ### INTERACTION-1.2: a change travels back to what the author or reader set
 
 **Rule.** A change to a value computed from others is passed back, through each formula and
@@ -623,6 +655,46 @@ steps:
           renders:
               P1: { coords: [-1, 8] }
               P2: { coords: [9, 8] }
+```
+
+```yaml case
+name: a drag of an extend that writes a coordinate keeps that coordinate its own, the rest land on the source
+doenetML: |
+    <graph>
+      <point name="P">(1,2)</point>
+      <point name="Q" extend="$P" x="5"/>
+      <point name="R" extend="$Q" y="7"/>
+    </graph>
+expect:
+    renders:
+        P: { coords: [1, 2] }
+        Q: { coords: [5, 2] }
+        R: { coords: [5, 7] }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect:
+          renders:
+              P: { coords: [1, 4] }
+              Q: { coords: [3, 4] }
+              R: { coords: [3, 7] }
+    - do: drag
+      name: R
+      to: [-1, -2]
+      expect:
+          renders:
+              P: { coords: [1, 4] }
+              Q: { coords: [-1, 4] }
+              R: { coords: [-1, -2] }
+    - do: drag
+      name: P
+      to: [6, 0]
+      expect:
+          renders:
+              P: { coords: [6, 0] }
+              Q: { coords: [-1, 0] }
+              R: { coords: [-1, -2] }
 ```
 
 ### INTERACTION-2.1: derived values are never stored
@@ -797,6 +869,47 @@ steps:
           renders:
               P: { coords: [7, -1] }
               Q: { coords: [-9, 9] }
+```
+
+```yaml case
+name: a midpoint drags through a location-fixed point as through a constant, and not through one only draggable="false"
+doenetML: |
+    <graph>
+      <point name="P" fixLocation>(1,2)</point>
+      <point name="Q">(3,4)</point>
+      <point name="M">($P+$Q)/2</point>
+      <point name="P2" draggable="false">(1,2)</point>
+      <point name="Q2">(3,4)</point>
+      <point name="M2">($P2+$Q2)/2</point>
+    </graph>
+expect:
+    renders:
+        M: { coords: [2, 3] }
+        M2: { coords: [2, 3] }
+steps:
+    - do: drag
+      name: M
+      to: [5, 5]
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+              Q: { coords: [9, 8] }
+              M: { coords: [5, 5] }
+    - do: drag
+      name: M2
+      to: [5, 5]
+      expect:
+          renders:
+              P2: { coords: [1, 2] }
+              Q2: { coords: [3, 4] }
+              M2: { coords: [2, 3] }
+expectedFailures:
+    cells:
+        ref: "#3374"
+        reason: "the drag is passed back to the point that is only draggable=\"false\""
+        fails:
+            - "after step 2 (drag): renders P2: coords"
+            - "after step 2 (drag): renders M2: coords"
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back

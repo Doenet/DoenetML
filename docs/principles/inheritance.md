@@ -1416,6 +1416,45 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$A.styleNumber"'
 ```
 
+```yaml case
+name: a point drawn as text reports the text and background colors of a style defined in setup, and of a styleNumber that changes
+doenetML: |
+    <setup><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><point name="P" styleNumber="$sn">(2,2)</point></p>
+expect:
+    references:
+        - { ref: $P.textColor, value: blue }
+        - { ref: $P.backgroundColor, value: none }
+        - { ref: $P.textStyleDescription, value: blue }
+    diagnostics:
+        - { level: info, marks: 'styleNumber="$sn"' }
+steps:
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          references:
+              - { ref: $P.textColor, value: red }
+              - { ref: $P.backgroundColor, value: blue }
+              - { ref: $P.textStyleDescription, value: red with a blue background }
+          diagnostics:
+              - { level: info, marks: 'styleNumber="$sn"' }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor, backgroundColor and textStyleDescription have no value, and there is no info at styleNumber outside a graph"
+        fails:
+            - "after the load: $P.textColor is"
+            - "after the load: $P.backgroundColor is"
+            - "after the load: $P.textStyleDescription is"
+            - 'after the load: no info at "styleNumber=\"$sn\""'
+            - "after step 1 (typeMath): $P.textColor is"
+            - "after step 1 (typeMath): $P.backgroundColor is"
+            - "after step 1 (typeMath): $P.textStyleDescription is"
+            - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -2151,6 +2190,66 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$u.styleNumber"'
+```
+
+```yaml case
+name: fixLocation written on a copy decides; on an extend it can't unfix a location-fixed source
+doenetML: |
+    <graph>
+      <point name="F" fixLocation>(5,6)</point>
+      <point name="H">(1,1)</point>
+    </graph>
+    <graph>
+      <point name="XF" extend="$F" fixLocation="false"/>
+      <point name="CF" copy="$F" fixLocation="false"/>
+      <point name="XH" extend="$H" fixLocation/>
+      <point name="XF2" extend="$F"/>
+      <point name="CF2" copy="$F"/>
+    </graph>
+expect:
+    renders:
+        F: { movable: false }
+        H: { movable: true }
+        XF: { movable: false }
+        CF: { movable: true }
+        XH: { movable: false }
+        XF2: { movable: false }
+        CF2: { movable: false }
+    references:
+        - { ref: $XF.fixLocation, value: "true" }
+        - { ref: $CF.fixLocation, value: "false" }
+steps:
+    - do: drag
+      name: CF
+      to: [7, 8]
+      expect:
+          renders:
+              F: { coords: [5, 6] }
+              CF: { coords: [7, 8] }
+    - do: drag
+      name: H
+      to: [2, 2]
+      expect:
+          renders:
+              H: { coords: [2, 2] }
+              XH: { coords: [2, 2] }
+expectedFailures:
+    js:
+        ref: "#3204"
+        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
+        fails:
+            - "after the load: renders XF: movable"
+            - "after the load: $XF.fixLocation is"
+    cells:
+        ref: "#3292, #3204"
+        reason: "no drag lock is sent to the renderer, and fixLocation=\"false\" on the extend reports false"
+        fails:
+            - "after the load: renders F: movable"
+            - "after the load: renders XF: movable"
+            - "after the load: renders XH: movable"
+            - "after the load: renders XF2: movable"
+            - "after the load: renders CF2: movable"
+            - "after the load: $XF.fixLocation is"
 ```
 
 ---

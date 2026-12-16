@@ -1599,6 +1599,32 @@ expectedFailures:
             - 'after the load: no error at "$sec1.t"'
 ```
 
+```yaml case
+name: a point inside a graph's extend, reached through the extend's name, drags the original
+doenetML: |
+    <graph name="g1"><point name="P">(1,2)</point></graph>
+    <graph name="g2" extend="$g1"/>
+expect:
+    references:
+        - { ref: $P.coords, value: "(1,2)" }
+        - { ref: $g2.P.coords, value: "(1,2)" }
+steps:
+    - do: drag
+      name: g2.P
+      to: [3, 4]
+      expect:
+          references:
+              - { ref: $P.coords, value: "(3,4)" }
+              - { ref: $g2.P.coords, value: "(3,4)" }
+    - do: drag
+      name: P
+      to: [-5, 6]
+      expect:
+          references:
+              - { ref: $P.coords, value: "(-5,6)" }
+              - { ref: $g2.P.coords, value: "(-5,6)" }
+```
+
 ---
 
 ## Making another tag

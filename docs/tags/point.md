@@ -28,7 +28,9 @@ points and tuples, a `<vector>`, a reference to a point or a math. A vector in a
 coordinates is the origin, (0, 0). A comma outside brackets, as in `<point>1, 2</point>`, is an
 error at the point. An array in square brackets, `[5,6]`, isn't coordinates: it gives a blank
 coordinate, with a warning at the point suggesting `(5,6)` (VALUES-2.6). A blank coordinate takes
-no drag: dragging the point leaves what the array comes from as it was.
+no drag: dragging the point leaves what the array comes from as it was. A `<point>` written as content gives its
+coordinates, as a reference to one does, and a drag of the outer point moves it. A coordinate may
+be complex: `sqrt(-1)` is `i`.
 
 ```yaml case
 name: a tuple as content
@@ -195,6 +197,44 @@ name: a vector in angle brackets gives its coordinates
 doenetML: <point name="P">⟨5,6⟩</point>
 expect:
     shows: "(5,6)"
+```
+
+```yaml case
+name: a point written as content gives its coordinates, and a drag moves it
+doenetML: |
+    <graph>
+      <point name="p1"><point name="p2">(1,2)</point></point>
+      <point name="p3"><point extend="$p1" name="p4"/></point>
+    </graph>
+expect:
+    renders:
+        p1: { coords: [1, 2] }
+        p3: { coords: [1, 2] }
+steps:
+    - do: drag
+      name: p3
+      to: [3, 4]
+      expect:
+          renders:
+              p1: { coords: [3, 4] }
+              p3: { coords: [3, 4] }
+          references:
+              - { ref: $p2.coords, value: "(3,4)" }
+```
+
+```yaml case
+name: a coordinate may be complex
+doenetML: <point name="C">(sqrt(-1), 1)</point>
+expect:
+    references:
+        - { ref: $C.x, value: i }
+        - { ref: $C.y, value: 1 }
+expectedFailures:
+    cells:
+        ref: "#3373"
+        reason: "the coordinate is NaN"
+        fails:
+            - "after the load: $C.x is"
 ```
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes
@@ -371,7 +411,8 @@ expectedFailures:
 **Statement.** `$P.x`, `$P.y` and `$P.z` are its coordinates; `$P.xs` is the list of them,
 `$P.coords` the point's value, and `$P.numDimensions` how many it has. An index selects a
 coordinate: `$P[2]` and `$P.xs[2]` are its second. A coordinate's value is exact: a display
-setting rounds what it shows, not what it is.
+setting rounds what it shows, not what it is. A point shows its coordinates as a math does, with the same display
+settings: `avoidScientificNotation` shows `7 10^{-12}` in full.
 
 The names `$P.x1`, `$P.x2`, `$P.x3` are not part of this statement: entry names like these are
 proposed for retirement in favor of the index form (#3284).
@@ -489,6 +530,15 @@ expect:
         - { ref: $P.y, value: 0.0672854 }
 ```
 
+```yaml case
+name: avoidScientificNotation shows a coordinate in full
+doenetML: |
+    <point name="p1" x="0.000000000007" y="2000000000000000000000"/>
+    <point name="p2" x="0.000000000007" y="2000000000000000000000" avoidScientificNotation/>
+expect:
+    shows: "(7 10^{-12},2 10^{21}) (0.000000000007,2000000000000000000000)"
+```
+
 ## Dragging
 
 ### point.drag: a reader drags a point; the drag lands where the point's coordinates come from
@@ -540,7 +590,8 @@ them a second time changes nothing, so the drag rests where the constraints put 
 for one constraint, and for several that work together, such as a grid and then a line through
 its points. When they don't, such as two grids with different offsets, the second application can
 move the point again, so it comes to rest farther from the drop point than the constraints alone
-would put it.
+would put it. A write that reaches a constrained point through another point, a drag of a
+point written from it or of one it is written from, is constrained the same way.
 
 **Why.** Writing what the constraints show, rather than what was dropped, is how every value that
 snaps runs backward (INTERACTION-2.3). Decided in cells ADR 0080.
@@ -572,6 +623,38 @@ steps:
               - { ref: $P.coords, value: "(3,3)" }
 ```
 
+```yaml case
+name: a write reaching a constrained point through another point is constrained
+doenetML: |
+    <graph>
+      <point name="original">(1.2,3.6)</point>
+      <point name="constrained" x="$(original.x)+1" y="$(original.y)+1"><constrainToGrid/></point>
+      <point name="follower">($constrained.x+1, $constrained.y+1)</point>
+    </graph>
+expect:
+    renders:
+        original: { coords: [1.2, 3.6] }
+        constrained: { coords: [2, 5] }
+        follower: { coords: [3, 6] }
+steps:
+    - do: drag
+      name: constrained
+      to: [-3.4, 6.7]
+      expect:
+          renders:
+              original: { coords: [-4, 6] }
+              constrained: { coords: [-3, 7] }
+              follower: { coords: [-2, 8] }
+    - do: drag
+      name: follower
+      to: [5.3, -2.2]
+      expect:
+          renders:
+              original: { coords: [3, -4] }
+              constrained: { coords: [4, -3] }
+              follower: { coords: [5, -2] }
+```
+
 ### point.fixed: `draggable`, `fixed` and `fixLocation` hold a point as they hold every graphical object
 
 **Statement.** `draggable="false"` refuses the reader's drag (INHERITANCE-1.3), `fixLocation`
@@ -592,7 +675,9 @@ the point at the nearest point of the object, and with several objects in it, th
 nearest point of the object's edge. `<constrainToGraph/>` holds the point inside the graph's
 bounds, a `buffer` (0.01 by default) of the graph's width or height in from each edge: in a graph
 from -10 to 10, no farther right than 9.8. Several constraints apply in the order written, each to
-where the one before put the point. Where a drag of a constrained point comes to rest is
+where the one before put the point. A constraint's attributes may come from other values, and when they change the point
+moves at once. A grid's coordinate with a blank spacing or offset isn't constrained. A constraint made for two dimensions
+leaves a point of one where it is. Where a drag of a constrained point comes to rest is
 point.drag-constrained.
 
 ```yaml case
@@ -842,12 +927,151 @@ steps:
               - { ref: $A.y, value: 3 }
 ```
 
+```yaml case
+name: a grid's spacing and offsets from inputs; a coordinate with a blank one isn't constrained
+doenetML: |
+    <mathInput name="dx"/><mathInput name="dy"/><mathInput name="xo"/><mathInput name="yo"/>
+    <graph>
+      <point name="P" xs="2.2 4.6"><constrainToGrid dx="$dx" dy="$dy" xOffset="$xo" yOffset="$yo"/></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [2.2, 4.6] }
+steps:
+    - do: typeMath
+      name: dx
+      value: "1"
+      expect:
+          renders:
+              P: { coords: [2.2, 4.6] }
+    - do: typeMath
+      name: dy
+      value: "1"
+      expect:
+          renders:
+              P: { coords: [2.2, 4.6] }
+    - do: typeMath
+      name: xo
+      value: "0"
+      expect:
+          renders:
+              P: { coords: [2, 4.6] }
+    - do: typeMath
+      name: yo
+      value: "0"
+      expect:
+          renders:
+              P: { coords: [2, 5] }
+    - do: typeMath
+      name: dx
+      value: "3"
+      expect:
+          renders:
+              P: { coords: [3, 5] }
+    - do: typeMath
+      name: xo
+      value: "1"
+      expect:
+          renders:
+              P: { coords: [1, 5] }
+    - do: typeMath
+      name: dy
+      value: "0.5"
+      expect:
+          renders:
+              P: { coords: [1, 4.5] }
+    - do: drag
+      name: P
+      to: [5.3, -2.2]
+      expect:
+          renders:
+              P: { coords: [4, -2] }
+```
+
+```yaml case
+name: a point constrained to a line moves when the line does
+doenetML: |
+    <graph>
+      <point name="P1">(0,2)</point>
+      <point name="P2">(2,0)</point>
+      <line name="l" through="$P1 $P2"/>
+      <point name="A" xs="-1 -5"><constrainTo>$l</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        A: { coords: [3, -1] }
+steps:
+    - do: drag
+      name: P1
+      to: [3, 1]
+      expect:
+          renders:
+              A: { coords: [-2, -4] }
+    - do: drag
+      name: A
+      to: [9, -3]
+      expect:
+          renders:
+              A: { coords: [4, 2] }
+```
+
+```yaml case
+name: the nearest of lines and points
+doenetML: |
+    <graph>
+      <line name="l1">y = x + 7</line>
+      <point name="Q">(4,-6)</point>
+      <point name="P" xs="3 2"><constrainTo>$l1 $Q</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [-1, 6] }
+steps:
+    - do: drag
+      name: P
+      to: [4.2, -5.5]
+      expect:
+          renders:
+              P: { coords: [4, -6] }
+    - do: drag
+      name: P
+      to: [-5, 3]
+      expect:
+          renders:
+              P: { coords: [-4.5, 2.5] }
+```
+
+```yaml case
+name: a point of one dimension keeps its coordinate under a constraint made for two
+doenetML: |
+    <graph>
+      <point name="P1" xs="1"><constrainTo><function>x^2</function></constrainTo></point>
+      <point name="P2" xs="4"><constrainTo><line>y=2x</line></constrainTo></point>
+    </graph>
+expect:
+    references:
+        - { ref: $P1.coords, value: "1" }
+        - { ref: $P2.coords, value: "4" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "only points of two dimensions"
+        fails:
+            - "after the load: $P1.coords is"
+            - "after the load: $P2.coords is"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P1\" xs=\"1\"><constrainTo><function>x^2</function></constrainTo></point>"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P2\" xs=\"4\"><constrainTo><line>y=2x</line></constrainTo></point>"'
+```
+
 ### point.attraction: an attraction moves a point only when it is near
 
 **Statement.** `<attractToGrid/>` and `<attractTo>` an object move the point onto the grid or the
 object only when it is near: for a grid, within its `xThreshold` and `yThreshold` (0.2 by default)
 of a grid point; for an object, within its `threshold` (0.5 by default) of it. Elsewhere the point
-stays where it is put, and `$P.constraintUsed` is `false`. With `includeGridlines`, each coordinate
+stays where it is put, and `$P.constraintUsed` is `false`. With several objects in one `<attractTo>`, the point is
+attracted to the nearest. An attraction applies wherever the point is put, by a drag of it or
+through another point written from it, and its attributes may come from other values, as a
+constraint's may. With `includeGridlines`, each coordinate
 near its own grid line snaps to it.
 
 ```yaml case
@@ -926,6 +1150,140 @@ steps:
       expect:
           renders:
               a: { coords: [-4.1, 7.4] }
+```
+
+```yaml case
+name: a grid's spacing from inputs; blank, no attraction applies
+doenetML: |
+    <mathInput name="dx"/><mathInput name="dy"/>
+    <graph><point name="P" xs="1.5 3.9"><attractToGrid dx="$dx" dy="$dy"/></point></graph>
+expect:
+    renders:
+        P: { coords: [1.5, 3.9] }
+steps:
+    - do: typeMath
+      name: dx
+      value: "0.5"
+      expect:
+          renders:
+              P: { coords: [1.5, 3.9] }
+    - do: typeMath
+      name: dy
+      value: "1"
+      expect:
+          renders:
+              P: { coords: [1.5, 4] }
+    - do: typeMath
+      name: dy
+      value: "3"
+      expect:
+          renders:
+              P: { coords: [1.5, 3.9] }
+```
+
+```yaml case
+name: includeGridlines from an input, toggled
+doenetML: |
+    <booleanInput name="bi"/>
+    <graph><point name="P" xs="1.5 3.9"><attractToGrid includeGridlines="$bi"/></point></graph>
+expect:
+    renders:
+        P: { coords: [1.5, 3.9] }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          renders:
+              P: { coords: [1.5, 4] }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect:
+          renders:
+              P: { coords: [1.5, 3.9] }
+```
+
+```yaml case
+name: a point attracted to a line that moves is attracted where the line now is
+doenetML: |
+    <graph>
+      <point name="P1">(0,0)</point>
+      <point name="P2">(1,0)</point>
+      <line name="l" through="$P1 $P2"/>
+      <point name="A" xs="3 0.3"><attractTo>$l</attractTo></point>
+    </graph>
+expect:
+    renders:
+        A: { coords: [3, 0] }
+steps:
+    - do: drag
+      name: P1
+      to: [0, 4]
+      expect:
+          renders:
+              A: { coords: [3, 0.3] }
+    - do: drag
+      name: P2
+      to: [1, 0.5]
+      expect:
+          renders:
+              A: { coords: [3, 0.3] }
+```
+
+```yaml case
+name: attracted to the nearest of several objects
+doenetML: |
+    <graph>
+      <line name="l">y = 2</line>
+      <point name="Q">(5,5)</point>
+      <point name="P" xs="1 2.3"><attractTo>$l $Q</attractTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [1, 2] }
+steps:
+    - do: drag
+      name: P
+      to: [5.2, 4.6]
+      expect:
+          renders:
+              P: { coords: [5, 5] }
+    - do: drag
+      name: P
+      to: [-3, 6]
+      expect:
+          renders:
+              P: { coords: [-3, 6] }
+```
+
+```yaml case
+name: an attracted point put near through another point moves onto the object
+doenetML: |
+    <graph>
+      <point name="goal">(3,4)</point>
+      <point name="P1" xs="-1 -1"><attractTo>$goal</attractTo></point>
+      <point name="P2" x="$P1.x" y="$P1.y+8"/>
+    </graph>
+expect:
+    renders:
+        P1: { coords: [-1, -1] }
+        P2: { coords: [-1, 7] }
+steps:
+    - do: drag
+      name: P2
+      to: [2.9, 11.8]
+      expect:
+          renders:
+              P1: { coords: [3, 4] }
+              P2: { coords: [3, 12] }
+    - do: drag
+      name: P2
+      to: [-5, 2]
+      expect:
+          renders:
+              P1: { coords: [-5, -6] }
+              P2: { coords: [-5, 2] }
 ```
 
 ## References
