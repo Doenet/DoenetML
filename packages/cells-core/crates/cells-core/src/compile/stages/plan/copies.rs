@@ -510,6 +510,12 @@ impl<'a> Planning<'a> {
             let Some(r) = next else { break };
             (link_t, link) = (rt, r);
         }
+        // A module's attribute gives the whole value (PLACEMENT-1.3, ADR
+        // 0117): what else gives it on the default (a point's `xs`) is not
+        // taken, and its other attributes are.
+        if self.rd.module_attr(&self.ar, t, e).is_some() {
+            record = record.without(ty, ty.def().value_attributes);
+        }
         Ok((record, out))
     }
 

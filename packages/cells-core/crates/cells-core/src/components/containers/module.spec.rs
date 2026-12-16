@@ -248,6 +248,17 @@ spec! {
         diagnostics ["doenet-e0004"]
     }
 
+    // A supplied value is the whole value: the default's `xs` gives way to
+    // it, and its other attributes stay (PLACEMENT-1.3).
+    case "a supplied point replaces the default's coordinates" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes>
+                    <point name="shown" copy="$P"/>
+                  </module>
+                  <module copy="$m" P="(3, 4)" name="m2" />"#;
+        expect { "m.P.x" = 1, "m.P.y" = 2, "m2.P.x" = 3, "m2.P.y" = 4 }
+    }
+
     // A declared boolean written with no value is true, as any boolean
     // attribute written bare is (PLACEMENT-1.3).
     case "a declared boolean written bare is true" {

@@ -40,6 +40,8 @@ component! {
     }
     // How the renderer draws it.
     presentation { markerStyle, markerSize, markerFilled }
+    // What gives its value besides its `(a, b)` content.
+    value_attributes { coords, xs, x, y }
     sticky: Shape::Point,
     // A point constrained or attracted to a point is moved onto it: the
     // projection onto a line through it twice.

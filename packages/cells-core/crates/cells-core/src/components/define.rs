@@ -374,6 +374,7 @@ pub(super) const fn definition(
         sticky: None,
         planner: crate::compile::api::Planner::Props,
         presentation: &[],
+        value_attributes: &[],
         reads_as: None,
         attributes: &[],
         children: super::ChildrenDecl::RENDERED,
@@ -742,6 +743,10 @@ impl ComponentDef {
     }
     pub(super) const fn presentation(mut self, presentation: &'static [&'static str]) -> Self {
         self.presentation = presentation;
+        self
+    }
+    pub(super) const fn value_attributes(mut self, names: &'static [&'static str]) -> Self {
+        self.value_attributes = names;
         self
     }
     pub(super) const fn reads_as(mut self, component_type: super::ComponentType) -> Self {
@@ -1164,6 +1169,7 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(presentation { $($prname:ident),* $(,)? })?
+        $(value_attributes { $($vaname:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
@@ -1197,6 +1203,7 @@ macro_rules! component {
                 $(.counted($crate::components::define::component!(@counted $cokind [] $([$cowhen])?)))?
                 $(.submit($crate::components::define::component!(@submit $sbkind($($sbarg)+))))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
+                $(.value_attributes(&[$(stringify!($vaname)),*]))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
                     name: stringify!($actname),
@@ -1284,6 +1291,7 @@ macro_rules! component {
         })?
         $(alternate_names { $($afrom:ident : $ato:ident),* $(,)? })?
         $(presentation { $($prname:ident),* $(,)? })?
+        $(value_attributes { $($vaname:ident),* $(,)? })?
         $(sticky: $sticky:expr,)?
         $(constrain_target {
             $(ports: [$($ctport:ident),+ $(,)?], shape: $ctop:ident)?
@@ -1410,6 +1418,7 @@ macro_rules! component {
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
+                $(.value_attributes(&[$(stringify!($vaname)),*]))?
                 $(.sticky($sticky))?
                 $(.constrain_target($crate::components::define::component!(@constrain_target
                     $([$($ctport),+] $ctop)?

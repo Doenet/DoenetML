@@ -238,8 +238,6 @@ expect: { shows: apple pear pear }
 name: a supplied value replaces the default's whole value, keeping its other attributes
 doenetML: <module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>
 expect: { shows: "(1, 2) (3.1, 4)" }
-expectedFailures:
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
 ```
 
 ```yaml case

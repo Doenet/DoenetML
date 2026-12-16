@@ -160,6 +160,25 @@ pub(crate) enum ChildValue {
     Math,
 }
 
+impl Record {
+    /// This record without the attributes of `component_type` named in
+    /// `names`: each absent, as though neither the element nor what it
+    /// extends wrote it.
+    pub(in crate::compile) fn without(
+        mut self,
+        component_type: ComponentType,
+        names: &[&str],
+    ) -> Self {
+        for (i, decl) in component_type.def().attributes.iter().enumerate() {
+            if names.contains(&decl.name) && i < self.values.len() {
+                self.values[i] = AttrValue::Absent;
+                self.own[i] = false;
+            }
+        }
+        self
+    }
+}
+
 impl Children {
     /// Children that are the text `text` and nothing else, as though it
     /// were written: what a declared boolean module attribute written
