@@ -42,6 +42,7 @@ file (December 2026). A principle's open questions are issues, named in its Stat
 | [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, and where it is reported |
 | [editor.md](editor.md) | EDITOR: what autocomplete and context-sensitive help offer, and what the editor shows as a document is edited |
 | [testing-principles.md](testing-principles.md) | how the suite is organized today, and how to tag, sweep and encode principles so they keep holding |
+| [spec-files.md](spec-files.md) | writing spec files: where a statement and its cases go (a principle, a tag spec or a docs example's expectation), and how to write them |
 
 ## Tiers
 
@@ -312,7 +313,10 @@ core-neutral `HeadlessCore` interface of `@doenet/utils`, the JavaScript core's
 `Principle cases > <core> core > principles/<family>.md`, tagged with its principles, not
 `internal`: a case states only public behavior. Every family but EDITOR has cases; EDITOR's
 examples are tests of the editor (see [editor.md](editor.md)). The tag specs in
-[`docs/tags/`](../tags/README.md) hold their cases the same way, in the same format.
+[`docs/tags/`](../tags/README.md) hold their cases the same way, in the same format. A docs
+example's expectation, a `yaml expect` block after the example, is a case in the same format
+without `doenetML` and `name`, run by the docs-example runner with the same code
+(`runCase.ts`; see [spec-files.md](spec-files.md#docs-expectations)).
 
 A case passes when every check holds. A case that a core is known to fail is listed under that
 core in `expectedFailures`, with the issue or ADR that explains it. The runner fails on a case

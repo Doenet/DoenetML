@@ -246,6 +246,46 @@ export function caseProblems(c: any): string[] {
     return problems;
 }
 
+/**
+ * A docs example's expectation: what a docs page says its example shows,
+ * in the case format without `doenetML` and `name`, which come from the
+ * example. It is written in a fence whose info string is `yaml expect`
+ * (`DOCS_EXPECTATION_FENCE_INFO`), right after its example, and read by the
+ * docs-example runner (`../docsExamples/docsExamples.ts`).
+ */
+export type DocsExpectation = Pick<Case, "expect" | "steps" | "variants">;
+
+/** The info string of a docs example's expectation. */
+export const DOCS_EXPECTATION_FENCE_INFO = "yaml expect";
+
+/** Why a key a case has isn't in a docs expectation. */
+const NOT_IN_DOCS_EXPECTATIONS: Record<string, string> = {
+    doenetML: "the document is the example's",
+    name: "an expectation is named by its example",
+    principle:
+        "the docs are independent of the spec files and don't cite their ids",
+    expectedFailures:
+        "a core's known failures are listed in the docs-example runner (knownFailures/expectations.ts), not on the page",
+};
+
+/** What is wrong with a docs expectation's form, as sentences; none when
+ * it is well formed. It is checked as a case is (`caseProblems`), with no
+ * `doenetML`, `name`, `principle` or `expectedFailures`. */
+export function docsExpectationProblems(e: any): string[] {
+    if (!isMapping(e)) return ["an expectation is a mapping"];
+    const problems: string[] = [];
+    for (const [key, why] of Object.entries(NOT_IN_DOCS_EXPECTATIONS)) {
+        if (key in e) problems.push(`no "${key}" in an expectation: ${why}`);
+    }
+    const rest = Object.fromEntries(
+        Object.entries(e).filter(([key]) => !(key in NOT_IN_DOCS_EXPECTATIONS)),
+    );
+    problems.push(
+        ...caseProblems({ ...rest, name: "expectation", doenetML: "" }),
+    );
+    return problems;
+}
+
 function isMapping(x: unknown): x is Record<string, unknown> {
     return typeof x === "object" && x !== null && !Array.isArray(x);
 }
