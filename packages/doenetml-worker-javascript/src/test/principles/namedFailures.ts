@@ -16,7 +16,9 @@
  *   test (the unmatched lines are printed);
  * - every `fails` entry names some failure line, so an entry for
  *   a failure that was fixed is a failure of the test, which says to remove
- *   it (or the whole expected failure, when nothing fails).
+ *   it (or the whole expected failure, when nothing fails); an entry found
+ *   only mid-name in a line no other entry names is told so instead, and to
+ *   write it to the end of the name or path.
  */
 
 /** A core's known failure of a case: the issue that tracks it, one line on
@@ -115,7 +117,7 @@ export function namedFailuresProblem(
     if (cut.length > 0) {
         problems.push(
             [
-                `${where} has an entry that ends mid-name in a failure line, where a name or path goes on (a letter, digit, _ or -, or . or [ after it): write it to the end of the name or path:`,
+                `${where} has an entry that ends mid-name in a failure line, where a name or path goes on (a letter, digit, _ or - after it, or a . and one of those, or a [): write it to the end of the name or path:`,
                 ...cut.map((f) => `    ${JSON.stringify(f)}`),
             ].join("\n"),
         );
