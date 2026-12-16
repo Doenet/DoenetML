@@ -155,6 +155,24 @@ describe("element ids", () => {
         expect(html.match(/<div class="para" id="_id_\d+">/g)).toHaveLength(2);
     });
 
+    test("a copy or a reference leaves the original its name", async () => {
+        const copied = await render(
+            `<group name="g"><p name="P">hi</p></group><group extend="$g"/>`,
+        );
+        // The copy's clone keeps the name `P` in the core; only the
+        // original takes it as its id.
+        expect(copied.html.match(/id="P"/g)).toHaveLength(1);
+        expect(
+            copied.html.match(/<div class="para" id="_id_\d+">hi/g),
+        ).toHaveLength(1);
+
+        const referenced = await render(
+            `<p name="P">hi</p><p>again: $P</p><math name="m">x</math><p>$m</p>`,
+        );
+        expect(referenced.html.match(/id="P"/g)).toHaveLength(1);
+        expect(referenced.html.match(/id="m"/g)).toHaveLength(1);
+    });
+
     test("an input's field and a button carry DoenetViewer's suffixes", async () => {
         const label = {
             label: "",

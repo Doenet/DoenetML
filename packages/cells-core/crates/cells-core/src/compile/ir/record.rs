@@ -160,6 +160,45 @@ pub(crate) enum ChildValue {
     Math,
 }
 
+impl Record {
+    /// This record without the attributes of `component_type` named in
+    /// `names`: each absent, as though neither the element nor what it
+    /// extends wrote it.
+    pub(in crate::compile) fn without(
+        mut self,
+        component_type: ComponentType,
+        names: &[&str],
+    ) -> Self {
+        for (i, decl) in component_type.def().attributes.iter().enumerate() {
+            if names.contains(&decl.name) && i < self.values.len() {
+                self.values[i] = AttrValue::Absent;
+                self.own[i] = false;
+            }
+        }
+        self
+    }
+}
+
+impl Children {
+    /// Children that are the text `text` and nothing else, as though it
+    /// were written: what a declared boolean module attribute written
+    /// with no value is (`<module copy="$m" b/>`, PLACEMENT-1.3).
+    pub(in crate::compile) fn literal_text(text: &str) -> Children {
+        Children {
+            content: Content::Value(ValueChildren {
+                nodes: Box::new([]),
+                value: ChildValue::Text {
+                    text: text.to_string(),
+                    id: None,
+                },
+                element: None,
+                references: 0,
+            }),
+            groups: Vec::new(),
+        }
+    }
+}
+
 impl ValueChildren {
     /// No children.
     pub(crate) fn blank() -> Self {
@@ -561,7 +600,28 @@ impl Reader<'_> {
         }
         // A module's attribute naming it is its content instead (ADR 0117),
         // read where the module's attributes are: from its parent.
-        let given = self.module_attr(ar, t, e).map(|(_, a)| a);
+        let given = self.module_attr(ar, t, e);
+        // One written with no value (PLACEMENT-1.3): a boolean is true, as
+        // any boolean attribute written bare is; anything else needs a
+        // value, so it is an error at the module, and the component keeps
+        // its default.
+        let empty = given.filter(|&(_, a)| self.blank_attr(a));
+        let given = match empty {
+            Some(_) if planned_as.tag() == "boolean" => {
+                return self.bare_boolean_record(ar, t, e, node, planned_as);
+            }
+            Some((module, a)) => {
+                let name = self.dast.attr_name(a).to_string();
+                ar.warn_with(
+                    self.outlined(t).elems[module.index()].node,
+                    "doenet-e0072",
+                    &format!("the `{name}` attribute is empty, and it needs a value: the module keeps its default"),
+                    [("attribute", name.clone())].into_iter().collect(),
+                );
+                None
+            }
+            None => given.map(|(_, a)| a),
+        };
         let given_scope = match given {
             Some(_) => self.module_attr_scope(ar, t, e),
             None => scope,
@@ -597,6 +657,41 @@ impl Reader<'_> {
             record.children =
                 self.parse_children(ar, t, given_scope, kids, &planned_as.def().children, tag)?;
         }
+        Ok(record)
+    }
+
+    /// Whether attribute `a` is written with no value, or only space.
+    fn blank_attr(&self, a: AttrId) -> bool {
+        let d = self.dast;
+        d.attr_children(a)
+            .iter()
+            .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
+    }
+
+    /// The record of element `e`, a boolean a module's attribute written
+    /// with no value gives its content: its own attributes, and the
+    /// content `true` (PLACEMENT-1.3).
+    fn bare_boolean_record(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        node: NodeId,
+        planned_as: ComponentType,
+    ) -> Result<Record> {
+        let children = Children::literal_text("true");
+        if node == NodeId::NONE {
+            let decls = planned_as.def().attributes;
+            return Ok(Record {
+                values: vec![AttrValue::Absent; decls.len()],
+                own: vec![false; decls.len()],
+                children,
+                tag: String::new(),
+            });
+        }
+        let scope = self.outlined(t).elems[e.index()].name_scope;
+        let mut record = self.parse_node_record(ar, t, scope, node, planned_as)?;
+        record.children = children;
         Ok(record)
     }
 

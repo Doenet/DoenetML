@@ -1235,6 +1235,8 @@ impl<'a> Planning<'a> {
                         Error::Internal("an implicit input outlining did not make".into())
                     })?;
                 self.tables[t.index()].plans[bi.index()].props = boolean_input::Props {
+                    // Not written: shown (`plan_display`).
+                    hide: Source::absent(),
                     value: Source::given(0.0),
                     valueChanged: Source::given(0.0),
                     // Its default (`plan_display`).
@@ -1806,6 +1808,8 @@ impl<'a> Planning<'a> {
             })
             .ok_or_else(|| Error::Internal("an implicit input outlining did not make".into()))?;
         self.tables[t.index()].plans[mi.index()].props = math_input::Props {
+            // Not written: shown (`plan_display`).
+            hide: Source::absent(),
             value: Source::computed(
                 OpSpec::Sym(SymKind::Evaluate),
                 vec![math_input::Props::PORTS.expr],
@@ -1938,6 +1942,8 @@ impl<'a> Planning<'a> {
             .ok_or_else(|| Error::Internal("an implicit input outlining did not make".into()))?;
         let empty = self.ar.intern_literal(self.rd.dast, "");
         self.tables[t.index()].plans[ti.index()].props = text_input::Props {
+            // Not written: shown (`plan_display`).
+            hide: Source::absent(),
             value: Source::Leaf(Leaf::GivenText(Some(empty))),
             valueChanged: Source::given(0.0),
             labelPosition: Source::absent(),

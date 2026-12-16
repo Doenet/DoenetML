@@ -28,6 +28,8 @@ component! {
     needs: Label,
     default_prop: value,
     props {
+        // Shown or not, a display setting (ADR 0071).
+        hide: display,
         value: by_planner { expr_of: expr },
         expr: by_planner { expr_of: expr },
         numerator: by_planner { expr_of: numerator },
