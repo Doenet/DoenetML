@@ -75,7 +75,7 @@ impl Planning<'_> {
                 };
                 // `hide` the source names in a reference (`$p.hide`) is a
                 // value a request may set, not given to start (NaN).
-                if def.name == "hide" && self.rd.dast.mentions_part("hide") {
+                if def.name == "hide" && self.hide_named {
                     self.tables[t.index()].plans[e.index()].props[pi] = Source::given(f64::NAN);
                     continue;
                 }
@@ -97,7 +97,7 @@ impl Planning<'_> {
             let source = match self.rd.attr_text(a) {
                 // A literal `hide` the source names in a reference: where
                 // it starts, which a request may change (ATTRIBUTES-2.3).
-                Some(text) if def.name == "hide" && self.rd.dast.mentions_part("hide") => {
+                Some(text) if def.name == "hide" && self.hide_named => {
                     Source::given(literal_setting(def.name, &text))
                 }
                 Some(text) => Source::constant(literal_setting(def.name, &text)),
