@@ -4,6 +4,7 @@ import { lezerToDast } from "../src/lezer-to-dast";
 import {
     DastRoot,
     expandExternalReferences,
+    expandExternalReferencesSync,
     extractDastErrors,
     filterPositionInfo,
     isDastElement,
@@ -763,5 +764,55 @@ describe("Expand external references", async () => {
                 ["doenet-w0197", "Name"],
             ]),
         );
+    });
+});
+
+describe("Expand external references synchronously", () => {
+    /** Every source by its URI, as a caller that fetched them gives them. */
+    const sources = Object.fromEntries(
+        Object.entries(DoenetMLs).map(([code, doenetML]) => [
+            `doenet:${code}`,
+            doenetML,
+        ]),
+    );
+
+    it("expands as the async expansion does, nested references included", async () => {
+        for (const source of [
+            `<p copy="doenet:mnopqr" />`,
+            `<section copy="doenet:stuvwx" />`,
+            `<math Copy="doenet:klmnop" />`,
+            `<p copyWithState="doenet:abcdef" />`,
+        ]) {
+            const expected = await expandExternalReferences(
+                lezerToDast(source),
+                fetchExternalDoenetML,
+            );
+            const { dast, missing } = expandExternalReferencesSync(
+                lezerToDast(source),
+                sources,
+            );
+            expect(missing).toEqual([]);
+            expect(dast).toEqual(expected);
+        }
+    });
+
+    it("lists what it was not given, with where it is written, and leaves it", () => {
+        const source = `<p copy="doenet:ghijkl" /><p copy="doenet:nowhere" /><p copy="doenet:nowhere" />`;
+        const { dast, missing } = expandExternalReferencesSync(
+            lezerToDast(source),
+            { "doenet:ghijkl": DoenetMLs.ghijkl },
+        );
+        // A reference the given source makes is needed too.
+        expect(missing.map((m) => m.uri)).toEqual([
+            "doenet:nowhere",
+            "doenet:abcdef",
+        ]);
+        expect(missing[0].position?.start.offset).toBe(
+            source.lastIndexOf("doenet:nowhere") - 'copy="'.length,
+        );
+        const unexpanded = dast.children.filter(
+            (n) => isDastElement(n) && n.attributes.copy !== undefined,
+        );
+        expect(unexpanded).toHaveLength(3);
     });
 });
