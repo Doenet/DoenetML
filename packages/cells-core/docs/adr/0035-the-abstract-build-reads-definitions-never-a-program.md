@@ -152,7 +152,8 @@ per cell. It has three steps:
    `live`, `counted`, `document_constants`). The caller decides, so define
    has no branch for it: `define_by_walk` and `define_by_record` (or one
    function taking the classes as an argument) replace the five
-   `if folds` in `finish`. The `testing` feature's check that the record
+   `if folds` in `finish`. The `testing` feature's check (the
+   `slot-records` feature's since #3021's footprint work) that the record
    agrees with a stamped build's own walk (`Live::walked`,
    `walked_essential_slots`, `tests/live.rs`, `tests/load_check_is_sound.rs`)
    calls the walks on the stamped build explicitly, as it does now behind
