@@ -15,6 +15,9 @@ the author docs (`packages/docs-nextra`), which say what authors are told, with 
 statement here is not what authors are told, nor a promise that the docs say it, and the docs
 aren't checked against it.
 
+How to decide where a statement goes, a principle, a tag spec or a docs example's expectation,
+and how to write its cases, is in [the spec-file guide](../principles/spec-files.md).
+
 ## A statement
 
 ```markdown

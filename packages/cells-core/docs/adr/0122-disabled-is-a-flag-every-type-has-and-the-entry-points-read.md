@@ -100,9 +100,10 @@ fixed button, or one in a fixed section, still acts.
   rose 3–6%, refs-10000 +28.6% (its copies and aliases each carry the
   slot). With the slot only on what a reader works and on containers,
   the shapes' peak heap is within 0.3% of before and the kept bytes 36 B
-  per document. A container's slot still costs the long session's load
-  of `sir.doenet` 12 pages (216 against 204 recorded; 207 without
-  containers'), which is open.
+  per document. A container's slot cost the long session's load of `sir.doenet` 12
+  pages (216 against 204) while the build's slot table grew by doubling;
+  with the table in chunks (#3323) the session is within its slack (125
+  pages against 124).
 - A flag the source decides is a pooled constant (ADR 0028): most cost
   snapshots do not change. A fraction
   input in an answer has a cell more, its boxes' reference to the
