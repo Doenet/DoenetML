@@ -516,6 +516,17 @@ jobs:
                       npm run test:codemirror-cypress
                   '
 
+            # TEMPORARY (to be removed before merge): the devcontainer image's
+            # size, raw and as `docker save | gzip`, to size an Actions cache.
+            - name: Measure the devcontainer image (temporary)
+              if: always()
+              run: |
+                  docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+                  img=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^vsc-' | head -1)
+                  bytes=$(docker save "$img" | gzip -1 | wc -c)
+                  echo "image $img: docker save | gzip -1 = $((bytes / 1048576)) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+                  docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+
     test-doenetml-to-pretext-full-devcontainer:
         name: DoenetML to PreTeXt Tests
         runs-on: ubuntu-latest
