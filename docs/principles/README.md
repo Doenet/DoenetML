@@ -319,8 +319,9 @@ without `doenetML` and `name`, run by the docs-example runner with the same code
 (`runCase.ts`; see [spec-files.md](spec-files.md#docs-expectations)).
 
 A case passes when every check holds. A case that a core is known to fail is listed under that
-core in `expectedFailures`, with the issue or ADR that explains it. The runner fails on a case
-that fails unlisted, **and on a listed case that passes**, so the lists stay true. A core that
+core in `expectedFailures`, with the issue or ADR that explains it and what fails. The runner
+fails on a case that fails unlisted, **on a listed case that passes**, and on a listed case that
+fails other than as listed, so the lists stay true. A core that
 throws while the case loads it, reads it or takes a step fails the case, as a check that doesn't
 hold does. Set `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's
 result, per core, to it.
@@ -346,7 +347,11 @@ steps:
       value: "2"
       expect: { shows: "1, 2, 3 [2] 2" }
 expectedFailures:
-    cells: { ref: "principles-alignment.md §4.3", reason: "no value-driven diagnostic" }
+    cells:
+        ref: "principles-alignment.md §4.3"
+        reason: "no value-driven diagnostic"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
 ```
 
 (The fence above is `yaml`, not `yaml case`, so the runner doesn't read it.)
@@ -363,13 +368,51 @@ expectedFailures:
   core loads its default variant.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
-- `expectedFailures` (optional): `{ js: { ref, reason }, cells: { ref, reason } }`, a core's
-  known failure of the case: `ref` the issue (`#2825`), ADR (`ADR 0021`) or document section that
-  explains it, `reason` one line on how it fails.
+- `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
+  a core's known failure of the case: `ref` the issue (`#2825`), ADR (`ADR 0021`) or document
+  section that explains it, `reason` one line on how it fails, and `fails` what fails (below).
 
 Quote what YAML would read as something other than text: `shows: [graph]` is a YAML list and
 `shows: true` a boolean, so write `shows: "[graph]"`; and quote a value with `: ` or ` #` in it.
 The runner refuses a `shows` that isn't text, and any key it doesn't know.
+
+#### What fails: `fails`
+
+An expected failure names what fails, so a listed case still guards every check it doesn't name.
+`fails` is a list of text, each a piece of a failure line as the runner reports it (`runCase.ts`):
+the moment (`after the load`, `after step 2 (drag)`, with ` (variant 3)` in a case of several
+variants), then the check:
+
+| The check | Its failure line starts |
+|---|---|
+| `shows` | `after the load: shows` |
+| `showsOf` | `after the load: p shows`, or `after the load: showsOf p:` when nothing is drawn for it |
+| `renders` | `after the load: renders P: movable`, the field after the name (`style.markerColor`) |
+| a reference | `after step 1 (drag): $P.x is` (`$P.x at $sec is` for one written elsewhere) |
+| a diagnostic missing | `after the load: no warning at "<point name=\"P\">[5,6]</point>"`, its marks as JSON |
+| a diagnostic not expected | `after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"` |
+| a core that throws | `after step 1 (click): Error: …`, or `does not load: …` |
+
+An entry names a failure line that contains it, unless it ends there mid-name, where the line
+goes on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `after the load:
+shows` names `after the load: shows "…"` but not `after the load: showsOf p: …`; `renders P:
+style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor `renders P:
+style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is`.
+The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
+and now fails, or a new reason to fail: the message prints those lines), and when an entry names
+no failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or,
+when a line no other entry names contains it but goes on with a name or path there, cut too
+short: the message says which). Keep
+each entry short, but name the moment, the check and the component, so that another failure of
+the same kind doesn't match it: `after the load: renders P: movable`, not `renders`. A
+diagnostic's marks may be cut short once they name the tag, at the end of a name or path or after a
+character that isn't a letter or digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`;
+`at "$cc.numItems`, not `at "$cc`).
+Write `fails` from the report: `PRINCIPLE_CASES_REPORT=/tmp/cases.txt npx vitest run
+src/test/principles/cases.test.ts` in `packages/doenetml-worker-javascript` lists each case's
+failure lines under it. An entry with `"` in it, as a diagnostic's marks have, is written in
+single quotes, where a backslash is only itself. The runner refuses an expected failure with no
+`fails`, or one that isn't a list of non-empty text.
 
 ### Steps
 
