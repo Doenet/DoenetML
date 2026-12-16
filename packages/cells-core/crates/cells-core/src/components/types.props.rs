@@ -43,6 +43,15 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("padZeros", Is(C::Boolean)),
     ("avoidScientificNotation", Is(C::Boolean)),
     ("displayBlanks", Is(C::Boolean)),
+    // A math's attributes echoed as props (ADR 0122).
+    ("expand", Is(C::Boolean)),
+    ("createVectors", Is(C::Boolean)),
+    ("createIntervals", Is(C::Boolean)),
+    ("splitSymbols", Is(C::Boolean)),
+    ("parseScientificNotation", Is(C::Boolean)),
+    ("simplify", Is(C::Text)),
+    ("format", Is(C::Text)),
+    ("renderMode", Is(C::Text)),
     // Counts.
     ("numComponents", Is(C::Integer)),
     ("numVertices", Is(C::Integer)),

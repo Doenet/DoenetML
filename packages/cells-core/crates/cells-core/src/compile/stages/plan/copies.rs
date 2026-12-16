@@ -224,7 +224,9 @@ impl<'a> Planning<'a> {
             .enumerate()
             .map(|(i, d)| match d.from {
                 PropFrom::Hold => Source::absent(),
-                PropFrom::Display if d.choices.is_some() && of_prop => Source::absent(),
+                PropFrom::Display if (d.choices.is_some() || d.echo.is_some()) && of_prop => {
+                    Source::absent()
+                }
                 _ => Source::port_of(extend, i),
             })
             .collect();
