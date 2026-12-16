@@ -1265,10 +1265,13 @@ impl ComponentType {
     /// bare reference to it reads as, aliases (ADR 0025): this type's
     /// default prop for `as_type`'s (a choice input's `selectedValue` for
     /// a text's `value`, ADR 0077), else the prop of the same name.
-    pub fn value_alias(self, as_type: ComponentType, name: &'static str) -> &'static str {
+    pub fn value_alias(self, as_type: ComponentType, name: &'static str) -> Option<&'static str> {
         match (as_type.default_prop(), self.default_prop()) {
-            (Some(d), Some(r)) if d == name => r,
-            _ => name,
+            (Some(d), Some(r)) if d == name => Some(r),
+            // A reference read as its value is shown wherever it is (`$mi`
+            // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
+            _ if name == "hide" => None,
+            _ => Some(name),
         }
     }
 

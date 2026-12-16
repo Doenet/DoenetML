@@ -5,6 +5,8 @@ several, no value twice, sorted: cells 16 · essential 0 · constant 16 · instr
 several, decreasing, less what it excludes: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
 with replacement, a value may come again: cells 17 · essential 0 · constant 17 · instrs 0 · components 5
 more than the sequence holds, without replacement, is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+numToSelect from a number written elsewhere: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
+numToSelect from a computed value is refused: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
 a parameter from a constant: cells 19 · essential 0 · constant 19 · instrs 0 · components 6
 a parameter a student can change is refused: cells 7 · essential 1 · constant 6 · instrs 0 · components 4
 hidden: cells 12 · essential 0 · constant 12 · instrs 0 · components 3

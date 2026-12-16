@@ -8,9 +8,21 @@ import { ElementRefAnnotation, FlatDastElement } from "@doenet/doenetml-worker";
  */
 export type AncestorChain = string;
 
+declare module "@doenet/doenetml-worker" {
+    interface ElementData {
+        /**
+         * The element's html id as `DoenetViewer` builds it, from the
+         * author's name (#3352). A core that sends none gets
+         * `doenet-id-<id>`.
+         */
+        htmlId?: string;
+    }
+}
+
 /**
  * Generate a unique html id for a given node if `annotation` is `"original"` and the ancestor chain
- * only includes `"original"` elements, otherwise return `undefined`.
+ * only includes `"original"` elements, otherwise return `undefined`: the
+ * flat DAST's `htmlId` when it has one, else `doenet-id-<id>`.
  *
  * Items annotated with `"duplicate"` should not be given an html id at all (since there is another item on the page
  * that "claims" that id).
@@ -24,9 +36,20 @@ export function generateHtmlId(
         annotation === "duplicate" ||
         (ancestorChain != null && ancestorChainHasDuplicate(ancestorChain));
     if (!shouldSkip) {
-        return `doenet-id-${node.data.id}`;
+        return node.data.htmlId ?? `doenet-id-${node.data.id}`;
     }
     return undefined;
+}
+
+/**
+ * The id of a part of an element, as `DoenetViewer` names it: the element's
+ * id with a suffix (`_input` for an input's field, `_button` for a button).
+ */
+export function suffixedId(
+    htmlId: string | undefined,
+    suffix: string,
+): string | undefined {
+    return htmlId == null ? undefined : `${htmlId}${suffix}`;
 }
 
 /**

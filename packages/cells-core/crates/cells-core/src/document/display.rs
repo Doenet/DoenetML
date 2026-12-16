@@ -109,7 +109,8 @@ impl Document {
     /// is (ADR 0071): the nearest of it and its referents that writes
     /// `hide` gives it, so an extend keeps its referent's unless it says
     /// `hide="false"`. A type whose `hide` is its planner's (a point's)
-    /// holds 0 or 1 and gives it alike.
+    /// holds 0 or 1 and gives it alike. A value made from its referent's
+    /// value or prop, of another type, takes none from it.
     pub fn hidden_value(&self, c: CompIdx) -> bool {
         // A collect's copy is hidden as the collect's `hide` says, when it
         // is written (the current core passes it to its copies).
@@ -124,6 +125,16 @@ impl Document {
             match self.own_setting(at, "hide", 1.0, &mut Vec::new()) {
                 Some(v) => return v != 0.0,
                 None if self.component_type(at).prop_index("hide").is_none() => return false,
+                // Made from its referent's value or a prop of it (`$mi` of
+                // an input, `<text extend="$t.value"/>`), not an extend of
+                // it: shown wherever it is (INHERITANCE-1.5).
+                None if self
+                    .components
+                    .referent(at)
+                    .is_some_and(|r| self.component_type(r) != self.component_type(at)) =>
+                {
+                    return false;
+                }
                 None => k = self.components.referent(at),
             }
         }

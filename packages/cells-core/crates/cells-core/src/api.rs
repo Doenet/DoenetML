@@ -301,6 +301,9 @@ pub enum RefusalReason {
     FixLocation,
     /// The document is read-only.
     ReadOnly,
+    /// The value is not one the property takes: math text that does not
+    /// parse, or a value of another type.
+    InvalidValue,
 }
 
 /// An answer whose credit or submission a call changed: every field a

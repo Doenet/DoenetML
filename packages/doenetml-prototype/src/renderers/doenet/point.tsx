@@ -7,19 +7,23 @@ import { PointPropsInText } from "@doenet/doenetml-worker";
 
 type PointData = { props: PointPropsInText };
 
-export const PointInText: BasicComponent<PointData> = ({ node }) => {
+export const PointInText: BasicComponent<PointData> = ({ node, htmlId }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
     if (onServer) {
         return (
-            <span className="process-math">{node.data.props.coordsLatex}</span>
+            <span className="process-math" id={htmlId}>
+                {node.data.props.coordsLatex}
+            </span>
         );
     }
     // better-react-mathjax cannot handle multiple children (it will not update when they change)
     // so create a single string.
     const latexString = `\\(${node.data.props.coordsLatex}\\)`;
     return (
-        <MathJax inline dynamic>
-            {latexString}
-        </MathJax>
+        <span id={htmlId}>
+            <MathJax inline dynamic>
+                {latexString}
+            </MathJax>
+        </span>
     );
 };
