@@ -11,6 +11,7 @@ import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, LabeledInput, ariaProps } from "./_labeled-input";
+import { suffixedId } from "../utils";
 
 type MathInputData = {
     props: {
@@ -102,7 +103,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     substituteTextarea: () => {
                         const textarea = document.createElement("textarea");
                         // Its field, as `DoenetViewer` names it.
-                        if (htmlId) textarea.id = `${htmlId}_input`;
+                        const id = suffixedId(htmlId, "_input");
+                        if (id) textarea.id = id;
                         // MathQuill sets these on the textarea it would make
                         // itself; phone keyboards would otherwise capitalize
                         // and autocorrect mathematics.
