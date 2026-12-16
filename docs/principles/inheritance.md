@@ -1113,8 +1113,6 @@ expectedFailures:
         ref: "#3292"
         reason: "a point is sent with no label and no style"
         fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerColorDarkMode"
             - "after the load: renders P: style.labelColor"
             - "after the load: renders P: style.labelColorDarkMode"
 ```
@@ -1132,8 +1130,6 @@ expectedFailures:
         ref: "#3292"
         reason: 'a point is sent with no style; also no error at styleNumber="0" (#3163)'
         fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerColorDarkMode"
             - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
@@ -1168,10 +1164,6 @@ expectedFailures:
         ref: "#3292"
         reason: 'a point is sent with no label and no style; also no info at styleNumber="$n" (#2983)'
         fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerColorDarkMode"
-            - "after the load: renders P: style.labelColor"
-            - "after the load: renders P: style.labelColorDarkMode"
             - 'after the load: no info at "styleNumber=\"$n\""'
             - "after step 1 (typeMath): renders P: style.markerColor"
             - "after step 1 (typeMath): renders P: style.markerColorDarkMode"
@@ -1223,9 +1215,6 @@ expectedFailures:
         ref: "#3292"
         reason: 'a point is sent with no style; also no info at styleNumber="$mi" (#2983)'
         fails:
-            - "after the load: renders C: style.markerColor"
-            - "after the load: renders C: style.markerColorDarkMode"
-            - "after the load: renders C: style.markerStyle"
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
 

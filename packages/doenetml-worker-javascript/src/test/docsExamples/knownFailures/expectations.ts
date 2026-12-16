@@ -28,14 +28,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/point.mdx#1c0f86f0a1": {
             ref: "#3320, #3292",
             reason: "the point is missing from <m>P = $p</m>, and no marker style is sent",
-            fails: [
-                "after the load: shows",
-                "after the load: renders p: style.markerColor",
-                "after the load: renders p: style.markerStyle",
-                "after the load: renders p: style.markerSize",
-                "after the load: renders p: style.filled",
-                "after step 1 (drag): shows",
-            ],
+            fails: ["after the load: shows", "after step 1 (drag): shows"],
         },
         "reference/point.mdx#da9a287185": {
             ref: "#3320",
@@ -45,22 +38,12 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         "reference/point.mdx#4668ac1227": {
             ref: "#3320, #3292",
             reason: "the points are missing from their <m>, and no label is sent",
-            fails: [
-                "after the load: shows",
-                "after the load: renders p1: label",
-                "after the load: renders p2: label",
-                "after the load: renders p3: label",
-            ],
+            fails: ["after the load: shows"],
         },
         "reference/point.mdx#f280ac0c4c": {
             ref: "#3320, #3292",
             reason: "the points are missing from their <m>, and no label is sent",
-            fails: [
-                "after the load: shows",
-                "after the load: renders A: label",
-                "after the load: renders B: label",
-                "after the load: renders B: labelHasLatex",
-            ],
+            fails: ["after the load: shows"],
         },
         "reference/point.mdx#3a12466c70": {
             ref: "#3320",
@@ -121,20 +104,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "applyStyleToLabel and maskLabel are unsupported attributes, and no label or style is sent",
             fails: [
                 "after the load: shows",
-                "after the load: renders A: label",
-                "after the load: renders A: style.markerColor",
-                "after the load: renders A: style.markerColorDarkMode",
-                "after the load: renders A: style.labelColor",
-                "after the load: renders A: style.labelColorDarkMode",
-                "after the load: renders B: label",
-                "after the load: renders B: style.markerColor",
-                "after the load: renders B: style.markerColorDarkMode",
-                "after the load: renders B: style.labelColor",
-                "after the load: renders B: style.labelColorDarkMode",
-                'after the load: unexpected error cells-unsupported-attribute at "<point \\n    name=\\"A\\" layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n',
                 'after the load: unexpected error cells-unsupported-attribute at "<point \\n    name=\\"B\\" \\n    applyStyleToLabel \\n',
                 "after step 1 (setBoolean): shows",
-                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<point \\n    name=\\"A\\" layer=\\"1\\" \\n    styleNumber=\\"3\\" \\n',
                 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<point \\n    name=\\"B\\" \\n    applyStyleToLabel \\n',
             ],
         },
