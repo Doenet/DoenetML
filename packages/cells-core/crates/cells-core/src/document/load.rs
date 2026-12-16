@@ -100,19 +100,6 @@ impl LoadOptions {
         return true;
     }
 
-    /// The options a compile depends on (`compile_cache`).
-    pub(crate) fn compile_key(&self) -> super::compile_cache::CompileKey {
-        super::compile_cache::CompileKey {
-            checks: self.checks(),
-            classifies: self.classifies(),
-            prune: self.prune,
-            folds: self.folds(),
-            shares: self.shares(),
-            max_num_attempts: self.host().max_num_attempts.map(f64::to_bits),
-            words: std::sync::Arc::new(self.words.clone()),
-        }
-    }
-
     /// Whether builds class value slots by the walk: always, outside tests.
     fn classifies(&self) -> bool {
         #[cfg(feature = "testing")]
@@ -251,32 +238,14 @@ impl Document {
 
     /// `load` taking the wire-format bytes, which it frees once the DAST is
     /// read, before the compile.
-    ///
-    /// A source this thread has compiled before, under the same options,
-    /// takes that compile, and skips both the read and the compile; its
-    /// bytes are then kept with the compile instead of freed. The cache
-    /// keeps a few sources; [`crate::set_compile_cache_capacity`] and
-    /// [`crate::clear_compile_cache`] control it.
     pub fn load_owned(
         bytes: Vec<u8>,
         options: LoadOptions,
     ) -> crate::Result<(Document, LoadTimings)> {
-        let key = options.compile_key();
-        let compile_options = options.clone();
-        Self::load_compiled_with(options, move || {
-            let options = compile_options;
-            if let Some(compiled) = super::compile_cache::get(&bytes, &key) {
-                let _s = crate::trace::span("compile cached");
-                return Ok(compiled);
-            }
+        Self::load_with(options, move || {
             let dast = deserialize(&bytes)?;
-            if !super::compile_cache::enabled() {
-                drop(bytes);
-                return Self::compile(dast, &options);
-            }
-            let compiled = Self::compile(dast, &options)?;
-            super::compile_cache::put(bytes, key, compiled.clone());
-            Ok(compiled)
+            drop(bytes);
+            Ok(dast)
         })
     }
 
