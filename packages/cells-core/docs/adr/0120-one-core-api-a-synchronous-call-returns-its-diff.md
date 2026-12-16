@@ -606,10 +606,31 @@ Analysis computes no values. If the language server later needs some (a
 hover preview, a message that shows a value), it creates a `render: false`
 document from the same source beside its analysis.
 
-Whether analysis is fast enough for every keystroke is measured early, in
-migration step 2, before the API is fixed: if the compile cannot stop after
-name resolution, `analyze` may have to take edits incrementally, which would
-change its shape (Open question 1).
+**What analysis runs, and what it costs.** Migration step 2 measured it
+(#3322). `analyze(source)` takes the whole source on every call. It runs the
+compile as far as outlining, where every name is final, and then walks the
+references for the name diagnostics: the walk (`compile/read/refs.rs`)
+needs only the DAST, what outlining settled and the arenas, so parse, plan,
+link and seal never run. It does not restart on a failure the way the
+compile does when it puts an error box in place: it reports the failure and
+stops.
+
+The core's outline is 1–9% of a whole load. On typical documents a
+keystroke costs about 3–6 ms end to end, under one 16 ms frame. Large
+documents cost more: about 22 ms at 30 kB, 36 ms at 46 kB and 130 ms at
+200 kB. Most of that is the JavaScript parse and normalization, not the
+core, so a core analysis that took edits would not help; the language
+server debounces large documents instead. An optional argument carrying the
+previous analysis (for edits) can be added later without changing
+`analyze(source)`. A later optimisation could also avoid the second parse,
+since the language server already holds a Lezer tree, but the API does not
+take one now: the input stays source (Decision 2).
+
+`diagnostics()` of an analysis are the name-level ones: the lint, the
+reference checks (`check_references`), outlining's errors and the walk's.
+Type errors, cycles, and unknown properties and attributes need the whole
+compile. The language server gets those from a `render: false` document, on
+a slower debounce or on save.
 
 ### 8. The JavaScript core is not put behind this API
 
@@ -827,10 +848,9 @@ step 6, once the API is ready.
    `DocumentAnalysis` are working names until then. Move `DoenetMLFlags` and `defaultFlags` to `@doenet/utils`,
    re-exported from `packages/doenetml`; the API's flags leave out
    `autoSubmit` and `maxNumAttempts`, which are attempt options.
-2. **Measure analysis.** A quick measurement, before the API is fixed: time
-   name resolution alone on large documents, for a keystroke's worth of
-   change, and find whether the compile can stop after it. The answer
-   decides whether `analyze` takes whole source or edits (Open question 1).
+2. **Measure analysis.** Done (#3322): the compile can stop after
+   outlining, which is 1–9% of a whole load, so `analyze` takes whole source
+   (Decision 7).
 3. **Cells document.** Implement `DoenetDocument` in the new package over
    the bridge, the loader and the diagnostics imported from
    `doenetml-worker/src/cells`: source as input (the parse behind the API),
@@ -878,8 +898,8 @@ step 6, once the API is ready.
    source and the `graphRenderer` and `revealCascades` flags, when the cells
    core's props meet the PreTeXt renderers' contract (#2952). Remove
    `preprocessDastForPretext` and its two rewrites.
-11. **Language server.** Add `analyze` to the cells core, in the shape step 2
-    chose. Check it against the JavaScript core's resolver on the #3047
+11. **Language server.** Add `analyze` to the cells core: whole source,
+    stopping after outlining and the reference walk (Decision 7). Check it against the JavaScript core's resolver on the #3047
     corpus, then switch the language server's adapter to it. This retires
     its Rust core worker, `returnNormalizedDastRoot` and the adapter's own
     `ResolverCore`.
@@ -903,10 +923,8 @@ each checked against the cases' expectations; Decision 8) and the flags
 that change credit (`autoSubmit` and `maxNumAttempts` become attempt
 options, Decision 2) and names (the package is `@doenet/doenetml-core`,
 the generator `tsify-next`, and the types' names are settled in migration
-step 1; Decisions 1 and 10). When the JavaScript core is retired is outside
-this ADR.
+step 1; Decisions 1 and 10) and analysis cost (whole source, stopping after
+outlining, measured in #3322; Decision 7). When the JavaScript core is
+retired is outside this ADR.
 
-1. **Analysis cost.** The cells core resolves names during its compile. Can
-   that resolution run without the later stages, fast enough for every
-   keystroke? Measured early, in migration step 2; if not, `analyze` takes
-   edits incrementally, and its shape changes before the API is fixed.
+None remain open.
