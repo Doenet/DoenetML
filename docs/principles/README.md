@@ -365,7 +365,9 @@ expectedFailures:
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ js: { ref, reason }, cells: { ref, reason } }`, a core's
   known failure of the case: `ref` the issue (`#2825`), ADR (`ADR 0021`) or document section that
-  explains it, `reason` one line on how it fails.
+  explains it, `reason` one line on how it fails. `node scripts/cells-markers.mjs` counts the
+  `cells` markers by kind (to do, or an accepted divergence that cites an ADR or a decision) and
+  by cause; a nightly workflow ("Cells markers") records the count and its change each day.
 
 Quote what YAML would read as something other than text: `shows: [graph]` is a YAML list and
 `shows: true` a boolean, so write `shows: "[graph]"`; and quote a value with `: ` or ` #` in it.
