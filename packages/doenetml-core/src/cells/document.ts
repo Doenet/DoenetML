@@ -356,10 +356,18 @@ export class CellsDocument implements DoenetDocument {
         const c = this._componentOf(bridge, componentIdx);
         const properties = propertiesOf(bridge.table.componentType(c));
         const values: Record<string, unknown> = {};
+        const pruned: string[] = [];
         for (const name of names) {
             // Only a public property, by the schema, is read.
             const property = properties.get(name);
             if (property === undefined) continue;
+            // A document that renders computes only what its renderers and
+            // graders read: a property nothing reads is not computed, and is
+            // refused rather than read stale.
+            if (this._render && !this._computed(bridge, c, name)) {
+                pruned.push(name);
+                continue;
+            }
             const value = readProperty(
                 bridge.core,
                 bridge.table,
@@ -369,7 +377,25 @@ export class CellsDocument implements DoenetDocument {
             );
             if (value !== undefined) values[name] = value;
         }
+        if (pruned.length > 0) {
+            throw Error(
+                `This document renders, so it computes only what its renderers and graders read (it is pruned), and ${pruned.map((n) => `\`${n}\``).join(", ")} of component ${componentIdx} ${pruned.length === 1 ? "is" : "are"} not computed. Read ${pruned.length === 1 ? "it" : "them"} on a document made with \`render: false\`, which computes every property.`,
+            );
+        }
         return values;
+    }
+
+    /** Whether the core computes every cell a property is read from: on a
+     * pruned document, a cell nothing reads is left as it was built. */
+    _computed(bridge: CellsBridge, c: number, name: string): boolean {
+        const cells = [
+            ...Array.from(bridge.core.prop_cells(c, name) as Uint32Array),
+            // A math's value is read from its expression when it has one.
+            ...(name === "value"
+                ? Array.from(bridge.core.prop_cells(c, "expr") as Uint32Array)
+                : []),
+        ];
+        return cells.every((cell) => bridge.core.is_live(cell));
     }
 
     getAnswers(): DocumentAnswer[] {

@@ -130,6 +130,31 @@ describe("reads", () => {
         doc.dispose();
     });
 
+    it("refuses a property a pruned document does not compute, and reads it unpruned", () => {
+        const source = `<number name="n">5</number>`;
+        const rendering = core.createDocument();
+        rendering.load({ source });
+        const n = rendering.resolvePath("n");
+        if (n.status !== "resolved") throw Error("no n");
+        const idx = n.component.component;
+        // What a renderer reads is computed.
+        expect(rendering.readProperties(idx, ["value"])).toEqual({ value: 5 });
+        // Some property no renderer reads is not, and is refused by name.
+        // A `<number>`'s `fixed` and `fixLocation` are, outside a graph.
+        const names = ["fixed", "fixLocation"];
+        expect(() => rendering.readProperties(idx, names)).toThrow(
+            /pruned[^]*render: false/,
+        );
+        const reading = core.createDocument({ render: false });
+        reading.load({ source });
+        expect(reading.readProperties(idx, names)).toEqual({
+            fixed: false,
+            fixLocation: false,
+        });
+        rendering.dispose();
+        reading.dispose();
+    });
+
     it("tells its variant and structure", () => {
         const doc = core.createDocument();
         doc.load({
