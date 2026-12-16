@@ -7,10 +7,9 @@
  * imported from `doenetml-worker/src/cells`, never copied, until the
  * cut-over moves them here (ADR 0120, "While both exist").
  *
- * This part of step 3 has the load, the reads, the state and the host's
- * calls. The verbs, credit and property requests (`request`, `submit`,
- * `trigger`, `revealSolution`, `grantSolutionView`, `getAnswers`,
- * `getDocumentCredit`) and time (`setTime`) come in the next parts.
+ * It has the load, the reads, the state, the host's calls, property
+ * requests with `writable`, the verbs and credit. Time (`setTime`) comes in
+ * a later part of step 3.
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import {
@@ -31,11 +30,18 @@ import {
 import {
     propertiesOf,
     readProperty,
+    type PropertyType,
 } from "../../../doenetml-worker/src/cells/properties";
+import {
+    answerNumbers,
+    submissionCounts,
+    submittedEvents,
+} from "../../../doenetml-worker/src/cells/events";
 import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
 import { NONE } from "../../../doenetml-worker/src/cells/table";
 import { cellsWords } from "../../../doenetml-worker/src/cells/words";
 import type {
+    AnswerChange,
     Attempt,
     CallResult,
     ComponentIdx,
@@ -56,6 +62,8 @@ import type {
     LocaleData,
     PathResolution,
     PropChange,
+    RefusalReason,
+    RefusedChange,
     SavedState,
     Variant,
 } from "../index";
@@ -82,6 +90,17 @@ const DEFAULT_FLAGS: Required<
 
 /** Every consumer loads the first variant when it names none. */
 const DEFAULT_VARIANT = 1;
+
+/** The types `trigger` presses: a button that sets or calls something. */
+const TRIGGERED = new Set(["triggerSet", "callAction", "updateValue"]);
+
+/** The types `trigger` clicks: their `<type>Clicked` action fires the
+ * triggers that wait on it (ADR 0092). */
+const CLICKED = new Set(["point", "text", "number", "label", "image"]);
+
+/** The types whose `open` only `revealSolution` sets: a request may close
+ * them, never open them. */
+const SOLUTIONS = new Set(["solution", "givenAnswer"]);
 
 /** An element as the cells bridge sends it. */
 type BridgeElement =
@@ -140,6 +159,19 @@ export class CellsDocument implements DoenetDocument {
     _fatal: CallResult | undefined;
     /** Why the last load could not restore the state it was given. */
     _unrestorable: string | undefined;
+    /** Each answer's number among those written in the source, by DAST
+     * node. */
+    _answerNumbers = new Map<number, number>();
+    /** Each answer as last reported, as JSON, by id; the document's credit
+     * as last reported; each answer's submissions as last reported, by
+     * component. */
+    _reportedAnswers = new Map<number, string>();
+    _reportedScore: number | undefined;
+    _reportedCounts = new Map<number, number>();
+    /** The writable props of each component's type that its cells allow,
+     * before holds and `readOnly`, by component: they change only with a
+     * rebuild. */
+    _writableCache = new Map<number, string[]>();
 
     constructor(core: CellsCoreHandle, render: boolean) {
         this._core = core;
@@ -182,8 +214,11 @@ export class CellsDocument implements DoenetDocument {
         this._sent.clear();
         this._sentRoot = "";
         this._sentDiagnostics = "";
+        this._answerNumbers = answerNumbers(this._dast);
         const loaded = this._run(() => this._loadDocument(state));
         if (loaded) return loaded;
+        // What a load computes is the baseline the calls report changes of.
+        this._reportCredit(this._bridge!);
         const result = this._result({ alwaysDiagnostics: true });
         if (stateDiagnostic || this._unrestorable) {
             result.diagnostics = [
@@ -253,24 +288,125 @@ export class CellsDocument implements DoenetDocument {
         return this._reload(savedState.state, { refuseUnrestorable: true });
     }
 
-    request(_changes: PropChange[]): CallResult {
-        return notYet("request", "3c+3d");
+    request(changes: PropChange[]): CallResult {
+        if (this._fatal) return this._fatal;
+        const bridge = this._loaded();
+        bridge.table.sync();
+        const refusedChanges: RefusedChange[] = [];
+        const writes: [cell: number, value: number][][] = [];
+        for (const change of changes) {
+            const write = this._write(bridge, change);
+            if ("reason" in write) {
+                refusedChanges.push({
+                    component: change.component,
+                    prop: change.prop,
+                    reason: write.reason,
+                });
+            } else {
+                writes.push(write.pairs);
+            }
+        }
+        const pairs = writes.flat();
+        const failed =
+            pairs.length === 0
+                ? undefined
+                : this._run(() => {
+                      const cells = Uint32Array.from(pairs.map(([k]) => k));
+                      const values = Float64Array.from(pairs.map(([, v]) => v));
+                      // Points moved together, each change both of a
+                      // point's coordinates, are one point group (ADR 0006).
+                      const points =
+                          writes.length > 1 &&
+                          writes.every((w) => w.length === 2);
+                      this._tick(
+                          bridge,
+                          points
+                              ? bridge.core.request_points(cells, values)
+                              : bridge.core.request(cells, values),
+                      );
+                  });
+        if (failed) return failed;
+        const result = this._result({ stateChanged: pairs.length > 0 });
+        result.refusedChanges = refusedChanges;
+        return result;
     }
 
-    submit(_answer?: ComponentIdx): CallResult {
-        return notYet("submit", "3c+3d");
+    submit(answer?: ComponentIdx): CallResult {
+        return this._verb((bridge) => {
+            if (answer === undefined) {
+                bridge.submitAllAnswers();
+                return true;
+            }
+            const c = this._componentOf(bridge, answer);
+            switch (bridge.table.componentType(c)) {
+                case "answer":
+                    this._tick(bridge, bridge.core.submit(c));
+                    return true;
+                case "pretzel":
+                    this._tick(
+                        bridge,
+                        bridge.core.act_by_name(c, "submitAnswer"),
+                    );
+                    return true;
+            }
+            return `Component ${answer} is not an answer, so it cannot be submitted.`;
+        });
     }
 
-    trigger(_componentIdx: ComponentIdx): CallResult {
-        return notYet("trigger", "3c+3d");
+    trigger(componentIdx: ComponentIdx): CallResult {
+        return this._verb((bridge) => {
+            const c = this._componentOf(bridge, componentIdx);
+            const type = bridge.table.componentType(c);
+            if (TRIGGERED.has(type)) {
+                this._tick(bridge, bridge.core.trigger(c));
+                return true;
+            }
+            if (CLICKED.has(type)) {
+                // A click, which fires the triggers that wait on it
+                // (ADR 0092).
+                this._tick(
+                    bridge,
+                    bridge.core.act_by_name(c, `${type}Clicked`),
+                );
+                return true;
+            }
+            return `Component ${componentIdx} (a \`<${type}>\`) is not a button or something clicked, so it cannot be triggered.`;
+        });
     }
 
-    revealSolution(_componentIdx: ComponentIdx): CallResult {
-        return notYet("revealSolution", "3c+3d");
+    revealSolution(componentIdx: ComponentIdx): CallResult {
+        const mode = this._display().solutionDisplayMode;
+        if (mode === "buttonRequirePermission") {
+            // The host decides, and answers with `grantSolutionView`.
+            const result = this._verb((bridge) => {
+                this._solution(bridge, componentIdx);
+                return false;
+            });
+            if (result.ok) {
+                result.requests = [
+                    { type: "solutionView", component: componentIdx },
+                ];
+            }
+            return result;
+        }
+        if (mode === "none") {
+            return refused(
+                "Solutions are not shown (`solutionDisplayMode` is `none`).",
+            );
+        }
+        return this.grantSolutionView(componentIdx);
     }
 
-    grantSolutionView(_componentIdx: ComponentIdx): CallResult {
-        return notYet("grantSolutionView", "3c+3d");
+    grantSolutionView(componentIdx: ComponentIdx): CallResult {
+        return this._verb((bridge) => {
+            const c = this._solution(bridge, componentIdx);
+            const [open] = bridge.core.prop_cells(c, "open") as Uint32Array;
+            this._tick(
+                bridge,
+                bridge.core.request(Uint32Array.of(open), Float64Array.of(1)),
+            );
+            return true;
+        });
     }
 
     setTime(_now: number): CallResult {
@@ -299,7 +435,10 @@ export class CellsDocument implements DoenetDocument {
         const elements: Record<ComponentIdx, FlatDastElement> = {};
         for (const element of flat.elements) {
             if (element) {
-                const e = toApiElement(element as unknown as BridgeElement);
+                const e = this._apiElement(
+                    bridge,
+                    element as unknown as BridgeElement,
+                );
                 elements[e.data.id] = e;
             }
         }
@@ -399,11 +538,18 @@ export class CellsDocument implements DoenetDocument {
     }
 
     getAnswers(): DocumentAnswer[] {
-        throw notYetError("getAnswers", "3c+3d");
+        const bridge = this._loaded();
+        return bridge.answers().flatMap((c) => {
+            const answer = this._answer(bridge, c);
+            if (!answer) return [];
+            const { maxNumAttempts, numAttemptsLeft, ...rest } = answer;
+            return [rest];
+        });
     }
 
     getDocumentCredit(): DocumentCredit {
-        throw notYetError("getDocumentCredit", "3c+3d");
+        const bridge = this._loaded();
+        return { creditAchieved: bridge.credits().score };
     }
 
     getDiagnostics(): DiagnosticRecord[] {
@@ -448,6 +594,206 @@ export class CellsDocument implements DoenetDocument {
         if (bridge && this._generation === this._core.generation()) {
             bridge.core.free();
         }
+    }
+
+    // --- Changes, inside -------------------------------------------------
+
+    /** A tick's changes, given to the bridge, which recomputes what they
+     * reach; a rebuild renumbers the cells, so what is cached of them is
+     * dropped. */
+    _tick(bridge: CellsBridge, changed: Uint32Array) {
+        bridge._afterTick(changed);
+        if (bridge.core.last_rebuilt()) this._writableCache.clear();
+    }
+
+    /** A verb: `act` runs it, and returns whether it changed the state, or
+     * why it is refused. A read-only document takes none. */
+    _verb(act: (bridge: CellsBridge) => boolean | string): CallResult {
+        if (this._fatal) return this._fatal;
+        const bridge = this._loaded();
+        if (this._readOnly()) return refused("The document is read only.");
+        let outcome: boolean | string = false;
+        const failed = this._run(() => {
+            bridge.table.sync();
+            outcome = act(bridge);
+        });
+        if (failed) return failed;
+        if (typeof outcome === "string") return refused(outcome);
+        return this._result({ stateChanged: outcome });
+    }
+
+    /** The component of solution `id`, or an error saying it is none. */
+    _solution(bridge: CellsBridge, id: ComponentIdx): number {
+        const c = this._componentOf(bridge, id);
+        const type = bridge.table.componentType(c);
+        if (!SOLUTIONS.has(type)) {
+            throw Error(`Component ${id} (a \`<${type}>\`) is not a solution.`);
+        }
+        return c;
+    }
+
+    /** The cells and values a property request writes, or why it is
+     * refused. */
+    _write(
+        bridge: CellsBridge,
+        { component, prop, value }: PropChange,
+    ): { pairs: [number, number][] } | { reason: RefusalReason } {
+        if (this._readOnly()) return { reason: "readOnly" };
+        const c = bridge._componentById.get(component);
+        if (c === undefined || c === NONE) return { reason: "notWritable" };
+        const type = bridge.table.componentType(c);
+        const property = propertiesOf(type).get(prop);
+        if (property === undefined) return { reason: "notWritable" };
+        const target = targetProp(bridge, c, prop, property);
+        const core = bridge.core;
+        if (!core.is_writable_prop(c, target)) {
+            return { reason: "notWritable" };
+        }
+        const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
+        if (cells.some((k) => core.is_held(k))) {
+            return {
+                reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
+            };
+        }
+        // Opening a solution asks the host first (`revealSolution`).
+        if (SOLUTIONS.has(type) && prop === "open" && value !== false) {
+            return { reason: "notWritable" };
+        }
+        const values =
+            cells.length === 1 && !isArrayProperty(property)
+                ? [value]
+                : Array.isArray(value) && value.length === cells.length
+                  ? value
+                  : undefined;
+        if (values === undefined) return { reason: "invalidValue" };
+        const pairs: [number, number][] = [];
+        for (let i = 0; i < cells.length; i++) {
+            const encoded = encodeValue(bridge, c, cells[i], values[i]);
+            if (encoded === undefined) return { reason: "invalidValue" };
+            pairs.push([cells[i], encoded]);
+        }
+        return { pairs };
+    }
+
+    /** Whether component `c`'s `fixed` holds it, rather than its
+     * `fixLocation` or `fixAxes`. */
+    _isFixed(bridge: CellsBridge, c: number): boolean {
+        const [fixed] = bridge.core.prop_cells(c, "fixed") as Uint32Array;
+        return fixed !== undefined && bridge.table.value(fixed) === 1;
+    }
+
+    _readOnly(): boolean {
+        return this._flags.readOnly ?? DEFAULT_FLAGS.readOnly;
+    }
+
+    /** The props of component `c` a consumer may request now: its type's
+     * public props whose cells are all interactive and none held, none
+     * on a read-only document. */
+    _writable(bridge: CellsBridge, c: number): string[] {
+        if (this._readOnly()) return [];
+        let candidates = this._writableCache.get(c);
+        const core = bridge.core;
+        if (candidates === undefined) {
+            candidates = [];
+            for (const [name, property] of propertiesOf(
+                bridge.table.componentType(c),
+            )) {
+                if (
+                    core.is_writable_prop(
+                        c,
+                        targetProp(bridge, c, name, property),
+                    )
+                ) {
+                    candidates.push(name);
+                }
+            }
+            this._writableCache.set(c, candidates);
+        }
+        const properties = propertiesOf(bridge.table.componentType(c));
+        return candidates.filter((name) => {
+            const target = targetProp(bridge, c, name, properties.get(name)!);
+            return !Array.from(core.prop_cells(c, target) as Uint32Array).some(
+                (k) => core.is_held(k),
+            );
+        });
+    }
+
+    /** An element as the API returns it, with its `writable` props. */
+    _apiElement(bridge: CellsBridge, element: BridgeElement): FlatDastElement {
+        const e = toApiElement(element);
+        if (e.type === "element") {
+            const c = bridge._componentById.get(e.data.id);
+            if (c !== undefined && c !== NONE) {
+                e.data.writable = this._writable(bridge, c);
+            }
+        }
+        return e;
+    }
+
+    // --- Credit -----------------------------------------------------------
+
+    /** Answer `c` as a result reports it, without what it submitted. */
+    _answer(bridge: CellsBridge, c: number): AnswerChange | undefined {
+        const { table } = bridge;
+        const id = bridge._idByComponent.get(c);
+        if (id === undefined) return undefined;
+        const value = (prop: string) => {
+            const cell = table.cell(c, prop);
+            return cell === undefined ? NaN : table.value(cell);
+        };
+        const answerNumber = this._answerNumbers.get(table.node(c));
+        const name = table.name(c);
+        const maxNumAttempts = value("maxNumAttempts");
+        const numAttemptsLeft = value("numAttemptsLeft");
+        return {
+            component: id,
+            ...(answerNumber !== undefined ? { answerNumber } : {}),
+            ...(name ? { name } : {}),
+            creditAchieved: bridge.credit(c),
+            numSubmissions: value("numSubmissions") || 0,
+            ...(Number.isFinite(maxNumAttempts) ? { maxNumAttempts } : {}),
+            ...(Number.isFinite(numAttemptsLeft) ? { numAttemptsLeft } : {}),
+        };
+    }
+
+    /** Into `result`, each answer that changed since last reported, what
+     * each submitted since, and the document's credit when it changed;
+     * without a result, only what is now reported. */
+    _reportCredit(bridge: CellsBridge, result?: CallResult) {
+        const submitted = new Map<number, AnswerChange["submitted"]>();
+        if (result) {
+            for (const event of submittedEvents(
+                bridge,
+                this._reportedCounts,
+                this._answerNumbers,
+            )) {
+                const { response, responseText, componentTypes } =
+                    event.result as unknown as Required<AnswerChange>["submitted"];
+                submitted.set(event.object.componentIdx as number, {
+                    response,
+                    responseText,
+                    componentTypes,
+                });
+            }
+        }
+        const changes: AnswerChange[] = [];
+        for (const c of bridge.answers()) {
+            const answer = this._answer(bridge, c);
+            if (!answer) continue;
+            const json = JSON.stringify(answer);
+            const sub = submitted.get(answer.component);
+            if (json !== this._reportedAnswers.get(answer.component) || sub) {
+                changes.push(sub ? { ...answer, submitted: sub } : answer);
+                this._reportedAnswers.set(answer.component, json);
+            }
+        }
+        const score = bridge.credit(bridge.table.root());
+        if (result) {
+            if (changes.length > 0) result.answers = changes;
+            if (score !== this._reportedScore) result.score = score;
+        }
+        this._reportedScore = score;
+        this._reportedCounts = submissionCounts(bridge);
     }
 
     // --- Internals ------------------------------------------------------
@@ -497,6 +843,7 @@ export class CellsDocument implements DoenetDocument {
         }
         this.dispose();
         this._bridge = bridge;
+        this._writableCache.clear();
         this._generation = this._core.generation();
         bridge.words = words.bridge;
         this._applyFlags(bridge);
@@ -602,6 +949,7 @@ export class CellsDocument implements DoenetDocument {
             stateChanged,
             refusedChanges: [],
         };
+        if (stateChanged) this._reportCredit(bridge, result);
         if (this._render) result.diff = this._diff(bridge);
         const diagnostics = this._diagnostics(bridge);
         const json = JSON.stringify(diagnostics);
@@ -624,7 +972,10 @@ export class CellsDocument implements DoenetDocument {
         }
         for (const element of flat.elements) {
             if (!element) continue;
-            const e = toApiElement(element as unknown as BridgeElement);
+            const e = this._apiElement(
+                bridge,
+                element as unknown as BridgeElement,
+            );
             const json = JSON.stringify(e);
             if (this._sent.get(e.data.id) !== json) {
                 diff.elements[e.data.id] = { newFlatDastElement: e };
@@ -678,9 +1029,77 @@ export class CellsDocument implements DoenetDocument {
     }
 }
 
+/** The prop of component `c` a request on its prop `name` writes: a math
+ * value's expression where it holds one (as `readProperty` reads it), else
+ * the prop itself. */
+function targetProp(
+    bridge: CellsBridge,
+    c: number,
+    name: string,
+    property: PropertyType,
+): string {
+    const core = bridge.core;
+    if (name === "value" && property.type === "math") {
+        const [expr] = core.prop_cells(c, "expr") as Uint32Array;
+        if (
+            expr !== undefined &&
+            core.cell_holds(expr) === "math" &&
+            core.cell_class(expr) !== "constant"
+        ) {
+            return "expr";
+        }
+    }
+    return name;
+}
+
+/** Whether a property's value is an array, as `readProperty` reads it. */
+function isArrayProperty({ type, isArray }: PropertyType): boolean {
+    return isArray || type.endsWith("List") || type === "point";
+}
+
+/** `value` as the value of `cell` of component `c`, in the
+ * encoding `readProperties` returns: a math as text in DoenetML's math
+ * syntax, parsed by the core as the component parses what is typed into
+ * it (blank is no value); a text as its string; a boolean as true or
+ * false; a number as itself, or as text that is one. Undefined when it is
+ * not such a value. */
+function encodeValue(
+    bridge: CellsBridge,
+    c: number,
+    cell: number,
+    value: unknown,
+): number | undefined {
+    const core = bridge.core;
+    switch (core.cell_holds(cell)) {
+        case "math": {
+            if (typeof value === "number") value = String(value);
+            if (value === null) return NaN;
+            if (typeof value !== "string") return undefined;
+            if (value.trim() === "") return NaN;
+            try {
+                return core.parse_math_for(c, value);
+            } catch {
+                return undefined;
+            }
+        }
+        case "text":
+            if (typeof value !== "string") return undefined;
+            // Typed, not interned: the core keeps it only while it is the
+            // value.
+            return core.typed_text(value);
+    }
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (value === null) return NaN;
+    if (typeof value === "number") return value;
+    if (typeof value === "string" && value.trim() !== "") {
+        const n = Number(value);
+        return Number.isNaN(n) ? undefined : n;
+    }
+    return undefined;
+}
+
 /** An element as the API returns it: the bridge's, with no `attributes`
- * (always empty) and its `writable` props, none until property requests
- * arrive (migration step 3c+3d). */
+ * (always empty), its `writable` props set by the document. */
 function toApiElement(element: BridgeElement): FlatDastElement {
     if (element.type === "error") {
         return {
