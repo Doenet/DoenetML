@@ -501,6 +501,7 @@ build's record; the first build of a document without repeats or selects no
 longer classes by its own walk, and a load with `check_cycles` off still has
 a record, since only the abstract build's loop checks are skipped. `Classes`
 is gone: `Compiled` holds the record, or none with the classing off. Under
-the `testing` feature each build still runs its own walk and keeps the keys
+the `testing` feature (the `slot-records` feature since #3021's
+footprint work) each build still runs its own walk and keeps the keys
 it would make essential (`Structure::walked_essential_slots`), which
 `tests/load_check_is_sound.rs` checks the record against.

@@ -317,19 +317,19 @@ impl<'c> Builder<'c> {
             return self.value_type_within(t, depth - 1);
         }
         // An entry inside a math handle is math (ADR 0041).
-        if let BuiltSource::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Entry)), ..) =
-            &self.sources[slot.index()]
+        if let BuiltSource::Op(op, ..) = &self.sources[slot.index()]
+            && matches!(**op, PlannedOp::Spec(OpSpec::Sym(SymKind::Entry)))
         {
             return ValueType::Math;
         }
         // A choose holds what its branches hold: text or math when one
         // does (`$tl[$k]`, `$r[$k].t`; ADR 0041).
-        if let BuiltSource::Op(PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })), start, _) =
-            &self.sources[slot.index()]
+        if let BuiltSource::Op(op, start, _) = &self.sources[slot.index()]
+            && let PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })) = **op
         {
             let start = start.index() + 1;
             let mut kind = ValueType::Number;
-            for &t in &self.op_inputs[start..start + *n as usize] {
+            for &t in &self.op_inputs[start..start + n as usize] {
                 match self.value_type_within(t, depth - 1) {
                     ValueType::Number => {}
                     k => kind = k,
