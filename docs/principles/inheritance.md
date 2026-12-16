@@ -1113,8 +1113,6 @@ expectedFailures:
         ref: "#3292"
         reason: "a point is sent with no label and no style"
         fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerColorDarkMode"
             - "after the load: renders P: style.labelColor"
             - "after the load: renders P: style.labelColorDarkMode"
 ```
@@ -1132,8 +1130,6 @@ expectedFailures:
         ref: "#3292"
         reason: 'a point is sent with no style; also no error at styleNumber="0" (#3163)'
         fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerColorDarkMode"
             - 'after the load: no error at "styleNumber=\"0\""'
 ```
 
@@ -1168,10 +1164,6 @@ expectedFailures:
         ref: "#3292"
         reason: 'a point is sent with no label and no style; also no info at styleNumber="$n" (#2983)'
         fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerColorDarkMode"
-            - "after the load: renders P: style.labelColor"
-            - "after the load: renders P: style.labelColorDarkMode"
             - 'after the load: no info at "styleNumber=\"$n\""'
             - "after step 1 (typeMath): renders P: style.markerColor"
             - "after step 1 (typeMath): renders P: style.markerColorDarkMode"
@@ -1189,14 +1181,6 @@ expect:
                 markerColor: "#a6510c"
                 labelColor: "#BE5A0E"
                 labelColorDarkMode: "#FFA94D"
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no label and no style"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.labelColor"
-            - "after the load: renders P: style.labelColorDarkMode"
 ```
 
 ```yaml case
@@ -1209,14 +1193,6 @@ expect:
                 markerColor: "#1f5dff"
                 labelColor: black
                 labelColorDarkMode: white
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no label and no style"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.labelColor"
-            - "after the load: renders P: style.labelColorDarkMode"
 ```
 
 ```yaml case
@@ -1239,9 +1215,6 @@ expectedFailures:
         ref: "#3292"
         reason: 'a point is sent with no style; also no info at styleNumber="$mi" (#2983)'
         fails:
-            - "after the load: renders C: style.markerColor"
-            - "after the load: renders C: style.markerColorDarkMode"
-            - "after the load: renders C: style.markerStyle"
             - 'after the load: no info at "styleNumber=\"$mi\""'
 ```
 
@@ -1600,13 +1573,6 @@ expect: { shows: a }
 name: a bare reference to a hidden input is its value, shown; an extend of it is hidden
 doenetML: <mathInput name="mi" hide prefill="2"/><p>$mi</p><mathInput extend="$mi"/>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <mathInput>: an error, and both inputs are shown"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" hide'
 ```
 
 ```yaml case

@@ -1235,6 +1235,8 @@ impl<'a> Planning<'a> {
                         Error::Internal("an implicit input outlining did not make".into())
                     })?;
                 self.tables[t.index()].plans[bi.index()].props = boolean_input::Props {
+                    // Not written: shown (`plan_display`).
+                    hide: Source::absent(),
                     value: Source::given(0.0),
                     valueChanged: Source::given(0.0),
                     // Its default (`plan_display`).

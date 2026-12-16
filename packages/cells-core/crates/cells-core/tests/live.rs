@@ -253,12 +253,14 @@ fn census() {
     // (ANSWERS-1.5, amended): 2 more. A polygon's and a triangle's perimeter and
     // area are one `PolygonMeasures` each (ADR 0107): `polygons.doenet`'s
     // two and `sticky.doenet`'s two have 4 more, the sticky group's live
-    // since it reads its members whole. A text input and a math input keep
-    // the edit being typed apart from their value (#3277): the edit, the
-    // value it was typed over, whether they typed, and `immediateValue`
-    // with its two operators, 27 more in all, a text input's live since
-    // its renderer draws it.
-    assert!(golden[0] <= 200 && golden[1] == 373, "{golden:?}");
+    // since it reads its members whole.
+    // An input's `hide`, a display setting (ADR 0071), which a choice's
+    // interface stand-in chooses among the cases' too: 1 more, dead. A
+    // text input and a math input keep the edit being typed apart from
+    // their value (#3277): the edit, the value it was typed over, whether
+    // they typed, and `immediateValue` with its two operators, 27 more in
+    // all, a text input's live since its renderer draws it.
+    assert!(golden[0] <= 200 && golden[1] == 374, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

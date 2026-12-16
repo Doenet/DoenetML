@@ -28,6 +28,8 @@ component! {
     extend_value: Scalar(value),
     default_prop: value,
     props {
+        // Shown or not, a display setting (ADR 0071).
+        hide: display,
         // A mathInput's value is bound by a child reference or `bindValueTo`,
         // else it is the `prefill` (the builder reads it). `plan` sets `expr`
         // from what `value` turned out to be.

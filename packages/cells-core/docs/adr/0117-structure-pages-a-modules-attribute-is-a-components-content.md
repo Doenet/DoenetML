@@ -1,7 +1,9 @@
 # structure-pages: a module's attribute is a component's content
 
-Status: proposed 2026-12-10. Builds on ADR 0056 (`copy` plans a clone as
-its original, naming the clones) and ADR 0034 (an element is planned from
+Status: proposed 2026-12-10; amended 2026-12-16 to follow the principles'
+cases, where four departures and decision 3 gave way. Builds on ADR 0056
+(`copy` plans a clone as its original, naming the clones) and ADR 0034 (an
+element is planned from
 its record).
 
 ## Context
@@ -82,3 +84,51 @@ is planned as its original was (ADR 0056).
   elsewhere inside what the copy cloned (not the module's own parent),
   its references are resolved from the clone's parent, as names
   visible from there.
+
+## Amendment: the principles' cases, 2026-12-16
+
+The cross-core cases in `docs/principles` (PLACEMENT-1.3, COPIES-1.5,
+NAMES-1.5, NAMES-1.7, REFERENCES-1.9, DIAGNOSTICS-2.8) are the
+specification (the exit criteria's gate, #2865). Where this ADR departed
+from them, it now follows them:
+
+- **An attribute written empty.** A declared boolean written bare (`b`)
+  is true, as any boolean attribute written bare is. Any other declared
+  attribute written empty (`n=""`) is `doenet-e0072` at the module, and
+  the component keeps its default. (Was: an empty attribute leaves the
+  default, whatever the type.)
+- **The default's value attributes.** A supplied value is the whole
+  value: what else gives the default its value (a point's `xs`) is not
+  taken, and the default's other attributes (`displayDigits`) are. A type
+  names those attributes in `value_attributes { .. }` of its definition;
+  a point's are `coords`, `xs`, `x` and `y`. (Was: the default's sugar
+  kept, unless the attribute's content said otherwise.)
+- **Decision 3, an attribute nothing takes.** One naming nothing the
+  module declares is `doenet-e0004`, as an attribute a tag doesn't have
+  is (DIAGNOSTICS-2.8). One an `extend` writes that the module declares
+  is `doenet-e0060`, and the extend is boxed: it shows the same module,
+  so it can't change it (REFERENCES-1.9). One declared on a component
+  that reads more than its content (a container) is still
+  `cells-unsupported-attribute`. (Was: all three unsupported.)
+- **An attribute that reads itself.** One whose reference is its own
+  name (`xmin="$xmin"`) is `doenet-e0055`, and it is ignored: the
+  component keeps its default. One that reaches the component it gives
+  content to by a longer path (`xmin="$m4.xmin"` on the copy `m4`) is a
+  cycle, `doenet-e0005`, and the copy is boxed; the rest of the document
+  loads (NAMES-1.7). (Was: neither reported, and the second stopped the
+  load.) Both are found where the attribute is read
+  (`Reader::attr_reads_itself`).
+- **A copy of an attribute's component** (a `<number name="x" copy="$x0"/>`
+  inside the module) pastes what the module copy was given (COPIES-1.5): a clone of such a copy is planned as a copy of the
+  module copy's own `x0`, not as its original's plan, which read the
+  default. A change to it writes to what the module copy passed.
+
+These errors are marked at the module's tag, not at the attribute or
+reference they are about; that is the cells core's general marking
+(ADR 0021, #3075), and the cases' expected failures say so.
+
+Still open: a count read from a module attribute (`numToSelect="$k"`),
+which a literal attribute refuses since it is read before any value is
+computed (`cells-banned`), and with it `doenet-w0186` and `doenet-i0023`
+(COPIES-1.3). That is a decision about literal attributes, not about
+modules, and is taken up separately.

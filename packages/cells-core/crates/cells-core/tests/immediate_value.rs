@@ -131,3 +131,18 @@ fn a_refused_edit_snaps_back_to_the_value() {
     assert_eq!(text(&doc, "ti", "value"), "Hello world");
     assert_eq!(text(&doc, "ti", "immediateValue"), "Hello world");
 }
+
+/// An input hidden by its own `hide` enters the edit typed into it, as one
+/// a case turns off does (SAVING-2.4): nothing is being edited out of
+/// sight.
+#[test]
+fn an_edit_in_an_input_hidden_is_entered() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><textInput name="ti" hide="$b"/><p name="t">$ti</p>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "hello");
+    assert_eq!(text(&doc, "ti", "value"), "");
+    doc.request(&[common::req(&doc, "b", "value", 1.0)]);
+    assert_eq!(text(&doc, "ti", "value"), "hello");
+}

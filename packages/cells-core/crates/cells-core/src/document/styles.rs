@@ -47,6 +47,22 @@ fn valid(key: Key, value: &str) -> bool {
 
 /// Styles, as a reader resolves them.
 impl Document {
+    /// Whether a reader may drag `c` (INHERITANCE-1.1, 1.2, 1.3): its
+    /// `draggable` is not 0, and neither `fixed` nor `fixLocation` holds
+    /// it (ADR 0087). What a renderer draws as movable.
+    pub fn movable(&self, c: CompIdx) -> bool {
+        let ty = self.component_type(c);
+        let cells = self.comp_cells(c);
+        let value = |pi: Option<usize>| {
+            pi.and_then(|pi| cells.get(pi))
+                .map(|&k| self.cells[k.index()])
+        };
+        let set = |v: Option<f64>| v.is_some_and(|v| v != 0.0 && !v.is_nan());
+        value(ty.prop_index("draggable")) != Some(0.0)
+            && !set(value(ty.hold_prop(0)))
+            && !set(value(ty.hold_prop(1)))
+    }
+
     /// The style number of `c` (INHERITANCE-1.5): the nearest of it and its referents
     /// that writes `styleNumber` (a literal, or a cell when its type has
     /// one), else its parent's, and so on up; with none written, its own

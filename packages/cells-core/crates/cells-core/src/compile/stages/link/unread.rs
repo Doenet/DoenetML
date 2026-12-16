@@ -39,7 +39,18 @@ impl Linking<'_, '_> {
             }
         }
         for (node, error) in unread {
-            if matches!(error, Error::UnsupportedAttribute { .. }) {
+            let error = match error {
+                Error::UnsupportedAttribute { tag, attr } if tag == "module" => {
+                    self.module_attribute_error(&at, node, tag, attr)
+                }
+                error => error,
+            };
+            if matches!(
+                error,
+                Error::UnsupportedAttribute { .. }
+                    | Error::UndeclaredModuleAttribute { .. }
+                    | Error::ModuleAttributeReadsItself { .. }
+            ) {
                 found.push(Diagnostic::error(Some(node), &error));
                 continue;
             }
@@ -55,6 +66,49 @@ impl Linking<'_, '_> {
                 .box_in_place(&self.rd.settled().templates, self.tables, t, e, error);
         }
         found
+    }
+
+    /// The error of attribute `attr`, which nothing read, on the `<module>`
+    /// at `node` (ADR 0117): an `extend` writing one its module declares
+    /// can't change it (`e0060`, REFERENCES-1.9), and boxes the extend;
+    /// one the module doesn't declare is an attribute it doesn't have
+    /// (`e0004`, DIAGNOSTICS-2.8). One it declares that nothing took (on
+    /// a container, which reads more than its content) stays unsupported.
+    fn module_attribute_error(
+        &self,
+        at: &HashMap<NodeId, (TemplateId, ElemId)>,
+        node: NodeId,
+        tag: String,
+        attr: String,
+    ) -> Error {
+        let Some(&(t, e)) = at.get(&node) else {
+            return Error::UnsupportedAttribute { tag, attr };
+        };
+        let Some(declared) = self.rd.module_declared(self.ar, t, e, &attr) else {
+            return Error::UndeclaredModuleAttribute { attr };
+        };
+        if let Some(extend) = self.rd.outlined(t).elems[e.index()].extend
+            && self.rd.is_extend_elem(t, e)
+        {
+            return Error::ExtendModuleAttribute {
+                referent: self.ar.ref_display(self.rd.dast, extend),
+                attr,
+            };
+        }
+        // One whose reference names the component it would give content
+        // to: by the attribute's own name, `e0055`, and the module keeps
+        // its default (NAMES-1.5); by a longer path, a cycle (NAMES-1.7).
+        let d = self.rd.dast;
+        let reads_itself = d
+            .attr_peek(node, &attr)
+            .and_then(|a| self.rd.attr_reads_itself(self.ar, t, declared, a));
+        match reads_itself {
+            Some(true) => Error::ModuleAttributeReadsItself { attr },
+            Some(false) => Error::Cycle(format!(
+                "the `{attr}` attribute of this module reads the module's own `{attr}`"
+            )),
+            None => Error::UnsupportedAttribute { tag, attr },
+        }
     }
 }
 

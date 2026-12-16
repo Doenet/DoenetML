@@ -27,6 +27,8 @@ component! {
     extend_value: Scalar(value),
     default_prop: value,
     props {
+        // Shown or not, a display setting (ADR 0071).
+        hide: display,
         value: children { attribute: prefill, bind: bindValueTo, text, interactive, rendered },
         immediateValue: by_planner { text, rendered },
         // The edit being typed and the value it was typed over (a string

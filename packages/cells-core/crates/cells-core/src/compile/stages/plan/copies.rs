@@ -418,7 +418,7 @@ impl<'a> Planning<'a> {
     ///
     /// Each link reads the next, so a box anywhere along the chain reaches
     /// the extend through the links' own reads (ADR 0050).
-    fn inherit(
+    pub(super) fn inherit(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -509,6 +509,12 @@ impl<'a> Planning<'a> {
             }
             let Some(r) = next else { break };
             (link_t, link) = (rt, r);
+        }
+        // A module's attribute gives the whole value (PLACEMENT-1.3, ADR
+        // 0117): what else gives it on the default (a point's `xs`) is not
+        // taken, and its other attributes are.
+        if self.rd.module_attr(&self.ar, t, e).is_some() {
+            record = record.without(ty, ty.def().value_attributes);
         }
         Ok((record, out))
     }
@@ -647,13 +653,13 @@ impl Planning<'_> {
 /// What an extend with overrides takes from the referents it stands on,
 /// beside their records ([`Planning::inherit`]).
 #[derive(Default)]
-struct Inherited {
+pub(super) struct Inherited {
     /// The links in the extend's own template, nearest first: where
     /// what the record holds from each is planned.
-    bases: Vec<ElemId>,
+    pub(super) bases: Vec<ElemId>,
     /// For a `<math>` that writes no text, the nearest link's that does,
     /// its references read from the extend's template.
-    math: Option<ParsedMath>,
+    pub(super) math: Option<ParsedMath>,
 }
 
 /// The copy rules of `plan_with_extend`, against the test-only

@@ -729,12 +729,32 @@ impl Document {
         let pending: Vec<CompIdx> = inputs
             .clone()
             .into_iter()
-            .filter(|&c| self.edit_pending(c) && (all || !self.shown(c)))
+            .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
             .collect();
         for c in pending {
             let entered = self.act(c, "updateValue", &[]);
             fold(out, entered);
         }
+    }
+
+    /// Whether input `c` is out of sight, where an edit in it cannot go
+    /// on (SAVING-2.4): a case around it not active, or it or a component
+    /// around it hidden (`hide`, ADR 0071).
+    fn out_of_sight(&self, c: CompIdx) -> bool {
+        if !self.shown(c) {
+            return true;
+        }
+        let mut at = Some(c);
+        while let Some(k) = at {
+            if let Some(i) = self.component_type(k).prop_index("hide")
+                && let Some(&cell) = self.comp_cells(k).get(i)
+                && self.cells.get(cell.index()) == Some(&1.0)
+            {
+                return true;
+            }
+            at = self.parent(k);
+        }
+        false
     }
 
     /// Whether input `c` has an edit not entered: its type keeps one
