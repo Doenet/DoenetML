@@ -198,8 +198,8 @@ pub struct SavedState {
     pub state: String,
 }
 
-/// A change a consumer asks for: a new value of a property the flat DAST
-/// shows, in the encoding it shows it in.
+/// A change a consumer asks for: a new value of a public property, in the
+/// encoding `readProperties` returns it in.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
@@ -208,6 +208,11 @@ pub struct PropChange {
     pub component: ComponentIdx,
     /// The property.
     pub prop: String,
+    /// One item of a list property, from 1 (`vertices` item 2): the change
+    /// writes that item alone. Absent, it writes the whole value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub index: Option<u32>,
     /// Its new value.
     #[cfg_attr(feature = "tsify", tsify(type = "unknown"))]
     pub value: Value,
@@ -284,6 +289,10 @@ pub struct RefusedChange {
     pub component: ComponentIdx,
     /// The property.
     pub prop: String,
+    /// The item of a list property the change named, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub index: Option<u32>,
     /// Why.
     pub reason: RefusalReason,
 }
@@ -774,6 +783,7 @@ mod tests {
             refused_changes: vec![RefusedChange {
                 component: 1,
                 prop: "x".into(),
+                index: None,
                 reason: RefusalReason::FixLocation,
             }],
             unresolved_externals: None,

@@ -492,6 +492,7 @@ new values of those properties:
 interface PropChange {
     component: ComponentIdx;
     prop: string; // a public property, as the flat DAST and the schema name it
+    index?: number; // one item of a list property, from 1; absent: the whole value
     value: unknown; // in the encoding readProperties returns it in
 }
 ```
@@ -519,7 +520,16 @@ first LaTeX request comes with the cells worker on the API (migration step
 Typing, dragging, sliders, choices, a Parsons arrangement, a matrix's size
 and a graph's bounding box are all property requests. The changes in one
 `request` are one tick, so points dragged together move together (ADR
-0006).
+0006): the changes on points (a point's `coords`, a vector's `head`, a
+polygon's `vertices` or one of them; the core says which props are points)
+are one point group, and the others plain requests, in the same tick.
+
+**One item of a list.** A change with `index` writes that item of a list
+property alone (`{ prop: "vertices", index: 2, value: [x, y] }`, one vertex
+dragged); without it, a change writes the whole value. A whole-value write
+writes every item, those it leaves where they are included, which is not
+the same as dragging one: a shape whose items constrain each other answers
+each differently.
 
 **Inputs have two properties.** A typed input has `immediateValue`, written
 while the student types, and `value`, the committed answer. Typing is a
@@ -554,7 +564,10 @@ point made `fixed` loses its coordinates). The schema says which properties
 of a type are ever writable, for tools that need to know before loading.
 A property is writable when its component's definition marks each of its
 cells interactive and no `fixed`, `fixLocation` or `fixAxes` holds it now;
-a read-only document has none. A solution's `open` is writable only to
+a read-only document has none. Where the items of a list differ (a
+polygon only some of whose vertices may be dragged), `writable` will say
+so per item, with the draggable flags holding what they govern (#3369). A
+solution's `open` is writable only to
 close it: opening it is `revealSolution`, for its permission. A refused
 change's reason is `notWritable`, `fixed`, `fixLocation`, `readOnly` or
 `invalidValue`.

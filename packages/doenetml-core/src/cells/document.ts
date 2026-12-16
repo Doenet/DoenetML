@@ -299,40 +299,55 @@ export class CellsDocument implements DoenetDocument {
         const bridge = this._loaded();
         bridge.table.sync();
         const refusedChanges: RefusedChange[] = [];
-        const writes: [cell: number, value: number][][] = [];
+        // The changes on points (a point's coordinates, a list of points or
+        // one of them) are one point group, so a constrained point carries
+        // the others with it (ADR 0006); the others are plain requests. All
+        // of them are one tick.
+        const plain: [cell: number, value: number][] = [];
+        const points: [cell: number, value: number][] = [];
         for (const change of changes) {
             const write = this._write(bridge, change);
             if ("reason" in write) {
                 refusedChanges.push({
                     component: change.component,
                     prop: change.prop,
+                    ...(change.index !== undefined
+                        ? { index: change.index }
+                        : {}),
                     reason: write.reason,
                 });
             } else {
-                writes.push(write.pairs);
+                (write.points ? points : plain).push(...write.pairs);
             }
         }
-        const pairs = writes.flat();
-        const failed =
-            pairs.length === 0
-                ? undefined
-                : this._run(() => {
-                      const cells = Uint32Array.from(pairs.map(([k]) => k));
-                      const values = Float64Array.from(pairs.map(([, v]) => v));
-                      // Points moved together, each change both of a
-                      // point's coordinates, are one point group (ADR 0006).
-                      const points =
-                          writes.length > 1 &&
-                          writes.every((w) => w.length === 2);
-                      this._tick(
-                          bridge,
-                          points
-                              ? bridge.core.request_points(cells, values)
-                              : bridge.core.request(cells, values),
-                      );
-                  });
+        const any = plain.length + points.length > 0;
+        const failed = !any
+            ? undefined
+            : this._run(() => {
+                  const cellsOf = (pairs: [number, number][]) =>
+                      Uint32Array.from(pairs.map(([k]) => k));
+                  const valuesOf = (pairs: [number, number][]) =>
+                      Float64Array.from(pairs.map(([, v]) => v));
+                  const core = bridge.core;
+                  this._tick(
+                      bridge,
+                      points.length === 0
+                          ? core.request(cellsOf(plain), valuesOf(plain))
+                          : plain.length === 0
+                            ? core.request_points(
+                                  cellsOf(points),
+                                  valuesOf(points),
+                              )
+                            : core.request_with_points(
+                                  cellsOf(plain),
+                                  valuesOf(plain),
+                                  cellsOf(points),
+                                  valuesOf(points),
+                              ),
+                  );
+              });
         if (failed) return failed;
-        const result = this._result({ stateChanged: pairs.length > 0 });
+        const result = this._result({ stateChanged: any });
         result.refusedChanges = refusedChanges;
         return result;
     }
@@ -652,16 +667,24 @@ export class CellsDocument implements DoenetDocument {
      * refused. */
     _write(
         bridge: CellsBridge,
-        { component, prop, value }: PropChange,
-    ): { pairs: [number, number][] } | { reason: RefusalReason } {
+        { component, prop, index, value }: PropChange,
+    ):
+        | { pairs: [number, number][]; points: boolean }
+        | { reason: RefusalReason } {
         if (this._readOnly()) return { reason: "readOnly" };
         const c = bridge._componentById.get(component);
         if (c === undefined || c === NONE) return { reason: "notWritable" };
         const type = bridge.table.componentType(c);
         const property = propertiesOf(type).get(prop);
         if (property === undefined) return { reason: "notWritable" };
-        const target = targetProp(bridge, c, prop, property);
         const core = bridge.core;
+        // One item of a list is the list's prop of that item (`vertex2`).
+        const item =
+            index === undefined ? undefined : core.item_prop(c, prop, index);
+        if (index !== undefined && item === undefined) {
+            return { reason: "notWritable" };
+        }
+        const target = item ?? targetProp(bridge, c, prop, property);
         if (!core.is_writable_prop(c, target)) {
             return { reason: "notWritable" };
         }
@@ -678,7 +701,9 @@ export class CellsDocument implements DoenetDocument {
         // An array of points, `[[x, y], …]`, is its coordinates in order.
         const flat = Array.isArray(value) ? value.flat() : undefined;
         const values =
-            cells.length === 1 && !isArrayProperty(property)
+            cells.length === 1 &&
+            item === undefined &&
+            !isArrayProperty(property)
                 ? [value]
                 : flat !== undefined && flat.length === cells.length
                   ? flat
@@ -690,7 +715,7 @@ export class CellsDocument implements DoenetDocument {
             if (encoded === undefined) return { reason: "invalidValue" };
             pairs.push([cells[i], encoded]);
         }
-        return { pairs };
+        return { pairs, points: core.is_point_prop(c, target) };
     }
 
     /** Whether component `c`'s `fixed` holds it, rather than its

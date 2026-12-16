@@ -40,6 +40,7 @@ import type { PrincipleId } from "./registry";
 import { namedFailuresProblem } from "./namedFailures";
 import { runCase } from "./runCase";
 import { readCaseFiles, type Case } from "./specCases";
+import { CELLS_API_FIXES, fixKey } from "./cellsApiFixes";
 
 // The cases, and the files they come from: `./specCases.ts`.
 const caseFiles = readCaseFiles();
@@ -75,6 +76,19 @@ function report(
     );
 }
 
+describe("CELLS_API_FIXES", () => {
+    it("names only cases that exist", () => {
+        const keys = new Set(
+            caseFiles.flatMap(({ file, cases }) =>
+                cases.map((c) => fixKey(file, c.name)),
+            ),
+        );
+        expect(
+            Object.keys(CELLS_API_FIXES).filter((key) => !keys.has(key)),
+        ).toEqual([]);
+    });
+});
+
 // The older Rust core (`DOENET_TEST_CORE=rust`) is not a core these cases
 // judge.
 describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
@@ -89,12 +103,28 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                                 PrincipleId,
                                 ...PrincipleId[],
                             ];
-                            const expected =
-                                c.expectedFailures?.[judgedAs(coreName)];
+                            const fix =
+                                coreName === "cellsApi"
+                                    ? CELLS_API_FIXES[fixKey(file, c.name)]
+                                    : undefined;
+                            // A fix of the API's passes where the cells
+                            // core's marker says it fails.
+                            const expected = fix
+                                ? undefined
+                                : c.expectedFailures?.[judgedAs(coreName)];
                             it(
                                 `${ids.join(", ")}: ${c.name}`,
                                 { tags: principle(...ids) },
                                 async () => {
+                                    if (fix) {
+                                        const marker =
+                                            c.expectedFailures?.cells?.ref;
+                                        if (marker !== fix.ref) {
+                                            throw Error(
+                                                `CELLS_API_FIXES (cellsApiFixes.ts) lists it for ${fix.ref}, but the cells core's marker is ${marker ?? "gone"}: remove or correct the entry`,
+                                            );
+                                        }
+                                    }
                                     const failures = await runCase(c, coreName);
                                     report(coreName, file, c, failures);
                                     if (expected) {

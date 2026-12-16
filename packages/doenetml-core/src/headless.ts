@@ -273,40 +273,25 @@ function runAction(
     type: string,
     { componentIdx: c, actionName, args = {} }: HeadlessAction,
 ): CallResult | undefined {
-    const request = (...changes: [prop: string, value: unknown][]) =>
-        doc.request(
-            changes.map(([prop, value]): PropChange => ({
-                component: c,
-                prop,
-                value,
-            })),
-        );
+    const request = (...changes: Omit<PropChange, "component">[]) =>
+        doc.request(changes.map((change) => ({ component: c, ...change })));
     /** Whether `c`'s flag `prop` lets a drag move it; a type without it is
-     * draggable (ADR 0070). */
+     * draggable (ADR 0070). The API does not hold by these flags yet
+     * (#3369): until it does, the adapter asks as a renderer would. */
     const allows = (prop: string) =>
         doc.readProperties(c, [prop])[prop] !== false;
-    /** A two-point prop's points now, `[[x, y], …]`. */
-    const pointsOf = (prop: string): number[][] => {
-        const flat = (doc.readProperties(c, [prop])[prop] ?? []) as number[];
-        const out: number[][] = [];
-        for (let i = 0; i + 1 < flat.length; i += 2) {
-            out.push([flat[i], flat[i + 1]]);
-        }
-        return out;
-    };
-    const key = `${type}.${actionName}`;
-    switch (key) {
+    switch (`${type}.${actionName}`) {
         case "textInput.updateImmediateValue":
         case "_pretzelResponse.updateImmediateValue":
-            return request(["value", String(args.text)]);
+            return request({ prop: "value", value: String(args.text) });
         case "textInput.updateValue":
         case "_pretzelResponse.updateValue":
             // Every keystroke was already the value (#3277).
             return undefined;
         case "mathInput.updateValue":
-            return request(["value", String(args.text)]);
+            return request({ prop: "value", value: String(args.text) });
         case "booleanInput.updateBoolean":
-            return request(["value", Boolean(args.boolean)]);
+            return request({ prop: "value", value: Boolean(args.boolean) });
         case "answer.submitAnswer":
         case "pretzel.submitAnswer":
             return doc.submit(c);
@@ -319,20 +304,32 @@ function runAction(
         case "label.labelClicked":
         case "image.imageClicked":
             return doc.trigger(c);
+        // A drag writes what was dragged, and nothing else: what the rest
+        // of the shape does is the core's (#3369).
         case "point.move":
             return allows("draggable")
-                ? request(["coords", [args.x, args.y]])
+                ? request({ prop: "coords", value: [args.x, args.y] })
                 : undefined;
         case "line.moveLine":
-            return request(["points", [args.point1coords, args.point2coords]]);
+            return request({
+                prop: "points",
+                value: [args.point1coords, args.point2coords],
+            });
         case "lineSegment.moveLineSegment": {
             const ends = [args.point1coords, args.point2coords];
             const moved = ends.filter(Boolean).length;
             if (!allows(moved === 1 ? "endpointsDraggable" : "draggable")) {
                 return undefined;
             }
-            const now = pointsOf("endpoints");
-            return request(["endpoints", ends.map((end, i) => end ?? now[i])]);
+            return moved === 2
+                ? request({ prop: "endpoints", value: ends })
+                : request(
+                      ...ends.flatMap((value, i) =>
+                          value
+                              ? [{ prop: "endpoints", index: i + 1, value }]
+                              : [],
+                      ),
+                  );
         }
         case "vector.moveVector": {
             const { tailcoords, headcoords } = args;
@@ -344,24 +341,43 @@ function runAction(
                       : "tailDraggable";
             if (!allows(flag)) return undefined;
             return request(
-                ["tail", tailcoords ?? pointsOf("tail")[0]],
-                ["head", headcoords ?? pointsOf("head")[0]],
+                ...(tailcoords ? [{ prop: "tail", value: tailcoords }] : []),
+                ...(headcoords ? [{ prop: "head", value: headcoords }] : []),
+            );
+        }
+        case "ray.moveRay": {
+            const { endpointcoords, throughcoords } = args;
+            return request(
+                ...(endpointcoords
+                    ? [{ prop: "endpoint", value: endpointcoords }]
+                    : []),
+                ...(throughcoords
+                    ? [{ prop: "through", value: throughcoords }]
+                    : []),
             );
         }
         case "circle.moveCircle":
-            return request(["center", args.center]);
+            return request({ prop: "center", value: args.center });
         case "polygon.movePolygon":
         case "triangle.movePolygon":
-        case "rectangle.movePolygon": {
-            const moves = (args.pointCoords ?? {}) as Record<string, number[]>;
-            const count = Object.keys(moves).length;
-            if (!allows(count === 1 ? "verticesDraggable" : "draggable")) {
+        case "rectangle.movePolygon":
+        case "regularPolygon.movePolygon":
+        case "polyline.movePolyline": {
+            const moves = Object.entries(
+                (args.pointCoords ?? {}) as Record<string, number[]>,
+            );
+            if (
+                !allows(moves.length === 1 ? "verticesDraggable" : "draggable")
+            ) {
                 return undefined;
             }
-            const vertices = pointsOf("vertices").map(
-                (now, i) => moves[i] ?? now,
+            return request(
+                ...moves.map(([i, value]) => ({
+                    prop: "vertices",
+                    index: Number(i) + 1,
+                    value,
+                })),
             );
-            return request(["vertices", vertices]);
         }
     }
     // As the cells bridge refuses an action it has no entry for.
