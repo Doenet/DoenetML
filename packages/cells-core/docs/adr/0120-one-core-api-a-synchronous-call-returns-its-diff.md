@@ -434,6 +434,21 @@ over the whole document because the cells core rebuilds whole (ADR 0004).
 The gain is a diff the size of the change, and renderers that keep their
 focus and their own state across a rebuild.
 
+An element also carries its `htmlId` beside its id (`ElementData.htmlId`):
+its id in the viewer's page, which a link (`<ref>`) targets. It is the
+component's root name, the shortest reference to it from the document
+(`a.b:2.c` for `$a.b[2].c`), from the core's own name resolution, as the
+JavaScript core's `getRendererId` gives it; `_id_<n>` with `n` its element
+id when it has none, so it too is kept across a rebuild. A component whose
+name or place would tell the order its author wrote it in (a matching's
+items) gets an opaque id instead of an indexed name, the same for as long
+as the document runs. A withheld element gets none, and does not count
+when a name is unique.
+
+JSON has no NaN, so a number prop that may be NaN is `number | null` in the
+API, and a viewer reads null as NaN. If a renderer ever needs to tell a NaN
+from a missing value, the transport is revisited.
+
 A failure is also a result, never a later event. A refused call, a failed
 rebuild and a document that cannot go on (a cycle found after load, which
 the JavaScript core reports today as `documentStopped`) are each the

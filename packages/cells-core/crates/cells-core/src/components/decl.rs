@@ -1345,6 +1345,11 @@ pub struct Flags {
     /// Its content is another document's source, read as text and never
     /// checked as this document's (a `<codeEditor>`'s, ADR 0118).
     pub source_content: bool,
+    /// What it and its descendants are would tell the order the author
+    /// wrote them in (a matching's items): the viewer gets opaque element
+    /// html ids for them, not names or places (ADR 0120, step 5). No type
+    /// sets it yet: `<matching>` will (the JavaScript core's `MatchingItem`).
+    pub hides_authored_order: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator

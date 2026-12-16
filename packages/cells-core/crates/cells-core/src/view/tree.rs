@@ -94,6 +94,7 @@ impl View {
                 children: children.clone(),
                 data: ElementData {
                     id,
+                    html_id: self.html_id_of.get(c.index()).cloned().flatten(),
                     props,
                     writable: Vec::new(),
                 },
