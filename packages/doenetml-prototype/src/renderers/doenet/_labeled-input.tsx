@@ -4,6 +4,7 @@ import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { _ServerSafeMath } from "./_server-safe-math";
 import { useInputCreditClass } from "./_input-credit";
 import "./text-input.css";
+import { suffixedId } from "../utils";
 
 /** The fields every input renderer takes for its label and Aria state. */
 export type InputLabelProps = {
@@ -106,6 +107,7 @@ export function CommitField({
         >
             <input
                 type="text"
+                id={suffixedId(htmlId, "_input")}
                 value={text}
                 {...ariaProps(labelProps)}
                 onChange={(e) => setText(e.target.value)}

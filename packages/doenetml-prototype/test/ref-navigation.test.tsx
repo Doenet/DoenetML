@@ -56,7 +56,10 @@ describe("a ref to a section in a repeat", () => {
         const rootId = (root.children[0] as { id: number }).id;
         const sections = (root.elements as any[])
             .filter((e) => e?.name === "division")
-            .map((e) => e.data.id);
+            // Each section's html id: a repeat's instances share the name
+            // `sec`, so none of them takes it (#3352).
+            .map((e) => e.data.htmlId ?? `doenet-id-${e.data.id}`);
+        expect(new Set(sections).size).toBe(3);
         expect(sections).toHaveLength(3);
 
         const container = document.createElement("div");
@@ -81,9 +84,9 @@ describe("a ref to a section in a repeat", () => {
             (link as HTMLAnchorElement).click();
         }
         expect(links.map((a) => a.getAttribute("href"))).toEqual(
-            sections.map((id) => `#doenet-id-${id}`),
+            sections.map((id) => `#${id}`),
         );
-        expect(scrolled).toEqual(sections.map((id) => `doenet-id-${id}`));
+        expect(scrolled).toEqual(sections);
         // The page's address is the host's: a click does not change it.
         expect(window.location.hash).toBe("");
     });
