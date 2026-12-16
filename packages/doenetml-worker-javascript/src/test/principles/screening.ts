@@ -1,7 +1,8 @@
 /**
  * The screening records, `docs/tags/screening/<tag>.md`: where each of the
  * JavaScript core's tests of a tag went (a case in a spec file, a principle
- * with no case yet, the JavaScript core's internals, a duplicate, or open).
+ * or a tag statement with no case yet, the JavaScript core's internals, a
+ * duplicate, or open).
  * `./screening.test.ts` checks each record against the tests it covers and
  * against the spec files, so a record can't go stale silently. The format
  * is described in `docs/tags/README.md` ("The screening records").
@@ -45,6 +46,7 @@ export const SCREENING_CATEGORIES = [
     "tag spec case",
     "principle case",
     "principle, no case yet",
+    "tag statement, no case yet",
     "JavaScript internals",
     "duplicate",
     "open: unstated, checkable now",
@@ -530,6 +532,13 @@ function rowProblems(
             if (!names.ids.some((id) => kindOf(id) === "principle")) {
                 problems.push(
                     "a principle with no case yet names no principle (`FAMILY-t.n`)",
+                );
+            }
+            break;
+        case "tag statement, no case yet":
+            if (!names.ids.some((id) => kindOf(id) === "tag")) {
+                problems.push(
+                    "a tag statement with no case yet names no tag statement (`tag.slug`)",
                 );
             }
             break;

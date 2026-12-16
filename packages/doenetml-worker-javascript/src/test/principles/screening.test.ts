@@ -235,6 +235,21 @@ describe("The screening check (fixtures)", () => {
             }).join("\n"),
         ).toMatch(/names no principle/);
         expect(
+            problems({
+                3: "| 3 | plain | tag statement, no case yet | `thing.drag` | why | thing.drag |",
+            }),
+        ).eqls([]);
+        expect(
+            problems({
+                3: "| 3 | plain | tag statement, no case yet | `ALPHA-1.1` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/names no tag statement/);
+        expect(
+            problems({
+                3: "| 3 | plain | tag statement, no case yet | `thing.drop` | why | thing.drag |",
+            }).join("\n"),
+        ).toMatch(/thing.drop isn't a principle or a tag statement/);
+        expect(
             problems({ 10: "| 10 | again | duplicate | | why |  |" }).join(
                 "\n",
             ),

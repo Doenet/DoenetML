@@ -231,8 +231,8 @@ one row per test of the file, by the line its `it(` is on:
 - **Sorted as** is one of the categories below.
 - **Where** names, each in a code span, what the category needs: a case, as the id it checks and
   its name (`` `point.drag: a coordinate copied from another point` ``, or
-  `` `INTERACTION-2.4: a drag writing one value twice: the first write wins` ``); a principle, by its
-  id (`` `INTERACTION-1.6` ``); another test of the file, by its line and name
+  `` `INTERACTION-2.4: a drag writing one value twice: the first write wins` ``); a principle or a
+  tag statement, by its id (`` `INTERACTION-1.6` ``, `` `point.constraints` ``); another test of the file, by its line and name
   (`` `3411: point constrained to union of lines and attracted to intersections` ``); a format
   feature from the list below; another spec (`` `<graph>` ``); an issue, written as `#3284`. It may
   name more, such as the cases that check the rest of a test that is open.
@@ -246,6 +246,8 @@ one row per test of the file, by the line its `it(` is on:
 - **tag spec case**: a case in the tag spec checks it. Name the case.
 - **principle case**: a case under a principle checks it. Name the case.
 - **principle, no case yet**: a principle states it, but no case checks it. Name the principle.
+- **tag statement, no case yet**: a statement of the tag spec states it, but no case checks it.
+  Name the statement, by its id (`` `point.constraints` ``).
 - **JavaScript internals**: it checks only state that isn't public (a state variable the schema
   doesn't list, the core's components). Check with `npm run trace:internal` where in doubt
   ([AGENTS.md](../../AGENTS.md), "Tagging tests by principle"). A test that also checks something
@@ -259,7 +261,8 @@ one row per test of the file, by the line its `it(` is on:
 - **open: pending a decision**: it waits on a decision. Name the issue.
 
 A test that checks several things is sorted by the part least covered, so that a test sorted as a
-case is one the cases replace whole: open before a principle with no case, and that before a case
+case is one the cases replace whole: open before a principle or a tag statement with no case, and
+those before a case
 (among the open: a format feature, then a decision, then another spec, then unstated). The cases
 that check the rest are named beside it. A case covers a part when it checks the same behavior,
 not necessarily with the same numbers.
