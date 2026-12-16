@@ -418,7 +418,7 @@ impl<'a> Planning<'a> {
     ///
     /// Each link reads the next, so a box anywhere along the chain reaches
     /// the extend through the links' own reads (ADR 0050).
-    fn inherit(
+    pub(super) fn inherit(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -653,13 +653,13 @@ impl Planning<'_> {
 /// What an extend with overrides takes from the referents it stands on,
 /// beside their records ([`Planning::inherit`]).
 #[derive(Default)]
-struct Inherited {
+pub(super) struct Inherited {
     /// The links in the extend's own template, nearest first: where
     /// what the record holds from each is planned.
-    bases: Vec<ElemId>,
+    pub(super) bases: Vec<ElemId>,
     /// For a `<math>` that writes no text, the nearest link's that does,
     /// its references read from the extend's template.
-    math: Option<ParsedMath>,
+    pub(super) math: Option<ParsedMath>,
 }
 
 /// The copy rules of `plan_with_extend`, against the test-only

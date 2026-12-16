@@ -513,8 +513,6 @@ steps:
       name: m2.P
       to: [9, 0]
       expect: { shows: "9 5 [graph] 9 [graph]" }
-expectedFailures:
-    cells: { ref: "#3163", reason: unsupported tag <module> }
 ```
 
 ```yaml case

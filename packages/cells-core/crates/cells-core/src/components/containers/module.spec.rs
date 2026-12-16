@@ -259,6 +259,22 @@ spec! {
         expect { "m.P.x" = 1, "m.P.y" = 2, "m2.P.x" = 3, "m2.P.y" = 4 }
     }
 
+    // A copy of a module's attribute pastes the module copy's value of it:
+    // what the copy was given, here a reference, so a change to the copy
+    // writes to what was passed (COPIES-1.5).
+    case "a copy of an attribute pastes what the module copy was given" {
+        doenet r#"<number name="initial">3</number>
+                  <module name="m">
+                    <moduleAttributes><number name="x0">5</number></moduleAttributes>
+                    <number name="x" copy="$x0"/>
+                    <graph><point name="P">($x, 0)</point></graph>
+                  </module>
+                  <module name="m2" copy="$m" x0="$initial"/>"#;
+        expect { "m.x.value" = 5, "m2.x.value" = 3 }
+        request { "m2.P.x" = 9 }
+        expect { "initial.value" = 9, "m2.x.value" = 9, "m.x.value" = 5 }
+    }
+
     // A declared boolean written with no value is true, as any boolean
     // attribute written bare is (PLACEMENT-1.3).
     case "a declared boolean written bare is true" {
