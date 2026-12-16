@@ -31,6 +31,8 @@ component! {
     rewrite { bindValueTo: BoundMatrixInput }
     default_prop: value,
     props {
+        // Shown or not, a display setting (ADR 0071).
+        hide: display,
         value: by_planner { expr_of: expr },
         expr: by_planner { rendered, expr_of: expr },
         numRows: by_planner { interactive, rendered },

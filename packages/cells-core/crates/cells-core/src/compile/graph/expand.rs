@@ -167,7 +167,10 @@ impl<'c> Stamp<'c> {
                         self.place_as(m, as_type, defs.len());
                         for (pi, def) in defs.iter().enumerate() {
                             let s = self.slot(Comp::Made(m), pi);
-                            match rt.prop_index(rt.value_alias(as_type, def.name)) {
+                            match rt
+                                .value_alias(as_type, def.name)
+                                .and_then(|n| rt.prop_index(n))
+                            {
                                 Some(rp) if rp < self.n_public(referent) => {
                                     let target = self.slot(referent, rp);
                                     self.set(s, Def::Alias(target));

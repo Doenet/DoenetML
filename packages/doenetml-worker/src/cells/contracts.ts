@@ -226,6 +226,13 @@ export function hiddenByHide(
         if (cell === undefined) return false;
         const v = read(cell);
         if (!Number.isNaN(v)) return v !== 0;
+        // Made from its referent's value or a prop of it (`$mi` of an
+        // input), not an extend of it: shown wherever it is
+        // (INHERITANCE-1.5), as the core's `hidden_value` has it.
+        const r = table.referent(k);
+        if (r !== null && table.componentType(r) !== table.componentType(k)) {
+            return false;
+        }
     }
     return false;
 }

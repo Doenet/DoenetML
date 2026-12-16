@@ -103,10 +103,6 @@ steps:
       name: b
       value: false
       expect: { shows: "[false] [x] x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "hide on a <mathInput> is an unsupported attribute: an error box, and the input stays shown"
 ```
 
 ```yaml case
@@ -394,7 +390,6 @@ steps:
       expect: { shows: "[false] [hello] hello" }
 expectedFailures:
     js: { ref: "#3196", reason: "a hidden input keeps its edit unentered: $ti stays blank" }
-    cells: { ref: "#3163", reason: "hide on a <textInput> is an unsupported attribute: an error box" }
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load

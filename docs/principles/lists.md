@@ -493,8 +493,6 @@ expectedFailures:
 name: a collection's settings are its own
 doenetML: <list name="l" hide>1 2</list><p>$l.hide</p>
 expect: { shows: "true" }
-expectedFailures:
-    cells: { ref: "#3163", reason: "`$l.hide` shows 1" }
 ```
 
 ```yaml case

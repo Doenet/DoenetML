@@ -1410,7 +1410,10 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, defs.len());
         for (pi, def) in defs.iter().enumerate() {
             let s = self.slot(idx, pi);
-            self.sources[s.index()] = match rt.prop_index(rt.value_alias(as_type, def.name)) {
+            self.sources[s.index()] = match rt
+                .value_alias(as_type, def.name)
+                .and_then(|n| rt.prop_index(n))
+            {
                 Some(rp) if rp < self.slots().n_public(referent) => {
                     BuiltSource::Alias(self.slot(referent, rp))
                 }

@@ -1185,10 +1185,6 @@ expect: { shows: a }
 name: a bare reference to a hidden input is its value, shown; an extend of it is hidden
 doenetML: <mathInput name="mi" hide prefill="2"/><p>$mi</p><mathInput extend="$mi"/>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <mathInput>: an error, and both inputs are shown"
 ```
 
 ```yaml case
