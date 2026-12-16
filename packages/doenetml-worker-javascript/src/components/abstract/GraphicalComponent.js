@@ -45,9 +45,12 @@ function resolveOverrideGroups(cls) {
  * when it isn't drawn in the object's line or marker color
  * (`applyStyleToLabel`): its `<label>` child's style, which is the object's
  * unless the label writes its own `styleNumber` (INHERITANCE-1.5, #2695). A
- * label with no `<label>` child (`labelIsName`, or one taken from a source)
- * is in the object's style. An adapter whose label is its source's (a
- * function's curve in a graph) draws it in its source's label style.
+ * label taken from the source of a copy or an `extend` (`labelFromShadowSource`)
+ * is in the style of the `<label>` it copies from there, so `extend` keeps a
+ * label's own `styleNumber`. Any other label with no `<label>` child
+ * (`labelIsName`) is in the object's style. An adapter whose label is its
+ * source's (a function's curve in a graph) draws it in its source's label
+ * style.
  *
  * It isn't among the class's state variables: a component makes it on
  * demand (`labelTextStyleOnDemand`), when its renderer has a label to draw
@@ -84,16 +87,29 @@ function returnLabelTextStyleDefinition(component) {
                 variableNames: ["selectedStyle"],
                 dontRecurseToShadows: true,
             },
+            // with the `<label>` children copied from the source, which
+            // `label` reads through the source (`labelFromShadowSource`)
+            labelChildIncludingShadows: {
+                dependencyType: "child",
+                childGroups: ["labels"],
+                variableNames: ["selectedStyle"],
+            },
+            labelFromShadowSource: {
+                dependencyType: "stateVariable",
+                variableName: "labelFromShadowSource",
+            },
             selectedStyle: {
                 dependencyType: "stateVariable",
                 variableName: "selectedStyle",
             },
         }),
         definition({ dependencyValues }) {
+            const last = (children) => children[children.length - 1];
             const labelChild =
-                dependencyValues.labelChild[
-                    dependencyValues.labelChild.length - 1
-                ];
+                last(dependencyValues.labelChild) ??
+                (dependencyValues.labelFromShadowSource
+                    ? last(dependencyValues.labelChildIncludingShadows)
+                    : undefined);
             const style =
                 labelChild?.stateValues.selectedStyle ??
                 dependencyValues.selectedStyle;

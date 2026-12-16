@@ -506,6 +506,56 @@ describe("Style 0, the page's text @group4", async () => {
         },
     );
 
+    // A label taken from the source of an `extend` is drawn in the style of
+    // the `<label>` it comes from there, as in a copy: `extend` changes
+    // nothing that isn't written on it.
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+        "a label a copy or an extend takes from its source keeps the source label's own styleNumber",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<graph name="g">
+  <point name="P" styleNumber="2"><label styleNumber="3">A</label></point>
+  <point name="Q" styleNumber="2"><label>Q</label></point>
+  <point name="Pc" copy="$P" />
+  <point name="Pe" extend="$P" />
+  <point name="Pe2" extend="$P"><label>B</label></point>
+  <point name="Qe" extend="$Q" styleNumber="4" />
+  <function name="f" styleNumber="2"><label styleNumber="3">F</label>x</function>
+  <function name="fe" extend="$f" />
+</graph>
+<graph name="g2" extend="$g" />
+`,
+            });
+            await core.returnAllStateVariables(false, true);
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            async function labelColors(name: string) {
+                const component =
+                    core.core._components[await resolvePathToNodeIdx(name)];
+                // a function in a graph is drawn by its curve
+                const drawn = component.adapterUsed ?? component;
+                const { textColor, textColorDarkMode } =
+                    rendererState[drawn.componentIdx].stateValues
+                        .labelTextStyle;
+                return [textColor, textColorDarkMode];
+            }
+            const style2 = ["#D4042D", "#FF7A7A"];
+            const style3 = ["#BE5A0E", "#FFA94D"];
+            const style4 = ["#644CD6", "#B0A4EE"];
+            for (const name of ["P", "Pc", "Pe", "f", "fe", "g2.P", "g2.f"]) {
+                expect(await labelColors(name), name).eqls(style3);
+            }
+            // a label of its own, or one that writes no style number, is in
+            // the object's style
+            for (const name of ["Q", "Pe2", "g2.Q"]) {
+                expect(await labelColors(name), name).eqls(style2);
+            }
+            expect(await labelColors("Qe")).eqls(style4);
+        },
+    );
+
     // What the reader sees: the color the renderer of each thing a `<p>`
     // draws is sent, a point's coordinates drawn by the component standing
     // for the point in prose, an entry of a list by the point renderer.
