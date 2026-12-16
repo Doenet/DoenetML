@@ -265,7 +265,7 @@ describe("Spec-file cases", () => {
         );
     });
 
-    it("an entry of fails doesn't name a line in which it ends mid-word", () => {
+    it("an entry of fails doesn't name a line in which it ends mid-name", () => {
         const listed = (fails: string[]) => ({ ref: "#1", reason: "r", fails });
         const where = "expectedFailures.cells";
         const shows = 'after the load: shows "a", expected "b"';
@@ -305,6 +305,40 @@ describe("Spec-file cases", () => {
                 where,
             ),
         ).toMatch(/doesn't name/);
+        // nor a name's entry a name going on with `-`, nor a path's entry a
+        // path going on with `.` or `[`
+        for (const [line, entry] of [
+            [
+                "after the load: renders P-2: movable is true, expected false",
+                "after the load: renders P",
+            ],
+            [
+                "after the load: renders g.P: movable is true, expected false",
+                "after the load: renders g",
+            ],
+            [
+                "after the load: renders Ps[2]: it does not resolve (unresolved)",
+                "after the load: renders Ps",
+            ],
+            ["after the load: $P.x is 3, expected 4", "after the load: $P"],
+            [
+                "after the load: renders P: style.lineWidth is 1, expected 2",
+                "after the load: renders P: style",
+            ],
+        ]) {
+            expect(
+                namedFailuresProblem([line], listed([entry]), where),
+                entry,
+            ).toMatch(/doesn't name[^]*no longer happens/);
+        }
+        // a `.` that ends a sentence doesn't go on with a name
+        expect(
+            namedFailuresProblem(
+                ["after step 1 (click): Error: no such component P."],
+                listed(["after step 1 (click): Error: no such component P"]),
+                where,
+            ),
+        ).toBeUndefined();
         // an entry ending at a word's end, or at a non-word character, names it
         expect(
             namedFailuresProblem(

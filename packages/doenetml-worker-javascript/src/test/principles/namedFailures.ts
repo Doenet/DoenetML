@@ -4,11 +4,12 @@
  * `EXPECTATION_KNOWN_FAILURES` (`../docsExamples/knownFailures/expectations.ts`),
  * has `fails`, a list of substrings of the failure lines `runCase`
  * (`./runCase.ts`) reports. An entry names a line that contains it and
- * doesn't end there mid-word (`namesLine`): `after the load: shows` names
- * `after the load: shows "…"` but not `after the load: showsOf P: …`, and
- * `renders P: style.markerColor` doesn't name `renders P2: …` or
- * `renders P: style.markerColorDarkMode …`. A listed case must fail exactly
- * as named:
+ * doesn't end there mid-name (`namesLine`): `after the load: shows` names
+ * `after the load: shows "…"` but not `after the load: showsOf P: …`;
+ * `renders P: style.markerColor` doesn't name `renders P2: …`,
+ * `renders P-2: …` or `renders P: style.markerColorDarkMode …`; and
+ * `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is …`. A listed
+ * case must fail exactly as named:
  *
  * - every failure line is named by some `fails` entry, so a check that passed
  *   and now fails, or a new reason for a check to fail, is a failure of the
@@ -39,8 +40,11 @@ export function failsProblem(fails: unknown): string | undefined {
 }
 
 /** Whether the `fails` entry `entry` names the failure line `line`: the
- * line contains it, at a place where it doesn't end mid-word (an entry
- * ending in a letter, digit or `_` is followed there by none of them). */
+ * line contains it, at a place where it doesn't end mid-name. An entry
+ * ending in a letter, digit or `_` ends mid-name where the line goes on
+ * with one of them or `-` (a name may have `-`: `P-2`), or with `.` and one
+ * of them, or `[` (a path goes on: `g.P`, `$P.x`, `style.markerColor`,
+ * `Ps[2]`). */
 export function namesLine(line: string, entry: string): boolean {
     const endsInWord = /\w$/.test(entry);
     for (
@@ -48,7 +52,10 @@ export function namesLine(line: string, entry: string): boolean {
         at !== -1;
         at = line.indexOf(entry, at + 1)
     ) {
-        if (!endsInWord || !/\w/.test(line.charAt(at + entry.length))) {
+        if (
+            !endsInWord ||
+            !/^(?:[\w-]|\.\w|\[)/.test(line.slice(at + entry.length))
+        ) {
             return true;
         }
     }

@@ -393,15 +393,17 @@ variants), then the check:
 | a diagnostic not expected | `after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"` |
 | a core that throws | `after step 1 (click): Error: …`, or `does not load: …` |
 
-An entry names a failure line that contains it, unless it ends there mid-word: `after the load:
-shows` names `after the load: shows "…"` but not `after the load: showsOf p: …`, and `renders P:
-style.markerColor` names neither `renders P2: …` nor `renders P: style.markerColorDarkMode …`.
+An entry names a failure line that contains it, unless it ends there mid-name, where the line
+goes on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `after the load:
+shows` names `after the load: shows "…"` but not `after the load: showsOf p: …`; `renders P:
+style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor `renders P:
+style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is`.
 The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
 and now fails, or a new reason to fail: the message prints those lines), and when an entry names
 no failure line (fixed: remove the entry, or the whole expected failure when nothing fails). Keep
 each entry short, but name the moment, the check and the component, so that another failure of
 the same kind doesn't match it: `after the load: renders P: movable`, not `renders`. A
-diagnostic's marks may be cut short once they name the tag, at the end of a word or after a
+diagnostic's marks may be cut short once they name the tag, at the end of a name or after a
 character that isn't a letter or digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`).
 Write `fails` from the report: `PRINCIPLE_CASES_REPORT=/tmp/cases.txt npx vitest run
 src/test/principles/cases.test.ts` in `packages/doenetml-worker-javascript` lists each case's
