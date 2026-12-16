@@ -171,7 +171,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a copyWithState shown later starts from the source's prefill, not the reader's value
+        reason: "a copyWithState shown later starts from the source's prefill, not the reader's value"
+        fails:
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (reload): shows"
 ```
 
 ```yaml case
@@ -201,7 +204,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a copyWithState shown later starts at (0, 0), not where the source was dragged
+        reason: "a copyWithState shown later starts at (0, 0), not where the source was dragged"
+        fails:
+            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -218,7 +223,11 @@ steps:
       value: true
       expect: { shows: "[graph] [true] (3, 8) (3, 8)" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a copyWithState shown later doesn't carry the dragged y }
+    cells:
+        ref: "#3163"
+        reason: "a copyWithState shown later doesn't carry the dragged y"
+        fails:
+            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -235,7 +244,12 @@ steps:
       value: true
       expect: { shows: "[true] [true] hi" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a write to $p.hide through a bound boolean input doesn't hide p }
+    cells:
+        ref: "#3163"
+        reason: "a write to $p.hide through a bound boolean input doesn't hide p"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -254,10 +268,18 @@ steps:
     - do: reload
       expect: { shows: "[graph] [true] [true] (1, 2) true" }
 expectedFailures:
-    js: { ref: "#3243", reason: "the reader's `fixed` isn't carried: `$Q.fixed` is false" }
+    js:
+        ref: "#3243"
+        reason: "the reader's `fixed` isn't carried: `$Q.fixed` is false"
+        fails:
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (reload): shows"
     cells:
         ref: "#3163"
         reason: "`fixed` is carried, but the copyWithState shown later is at (0, 0), not (1, 2)"
+        fails:
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (reload): shows"
 ```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
@@ -372,7 +394,13 @@ expect:
           marks: <selectFromSequence from="1" to="100" numToSelect="$k"/>
           code: doenet-i0023
 expectedFailures:
-    cells: { ref: "#2978", reason: "numToSelect from a module attribute is refused: a literal attribute (cells-banned)" }
+    cells:
+        ref: "#2978"
+        reason: "numToSelect from a module attribute is refused: a literal attribute (cells-banned)"
+        fails:
+            - 'after the load: no warning at "<module copyWithState=\"$m\" k=\"4\"/>"'
+            - 'after the load: no info at "<selectFromSequence from=\"1\" to=\"100\" numToSelect=\"$k\"/>"'
+            - 'after the load: unexpected error cells-banned at "<selectFromSequence from=\"1\"'
 ```
 
 ## References in a copy
@@ -536,8 +564,22 @@ steps:
       to: [9, 0]
       expect: { shows: "3 5 [graph] 9 [graph]" }
 expectedFailures:
-    js: { ref: "#3244", reason: "no `initialValue`: e0004 invalid attribute, and `x` is NaN" }
-    cells: { ref: "#3244", reason: "no `initialValue`: an unsupported attribute, and `x` is NaN" }
+    js:
+        ref: "#3244"
+        reason: "no `initialValue`: e0004 invalid attribute, and `x` is NaN"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0004 at "initialValue=\"$x0\""'
+            - "after step 1 (drag): shows"
+            - 'after step 1 (drag): unexpected error doenet-e0004 at "initialValue=\"$x0\""'
+    cells:
+        ref: "#3244"
+        reason: "no `initialValue`: an unsupported attribute, and `x` is NaN"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"/>"'
+            - "after step 1 (drag): shows"
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"/>"'
 ```
 
 ```yaml case
@@ -551,9 +593,15 @@ expectedFailures:
     js:
         ref: "#3244"
         reason: "no `initialValue`: e0004 invalid attribute, and the number shows its content"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<number initialValue=\"$x0\">5</number>'
+            - 'after the load: unexpected error doenet-e0004 at "initialValue=\"$x0\""'
     cells:
         ref: "#3244"
         reason: "no `initialValue`: an unsupported-attribute error, and the number shows its content and a box"
+        fails:
+            - "after the load: shows"
 ```
 
 ## What a copy makes
@@ -582,7 +630,12 @@ name: a copy of a property holds the property's value
 doenetML: <graph><point name="P">(1,2)</point></graph><p><math copy="$P.x"/></p>
 expect: { shows: "[graph] 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "unsupported: a copy of $P.x as a <math>" }
+    cells:
+        ref: "#3163"
+        reason: "unsupported: a copy of $P.x as a <math>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$P.x\"/>"'
 ```
 
 ```yaml case
@@ -661,7 +714,13 @@ expect:
     diagnostics:
         - { level: info, marks: styleNumber="2", code: doenet-i0067 }
 expectedFailures:
-    cells: { ref: "#3163", reason: no styleNumber property on a point }
+    cells:
+        ref: "#3163"
+        reason: "no styleNumber property on a point"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "styleNumber=\"2\""'
+            - 'after the load: unexpected error cells-unknown-prop at "$Q.styleNumber"'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -724,7 +783,11 @@ name: a list adds the entries written inside its copy
 doenetML: <list name="l">1 2</list><list copy="$l">3 4</list>
 expect: { shows: "1, 2 1, 2, 3, 4" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a list's copy given entries replaces the source's }
+    cells:
+        ref: "#3163"
+        reason: "a list's copy given entries replaces the source's"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -737,7 +800,13 @@ expect:
           marks: <number copy="$n"><point>(1,2)</point></number>
           code: doenet-w0107
 expectedFailures:
-    cells: { ref: "#3163", reason: "an arity error, no warning, and the copy shows nothing" }
+    cells:
+        ref: "#3163"
+        reason: "an arity error, no warning, and the copy shows nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<number copy=\"$n\"><point>(1,2)</point'
+            - 'after the load: unexpected error cells-arity-mismatch at "<number copy=\"$n\"><point>(1,2)</point'
 ```
 
 ```yaml case
@@ -747,7 +816,10 @@ expect: { shows: "1, 2 1x, 2x" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend
+        reason: "a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"><text>x<'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
@@ -809,7 +881,12 @@ name: an attribute deciding a repeat's iterations applies on a copy
 doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence></p><p><repeatForSequence copy="$r" to="3"/></p>
 expect: { shows: "1, 2 1, 2, 3" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a copy of a repeat is banned }
+    cells:
+        ref: "#3163"
+        reason: "a copy of a repeat is banned"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
 ```
 
 ```yaml case
@@ -817,7 +894,12 @@ name: a condition written on a copy of a conditionalContent applies
 doenetML: <conditionalContent name="cc" condition="true"><p>shown</p></conditionalContent><conditionalContent copy="$cc" condition="false"/>
 expect: { shows: shown }
 expectedFailures:
-    cells: { ref: "#3163", reason: a copy of a conditionalContent is banned }
+    cells:
+        ref: "#3163"
+        reason: "a copy of a conditionalContent is banned"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$cc\"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
@@ -898,7 +980,12 @@ steps:
       value: "3"
       expect: { shows: "[3] y = 3 x" }
 expectedFailures:
-    cells: { ref: "#3163", reason: the line's equation shows rescaled (0 = -0.4 x + 0.2 y) }
+    cells:
+        ref: "#3163"
+        reason: "the line's equation shows rescaled (0 = -0.4 x + 0.2 y)"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -906,7 +993,12 @@ name: an attribute on a copy of an extend reaches the copy's content
 doenetML: <graph name="g"><point name="B">(3,4)</point></graph><graph extend="$g" name="g2"/><graph copy="$g2" name="g3" styleNumber="4"/><p>$g3.B.styleNumber</p>
 expect: { shows: "[graph] [graph] [graph] 4" }
 expectedFailures:
-    cells: { ref: "#3163", reason: no styleNumber property on a point }
+    cells:
+        ref: "#3163"
+        reason: "no styleNumber property on a point"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$g3.B.styleNumber"'
 ```
 
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend
@@ -934,7 +1026,11 @@ name: a copy as a related type converts
 doenetML: <number name="n">3</number><text copy="$n"/>
 expect: { shows: 3 3 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a text copy of a number shows "name" }
+    cells:
+        ref: "#3163"
+        reason: 'a text copy of a number shows "name"'
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1001,7 +1097,12 @@ name: a repeat is copied from a repeat
 doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat copy="$r"/></p>
 expect: { shows: "1, 2 1, 2" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a copy of a repeat is banned }
+    cells:
+        ref: "#3163"
+        reason: "a copy of a repeat is banned"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\"/>"'
 ```
 
 ```yaml case
