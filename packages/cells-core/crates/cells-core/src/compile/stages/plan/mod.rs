@@ -58,6 +58,10 @@ struct Planning<'a> {
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
     flags_named: [bool; 2],
+    /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
+    /// where it does, a literal or unwritten `hide` is a value a request
+    /// may set (ADR 0071). Read once: a scan of the whole source.
+    hide_named: bool,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template
@@ -130,8 +134,10 @@ impl<'a> Planning<'a> {
         reads: Vec<Read>,
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
+        let hide_named = rd.dast.mentions_part("hide");
         Planning {
             flags_named,
+            hide_named,
             rd: Rows::new(rd),
             parsed,
             tables,

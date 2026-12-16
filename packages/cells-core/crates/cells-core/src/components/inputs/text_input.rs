@@ -20,6 +20,8 @@ component! {
     extend_value: Scalar(value),
     default_prop: value,
     props {
+        // Shown or not, a display setting (ADR 0071).
+        hide: display,
         value: children { attribute: prefill, bind: bindValueTo, text, interactive, rendered },
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
