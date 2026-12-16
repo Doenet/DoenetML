@@ -1346,19 +1346,19 @@ expectedFailures:
         ref: "#2653"
         reason: "error e0033 (no options for a fourth variant name)"
         fails:
-            - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"app'
-            - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"app'
-            - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"app'
+            - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+            - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+            - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
     cells:
         ref: "#3222"
         reason: "no info that some variants may repeat"
         fails:
-            - 'after the load (variant 1): no info at "<select><option selectForVariants=\"app'
-            - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"app'
-            - 'after the load (variant 2): no info at "<select><option selectForVariants=\"app'
-            - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"app'
-            - 'after the load (variant 3): no info at "<select><option selectForVariants=\"app'
-            - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"app'
+            - 'after the load (variant 1): no info at "<select><option selectForVariants=\"'
+            - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+            - 'after the load (variant 2): no info at "<select><option selectForVariants=\"'
+            - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+            - 'after the load (variant 3): no info at "<select><option selectForVariants=\"'
+            - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them

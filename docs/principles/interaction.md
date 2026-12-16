@@ -234,7 +234,7 @@ expectedFailures:
         reason: "disabled isn't supported on <mathInput>: an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$m</mat'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$m</'
 ```
 
 ```yaml case
@@ -287,7 +287,7 @@ expectedFailures:
         reason: "<mathInput list> isn't supported: an error, as the value has two entries"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</mathInp'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
@@ -310,7 +310,7 @@ expectedFailures:
         reason: "<mathInput list> isn't supported: an error, as the value has two entries"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</mathInp'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
@@ -329,7 +329,7 @@ expectedFailures:
         reason: "<mathInput list> isn't supported: an error, as the value has two entries"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</mathInp'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
@@ -768,9 +768,9 @@ expectedFailures:
         ref: "#3208"
         reason: "not doesn't run backward: an info at the input, and it snaps back"
         fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$nb</booleanI'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$nb</'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$nb</booleanI'
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$nb</'
 ```
 
 ```yaml case
@@ -795,10 +795,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0203 at "$b"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanIn'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$b"'
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanIn'
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
 ```
 
 ```yaml case
@@ -825,18 +825,18 @@ expectedFailures:
         ref: "#3178"
         reason: "no warning: the input snaps back silently"
         fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</booleanIn'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanIn'
+            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</'
     cells:
         ref: "#3178, #3211"
         reason: "an info at the input, not a warning; xor in an expression isn't read as an operator, a warning at $a"
         fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</booleanIn'
+            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</'
             - 'after the load: unexpected warning doenet-w0203 at "$a"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanIn'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanIn'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$a"'
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanIn'
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins

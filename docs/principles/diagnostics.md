@@ -382,7 +382,7 @@ expectedFailures:
         reason: "a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<section><group><constrainToGrid/></gro'
+            - 'after the load: no warning at "<section><group><constrainToGrid/></'
             - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
 ```
 

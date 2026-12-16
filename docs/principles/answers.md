@@ -334,7 +334,7 @@ expectedFailures:
         reason: "a <text> award reads the answer as math: cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer><award><text>hello</text></awar'
+            - 'after the load: unexpected error cells-unsupported at "<answer><award><text>hello</text></'
 ```
 
 ```yaml case
@@ -708,7 +708,7 @@ expectedFailures:
         ref: "#3163"
         reason: "no warning"
         fails:
-            - 'after the load: no warning at "<section weight=\"2\"><answer><mathInpu'
+            - 'after the load: no warning at "<section weight=\"2\"><answer><'
 ```
 
 ```yaml case
@@ -901,7 +901,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\" unorderedCompare><ma'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\" unorderedCompare><'
             - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 

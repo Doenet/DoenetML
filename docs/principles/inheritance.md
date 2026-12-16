@@ -248,14 +248,14 @@ expectedFailures:
         ref: "#3178"
         reason: "no warning at the binding; typing snaps back"
         fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathI'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathI'
+            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</'
     cells:
         ref: "#3178"
         reason: "no warning at the binding; typing snaps back"
         fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathI'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathI'
+            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</'
 ```
 
 ```yaml case
@@ -439,11 +439,11 @@ expectedFailures:
         reason: "disabled isn't supported on <mathInput>: an error, and typing goes through"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</mat'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</mat'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</mat'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$n</'
 ```
 
 ```yaml case
@@ -783,13 +783,13 @@ expectedFailures:
         reason: "disabled isn't supported on <div> or <mathInput>: errors, and typing goes through"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"fals'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<div disabled><mathInput'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"fals'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<div disabled><mathInput'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"fals'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" disabled=\"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<div disabled><mathInput'
 ```
 

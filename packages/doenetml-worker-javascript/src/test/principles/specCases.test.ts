@@ -265,6 +265,60 @@ describe("Spec-file cases", () => {
         );
     });
 
+    it("an entry of fails doesn't name a line in which it ends mid-word", () => {
+        const listed = (fails: string[]) => ({ ref: "#1", reason: "r", fails });
+        const where = "expectedFailures.cells";
+        const shows = 'after the load: shows "a", expected "b"';
+        // a whole-document `shows` entry doesn't name a `showsOf` line
+        const showsOf =
+            "after the load: showsOf P: it does not resolve (unresolved)";
+        expect(
+            namedFailuresProblem(
+                [shows, showsOf],
+                listed(["after the load: shows"]),
+                where,
+            ),
+        ).toMatch(/doesn't name .*\n {4}after the load: showsOf P:/);
+        // nor a field's entry a longer field, nor a name's a longer name
+        const color =
+            'after the load: renders P: style.markerColor is not sent, expected "#1f5dff"';
+        const dark =
+            'after the load: renders P: style.markerColorDarkMode is not sent, expected "#648FFF"';
+        expect(
+            namedFailuresProblem(
+                [color, dark],
+                listed(["after the load: renders P: style.markerColor"]),
+                where,
+            ),
+        ).toMatch(/doesn't name .*\n {4}.*markerColorDarkMode/);
+        expect(
+            namedFailuresProblem(
+                [dark],
+                listed(["after the load: renders P: style.markerColor"]),
+                where,
+            ),
+        ).toMatch(/no longer happens/);
+        expect(
+            namedFailuresProblem(
+                ["after the load: renders P2: movable is true, expected false"],
+                listed(["after the load: renders P"]),
+                where,
+            ),
+        ).toMatch(/doesn't name/);
+        // an entry ending at a word's end, or at a non-word character, names it
+        expect(
+            namedFailuresProblem(
+                [shows, color, dark],
+                listed([
+                    "after the load: shows",
+                    "after the load: renders P: style.markerColor",
+                    'after the load: renders P: style.markerColorDarkMode is not sent, expected "',
+                ]),
+                where,
+            ),
+        ).toBeUndefined();
+    });
+
     it("refuses a fence that looks like a case but isn't one, naming its line", () => {
         const fence = (info: string) =>
             casesFromMarkdown(

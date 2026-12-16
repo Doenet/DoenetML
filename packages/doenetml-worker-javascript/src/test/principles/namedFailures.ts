@@ -3,12 +3,17 @@
  * `expectedFailures` (`./cases.test.ts`), or a docs expectation listed in
  * `EXPECTATION_KNOWN_FAILURES` (`../docsExamples/knownFailures/expectations.ts`),
  * has `fails`, a list of substrings of the failure lines `runCase`
- * (`./runCase.ts`) reports. A listed case must fail exactly as named:
+ * (`./runCase.ts`) reports. An entry names a line that contains it and
+ * doesn't end there mid-word (`namesLine`): `after the load: shows` names
+ * `after the load: shows "…"` but not `after the load: showsOf P: …`, and
+ * `renders P: style.markerColor` doesn't name `renders P2: …` or
+ * `renders P: style.markerColorDarkMode …`. A listed case must fail exactly
+ * as named:
  *
- * - every failure line contains some `fails` entry, so a check that passed
+ * - every failure line is named by some `fails` entry, so a check that passed
  *   and now fails, or a new reason for a check to fail, is a failure of the
  *   test (the unmatched lines are printed);
- * - every `fails` entry is contained in some failure line, so an entry for
+ * - every `fails` entry names some failure line, so an entry for
  *   a failure that was fixed is a failure of the test, which says to remove
  *   it (or the whole expected failure, when nothing fails).
  */
@@ -33,17 +38,36 @@ export function failsProblem(fails: unknown): string | undefined {
     return undefined;
 }
 
+/** Whether the `fails` entry `entry` names the failure line `line`: the
+ * line contains it, at a place where it doesn't end mid-word (an entry
+ * ending in a letter, digit or `_` is followed there by none of them). */
+export function namesLine(line: string, entry: string): boolean {
+    const endsInWord = /\w$/.test(entry);
+    for (
+        let at = line.indexOf(entry);
+        at !== -1;
+        at = line.indexOf(entry, at + 1)
+    ) {
+        if (!endsInWord || !/\w/.test(line.charAt(at + entry.length))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** How `failures` differ from what `fails` names: the failure lines that
- * contain no `fails` entry, and the entries no failure line contains. */
+ * no `fails` entry names, and the entries that name no failure line. */
 export function compareNamedFailures(
     failures: string[],
     fails: string[],
 ): { unnamed: string[]; stale: string[] } {
     return {
         unnamed: failures.filter(
-            (line) => !fails.some((f) => line.includes(f)),
+            (line) => !fails.some((f) => namesLine(line, f)),
         ),
-        stale: fails.filter((f) => !failures.some((line) => line.includes(f))),
+        stale: fails.filter(
+            (f) => !failures.some((line) => namesLine(line, f)),
+        ),
     };
 }
 

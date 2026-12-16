@@ -92,7 +92,7 @@ expectedFailures:
         reason: "unsupported: a <group> inside math"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math simplify>(<group><math>2</math><m'
+            - 'after the load: unexpected error cells-unsupported at "<math simplify>(<group><math>2</math><'
 ```
 
 ```yaml case
@@ -1748,7 +1748,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<number>1</number>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<list type=\"boolean\"><number>1</numbe'
+            - 'after the load: unexpected warning doenet-w0203 at "<list type=\"boolean\"><number>1</'
 ```
 
 ```yaml case
@@ -1761,7 +1761,7 @@ expectedFailures:
         reason: "a point from a text, whose tuple is known only as the document runs, is cells-arity-mismatch"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$t <text>(3,4)</te'
+            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">$t <text>(3,4)</'
 ```
 
 ```yaml case
@@ -2422,13 +2422,13 @@ expectedFailures:
         reason: "joined, with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<group><select numToSelect=\"2\"><optio'
+            - 'after the load: no error at "<group><select numToSelect=\"2\"><'
     cells:
         ref: "#3163"
         reason: "one error at the <list>, for another reason: the group has no default prop"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<group><select numToSelect=\"2\"><optio'
+            - 'after the load: no error at "<group><select numToSelect=\"2\"><'
             - 'after the load: unexpected error cells-no-default-prop at "<list><group><select numToSelect=\"2\">'
 ```
 
@@ -2535,13 +2535,13 @@ expectedFailures:
         reason: "joined, with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<repeat for=\"1 2\" valueName=\"i\"><re'
+            - 'after the load: no error at "<repeat for=\"1 2\" valueName=\"i\"><'
     cells:
         ref: "#3163"
         reason: "one item, with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<repeat for=\"1 2\" valueName=\"i\"><re'
+            - 'after the load: no error at "<repeat for=\"1 2\" valueName=\"i\"><'
 ```
 
 ```yaml case
@@ -2629,14 +2629,14 @@ expectedFailures:
         reason: "read as two entries, with no error"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<group><math>1</math><math>x</math></gr'
+            - 'after the load: no error at "<group><math>1</math><math>x</math></'
     cells:
         ref: "#3163"
         reason: "an error for another reason: the group has no default prop"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<group><math>1</math><math>x</math></gr'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\"><group><math>1</mat'
+            - 'after the load: no error at "<group><math>1</math><math>x</math></'
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\"><group><math>1</'
 ```
 
 ```yaml case
@@ -2701,7 +2701,7 @@ expectedFailures:
         reason: '`type="content"` is e0099'
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "<list name=\"l\" type=\"content\"><grou'
+            - 'after the load: unexpected error doenet-e0099 at "<list name=\"l\" type=\"content\"><'
 ```
 
 ```yaml case

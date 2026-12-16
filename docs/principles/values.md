@@ -1242,7 +1242,7 @@ expectedFailures:
         reason: "parseScientificNotation is unsupported on <number>, a box, and NaN"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number parseScientificNotation>1E3</nu'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<number parseScientificNotation>1E3</'
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written

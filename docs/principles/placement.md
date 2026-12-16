@@ -137,7 +137,7 @@ expectedFailures:
         reason: "a <group> inside a math is cells-unsupported: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>(<group asList><math>x</math><mat'
+            - 'after the load: unexpected error cells-unsupported at "<math>(<group asList><math>x</math><'
 ```
 
 ```yaml case
@@ -151,7 +151,7 @@ expectedFailures:
         reason: "a <setup> inside a math is cells-unsupported: an error box"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>1+<setup><number name=\"n\">5</nu'
+            - 'after the load: unexpected error cells-unsupported at "<math>1+<setup><number name=\"n\">5</'
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children

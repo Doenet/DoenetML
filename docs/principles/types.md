@@ -232,7 +232,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<conditionalContent><case'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><condit'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><'
 ```
 
 ```yaml case
@@ -417,7 +417,7 @@ expectedFailures:
         reason: "the error is at the whole tag, not the attribute"
         fails:
             - 'after the load: no error at "sortByProp=\"$p\""'
-            - 'after the load: unexpected error cells-banned at "<sort sortByProp=\"$p\"><point>(2,1)</p'
+            - 'after the load: unexpected error cells-banned at "<sort sortByProp=\"$p\"><point>(2,1)</'
 ```
 
 ```yaml case
@@ -457,7 +457,7 @@ expectedFailures:
         reason: "the error is at the whole tag, not the attribute"
         fails:
             - 'after the load: no error at "selectMultiple=\"$b\""'
-            - 'after the load: unexpected error cells-banned at "<choiceInput selectMultiple=\"$b\"><cho'
+            - 'after the load: unexpected error cells-banned at "<choiceInput selectMultiple=\"$b\"><'
 ```
 
 ```yaml case

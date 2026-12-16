@@ -153,7 +153,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: shows",
                 "after the load: $A.showCoordsWhenDragging is",
                 "after the load: $B.showCoordsWhenDragging is",
-                'after the load: unexpected error cells-unsupported-attribute at "<point name=\\"B\\" showCoordsWhenDraggin',
+                'after the load: unexpected error cells-unsupported-attribute at "<point name=\\"B\\" ',
             ],
         },
         "reference/point.mdx#0b601ff63b": {

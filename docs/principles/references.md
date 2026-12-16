@@ -1329,7 +1329,7 @@ expectedFailures:
         reason: "the children are added"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<number name=\"e\" extend=\"$n\">5</num'
+            - 'after the load: no error at "<number name=\"e\" extend=\"$n\">5</'
 ```
 
 ```yaml case

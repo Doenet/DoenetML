@@ -652,7 +652,7 @@ expectedFailures:
         reason: "a copy of a repeat is not allowed (`cells-banned`)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" valueName=\"v\"><nu'
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" valueName=\"v\"><'
 ```
 
 ```yaml case
