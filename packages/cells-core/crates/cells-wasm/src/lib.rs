@@ -681,6 +681,14 @@ impl Core {
         raw_cells(self.doc.output_cells())
     }
 
+    /// Whether the document computes `cell`: with `prune` (the default), a
+    /// cell no output and nothing in the core reads is left uncomputed, and
+    /// its value is not the prop's. For a reader of public properties on a
+    /// pruned document (the core API's `readProperties`, ADR 0120).
+    pub fn is_live(&self, cell: u32) -> bool {
+        self.doc.is_live(CellIdx::new(cell))
+    }
+
     pub fn last_rebuilt(&self) -> bool {
         self.last_rebuilt
     }
