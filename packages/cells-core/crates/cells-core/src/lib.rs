@@ -77,6 +77,8 @@
 //!   re-exported here.
 //! - [`tick`] (API): run time: a request is inverted to essential cells and
 //!   recomputed.
+//! - [`view`] (API): what a viewer is sent of a document: the flat DAST,
+//!   what the host's flags withhold, and each tick's diff (ADR 0120).
 //! - [`testing`] (API, `testing` feature): the reference oracle and test
 //!   helpers.
 //! - [`trace`] (API): named spans over a load.
@@ -125,6 +127,7 @@ pub mod sym;
 pub mod testing;
 pub mod tick;
 pub mod trace;
+pub mod view;
 pub mod words;
 
 /// Reading paths through the crate, by what you came to do. The text of

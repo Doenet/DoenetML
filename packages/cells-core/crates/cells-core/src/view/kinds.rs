@@ -1,0 +1,208 @@
+//! How each component type stands in the flat DAST: as its children, as a
+//! list of them, as a block, or not at all. The bridge's sets
+//! (`contracts.ts`), by tag, looked up once per type.
+
+use std::sync::OnceLock;
+
+use crate::components::ComponentType;
+
+/// Stands as its children, spliced into its parent's.
+pub(crate) const TRANSPARENT: u8 = 1;
+/// Shows what it produces as a list, items separated by commas, unless
+/// `asList="false"` (LISTS-1.1); a `group` is a list only with `asList`.
+pub(crate) const LIST_LIKE: u8 = 2;
+/// A list whose items are the children of one scope (an iteration, a
+/// pick) rather than single children.
+pub(crate) const PER_SCOPE: u8 = 4;
+/// Cannot sit in a list: one among a list's items turns the commas off.
+pub(crate) const BLOCK: u8 = 8;
+/// Has no view of its own.
+pub(crate) const OMITTED: u8 = 16;
+
+/// The kinds of type `ty`, as bits.
+pub(crate) fn kinds(ty: ComponentType) -> u8 {
+    static BY_TYPE: OnceLock<Vec<u8>> = OnceLock::new();
+    let table =
+        BY_TYPE.get_or_init(|| ComponentType::ALL.iter().map(|t| of_tag(t.tag())).collect());
+    table.get(ty as usize).copied().unwrap_or(0)
+}
+
+pub(crate) fn is(ty: ComponentType, kind: u8) -> bool {
+    kinds(ty) & kind != 0
+}
+
+fn of_tag(tag: &str) -> u8 {
+    let mut k = 0;
+    if TRANSPARENT_TAGS.contains(&tag) {
+        k |= TRANSPARENT;
+    }
+    if LIST_LIKE_TAGS.contains(&tag) {
+        k |= LIST_LIKE;
+    }
+    if matches!(tag, "repeat" | "repeatForSequence" | "select") {
+        k |= PER_SCOPE;
+    }
+    if BLOCK_TAGS.contains(&tag) {
+        k |= BLOCK;
+    }
+    if OMITTED_TAGS.contains(&tag) {
+        k |= OMITTED;
+    }
+    k
+}
+
+const TRANSPARENT_TAGS: &[&str] = &[
+    "repeat",
+    "repeatForSequence",
+    "collect",
+    "group",
+    // A component's label, drawn as a group's children (ADR 0075).
+    "label",
+    "pointList",
+    "stickyGroup",
+    "conditionalContent",
+    "select",
+    "case",
+    "_postponeRenderContainer",
+    "asList",
+    // A list whose entries are its own (ADR 0041, decision 4) stands as
+    // its rows, each drawn by its own type.
+    "numberList",
+    "textList",
+    "booleanList",
+    "mathList",
+    "cumulativeSum",
+    "cumulativeProduct",
+    "cumulativeMin",
+    "cumulativeMax",
+    "differences",
+    "sort",
+    "shuffle",
+    "sequence",
+    "selectRandomNumbers",
+    "sampleRandomNumbers",
+    "selectPrimeNumbers",
+    "samplePrimeNumbers",
+    "intervalList",
+    "selectFromSequence",
+    // A capped list (ADR 0041, decision 2).
+    "intersection",
+    // A multivariate sample, one number per category (ADR 0067).
+    "sampleMultivariateRandomNumber",
+    // The positions of a sort's operands, and counts (ADR 0078).
+    "sortIndices",
+    "tally",
+    "binCounts",
+    // A block of a spreadsheet's rows, drawn as the rows.
+    "cellBlock",
+    // A text's pieces, each a text.
+    "split",
+    // A module is a group, looked through as one (ADR 0117).
+    "module",
+];
+
+const LIST_LIKE_TAGS: &[&str] = &[
+    "repeat",
+    "repeatForSequence",
+    "collect",
+    "select",
+    "asList",
+    "pointList",
+    "numberList",
+    "textList",
+    "booleanList",
+    "mathList",
+    "cumulativeSum",
+    "cumulativeProduct",
+    "cumulativeMin",
+    "cumulativeMax",
+    "differences",
+    "sort",
+    "shuffle",
+    "sequence",
+    "selectRandomNumbers",
+    "sampleRandomNumbers",
+    "selectPrimeNumbers",
+    "samplePrimeNumbers",
+    "intervalList",
+    "selectFromSequence",
+    "intersection",
+    "sampleMultivariateRandomNumber",
+    "sortIndices",
+    "tally",
+    "binCounts",
+    "split",
+];
+
+const BLOCK_TAGS: &[&str] = &[
+    "p",
+    "section",
+    "graph",
+    "ul",
+    "ol",
+    "tabular",
+    "spreadsheet",
+    "sideBySide",
+    "stack",
+    "aside",
+    "hint",
+    "md",
+    "men",
+    "mdn",
+    "div",
+    "pre",
+    "blockQuote",
+    "hr",
+    "proof",
+    "solution",
+    "introduction",
+    "conclusion",
+    "statement",
+    "figure",
+    "table",
+    "sbsGroup",
+    "pretext",
+    "article",
+    "book",
+    "page",
+    "givenAnswer",
+    "subsetOfRealsInput",
+    "codeEditor",
+    "odeSystem",
+    "chart",
+];
+
+const OMITTED_TAGS: &[&str] = &[
+    "award",
+    "when",
+    "response",
+    "functionIterates",
+    "setup",
+    "label",
+    "shortDescription",
+    "mrow",
+    // The prototype's graph draws no axis labels.
+    "xLabel",
+    // The values an answer records as responses (ADR 0098).
+    "considerAsResponses",
+    // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
+    "col",
+    // What style numbers mean, settled at load (ADR 0084).
+    "styleDefinition",
+    "styleDefinitions",
+    "stylePalette",
+    // A document's variant settings, read at load (ADR 0085).
+    "variantControl",
+    "description",
+    "annotations",
+    "annotation",
+    // A module's attributes (ADR 0117) and what a feedback code means.
+    "moduleAttributes",
+    "feedbackDefinition",
+    "regionHalfPlane",
+    // Values that render nothing (`renders: Never`).
+    "solveEquations",
+    "eigenDecomposition",
+    "series",
+    "periodicSet",
+];
