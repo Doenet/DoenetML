@@ -48,6 +48,12 @@ interface PointSVs extends DraggableGraphicalSVs {
     hideOffGraphIndicator: boolean;
     showCoordsWhenDragging: boolean;
     latex: string;
+    /** Whether a reader can drag it, computed by the core from
+     * `draggable`, `fixLocation` and `fixed`. */
+    movable: boolean;
+    /** Whether it takes a click, a focus or a switch (it isn't `fixed`),
+     * computed by the core. */
+    interactive: boolean;
 }
 
 export default React.memo(function Point(props: UseDoenetRendererProps) {
@@ -87,9 +93,12 @@ export default React.memo(function Point(props: UseDoenetRendererProps) {
     let fixLocation = useRef(false);
     let switchable = useRef(false);
 
-    fixed.current = SVs.fixed;
-    fixLocation.current = !SVs.draggable || SVs.fixLocation || SVs.fixed;
-    switchable.current = SVs.switchable && !SVs.fixed;
+    // The core computes what can be done with the point (`movable`,
+    // `interactive`), so the renderer doesn't combine `draggable`,
+    // `fixLocation` and `fixed` itself.
+    fixed.current = !SVs.interactive;
+    fixLocation.current = !SVs.movable;
+    switchable.current = SVs.switchable && SVs.interactive;
 
     const { darkMode = undefined } = useContext(DocContext);
     const sourceNavigation = useSourceNavigation(id);

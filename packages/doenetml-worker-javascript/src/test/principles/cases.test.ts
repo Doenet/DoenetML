@@ -19,7 +19,9 @@
  * a renderer would hold (`getFlatDast`, turned into `shows` by `./shows.ts`,
  * the same function for both cores), the diagnostics (`getDiagnostics`,
  * each marked by its source position), what one drawn component shows
- * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), and
+ * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
+ * one component drawn in a graph renders (`renders`: its element's props,
+ * described the same way for every core by `./graphics.ts`), and
  * what a reference is, written where the document doesn't have it: before
  * the load, each reference check is written into the source in a
  * `<setup>` (`./referenceChecks.ts`), and a check reads the values of what
@@ -46,6 +48,11 @@ import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
 import { lezerToDast } from "@doenet/parser";
 import { shows, showsMatch, showsOf } from "./shows";
+import {
+    describe as describeDrawn,
+    elementInGraph,
+    rendersDifferences,
+} from "./graphics";
 import {
     diagnosticsInSource,
     readReference,
@@ -279,6 +286,37 @@ async function check(
                 failures.push(
                     `${when}: ${s.name} shows ${JSON.stringify(got)}, expected ${JSON.stringify(s.shows)}`,
                 );
+            }
+        }
+    }
+    // What one component drawn in a graph renders: the fields of its
+    // description (`./graphics.ts`) the case names.
+    if (expectation.renders !== undefined) {
+        const flatDast = await core.getFlatDast();
+        for (const [name, want] of Object.entries(expectation.renders)) {
+            const path = name.startsWith("$") ? name.slice(1) : name;
+            const resolved = await core.resolvePath(path);
+            if (resolved.status !== "resolved") {
+                failures.push(
+                    `${when}: renders ${name}: it does not resolve (${resolved.status})`,
+                );
+                continue;
+            }
+            const element = elementInGraph(
+                flatDast,
+                resolved.component.componentIdx,
+            );
+            if (element === null) {
+                failures.push(
+                    `${when}: renders ${name}: it is not drawn in a graph (it is hidden, or not in a graph)`,
+                );
+                continue;
+            }
+            for (const difference of rendersDifferences(
+                want,
+                describeDrawn(element),
+            )) {
+                failures.push(`${when}: renders ${name}: ${difference}`);
             }
         }
     }

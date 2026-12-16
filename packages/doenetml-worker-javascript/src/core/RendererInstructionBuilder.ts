@@ -1106,7 +1106,7 @@ export class RendererInstructionBuilder {
         }
         // An entry drawn as a blank (VALUES-2.3) is sent only whether it is hidden,
         // as a value reference drawn as one is (`rendererStateValuesOf`).
-        for (const name of missing
+        const names = missing
             ? ["hidden"]
             : [
                   ...Object.keys(
@@ -1115,7 +1115,8 @@ export class RendererInstructionBuilder {
                       ],
                   ),
                   ...listClass.listEntryAdditionalRendererVariables,
-              ]) {
+              ];
+        for (const name of names) {
             const listVariable = listClass.listEntryStateVariables[name];
             if (listVariable === undefined || !(listVariable in list.state)) {
                 continue;
@@ -1126,6 +1127,16 @@ export class RendererInstructionBuilder {
                     ? value?.[entryIndex]
                     : value,
             );
+        }
+        // What the entry's renderer reads that its type computes from other
+        // variables (a point's `movable`), computed from the entry's values
+        // of those.
+        const derived: Record<
+            string,
+            (values: Record<string, any>) => unknown
+        > = listClass.listEntryDerivedRendererVariables ?? {};
+        for (const name of names) {
+            if (name in derived) stateValues[name] = derived[name](stateValues);
         }
         return stateValues;
     }

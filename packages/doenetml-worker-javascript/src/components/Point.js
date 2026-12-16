@@ -1573,6 +1573,42 @@ export default class Point extends GraphicalComponent {
             description: "The point's coordinates as a single math expression.",
         };
 
+        // What its renderer needs to know of `draggable`, `fixLocation` and
+        // `fixed`, computed here so that no renderer combines them: whether
+        // a reader can drag it (`movable`), and whether it takes a click, a
+        // focus or a switch at all (`interactive`). One definition makes
+        // both, so they share their dependencies.
+        stateVariableDefinitions.movable = {
+            forRenderer: true,
+            additionalStateVariablesDefined: [
+                { variableName: "interactive", forRenderer: true },
+            ],
+            returnDependencies: () => ({
+                draggable: {
+                    dependencyType: "stateVariable",
+                    variableName: "draggable",
+                },
+                fixLocation: {
+                    dependencyType: "stateVariable",
+                    variableName: "fixLocation",
+                },
+                fixed: {
+                    dependencyType: "stateVariable",
+                    variableName: "fixed",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    movable: Boolean(
+                        dependencyValues.draggable &&
+                        !dependencyValues.fixLocation &&
+                        !dependencyValues.fixed,
+                    ),
+                    interactive: !dependencyValues.fixed,
+                },
+            }),
+        };
+
         stateVariableDefinitions.numericalXs = {
             isArray: true,
             entryPrefixes: ["numericalX"],

@@ -420,7 +420,45 @@ An `expect` has any of:
   component's part of the document shows, in the form below. A component the document draws no
   element for (in a `<setup>`, hidden, inside something hidden, or drawing only its children, as
   a `<group>` does) fails the check. A component inside a graph is read from what its element is
-  sent with, which the cores don't send alike: check its value instead.
+  sent with, which the cores don't send alike: check its value, or what it `renders`, instead.
+
+- `renders`: what components drawn in a graph render, by name: each name, a path from the root
+  as a step's name is, maps to the fields of its description that the case checks. **Only the
+  fields written are compared**; the others aren't checked, so a case names what it is about:
+
+  ```yaml
+  renders:
+      P: { coords: [1, 2], label: A, movable: false }
+      Q:
+          labelPosition: lowerleft
+          style: { markerColor: "#D4042D", markerStyle: square }
+  ```
+
+  The description is the same for every core, made by one function (`graphics.ts`, beside the
+  runner) from the props the core sends the component's element in its flat DAST: what a reader
+  sees, not how a core spells it. A `<point>`'s fields, which an `<endpoint>` and an
+  `<equilibriumPoint>` have too (they are drawn as points):
+    - `kind`: `point`.
+    - `coords`: its coordinates, numbers (`null` for one that isn't a number), each compared to
+      within 1e-9 (1e-9 of its size, for a number larger than 1), as every number is.
+    - `label`: its label as typeset, math in `\(…\)` (`'\(\alpha^2\)'`), `""` when it has
+      none; `labelHasLatex`: whether it has math.
+    - `labelPosition`: where the label is drawn, in lowercase (`upperright`, the default,
+      `lowerleft`, `top`, …).
+    - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
+      `fixed` holds it.
+    - `style`: its style as resolved, not its `styleNumber`: `markerColor` and
+      `markerColorDarkMode` (the light and dark themes), `markerStyle` (`circle`, `square`, …),
+      `markerSize` (as written, before a renderer scales it by shape), `filled` (whether the
+      marker is drawn filled: not when `markerFilled="false"` or it is open, nor for a `cross` or
+      a `plus`), `markerOpacity`, and, when it has a label, `labelColor` and
+      `labelColorDarkMode`, the label's text color. A color is compared without case.
+
+  A component not drawn in a graph (hidden, or outside one) fails the check, and so does a style a
+  core doesn't send (`style.markerColor is not sent, expected "#D4042D"`): a mismatch names the
+  field that differs. What else a core doesn't send is read as its renderer draws it without it:
+  no label (`label: ""`), `labelPosition` `upperright`, and `movable` from `draggable`. Every other kind (a `circle`, a `line`) has no description yet: `renders`
+  can check only its `kind`.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:
@@ -462,8 +500,17 @@ The rendered document as one line of text, in document order:
 - A value (a math, a number, a text, a list) shows its text, `＿` for a blank.
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
   input.
-- A `<graph>` and an `<answer>` show as `[graph]` and `[answer]`: a reader works with them, and
-  their content is not text.
+- A `<graph>` shows as `[graph: ` the kinds of what it draws, in document order, `]`:
+  `[graph: point, point, circle]`, with no coordinates, labels or styles (those are `renders`'
+  part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript
+  core sends as one element lists its items. A kind is the name of the element a core draws,
+  but for what the point's renderer draws: a `<point>`, an `<endpoint>` and an
+  `<equilibriumPoint>` are each a `point` on both cores. A `<function>` is a `curve` on the
+  JavaScript core and a `polyline` on the cells core, so a case lists only kinds both cores agree
+  on. **`[graph]` written in a case
+  matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
+  `[graph]`.
+- An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
 - An error box shows as `⟦` its code, without `doenet-`, `⟧`: `⟦e0104⟧`, or `⟦⟧`. The code is a
   note for readers: every error box compares as `⟦⟧`, so a case checks where an error box is, not
   which code it shows.
@@ -475,10 +522,13 @@ The rendered document as one line of text, in document order:
 
 - A value the DoenetML leaves to chance, such as a random draw, is written `«a»` (any word
   between `«` and `»`): it stands for any text, the same text wherever `«a»` appears in the case's
-  checks, after the load and after every step, in one variant. So `«a» |«a»|` holds for
-  `595 |595|` and not for `595 |596|`. The text it stands for keeps its commas: `«a» |«a»|` holds
-  for `1, 2 |1, 2|` and not for `1, 2 |12|`. It never starts or ends with a comma, so a
-  comma written next to a `«name»` is checked rather than taken into its value: `|«a», |«b»`
+  checks, after the load and after every step. A `load` step doesn't unbind it: a `«name»` bound
+  before a `load` keeps its value after it, even when the load is in another variant, so a load
+  can say what stays the same. Each variant the case lists in `variants` binds its own values. So
+  `«a» |«a»|` holds for `595 |595|` and not for `595 |596|`. The text it stands for keeps its
+  commas: `«a» |«a»|` holds for `1, 2 |1, 2|` and not for `1, 2 |12|`. It never starts or ends
+  with a comma, so a comma written next to a `«name»` is checked rather than taken into its
+  value: `|«a», |«b»`
   holds for `|5, |7` and not for `|, 5, |, 7`. A `«name»` can still stand for several values
   and the commas between them, so `«a», «b»` holds for `1, 2, 3` too: it doesn't say how many
   values there are.

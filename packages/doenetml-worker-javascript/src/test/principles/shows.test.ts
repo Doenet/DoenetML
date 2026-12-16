@@ -125,7 +125,33 @@ describe("shows", () => {
                     },
                 ),
             ),
-        ).toBe("[graph]⟦e0002⟧[answer]");
+        ).toBe("[graph: point]⟦e0002⟧[answer]");
+    });
+
+    it("lists the kinds a graph draws, in order, through a list's wrapper, leaving out what is hidden", () => {
+        expect(
+            shows(
+                flat(
+                    {
+                        name: "graph",
+                        children: [
+                            " ",
+                            { name: "point" },
+                            { name: "point", props: { hidden: true } },
+                            {
+                                name: "asList",
+                                children: [
+                                    { name: "point" },
+                                    { name: "point" },
+                                ],
+                            },
+                            { name: "circle" },
+                        ],
+                    },
+                    { name: "graph" },
+                ),
+            ),
+        ).toBe("[graph: point, point, point, circle][graph:]");
     });
 
     it("shows a box in its place, and a box inside a value right after the value", () => {
@@ -260,7 +286,7 @@ describe("showsOf", () => {
     );
 
     it("shows what one drawn component shows, read as the document is", () => {
-        expect(shows(doc)).toBe("a x+1[graph]");
+        expect(shows(doc)).toBe("a x+1[graph: point]");
         expect(showsOf(doc, 0)).toBe("a x+1");
         expect(showsOf(doc, 1)).toBe("x+1");
         // Inside a graph, drawn as one piece in the document.
@@ -289,6 +315,34 @@ describe("showsMatch", () => {
         expect(showsMatch("(«a», «b») |«b»|", "( 3, 4 )|4|", new Map())).toBe(
             true,
         );
+    });
+
+    it("matches any graph with [graph], and a graph's listing exactly", () => {
+        const bound = new Map<string, string>();
+        expect(showsMatch("[graph]", "[graph: point, circle]", bound)).toBe(
+            true,
+        );
+        expect(showsMatch("[graph]", "[graph:]", bound)).toBe(true);
+        expect(
+            showsMatch("[graph] [graph] 1", "[graph: point][graph:]1", bound),
+        ).toBe(true);
+        expect(showsMatch("[graph]⟦⟧", "[graph: point]⟦e0002⟧", bound)).toBe(
+            true,
+        );
+        expect(showsMatch("[graph]", "[answer]", bound)).toBe(false);
+        expect(
+            showsMatch(
+                "[graph: point, circle]",
+                "[graph: point, circle]",
+                bound,
+            ),
+        ).toBe(true);
+        expect(
+            showsMatch("[graph: point]", "[graph: point, circle]", bound),
+        ).toBe(false);
+        expect(showsMatch("[graph: ]", "[graph:]", bound)).toBe(true);
+        expect(showsMatch("[graph] «a»", "[graph: point] 7", bound)).toBe(true);
+        expect(bound.get("a")).toBe("7");
     });
 
     it("binds «a» to text with its commas, and compares it with them", () => {
