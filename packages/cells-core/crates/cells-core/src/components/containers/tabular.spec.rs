@@ -1,4 +1,4 @@
-//! `<tabular>`: a table of `<row>`s, after its `<col>`s. Its size,
+//! `<tabular>`: a table of `<row>`s, after its `<column>`s. Its size,
 //! alignment and borders are presentation, as written (ADR 0089), so a
 //! reference in one is refused; what its cells hold computes as anywhere
 //! else.

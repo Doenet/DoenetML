@@ -416,7 +416,7 @@ component_types! {
     StylePalette => containers::style::style_palette::DEFINITION,
     /// `<styleDefinitions>`: a setup's wrapper of style definitions (ADR 0084).
     StyleDefinitions => containers::style::style_definitions::DEFINITION,
-    /// `<col>`: a tabular's column, presentation only (ADR 0089).
+    /// `<column>` of a tabular or spreadsheet: presentation only (ADR 0089).
     Col => containers::layout::COL,
     /// `<slopeField>`: marks of a function's slope over a graph (ADR 0092).
     SlopeField => geometry::field::TAGS["slopeField"],
@@ -1828,8 +1828,12 @@ mod tests {
         // many components the children are (a paginator's pages); the inputs-ode group (ADR 0118) added
         // `inner_expr`, a child's prop as a math cell (an ODE's right-hand
         // side), and `children_source`, the children written back as
-        // DoenetML (a code editor's prefill).
-        const PLAN_CTX_METHODS: usize = 74;
+        // DoenetML (a code editor's prefill). The tables group (#2970)
+        // added `content_nodes`, `content_math`, `written_attr_nodes`,
+        // `written_attr_text` and `parent_flag`: a `<cell>`'s content read
+        // as text, math and a number, its `prefill` read when it holds
+        // nothing, and whether its row is a header.
+        const PLAN_CTX_METHODS: usize = 79;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
