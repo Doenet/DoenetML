@@ -66,6 +66,7 @@ const BLANK: PropDef = PropDef {
     infinite: false,
     expr: None,
     choices: None,
+    echo: None,
 };
 
 const fn prop_from(name: &'static str, default: f64, source: DeclaredSource) -> Prop {
@@ -94,6 +95,34 @@ pub(super) const fn choice(name: &'static str, choices: &'static [&'static str])
     p.def.text = true;
     p.def.choices = Some(choices);
     p
+}
+
+/// An attribute echoed as a prop of the same name ([`PropDef::echo`], ADR
+/// 0122): what the element writes, read as the prop's type says, else
+/// `default`, written as an author would write the attribute (`"true"`,
+/// `"3"`, `"text"`). A default of `"true"` or `"false"` makes it a flag,
+/// which shows as `true` or `false`.
+pub(super) const fn echo(name: &'static str, default: &'static str) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
+    p.def.echo = Some(default);
+    p.def.boolean = same(default, "true") || same(default, "false");
+    p
+}
+
+/// Whether `a` and `b` are the same text, in a `const fn`.
+const fn same(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// Given by the attribute of the same name, else an alias of the prop `or`.
@@ -1011,7 +1040,8 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 ///
 /// A prop is `name: source`, the source one of `by_planner`, `children`,
 /// `attr(default)`, `attr_or(other)`, `choice(choices)` (a presentation
-/// setting, ADR 0089), `computed(op, [args])`,
+/// setting, ADR 0089), `echo(default)` (an attribute read back as a prop,
+/// ADR 0122), `computed(op, [args])`,
 /// `aggregate(op, collection)`, `anchor(coord)` or `list_len` (how many
 /// entries its list holds), where an arg is a prop or a literal in
 /// parentheses (`[radius, (2.0)]`), optionally followed by `{ attribute:
@@ -1601,6 +1631,9 @@ macro_rules! component {
     (@planned [$($acc:ident)*] choice $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
+    (@planned [$($acc:ident)*] echo $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
     (@planned [$($acc:ident)*] list_len $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
@@ -2092,6 +2125,9 @@ macro_rules! component {
     (@prop choice $name:ident ($choices:expr)) => {
         $crate::components::define::choice(stringify!($name), $choices)
     };
+    (@prop echo $name:ident ($default:expr)) => {
+        $crate::components::define::echo(stringify!($name), $default)
+    };
     (@prop anchor $name:ident ($coord:expr)) => {
         $crate::components::define::anchor(stringify!($name), $coord)
     };
@@ -2128,7 +2164,7 @@ macro_rules! component {
     (@prop $other:ident $name:ident $($rest:tt)*) => {
         compile_error!(concat!(
             "component!: prop `", stringify!($name), "` has source `", stringify!($other),
-            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
+            "`; a source is by_planner, children, attr(default), attr_or(other), choice(choices), echo(default), computed(op, [args]), aggregate(op, collection), anchor(coord) or list_len"
         ))
     };
 }
