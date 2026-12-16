@@ -35,8 +35,11 @@
  *    returned), the renderer state and the update queues. The resolver loses
  *    the span's nodes as any deleted component's.
  *
- * A reference that names nothing gets the error an author's gets at load
- * (`doenet-e0104`, `doenet-e0105`), drawn as its box. While the scratch
+ * A reference that names nothing gets what an author's gets at load: the
+ * error (`doenet-e0104`, `doenet-e0105`), drawn as its box, or, when the
+ * load can't tell that it names nothing, a blank with its warning. Every
+ * diagnostic made meanwhile is returned, accessibility ones too, as the
+ * document would report them if it had the reference. While the scratch
  * scope is made, the document counts as loading, so an error the reference
  * makes is an error, as it would be in a document that has it, not the
  * warning an error first made after load is in production.
@@ -527,7 +530,6 @@ export async function showReferenceInCore({
             value,
             diagnostics: diagnostics
                 .added()
-                .filter((diagnostic) => diagnostic.type !== "accessibility")
                 .map((diagnostic) => inReferenceOrNot(diagnostic, start)),
         };
     } finally {

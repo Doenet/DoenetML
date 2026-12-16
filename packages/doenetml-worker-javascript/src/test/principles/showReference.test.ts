@@ -469,6 +469,33 @@ describe.skipIf(SKIP)("showReference on the JavaScript core", () => {
         await core.terminate();
     });
 
+    it("gives the diagnostics the reference would cause written there, accessibility ones too", async () => {
+        const doenetML = `<graph name="g" description="d"/><graph name="h"/>`;
+        const core = await jsCore(doenetML);
+        // as the document reports it, of a reference written at its end
+        const written = await jsCore(`${doenetML}$h`);
+        const fromWritten = (await written.getDiagnostics()).filter(
+            (d) => (d.position?.start?.offset ?? 0) >= doenetML.length,
+        );
+        expect(fromWritten.map((d) => [d.type, d.code])).toEqual([
+            ["accessibility", "doenet-a0001"],
+        ]);
+        const h = await ask(core, "$h");
+        expect(
+            h.diagnostics.map((d) => [
+                d.type,
+                d.code,
+                d.inReference,
+                d.position?.start.offset,
+                d.position?.end.offset,
+            ]),
+        ).toEqual([["accessibility", "doenet-a0001", true, 0, 2]]);
+        expect(h.diagnostics[0].message).toBe(fromWritten[0].message);
+        expect((await ask(core, "$g")).diagnostics).toEqual([]);
+        await core.terminate();
+        await written.terminate();
+    });
+
     it("rejects a place that names nothing and what is not one reference", async () => {
         const core = await jsCore(`<p name="p">a</p>`);
         await expect(core.showReference("$p", "$nothing")).rejects.toThrow(
