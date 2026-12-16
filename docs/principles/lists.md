@@ -1853,7 +1853,7 @@ Two-dimensional data is a repeat, or groups of several named components (`$l[2].
 | Written                                                                                 | Result                                                |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `<list name="a">1 2</list><list>$a 3</list>`                                            | shows `1, 2 1, 2, 3`                                  |
-| `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two error boxes, then `c`; an error at each `<group>` |
+| `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two error boxes, separated by a comma, then `c`; an error at each `<group>` |
 | `<list><group>a, b, c</group></list>`                                                   | shows an error box; an error at the `<group>`                |
 | `<repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list>$r</list>` | shows `4, 5, 5, 6`, then an error box; an error at `$r` |
 | `<list type="math"><group><math>1</math><math>x</math></group></list>`                  | shows an error box; an error at the `<group>`                |
@@ -1864,11 +1864,13 @@ as one item would decide a question not decided yet. As errors, nothing relies o
 
 **Related.** LISTS-2.4, LISTS-2.5, LISTS-1.8.
 
-**Status.** Known violations: #2847 (these forms are joined, with no error; in a list with a
-`type`, a group of several is read as separate entries), #3163 (the cells core: a reference to a
-group or a repeat in a list, and a group in a list with a value type, are an error for another reason,
-and a repeat of repeats written in a list is one item, with no error). Open: #2846
-(two-dimensional lists: a `<group>` kept whole as one item).
+**Status.** Known violations: #2847 (these forms are joined, with no error, in a `<list>`, a
+`<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as separate
+entries), #3163 (the cells core: a group holding a collection, a group of several in a list with a
+value type, and a reference to a group, a repeat or a selection of several in a list, are an error
+for another reason, at the `<list>`, `<sort>` or `<shuffle>` or at the reference, not at each
+item; a group of text that would split is joined, and a repeat of repeats written in a list is one
+item, with no error). Open: #2846 (two-dimensional lists: a `<group>` kept whole as one item).
 
 **Cases.**
 
@@ -1882,13 +1884,37 @@ expect: { shows: "1, 2 1, 2, 3" }
 name: a group holding a list, as an item, is an error
 doenetML: <list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>
 expect:
-    shows: ⟦⟧ ⟦⟧ c
+    shows: ⟦⟧, ⟦⟧ c
     diagnostics:
         - { level: error, marks: "<group><list>a, b</list></group>" }
         - { level: error, marks: "<group><list>c, d</list></group>" }
 expectedFailures:
     js: { ref: "#2847", reason: "joined, with no error" }
     cells: { ref: "#3163", reason: "one error at the <list>, not at each <group>" }
+```
+
+```yaml case
+name: a group holding a repeat, as an item, is an error
+doenetML: <repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat><list><group>$r</group> 3</list>
+expect:
+    shows: 1, 2 ⟦⟧, 3
+    diagnostics:
+        - { level: error, marks: <group>$r</group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "an error for another reason at `$r`: a <repeat> can't be copied; the list shows only the error box" }
+```
+
+```yaml case
+name: a group holding a selection of several, as an item, is an error
+doenetML: <list><group><select numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></group> 3</list>
+expect:
+    shows: ⟦⟧, 3
+    diagnostics:
+        - { level: error, marks: <group><select numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "one error at the <list>, for another reason: the group has no default prop" }
 ```
 
 ```yaml case
@@ -1925,6 +1951,43 @@ expect:
 expectedFailures:
     js: { ref: "#2847", reason: "joined, with no error" }
     cells: { ref: "#3163", reason: "one item, with no error" }
+```
+
+```yaml case
+name: a list of picks that each hold a list is an error
+doenetML: <setup><select name="s" numToSelect="2"><option><list>1 2</list></option><option><list>3 4</list></option></select></setup><list>$s</list><p>c</p>
+expect:
+    shows: ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: $s }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined, with no error" }
+    cells: { ref: "#3163", reason: "an error at the <list>, for another reason: `$s` needs an index" }
+```
+
+```yaml case
+name: a group holding a list, as an item of a sort, is an error
+doenetML: <sort><group><list>3 1</list></group></sort><p>c</p>
+expect:
+    shows: ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: <group><list>3 1</list></group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined and sorted, with no error" }
+    cells: { ref: "#3163", reason: "an error at the <sort>, for another reason: the group has no default prop" }
+```
+
+```yaml case
+name: groups holding lists, as items of a shuffle, are errors
+doenetML: <shuffle><group><list>1 2</list></group><group><list>3 4</list></group></shuffle><p>c</p>
+expect:
+    shows: ⟦⟧, ⟦⟧ c
+    diagnostics:
+        - { level: error, marks: <group><list>1 2</list></group> }
+        - { level: error, marks: <group><list>3 4</list></group> }
+expectedFailures:
+    js: { ref: "#2847", reason: "joined and shuffled, with no error" }
+    cells: { ref: "#3163", reason: "one error at the <shuffle>, for another reason: the group has no default prop" }
 ```
 
 ```yaml case
