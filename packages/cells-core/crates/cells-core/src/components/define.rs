@@ -164,6 +164,8 @@ pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
 pub(super) const fn display(name: &'static str) -> Prop {
     let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
     p.def.rendered = true;
+    // `hide` is true or false (`$t.hide` shows `true`).
+    p.def.boolean = matches!(name.as_bytes(), b"hide");
     p
 }
 

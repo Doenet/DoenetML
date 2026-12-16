@@ -243,13 +243,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [true] hi" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a write to $p.hide through a bound boolean input doesn't hide p"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case

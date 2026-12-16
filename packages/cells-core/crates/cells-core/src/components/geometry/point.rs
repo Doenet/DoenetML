@@ -39,7 +39,7 @@ component! {
         x2: y,
     }
     // How the renderer draws it.
-    presentation { markerStyle, markerSize, markerFilled }
+    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel }
     // What gives its value besides its `(a, b)` content.
     value_attributes { coords, xs, x, y }
     sticky: Shape::Point,
