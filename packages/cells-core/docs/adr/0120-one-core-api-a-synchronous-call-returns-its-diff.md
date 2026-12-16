@@ -492,9 +492,29 @@ new values of those properties:
 interface PropChange {
     component: ComponentIdx;
     prop: string; // a public property, as the flat DAST and the schema name it
-    value: unknown; // in the encoding the flat DAST shows that property in
+    value: unknown; // in the encoding readProperties returns it in
 }
 ```
+
+**A value is in its property's writable encoding.** A request's value is
+in the encoding `readProperties` returns for that property: a math as text
+in DoenetML's math syntax, a text as its string, a boolean as true or
+false, a number as itself, and a property of several cells (a point's
+`coords`, a list) as an array of them. Display forms, such as a math's
+LaTeX, are separate properties and never writable. The core parses math
+text as the component parses what is typed into it (a `<mathInput>`'s
+`splitSymbols`, a `<mathInput list>`), so parsing stays in the core. A value
+not in the encoding, or math text that does not parse, is refused as
+`invalidValue`.
+
+**A math input takes LaTeX too.** The viewer's math editor produces LaTeX,
+and parsing belongs in the core, so a `<mathInput>`'s `value` will also take
+`{ latex: string }`, parsed in the core with the input's settings (the math
+engine already parses LaTeX, for `format="latex"`). One property keeps one
+meaning, and the text form stays the one `readProperties` returns. It is
+not taken yet: the prototype's math input sends text, and the viewer's
+first LaTeX request comes with the cells worker on the API (migration step
+6).
 
 Typing, dragging, sliders, choices, a Parsons arrangement, a matrix's size
 and a graph's bounding box are all property requests. The changes in one
@@ -532,6 +552,12 @@ non-draggable point's coordinates, credit) is refused and listed in
 replaces today's `action_names`, and a diff updates it when it changes (a
 point made `fixed` loses its coordinates). The schema says which properties
 of a type are ever writable, for tools that need to know before loading.
+A property is writable when its component's definition marks each of its
+cells interactive and no `fixed`, `fixLocation` or `fixAxes` holds it now;
+a read-only document has none. A solution's `open` is writable only to
+close it: opening it is `revealSolution`, for its permission. A refused
+change's reason is `notWritable`, `fixed`, `fixLocation`, `readOnly` or
+`invalidValue`.
 
 **The few verbs** are for events that are not values:
 
