@@ -5,6 +5,7 @@ import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { AnswerJustSubmittedContext } from "./_input-credit";
+import { suffixedId } from "../utils";
 
 type AnswerData = {
     props: {
@@ -77,6 +78,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
             {inputs}
             <button
                 type="button"
+                id={suffixedId(htmlId, "_button")}
                 className="answer-submit"
                 onClick={submitAnswer}
                 disabled={

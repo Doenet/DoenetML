@@ -234,7 +234,6 @@ pub struct CallResult {
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub diff: Option<FlatDastDiff>,
     /// What the host is asked to answer with a later call.
-    #[serde(default)]
     pub requests: Vec<HostRequest>,
 
     // Host-only.
@@ -257,7 +256,6 @@ pub struct CallResult {
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub diagnostics: Option<Vec<DiagnosticRecord>>,
     /// The requested changes the document refused, with why.
-    #[serde(default)]
     pub refused_changes: Vec<RefusedChange>,
     /// A load's external references that the consumer must fetch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -303,6 +301,9 @@ pub enum RefusalReason {
     FixLocation,
     /// The document is read-only.
     ReadOnly,
+    /// The value is not one the property takes: math text that does not
+    /// parse, or a value of another type.
+    InvalidValue,
 }
 
 /// An answer whose credit or submission a call changed: every field a
@@ -384,7 +385,6 @@ pub struct FlatDastDiff {
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub root: Option<Vec<FlatDastContent>>,
     /// Each element that changed, by its id.
-    #[serde(default)]
     #[cfg_attr(
         feature = "tsify",
         tsify(type = "Record<ComponentIdx, FlatDastElementUpdate>")
@@ -707,7 +707,6 @@ pub struct FlatPathPart {
     /// Its name.
     pub name: String,
     /// Its indices, as written.
-    #[serde(default)]
     pub index: Vec<String>,
 }
 

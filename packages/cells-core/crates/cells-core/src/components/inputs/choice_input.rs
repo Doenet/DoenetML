@@ -45,6 +45,8 @@ component! {
     default_prop: selectedValue,
     sequence: [choiceOrder, selectedIndices, selectedValues] quiet [selectedValues],
     props {
+        // Shown or not, a display setting (ADR 0071).
+        hide: display,
         preliminaryIndex: attr(0.0) { attribute: selectedIndex },
         // `ChoiceIndex` over `preliminaryIndex`, with the number of choices;
         // with `selectMultiple` the first place chosen.

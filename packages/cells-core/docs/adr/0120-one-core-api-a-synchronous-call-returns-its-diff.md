@@ -460,6 +460,28 @@ what is not shown is not sent. The cells bridge already withholds content
 under the display flags (`bridge.ts` 126–253), but whether its flat DAST
 meets this everywhere has not been audited (#3307, migration step 3).
 
+Only the viewer-facing part of a result crosses this boundary: `diff` and
+`requests`, and `getFlatDast`, which returns the same tree. The host-only
+paths are trusted and unfiltered: `readProperties`, `getAnswers`,
+`getDocumentCredit` and `saveState` read hidden content and correct
+responses alike, because the programs that read them (a grader, analytics,
+an AI tutor, an instructor's dashboard) need both.
+
+**The boundary is about permission, not about one renderer.** Permission
+decides which elements and values may appear: never send what this viewer
+may not see is the security rule. Within that, an element's props describe
+what the element is, not what today's React renderer happens to read. Other
+renderers (accessibility tools, PreFigure and print, a native viewer, a
+text-only one) need the visible content in other forms. Today's contracts
+fall short of this in places: a point in a graph is sent only its numerical
+coordinates, with no `coordsLatex` (`contracts.ts` 1051), and a curve in a
+graph is sent sampled, as a `polyline` (`contracts.ts` 961 and 993).
+Trimming props to what one renderer uses is a separate optimisation, not
+part of the contract. Because the context (in a graph or not) changes both
+an element's name and its props, the schema describes props by type and by
+context. The contracts are redesigned to follow this rule in migration
+step 5, when the flat DAST moves into Rust.
+
 ### 4. A consumer changes values by requesting them
 
 There are no renderer action names. The flat DAST already shows each
@@ -470,9 +492,29 @@ new values of those properties:
 interface PropChange {
     component: ComponentIdx;
     prop: string; // a public property, as the flat DAST and the schema name it
-    value: unknown; // in the encoding the flat DAST shows that property in
+    value: unknown; // in the encoding readProperties returns it in
 }
 ```
+
+**A value is in its property's writable encoding.** A request's value is
+in the encoding `readProperties` returns for that property: a math as text
+in DoenetML's math syntax, a text as its string, a boolean as true or
+false, a number as itself, and a property of several cells (a point's
+`coords`, a list) as an array of them. Display forms, such as a math's
+LaTeX, are separate properties and never writable. The core parses math
+text as the component parses what is typed into it (a `<mathInput>`'s
+`splitSymbols`, a `<mathInput list>`), so parsing stays in the core. A value
+not in the encoding, or math text that does not parse, is refused as
+`invalidValue`.
+
+**A math input takes LaTeX too.** The viewer's math editor produces LaTeX,
+and parsing belongs in the core, so a `<mathInput>`'s `value` will also take
+`{ latex: string }`, parsed in the core with the input's settings (the math
+engine already parses LaTeX, for `format="latex"`). One property keeps one
+meaning, and the text form stays the one `readProperties` returns. It is
+not taken yet: the prototype's math input sends text, and the viewer's
+first LaTeX request comes with the cells worker on the API (migration step
+6).
 
 Typing, dragging, sliders, choices, a Parsons arrangement, a matrix's size
 and a graph's bounding box are all property requests. The changes in one
@@ -510,6 +552,12 @@ non-draggable point's coordinates, credit) is refused and listed in
 replaces today's `action_names`, and a diff updates it when it changes (a
 point made `fixed` loses its coordinates). The schema says which properties
 of a type are ever writable, for tools that need to know before loading.
+A property is writable when its component's definition marks each of its
+cells interactive and no `fixed`, `fixLocation` or `fixAxes` holds it now;
+a read-only document has none. A solution's `open` is writable only to
+close it: opening it is `revealSolution`, for its permission. A refused
+change's reason is `notWritable`, `fixed`, `fixLocation`, `readOnly` or
+`invalidValue`.
 
 **The few verbs** are for events that are not values:
 
@@ -586,7 +634,13 @@ interface DoenetDocument {
 A read changes nothing, so the invariant holds. The headless grader, the
 principle cases and the docs examples use these reads now, through
 `HeadlessCore`; here they lose their promises. `readProperties` reads the
-schema's public properties and nothing else.
+schema's public properties and nothing else. It never returns a value the
+core did not compute. A document that renders is pruned: it computes only
+what its renderers and graders read (as the viewer's does), so a property
+nothing reads is refused, naming the pruning, rather than read stale. A
+document made with `render: false` computes every property, so a host that
+reads properties freely uses one; computing a pruned property on demand is
+a later optimisation, not part of the contract.
 
 **Credit is as last submitted.** There is no "credit if submitted now".
 Grading uses the credit each answer has as last submitted. To learn what a
@@ -941,7 +995,10 @@ step 6, once the API is ready.
    uses, and the #3307 audit of step 3 carries over to the Rust code. The
    cells `HeadlessCore` adapter now reads the Rust-built flat DAST through
    the API, with no change of its own. Cases that expected content the
-   visibility boundary withholds are fixed here (Decision 8).
+   visibility boundary withholds are fixed here (Decision 8). The contracts
+   are redesigned here to describe what each element is, by type and by
+   context, within what the viewer may see (Decision 3), rather than what
+   today's renderer reads.
 6. **Cells worker on the API.** Move the remaining shared files into the new
    package, and remove the TypeScript bridge's flat-DAST building.
    Make the cells worker a consumer: it calls the API, and its worker-only

@@ -45,6 +45,24 @@ spec! {
         diagnostics["cells-choice-domain"]
     }
 
+    // A count may be a reference to a component whose content is a
+    // number written: still decided at load, but the unique variants can't
+    // be counted, an info (ADR 0028, as amended).
+    case "numToSelect from a number written elsewhere" {
+        doenet r#"<number name="k">3</number>
+                  <selectFromSequence name="s" from="1" to="3" numToSelect="$k" sort/>"#;
+        expect { "s.values" = [1, 2, 3], "s.numComponents" = 3 }
+        diagnostics["doenet-i0023"]
+    }
+
+    // A count computed from a value is refused: it would be read before
+    // any value is computed.
+    case "numToSelect from a computed value is refused" {
+        doenet r#"<number name="k">3</number><number name="j">$k + 1</number>
+                  <selectFromSequence name="s" from="1" to="9" numToSelect="$j"/>"#;
+        diagnostics["cells-banned"]
+    }
+
     case "a parameter from a constant" {
         doenet r#"<number name="n">10</number>
                   <selectFromSequence name="s" from="$n" to="$n + 2" numToSelect="3" sort/>"#;

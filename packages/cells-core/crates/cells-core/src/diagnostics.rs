@@ -218,6 +218,12 @@ impl Error {
             // component-type-invalid
             UnsupportedTag(_) | RetiredListTag { .. } => "doenet-e0002",
             UnsupportedAttribute { .. } => "cells-unsupported-attribute",
+            // attribute-invalid-for-component
+            UndeclaredModuleAttribute { .. } => "doenet-e0004",
+            // extend-module-attribute
+            ExtendModuleAttribute { .. } => "doenet-e0060",
+            // module-attribute-refers-to-itself
+            ModuleAttributeReadsItself { .. } => "doenet-e0055",
             DuplicateName(_) => "cells-duplicate-name",
             // reference-multiple-referents
             AmbiguousName(_) => "doenet-w0105",

@@ -1,0 +1,241 @@
+//! What one element reads, as it is described: every cell, so the element
+//! is described again when one changes, and every component a prop names
+//! as an element (a division's title), which the viewer needs whether or
+//! not it is a child. The bridge's `Reads` (`contracts.ts`), in Rust.
+
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+use crate::dast::StrId;
+use crate::document::{CellIdx, Child, CompIdx, Document, Revealed};
+use crate::program::is_missing;
+use crate::program::texts::TYPED_BASE;
+
+use super::kinds::{TRANSPARENT, is};
+
+/// The blank expression the other cores show for an empty value.
+pub(crate) const BLANK: &str = "＿";
+
+/// No element: a component no walk from the root reaches.
+pub(crate) const NO_ID: u32 = u32::MAX;
+
+/// The cells and the components one element read.
+pub(crate) struct Reader<'d> {
+    pub(crate) doc: &'d Document,
+    /// Each component's element id, by component index.
+    ids: Rc<[u32]>,
+    /// The host's words in the document's language, by tag.
+    words: Rc<HashMap<String, String>>,
+    /// The cells read, in the order first read.
+    pub(crate) deps: Vec<CellIdx>,
+    seen: HashSet<CellIdx>,
+    /// The components a prop names as an element.
+    pub(crate) refs: Vec<CompIdx>,
+}
+
+impl<'d> Reader<'d> {
+    pub(crate) fn new(
+        doc: &'d Document,
+        ids: Rc<[u32]>,
+        words: Rc<HashMap<String, String>>,
+    ) -> Self {
+        Reader {
+            doc,
+            ids,
+            words,
+            deps: Vec::new(),
+            seen: HashSet::new(),
+            refs: Vec::new(),
+        }
+    }
+
+    /// The word for `tag` in the document's language, else `english`.
+    pub(crate) fn word(&self, tag: &str, english: &str) -> String {
+        self.words
+            .get(tag)
+            .cloned()
+            .unwrap_or_else(|| english.to_string())
+    }
+
+    /// The value of `cell`, recorded.
+    pub(crate) fn cell(&mut self, cell: CellIdx) -> f64 {
+        if self.seen.insert(cell) {
+            self.deps.push(cell);
+        }
+        self.doc
+            .cells
+            .get(cell.index())
+            .copied()
+            .unwrap_or(f64::NAN)
+    }
+
+    /// The element id of a component a prop names, recorded; none for a
+    /// component no walk reaches.
+    pub(crate) fn id_of(&mut self, c: CompIdx) -> Option<u32> {
+        if !self.refs.contains(&c) {
+            self.refs.push(c);
+        }
+        self.ids.get(c.index()).copied().filter(|&id| id != NO_ID)
+    }
+
+    /// The cell of the single-cell prop `name` of `c`, or none when its
+    /// type has no such prop.
+    pub(crate) fn prop_cell(&self, c: CompIdx, name: &str) -> Option<CellIdx> {
+        prop_cell(self.doc, c, name)
+    }
+
+    /// The number prop `name` of `c`; NaN when its type has none.
+    pub(crate) fn num(&mut self, c: CompIdx, name: &str) -> f64 {
+        match self.prop_cell(c, name) {
+            Some(cell) => self.cell(cell),
+            None => f64::NAN,
+        }
+    }
+
+    /// Whether `cell` holds the missing value (ADR 0046), recorded.
+    pub(crate) fn missing_cell(&mut self, cell: CellIdx) -> bool {
+        is_missing(self.cell(cell))
+    }
+
+    /// Whether the prop `name` of `c` holds the missing value.
+    pub(crate) fn missing(&mut self, c: CompIdx, name: &str) -> bool {
+        self.prop_cell(c, name)
+            .is_some_and(|cell| self.missing_cell(cell))
+    }
+
+    pub(crate) fn bool(&mut self, c: CompIdx, name: &str) -> bool {
+        self.num(c, name) == 1.0
+    }
+
+    /// The text prop `name` of `c`; the blank when it is missing.
+    pub(crate) fn text(&mut self, c: CompIdx, name: &str) -> String {
+        if self.missing(c, name) {
+            return BLANK.to_string();
+        }
+        let id = self.num(c, name);
+        if id.is_nan() {
+            String::new()
+        } else {
+            string(self.doc, id)
+        }
+    }
+
+    /// How the cascade above `c` shows it (ADR 0062). The cells the core
+    /// read are recorded, so a step revealed describes the element again.
+    pub(crate) fn revealed(&mut self, c: CompIdx) -> Revealed {
+        if !governed_by_cascade(self.doc, c) {
+            return Revealed::Shown;
+        }
+        for cell in self.doc.reveal_reads(c) {
+            self.cell(cell);
+        }
+        self.doc.revealed(c)
+    }
+
+    /// The number `c` takes from its document-wide counter (ADR 0044),
+    /// none when it takes none; the cells the core read are recorded, so
+    /// a case that switches describes it again.
+    pub(crate) fn counter(&mut self, c: CompIdx) -> Option<usize> {
+        for cell in self.doc.counter_reads(c) {
+            self.cell(cell);
+        }
+        self.doc.counter_number(c)
+    }
+}
+
+/// The cell of the single-cell prop `name` of `c` (its type table's), or
+/// none when its type has no such prop: what the bridge's `table.cell`
+/// reads.
+pub(crate) fn prop_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellIdx> {
+    let i = doc
+        .component_type(c)
+        .prop_defs()
+        .iter()
+        .position(|p| p.name == name)?;
+    doc.comp_cells(c).get(i).copied()
+}
+
+/// The cells of `c` after its type table's props (a polygon's vertices, a
+/// sort's order): what the bridge's `table.listCells` reads.
+pub(crate) fn list_cells(doc: &Document, c: CompIdx) -> &[CellIdx] {
+    let n = doc.component_type(c).prop_defs().len();
+    doc.comp_cells(c).get(n..).unwrap_or(&[])
+}
+
+/// The text a text cell's value names: a string of the table, or a text
+/// typed at runtime.
+pub(crate) fn string(doc: &Document, id: f64) -> String {
+    if id >= TYPED_BASE {
+        return doc.session.typed.get(id).unwrap_or("").to_string();
+    }
+    doc.strings.get(StrId::from_value(id)).to_string()
+}
+
+/// Whether `c` is of the type whose tag is `tag`.
+pub(crate) fn is_tag(doc: &Document, c: CompIdx, tag: &str) -> bool {
+    doc.component_type(c).tag() == tag
+}
+
+/// The component children of `c` of type `tag`.
+pub(crate) fn children_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<CompIdx> {
+    doc.children(c)
+        .filter_map(|child| match child {
+            Child::Component(k) if is_tag(doc, k, tag) => Some(k),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A literal on/off attribute: on when written as anything but `false`.
+pub(crate) fn flag(doc: &Document, c: CompIdx, name: &str) -> bool {
+    doc.attr_text(c, name)
+        .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+}
+
+/// The nearest ancestor of `c` that stands as more than its children.
+pub(crate) fn shown_parent(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let mut p = doc.parent(c);
+    while let Some(at) = p {
+        if !is(doc.component_type(at), TRANSPARENT) {
+            break;
+        }
+        p = doc.parent(at);
+    }
+    p
+}
+
+/// Whether a cascade may govern how `c` is shown (ADR 0062): it is a
+/// message, or a cascade is the nearest ancestor that stands as more than
+/// its children.
+pub(crate) fn governed_by_cascade(doc: &Document, c: CompIdx) -> bool {
+    is_tag(doc, c, "cascadeMessage")
+        || shown_parent(doc, c).is_some_and(|p| is_tag(doc, p, "cascade"))
+}
+
+/// Whether `c` is hidden by its `hide`: the nearest of it and its
+/// referents whose `hide` cell is given (not NaN) says, so an extend of a
+/// hidden value is hidden unless it says `hide="false"` (ADR 0071). A
+/// collect's copy is hidden as the collect's `hide` says, when given.
+pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
+    let doc = r.doc;
+    if let Some(p) = doc.parent(c)
+        && is_tag(doc, p, "collect")
+    {
+        let v = r.num(p, "hide");
+        if !v.is_nan() {
+            return v != 0.0;
+        }
+    }
+    let mut k = Some(c);
+    while let Some(at) = k {
+        let Some(cell) = r.prop_cell(at, "hide") else {
+            return false;
+        };
+        let v = r.cell(cell);
+        if !v.is_nan() {
+            return v != 0.0;
+        }
+        k = doc.components.referent(at);
+    }
+    false
+}

@@ -1,0 +1,1150 @@
+/**
+ * The cells core's document behind the core API (ADR 0120, migration step 3).
+ *
+ * It is today's cells bridge and the document parts of the cells worker's
+ * session, behind synchronous calls that each return a `CallResult`. The
+ * bridge, the loader, the diagnostics, the words and the saved state are
+ * imported from `doenetml-worker/src/cells`, never copied, until the
+ * cut-over moves them here (ADR 0120, "While both exist").
+ *
+ * It has the load, the reads, the state, the host's calls, property
+ * requests with `writable`, the verbs and credit. Time (`setTime`) comes in
+ * a later part of step 3.
+ */
+import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import {
+    expandExternalReferencesSync,
+    lezerToDast,
+    normalizeDocumentDast,
+    type DastRoot,
+} from "@doenet/parser";
+import { savedStateMismatch } from "@doenet/utils/saved-state";
+import { defaultFlags } from "@doenet/utils";
+import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
+import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
+import { cellsDiagnosticRecords } from "../../../doenetml-worker/src/cells/diagnostics";
+import {
+    loadCellsDocumentNow,
+    type CellsLoadOptions,
+} from "../../../doenetml-worker/src/cells/loadCellsCore";
+import {
+    propertiesOf,
+    readProperty,
+    type PropertyType,
+} from "../../../doenetml-worker/src/cells/properties";
+import {
+    answerNumbers,
+    submissionCounts,
+    submittedEvents,
+} from "../../../doenetml-worker/src/cells/events";
+import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
+import { NONE } from "../../../doenetml-worker/src/cells/table";
+import { cellsWords } from "../../../doenetml-worker/src/cells/words";
+import type {
+    AnswerChange,
+    Attempt,
+    CallResult,
+    ComponentIdx,
+    DiagnosticRecord,
+    DocumentAnswer,
+    DocumentComponent,
+    DocumentCredit,
+    DocumentStructure,
+    DoenetDocument,
+    ExternalReference,
+    FlatDastContent,
+    FlatDastDiff,
+    FlatDastElement,
+    FlatDastRoot,
+    FlatPath,
+    Flags,
+    LoadInput,
+    LocaleData,
+    PathResolution,
+    PropChange,
+    RefusalReason,
+    RefusedChange,
+    SavedState,
+    Variant,
+} from "../index";
+import type { CellsCoreHandle } from "./core";
+
+/** The flags a document loads with when its input sets none: the viewer's
+ * defaults, so every consumer loads alike. */
+const DEFAULT_FLAGS: Required<
+    Pick<
+        Flags,
+        | "showCorrectness"
+        | "showFeedback"
+        | "showHints"
+        | "solutionDisplayMode"
+        | "readOnly"
+    >
+> = {
+    showCorrectness: defaultFlags.showCorrectness,
+    showFeedback: defaultFlags.showFeedback,
+    showHints: defaultFlags.showHints,
+    solutionDisplayMode: defaultFlags.solutionDisplayMode,
+    readOnly: defaultFlags.readOnly,
+};
+
+/** Every consumer loads the first variant when it names none. */
+const DEFAULT_VARIANT = 1;
+
+/** The types `trigger` presses: a button that sets or calls something. */
+const TRIGGERED = new Set(["triggerSet", "callAction", "updateValue"]);
+
+/** The types `trigger` clicks: their `<type>Clicked` action fires the
+ * triggers that wait on it (ADR 0092). */
+const CLICKED = new Set(["point", "text", "number", "label", "image"]);
+
+/** The types whose `open` only `revealSolution` sets: a request may close
+ * them, never open them. */
+const SOLUTIONS = new Set(["solution", "givenAnswer"]);
+
+/** An element as the cells bridge sends it. */
+type BridgeElement =
+    | {
+          type: "element";
+          name: string;
+          children: FlatDastContent[];
+          data: { id: number; props?: Record<string, unknown> };
+      }
+    | {
+          type: "error";
+          message: string;
+          error_type?: "error" | "warning";
+          children?: FlatDastContent[];
+          data: { id: number };
+      };
+
+/** A call refused before it reached the core, with why. */
+function refused(message: string): CallResult {
+    return {
+        ok: false,
+        requests: [],
+        stateChanged: false,
+        refusedChanges: [],
+        diagnostics: [{ type: "error", message }],
+    };
+}
+
+/** Whether `err` is a panic in the cells core: a trap reaching here as a
+ * `RuntimeError`, or one whose message the core's hook recorded. */
+function isPanic(err: unknown, panicMessage: string | undefined): boolean {
+    return (
+        panicMessage !== undefined || err instanceof WebAssembly.RuntimeError
+    );
+}
+
+export class CellsDocument implements DoenetDocument {
+    readonly _core: CellsCoreHandle;
+    readonly _render: boolean;
+    _bridge: CellsBridge | undefined;
+    _dast: DastRoot | undefined;
+    _source: string | undefined;
+    _flags: Flags = {};
+    _attempt: Attempt = {};
+    _locale: LocaleData | undefined;
+    _variantIndex = DEFAULT_VARIANT;
+    _externals: Record<string, string> = {};
+    /** The core's generation the document was loaded under. */
+    _generation = -1;
+    /** Each element as last returned in a diff, as JSON, by id. */
+    _sent = new Map<number, string>();
+    _sentRoot = "";
+    /** The diagnostics as last returned, as JSON. */
+    _sentDiagnostics = "";
+    /** The fatal result every call returns until the next load. */
+    _fatal: CallResult | undefined;
+    /** Why the last load could not restore the state it was given. */
+    _unrestorable: string | undefined;
+    /** Each answer's number among those written in the source, by DAST
+     * node. */
+    _answerNumbers = new Map<number, number>();
+    /** Each answer as last reported, as JSON, by id; the document's credit
+     * as last reported; each answer's submissions as last reported, by
+     * component. */
+    _reportedAnswers = new Map<number, string>();
+    _reportedScore: number | undefined;
+    _reportedCounts = new Map<number, number>();
+    /** The writable props of each component's type that its cells allow,
+     * before holds and `readOnly`, by component: they change only with a
+     * rebuild. */
+    _writableCache = new Map<number, string[]>();
+
+    constructor(core: CellsCoreHandle, render: boolean) {
+        this._core = core;
+        this._render = render;
+    }
+
+    // --- Changes --------------------------------------------------------
+
+    load(input: LoadInput): CallResult {
+        this._fatal = undefined;
+        const unsupported = this._unsupportedFlags(input.flags ?? {});
+        if (unsupported) return refused(unsupported);
+        this._source = input.source;
+        this._externals = { ...(input.externals ?? {}) };
+        this._flags = { ...(input.flags ?? {}) };
+        this._attempt = { ...(input.attempt ?? {}) };
+        this._locale = input.locale;
+        this._variantIndex = input.variantIndex ?? DEFAULT_VARIANT;
+        // The source, parsed and normalized as the viewer does, with each
+        // external reference the caller supplied expanded.
+        const { dast, missing } = expandExternalReferencesSync(
+            lezerToDast(input.source),
+            this._externals,
+        );
+        this._dast = normalizeDocumentDast(dast);
+        let state: string | undefined;
+        let stateDiagnostic: DiagnosticRecord | undefined;
+        if (input.savedState !== undefined) {
+            const why = this._stateMismatch(input.savedState);
+            if (why) {
+                stateDiagnostic = {
+                    type: "warning",
+                    message: `The saved state was not restored: ${why}.`,
+                };
+            } else {
+                state = input.savedState.state;
+            }
+        }
+        // Each element is new to the viewer.
+        this._sent.clear();
+        this._sentRoot = "";
+        this._sentDiagnostics = "";
+        this._answerNumbers = answerNumbers(this._dast);
+        const loaded = this._run(() => this._loadDocument(state));
+        if (loaded) return loaded;
+        // What a load computes is the baseline the calls report changes of.
+        this._reportCredit(this._bridge!);
+        const result = this._result({ alwaysDiagnostics: true });
+        if (stateDiagnostic || this._unrestorable) {
+            result.diagnostics = [
+                ...(stateDiagnostic ? [stateDiagnostic] : []),
+                ...(this._unrestorable
+                    ? [
+                          {
+                              type: "warning" as const,
+                              message: `The saved state could not be restored, so the document loaded fresh: ${this._unrestorable}`,
+                          },
+                      ]
+                    : []),
+                ...(result.diagnostics ?? []),
+            ];
+        }
+        if (missing.length > 0) {
+            result.unresolvedExternals = missing.map(
+                ({ uri, position }): ExternalReference => ({
+                    uri,
+                    ...(position ? { position } : {}),
+                }),
+            );
+        }
+        return result;
+    }
+
+    setFlags(flags: Flags): CallResult {
+        if (this._fatal) return this._fatal;
+        const unsupported = this._unsupportedFlags(flags);
+        if (unsupported) return refused(unsupported);
+        const bridge = this._loaded();
+        const before = JSON.stringify(this._display());
+        this._flags = { ...this._flags, ...stripUndefined(flags) };
+        if (JSON.stringify(this._display()) !== before) {
+            // The bridge withholds what the display flags hide as it
+            // computes each element, so a change of them is a new load, at
+            // the state the document is in.
+            return this._reload(bridge.core.save_state());
+        }
+        const failed = this._run(() => this._applyFlags(bridge));
+        return failed ?? this._result();
+    }
+
+    setLocale(locale: LocaleData): CallResult {
+        if (this._fatal) return this._fatal;
+        const bridge = this._loaded();
+        this._locale = locale;
+        // The core's words are an input of its compile, so a new locale is
+        // a new load, at the state the document is in.
+        return this._reload(bridge.core.save_state());
+    }
+
+    setVariant(variantIndex: number): CallResult {
+        if (this._fatal) return this._fatal;
+        this._loaded();
+        this._variantIndex = variantIndex;
+        return this._reload(undefined);
+    }
+
+    loadState(savedState: SavedState): CallResult {
+        if (this._fatal) return this._fatal;
+        this._loaded();
+        const why = this._stateMismatch(savedState);
+        if (why) return refused(`The saved state was not restored: ${why}.`);
+        this._variantIndex = savedState.variantIndex;
+        if (savedState.attempt) this._attempt = { ...savedState.attempt };
+        return this._reload(savedState.state, { refuseUnrestorable: true });
+    }
+
+    request(changes: PropChange[]): CallResult {
+        if (this._fatal) return this._fatal;
+        const bridge = this._loaded();
+        bridge.table.sync();
+        const refusedChanges: RefusedChange[] = [];
+        const writes: [cell: number, value: number][][] = [];
+        for (const change of changes) {
+            const write = this._write(bridge, change);
+            if ("reason" in write) {
+                refusedChanges.push({
+                    component: change.component,
+                    prop: change.prop,
+                    reason: write.reason,
+                });
+            } else {
+                writes.push(write.pairs);
+            }
+        }
+        const pairs = writes.flat();
+        const failed =
+            pairs.length === 0
+                ? undefined
+                : this._run(() => {
+                      const cells = Uint32Array.from(pairs.map(([k]) => k));
+                      const values = Float64Array.from(pairs.map(([, v]) => v));
+                      // Points moved together, each change both of a
+                      // point's coordinates, are one point group (ADR 0006).
+                      const points =
+                          writes.length > 1 &&
+                          writes.every((w) => w.length === 2);
+                      this._tick(
+                          bridge,
+                          points
+                              ? bridge.core.request_points(cells, values)
+                              : bridge.core.request(cells, values),
+                      );
+                  });
+        if (failed) return failed;
+        const result = this._result({ stateChanged: pairs.length > 0 });
+        result.refusedChanges = refusedChanges;
+        return result;
+    }
+
+    submit(answer?: ComponentIdx): CallResult {
+        return this._verb((bridge) => {
+            if (answer === undefined) {
+                bridge.submitAllAnswers();
+                return true;
+            }
+            const c = this._componentOf(bridge, answer);
+            switch (bridge.table.componentType(c)) {
+                case "answer":
+                    this._tick(bridge, bridge.core.submit(c));
+                    return true;
+                case "pretzel":
+                    this._tick(
+                        bridge,
+                        bridge.core.act_by_name(c, "submitAnswer"),
+                    );
+                    return true;
+            }
+            return `Component ${answer} is not an answer, so it cannot be submitted.`;
+        });
+    }
+
+    trigger(componentIdx: ComponentIdx): CallResult {
+        return this._verb((bridge) => {
+            const c = this._componentOf(bridge, componentIdx);
+            const type = bridge.table.componentType(c);
+            if (TRIGGERED.has(type)) {
+                this._tick(bridge, bridge.core.trigger(c));
+                return true;
+            }
+            if (CLICKED.has(type)) {
+                // A click, which fires the triggers that wait on it
+                // (ADR 0092).
+                this._tick(
+                    bridge,
+                    bridge.core.act_by_name(c, `${type}Clicked`),
+                );
+                return true;
+            }
+            return `Component ${componentIdx} (a \`<${type}>\`) is not a button or something clicked, so it cannot be triggered.`;
+        });
+    }
+
+    revealSolution(componentIdx: ComponentIdx): CallResult {
+        const mode = this._display().solutionDisplayMode;
+        if (mode === "buttonRequirePermission") {
+            // The host decides, and answers with `grantSolutionView`.
+            const result = this._verb((bridge) => {
+                this._solution(bridge, componentIdx);
+                return false;
+            });
+            if (result.ok) {
+                result.requests = [
+                    { type: "solutionView", component: componentIdx },
+                ];
+            }
+            return result;
+        }
+        if (mode === "none") {
+            return refused(
+                "Solutions are not shown (`solutionDisplayMode` is `none`).",
+            );
+        }
+        return this.grantSolutionView(componentIdx);
+    }
+
+    grantSolutionView(componentIdx: ComponentIdx): CallResult {
+        return this._verb((bridge) => {
+            const c = this._solution(bridge, componentIdx);
+            const [open] = bridge.core.prop_cells(c, "open") as Uint32Array;
+            this._tick(
+                bridge,
+                bridge.core.request(Uint32Array.of(open), Float64Array.of(1)),
+            );
+            return true;
+        });
+    }
+
+    setTime(_now: number): CallResult {
+        return notYet("setTime", "3f");
+    }
+
+    // --- Reads ----------------------------------------------------------
+
+    get variant(): Variant {
+        const bridge = this._loaded();
+        const v = JSON.parse(bridge.core.variant_json()) as {
+            index?: number;
+            name?: string;
+            allPossibleVariants?: unknown[];
+        } | null;
+        return {
+            index: v?.index ?? this._variantIndex,
+            count: v?.allPossibleVariants?.length ?? 1,
+            ...(v?.name ? { name: v.name } : {}),
+        };
+    }
+
+    getFlatDast(): FlatDastRoot {
+        const bridge = this._loaded();
+        const flat = bridge.flatDast();
+        const elements: Record<ComponentIdx, FlatDastElement> = {};
+        for (const element of flat.elements) {
+            if (element) {
+                const e = this._apiElement(
+                    bridge,
+                    element as unknown as BridgeElement,
+                );
+                elements[e.data.id] = e;
+            }
+        }
+        return { children: flat.children as FlatDastContent[], elements };
+    }
+
+    resolvePath(
+        path: string | FlatPath,
+        origin?: ComponentIdx,
+    ): PathResolution {
+        const bridge = this._loaded();
+        const written =
+            typeof path === "string"
+                ? path.startsWith("$")
+                    ? path.slice(1)
+                    : path
+                : path
+                      .map(
+                          (part) =>
+                              part.name +
+                              (part.index ?? []).map((i) => `[${i}]`).join(""),
+                      )
+                      .join(".");
+        const id = bridge.resolveName(written, origin);
+        if (id === -1) return { status: "notFound" };
+        return { status: "resolved", component: this._component(bridge, id) };
+    }
+
+    getChildren(componentIdx: ComponentIdx): DocumentComponent[] {
+        const bridge = this._loaded();
+        bridge.table.sync();
+        const c = this._componentOf(bridge, componentIdx);
+        return bridge.table
+            .children(c)
+            .flatMap((child) =>
+                "component" in child &&
+                bridge._idByComponent.has(child.component)
+                    ? [
+                          this._component(
+                              bridge,
+                              bridge._idByComponent.get(child.component)!,
+                          ),
+                      ]
+                    : [],
+            );
+    }
+
+    readProperties(
+        componentIdx: ComponentIdx,
+        names: string[],
+    ): Record<string, unknown> {
+        const bridge = this._loaded();
+        bridge.table.sync();
+        const c = this._componentOf(bridge, componentIdx);
+        const properties = propertiesOf(bridge.table.componentType(c));
+        const values: Record<string, unknown> = {};
+        const pruned: string[] = [];
+        for (const name of names) {
+            // Only a public property, by the schema, is read.
+            const property = properties.get(name);
+            if (property === undefined) continue;
+            // A document that renders computes only what its renderers and
+            // graders read: a property nothing reads is not computed, and is
+            // refused rather than read stale.
+            if (this._render && !this._computed(bridge, c, name)) {
+                pruned.push(name);
+                continue;
+            }
+            const value = readProperty(
+                bridge.core,
+                bridge.table,
+                c,
+                name,
+                property,
+            );
+            if (value !== undefined) values[name] = value;
+        }
+        if (pruned.length > 0) {
+            throw Error(
+                `This document renders, so it computes only what its renderers and graders read (it is pruned), and ${pruned.map((n) => `\`${n}\``).join(", ")} of component ${componentIdx} ${pruned.length === 1 ? "is" : "are"} not computed. Read ${pruned.length === 1 ? "it" : "them"} on a document made with \`render: false\`, which computes every property.`,
+            );
+        }
+        return values;
+    }
+
+    /** Whether the core computes every cell a property is read from: on a
+     * pruned document, a cell nothing reads is left as it was built. */
+    _computed(bridge: CellsBridge, c: number, name: string): boolean {
+        const cells = [
+            ...Array.from(bridge.core.prop_cells(c, name) as Uint32Array),
+            // A math's value is read from its expression when it has one.
+            ...(name === "value"
+                ? Array.from(bridge.core.prop_cells(c, "expr") as Uint32Array)
+                : []),
+        ];
+        return cells.every((cell) => bridge.core.is_live(cell));
+    }
+
+    getAnswers(): DocumentAnswer[] {
+        const bridge = this._loaded();
+        return bridge.answers().flatMap((c) => {
+            const answer = this._answer(bridge, c);
+            if (!answer) return [];
+            const { maxNumAttempts, numAttemptsLeft, ...rest } = answer;
+            return [rest];
+        });
+    }
+
+    getDocumentCredit(): DocumentCredit {
+        const bridge = this._loaded();
+        return { creditAchieved: bridge.credits().score };
+    }
+
+    getDiagnostics(): DiagnosticRecord[] {
+        return this._diagnostics(this._loaded());
+    }
+
+    getDocumentStructure(): DocumentStructure {
+        const bridge = this._loaded();
+        const { allPossibleVariants } = JSON.parse(
+            bridge.core.all_possible_variants_json(),
+        );
+        const baseComponentCounts: Record<string, number> = {};
+        for (const child of bridge.table.children(bridge.table.root())) {
+            if (!("component" in child)) continue;
+            const tag = bridge.table.tag(child.component);
+            baseComponentCounts[tag] = (baseComponentCounts[tag] ?? 0) + 1;
+        }
+        return { allPossibleVariants, baseComponentCounts };
+    }
+
+    saveState(): SavedState {
+        const bridge = this._loaded();
+        const state = bridge.core.save_state();
+        // The cells worker's report, for its version and release, in the
+        // envelope every core writes.
+        const report = stateReport(state, {}, false);
+        return {
+            data_format_version: report.data_format_version,
+            coreKind: report.coreKind,
+            release: report.release,
+            ...(hasAny(this._attempt) ? { attempt: { ...this._attempt } } : {}),
+            variantIndex: this.variant.index,
+            state,
+        };
+    }
+
+    dispose(): void {
+        const bridge = this._bridge;
+        this._bridge = undefined;
+        // A core of an instance a trap dropped must not be freed: its
+        // `free` would reach the new instance.
+        if (bridge && this._generation === this._core.generation()) {
+            bridge.core.free();
+        }
+    }
+
+    // --- Changes, inside -------------------------------------------------
+
+    /** A tick's changes, given to the bridge, which recomputes what they
+     * reach; a rebuild renumbers the cells, so what is cached of them is
+     * dropped. */
+    _tick(bridge: CellsBridge, changed: Uint32Array) {
+        bridge._afterTick(changed);
+        if (bridge.core.last_rebuilt()) this._writableCache.clear();
+    }
+
+    /** A verb: `act` runs it, and returns whether it changed the state, or
+     * why it is refused. A read-only document takes none. */
+    _verb(act: (bridge: CellsBridge) => boolean | string): CallResult {
+        if (this._fatal) return this._fatal;
+        const bridge = this._loaded();
+        if (this._readOnly()) return refused("The document is read only.");
+        let outcome: boolean | string = false;
+        const failed = this._run(() => {
+            bridge.table.sync();
+            outcome = act(bridge);
+        });
+        if (failed) return failed;
+        if (typeof outcome === "string") return refused(outcome);
+        return this._result({ stateChanged: outcome });
+    }
+
+    /** The component of solution `id`, or an error saying it is none. */
+    _solution(bridge: CellsBridge, id: ComponentIdx): number {
+        const c = this._componentOf(bridge, id);
+        const type = bridge.table.componentType(c);
+        if (!SOLUTIONS.has(type)) {
+            throw Error(`Component ${id} (a \`<${type}>\`) is not a solution.`);
+        }
+        return c;
+    }
+
+    /** The cells and values a property request writes, or why it is
+     * refused. */
+    _write(
+        bridge: CellsBridge,
+        { component, prop, value }: PropChange,
+    ): { pairs: [number, number][] } | { reason: RefusalReason } {
+        if (this._readOnly()) return { reason: "readOnly" };
+        const c = bridge._componentById.get(component);
+        if (c === undefined || c === NONE) return { reason: "notWritable" };
+        const type = bridge.table.componentType(c);
+        const property = propertiesOf(type).get(prop);
+        if (property === undefined) return { reason: "notWritable" };
+        const target = targetProp(bridge, c, prop, property);
+        const core = bridge.core;
+        if (!core.is_writable_prop(c, target)) {
+            return { reason: "notWritable" };
+        }
+        const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
+        if (cells.some((k) => core.is_held(k))) {
+            return {
+                reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
+            };
+        }
+        // Opening a solution asks the host first (`revealSolution`).
+        if (SOLUTIONS.has(type) && prop === "open" && value !== false) {
+            return { reason: "notWritable" };
+        }
+        const values =
+            cells.length === 1 && !isArrayProperty(property)
+                ? [value]
+                : Array.isArray(value) && value.length === cells.length
+                  ? value
+                  : undefined;
+        if (values === undefined) return { reason: "invalidValue" };
+        const pairs: [number, number][] = [];
+        for (let i = 0; i < cells.length; i++) {
+            const encoded = encodeValue(bridge, c, cells[i], values[i]);
+            if (encoded === undefined) return { reason: "invalidValue" };
+            pairs.push([cells[i], encoded]);
+        }
+        return { pairs };
+    }
+
+    /** Whether component `c`'s `fixed` holds it, rather than its
+     * `fixLocation` or `fixAxes`. */
+    _isFixed(bridge: CellsBridge, c: number): boolean {
+        const [fixed] = bridge.core.prop_cells(c, "fixed") as Uint32Array;
+        return fixed !== undefined && bridge.table.value(fixed) === 1;
+    }
+
+    _readOnly(): boolean {
+        return this._flags.readOnly ?? DEFAULT_FLAGS.readOnly;
+    }
+
+    /** The props of component `c` a consumer may request now: its type's
+     * public props whose cells are all interactive and none held, none
+     * on a read-only document. */
+    _writable(bridge: CellsBridge, c: number): string[] {
+        if (this._readOnly()) return [];
+        let candidates = this._writableCache.get(c);
+        const core = bridge.core;
+        if (candidates === undefined) {
+            candidates = [];
+            for (const [name, property] of propertiesOf(
+                bridge.table.componentType(c),
+            )) {
+                if (
+                    core.is_writable_prop(
+                        c,
+                        targetProp(bridge, c, name, property),
+                    )
+                ) {
+                    candidates.push(name);
+                }
+            }
+            this._writableCache.set(c, candidates);
+        }
+        const properties = propertiesOf(bridge.table.componentType(c));
+        return candidates.filter((name) => {
+            const target = targetProp(bridge, c, name, properties.get(name)!);
+            return !Array.from(core.prop_cells(c, target) as Uint32Array).some(
+                (k) => core.is_held(k),
+            );
+        });
+    }
+
+    /** An element as the API returns it, with its `writable` props. */
+    _apiElement(bridge: CellsBridge, element: BridgeElement): FlatDastElement {
+        const e = toApiElement(element);
+        if (e.type === "element") {
+            const c = bridge._componentById.get(e.data.id);
+            if (c !== undefined && c !== NONE) {
+                e.data.writable = this._writable(bridge, c);
+            }
+        }
+        return e;
+    }
+
+    // --- Credit -----------------------------------------------------------
+
+    /** Answer `c` as a result reports it, without what it submitted. */
+    _answer(bridge: CellsBridge, c: number): AnswerChange | undefined {
+        const { table } = bridge;
+        const id = bridge._idByComponent.get(c);
+        if (id === undefined) return undefined;
+        const value = (prop: string) => {
+            const cell = table.cell(c, prop);
+            return cell === undefined ? NaN : table.value(cell);
+        };
+        const answerNumber = this._answerNumbers.get(table.node(c));
+        const name = table.name(c);
+        const maxNumAttempts = value("maxNumAttempts");
+        const numAttemptsLeft = value("numAttemptsLeft");
+        return {
+            component: id,
+            ...(answerNumber !== undefined ? { answerNumber } : {}),
+            ...(name ? { name } : {}),
+            creditAchieved: bridge.credit(c),
+            numSubmissions: value("numSubmissions") || 0,
+            ...(Number.isFinite(maxNumAttempts) ? { maxNumAttempts } : {}),
+            ...(Number.isFinite(numAttemptsLeft) ? { numAttemptsLeft } : {}),
+        };
+    }
+
+    /** Into `result`, each answer that changed since last reported, what
+     * each submitted since, and the document's credit when it changed;
+     * without a result, only what is now reported. */
+    _reportCredit(bridge: CellsBridge, result?: CallResult) {
+        const submitted = new Map<number, AnswerChange["submitted"]>();
+        if (result) {
+            for (const event of submittedEvents(
+                bridge,
+                this._reportedCounts,
+                this._answerNumbers,
+            )) {
+                const { response, responseText, componentTypes } =
+                    event.result as unknown as Required<AnswerChange>["submitted"];
+                submitted.set(event.object.componentIdx as number, {
+                    response,
+                    responseText,
+                    componentTypes,
+                });
+            }
+        }
+        const changes: AnswerChange[] = [];
+        for (const c of bridge.answers()) {
+            const answer = this._answer(bridge, c);
+            if (!answer) continue;
+            const json = JSON.stringify(answer);
+            const sub = submitted.get(answer.component);
+            if (json !== this._reportedAnswers.get(answer.component) || sub) {
+                changes.push(sub ? { ...answer, submitted: sub } : answer);
+                this._reportedAnswers.set(answer.component, json);
+            }
+        }
+        const score = bridge.credit(bridge.table.root());
+        if (result) {
+            if (changes.length > 0) result.answers = changes;
+            if (score !== this._reportedScore) result.score = score;
+        }
+        this._reportedScore = score;
+        this._reportedCounts = submissionCounts(bridge);
+    }
+
+    // --- Internals ------------------------------------------------------
+
+    /** Load `_dast` into a new core, at `state`; the old core is freed only
+     * once the new one loaded. */
+    _loadDocument(
+        state: string | undefined,
+        { refuseUnrestorable = false } = {},
+    ): void {
+        const dast = this._dast!;
+        const words = cellsWords(dast, this._locale);
+        const options: CellsLoadOptions = {
+            variant: this._variantIndex,
+            state,
+            ...(this._attempt.maxNumAttempts != null
+                ? { maxNumAttempts: this._attempt.maxNumAttempts }
+                : {}),
+            autoSubmit: this._attempt.autoSubmit ?? false,
+            // A document that renders computes what its renderers and
+            // graders read; one that does not is read by property, so it
+            // computes every prop.
+            prune: this._render,
+            words: words.core,
+        };
+        this._unrestorable = undefined;
+        const memory = this._core.memory();
+        let bridge: CellsBridge;
+        try {
+            bridge = loadCellsDocumentNow(memory, dast, options);
+        } catch (err) {
+            // A state the core cannot restore (a document changed in a way
+            // it cannot follow, ADR 0017) is never applied.
+            if (
+                state === undefined ||
+                refuseUnrestorable ||
+                err instanceof WebAssembly.RuntimeError
+            ) {
+                throw err;
+            }
+            this._unrestorable =
+                err instanceof Error ? err.message : String(err);
+            bridge = loadCellsDocumentNow(memory, dast, {
+                ...options,
+                state: undefined,
+            });
+        }
+        this.dispose();
+        this._bridge = bridge;
+        this._writableCache.clear();
+        this._generation = this._core.generation();
+        bridge.words = words.bridge;
+        this._applyFlags(bridge);
+    }
+
+    /** A new load of the same source, at `state`, diffed against what the
+     * viewer holds: element ids follow stable component identity, so a
+     * reload sends only what differs. */
+    _reload(
+        state: string | undefined,
+        options: { refuseUnrestorable?: boolean } = {},
+    ): CallResult {
+        const failed = this._run(() => this._loadDocument(state, options));
+        return failed ?? this._result({ stateChanged: true });
+    }
+
+    _applyFlags(bridge: CellsBridge) {
+        const flags = { ...DEFAULT_FLAGS, ...stripUndefined(this._flags) };
+        bridge.autoSubmit = this._attempt.autoSubmit ?? false;
+        bridge.setReadOnly(flags.readOnly);
+        bridge.display = this._display();
+    }
+
+    /** The display flags the bridge applies. */
+    _display() {
+        const flags = { ...DEFAULT_FLAGS, ...stripUndefined(this._flags) };
+        return {
+            showCorrectness: flags.showCorrectness,
+            showFeedback: flags.showFeedback,
+            showHints: flags.showHints,
+            solutionDisplayMode: flags.solutionDisplayMode,
+        };
+    }
+
+    /** The two flags whose support comes with the flat DAST in Rust
+     * (migration step 5), for PreTeXt export (step 10). */
+    _unsupportedFlags(flags: Flags): string | undefined {
+        const named = (["graphRenderer", "revealCascades"] as const).filter(
+            (f) => flags[f] !== undefined && flags[f] !== null,
+        );
+        return named.length > 0
+            ? `The cells document does not take ${named.map((f) => `\`${f}\``).join(" or ")} yet: it comes with the flat DAST in Rust (ADR 0120, migration step 5).`
+            : undefined;
+    }
+
+    _stateMismatch(savedState: SavedState): string | undefined {
+        const mismatch = savedStateMismatch(savedState, {
+            coreKind: "cells",
+            release: Core.release_id(),
+        });
+        switch (mismatch) {
+            case null:
+                return undefined;
+            case "notAState":
+                return "it is not a saved state";
+            case "otherCore":
+                return "another core saved it";
+            case "otherRelease":
+                return "another release of the core saved it";
+            default:
+                return "it is in a format this release does not read";
+        }
+    }
+
+    /** Run a call into the core; a panic makes the document's fatal
+     * result, and any other error is the call's failure. Returns the
+     * failed result, or undefined when the call ran. */
+    _run(call: () => void): CallResult | undefined {
+        try {
+            call();
+            return undefined;
+        } catch (err) {
+            const panic = this._core.takePanicMessage();
+            const message =
+                panic ?? (err instanceof Error ? err.message : String(err));
+            if (isPanic(err, panic)) {
+                // The instance is poisoned: its core is dropped without
+                // `free`, and every call returns this until a reload.
+                this._bridge = undefined;
+                this._core.reset();
+                this._fatal = refused(
+                    `The cells core stopped: ${message}. Load the document again, from its last saved state.`,
+                );
+                return this._fatal;
+            }
+            return refused(message);
+        }
+    }
+
+    /** What a call produced: the diff since the last result, and the
+     * diagnostics when they changed. */
+    _result({
+        stateChanged = false,
+        alwaysDiagnostics = false,
+    }: {
+        stateChanged?: boolean;
+        alwaysDiagnostics?: boolean;
+    } = {}): CallResult {
+        const bridge = this._loaded();
+        const result: CallResult = {
+            ok: true,
+            requests: [],
+            stateChanged,
+            refusedChanges: [],
+        };
+        if (stateChanged) this._reportCredit(bridge, result);
+        if (this._render) result.diff = this._diff(bridge);
+        const diagnostics = this._diagnostics(bridge);
+        const json = JSON.stringify(diagnostics);
+        if (alwaysDiagnostics || json !== this._sentDiagnostics) {
+            result.diagnostics = diagnostics;
+            this._sentDiagnostics = json;
+        }
+        return result;
+    }
+
+    /** The flat DAST's elements that differ from what was last returned,
+     * whole, and the root's children when they changed. */
+    _diff(bridge: CellsBridge): FlatDastDiff {
+        const flat = bridge.flatDast();
+        const diff: FlatDastDiff = { elements: {} };
+        const root = JSON.stringify(flat.children);
+        if (root !== this._sentRoot) {
+            diff.root = flat.children as FlatDastContent[];
+            this._sentRoot = root;
+        }
+        for (const element of flat.elements) {
+            if (!element) continue;
+            const e = this._apiElement(
+                bridge,
+                element as unknown as BridgeElement,
+            );
+            const json = JSON.stringify(e);
+            if (this._sent.get(e.data.id) !== json) {
+                diff.elements[e.data.id] = { newFlatDastElement: e };
+                this._sent.set(e.data.id, json);
+            }
+        }
+        return diff;
+    }
+
+    _diagnostics(bridge: CellsBridge): DiagnosticRecord[] {
+        const failure = bridge.rebuildFailure?.diagnostic;
+        return cellsDiagnosticRecords(
+            failure ? [...bridge.diagnostics, failure] : bridge.diagnostics,
+            this._dast,
+            this._source,
+        ).map(toApiDiagnostic);
+    }
+
+    _loaded(): CellsBridge {
+        if (this._fatal) {
+            throw Error(
+                "The cells core stopped; load the document again (its last result says why).",
+            );
+        }
+        const bridge = this._bridge;
+        if (!bridge) throw Error("The document is not loaded.");
+        if (this._generation !== this._core.generation()) {
+            this._bridge = undefined;
+            throw Error(
+                "The cells core restarted after another document failed; load the document again.",
+            );
+        }
+        return bridge;
+    }
+
+    _componentOf(bridge: CellsBridge, id: ComponentIdx): number {
+        const c = bridge._componentById.get(id);
+        if (c === undefined || c === NONE) {
+            throw Error(`No component with index ${id}.`);
+        }
+        return c;
+    }
+
+    _component(bridge: CellsBridge, id: ComponentIdx): DocumentComponent {
+        return {
+            component: id,
+            componentType: bridge.table.componentType(
+                this._componentOf(bridge, id),
+            ),
+        };
+    }
+}
+
+/** The prop of component `c` a request on its prop `name` writes: a math
+ * value's expression where it holds one (as `readProperty` reads it), else
+ * the prop itself. */
+function targetProp(
+    bridge: CellsBridge,
+    c: number,
+    name: string,
+    property: PropertyType,
+): string {
+    const core = bridge.core;
+    if (name === "value" && property.type === "math") {
+        const [expr] = core.prop_cells(c, "expr") as Uint32Array;
+        if (
+            expr !== undefined &&
+            core.cell_holds(expr) === "math" &&
+            core.cell_class(expr) !== "constant"
+        ) {
+            return "expr";
+        }
+    }
+    return name;
+}
+
+/** Whether a property's value is an array, as `readProperty` reads it. */
+function isArrayProperty({ type, isArray }: PropertyType): boolean {
+    return isArray || type.endsWith("List") || type === "point";
+}
+
+/** `value` as the value of `cell` of component `c`, in the
+ * encoding `readProperties` returns: a math as text in DoenetML's math
+ * syntax, parsed by the core as the component parses what is typed into
+ * it (blank is no value); a text as its string; a boolean as true or
+ * false; a number as itself, or as text that is one. Undefined when it is
+ * not such a value. */
+function encodeValue(
+    bridge: CellsBridge,
+    c: number,
+    cell: number,
+    value: unknown,
+): number | undefined {
+    const core = bridge.core;
+    switch (core.cell_holds(cell)) {
+        case "math": {
+            if (typeof value === "number") value = String(value);
+            if (value === null) return NaN;
+            if (typeof value !== "string") return undefined;
+            if (value.trim() === "") return NaN;
+            try {
+                return core.parse_math_for(c, value);
+            } catch {
+                return undefined;
+            }
+        }
+        case "text":
+            if (typeof value !== "string") return undefined;
+            // Typed, not interned: the core keeps it only while it is the
+            // value.
+            return core.typed_text(value);
+    }
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (value === null) return NaN;
+    if (typeof value === "number") return value;
+    if (typeof value === "string" && value.trim() !== "") {
+        const n = Number(value);
+        return Number.isNaN(n) ? undefined : n;
+    }
+    return undefined;
+}
+
+/** An element as the API returns it: the bridge's, with no `attributes`
+ * (always empty), its `writable` props set by the document. */
+function toApiElement(element: BridgeElement): FlatDastElement {
+    if (element.type === "error") {
+        return {
+            type: "error",
+            message: element.message,
+            ...(element.error_type ? { error_type: element.error_type } : {}),
+            ...(element.children && element.children.length > 0
+                ? { children: element.children }
+                : {}),
+            data: { id: element.data.id },
+        };
+    }
+    return {
+        type: "element",
+        name: element.name,
+        children: element.children,
+        data: {
+            id: element.data.id,
+            props: element.data.props ?? {},
+            writable: [],
+        },
+    };
+}
+
+/** A `@doenet/utils` record as the API's: the same fields. */
+function toApiDiagnostic(record: UtilsDiagnosticRecord): DiagnosticRecord {
+    return record as unknown as DiagnosticRecord;
+}
+
+function stripUndefined<T extends object>(o: T): Partial<T> {
+    return Object.fromEntries(
+        Object.entries(o).filter(([, v]) => v !== undefined),
+    ) as Partial<T>;
+}
+
+function hasAny(o: object): boolean {
+    return Object.values(o).some((v) => v !== undefined);
+}
+
+function notYetError(call: string, part: string): Error {
+    return Error(
+        `\`${call}\` is not implemented yet: it comes in migration step ${part} (ADR 0120).`,
+    );
+}
+
+function notYet(call: string, part: string): CallResult {
+    return refused(notYetError(call, part).message);
+}

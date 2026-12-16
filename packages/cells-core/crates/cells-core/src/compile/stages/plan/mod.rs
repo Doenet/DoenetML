@@ -58,6 +58,10 @@ struct Planning<'a> {
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
     flags_named: [bool; 3],
+    /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
+    /// where it does, a literal or unwritten `hide` is a value a request
+    /// may set (ADR 0071). Read once: a scan of the whole source.
+    hide_named: bool,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template
@@ -130,8 +134,10 @@ impl<'a> Planning<'a> {
         reads: Vec<Read>,
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
+        let hide_named = rd.dast.mentions_part("hide");
         Planning {
             flags_named,
+            hide_named,
             rd: Rows::new(rd),
             parsed,
             tables,
@@ -235,9 +241,12 @@ impl<'a> Planning<'a> {
         let row = self.rd.own_row(t, e);
         // One a module's attribute gives the content of is planned from
         // that content (ADR 0117).
+        // A clone of a copy of an element a module's attribute gives
+        // content is planned from that content (`plan_elem_inner`).
         if row.cloned
             && row.copy.unlinked()
             && self.rd.module_attr(&self.ar, t, e).is_none()
+            && !(row.copy == CopyKind::Copy && self.given_content_copied(t, e).is_some())
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
@@ -249,6 +258,66 @@ impl<'a> Planning<'a> {
         if let Err(error) = r {
             self.box_in_place(t, e, error);
         }
+    }
+
+    /// The element clone `e` copies, when a module's attribute gives that
+    /// element's content in the module copy `e` is in (ADR 0117): the
+    /// referent of `e`'s original, followed into this copy through the
+    /// copies' maps. Its original's plan read the default's content, so
+    /// `e` is planned from that element's record instead.
+    fn given_content_copied(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let ((wt, w), maps) = self.clones.origin(t, e)?;
+        let p = self.rd.own_row(wt, w).extend?;
+        let mut r = self.rd.plan_elem_target(&self.ar, wt, p)?;
+        for map in maps {
+            r = *map.elems.get(&r)?;
+        }
+        let same_type = self.rd.own_row(t, r).planned_as == self.rd.own_row(t, e).planned_as;
+        (r != e && same_type && self.rd.module_attr(&self.ar, t, r).is_some()).then_some(r)
+    }
+
+    /// Plans clone `e` as a copy of element `r`, whose content a module's
+    /// attribute gives: `r`'s record and text, pasted (COPIES-1.5). A
+    /// copy shares nothing, so nothing else is planned.
+    fn plan_copy_of_given(&mut self, t: TemplateId, e: ElemId, r: ElemId) -> Result<()> {
+        let ty = self.rd.own_row(t, e).planned_as;
+        let Planner::Plan(plan) = Self::planner(ty) else {
+            // A type planned from its table reads `r`, and what `r` stands
+            // on, as a copy reads its referents.
+            let sites = match self.rd.own_row(t, r).extend {
+                Some(p) => self.copy_sites(t, r, p),
+                None => None,
+            }
+            .unwrap_or_else(|| vec![self.own_site(t, r)]);
+            return self.plan_table_at(t, e, None, false, sites);
+        };
+        // `r`'s record over what `r` stands on, as a copy of `r` inherits
+        // it; what it holds is planned where each link sits.
+        let record = self.parsed.record(t, r)?;
+        let (record, bases, inherited_math) = match self.rd.own_row(t, r).extend {
+            Some(p) => match self.extend_referent(t, p) {
+                Some(first) => {
+                    let (record, inherited) = self.inherit(t, r, p, first, record)?;
+                    (record, inherited.bases, inherited.math)
+                }
+                None => (record, Vec::new(), None),
+            },
+            None => (record, Vec::new(), None),
+        };
+        let math = match self.parsed.math(t, r) {
+            Some(Ok(math)) => Some(math.clone()),
+            Some(Err(error)) => return Err(error.clone()),
+            None => inherited_math,
+        };
+        let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, bases, math))?;
+        if !wiring.given().is_empty() {
+            self.planned.given.insert((t, e), wiring.given().clone());
+        }
+        let (props, list) = wiring.finish();
+        let elem_plan = &mut self.tables[t.index()].plans[e.index()];
+        elem_plan.props = props;
+        elem_plan.list = list;
+        Ok(())
     }
 
     /// Whether `node` is the document's root element: the `<document>`
@@ -289,6 +358,15 @@ impl<'a> Planning<'a> {
         // written, an extend or a clone (ADR 0075).
         if component_type.def().machinery == Some(Machinery::OverIterations) {
             return self.plan_over_iterations(t, e);
+        }
+        // A clone of a copy of an element a module's attribute gives
+        // content is that content pasted (COPIES-1.5, ADR 0117).
+        let row = self.rd.own_row(t, e);
+        if row.cloned
+            && row.copy == CopyKind::Copy
+            && let Some(r) = self.given_content_copied(t, e)
+        {
+            return self.plan_copy_of_given(t, e, r);
         }
         // A module's attribute is the content of the component of its name
         // (ADR 0117), read as the record a type's planner plans from.

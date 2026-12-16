@@ -143,6 +143,11 @@ pub struct ComponentDef {
     pub params: &'static [&'static str],
     /// Attributes of this type a renderer reads and the core does not.
     pub presentation: &'static [&'static str],
+    /// The attributes that give the element's value besides its content
+    /// (a point's `coords`, `xs`, `x` and `y`): what a `<module>`'s
+    /// attribute, which gives the content, replaces, so that the value
+    /// supplied is the whole value (PLACEMENT-1.3, ADR 0117).
+    pub value_attributes: &'static [&'static str],
     /// The argument its `tags { .. }` table's row hands the planner the
     /// types of the table share ([`ComponentType::planner_argument`]).
     /// `None` for a type of a block without one.

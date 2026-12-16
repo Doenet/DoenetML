@@ -4,6 +4,6 @@ import type { BooleanPropsInText } from "@doenet/doenetml-worker";
 
 type BooleanData = { props: BooleanPropsInText };
 
-export const Boolean: BasicComponent<BooleanData> = ({ node }) => {
-    return <span>{node.data.props.value.toString()}</span>;
+export const Boolean: BasicComponent<BooleanData> = ({ node, htmlId }) => {
+    return <span id={htmlId}>{node.data.props.value.toString()}</span>;
 };

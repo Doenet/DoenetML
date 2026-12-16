@@ -587,6 +587,7 @@ export class CellsBridge {
             for (const [id, element] of this._sent) before.set(id, element);
             this.table.reload();
             this._readDiagnostics();
+            this._nameCounts = null;
             this._outputs = null;
             this._interactive = null;
             this._componentById.clear();
@@ -806,6 +807,37 @@ export class CellsBridge {
         );
     }
 
+    /** How many components of this build have each name, clones left out. */
+    _nameCounts: Map<string, number> | null = null;
+
+    /** The element's html id, as `DoenetViewer` builds one (#3352): the
+     * author's name when no other component has it, else `_id_<c>`. A
+     * container copy's clone keeps the name of what it copies, so clones
+     * (components with a referent) neither take a name nor count against
+     * the original's. Names a repeat gives each of its instances are not
+     * qualified as `DoenetViewer`'s are (`r:1.x`), so they take the
+     * fallback. */
+    _htmlId(c: number): string {
+        if (!this._nameCounts) {
+            this._nameCounts = new Map();
+            for (let k = 0; k < this.table.length; k++) {
+                const name = this.table.name(k);
+                if (name !== null && this.table.referent(k) === null) {
+                    this._nameCounts.set(
+                        name,
+                        (this._nameCounts.get(name) ?? 0) + 1,
+                    );
+                }
+            }
+        }
+        const name = this.table.name(c);
+        return name !== null &&
+            this.table.referent(c) === null &&
+            this._nameCounts.get(name) === 1
+            ? name
+            : `_id_${c}`;
+    }
+
     /** One element: its name, props and children, and the cells they read. */
     _compute(c: number, inGraph: boolean): Element {
         const id = this._idByComponent.get(c)!;
@@ -850,7 +882,11 @@ export class CellsBridge {
                     this.table.tag(c),
                 attributes: {},
                 children,
-                data: { id, props } as FlatDastElement["data"],
+                data: {
+                    id,
+                    htmlId: this._htmlId(c),
+                    props,
+                } as FlatDastElement["data"],
             };
         }
         if (this._before && !this._before.has(id)) {
