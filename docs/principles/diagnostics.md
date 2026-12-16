@@ -1122,11 +1122,11 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3075"
-        reason: "`<module>` is an unsupported tag"
+        ref: "ADR 0021, #3075"
+        reason: "the attribute's error is marked at the whole tag"
         fails:
             - 'after the load: no error at "b=\"2\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<module extend=\"$m\" b=\"2\"/>"'
+            - 'after the load: unexpected error doenet-e0004 at "<module extend=\"$m\" b=\"2\"/>"'
 ```
 
 ```yaml case

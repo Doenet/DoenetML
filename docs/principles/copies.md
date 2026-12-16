@@ -388,8 +388,8 @@ expect:
           code: doenet-i0023
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "unsupported tag <module>"
+        ref: "#2978"
+        reason: "copyWithState passing an attribute that reaches a carried choice gives no w0186"
         fails:
             - 'after the load: no warning at "<module copyWithState=\"$m\" k=\"4\"/>"'
 ```
@@ -532,13 +532,6 @@ steps:
       name: m2.P
       to: [9, 0]
       expect: { shows: "9 5 [graph] 9 [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported tag <module>"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -572,12 +565,12 @@ expectedFailures:
             - 'after step 1 (drag): unexpected error doenet-e0004 at "initialValue=\"$x0\""'
     cells:
         ref: "#3244"
-        reason: "no `initialValue`, and unsupported tag <module> (#3163)"
+        reason: "no `initialValue`: an unsupported attribute, and `x` is NaN"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"/>"'
             - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"'
+            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<number name=\"x\" initialValue=\"$x0\"/>"'
 ```
 
 ```yaml case
