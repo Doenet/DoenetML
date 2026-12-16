@@ -685,8 +685,6 @@ expect:
     shows: 1 + ＿ ⟦e0104⟧ 2 + ＿ ⟦e0104⟧
     diagnostics:
         - { level: error, marks: $nothing, code: doenet-e0104 }
-expectedFailures:
-    cells: { ref: "#3306", reason: "a box only in the first iteration" }
 ```
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
