@@ -689,6 +689,23 @@ impl Core {
         self.doc.is_live(CellIdx::new(cell))
     }
 
+    /// Whether a consumer may request prop `prop` of component `comp`,
+    /// unless a hold refuses it (`is_held`): its component's definition
+    /// marks each of its cells interactive. The core API's `writable`
+    /// (ADR 0120).
+    pub fn is_writable_prop(&self, comp: u32, prop: &str) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self.doc.is_writable_prop(CompIdx::new(comp), prop)
+    }
+
+    /// Whether `cell` is held now by a set `fixed`, `fixLocation` or
+    /// `fixAxes` flag, so a request on it is refused: with
+    /// `is_writable_prop`, whether a consumer may write it now (the core API's
+    /// `writable`, ADR 0120).
+    pub fn is_held(&self, cell: u32) -> bool {
+        self.doc.is_held(CellIdx::new(cell))
+    }
+
     pub fn last_rebuilt(&self) -> bool {
         self.last_rebuilt
     }

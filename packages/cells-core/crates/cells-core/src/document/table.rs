@@ -297,34 +297,60 @@ impl Built {
     /// and list props such as a line's `points` (items flattened, live
     /// items only).
     pub fn prop_cells(&self, comp: CompIdx, prop: &str) -> Option<Vec<CellIdx>> {
+        let cells = self.comp_cells(comp);
+        self.prop_slots(comp, prop)
+            .map(|slots| slots.into_iter().map(|i| cells[i]).collect())
+    }
+
+    /// Where a prop's cells are among `comp_cells(comp)`, as
+    /// [`prop_cells`](Self::prop_cells) finds them.
+    pub fn prop_slots(&self, comp: CompIdx, prop: &str) -> Option<Vec<usize>> {
         let component_type = self.component_type(comp);
         if let Some(parts) = component_type.combined_prop(prop) {
             return parts
                 .iter()
-                .map(|p| self.prop_cells(comp, p).map(|v| v[0]))
+                .map(|p| self.prop_slots(comp, p).map(|v| v[0]))
                 .collect();
         }
         if let Some(items) = component_type.table_list(prop) {
             return items
                 .iter()
-                .map(|[x, y]| Some([self.prop_cells(comp, x)?[0], self.prop_cells(comp, y)?[0]]))
+                .map(|[x, y]| Some([self.prop_slots(comp, x)?[0], self.prop_slots(comp, y)?[0]]))
                 .collect::<Option<Vec<_>>>()
                 .map(|v| v.concat());
         }
-        let cells = self.comp_cells(comp);
-        let n = cells.len();
+        let n = self.comp_cells(comp).len();
         let shape = self.components.shape(comp);
-        let coord = |k: usize, j: usize| shape.list_slot(n, k, j).map(|i| cells[i]);
+        let coord = |k: usize, j: usize| shape.list_slot(n, k, j);
         match component_type.prop_at(prop)? {
-            PropAt::Position(i) => Some(vec![cells[i]]),
+            PropAt::Position(i) => Some(vec![i]),
             PropAt::Item(k) => (0..shape.width()).map(|j| coord(k, j)).collect(),
             PropAt::Coord(k, j) => Some(vec![coord(k, j)?]),
             PropAt::List => (1..=shape.list_len(n))
                 .flat_map(|k| (0..shape.width()).map(move |j| (k, j)))
                 .map(|(k, j)| coord(k, j))
                 .collect(),
-            PropAt::Sequence(s) => Some(shape.sequence_slots(n, s).map(|i| cells[i]).collect()),
+            PropAt::Sequence(s) => Some(shape.sequence_slots(n, s).collect()),
         }
+    }
+
+    /// Whether a consumer may request prop `prop` of `comp`, unless a hold
+    /// refuses it ([`is_held`](Self::is_held)): it has cells, its
+    /// component's definition marks each one interactive, and none is a
+    /// cell whose request is always refused ([`is_refused`](Self::is_refused)).
+    /// The core API's `writable` (ADR 0120). A cell's own interactive bit is
+    /// not enough: a constant is shared, so one an input's prop marks would
+    /// make every prop holding the same constant look writable.
+    pub fn is_writable_prop(&self, comp: CompIdx, prop: &str) -> bool {
+        let Some(slots) = self.prop_slots(comp, prop) else {
+            return false;
+        };
+        let cells = self.comp_cells(comp);
+        let component_type = self.component_type(comp);
+        !slots.is_empty()
+            && slots.iter().all(|&i| {
+                component_type.is_interactive_prop(cells.len(), i) && !self.is_refused(cells[i])
+            })
     }
 
     /// The single cell behind `path.prop`.
