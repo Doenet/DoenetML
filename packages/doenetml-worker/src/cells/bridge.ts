@@ -805,19 +805,22 @@ export class CellsBridge {
         );
     }
 
-    /** How many components of this build have each name. */
+    /** How many components of this build have each name, clones left out. */
     _nameCounts: Map<string, number> | null = null;
 
     /** The element's html id, as `DoenetViewer` builds one (#3352): the
-     * author's name when no other component has it, else `_id_<c>`. Names a
-     * repeat gives each of its instances are not qualified as
-     * `DoenetViewer`'s are (`r:1.x`), so they take the fallback. */
+     * author's name when no other component has it, else `_id_<c>`. A
+     * container copy's clone keeps the name of what it copies, so clones
+     * (components with a referent) neither take a name nor count against
+     * the original's. Names a repeat gives each of its instances are not
+     * qualified as `DoenetViewer`'s are (`r:1.x`), so they take the
+     * fallback. */
     _htmlId(c: number): string {
         if (!this._nameCounts) {
             this._nameCounts = new Map();
             for (let k = 0; k < this.table.length; k++) {
                 const name = this.table.name(k);
-                if (name !== null) {
+                if (name !== null && this.table.referent(k) === null) {
                     this._nameCounts.set(
                         name,
                         (this._nameCounts.get(name) ?? 0) + 1,
@@ -826,7 +829,9 @@ export class CellsBridge {
             }
         }
         const name = this.table.name(c);
-        return name !== null && this._nameCounts.get(name) === 1
+        return name !== null &&
+            this.table.referent(c) === null &&
+            this._nameCounts.get(name) === 1
             ? name
             : `_id_${c}`;
     }
