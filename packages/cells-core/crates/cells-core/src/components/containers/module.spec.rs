@@ -248,6 +248,30 @@ spec! {
         diagnostics ["doenet-e0004"]
     }
 
+    // A declared boolean written with no value is true, as any boolean
+    // attribute written bare is (PLACEMENT-1.3).
+    case "a declared boolean written bare is true" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><boolean name="b">false</boolean></moduleAttributes>
+                    <boolean name="shown">$b</boolean>
+                  </module>
+                  <module copy="$m" b name="m2" />"#;
+        expect { "m.shown.value" = 0, "m2.shown.value" = 1 }
+    }
+
+    // Any other declared attribute needs a value: written empty, it is an
+    // error at the module, which keeps the default (PLACEMENT-1.3,
+    // DIAGNOSTICS-2.8).
+    case "a declared number written empty keeps its default, with an error" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><number name="n">1</number></moduleAttributes>
+                    <number name="shown">$n</number>
+                  </module>
+                  <module copy="$m" n="" name="m2" />"#;
+        expect { "m2.shown.value" = 1 }
+        diagnostics ["doenet-e0072"]
+    }
+
     // The current core's "a module attribute replaces a default whose
     // content is a reference or a tag", for a point and a boolean.
     case "a point and a boolean" {

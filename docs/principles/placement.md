@@ -248,7 +248,6 @@ doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean></
 expect: { shows: false true }
 expectedFailures:
     js: { ref: "#2013", reason: the bare boolean is false }
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
 ```
 
 ```yaml case
@@ -261,7 +260,7 @@ expect:
         - { level: error, marks: n="", code: doenet-e0072 }
 expectedFailures:
     js: { ref: "#2013", reason: "the empty number is NaN, with no diagnostic" }
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+    cells: { ref: "ADR 0021, #3075", reason: the attribute's error is marked at the whole tag }
 ```
 
 ```yaml case
