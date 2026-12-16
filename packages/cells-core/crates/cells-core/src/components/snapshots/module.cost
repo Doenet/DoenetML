@@ -11,11 +11,11 @@ the module's own attribute is the content too: cells 13 · essential 0 · consta
 a math, from a value its copy names: cells 30 · essential 13 · constant 14 · instrs 3 · components 14
 an extend of a module can't set its attribute: cells 10 · essential 0 · constant 10 · instrs 0 · components 6
 an attribute its moduleAttributes does not declare is an error: cells 11 · essential 0 · constant 11 · instrs 0 · components 9
-a supplied point replaces the default's coordinates: cells 17 · essential 8 · constant 9 · instrs 0 · components 9
+a supplied point replaces the default's coordinates: cells 18 · essential 8 · constant 10 · instrs 0 · components 9
 a copy of an attribute pastes what the module copy was given: cells 25 · essential 12 · constant 13 · instrs 0 · components 14
 an attribute naming itself is ignored, with an error: cells 7 · essential 0 · constant 7 · instrs 0 · components 5
 a copy's attribute reading the copy's own is a cycle: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
 a declared boolean written bare is true: cells 7 · essential 0 · constant 7 · instrs 0 · components 9
 a declared number written empty keeps its default, with an error: cells 7 · essential 0 · constant 7 · instrs 0 · components 9
-a point and a boolean: cells 31 · essential 14 · constant 17 · instrs 0 · components 15
+a point and a boolean: cells 32 · essential 14 · constant 18 · instrs 0 · components 15
 the moduleAttributes are not shown, and a container among them takes no attribute: cells 19 · essential 12 · constant 7 · instrs 0 · components 11

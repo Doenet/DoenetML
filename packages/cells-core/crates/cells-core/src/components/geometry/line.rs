@@ -205,7 +205,9 @@ pub(super) fn plan_as(
             // A type planned as this one without a label position of its
             // own (an equilibrium point) has its own props there.
             .filter(|&(i, _)| {
-                i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+                (i != Props::AT.labelPosition
+                    || component_type.prop_index("labelPosition").is_some())
+                    && (i != Props::AT.label || component_type.prop_index("label").is_some())
             })
             .map(|(_, w)| w)
             .chain(extra),
@@ -284,7 +286,8 @@ pub(super) fn plan_as(
         // A type planned as this one without a label position of its
         // own (an equilibrium point) has its own props there.
         .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+            (i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some())
+                && (i != Props::AT.label || component_type.prop_index("label").is_some())
         })
         .map(|(_, w)| w)
         .chain(extra),

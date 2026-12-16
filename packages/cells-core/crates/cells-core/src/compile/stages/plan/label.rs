@@ -18,18 +18,20 @@ impl Planning<'_> {
             component_type,
             ..
         } = *self.rd.own_row(t, e);
-        let Some(pi) = component_type.prop_index("label") else {
+        // Only a label declared as one (`label: display`): a section's
+        // `label` is a code of its own.
+        let Some(pi) = component_type
+            .prop_index("label")
+            .filter(|&i| component_type.prop_defs()[i].from == PropFrom::Display)
+        else {
             return Ok(());
         };
         let d = self.rd.dast;
-        // An element the author did not write (a list's item, a clone)
-        // keeps what its making gave it: a clone aliases its original's.
+        // An element the author did not write: a clone aliases its
+        // original's label; a list's item (a polygon's vertex as a point)
+        // has none.
         if node == NodeId::NONE {
-            let planned = &self.tables[t.index()].plans[e.index()].props;
-            if planned
-                .get(pi)
-                .is_some_and(|s| !matches!(s, Source::Leaf(Leaf::Const(v)) if v.is_nan()))
-            {
+            if self.rd.own_row(t, e).cloned {
                 return Ok(());
             }
             let id = self.ar.intern_literal(d, "");
@@ -69,12 +71,24 @@ impl Planning<'_> {
         } else if let Some(text) = literal("label") {
             let id = self.ar.intern_literal(d, &text);
             Source::constant(id.to_value())
-        } else if let Some(p) = self.rd.own_row(t, e).extend
-            && let Ok(named) = self.rd.plan_with_prop(&mut self.ar, t, p, "label")
-        {
+        } else if let Some(p) = self.label_referent(t, e) {
             // An extend's or a copy's: its referent's label, whatever it
-            // writes of `labelIsName` (INHERITANCE-1.9).
-            Source::reference(named)
+            // writes of `labelIsName` (INHERITANCE-1.9). An extend has the
+            // port the copy gave; a copy reads it.
+            let planned = &self.tables[t.index()].plans[e.index()].props;
+            if planned
+                .get(pi)
+                .is_some_and(|s| !matches!(s, Source::Leaf(Leaf::Const(v)) if v.is_nan()))
+            {
+                return Ok(());
+            }
+            match self.rd.plan_with_prop(&mut self.ar, t, p, "label") {
+                Ok(named) => Source::reference(named),
+                Err(_) => {
+                    let id = self.ar.intern_literal(d, "");
+                    Source::constant(id.to_value())
+                }
+            }
         } else if let Some(flag) = literal("labelIsName")
             && !flag.trim().eq_ignore_ascii_case("false")
         {
@@ -92,6 +106,42 @@ impl Planning<'_> {
         };
         self.tables[t.index()].plans[e.index()].props[pi] = source;
         Ok(())
+    }
+}
+
+impl Planning<'_> {
+    /// The reference to element `e`'s referent when its label is one to
+    /// follow: an element of this template (not a prop or an entry, as
+    /// `$c.nextControls[1]` or `$pg.vertices` names) whose type has a label,
+    /// in no cycle of extends. None otherwise: it has no label from it.
+    fn label_referent(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        let p = self.rd.own_row(t, e).extend?;
+        let r = self.rd.plan_elem_target(&self.ar, t, p)?;
+        let ty = self.rd.own_row(t, r).component_type;
+        let has_label = ty
+            .prop_index("label")
+            .is_some_and(|i| ty.prop_defs()[i].from == PropFrom::Display);
+        (has_label && !self.extends_back(t, e, p)).then_some(p)
+    }
+
+    /// Whether the chain of extends from reference `p` (element `e`'s)
+    /// comes back to `e`, or names nothing this template can follow: a
+    /// cycle of extends, which the load reports, has no label to follow.
+    fn extends_back(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let mut at = p;
+        for _ in 0..64 {
+            let Some(r) = self.rd.plan_elem_target(&self.ar, t, at) else {
+                return false;
+            };
+            if r == e {
+                return true;
+            }
+            match self.rd.own_row(t, r).extend {
+                Some(next) => at = next,
+                None => return false,
+            }
+        }
+        true
     }
 }
 
