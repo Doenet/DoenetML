@@ -242,11 +242,31 @@ impl Core {
         (input as usize) >= self.doc.n_components() || self.doc.splits_symbols(CompIdx::new(input))
     }
 
-    /// The string id of `text` as a cell value, interning it if new: the
-    /// value to request on a text cell (a `<textInput>`'s). After a call
-    /// that interned, `n_strings` and the string pointers must be re-read.
-    pub fn intern(&mut self, text: &str) -> f64 {
-        self.doc.intern(text)
+    /// The value to request on a text input's cell for what a student
+    /// typed: `text` under an id of its own (a typed text, past every id
+    /// of the string table), not interned. The next tick that writes it
+    /// makes it the input's text, replacing the one before; a tick that
+    /// does not drops it. Read it back with `typed_string`.
+    pub fn typed_text(&mut self, text: &str) -> f64 {
+        self.doc.typed_text(text)
+    }
+
+    /// Whether text cell value `id` is a typed text (`typed_text`), which
+    /// `typed_string` reads, not the string table.
+    pub fn is_typed(&self, id: f64) -> bool {
+        cells_core::program::Typed::is_typed(id)
+    }
+
+    /// The current text of typed text `id`, or undefined when it is not
+    /// held: what a text cell holding it shows. Read on each use, since an
+    /// input's next keystroke drops it.
+    pub fn typed_string(&self, id: f64) -> Option<String> {
+        self.doc.session.typed.get(id).map(str::to_string)
+    }
+
+    /// The bytes of the typed texts the session holds.
+    pub fn typed_bytes(&self) -> usize {
+        self.doc.typed_held().1
     }
 
     /// Pointer to the cell array inside wasm memory. Valid until the next

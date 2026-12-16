@@ -134,7 +134,11 @@ export function applyElementJsToRustFixups(
         case "table":
             tableJsToRust(element.data.props, element);
             break;
+        // An endpoint and an equilibrium point are drawn by the point's
+        // renderer, from the same coordinates.
         case "point":
+        case "endpoint":
+        case "equilibriumPoint":
             pointJsToRust(element.data.props);
             break;
         case "ref":

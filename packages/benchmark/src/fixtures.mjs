@@ -94,8 +94,9 @@ export function fixtureText(manifest) {
         return readFileSync(resolve(repoRoot, source.path), "utf8");
     if (source.generate)
         return generated(source.generate, generate(source.generate).text);
+    if (source.homework) return homeworkFixture(source.homework).text;
     throw new Error(
-        `${manifest.name}: source must name a file, a path or a generate spec`,
+        `${manifest.name}: source must name a file, a path, a generate spec or a homework count`,
     );
 }
 

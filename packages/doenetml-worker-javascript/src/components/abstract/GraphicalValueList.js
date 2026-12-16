@@ -19,6 +19,10 @@ import {
     isNotCoordinates,
 } from "../../utils/coordinateContent";
 import { levelFromSource } from "../../utils/decidedByDoenetML";
+import {
+    whereDrawnRendererVariablesOnDemand,
+    whereDrawnStateVariablesOnDemand,
+} from "../../utils/defaultStyleNumber";
 
 /**
  * Base class for the lists of graphical objects an author writes out:
@@ -48,6 +52,43 @@ import { levelFromSource } from "../../utils/decidedByDoenetML";
  */
 export default class GraphicalValueList extends AuthoredValueList {
     static componentType = "_graphicalValueList";
+    // Its entries are graphical objects, style 1 with no style
+    // (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
+    // Outside a graph its entries are drawn as text, in its container's text
+    // color, as a point there is (INHERITANCE-1.5): it makes
+    // `textStyleWhereDrawn` then, and only then (`utils/defaultStyleNumber.ts`).
+    static entriesDrawnAsTextOutsideGraph = true;
+
+    createOnDemandStateVariableDefinitions({ stateVariable }) {
+        return whereDrawnStateVariablesOnDemand(
+            this.constructor,
+            stateVariable,
+        );
+    }
+
+    get rendererVariablesOnDemand() {
+        return whereDrawnRendererVariablesOnDemand(this);
+    }
+
+    // An entry drawn as text reads its list's `textStyleWhereDrawn`, which
+    // the class of its entries doesn't list among its renderer variables
+    // since it, too, makes it on demand.
+    static listEntryAdditionalRendererVariables = ["textStyleWhereDrawn"];
+
+    /**
+     * The variables an entry's renderer reads that its type computes from
+     * others, computed from the entry's values of those
+     * (`RendererInstructionBuilder.listEntryRendererState`), as a point
+     * computes them (`Point.js`): whether a reader can drag the entry, and
+     * whether it takes a click at all. Sent only to a renderer that reads
+     * them.
+     */
+    static listEntryDerivedRendererVariables = {
+        movable: (values) =>
+            Boolean(values.draggable && !values.fixLocation && !values.fixed),
+        interactive: (values) => !values.fixed,
+    };
 
     // The values a parent reads are the coordinates, held as one math per
     // entry, which a parent that takes maths reads as it reads a point.
@@ -168,6 +209,9 @@ export default class GraphicalValueList extends AuthoredValueList {
             variables[name] = entryVariableName(name);
         }
         variables.fixed = "entryFixed";
+        // Drawn as text outside a graph, an entry is in its list's
+        // container's text color, as a point there is (INHERITANCE-1.5).
+        variables.textStyleWhereDrawn = "textStyleWhereDrawn";
         return variables;
     }
 

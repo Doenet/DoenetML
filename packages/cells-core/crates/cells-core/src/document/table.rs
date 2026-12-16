@@ -293,18 +293,6 @@ impl Built {
         self.components.comp_cells(c)
     }
 
-    /// The string a `<text>` value cell holds (its string id), or "".
-    pub fn text_value(&self, cell: CellIdx) -> String {
-        let v = self.cells[cell.index()];
-        if crate::program::is_missing(v) {
-            BLANK.into()
-        } else if v.is_nan() || v < 0.0 || v as usize >= self.strings.len() {
-            String::new()
-        } else {
-            self.strings.get(StrId::from_value(v)).to_string()
-        }
-    }
-
     /// Cells of a prop, including combined props such as a point's `coords`
     /// and list props such as a line's `points` (items flattened, live
     /// items only).
@@ -354,6 +342,17 @@ impl Built {
 /// The component table, as text: what a component shows, read as the current
 /// core reads its `text`; and the document's memory estimate.
 impl Document {
+    /// The string a `<text>` value cell holds (an interned string or a
+    /// typed one), or "".
+    pub fn text_value(&self, cell: CellIdx) -> String {
+        let v = self.cells[cell.index()];
+        if crate::program::is_missing(v) {
+            BLANK.into()
+        } else {
+            self.text_of(v).unwrap_or_default().to_string()
+        }
+    }
+
     /// The text a component shows, as the current core's `text` state
     /// variable reads it: text children and inline values, through the
     /// active case of a reactive choice only.

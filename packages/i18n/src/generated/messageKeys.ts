@@ -538,6 +538,9 @@ export type MessageKey =
     | "style-definition-dark-mode-text-background-contrast"
     | "style-definition-dark-mode-text-canvas-contrast"
     | "section-multiple-style-palettes"
+    | "style-definition-style-zero"
+    | "graphical-style-number-zero"
+    | "graphical-style-number-not-text-color"
     | "variant-num-to-select-not-non-negative-integer"
     | "variant-num-to-select-not-constant-number"
     | "variant-with-replacement-not-constant-boolean"
@@ -1396,6 +1399,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "style-definition-dark-mode-text-background-contrast",
     "style-definition-dark-mode-text-canvas-contrast",
     "section-multiple-style-palettes",
+    "style-definition-style-zero",
+    "graphical-style-number-zero",
+    "graphical-style-number-not-text-color",
     "variant-num-to-select-not-non-negative-integer",
     "variant-num-to-select-not-constant-number",
     "variant-with-replacement-not-constant-boolean",

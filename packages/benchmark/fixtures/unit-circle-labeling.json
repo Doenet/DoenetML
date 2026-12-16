@@ -1,0 +1,23 @@
+{
+    "name": "unit-circle-labeling",
+    "tier": "real",
+    "mechanism": "a unit circle with 24 constrained points and answers checking which point is dragged where",
+    "source": {
+        "path": "packages/doenetml-worker-javascript/src/test/perf/fixtures/unit-circle-labeling.doenet"
+    },
+    "steps": [
+        {
+            "action": "movePoint",
+            "target": "P",
+            "x": 0,
+            "y": 1
+        },
+        {
+            "action": "movePoint",
+            "target": "P",
+            "x": -1,
+            "y": 0
+        }
+    ],
+    "notes": "Author-reported slow document (Doenet/DoenetML#2101), from the JS core's perf fixtures. P is constrained to the 24 points, so each drag snaps to one."
+}

@@ -102,6 +102,18 @@ export type SchemaAttribute = {
      */
     namesComponentType?: boolean;
     defaultValue?: unknown;
+    /**
+     * Values a container has for the attribute that the element doesn't
+     * inherit, taking its own `defaultValue` instead: a graphical object's
+     * `styleNumber` doesn't inherit 0 (the worker's `fallBackIgnoresValues`).
+     */
+    notInheritedValues?: unknown[];
+    /**
+     * `true` when the element takes its parent's value even when that is the
+     * parent's own default: a `<label>`'s `styleNumber` is its object's (the
+     * worker's `fallBackToParentDefault`).
+     */
+    inheritsParentDefault?: boolean;
 };
 
 /**

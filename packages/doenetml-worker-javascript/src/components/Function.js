@@ -1,5 +1,7 @@
 import InlineComponent from "./abstract/InlineComponent";
-import GraphicalComponent from "./abstract/GraphicalComponent";
+import GraphicalComponent, {
+    labelTextStyleOnDemand,
+} from "./abstract/GraphicalComponent";
 import me from "math-expressions";
 import {
     returnGraphicalStyleDescriptionDefinitions,
@@ -40,6 +42,11 @@ import {
     levelFromSource,
     withLevelsFromSource,
 } from "../utils/decidedByDoenetML";
+import {
+    rendererVariablesWithWhereDrawn,
+    whereDrawnRendererVariablesOnDemand,
+    whereDrawnStateVariablesOnDemand,
+} from "../utils/defaultStyleNumber";
 
 /**
  * The attributes that change what a function computes. A copy that sets any of
@@ -163,6 +170,34 @@ function forwardFromShadowSourceIfUnmodified(stateDef, varName, conditionName) {
 
 export default class Function extends InlineComponent {
     static componentType = "function";
+    // A function in a graph is drawn as a curve, a graphical object: with
+    // no style it is style 1 (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
+    // Outside a graph it is drawn as text, in its container's text color, as
+    // a point there is (INHERITANCE-1.5): it makes `styleNumberWhereDrawn`
+    // and `textStyleWhereDrawn` then, and only then
+    // (`utils/defaultStyleNumber.ts`).
+    static drawnAsTextOutsideGraph = true;
+
+    // Its label is drawn by its curve in a graph, whose `labelTextStyle`
+    // reads its own (`labelTextStyleOnDemand`).
+    createOnDemandStateVariableDefinitions({ stateVariable }) {
+        return [
+            ...whereDrawnStateVariablesOnDemand(
+                this.constructor,
+                stateVariable,
+            ),
+            ...labelTextStyleOnDemand(this, stateVariable),
+        ];
+    }
+
+    get rendererVariablesOnDemand() {
+        return whereDrawnRendererVariablesOnDemand(this);
+    }
+
+    get rendererVariables() {
+        return rendererVariablesWithWhereDrawn(this.constructor);
+    }
 
     /**
      * A function is defined by its first `<math>` or `<function>` child, so

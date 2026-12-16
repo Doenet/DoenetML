@@ -11,6 +11,7 @@
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 use super::{Built, Child, CompIdx, Document};
 use crate::build::ScopeId;
@@ -347,6 +348,7 @@ impl Document {
     ) -> TickOutcome {
         // Every request, submit, press and action comes through here.
         if self.read_only {
+            self.drop_pending_typed();
             return TickOutcome {
                 dropped: requests.to_vec(),
                 ..TickOutcome::default()
@@ -356,7 +358,15 @@ impl Document {
         if self.auto_submit {
             self.submit_changed(&mut out);
         }
+        self.drop_pending_typed();
         out
+    }
+
+    /// Drop each typed text (`Document::typed_text`) no tick wrote.
+    fn drop_pending_typed(&mut self) {
+        if self.session.typed.has_pending() {
+            Arc::make_mut(&mut self.session.typed).drop_pending();
+        }
     }
 
     /// Under `autoSubmit`, submit each answer whose response the tick

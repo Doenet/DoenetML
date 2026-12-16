@@ -438,9 +438,9 @@ describe("Style palette tag tests @group4", async () => {
         "unstyled text and math keep the canvas text color under any palette",
         { tags: ["internal"] },
         async () => {
-            // Regression: text/math outside a graph render with
-            // selectedStyle.textColor and unstyled content falls on style 1, so a
-            // palette that painted style 1's text recolored ordinary prose.
+            // Text/math render with selectedStyle.textColor. Unstyled content is
+            // style 0, the page's text, which no palette sets, so a palette
+            // never recolors ordinary prose (#2695).
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <stylePalette palette="categorical" />
@@ -465,14 +465,18 @@ describe("Style palette tag tests @group4", async () => {
             // ...while an explicitly marked style still paints its text...
             expect(await textColorOf("marked")).eq("#b95b07");
             // ...and a style number that wraps onto style 1 (categorical has ten
-            // styles, so 11 cycles to 1) is neutral too, matching what
-            // out-of-range numbers already do with no palette selected.
-            expect(await textColorOf("wrapped")).eq("black");
+            // styles, so 11 cycles to 1) paints its text in style 1's color.
+            expect(await textColorOf("wrapped")).eq("#1f77b4");
 
-            // The palette still owns style 1's graphics.
+            // The palette owns style 1's graphics, and doesn't reach those of
+            // unstyled text, style 0.
             expect(
                 stateVariables[await resolvePathToNodeIdx("t")].stateValues
                     .selectedStyle.lineColor,
+            ).eq("black");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("wrapped")]
+                    .stateValues.selectedStyle.lineColor,
             ).eq("#1f77b4");
         },
     );
@@ -481,14 +485,15 @@ describe("Style palette tag tests @group4", async () => {
         "a styleDefinition can still paint style 1's text on top of a palette",
         { tags: ["internal"] },
         async () => {
-            // The neutral style-1 text color is an expansion rule for palette
-            // data, not a lock: an author who deliberately wants colored prose
-            // overrides it like any other style key.
+            // It paints text written in style 1. Unstyled text is style 0,
+            // the page's text, which a styleDefinition for style 1 doesn't
+            // reach (#2695).
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <stylePalette palette="categorical" />
 <styleDefinition styleNumber="1" textColor="green" />
 <text name="t">hello</text>
+<text name="one" styleNumber="1">hello</text>
 `,
             });
 
@@ -497,7 +502,13 @@ describe("Style palette tag tests @group4", async () => {
                 resolvePathToNodeIdx,
                 "t",
             );
-            expect(style.textColor).eq("green");
+            expect(style.textColor).eq("black");
+            const styleOne = await selectedStyleOf(
+                core,
+                resolvePathToNodeIdx,
+                "one",
+            );
+            expect(styleOne.textColor).eq("green");
         },
     );
 

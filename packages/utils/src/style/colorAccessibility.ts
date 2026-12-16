@@ -29,9 +29,9 @@ export const CANVAS_DARK_MODE_COLOR = "#121212";
 
 /**
  * Default body-text colors, matching the `--canvasText` custom property in
- * `packages/doenetml/src/DoenetML.css`. Style number 1 is the style that
- * unstyled content falls on, so every palette renders its text in these —
- * see `applyNeutralTextColor` in `style.ts`.
+ * `packages/doenetml/src/DoenetML.css`. They are the colors of style 0, the
+ * page's text, which unstyled text falls on whatever palette is selected —
+ * see `PAGE_TEXT_STYLE_NUMBER` in `style.ts`.
  */
 export const CANVAS_TEXT_LIGHT_MODE_COLOR = "black";
 /** Dark-mode counterpart of {@link CANVAS_TEXT_LIGHT_MODE_COLOR}. */

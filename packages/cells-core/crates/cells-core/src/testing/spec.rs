@@ -335,7 +335,7 @@ fn run_case(case: &Case) -> Result<String, String> {
                         return Err(format!("{at}: {name} has no action {action}"));
                     }
                     let args = match &case.ops[i] {
-                        Op::ActText(_, _, text) => vec![d.intern(text)],
+                        Op::ActText(_, _, text) => vec![d.typed_text(text)],
                         Op::Act(_, _, args) => args.clone(),
                         _ => unreachable!(),
                     };
@@ -453,7 +453,7 @@ fn request(
             }),
             (Value::Expr(text), [c]) => {
                 let value = match doc.value_types[c.index()] {
-                    crate::ValueType::Text => doc.intern(text),
+                    crate::ValueType::Text => doc.typed_text(text),
                     crate::ValueType::Math => doc
                         .parse_math(text)
                         .map_err(|e| format!("{path}: cannot parse {text:?}: {e}"))?,

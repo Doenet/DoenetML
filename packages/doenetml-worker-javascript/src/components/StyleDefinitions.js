@@ -22,9 +22,13 @@ export class StyleDefinition extends BaseComponent {
             createPrimitiveOfType: "integer",
             createStateVariable: "styleNumber",
             defaultValue: 1,
-            clamp: [1, Infinity],
+            // 0 and below are kept as 0: style 0 is the page's text, which an
+            // author can't redefine. It is an error at load
+            // (`styleDefinitionStyleZeroAtLoad.ts`) and the section's merge
+            // ignores it (INHERITANCE-1.5, #2695).
+            clamp: [0, Infinity],
             description:
-                "Index identifying which style this definition applies to.",
+                "Index identifying which style this definition applies to: 1 or more. Style 0 is the page's text, which a style definition can't change.",
         };
 
         for (let styleAttr in styleAttributes) {

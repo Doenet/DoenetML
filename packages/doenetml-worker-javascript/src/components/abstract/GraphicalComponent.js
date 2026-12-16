@@ -5,6 +5,11 @@ import {
     returnSelectedStyleStateVariableDefinition,
 } from "@doenet/utils";
 import {
+    rendererVariablesWithOnDemand,
+    whereDrawnRendererVariablesOnDemand,
+    whereDrawnStateVariablesOnDemand,
+} from "../../utils/defaultStyleNumber";
+import {
     returnLabelAttributes,
     returnLabelStateVariableDefinitions,
 } from "../../utils/label";
@@ -35,8 +40,172 @@ function resolveOverrideGroups(cls) {
     });
 }
 
+/**
+ * `labelTextStyle`: the text colors a graphical object's label is drawn in,
+ * when it isn't drawn in the object's line or marker color
+ * (`applyStyleToLabel`): its `<label>` child's style, which is the object's
+ * unless the label writes its own `styleNumber` (INHERITANCE-1.5, #2695). A
+ * label taken from the source of a copy or an `extend` (`labelFromShadowSource`)
+ * is in the style of the `<label>` it copies from there, so `extend` keeps a
+ * label's own `styleNumber`. Any other label with no `<label>` child
+ * (`labelIsName`) is in the object's style. An adapter whose label is its
+ * source's (a function's curve in a graph) draws it in its source's label
+ * style.
+ *
+ * It isn't among the class's state variables: a component makes it on
+ * demand (`labelTextStyleOnDemand`), when its renderer has a label to draw
+ * (`rendererVariablesOnDemandGiven`), so an object with no label has neither
+ * it nor its dependencies.
+ */
+function returnLabelTextStyleDefinition(component) {
+    const source = component.adaptedFrom;
+    if (source && adapterTakesSourceLabel(source, component)) {
+        return {
+            forRenderer: true,
+            returnDependencies: () => ({
+                sourceLabelTextStyle: {
+                    dependencyType: "stateVariable",
+                    componentIdx: source.componentIdx,
+                    variableName: "labelTextStyle",
+                },
+            }),
+            definition({ dependencyValues }) {
+                return {
+                    setValue: {
+                        labelTextStyle: dependencyValues.sourceLabelTextStyle,
+                    },
+                };
+            },
+        };
+    }
+    return {
+        forRenderer: true,
+        returnDependencies: () => ({
+            labelChild: {
+                dependencyType: "child",
+                childGroups: ["labels"],
+                variableNames: ["selectedStyle"],
+                dontRecurseToShadows: true,
+            },
+            // A copy or an `extend` also reads the `<label>` children copied
+            // from its source, whose label `label` takes through the source
+            // (`labelFromShadowSource`).
+            ...(component.shadows
+                ? {
+                      labelChildIncludingShadows: {
+                          dependencyType: "child",
+                          childGroups: ["labels"],
+                          variableNames: ["selectedStyle"],
+                      },
+                      labelFromShadowSource: {
+                          dependencyType: "stateVariable",
+                          variableName: "labelFromShadowSource",
+                      },
+                  }
+                : {}),
+            selectedStyle: {
+                dependencyType: "stateVariable",
+                variableName: "selectedStyle",
+            },
+        }),
+        definition({ dependencyValues }) {
+            const last = (children) => children?.[children.length - 1];
+            const labelChild =
+                last(dependencyValues.labelChild) ??
+                (dependencyValues.labelFromShadowSource
+                    ? last(dependencyValues.labelChildIncludingShadows)
+                    : undefined);
+            const style =
+                labelChild?.stateValues.selectedStyle ??
+                dependencyValues.selectedStyle;
+            return {
+                setValue: {
+                    labelTextStyle: {
+                        textColor: style.textColor,
+                        textColorDarkMode: style.textColorDarkMode,
+                    },
+                },
+            };
+        },
+    };
+}
+
+/**
+ * Whether `adapter`, made from `source` by one of its `adapters`, takes its
+ * label from it (the adapter shadows `label`).
+ */
+function adapterTakesSourceLabel(source, adapter) {
+    return (source.constructor.adapters ?? []).some(
+        (spec) =>
+            typeof spec === "object" &&
+            spec.componentType === adapter.componentType &&
+            spec.stateVariablesToShadow?.includes("label"),
+    );
+}
+
+/**
+ * The definition of `labelTextStyle` for `component`, as
+ * `createOnDemandStateVariableDefinitions` returns it, when `stateVariable`
+ * is that and its class has labels; otherwise none.
+ */
+export function labelTextStyleOnDemand(component, stateVariable) {
+    if (
+        stateVariable !== "labelTextStyle" ||
+        component.constructor.includeLabels === false
+    ) {
+        return [];
+    }
+    return [["labelTextStyle", returnLabelTextStyleDefinition(component)]];
+}
+
 export default class GraphicalComponent extends BaseComponent {
     static componentType = "_graphical";
+
+    // A graphical object with no style is drawn in style 1 (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
+
+    /**
+     * One drawn as text outside a graph (`drawnAsTextOutsideGraph`) makes
+     * `styleNumberWhereDrawn` and `textStyleWhereDrawn` when they are read,
+     * which is only where it is drawn as text (`utils/defaultStyleNumber.ts`),
+     * and one with a label to draw makes `labelTextStyle`
+     * (`labelTextStyleOnDemand`).
+     */
+    createOnDemandStateVariableDefinitions({ stateVariable }) {
+        return [
+            ...whereDrawnStateVariablesOnDemand(
+                this.constructor,
+                stateVariable,
+            ),
+            ...labelTextStyleOnDemand(this, stateVariable),
+        ];
+    }
+
+    get rendererVariablesOnDemand() {
+        return whereDrawnRendererVariablesOnDemand(this);
+    }
+
+    /**
+     * What the renderer reads that the component makes on demand, decided by
+     * the values it is sent (`RendererInstructionBuilder`): `labelTextStyle`
+     * when it has a label to draw.
+     */
+    rendererVariablesOnDemandGiven(stateValues) {
+        return this.constructor.includeLabels !== false && stateValues.label
+            ? ["labelTextStyle"]
+            : [];
+    }
+
+    get rendererVariables() {
+        const onDemand = [];
+        if (this.constructor.drawnAsTextOutsideGraph) {
+            onDemand.push("textStyleWhereDrawn");
+        }
+        if (this.constructor.includeLabels !== false) {
+            onDemand.push("labelTextStyle");
+        }
+        return rendererVariablesWithOnDemand(this.constructor, onDemand);
+    }
 
     /**
      * Subclasses opt into per-component style overrides by listing the

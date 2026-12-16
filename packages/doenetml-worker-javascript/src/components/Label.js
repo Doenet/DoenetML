@@ -47,6 +47,17 @@ export default class Label extends InlineComponent {
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
 
+        // A label is its object's child, so it takes its object's style,
+        // written or the object's default: a label on an unstyled point is
+        // style 1, as the point is. Its own `styleNumber` wins
+        // (INHERITANCE-1.5, #2695).
+        attributes.styleNumber = {
+            ...attributes.styleNumber,
+            fallBackToParentDefault: true,
+            description:
+                "The style number used to select this component's visual styling from the available style definitions. Style 0 is the page's text. With none written on the label, it takes the style of the component it labels.",
+        };
+
         attributes.for = {
             createReferences: true,
             description:

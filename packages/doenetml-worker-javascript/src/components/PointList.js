@@ -77,7 +77,11 @@ export default class PointList extends GraphicalValueList {
         return [...super.listEntryChildRendererVariables, "open", "switchable"];
     }
 
-    static listEntryAdditionalRendererVariables = ["open", "switchable"];
+    static listEntryAdditionalRendererVariables = [
+        ...GraphicalValueList.listEntryAdditionalRendererVariables,
+        "open",
+        "switchable",
+    ];
 
     // A point that is not an endpoint has no `open`, which leaves its
     // renderer to its marker style.

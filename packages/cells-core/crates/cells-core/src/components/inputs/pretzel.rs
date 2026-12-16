@@ -339,6 +339,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         credit_args.push(wiring.hidden(Source::computed(
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: true,
+                exact: false,
             }),
             vec![response, x],
         )));

@@ -12,17 +12,17 @@
 // open: 10,000 drags of a point under a symbolic `<math>`, each to a new
 // place; 100 loads of `fixtures/sir.doenet`, each core freed before the
 // next, as the editor's Refresh does; then 5,000 keystrokes into a
-// `<textInput>` echoed by a `<text>`, each prefix interned and requested
-// as the bridge does. Linear memory never shrinks, so a drive's growth
+// `<textInput>` echoed by a `<text>`, each prefix a typed text (ADR 0121)
+// requested as the bridge does. Linear memory never shrinks, so a drive's growth
 // shows only above the peak of the ones before it: they run from the
 // smallest peak to the largest. It prints linear memory after each drive
-// and the runtime strings' bytes. With `--check` it fails when a page
+// and the text the keystrokes leave: the strings they interned and the
+// typed text the input holds. With `--check` it fails when a page
 // count moves, up or down, by more than PAGE_SLACK from what
 // `scripts/wasm-memory-session.json` records, when the runtime strings'
 // bytes differ at all, or when the 100th load of sir holds more than the
 // first; `SPEC_UPDATE=1` records the measures, so a change shows in its
-// diff. There are no ceilings: what the session
-// should hold is #3023's to set, as a fixed assertion of its own.
+// diff. There are no ceilings.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -84,9 +84,10 @@ async function session(pkg) {
     let typed = "";
     for (let k = 0; k < KEYS; k++) {
         typed += String.fromCharCode(97 + (k % 26));
-        core.request([value], [core.intern(typed)]);
+        core.request([value], [core.typed_text(typed)]);
     }
-    out.keystroke_string_bytes = core.string_bytes_len() - loadedStrings;
+    out.keystroke_string_bytes =
+        core.string_bytes_len() - loadedStrings + core.typed_bytes();
     out.keystrokes = memory();
     core.free();
 
@@ -106,7 +107,7 @@ if (args[0] === "--session") {
             `  after ${DRAGS} symbolic drags      ${mib(out.symbolic_drags)}`,
             `  after one load of sir            ${mib(out.reload_first)}`,
             `  after ${RELOADS} loads of sir           ${mib(out.reloads)}`,
-            `  after ${KEYS} keystrokes            ${mib(out.keystrokes)}  (runtime strings +${mib(out.keystroke_string_bytes)})`,
+            `  after ${KEYS} keystrokes            ${mib(out.keystrokes)}  (text kept +${mib(out.keystroke_string_bytes)})`,
         ].join("\n"),
     );
     console.log(JSON.stringify(out));

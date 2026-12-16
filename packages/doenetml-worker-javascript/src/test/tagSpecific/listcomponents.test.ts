@@ -652,7 +652,7 @@ describe("List operator results as children @group4", async () => {
                 pNumber: "3.7",
                 pIndexBy: "3.7",
                 pPast: "＿",
-                pSettings: "3 true false true 1 (0, 0)",
+                pSettings: "3 true false true 0 (0, 0)",
                 mValue: "3.7",
                 nValue: "3.7",
                 mExpr: "3.7 + 1",
@@ -667,7 +667,7 @@ describe("List operator results as children @group4", async () => {
                 pAllFixed: "false",
                 pEachFixed: "true true",
                 pAllDigits: "3, 3, 3",
-                pAllStyle: "1",
+                pAllStyle: "0",
                 // each result's `number`, read by a repeat: `$c.number` was each
                 // entry's (LISTS-1.3); a property after a list is its own (LISTS-2.3)
                 pSum: "12.35",
@@ -697,7 +697,7 @@ describe("List operator results as children @group4", async () => {
                 pText: "4",
                 pNumber: "4",
                 pIndexBy: "7",
-                pSettings: "1 true false true 1 (0, 0)",
+                pSettings: "1 true false true 0 (0, 0)",
                 mValue: "4",
                 mExpr: "3.7 + 1",
                 tText: "4",

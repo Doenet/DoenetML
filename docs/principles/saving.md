@@ -26,7 +26,7 @@ missing while it isn't shown, and its state is untouched.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>` | shows `[2] [] []`. Type `x` in `r[2].mi`: `[2] [] [x]`. Type `1` in `n`: `[1] []`. Type `2` in `n`: `[2] [] [x]` |
+| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>` | shows `[2] [], []`. Type `x` in `r[2].mi`: `[2] [], [x]`. Type `1` in `n`: `[1] []`. Type `2` in `n`: `[2] [], [x]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent>` | check `b`, type `x` in `cc.mi`: `[true] [x]`. Uncheck `b`: `[false]`. Check `b`: `[true] [x]` |
 | the same, with `b` unchecked after `x` is typed, then a reload | shows `[false]`. Check `b`: `[true] [x]` |
 | `<booleanInput name="b"/><mathInput name="mi" hide="$b"/><p>$mi</p>` | type `x` in `mi`: `[false] [x] x`. Check `b`: `[true] x`. Uncheck `b`: `[false] [x] x` |
@@ -47,12 +47,12 @@ back.
 ```yaml case
 name: an iteration removed and brought back keeps what was typed in it
 doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>
-expect: { shows: "[2] [] []" }
+expect: { shows: "[2] [], []" }
 steps:
     - do: typeMath
       name: r[2].mi
       value: x
-      expect: { shows: "[2] [] [x]" }
+      expect: { shows: "[2] [], [x]" }
     - do: typeMath
       name: n
       value: "1"
@@ -60,7 +60,7 @@ steps:
     - do: typeMath
       name: n
       value: "2"
-      expect: { shows: "[2] [] [x]" }
+      expect: { shows: "[2] [], [x]" }
 ```
 
 ```yaml case
@@ -179,13 +179,13 @@ steps:
     - do: typeText
       name: ti
       value: hello
-      expect: { shows: "[x+1] [hello] [false] x+1 hello false" }
+      expect: { shows: "[x+1] [hello] [false] x+1, hello, false" }
     - do: setBoolean
       name: bi
       value: true
-      expect: { shows: "[x+1] [hello] [true] x+1 hello true" }
+      expect: { shows: "[x+1] [hello] [true] x+1, hello, true" }
     - do: reload
-      expect: { shows: "[x+1] [hello] [true] x+1 hello true" }
+      expect: { shows: "[x+1] [hello] [true] x+1, hello, true" }
 ```
 
 ```yaml case
@@ -284,18 +284,18 @@ different contents).
 ```yaml case
 name: each iteration's work comes back to that iteration
 doenetML: <repeatForSequence name="r" length="3"><mathInput name="mi"/></repeatForSequence>
-expect: { shows: "[] [] []" }
+expect: { shows: "[], [], []" }
 steps:
     - do: typeMath
       name: r[2].mi
       value: x
-      expect: { shows: "[] [x] []" }
+      expect: { shows: "[], [x], []" }
     - do: typeMath
       name: r[3].mi
       value: y
-      expect: { shows: "[] [x] [y]" }
+      expect: { shows: "[], [x], [y]" }
     - do: reload
-      expect: { shows: "[] [x] [y]" }
+      expect: { shows: "[], [x], [y]" }
 ```
 
 ### SAVING-2.4: an input that isn't being edited shows its edit entered

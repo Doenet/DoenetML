@@ -2,6 +2,10 @@
 
 Status: proposed 2026-11-23.
 
+Amended by ADR 0121: what a student types into a text input is not
+interned; it is held by its input under an id of its own, and a text
+condition compares texts by content, not `Eq` on ids.
+
 An instruction may read the document's strings while a tick runs, and one
 kind of instruction may add a string: a **text-valued operator**, the join
 of a sequence's entries (`<text>$tl</text>`, a list's `text`) and a value's

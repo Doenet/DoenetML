@@ -107,6 +107,9 @@ export default class UpdateValue extends InlineComponent {
         });
     }
     static componentType = "updateValue";
+    // A button is drawn in its style's color, so with no style it is style
+    // 1, as a graphical object is (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
 
     static componentDocs = {
         summary: "Updates one or more state variables on a target component",
