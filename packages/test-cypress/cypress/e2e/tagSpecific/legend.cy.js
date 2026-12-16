@@ -382,7 +382,9 @@ describe("Legend Tag Tests", { tags: ["@group2"] }, function () {
 
         // JSXGraph paints a label a fixed color rather than letting it
         // inherit one, so a label left alone stays black over the dark box it
-        // now sits on. Both labels take the theme's text color instead.
+        // now sits on. Both labels take their style's dark-mode text color
+        // instead: the page's for the unstyled legend, and style 10's, which
+        // a style definition adds by starting from style 1, for the other.
         cy.contains(".jxgbox .JXGtext", "canvas background").should(
             "have.css",
             "color",
@@ -391,7 +393,7 @@ describe("Legend Tag Tests", { tags: ["@group2"] }, function () {
         cy.contains(".jxgbox .JXGtext", "authored background").should(
             "have.css",
             "color",
-            "rgb(255, 255, 255)",
+            "rgb(146, 180, 255)",
         );
 
         cy.setDarkMode("light");
