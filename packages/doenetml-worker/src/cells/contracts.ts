@@ -1561,7 +1561,7 @@ export const CONTRACTS: Record<string, Contract> = {
     },
     textInput: {
         props: (r, c) => ({
-            immediateValue: r.text(c, "value"),
+            immediateValue: r.text(c, "immediateValue"),
             ...inputPresentation(r, c),
             expanded: flag(r.table, c, "expanded"),
             validationState: "unvalidated",

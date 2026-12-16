@@ -117,8 +117,12 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 /// `updateValue`: the edit committed, `value` set to `immediateValue`.
 fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
-    let edit = view.value(at.immediateValue);
-    if edit.to_bits() == view.value(at.value).to_bits() {
+    let edit = view.value(at.immediateEdit);
+    // Read from the edit and its base, which are state; by content, since
+    // a typed text has an id of its own (ADR 0121).
+    if view.value(at.immediateBase).to_bits() != view.value(at.value).to_bits()
+        || view.text(at.immediateEdit) == view.text(at.value)
+    {
         return Vec::new();
     }
     vec![

@@ -295,16 +295,21 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             ],
         }),
     },
+    // The edit being typed, as a typed text (ADR 0121), and its entry
+    // (Enter, or leaving the input): the core keeps the edit apart from
+    // the value until it is entered (#3277).
     textInput: {
         updateImmediateValue: (t, c, { text }) => ({
-            kind: "request",
-            // Typed, not interned: the core holds the input's current text
-            // and drops the one before the last.
-            pairs: [[cellOf(t, c, "value"), t.core.typed_text(String(text))]],
+            kind: "act",
+            component: c,
+            action: "updateImmediateValue",
+            args: [t.core.typed_text(String(text))],
         }),
-        // The cells core keeps no separate immediate value: every keystroke
-        // was already the value.
-        updateValue: () => ({ kind: "none" }),
+        updateValue: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "updateValue",
+        }),
     },
     booleanInput: {
         updateBoolean: (t, c, { boolean }) => ({
@@ -492,6 +497,14 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // number is requested on its value.
     mathInput: {
         updateValue: (t, c, { text }) => {
+            // No text (a renderer's Enter or blur): a math input's edit
+            // typed is entered, as a textInput's is (#3277); a box (a
+            // matrix input's, a fraction input's) has none.
+            if (text === undefined) {
+                return t.componentType(c) === "mathInput"
+                    ? { kind: "act", component: c, action: "updateValue" }
+                    : { kind: "none" };
+            }
             const blank = String(text).trim() === "";
             const expr = cellOf(t, c, "expr");
             if (

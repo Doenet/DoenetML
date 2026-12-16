@@ -1,0 +1,115 @@
+//! A typed input's edit (#3277): what a student types into a `<textInput>`
+//! or a `<mathInput>` is its `immediateValue`, and `value` moves only when
+//! the edit is entered (`updateValue`, a blur or Enter). An edit typed
+//! against a value that has since moved is not entered over it, and an edit
+//! saved typed and not entered is entered on a reload (SAVING-2.4).
+//!
+//! Each document loads pruned, as a session does: a cell nothing reads is
+//! not computed there, so entering must read the edit's own state, not a
+//! derived `immediateValue` a pruned load leaves undefined.
+//!
+//! Why it earns CI time: an input that entered each keystroke, or entered a
+//! stale edit over a newer value, changes what a student submits; no other
+//! test types without entering.
+
+mod common;
+
+use cells_core::Document;
+use cells_core::testing::test_utils::load;
+use common::v;
+
+fn text(doc: &Document, name: &str, prop: &str) -> String {
+    doc.text_value(doc.cell(name, prop).unwrap())
+}
+
+/// What `name` renders: a paragraph showing a math input's value.
+fn shown(doc: &Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+fn type_text(doc: &mut Document, name: &str, s: &str) {
+    let id = doc.typed_text(s);
+    let c = doc.resolve_path(name).unwrap();
+    doc.act(c, "updateImmediateValue", &[id]);
+}
+
+fn type_math(doc: &mut Document, name: &str, s: &str) {
+    let h = doc.parse_math(s).unwrap();
+    let c = doc.resolve_path(name).unwrap();
+    doc.act(c, "updateImmediateValue", &[h]);
+}
+
+fn enter(doc: &mut Document, name: &str) {
+    let c = doc.resolve_path(name).unwrap();
+    doc.act(c, "updateValue", &[]);
+}
+
+#[test]
+fn a_text_edit_moves_value_only_when_entered() {
+    let mut doc = load(
+        r#"<textInput name="ti" prefill="a"/>
+           <p name="now">$ti.immediateValue</p><p name="was">$ti</p>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "ab");
+    assert_eq!(text(&doc, "ti", "immediateValue"), "ab");
+    assert_eq!(text(&doc, "ti", "value"), "a");
+    assert_eq!(v(&doc, "ti", "immediateValueChanged"), 1.0);
+    assert_eq!(v(&doc, "ti", "valueChanged"), 0.0);
+    enter(&mut doc, "ti");
+    assert_eq!(text(&doc, "ti", "value"), "ab");
+    assert_eq!(text(&doc, "ti", "immediateValue"), "ab");
+    assert_eq!(v(&doc, "ti", "valueChanged"), 1.0);
+}
+
+#[test]
+fn a_math_edit_moves_value_only_when_entered() {
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="x"/>
+           <p name="now">$mi.immediateValue</p><p name="was">$mi</p>"#,
+    )
+    .unwrap();
+    type_math(&mut doc, "mi", "x+1");
+    assert_eq!(shown(&doc, "now"), "x + 1");
+    assert_eq!(shown(&doc, "was"), "x");
+    enter(&mut doc, "mi");
+    assert_eq!(shown(&doc, "was"), "x + 1");
+    assert_eq!(shown(&doc, "now"), "x + 1");
+    assert_eq!(v(&doc, "mi", "valueChanged"), 1.0);
+}
+
+/// An edit typed against `a`, then `value` set to `z` by another input
+/// bound to it: entering does not write the stale edit over `z`, and the
+/// input shows `z`.
+#[test]
+fn a_stale_edit_is_not_entered_over_a_newer_value() {
+    let mut doc = load(
+        r#"<textInput name="ti" prefill="a"/>
+           <textInput name="other" bindValueTo="$ti"/>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "ab");
+    type_text(&mut doc, "other", "z");
+    enter(&mut doc, "other");
+    assert_eq!(text(&doc, "ti", "value"), "z");
+    enter(&mut doc, "ti");
+    assert_eq!(text(&doc, "ti", "value"), "z");
+    assert_eq!(text(&doc, "ti", "immediateValue"), "z");
+}
+
+/// Saved with an edit typed and not entered, a session reloads with the
+/// edit entered (SAVING-2.4): nothing is being edited after a reload.
+#[test]
+fn an_edit_saved_unentered_is_entered_on_reload() {
+    let src = r#"<textInput name="ti" prefill="a"/><mathInput name="mi" prefill="x"/>
+                 <p name="t">$ti</p><p name="m">$mi</p>"#;
+    let mut doc = load(src).unwrap();
+    type_text(&mut doc, "ti", "typed");
+    type_math(&mut doc, "mi", "2y");
+    assert_eq!(text(&doc, "ti", "value"), "a");
+    let saved = doc.save_state();
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(text(&fresh, "ti", "value"), "typed");
+    assert_eq!(shown(&fresh, "m"), "2 y");
+}
