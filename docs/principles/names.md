@@ -932,6 +932,10 @@ expectedFailures:
 name: a reference to a point inside a section in its own label is an error
 doenetML: <point name="a">(2,3)<label><section>$a</section></label></point><p>b</p>
 expect:
+    # NAMES-1.7 leaves which error open, and so where it is marked. A `diagnostics` check
+    # names its marks, so this one names where today's error, a cycle, is: at `$a`. That
+    # place is incidental; another error the principle allows, such as one at the
+    # `<section>` a `<label>` doesn't take, would satisfy it too, and this check would change.
     diagnostics:
         - { level: error, marks: $a }
 expectedFailures:

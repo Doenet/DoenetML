@@ -230,18 +230,37 @@ steps:
 ```
 
 ```yaml case
-name: a coordinate may be complex
-doenetML: <point name="C">(sqrt(-1), 1)</point>
+name: a coordinate may be complex, written or typed
+doenetML: |
+    <graph><point name="C">(sqrt(-1), 1)</point></graph>
+    <mathInput name="mi">$C</mathInput>
 expect:
     references:
         - { ref: $C.x, value: i }
         - { ref: $C.y, value: 1 }
+steps:
+    - do: typeMath
+      name: mi
+      value: (\sqrt{-1}, 2)
+      expect:
+          references:
+              - { ref: $C.x, value: i }
+              - { ref: $C.y, value: 2 }
+    - do: typeMath
+      name: mi
+      value: (-1, 2)
+      expect:
+          references:
+              - { ref: $C.x, value: -1 }
+              - { ref: $C.y, value: 2 }
 expectedFailures:
     cells:
         ref: "#3373"
-        reason: "the coordinate is NaN"
+        reason: "the coordinate is NaN, and a typed point with one isn't taken"
         fails:
             - "after the load: $C.x is"
+            - "after step 1 (typeMath): $C.x is"
+            - "after step 1 (typeMath): $C.y is"
 ```
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes
@@ -1049,6 +1068,50 @@ steps:
 ```
 
 ```yaml case
+name: the nearest of hidden lines and the points of a repeat
+doenetML: |
+    <graph>
+      <line name="l1" hide>y = x + 7</line>
+      <line name="l2" hide>y = x - 3</line>
+      <setup><sequence name="s" from="-10" to="10"/></setup>
+      <repeat name="r" for="$s" valueName="n"><point hide>($n,$n+2)</point></repeat>
+      <point name="P" xs="3 2"><constrainTo>$l1 $l2 $r</constrainTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [4, 1] }
+steps:
+    - do: drag
+      name: P
+      to: [9, -5]
+      expect:
+          renders:
+              P: { coords: [3.5, 0.5] }
+    - do: drag
+      name: P
+      to: [3.4, 5.5]
+      expect:
+          renders:
+              P: { coords: [3, 5] }
+    - do: drag
+      name: P
+      to: [-9, 8]
+      expect:
+          renders:
+              P: { coords: [-4, 3] }
+expectedFailures:
+    cells:
+        ref: "#3380, #2982"
+        reason: "a <repeat> in <constrainTo> is refused, so the point is an error, and hide on a <line> is unsupported"
+        fails:
+            - "after the load: renders P: it is not drawn"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l1\" hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l2\" hide>'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
+            - "after step 1 (drag): Error: no drag for a <_error>"
+```
+
+```yaml case
 name: a point of one dimension keeps its coordinate under a constraint made for two
 doenetML: |
     <graph>
@@ -1160,10 +1223,11 @@ steps:
 ```
 
 ```yaml case
-name: a grid's spacing from inputs; blank, no attraction applies
+name: a grid's spacing and thresholds from inputs; blank, no attraction applies
 doenetML: |
     <mathInput name="dx"/><mathInput name="dy"/>
-    <graph><point name="P" xs="1.5 3.9"><attractToGrid dx="$dx" dy="$dy"/></point></graph>
+    <mathInput name="xt" prefill="0.2"/><mathInput name="yt" prefill="0.2"/>
+    <graph><point name="P" xs="1.5 3.9"><attractToGrid dx="$dx" dy="$dy" xThreshold="$xt" yThreshold="$yt"/></point></graph>
 expect:
     renders:
         P: { coords: [1.5, 3.9] }
@@ -1186,6 +1250,24 @@ steps:
       expect:
           renders:
               P: { coords: [1.5, 3.9] }
+    - do: typeMath
+      name: yt
+      value: "1"
+      expect:
+          renders:
+              P: { coords: [1.5, 3] }
+    - do: typeMath
+      name: dx
+      value: "2"
+      expect:
+          renders:
+              P: { coords: [1.5, 3.9] }
+    - do: typeMath
+      name: xt
+      value: "1"
+      expect:
+          renders:
+              P: { coords: [2, 3] }
 ```
 
 ```yaml case
@@ -1270,6 +1352,62 @@ steps:
       expect:
           renders:
               P: { coords: [-3, 6] }
+```
+
+```yaml case
+name: attracted to the nearest of hidden lines and the points of a repeat, when near
+doenetML: |
+    <graph>
+      <line name="l1" hide>y = x + 7</line>
+      <line name="l2" hide>y = x - 3</line>
+      <setup><sequence name="s" from="-10" to="10"/></setup>
+      <repeat name="r" for="$s" valueName="n"><point hide>($n,$n+2)</point></repeat>
+      <point name="P" xs="3 2"><attractTo threshold="1">$l1 $l2 $r</attractTo></point>
+    </graph>
+expect:
+    renders:
+        P: { coords: [3, 2] }
+steps:
+    - do: drag
+      name: P
+      to: [3.1, 0.5]
+      expect:
+          renders:
+              P: { coords: [3.3, 0.3] }
+    - do: drag
+      name: P
+      to: [9, -5]
+      expect:
+          renders:
+              P: { coords: [9, -5] }
+    - do: drag
+      name: P
+      to: [3.1, 5.1]
+      expect:
+          renders:
+              P: { coords: [3, 5] }
+    - do: drag
+      name: P
+      to: [-9, 8]
+      expect:
+          renders:
+              P: { coords: [-9, 8] }
+    - do: drag
+      name: P
+      to: [-8.8, -2.3]
+      expect:
+          renders:
+              P: { coords: [-9.05, -2.05] }
+expectedFailures:
+    cells:
+        ref: "#3380, #2982"
+        reason: "a <repeat> in <attractTo> is refused, so the point is an error, and hide on a <line> is unsupported"
+        fails:
+            - "after the load: renders P: it is not drawn"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l1\" hide>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<line name=\"l2\" hide>'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" xs=\"3 2\">'
+            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ```yaml case

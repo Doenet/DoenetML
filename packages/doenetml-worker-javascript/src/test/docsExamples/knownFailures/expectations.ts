@@ -186,8 +186,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/point.mdx#61d7f73106": {
-            ref: "#2985, #3292",
-            reason: "applyStyleToLabel and maskLabel are unsupported attributes, no label or style is sent, and layer and maskLabel are no properties",
+            ref: "#2985, #3292, #3379",
+            reason: "applyStyleToLabel and maskLabel are unsupported attributes, so maskLabel is no property; no label or style is sent; layer is no property",
             fails: [
                 "after the load: shows",
                 "after the load: renders A: label",
