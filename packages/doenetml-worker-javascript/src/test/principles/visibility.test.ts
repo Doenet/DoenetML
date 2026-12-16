@@ -1,0 +1,543 @@
+/**
+ * What a viewer is sent under exam flags (#3307, ADR 0120's Decision 3): no
+ * answer information. Each principle case and docs example is loaded on the
+ * cells core with every display flag off (no correctness, no feedback, no
+ * hints, no solutions), its steps are run, and the flat DAST and every diff
+ * the bridge sends are read.
+ *
+ * - **Markers.** Before the load, the text under the source's answer-only
+ *   tags becomes a unique marker: what a `<solution>`, a `<givenAnswer>`
+ *   (outside a pretzel), a `<hint>`, a `<feedback>`, an `<award>`, a
+ *   `<when>` or a `<considerAsResponses>` holds, and an `<answer>`'s own
+ *   value (`<answer>x</answer>`; a pretzel's answers are shown). None may
+ *   reach the viewer: under these flags no step reveals any of them.
+ *   Content hidden by `hide` is not marked: its value takes part in what
+ *   is shown (VALUES-1, LISTS-1: a list counts a hidden entry, a copy of a
+ *   hidden text is drawn), so it is not answer information by itself.
+ *   The branches of a `<select>` and of a `<conditionalContent>`'s cases
+ *   are marked too, by branch: no more of them may show at once than the
+ *   select picks (its literal `numToSelect`, or 1) or one case.
+ * - **Order.** Whether the order an author wrote a choice input's choices
+ *   or a Parsons problem's blocks in can be read off what is sent.
+ *
+ * Each word or number of a marked text becomes a marker, a number, so
+ * the text keeps its shape wherever it lands (`(1,2)` stays a tuple,
+ * `$x = 3` a comparison) and the marker is drawn as itself. `true` and
+ * `false` are left as they are: a boolean has nothing to hide, and a
+ * number in their place would be a type error.
+ *
+ * Error boxes are not read: whether an error's message may quote the
+ * source under these flags is a decision still open (#3307).
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import {
+    lezerToDast,
+    normalizeDocumentDast,
+    type DastElement,
+    type DastNodes,
+    type DastRoot,
+} from "@doenet/parser";
+import {
+    initCellsCore,
+    loadCellsDocument,
+} from "../../../../doenetml-worker/src/cells/loadCellsCore";
+import {
+    CellsBridge,
+    type DisplayFlags,
+} from "../../../../doenetml-worker/src/cells/bridge";
+import { readCaseFiles, type Step } from "./specCases";
+import { stepActions } from "./runCase";
+import {
+    EXPECT_ERROR_MARKER,
+    docsFiles,
+    examplesInFiles,
+    exampleName,
+} from "../docsExamples/docsExamples";
+
+/** Every display flag off: what an exam would set. */
+const EXAM: DisplayFlags = {
+    showCorrectness: false,
+    showFeedback: false,
+    showHints: false,
+    solutionDisplayMode: "none",
+};
+
+/** The tags whose text is answer information. */
+const ANSWER_ONLY = new Set([
+    "solution",
+    "givenAnswer",
+    "hint",
+    "feedback",
+    "award",
+    "when",
+    "considerAsResponses",
+]);
+
+/** An `<answer>`'s own value: `<answer>x</answer>`, `<answer><math>…`. */
+const ANSWER_VALUES = new Set(["math", "text", "number", "boolean"]);
+
+const FIRST_MARKER = 71930001;
+
+/** Where each marker was put. */
+type Marks = {
+    /** Markers that must never be sent, with what they mark. */
+    never: Map<string, string>;
+    /** Each select's or conditionalContent's branches, by group: the most
+     * that may show at once, and each branch's markers. */
+    groups: { what: string; max: number; branches: string[][] }[];
+};
+
+function isElement(n: DastNodes): n is DastElement {
+    return n.type === "element";
+}
+
+function attrText(el: DastElement, name: string): string | undefined {
+    const a = (el.attributes as Record<string, any>)[name];
+    if (a === undefined) return undefined;
+    return (a.children ?? [])
+        .map((c: any) => (c.type === "text" ? c.value : "\u0000"))
+        .join("");
+}
+
+/** Rewrite `root`'s text under answer-only tags into markers, in place. */
+export function mark(root: DastRoot): Marks {
+    let next = FIRST_MARKER;
+    const marks: Marks = { never: new Map(), groups: [] };
+    // Every word or number of the text below `node` becomes a marker,
+    // collected in `into`.
+    const markAll = (node: DastNodes, into: string[]) => {
+        if (node.type === "text") {
+            node.value = node.value.replace(/[A-Za-z0-9_]+/g, (word) => {
+                if (/^(true|false)$/i.test(word)) return word;
+                const m = String(next++);
+                into.push(m);
+                return m;
+            });
+            return;
+        }
+        if (!isElement(node)) return;
+        for (const c of node.children) markAll(c as DastNodes, into);
+    };
+    const visit = (node: DastNodes, inPretzel: boolean) => {
+        if (!isElement(node)) return;
+        const pretzel = inPretzel || node.name === "pretzel";
+        const answerOnly =
+            ANSWER_ONLY.has(node.name) &&
+            !(node.name === "givenAnswer" && pretzel);
+        if (answerOnly) {
+            const into: string[] = [];
+            markAll(node, into);
+            for (const m of into) {
+                marks.never.set(m, `<${node.name}>`);
+            }
+            return;
+        }
+        if (node.name === "answer" && !pretzel) {
+            const into: string[] = [];
+            for (const c of node.children) {
+                if (
+                    c.type === "text" ||
+                    (isElement(c as DastNodes) &&
+                        ANSWER_VALUES.has((c as DastElement).name))
+                ) {
+                    markAll(c as DastNodes, into);
+                }
+            }
+            for (const m of into) marks.never.set(m, "<answer>'s value");
+        }
+        const branches =
+            node.name === "select"
+                ? node.children.filter(
+                      (c) =>
+                          isElement(c as DastNodes) &&
+                          (c as DastElement).name === "option",
+                  )
+                : node.name === "conditionalContent"
+                  ? node.children.filter(
+                        (c) =>
+                            isElement(c as DastNodes) &&
+                            ["case", "else"].includes((c as DastElement).name),
+                    )
+                  : [];
+        if (branches.length > 1) {
+            const n = Number(attrText(node, "numToSelect") ?? "1");
+            if (node.name === "conditionalContent" || Number.isInteger(n)) {
+                const group = {
+                    what: `<${node.name}>`,
+                    max: node.name === "select" ? n : 1,
+                    branches: branches.map((b) => {
+                        const into: string[] = [];
+                        markAll(b as DastNodes, into);
+                        return into;
+                    }),
+                };
+                marks.groups.push(group);
+            }
+            // A branch's own answer-only tags are marked as everywhere.
+        }
+        for (const c of node.children) visit(c as DastNodes, pretzel);
+    };
+    for (const c of root.children) visit(c as DastNodes, false);
+    return marks;
+}
+
+const MARKER = /7193\d{4}/g;
+
+/** What `sent` (a flat DAST's elements, or a diff's updates) holds but its
+ * error boxes, as text. */
+function sentText(sent: unknown[]): string {
+    return JSON.stringify(
+        sent.filter(
+            (e: any) =>
+                e?.type !== "error" && e?.newFlatDastElement?.type !== "error",
+        ),
+    );
+}
+
+/** The text of what a viewer of `root` sees now: the elements its root
+ * reaches through their children, error boxes left out. */
+function shownText(root: any): string {
+    const seen = new Set<number>();
+    const out: unknown[] = [];
+    const walk = (children: unknown[] = []) => {
+        for (const c of children) {
+            const id = (c as any)?.id;
+            if (typeof id !== "number" || seen.has(id)) continue;
+            seen.add(id);
+            const e = root.elements[id];
+            if (!e || e.type === "error") continue;
+            out.push({ ...e, children: undefined }, e.children ?? []);
+            walk(e.children);
+        }
+    };
+    walk(root.children);
+    return JSON.stringify(out);
+}
+
+/** What of `marks` `sent` breaks: a never-sent marker in it, or more of a
+ * group's branches than may show at once in `tree`. */
+function broken(marks: Marks, sent: string, tree?: string): string[] {
+    const found = new Set(sent.match(MARKER) ?? []);
+    const out: string[] = [];
+    for (const m of found) {
+        const what = marks.never.get(m);
+        if (what) out.push(`the text of a ${what} (${m})`);
+    }
+    if (tree !== undefined) {
+        const shown = new Set(tree.match(MARKER) ?? []);
+        for (const g of marks.groups) {
+            const n = g.branches.filter((b) =>
+                b.some((m) => shown.has(m)),
+            ).length;
+            if (n > g.max) {
+                out.push(
+                    `${n} branches of a ${g.what} at once (at most ${g.max})`,
+                );
+            }
+        }
+    }
+    return out;
+}
+
+type Source = {
+    name: string;
+    doenetML: string;
+    steps?: Step[];
+    variant?: number;
+};
+
+async function loadUnder(dast: DastRoot, variant?: number) {
+    const bridge = await loadCellsDocument(normalizeDocumentDast(dast), {
+        variant,
+    });
+    bridge.display = EXAM;
+    return bridge;
+}
+
+/** How many sources `leaks` loaded with something marked. */
+let checkedSources = 0;
+
+/** Load `source` with its text marked, run its steps, and return what the
+ * viewer was sent that it must not be. */
+async function leaks(source: Source): Promise<string[]> {
+    const dast = lezerToDast(source.doenetML);
+    const marks = mark(dast);
+    if (marks.never.size === 0 && marks.groups.length === 0) return [];
+    let bridge: CellsBridge;
+    try {
+        bridge = await loadUnder(dast, source.variant);
+    } catch {
+        // A source the cells core does not load sends nothing.
+        return [];
+    }
+    checkedSources++;
+    const out: string[] = [];
+    try {
+        let root: any = bridge.flatDast();
+        out.push(
+            ...broken(marks, sentText(root.elements), shownText(root)).map(
+                (b) => `at load: ${b}`,
+            ),
+        );
+        for (const [i, step] of (source.steps ?? []).entries()) {
+            if (step.do === "load" || step.do === "reload") break;
+            const id = bridge.resolveName(step.name);
+            const c = bridge._componentById.get(id);
+            if (c === undefined) break;
+            const type = bridge.table.componentType(c);
+            let sent = "";
+            try {
+                for (const action of stepActions("cells", step, id, type)) {
+                    const { payload } = bridge.dispatch(
+                        {
+                            component: type,
+                            componentIdx: action.componentIdx,
+                            actionName: action.actionName,
+                            args: action.args ?? {},
+                        },
+                        { strict: false },
+                    );
+                    sent += sentText(Object.values(payload));
+                }
+            } catch {
+                break;
+            }
+            root = bridge.flatDast();
+            out.push(
+                ...broken(
+                    marks,
+                    sent + sentText(root.elements),
+                    shownText(root),
+                ).map((b) => `after step ${i + 1} (${step.do}): ${b}`),
+            );
+        }
+    } finally {
+        bridge.core.free();
+    }
+    return [...new Set(out)];
+}
+
+/** What element `id` of `root` shows, as text: its props and what it holds,
+ * the element ids it names left out. */
+function content(root: any, id: number): string {
+    const e = root.elements[id];
+    if (!e) return "";
+    const props = { ...(e.data?.props ?? {}) };
+    delete props.id;
+    const children = (e.children ?? []).map((c: any) =>
+        typeof c === "string" ? c : content(root, c.id),
+    );
+    return JSON.stringify([e.name, props, children]);
+}
+
+/** The widgets of `root` whose order the display shuffles, each as the
+ * contents of its choices or blocks in the order they are sent: a choice
+ * input's choices in its children's order, a Parsons problem's blocks in
+ * its `blocks`' order. */
+function sentOrders(root: any): string[][] {
+    const out: string[][] = [];
+    for (const e of root.elements as any[]) {
+        if (e?.type !== "element") continue;
+        if (e.name === "choiceInput") {
+            out.push(
+                (e.children ?? [])
+                    .filter((c: any) => typeof c !== "string")
+                    .map((c: any) => content(root, c.id)),
+            );
+        } else if (e.name === "parsons") {
+            out.push(
+                (e.data?.props?.blocks ?? []).map((id: number) =>
+                    content(root, id),
+                ),
+            );
+        }
+    }
+    return out;
+}
+
+/** `dast` with each shuffled choice input's choices and each Parsons
+ * problem's blocks in the reverse of the order the author wrote them;
+ * whether it has any. */
+function reverseShuffled(dast: DastRoot): boolean {
+    let any = false;
+    const visit = (node: DastNodes) => {
+        if (!isElement(node)) return;
+        const shuffled =
+            (node.name === "choiceInput" &&
+                attrText(node, "shuffleOrder") !== undefined &&
+                attrText(node, "shuffleOrder")?.trim() !== "false") ||
+            node.name === "parsons";
+        if (shuffled) {
+            const item = node.name === "parsons" ? "block" : "choice";
+            const places = node.children
+                .map((c, i) => [c, i] as const)
+                .filter(
+                    ([c]) =>
+                        isElement(c as DastNodes) &&
+                        (c as DastElement).name === item,
+                );
+            if (places.length >= 3) {
+                any = true;
+                const reversed = places.map(([c]) => c).reverse();
+                places.forEach(([, i], k) => {
+                    node.children[i] = reversed[k];
+                });
+            }
+        }
+        for (const c of node.children) visit(c as DastNodes);
+    };
+    for (const c of dast.children) visit(c as DastNodes);
+    return any;
+}
+
+/** Whether the order `source`'s author wrote its shuffled choices or
+ * blocks in can be read off what is sent: whether reversing it in the
+ * source reverses what is sent. `undefined` when it has none to check. */
+async function orderRecoverable(source: Source): Promise<boolean | undefined> {
+    const reversedDast = lezerToDast(source.doenetML);
+    if (!reverseShuffled(reversedDast)) return undefined;
+    let a: CellsBridge, b: CellsBridge;
+    try {
+        a = await loadUnder(lezerToDast(source.doenetML), source.variant);
+    } catch {
+        return undefined;
+    }
+    try {
+        b = await loadUnder(reversedDast, source.variant);
+    } catch {
+        a.core.free();
+        return undefined;
+    }
+    try {
+        const [ordersA, ordersB] = [
+            sentOrders(a.flatDast()),
+            sentOrders(b.flatDast()),
+        ];
+        let checked = false;
+        for (const [k, orderA] of ordersA.entries()) {
+            const orderB = ordersB[k];
+            if (!orderB || orderA.length < 3) continue;
+            if (new Set(orderA).size !== orderA.length) continue;
+            checked = true;
+            if (
+                JSON.stringify([...orderA].reverse()) === JSON.stringify(orderB)
+            ) {
+                return true;
+            }
+        }
+        return checked ? false : undefined;
+    } finally {
+        a.core.free();
+        b.core.free();
+    }
+}
+
+const SOURCES: Source[] = [
+    ...readCaseFiles().flatMap(({ file, cases }) =>
+        cases.map((c) => ({
+            name: `${file}: ${c.name}`,
+            doenetML: c.doenetML,
+            steps: c.steps,
+            variant: c.variants?.[0],
+        })),
+    ),
+    ...examplesInFiles(docsFiles())
+        .filter((e) => !e.meta.includes(EXPECT_ERROR_MARKER))
+        .map((e) => ({ name: exampleName(e), doenetML: e.source })),
+];
+
+beforeAll(async () => {
+    // As a viewer runs it: the development checks off.
+    CellsBridge.strict = false;
+    await initCellsCore(
+        fs.readFileSync(
+            path.resolve(
+                import.meta.dirname,
+                "../../../../cells-core/pkg/cells_wasm_bg.wasm",
+            ),
+        ),
+    );
+});
+
+describe("what a viewer is sent under exam flags (#3307)", () => {
+    it("marks what it must check", () => {
+        // The marking sees every kind it is meant to: a guard against a
+        // change to the parser's DAST that would make it mark nothing.
+        const marks = mark(
+            lezerToDast(
+                `<solution>a</solution><hint>b</hint><feedback>c</feedback><givenAnswer>d</givenAnswer><answer>e<award><when>f</when></award></answer><select><option>h</option><option>i</option></select>`,
+            ),
+        );
+        expect([...marks.never.values()]).toEqual([
+            "<solution>",
+            "<hint>",
+            "<feedback>",
+            "<givenAnswer>",
+            "<answer>'s value",
+            "<award>",
+        ]);
+        expect(marks.groups).toHaveLength(1);
+    });
+
+    it("sends no given answer under exam flags", async () => {
+        // The case #3307 found: a given answer's content was sent whatever
+        // the flags, until the bridge took it for a solution.
+        expect(
+            await leaks({
+                name: "given answer",
+                doenetML: `<givenAnswer><p>secret</p></givenAnswer>`,
+            }),
+        ).toEqual([]);
+    });
+
+    it("sends no answer information for any case or docs example", async () => {
+        const failures: string[] = [];
+        for (const source of SOURCES) {
+            for (const leak of await leaks(source)) {
+                failures.push(`${source.name}: ${leak}`);
+            }
+        }
+        expect(failures).toEqual([]);
+        // A guard against marking nothing: 324 sources had something to
+        // mark when this was written.
+        expect(checkedSources).toBeGreaterThan(200);
+    }, 600_000);
+
+    describe("the order an author wrote shuffled choices and blocks in", () => {
+        /** Each source with shuffled choices or blocks to check, and
+         * whether their authored order can be read off what is sent. */
+        let checking: Promise<[string, boolean][]> | undefined;
+        const checked = () =>
+            (checking ??= (async () => {
+                const out: [string, boolean][] = [];
+                for (const source of SOURCES) {
+                    const recoverable = await orderRecoverable(source);
+                    if (recoverable !== undefined) {
+                        out.push([source.name, recoverable]);
+                    }
+                }
+                return out;
+            })());
+
+        it("has shuffled choices and blocks to check", async () => {
+            expect((await checked()).length).toBeGreaterThan(0);
+        }, 600_000);
+
+        // Expected to fail (#3307): choices and blocks are sent in the order
+        // the author wrote them, with ids in that order, and `choiceOrder`
+        // and `initialOrder` only permute what is drawn. Whether they are
+        // sent in display order instead is still to be decided.
+        it.fails(
+            "cannot be read off what is sent",
+            async () => {
+                const recoverable = (await checked())
+                    .filter(([, r]) => r)
+                    .map(([name]) => name);
+                expect(recoverable).toEqual([]);
+            },
+            600_000,
+        );
+    });
+});
