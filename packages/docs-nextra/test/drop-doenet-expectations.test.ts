@@ -50,6 +50,55 @@ describe("dropDoenetExpectations", () => {
         expect(out).toContain("yaml-without-expect");
     });
 
+    it("drops the blocks from the page's source, which Nextra's Copy page button copies", async () => {
+        const page = [
+            "# Page",
+            "",
+            "```doenet-example",
+            "<p>Hello</p>",
+            "```",
+            "",
+            "```yaml expect",
+            "expect: { shows: Hello }",
+            "```",
+            "",
+            "Prose.",
+            "",
+            "<div>",
+            "  ```doenet-example",
+            "  <p>Inside</p>",
+            "  ```",
+            "  ```yaml expect",
+            "  expect: { shows: Inside }",
+            "  ```",
+            "</div>",
+        ].join("\n");
+        let source = "";
+        const keepSource = () => (_tree: unknown, file: { value: unknown }) => {
+            source = String(file.value);
+        };
+        await compile(page, {
+            remarkPlugins: [dropDoenetExpectations, keepSource],
+        });
+        expect(source).toBe(
+            [
+                "# Page",
+                "",
+                "```doenet-example",
+                "<p>Hello</p>",
+                "```",
+                "",
+                "Prose.",
+                "",
+                "<div>",
+                "  ```doenet-example",
+                "  <p>Inside</p>",
+                "  ```",
+                "</div>",
+            ].join("\n"),
+        );
+    });
+
     it("throws on an expectation that doesn't follow an example", async () => {
         await expect(
             compiled("Prose.\n\n```yaml expect\nexpect: {}\n```\n", "p.mdx"),

@@ -21,10 +21,14 @@ const EXAMPLE_LANGUAGES = [
  * example's code block. Run it before the plugins that wrap the examples, so
  * that the example is still a code block. The runner checks the
  * expectation's form when it finds the examples.
+ *
+ * Also drops the blocks from the page's source text (`file.value`), which
+ * Nextra exports as the page's `sourceCode` for its "Copy page" button.
  */
 export const dropDoenetExpectations: Plugin<void[], MdastRoot, MdastRoot> =
     function () {
         return (tree, file) => {
+            const dropped: [number, number][] = [];
             const visit = (parent: { children?: any[] }) => {
                 const children = parent.children;
                 if (!Array.isArray(children)) return;
@@ -41,6 +45,14 @@ export const dropDoenetExpectations: Plugin<void[], MdastRoot, MdastRoot> =
                                 `${file?.path ?? "(a page)"}:${line}: an expectation (\`yaml expect\`) that doesn't follow an example: write it right after the example it is about`,
                             );
                         }
+                        const start = node.position?.start?.offset;
+                        const end = node.position?.end?.offset;
+                        if (
+                            typeof start === "number" &&
+                            typeof end === "number"
+                        ) {
+                            dropped.push([start, end]);
+                        }
                         children.splice(i, 1);
                         i--;
                         continue;
@@ -49,6 +61,9 @@ export const dropDoenetExpectations: Plugin<void[], MdastRoot, MdastRoot> =
                 }
             };
             visit(tree);
+            if (dropped.length > 0 && typeof file?.value === "string") {
+                file.value = withoutRanges(file.value, dropped);
+            }
         };
     };
 
@@ -59,4 +74,19 @@ function isExpectation(node: any) {
         typeof node.meta === "string" &&
         node.meta.trim() === "expect"
     );
+}
+
+/** `text` without each range `[start, end)` of `ranges` (in order, not
+ * overlapping), each with the blank lines and indentation before it, so the
+ * example's closing fence is followed by what followed the block. */
+function withoutRanges(text: string, ranges: [number, number][]) {
+    let out = "";
+    let kept = 0;
+    for (const [start, end] of ranges) {
+        let from = start;
+        while (from > kept && /\s/.test(text[from - 1])) from--;
+        out += text.slice(kept, from);
+        kept = end;
+    }
+    return out + text.slice(kept);
 }
