@@ -2576,15 +2576,33 @@ function underCheckWork(r: Reads, c: number): boolean {
     return false;
 }
 
+/** Whether `c`, a `<givenAnswer>`, is a pretzel problem's: its content is
+ * then the answer the student matches, shown with the problem, not an
+ * answer revealed on request. */
+function inPretzel(table: CellsTable, c: number): boolean {
+    const p = table.parent(c);
+    return p !== null && table.componentType(p) === "pretzelProblem";
+}
+
+/** Whether `c` of type `type` reveals what it holds on request, as a
+ * solution does: a `<solution>`, or a `<givenAnswer>` outside a pretzel
+ * (#3307). The display flags withhold it (`solutionDisplayMode` `"none"`),
+ * and what it holds is sent only once it is open (PLACEMENT-1.5). */
+export function revealsOnRequest(
+    table: CellsTable,
+    c: number,
+    type: string,
+): boolean {
+    return (
+        type === "solution" || (type === "givenAnswer" && !inPretzel(table, c))
+    );
+}
+
 // Inside a pretzel, a problem's given answer is its content alone, drawn
 // beside another problem's statement, as the current core's pretzel draws
 // it (a `span` of its content); elsewhere, a solution named "Answer".
 {
     const givenAnswer = CONTRACTS.givenAnswer;
-    const inPretzel = (table: CellsTable, c: number) => {
-        const p = table.parent(c);
-        return p !== null && table.componentType(p) === "pretzelProblem";
-    };
     CONTRACTS.givenAnswer = {
         ...givenAnswer,
         name: (table, c, inGraph) =>

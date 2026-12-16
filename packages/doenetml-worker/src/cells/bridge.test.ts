@@ -3355,7 +3355,9 @@ describe("values, chemistry, markup and math operators", () => {
             ["<insert>", "added"],
             ".",
         ]);
-        expect(answer).toEqual(["<solution>", ["<p>", "3"]]);
+        // Closed, it holds nothing yet: what it holds is sent once it is
+        // opened, as a solution's is (#3307).
+        expect(answer).toBe("<solution>");
         expect((byName(root, "solution")[0] as any).data.props).toMatchObject({
             sectionName: "Answer",
             open: false,
