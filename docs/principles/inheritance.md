@@ -597,6 +597,8 @@ authors ask for one.
 | `<group styleNumber="3"><text name="t">a</text><group styleNumber="4"><text name="u">b</text></group><text name="v" styleNumber="2">c</text></group><p>$t.styleNumber $u.styleNumber $v.styleNumber</p>` | shows `a b c 3 4 2` |
 | `<text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>` | shows `a [graph] 0 1` |
 | `<graph><point name="P" styleNumber="2"><label name="l">A</label></point><point><label name="m">B</label></point></graph><p>$l.styleNumber $m.styleNumber</p>` | shows `[graph] 2 1` |
+| `<section styleNumber="0"><graph><point name="P">(1,2)<label>A</label></point></graph></section>` | draws `P` in style 1: a blue marker, and its label `A` in style 1's blue text color |
+| `<graph><point name="P">(1,2)<label styleNumber="0">A</label></point></graph>` | draws `P` with a blue marker and its label `A` in the page's text color |
 | `<group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>` | shows `x y x, y 3 2` |
 | `<list hide="false"><math hide>1</math><math>2</math></list>` | shows `2` |
 | `<graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>` | shows `[graph] (1, 2) [graph] 2 3` |
@@ -619,7 +621,8 @@ INHERITANCE-2.4, ANSWERS-1.4, LISTS-1.5, REFERENCES-1.5.
 they are attributes the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a component with no
 `styleNumber` written takes the source's default style, not the container it sits in), #3221
 (`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside), #3313 (in the JavaScript
-core, a copy whose `styleNumber` becomes 0 through a reference takes style 1, not its source's).
+core, a copy whose `styleNumber` becomes 0 through a reference takes style 1, not its source's, and
+is drawn in it).
 
 **Cases.**
 
@@ -884,6 +887,104 @@ doenetML: <p><point name="P"/></p><p>$P.styleNumber $P.textColor</p>
 expect: { shows: "(0, 0) 1 blue" }
 expectedFailures:
     cells: { ref: "#2983", reason: "styleNumber and textColor aren't properties" }
+```
+
+```yaml case
+name: what is drawn when a style 0 around a point stops at it
+doenetML: <section styleNumber="0"><graph><point name="P">(1,2)<label>A</label></point></graph></section>
+expect:
+    renders:
+        P:
+            style:
+                markerColor: "#1f5dff"
+                markerColorDarkMode: "#648FFF"
+                labelColor: "#2963FF"
+                labelColorDarkMode: "#92B4FF"
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no label and no style" }
+```
+
+```yaml case
+name: what is drawn for styleNumber="0" written on a point
+doenetML: <graph><point name="P" styleNumber="0">(1,2)</point></graph>
+expect:
+    renders:
+        P: { style: { markerColor: "#1f5dff", markerColorDarkMode: "#648FFF" } }
+    diagnostics:
+        - { level: error, marks: styleNumber="0", code: doenet-e0108 }
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no style; also no error at styleNumber=\"0\" (#3163)" }
+```
+
+```yaml case
+name: what is drawn while a style 0 from an input reaches a point, and after it changes
+doenetML: <mathInput name="n" prefill="0"/><graph><point name="P" styleNumber="$n">(1,2)<label>A</label></point></graph>
+expect:
+    renders:
+        P:
+            style:
+                markerColor: "#1f5dff"
+                markerColorDarkMode: "#648FFF"
+                labelColor: "#2963FF"
+                labelColorDarkMode: "#92B4FF"
+    diagnostics:
+        - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          renders:
+              P:
+                  style:
+                      markerColor: "#D4042D"
+                      markerColorDarkMode: "#F1466A"
+                      labelColor: "#D4042D"
+                      labelColorDarkMode: "#FF7A7A"
+          diagnostics: []
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no label and no style; also no info at styleNumber=\"$n\" (#2983)" }
+```
+
+```yaml case
+name: a point's label is drawn in the text color of the point's style
+doenetML: <graph><point name="P" styleNumber="3">(1,2)<label>A</label></point></graph>
+expect:
+    renders:
+        P:
+            style:
+                markerColor: "#a6510c"
+                labelColor: "#BE5A0E"
+                labelColorDarkMode: "#FFA94D"
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no label and no style" }
+```
+
+```yaml case
+name: a label's own styleNumber="0" draws it in the page's text color, beside a marker in style 1
+doenetML: <graph><point name="P">(1,2)<label styleNumber="0">A</label></point></graph>
+expect:
+    renders:
+        P:
+            style:
+                markerColor: "#1f5dff"
+                labelColor: black
+                labelColorDarkMode: white
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no label and no style" }
+```
+
+```yaml case
+name: what is drawn for a copy whose style number becomes 0 at run time
+doenetML: <mathInput name="mi" prefill="0"/><graph><point name="S" styleNumber="4">(1,2)</point><point name="C" extend="$S" styleNumber="$mi"/></graph>
+expect:
+    renders:
+        C: { style: { markerColor: "#644CD6", markerColorDarkMode: "#9F8FE8", markerStyle: diamond } }
+    diagnostics:
+        - { level: info, marks: styleNumber="$mi", code: doenet-i0048 }
+expectedFailures:
+    js: { ref: "#3313", reason: "the copy is drawn in style 1, the tag's default, not its source's 4" }
+    cells: { ref: "#3292", reason: "a point is sent with no style; also no info at styleNumber=\"$mi\" (#2983)" }
 ```
 
 ```yaml case
