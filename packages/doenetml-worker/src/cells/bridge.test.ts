@@ -124,9 +124,21 @@ describe("flat DAST", () => {
             .filter((c: any) => typeof c !== "string")
             .map((c: any) => (root.elements[c.id] as any).data.props);
         expect(drawn).toEqual([
-            { x: { math_object: "1" }, y: { math_object: "2" } },
-            { x: { math_object: "3" }, y: { math_object: "4" } },
-            { x: { math_object: "9" }, y: { math_object: "10" } },
+            {
+                x: { math_object: "1" },
+                y: { math_object: "2" },
+                selectedStyle: expect.any(Object),
+            },
+            {
+                x: { math_object: "3" },
+                y: { math_object: "4" },
+                selectedStyle: expect.any(Object),
+            },
+            {
+                x: { math_object: "9" },
+                y: { math_object: "10" },
+                selectedStyle: expect.any(Object),
+            },
         ]);
         expect(paragraphs(root).slice(-1)[0]).toEqual([
             "<point>\\left( 1, 2 \\right)",
@@ -204,7 +216,11 @@ describe("flat DAST", () => {
         // coordinates as `Math`.
         expect(props("point")).toEqual([
             { coordsLatex: "\\left( 1, 2 \\right)" },
-            { x: { math_object: "3" }, y: { math_object: "4" } },
+            {
+                x: { math_object: "3" },
+                y: { math_object: "4" },
+                selectedStyle: expect.any(Object),
+            },
         ]);
         expect(props("graph")[0]).toMatchObject({ xMin: -5 });
         expect(props("textInput")[0]).toMatchObject({ immediateValue: "hi" });
@@ -613,8 +629,16 @@ describe("renderer actions", () => {
         const drawn = points();
         expect(drawn).toHaveLength(6);
         expect(drawn.slice(2, 4)).toEqual([
-            { x: { math_object: "-3" }, y: { math_object: "4" } },
-            { x: { math_object: "1" }, y: { math_object: "2" } },
+            {
+                x: { math_object: "-3" },
+                y: { math_object: "4" },
+                selectedStyle: expect.any(Object),
+            },
+            {
+                x: { math_object: "1" },
+                y: { math_object: "2" },
+                selectedStyle: expect.any(Object),
+            },
         ]);
         const ids = byName(root, "point").map((e) => e.data.id);
         const move = (id: number, x: number, y: number) =>
@@ -2430,6 +2454,7 @@ describe("derived geometry", () => {
         expect(props(crossing)).toEqual({
             x: { math_object: "1" },
             y: { math_object: "1" },
+            selectedStyle: expect.any(Object),
         });
         expect(childIds(graph.children)).toContain(crossing.data.id);
         // The same line: no crossing.
@@ -2461,6 +2486,7 @@ describe("derived geometry", () => {
         expect(props(first)).toEqual({
             x: { math_object: "4" },
             y: { math_object: "4" },
+            selectedStyle: expect.any(Object),
         });
         const before = childIds(graph.children);
         expect(before).toContain(first.data.id);
@@ -2533,6 +2559,7 @@ describe("derived geometry", () => {
         expect(props(stable)).toEqual({
             x: { math_object: "4" },
             y: { math_object: "0" },
+            selectedStyle: expect.any(Object),
             open: false,
             switchable: true,
         });

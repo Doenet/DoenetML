@@ -947,6 +947,13 @@ impl Core {
         self.doc.style_number(CompIdx::new(idx)).0
     }
 
+    /// Whether a reader may drag component `idx`: its `draggable` is not
+    /// 0 and neither `fixed` nor `fixLocation` holds it. False for no
+    /// component.
+    pub fn movable(&self, idx: u32) -> bool {
+        (idx as usize) < self.doc.n_components() && self.doc.movable(CompIdx::new(idx))
+    }
+
     /// The style of component `idx` (`selectedStyle`, ADR 0084), every
     /// key, as JSON: what its style number means in its scope's table,
     /// with its own override attributes over it. Empty for no component.
