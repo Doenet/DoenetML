@@ -3,7 +3,7 @@
 //! per tag, with the attributes it accepts and the props a reference
 //! reads (#2956).
 //!
-//! Usage: cells-schema [<path>]   to the file, or to standard output.
+//! Usage: `cells-schema [<path>]`, to the file or to standard output.
 
 fn main() {
     let json = serde_json::to_string_pretty(&cells_core::components::schema())
