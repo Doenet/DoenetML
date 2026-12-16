@@ -161,12 +161,18 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) typed_slots: Vec<(SlotId, ValueType)>,
     pub(in crate::build) components: ComponentTable,
     pub(in crate::build) slot_base: Vec<SlotId>,
+    /// Per component, its elided ports, a bit each (ADR 0123): port `pi`
+    /// is its slot at `pi` less the elided ports before it.
+    pub(in crate::build) elided_ports: Vec<u64>,
+    /// The one slot every elided port reads (ADR 0123); its cell is the
+    /// dead cell. None until a component elides a port.
+    pub(in crate::build) elided: Option<SlotId>,
     /// Per component, how many of its slots are public props when that is
     /// not its type table's count (an element whose list holds points).
     /// NONE: the table's.
     pub(in crate::build) n_public: Vec<u32>,
     pub(in crate::build) sources: ChunkVec<BuiltSource>,
-    /// Owning component of each slot (prop index = `slot - slot_base[comp]`).
+    /// Owning component of each slot (its port: [`Slots::port_of`]).
     pub(in crate::build) slot_comp: ChunkVec<CompIdx>,
     pub(in crate::build) op_inputs: Vec<SlotId>,
     /// Carried over from the previous build and extended.
@@ -272,11 +278,16 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) typed_slots: Vec<(SlotId, ValueType)>,
     pub(in crate::build) components: ComponentTable,
     pub(in crate::build) slot_base: Vec<SlotId>,
+    /// Per component, its elided ports, a bit each (ADR 0123): port `pi`
+    /// is its slot at `pi` less the elided ports before it.
+    pub(in crate::build) elided_ports: Vec<u64>,
+    /// The one slot every elided port reads; its cell is the dead cell.
+    pub(in crate::build) elided: Option<SlotId>,
     /// Per component, how many of its slots are public props when that is
     /// not its type table's count. NONE: the table's.
     pub(in crate::build) n_public: Vec<u32>,
     pub(in crate::build) sources: ChunkVec<BuiltSource>,
-    /// Owning component of each slot (prop index = `slot - slot_base[comp]`).
+    /// Owning component of each slot (its port: [`Slots::port_of`]).
     pub(in crate::build) slot_comp: ChunkVec<CompIdx>,
     pub(in crate::build) op_inputs: Vec<SlotId>,
     /// Carried over from the previous build and extended.
@@ -323,6 +334,8 @@ pub(in crate::build) struct Slots<'s> {
     compiled: CompiledRef<'s>,
     components: &'s ComponentTable,
     slot_base: &'s [SlotId],
+    elided_ports: &'s [u64],
+    elided: Option<SlotId>,
     n_public: &'s [u32],
     slot_comp: &'s ChunkVec<CompIdx>,
     comp_instance: &'s [InstanceId],
@@ -358,6 +371,8 @@ impl<'c> Builder<'c> {
             typed_slots,
             components,
             slot_base,
+            elided_ports,
+            elided,
             n_public,
             sources,
             slot_comp,
@@ -388,6 +403,8 @@ impl<'c> Builder<'c> {
             typed_slots,
             components,
             slot_base,
+            elided_ports,
+            elided,
             n_public,
             sources,
             slot_comp,
@@ -416,6 +433,8 @@ impl<'c> Builder<'c> {
             compiled: self.compiled,
             components: &self.components,
             slot_base: &self.slot_base,
+            elided_ports: &self.elided_ports,
+            elided: self.elided,
             n_public: &self.n_public,
             slot_comp: &self.slot_comp,
             comp_instance: &self.comp_instance,
@@ -432,6 +451,8 @@ impl Expanded<'_> {
             compiled: self.compiled,
             components: &self.components,
             slot_base: &self.slot_base,
+            elided_ports: &self.elided_ports,
+            elided: self.elided,
             n_public: &self.n_public,
             slot_comp: &self.slot_comp,
             comp_instance: &self.comp_instance,
@@ -443,6 +464,48 @@ impl Expanded<'_> {
 /// The slots as expand laid them out: what a slot is called, and the template
 /// slot of an element's, which a port's attributes and saved state are keyed by.
 impl Slots<'_> {
+    /// The slot of port `pi` of `comp`: the build's elided slot for an
+    /// elided port, else its slot at `pi` less the elided ports before it
+    /// (ADR 0123).
+    #[inline]
+    pub(in crate::build) fn slot(&self, comp: CompIdx, pi: usize) -> SlotId {
+        let base = self.slot_base[comp.index()];
+        let mask = self.elided_ports[comp.index()];
+        if mask == 0 {
+            return base.offset(pi);
+        }
+        if pi < 64 && mask >> pi & 1 == 1 {
+            return self.elided.expect("an elided port has the elided slot");
+        }
+        let before = if pi >= 64 {
+            mask.count_ones()
+        } else {
+            (mask & ((1 << pi) - 1)).count_ones()
+        };
+        base.offset(pi - before as usize)
+    }
+
+    /// The port of `comp` that slot `slot`, one of `comp`'s own, holds:
+    /// the inverse of [`slot`](Self::slot).
+    #[inline]
+    pub(in crate::build) fn port_of(&self, comp: CompIdx, slot: SlotId) -> usize {
+        let r = slot.index() - self.slot_base[comp.index()].index();
+        let mask = self.elided_ports[comp.index()];
+        if mask == 0 {
+            return r;
+        }
+        let mut left = r;
+        for pi in 0..64 {
+            if mask >> pi & 1 == 0 {
+                if left == 0 {
+                    return pi;
+                }
+                left -= 1;
+            }
+        }
+        64 + left
+    }
+
     /// How many public props component `comp` has: its type table's, then
     /// two per point of its list.
     #[inline]
@@ -477,7 +540,7 @@ impl Slots<'_> {
         if comp == CompIdx::NONE {
             return format!("(anonymous slot {slot})");
         }
-        let pi = slot.index() - self.slot_base[comp.index()].index();
+        let pi = self.port_of(comp, slot);
         match self
             .components
             .shape(comp)
@@ -507,7 +570,7 @@ impl Slots<'_> {
         let inst = self.instances[i.index()];
         let tpl = &self.compiled.plans.templates[inst.template.index()];
         let (el, plan) = (tpl.row(inst.elem), tpl.plan(inst.elem));
-        let pi = slot.get() - self.slot_base[comp.index()].get();
+        let pi = self.port_of(comp, slot) as u32;
         if pi as usize >= plan.props.len().max(el.component_type.prop_defs().len()) {
             return None;
         }
@@ -535,7 +598,7 @@ impl Slots<'_> {
     ) -> (ScopeId, TemplateSlot, (ElemKey, u32)) {
         let comp = self.slot_comp[slot.index()];
         let inst = self.instances[self.comp_instance[comp.index()].index()];
-        let pi = slot.get() - self.slot_base[comp.index()].get();
+        let pi = self.port_of(comp, slot) as u32;
         let sealed = self.compiled.plans.templates[inst.template.index()]
             .sealed
             .elems[inst.elem.index()];
@@ -599,6 +662,8 @@ impl<'c> Builder<'c> {
                 settings_from: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
+            elided_ports: Vec::with_capacity(guess),
+            elided: None,
             n_public: Vec::with_capacity(guess),
             sources: ChunkVec::with_chunks_for(slots),
             slot_comp: ChunkVec::with_chunks_for(slots),
@@ -667,6 +732,7 @@ impl<'c> Builder<'c> {
         self.comp_instance.push(InstanceId::NONE);
         self.comp_repeat.push(RepeatIdx::NONE);
         self.slot_base.push(SlotId::NONE);
+        self.elided_ports.push(0);
         self.n_public.push(NONE);
         self.allocate_slots(idx, n_slots);
         idx
@@ -732,13 +798,24 @@ impl<'c> Builder<'c> {
         let missing = self.missing_slot();
         for pi in 0..n {
             let s = self.slot(comp, pi);
-            self.sources[s.index()] = BuiltSource::Alias(missing);
+            self.set_source(s, BuiltSource::Alias(missing));
         }
     }
 
+    /// The slot of port `prop_index` of `comp`: the one place a port
+    /// becomes a slot ([`Slots::slot`]).
     #[inline]
     pub(in crate::build) fn slot(&self, comp: CompIdx, prop_index: usize) -> SlotId {
-        self.slot_base[comp.index()].offset(prop_index)
+        self.slots().slot(comp, prop_index)
+    }
+
+    /// Set slot `s`'s source. The elided slot keeps its own: what a port
+    /// no build gives a slot would be wired to is never computed.
+    #[inline]
+    pub(in crate::build) fn set_source(&mut self, s: SlotId, source: BuiltSource) {
+        if Some(s) != self.elided {
+            self.sources[s.index()] = source;
+        }
     }
 
     pub(in crate::build) fn set_children(&mut self, comp: CompIdx, kids: &[ChildEntry]) {
@@ -906,8 +983,27 @@ impl<'c> Builder<'c> {
                 ListLen::Points(_) | ListLen::Entries(..) => plan.n_public(el.component_type),
                 ListLen::None | ListLen::AsReferent => None,
             };
+            // A pruned build gives a port of a value of its own that is
+            // neither live nor writable no slot (ADR 0123): the element
+            // takes only its kept ports'. A copy whose slots come with its
+            // referent's keeps them all.
+            let mask = match plan.list {
+                ListLen::AsReferent => 0,
+                _ => self.compiled.plans.templates[t.index()]
+                    .checked
+                    .kept
+                    .mask(e),
+            };
+            let n_alloc = n_slots - mask.count_ones() as usize;
             let comp =
-                self.new_component(el.component_type, el.name, parent, el.node, scope, n_slots);
+                self.new_component(el.component_type, el.name, parent, el.node, scope, n_alloc);
+            if mask != 0 {
+                self.elided_ports[comp.index()] = mask;
+                if self.elided.is_none() {
+                    // Its cell is the dead cell: nothing live reads it.
+                    self.elided = Some(self.anon_slot(BuiltSource::Const(f64::NAN), scope));
+                }
+            }
             if let Some(n) = n_public {
                 self.n_public[comp.index()] = n as u32;
             }
@@ -1267,7 +1363,7 @@ impl<'c> Builder<'c> {
             let Some(by) = held.get(&comp) else {
                 continue;
             };
-            let port = s.index() - self.slot_base[comp.index()].index();
+            let port = self.slots().port_of(comp, s);
             let flags: Vec<SlotId> = by
                 .iter()
                 .filter(|(_, spares)| !spares.contains(&(port as u16)))
@@ -1280,7 +1376,7 @@ impl<'c> Builder<'c> {
                 && !own(self, comp, t)
             {
                 let key = (t, flags.clone());
-                self.sources[s.index()] = match copies.get(&key) {
+                let source = match copies.get(&key) {
                     // The slot another element held alike copies it to.
                     Some(&first) => BuiltSource::Alias(first),
                     None => {
@@ -1288,6 +1384,7 @@ impl<'c> Builder<'c> {
                         self.op_source(OpSpec::Copy, &[t])
                     }
                 };
+                self.set_source(s, source);
             }
             for f in flags {
                 self.holds.push((s, f));
@@ -1321,7 +1418,8 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 let s = self.slot(idx, ty.scalar_prop().expect("a value"));
-                self.sources[s.index()] = BuiltSource::Alias(self.missing_slot());
+                let source = BuiltSource::Alias(self.missing_slot());
+                self.set_source(s, source);
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
@@ -1332,18 +1430,18 @@ impl<'c> Builder<'c> {
                 let coords = ty.default_sel().expect("a point's coordinates");
                 for (&pi, &coord) in coords.parts().iter().zip(&targets) {
                     let s = self.slot(idx, usize::from(pi));
-                    self.sources[s.index()] = BuiltSource::Alias(coord);
+                    self.set_source(s, BuiltSource::Alias(coord));
                 }
                 for (name, v) in crate::components::MADE_POINT {
                     if let Some(i) = ty.prop_index(name) {
                         let s = self.slot(idx, i);
-                        self.sources[s.index()] = BuiltSource::Const(v);
+                        self.set_source(s, BuiltSource::Const(v));
                     }
                 }
                 // Its presentation settings written as a text: none (ADR 0089).
                 for i in ty.setting_props() {
                     let s = self.slot(idx, i);
-                    self.sources[s.index()] = BuiltSource::Const(crate::program::MISSING);
+                    self.set_source(s, BuiltSource::Const(crate::program::MISSING));
                 }
             }
             (target, Some(prop)) => {
@@ -1366,7 +1464,7 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = component_type;
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
-                self.sources[s.index()] = BuiltSource::Alias(targets[0]);
+                self.set_source(s, BuiltSource::Alias(targets[0]));
             }
             (target, None) => {
                 let referent = self.single_component(target, plan)?;
@@ -1410,12 +1508,13 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, defs.len());
         for (pi, def) in defs.iter().enumerate() {
             let s = self.slot(idx, pi);
-            self.sources[s.index()] = match rt.prop_index(rt.value_alias(as_type, def.name)) {
+            let source = match rt.prop_index(rt.value_alias(as_type, def.name)) {
                 Some(rp) if rp < self.slots().n_public(referent) => {
                     BuiltSource::Alias(self.slot(referent, rp))
                 }
                 _ => BuiltSource::Alias(self.missing_slot()),
             };
+            self.set_source(s, source);
         }
     }
 
@@ -1432,7 +1531,8 @@ impl<'c> Builder<'c> {
         self.allocate_slots(idx, n);
         for pi in 0..n {
             let s = self.slot(idx, pi);
-            self.sources[s.index()] = BuiltSource::Alias(self.slot(referent, pi));
+            let source = BuiltSource::Alias(self.slot(referent, pi));
+            self.set_source(s, source);
         }
     }
 
@@ -1508,18 +1608,18 @@ impl<'c> Builder<'c> {
                     let coords = ty.default_sel().expect("a list point's coordinates");
                     for (&pi, coord) in coords.parts().iter().zip([x, y]) {
                         let s = self.slot(pt, usize::from(pi));
-                        self.sources[s.index()] = BuiltSource::Alias(coord);
+                        self.set_source(s, BuiltSource::Alias(coord));
                     }
                     for (name, v) in crate::components::MADE_POINT {
                         if let Some(i) = ty.prop_index(name) {
                             let s = self.slot(pt, i);
-                            self.sources[s.index()] = BuiltSource::Const(v);
+                            self.set_source(s, BuiltSource::Const(v));
                         }
                     }
                     // Its presentation settings written as a text: none (ADR 0089).
                     for i in ty.setting_props() {
                         let s = self.slot(pt, i);
-                        self.sources[s.index()] = BuiltSource::Const(crate::program::MISSING);
+                        self.set_source(s, BuiltSource::Const(crate::program::MISSING));
                     }
                     kids.push(ChildEntry::comp(pt));
                 }
@@ -1719,6 +1819,11 @@ impl<'c> Builder<'c> {
                 .is_off();
         for pi in 0..n_props {
             let s = self.slot(comp, pi);
+            // An elided port is never computed: nothing plans its source
+            // (ADR 0123).
+            if Some(s) == self.elided {
+                continue;
+            }
             // What the cell holds is the port's type (ADR 0032).
             let port_type = self
                 .compiled
@@ -1753,7 +1858,7 @@ impl<'c> Builder<'c> {
                 }
                 plan => self.plan_source(plan, inst, pi)?,
             };
-            self.sources[s.index()] = source;
+            self.set_source(s, source);
         }
         Ok(())
     }
