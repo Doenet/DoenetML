@@ -466,7 +466,7 @@ expectedFailures:
 name: a list holding a group of several, in brackets in a math, is a type mismatch
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><math>($l)</math></p>
 expect:
-    shows: 1 x ＿
+    shows: 1 x (＿)
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
 expectedFailures:
