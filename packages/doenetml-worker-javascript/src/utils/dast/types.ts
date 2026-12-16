@@ -501,6 +501,16 @@ export type AttributeDefinition<T> = {
      * (INHERITANCE-1.5, `utils/defaultStyleNumber.ts`).
      */
     fallBackIgnoresValues?: unknown[];
+    /**
+     * Set by the developer in the attribute definition: values the attribute
+     * can't take. Written in place, such a value is an error at load (a
+     * check of its own, as `graphicalStyleNumberAtLoad.ts`); reached through
+     * a reference, the attribute is read as if it weren't written, with
+     * `doenet-i0048` at the attribute while it has the value: an info when
+     * the value can change, a warning when the DoenetML decides it
+     * (DIAGNOSTICS-2.2, DIAGNOSTICS-2.8). A graphical object can't take style 0.
+     */
+    invalidValues?: unknown[];
     /** when create the `createComponentOfType`, give it these attributes */
     attributesForCreatedComponent?: Record<string, string>;
     /** when create the `createComponentOfType`, copy these attributes from the parent */

@@ -1,5 +1,6 @@
 import type { ComponentIdx } from "@doenet/utils";
 import { codedDiagnostic } from "../utils/diagnostics";
+import { levelFromSource } from "../utils/decidedByDoenetML";
 import type Core from "../Core";
 import {
     preprocessAttributesObject,
@@ -1300,6 +1301,15 @@ function _buildAttributeValueDependency(
                 ...(attributeSpecification.notFromReferenceSource
                     ? { notFromReferenceSource: true }
                     : {}),
+                // the level of the diagnostic about a value the attribute
+                // can't take (`invalidValues`): an info while it comes from a
+                // value that can change, a warning when the DoenetML decides
+                // it (DIAGNOSTICS-2.2). Read with the attribute component,
+                // so a component with no such attribute has no more
+                // dependencies.
+                ...(attributeSpecification.invalidValues
+                    ? { withDecidedByDoenetML: true }
+                    : {}),
             },
         };
     }
@@ -1711,14 +1721,73 @@ function _buildAttributeDerivedDefinitions({
                 parentValueIsSet(dependencyValues, usedDefault))
         );
 
-    const definition = function ({
+    // A value the attribute can't take (`invalidValues`), which reaches it
+    // only through a reference (one written in place is an error at load,
+    // as `styleNumber="0"` on a graphical object), is read as if the
+    // attribute weren't written, with a diagnostic at the attribute while it
+    // has that value (DIAGNOSTICS-2.8, DIAGNOSTICS-2.9).
+    const invalidValueWritten = (dependencyValues: any, usedDefault: any) =>
+        attributeSpecification.invalidValues !== undefined &&
+        Boolean(dependencyValues.attributeComponent) &&
+        !usedDefault.attributeComponent?.[stateVariableForAttributeValue!] &&
+        attributeSpecification.invalidValues.includes(
+            dependencyValues.attributeComponent.stateValues[
+                stateVariableForAttributeValue!
+            ],
+        );
+
+    const definition = function (args: any) {
+        const result = definitionOfValue(args);
+        if (attributeSpecification.invalidValues === undefined) {
+            return result;
+        }
+        const { dependencyValues, usedDefault, essentialValues } = args;
+        if (!invalidValueWritten(dependencyValues, usedDefault)) {
+            // none now: one given before goes
+            return { ...result, conditionDiagnostics: [] };
+        }
+        const attributeComponent = dependencyValues.attributeComponent;
+        const valueUsed =
+            result.setValue?.[varName] ??
+            essentialValues[varName] ??
+            attributeSpecification.defaultValue;
+        return {
+            ...result,
+            conditionDiagnostics: [
+                codedDiagnostic({
+                    type: levelFromSource(attributeComponent.decidedByDoenetML),
+                    code: "doenet-i0048",
+                    args: {
+                        value: String(
+                            attributeComponent.stateValues[
+                                stateVariableForAttributeValue!
+                            ],
+                        ),
+                        attribute: attrName,
+                        default: String(valueUsed),
+                    },
+                    ...(attributeComponent.position
+                        ? {
+                              position: attributeComponent.position,
+                              sourceDoc: attributeComponent.sourceDoc,
+                          }
+                        : {}),
+                }),
+            ],
+        };
+    };
+
+    const definitionOfValue = function ({
         dependencyValues,
         usedDefault,
         essentialValues,
     }: any) {
         let attributeValue;
         let readsPrimitive = false;
-        if (readsAttributeComponent(dependencyValues, usedDefault)) {
+        if (
+            readsAttributeComponent(dependencyValues, usedDefault) &&
+            !invalidValueWritten(dependencyValues, usedDefault)
+        ) {
             // The `attributeComponent` dependency is wired only when
             // `createComponentOfType` is set (see the call sites'
             // `returnDependencies`), which is exactly when

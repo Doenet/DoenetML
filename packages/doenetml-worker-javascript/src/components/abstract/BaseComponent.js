@@ -837,6 +837,11 @@ export default class BaseComponent {
                 createStateVariable: "styleNumber",
                 defaultValue: defaultStyleNumber(this),
                 fallBackIgnoresValues: styleNumbersNotInherited(this),
+                // a 0 reached through a reference (`styleNumber="$n"`) is
+                // read as if `styleNumber` weren't written, with an info
+                ...(this.drawsInStyleColors
+                    ? { invalidValues: styleNumbersNotInherited(this) }
+                    : {}),
                 public: true,
                 fallBackToParentStateVariable: "styleNumber",
                 fallBackToSourceCompositeStateVariable: "styleNumber",

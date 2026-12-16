@@ -761,4 +761,184 @@ describe("Style 0, the page's text @group4", async () => {
             expect(await colors()).eqls(["#BE5A0E", "#BE5A0E", "#BE5A0E"]);
         },
     );
+
+    // `textColor`, `textStyleDescription` and the other style properties
+    // report the object's own style, wherever it is drawn (decided in
+    // review). Drawn as text, its coordinates are in the text color of its
+    // container's style. A point in a `<p styleNumber="4">` with none of its
+    // own inherits 4, so there the two agree; one with its own
+    // `styleNumber="2"` reports style 2, and an unstyled one in a plain `<p>`
+    // reports style 1, while both are drawn in the `<p>`'s text color.
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+        "a graphical object's style properties report its own style, not the style it is drawn in as text",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<p name="p1" styleNumber="4"><point name="P" styleNumber="2">(1,2)</point> <point name="Q">(3,4)</point></p>
+<p name="p2"><point name="R">(5,6)</point></p>
+<p name="q">$P.styleNumber, $P.textColor, $P.textStyleDescription; $Q.styleNumber, $Q.textColor; $R.styleNumber, $R.textColor, $R.textStyleDescription</p>
+`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const own: Record<string, [number, string, string]> = {
+                P: [2, "red", "red"],
+                Q: [4, "purple", "purple"],
+                R: [1, "blue", "blue"],
+            };
+            for (const [
+                name,
+                [styleNumber, color, description],
+            ] of Object.entries(own)) {
+                const sv =
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect(sv.styleNumber, name).eq(styleNumber);
+                expect(sv.textColor, name).eq(color);
+                expect(sv.textStyleDescription, name).eq(description);
+            }
+            expect(
+                stateVariables[await resolvePathToNodeIdx("q")].stateValues
+                    .text,
+            ).eq("2, red, red; 4, purple; 1, blue, blue");
+            // drawn in the `<p>`'s text color, through the math standing for
+            // each point in the `<p>`
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            async function colorsDrawn(name: string) {
+                return rendererState[
+                    await resolvePathToNodeIdx(name)
+                ].childrenInstructions
+                    .filter((child: any) => child?.componentIdx !== undefined)
+                    .map((child: any) => {
+                        const sv =
+                            rendererState[child.componentIdx].stateValues;
+                        return (sv.textStyleWhereDrawn ?? sv.selectedStyle)
+                            .textColor;
+                    });
+            }
+            expect(await colorsDrawn("p1")).eqls(["#644CD6", "#644CD6"]);
+            expect(await colorsDrawn("p2")).eqls(["black"]);
+        },
+    );
+
+    // A 0 that reaches a graphical object's `styleNumber` through a reference
+    // is judged as the document runs (DIAGNOSTICS-2.8): while it is 0, the
+    // attribute is read as not written, with an info at it that goes when
+    // the value changes (DIAGNOSTICS-2.9); when the DoenetML decides the 0,
+    // it is a warning (DIAGNOSTICS-2.2).
+    it(
+        "a style 0 that reaches a graphical object through a reference is read as not written, with an info that follows the value",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<mathInput name="mi" prefill="0"/>
+<graph styleNumber="3"><point name="P" styleNumber="$mi">(1,2)</point></graph>
+<graph><point name="Q" styleNumber="$mi">(1,2)</point><circle name="c" styleNumber="$mi"/></graph>
+<text name="t" styleNumber="$mi">a</text>
+`,
+            });
+            async function state() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const result: Record<string, [number, string]> = {};
+                for (const name of ["P", "Q", "c", "t"]) {
+                    const sv =
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues;
+                    result[name] = [sv.styleNumber, sv.selectedStyle.textColor];
+                }
+                return result;
+            }
+            // as if `styleNumber` weren't written: the graph's 3 for P, the
+            // default 1 for Q and c; text can take 0
+            expect(await state()).eqls({
+                P: [3, "#BE5A0E"],
+                Q: [1, "#2963FF"],
+                c: [1, "#2963FF"],
+                t: [0, "black"],
+            });
+            function infos() {
+                return getDiagnosticsByType(core)
+                    .infos.filter((d: any) => d.code === "doenet-i0048")
+                    .map((d: any) => [
+                        d.position.start.line,
+                        d.position.start.column,
+                        d.message,
+                    ]);
+            }
+            expect(infos()).eqls([
+                [
+                    3,
+                    40,
+                    "Invalid value `0` for attribute `styleNumber`, using value `3`",
+                ],
+                [
+                    4,
+                    24,
+                    "Invalid value `0` for attribute `styleNumber`, using value `1`",
+                ],
+                [
+                    4,
+                    72,
+                    "Invalid value `0` for attribute `styleNumber`, using value `1`",
+                ],
+            ]);
+
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await state()).eqls({
+                P: [2, "#D4042D"],
+                Q: [2, "#D4042D"],
+                c: [2, "#D4042D"],
+                t: [2, "#D4042D"],
+            });
+            expect(infos()).eqls([]);
+
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect((await state()).Q).eqls([1, "#2963FF"]);
+            expect(infos()).toHaveLength(3);
+        },
+    );
+
+    // A reference from inside a graph that isn't fixed counts as one that can
+    // change (DIAGNOSTICS-2.2's exceptions), so the 0 is decided here in a
+    // fixed graph and on a button.
+    it(
+        "a style 0 the DoenetML decides, reaching a graphical object through a reference, is a warning",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<number name="n">0</number><graph fixed><point name="P" styleNumber="$n"/></graph><number name="m">1</number><updateValue name="uv" target="$m" newValue="2" styleNumber="$n"/>`,
+            });
+            for (const name of ["P", "uv"]) {
+                const sv = await stateValuesOf(
+                    core,
+                    resolvePathToNodeIdx,
+                    name,
+                );
+                expect(sv.styleNumber, name).eq(1);
+            }
+            const { errors, warnings, infos } = getDiagnosticsByType(core);
+            expect(errors).eqls([]);
+            expect(infos.map((d: any) => d.code)).eqls([]);
+            expect(warnings.map((d: any) => d.code)).eqls([
+                "doenet-i0048",
+                "doenet-i0048",
+            ]);
+        },
+    );
 });

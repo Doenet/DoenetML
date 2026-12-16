@@ -562,14 +562,19 @@ What follows from the rule for each attribute:
   `styleNumber="0"` returns a component inside a styled container to the page's text. An author
   can't redefine style 0: `<styleDefinition styleNumber="0">` is an error. Style 0 draws no graphics,
   so what draws in a style's colors doesn't inherit it (a 0 around it stops there, and it takes
-  style 1), and `styleNumber="0"` written on it is an error. A label takes its object's style,
+  style 1), and `styleNumber="0"` written on it is an error. A 0 that reaches it through a
+  reference is judged as the document runs (DIAGNOSTICS-2.8): while it is 0, `styleNumber` is read
+  as if it weren't written, with an info at it that goes when the value changes (DIAGNOSTICS-2.9),
+  or a warning when the DoenetML decides the 0 (DIAGNOSTICS-2.2). A label takes its object's style,
   written or default; its own wins. In a graph, an object and its label are in the object's style.
   Outside a graph, an object drawn as text (a point's coordinates, a vector, a line's equation, an
   angle, a function's formula) is in the text color of its container's style, as a `<text>` there
-  would be; its own `styleNumber`, written or default, doesn't color that text, and its
-  `styleNumber` property still reports it. One written on the object where it is drawn as text is an
-  info, which says to wrap the object in `<text styleNumber="…">` to color it; a reference such as
-  `$P` that carries its source's `styleNumber` is not.
+  would be; its own `styleNumber`, written or default, doesn't color that text. Its `styleNumber`,
+  `textColor`, `textStyleDescription` and other style properties report its own style wherever it
+  is drawn: `<p><point name="P"/></p>` is drawn in the page's text color and `$P.textColor` is
+  style 1's. A `styleNumber` written on the object where it is drawn as text is an info, which says
+  to wrap the object in `<text styleNumber="…">` to color it; a reference such as `$P` that carries
+  its source's `styleNumber` is not.
 - Through a reference, attribute by attribute: INHERITANCE-2.4.
 
 A list's own attributes act on its entries as a container's do: they fill in what an entry's source
@@ -822,6 +827,50 @@ doenetML: <section styleNumber="0"><graph><point name="P"/></graph><text name="t
 expect: { shows: "[graph] a 1 0" }
 expectedFailures:
     cells: { ref: "#3163", reason: "styleNumber isn't a property: $P.styleNumber is an error" }
+```
+
+```yaml case
+name: a style 0 from an input is read as no styleNumber on a graphical object, with an info that follows the value
+doenetML: <mathInput name="n" prefill="0"/><graph><point name="P" styleNumber="$n"/></graph><group styleNumber="$n"><graph><point name="Q"/></graph></group><p>$P.styleNumber $Q.styleNumber</p>
+expect:
+    shows: "[0] [graph] [graph] 1 1"
+    diagnostics:
+        - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
+steps:
+    - do: typeMath
+      name: n
+      value: "2"
+      expect:
+          shows: "[2] [graph] [graph] 2 2"
+          diagnostics: []
+    - do: typeMath
+      name: n
+      value: "0"
+      expect:
+          shows: "[0] [graph] [graph] 1 1"
+          diagnostics:
+              - { level: info, marks: styleNumber="$n", code: doenet-i0048 }
+expectedFailures:
+    cells: { ref: "#2983", reason: "styleNumber isn't a property: $P.styleNumber is an error; no info at styleNumber=\"$n\"" }
+```
+
+```yaml case
+name: a style 0 the DoenetML decides through a reference is a warning on a graphical object
+doenetML: <number name="n">0</number><graph fixed><point name="P" styleNumber="$n"/></graph><p>$P.styleNumber</p>
+expect:
+    shows: "0 [graph] 1"
+    diagnostics:
+        - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
+expectedFailures:
+    cells: { ref: "#2983", reason: "styleNumber isn't a property: $P.styleNumber is an error; no warning at styleNumber=\"$n\"" }
+```
+
+```yaml case
+name: a graphical object drawn as text reports its own style's text color
+doenetML: <p><point name="P"/></p><p>$P.styleNumber $P.textColor</p>
+expect: { shows: "(0, 0) 1 blue" }
+expectedFailures:
+    cells: { ref: "#2983", reason: "styleNumber and textColor aren't properties" }
 ```
 
 ```yaml case
