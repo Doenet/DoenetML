@@ -35,6 +35,7 @@ import {
 } from "../../../../doenetml-worker/src/cells/bridge";
 import { CONTRACTS } from "../../../../doenetml-worker/src/cells/contracts";
 import { readCaseFiles, type Step } from "./specCases";
+import { namedFailuresProblem, type NamedFailure } from "./namedFailures";
 import { stepActions } from "./runCase";
 import {
     EXPECT_ERROR_MARKER,
@@ -55,10 +56,12 @@ const EXAM: DisplayFlags = {
 const COMPARED_AT_LEAST = 290;
 
 /**
- * Sources whose difference is known, each naming the #3307 audit row it
- * answers and what the bridge does: the view does not port that.
+ * Sources whose difference from the bridge is known, by source name: each
+ * names the #3307 audit row it answers (`ref`), what the bridge does that
+ * the view does not port (`reason`), and what differs (`fails`, as
+ * `./namedFailures.ts` reads them).
  */
-const ALLOWED: Map<string, { row: string; bridge: string }> = new Map();
+const ALLOWED: Map<string, NamedFailure> = new Map();
 
 /** Props that name another element by its id. */
 const ID_PROPS = new Set(["title", "captionChild"]);
@@ -362,8 +365,17 @@ async function differencesOf(sources: Source[], display: DisplayFlags) {
         const outcome = await compare(source, display);
         if (outcome.kind === "skipped") continue;
         compared++;
+        const allowed = ALLOWED.get(source.name);
+        if (allowed) {
+            const problem = namedFailuresProblem(
+                outcome.differences,
+                allowed,
+                `ALLOWED "${source.name}"`,
+            );
+            if (problem) out.push(`${source.name}: ${problem}`);
+            continue;
+        }
         if (outcome.differences.length === 0) continue;
-        if (ALLOWED.has(source.name)) continue;
         out.push(`${source.name}:\n  ${outcome.differences.join("\n  ")}`);
     }
     return { out, compared };
