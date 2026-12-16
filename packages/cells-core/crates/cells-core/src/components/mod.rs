@@ -31,7 +31,10 @@ pub(crate) mod chemistry;
 pub use containers::SECTION_TAGS;
 pub use decl::*;
 pub use shape::ListShape;
-pub use types::{AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want};
+pub use types::{
+    AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
+    accepted_attributes, prop_names, schema,
+};
 
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's

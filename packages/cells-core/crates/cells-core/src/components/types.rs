@@ -684,7 +684,7 @@ pub use places::{OVERRIDES, Place, Want};
 
 #[path = "types.export.rs"]
 mod export;
-pub use export::export;
+pub use export::{accepted_attributes, export, prop_names, schema};
 
 #[cfg(test)]
 #[path = "types.test.rs"]
