@@ -13,7 +13,8 @@
  * As the cells worker's `HeadlessCore`, it has no grading
  * (`getAnswers` and `getDocumentCredit` reject: the API keeps credit as
  * last submitted, not if submitted now, Decision 5), no `loadState` (a
- * saved state is restored when a core is created) and no `notUnique`.
+ * saved state is restored when a core is created), no `notUnique`, and no
+ * `showReference` yet (it rejects, and `options.references` is ignored).
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import {
@@ -155,7 +156,11 @@ async function createCore(
     }
 
     return {
-        capabilities: { loadState: false, grading: false },
+        capabilities: {
+            loadState: false,
+            grading: false,
+            showReference: false,
+        },
         variantIndex: doc.variant.index,
         numVariants: doc.variant.count,
 
@@ -229,6 +234,12 @@ async function createCore(
         async getDocumentCredit() {
             throw Error(
                 "getDocumentCredit is not supported by the cells core (capabilities.grading is false).",
+            );
+        },
+
+        async showReference() {
+            throw Error(
+                "showReference is not supported by the cells core yet (capabilities.showReference is false).",
             );
         },
 
