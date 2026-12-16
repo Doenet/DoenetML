@@ -273,8 +273,12 @@ async function main() {
         wasm_bytes: await wasmBytes(api),
     });
 
-    progress("tick");
-    await timeTicks(api, manifest.steps);
+    // A document with no action its manifest can name is measured for its
+    // load alone (`steps: []`).
+    if (manifest.steps.length) {
+        progress("tick");
+        await timeTicks(api, manifest.steps);
+    }
 
     if (manifest.check) {
         progress("check");
