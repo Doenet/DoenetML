@@ -66,11 +66,13 @@ impl Document {
             return Vec::new();
         }
         let n = self.n_components();
-        let mut by_node: HashMap<NodeId, CompIdx> = HashMap::new();
+        // Every component made from a node: one per iteration of a repeat
+        // around it, each of which shows the error (DIAGNOSTICS-1.2).
+        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::new();
         for c in CompIdx::below(n) {
             let node = self.components.dast_node[c.index()];
             if node != NodeId::NONE {
-                by_node.entry(node).or_insert(c);
+                by_node.entry(node).or_default().push(c);
             }
         }
         let rendered = self.shown_components();
@@ -89,10 +91,10 @@ impl Document {
             }
             // The component made for the cause, else for the nearest
             // element around it (an attribute's tag, a case not made).
-            let Some((k, c)) = chain
+            let Some((k, cs)) = chain
                 .iter()
                 .enumerate()
-                .find_map(|(k, a)| by_node.get(a).map(|&c| (k, c)))
+                .find_map(|(k, a)| by_node.get(a).map(|cs| (k, cs)))
             else {
                 continue;
             };
@@ -101,12 +103,18 @@ impl Document {
             } else {
                 BoxPlace::After
             };
-            let (at, place) = self.move_out(c, place, &rendered);
-            out.push(ErrorBox {
-                diagnostic: *i,
-                at,
-                place,
-            });
+            for &c in cs {
+                let (at, place) = self.move_out(c, place, &rendered);
+                let error_box = ErrorBox {
+                    diagnostic: *i,
+                    at,
+                    place,
+                };
+                // Iterations a box moves out of to one place share it.
+                if !out.contains(&error_box) {
+                    out.push(error_box);
+                }
+            }
         }
         out
     }
