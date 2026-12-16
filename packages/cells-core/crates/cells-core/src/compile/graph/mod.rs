@@ -238,12 +238,19 @@ pub(crate) enum Def {
     Alias(GraphNode),
     /// An operator over its inputs, in order; for a vector operator, its
     /// first output.
-    Op(GraphOp, Vec<GraphNode>),
+    Op(Box<GraphOp>, Box<[GraphNode]>),
     /// Output `k` of the vector operator at the node.
     VecOut(GraphNode, u8),
 }
 
 impl Def {
+    /// Operator `op` over `inputs`, boxed: every node of the template graph
+    /// has a definition, so its largest variant sets the size of all of
+    /// them (#3021).
+    pub(crate) fn op(op: GraphOp, inputs: Vec<GraphNode>) -> Def {
+        Def::Op(Box::new(op), inputs.into_boxed_slice())
+    }
+
     /// What the definition reads: an alias its target, an operator its
     /// inputs, a vector output its head.
     pub(crate) fn reads(&self) -> &[GraphNode] {
@@ -537,6 +544,19 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         need: None,
         walk_need: (Vec::new(), false),
     };
+    // A node per port of every template stamped once, about the slots the
+    // plans sealed, with an eighth to spare; `node` grows past it by an
+    // eighth rather than doubling, since a load's heap peaks while the
+    // graph is held (#3021).
+    let guess: usize = c
+        .plans
+        .templates
+        .iter()
+        .map(|t| t.sealed.n_slots as usize)
+        .sum();
+    let guess = guess + guess / 8;
+    s.g.nodes.reserve_exact(guess);
+    s.g.defs.reserve_exact(guess);
     s.stamp(TemplateId::new(0));
     s.resolve_all();
     s.finish();
@@ -619,7 +639,13 @@ pub(super) struct Stamp<'c> {
 impl<'c> Stamp<'c> {
     /// A new node.
     pub(super) fn node(&mut self, template: TemplateId, kind: NodeKind) -> GraphNode {
-        let n = GraphNode::from_index(self.g.nodes.len());
+        let len = self.g.nodes.len();
+        if len == self.g.nodes.capacity() {
+            let more = (len / 8).max(1);
+            self.g.nodes.reserve_exact(more);
+            self.g.defs.reserve_exact(more);
+        }
+        let n = GraphNode::from_index(len);
         self.g.nodes.push(Node { template, kind });
         self.g.defs.push(Def::Unset);
         n
@@ -669,7 +695,7 @@ impl<'c> Stamp<'c> {
 
     /// A node in template `t` holding operator `spec` over `inputs`.
     pub(super) fn op(&mut self, t: TemplateId, spec: OpSpec, inputs: Vec<GraphNode>) -> GraphNode {
-        self.value(t, Def::Op(GraphOp::Spec(spec), inputs))
+        self.value(t, Def::op(GraphOp::Spec(spec), inputs))
     }
 
     /// The read `u -> v` carries `label` when that is not the identity,
@@ -724,12 +750,12 @@ impl<'c> Stamp<'c> {
     pub(super) fn reading(&mut self, inputs: &[GraphNode], t: TemplateId) -> Def {
         match inputs {
             [] => unreachable!("a stand-in reads something"),
-            [x] => Def::Op(GraphOp::Spec(OpSpec::Copy), vec![*x]),
+            [x] => Def::op(GraphOp::Spec(OpSpec::Copy), vec![*x]),
             [rest @ .., last] => {
                 let acc = rest[1..]
                     .iter()
                     .fold(rest[0], |acc, &x| self.op(t, OpSpec::Max, vec![acc, x]));
-                Def::Op(GraphOp::Spec(OpSpec::Max), vec![acc, *last])
+                Def::op(GraphOp::Spec(OpSpec::Max), vec![acc, *last])
             }
         }
     }
@@ -996,7 +1022,7 @@ impl<'c> Stamp<'c> {
                 let pos = self.constant((cases.len() + 1) as f64);
                 self.set(
                     active,
-                    Def::Op(GraphOp::Spec(OpSpec::Eq), vec![choice, pos]),
+                    Def::op(GraphOp::Spec(OpSpec::Eq), vec![choice, pos]),
                 );
                 cases.push(case);
                 self.stamp(b);
@@ -1106,7 +1132,7 @@ impl<'c> Stamp<'c> {
                 Some(choice) => {
                     let n = byte(members.len());
                     let inputs = std::iter::once(choice).chain(branch).collect();
-                    Def::Op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
+                    Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
                 }
             };
             // One kind of value in every branch, which the stand-in holds.
@@ -1239,7 +1265,7 @@ impl<'c> Stamp<'c> {
                 Leaf::GivenText(id) => Def::Given(Some(id.map_or(f64::NAN, StrId::to_value))),
                 // A handle, the engine's.
                 Leaf::GivenMath(tree) => {
-                    self.origin = tree.clone().map(MathOrigin::Tree);
+                    self.origin = tree.as_deref().cloned().map(MathOrigin::Tree);
                     Def::Given(tree.is_none().then_some(f64::NAN))
                 }
                 Leaf::Const(v) => Def::Const(Some(*v)),
@@ -1292,7 +1318,7 @@ impl<'c> Stamp<'c> {
                         }
                         inputs.push(input);
                     }
-                    Def::Op(GraphOp::Spec(*spec), inputs)
+                    Def::op(GraphOp::Spec(**spec), inputs)
                 }
                 Flow::VecOut(head, k) => Def::VecOut(self.g.port(t, e, head.index()), *k),
                 Flow::Math(id) => {
@@ -1334,7 +1360,7 @@ impl<'c> Stamp<'c> {
                             .expect("a math's value stands for its expr")
                             .at;
                         let expr = self.g.port(t, e, usize::from(at));
-                        Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)), vec![expr])
+                        Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)), vec![expr])
                     } else {
                         let id = self.instantiate(*id, t);
                         if let Expr::Num(v) = *self.x.get(id) {
@@ -1366,7 +1392,7 @@ impl<'c> Stamp<'c> {
                 Flow::ValueOf(expr, numeric) => {
                     if self.port_type(t, e, expr.index()) == PortType::Math {
                         let expr = self.g.port(t, e, expr.index());
-                        Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)), vec![expr])
+                        Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)), vec![expr])
                     } else {
                         Def::Alias(self.g.port(t, e, numeric.index()))
                     }
@@ -1710,17 +1736,20 @@ impl<'c> Stamp<'c> {
             // A choose holds what its branches hold (ADR 0041); an entry
             // inside a math handle is math.
             None => match &self.g.defs[n.index()] {
-                Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Entry)), _) => PortType::Math,
-                Def::Op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })), inputs) => {
-                    let mut kind = PortType::Num;
-                    for &input in &inputs[1..] {
-                        match self.value_type_within(input, depth - 1) {
-                            PortType::Num => {}
-                            k => kind = k,
+                Def::Op(op, inputs) => match **op {
+                    GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
+                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
+                        let mut kind = PortType::Num;
+                        for &input in &inputs[1..] {
+                            match self.value_type_within(input, depth - 1) {
+                                PortType::Num => {}
+                                k => kind = k,
+                            }
                         }
+                        kind
                     }
-                    kind
-                }
+                    _ => PortType::Num,
+                },
                 _ => PortType::Num,
             },
         }
