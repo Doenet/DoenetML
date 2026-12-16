@@ -24,7 +24,12 @@
  * gives.
  */
 import type { HeadlessAction, HeadlessCore } from "@doenet/utils";
-import { headlessFactory, type CoreName } from "../utils/headless-cores";
+import {
+    headlessFactory,
+    judgedAs,
+    type CoreName,
+    type RunCore,
+} from "../utils/headless-cores";
 import { lezerToDast } from "@doenet/parser";
 import { shows, showsMatch, showsOf } from "./shows";
 import {
@@ -227,12 +232,12 @@ const DRIVERS: Record<
  * the element `componentIdx` of type `componentType` (not `load` or
  * `reload`). */
 export function stepActions(
-    coreName: CoreName,
+    coreName: RunCore,
     step: Exclude<Step, { do: "load" } | { do: "reload" }>,
     componentIdx: number,
     componentType: string,
 ): HeadlessAction[] {
-    const driver = DRIVERS[coreName];
+    const driver = DRIVERS[judgedAs(coreName)];
     switch (step.do) {
         case "typeMath":
             return driver.typeMath(componentIdx, step.value);
@@ -398,7 +403,7 @@ function inject(doenetML: string, sites: ReferenceSite[]): InjectedSource {
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
 export async function runCase(
     c: RunnableCase,
-    coreName: CoreName,
+    coreName: RunCore,
 ): Promise<string[]> {
     const made = await headlessFactory(coreName);
     const failures: string[] = [];

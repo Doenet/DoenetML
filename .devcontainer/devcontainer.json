@@ -6,6 +6,13 @@
         "DISPLAY": ""
     },
     "features": {
+        // Every Ubuntu package below installs from this snapshot of the
+        // Ubuntu archives, which never lists a file it doesn't have (the live
+        // security mirror sometimes does, and the build then fails at random).
+        // `devcontainer-apt-snapshot.yml` proposes a newer date weekly.
+        "./features/apt-snapshot": {
+            "date": "20261215T000000Z"
+        },
         "ghcr.io/devcontainers/features/node:1": {
             "version": "lts"
         },
@@ -14,11 +21,8 @@
         "ghcr.io/devcontainers/features/rust:1": {
             "version": "latest"
         },
-        // Install vim from apt using an existing community feature.
-        "ghcr.io/devcontainers-extra/features/apt-packages:1": {
-            "packages": "vim libgtk-3-0 xvfb"
-        },
-        // Install files needed for WebDriver tests (e.g. doenetml-to-prefigure tests)
+        // Install files needed for WebDriver tests (e.g. doenetml-to-prefigure
+        // tests), and vim, libgtk-3-0 and xvfb.
         "./features/webdriver-libs": {},
         // Avoid erroneous connections to the host's debug environment.
         "./features/shell-init-rc": {},
@@ -27,6 +31,8 @@
         // Install files needed for Chrome for Cypress testing.
         "./features/chrome": {}
     },
+    // The snapshot pin first, so every feature that runs apt installs from it.
+    "overrideFeatureInstallOrder": ["./features/apt-snapshot"],
     "containerEnv": {
         "NODE_OPTIONS": " --max-old-space-size=6144 "
     },
