@@ -14,7 +14,6 @@
 # Tags.
 <card>                             #3349  matching and cardSort
 <cardSort>                         #3349  matching and cardSort
-<column>                           #2958  the table column (in review)
 <else>                             #3052  a branch its parent reads: the export lists types
 <match>                            #3349  matching and cardSort
 <matching>                         #3349  matching and cardSort
@@ -47,7 +46,6 @@
 *@barWidth                         #2866
 *@caseInsensitiveMatch             #2866
 *@colorInputsSeparately            #2866
-*@columnHeaders                    #2866
 *@componentType                    #2866
 *@condition                        #2866
 *@controlOrder                     #2866
@@ -70,14 +68,10 @@
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@feedbackText                     #2866
-*@fixedColumnsLeft                 #2866
-*@fixedRowsTop                     #2866
 *@for                              #2866
 *@forceFullCheckWorkButton         #2866
 *@forceSmallCheckWorkButton        #2866
 *@forObject                        #2866
-*@hiddenColumns                    #2866
-*@hiddenRows                       #2866
 *@hideNaN                          #2866
 *@hideOffGraphIndicator            #2866
 *@hideOffGraphIndicators           #2866
@@ -102,8 +96,6 @@
 *@maxIndexAsList                   #2866
 *@mimeType                         #2866
 *@minIndexAsList                   #2866
-*@minNumColumns                    #2866
-*@minNumRows                       #2866
 *@minWidth                         #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
@@ -128,7 +120,6 @@
 *@resetFunctionNames               #2866
 *@rotateTickLabels                 #2866
 *@rotationHandleVertices           #2866
-*@rowHeaders                       #2866
 *@showControls                     #2866
 *@showCoordsWhenDragging           #2866
 *@showPreview                      #2866
@@ -278,7 +269,6 @@
 *.includeErrorInNumberExponents    #2866
 *.includeGridlines                 #2866
 *.inDegrees                        #2866
-*.inHeader                         #2866
 *.inline                           #2866
 *.inRadius                         #2866
 *.isLatex                          #2866
@@ -696,13 +686,8 @@ ceil.text                          #2866
 ceil.unordered                     #2866
 ceil.x                             #2866
 ceil.y                             #2866
-cell@colNum                        #2866
-cell@prefill                       #2866
-cell@rowNum                        #2866
-cell.math                          #2866
 cell.prefill                       #2866
 cell.styleNumber                   #2866
-cell.text                          #2866
 cellBlock.styleNumber              #2866
 chart@aspectRatio                  #2866
 chart@bins                         #2866
@@ -865,6 +850,8 @@ codeEditor.text                    #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
 collect.numItems                   #2866
+column.styleNumber                 #2866
+column.width                       #2866
 conclusion@aggregateScores         #2866
 conclusion@colorAnswersSeparately  #2866
 conclusion@colorCorrectness        #2866
@@ -1975,7 +1962,6 @@ round.text                         #2866
 round.unordered                    #2866
 round.x                            #2866
 round.y                            #2866
-row@rowNum                         #2866
 row.styleNumber                    #2866
 rq.styleNumber                     #2866
 rq.text                            #2866
@@ -2148,7 +2134,6 @@ sortIndices.padZeros               #2866
 sortIndices.styleNumber            #2866
 span.styleNumber                   #2866
 split.styleNumber                  #2866
-spreadsheet@width                  #2866
 spreadsheet.height                 #2866
 spreadsheet.numColumns             #2866
 spreadsheet.numRows                #2866
