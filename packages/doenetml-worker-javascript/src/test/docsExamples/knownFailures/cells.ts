@@ -285,10 +285,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <circle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/cobwebPolyline.mdx#bbddcc5df5": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
-    },
     "reference/collect.mdx#3e0ddd8ea4": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
