@@ -399,8 +399,14 @@ mod tests {
             wrap_words("xy+x2", false, false),
             "\\operatorname{xy}+\\operatorname{x2}"
         );
-        assert_eq!(wrap_words("\\frac{ab}{2}", false, false), "\\frac{\\operatorname{ab}}{2}");
-        assert_eq!(wrap_words("\\operatorname{ab}c", false, false), "\\operatorname{ab}c");
+        assert_eq!(
+            wrap_words("\\frac{ab}{2}", false, false),
+            "\\frac{\\operatorname{ab}}{2}"
+        );
+        assert_eq!(
+            wrap_words("\\operatorname{ab}c", false, false),
+            "\\operatorname{ab}c"
+        );
         assert_eq!(wrap_words("3x2", true, false), "3\\operatorname{x2}");
         assert_eq!(wrap_words("1E5", true, true), "1E5");
         assert_eq!(wrap_words("1E5", true, false), "1\\operatorname{E5}");

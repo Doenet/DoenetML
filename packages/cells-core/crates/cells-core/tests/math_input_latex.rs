@@ -44,7 +44,11 @@ fn what_mathquill_writes_is_read() {
         (r"\sqrt{x}", "sqrt(x)"),
     ] {
         let from_text = entered_text(&mut doc, "mi", text);
-        assert_eq!(entered(&mut doc, "mi", latex).unwrap(), from_text, "{latex}");
+        assert_eq!(
+            entered(&mut doc, "mi", latex).unwrap(),
+            from_text,
+            "{latex}"
+        );
     }
 }
 
@@ -57,7 +61,11 @@ fn the_inputs_options_are_honored() {
     .unwrap();
     for (latex, text) in [("xy", "xy"), (r"\$5", "5")] {
         let from_text = entered_text(&mut doc, "mi", text);
-        assert_eq!(entered(&mut doc, "mi", latex).unwrap(), from_text, "{latex}");
+        assert_eq!(
+            entered(&mut doc, "mi", latex).unwrap(),
+            from_text,
+            "{latex}"
+        );
     }
     // `h` is a function here, and `f` is not: what each applies to is its
     // argument, or a product.

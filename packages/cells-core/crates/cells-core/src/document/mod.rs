@@ -412,10 +412,10 @@ impl Document {
             .attr_text(input, "list")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
         let scientific = flag(self, "parseScientificNotation");
-        let removed = latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
+        let removed =
+            latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
         let normalized = latex_input::normalize(&removed, flag(self, "unionFromU"));
-        let wrapped =
-            latex_input::wrap_words(&normalized, self.splits_symbols(input), scientific);
+        let wrapped = latex_input::wrap_words(&normalized, self.splits_symbols(input), scientific);
         let opts = crate::sym::ParseOpts {
             latex: true,
             scientific,
