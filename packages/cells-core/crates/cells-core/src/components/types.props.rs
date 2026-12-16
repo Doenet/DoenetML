@@ -232,7 +232,6 @@ impl ComponentType {
             | Tabular
             | Spreadsheet
             | Row
-            | Cell
             | Legend
             | Em
             | Alert
@@ -440,6 +439,8 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            // Its content read as math, and whether its row is a header.
+            Cell => &[("math", Is(Math)), ("inHeader", Is(Boolean))],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),
