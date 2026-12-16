@@ -618,7 +618,8 @@ INHERITANCE-2.4, ANSWERS-1.4, LISTS-1.5, REFERENCES-1.5.
 #3214 (a container doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>`
 they are attributes the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a component with no
 `styleNumber` written takes the source's default style, not the container it sits in), #3221
-(`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside).
+(`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside), #3313 (in the JavaScript
+core, a copy whose `styleNumber` becomes 0 through a reference takes style 1, not its source's).
 
 **Cases.**
 
@@ -863,6 +864,18 @@ expect:
         - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
 expectedFailures:
     cells: { ref: "#2983", reason: "styleNumber isn't a property: $P.styleNumber is an error; no warning at styleNumber=\"$n\"" }
+```
+
+```yaml case
+name: a copy whose style number becomes 0 at run time keeps its source's style
+doenetML: <mathInput name="mi" prefill="0"/><graph><point name="S" styleNumber="4"/><point name="C" extend="$S" styleNumber="$mi"/></graph><p>$C.styleNumber</p>
+expect:
+    shows: "[0] [graph] 4"
+    diagnostics:
+        - { level: info, marks: styleNumber="$mi", code: doenet-i0048 }
+expectedFailures:
+    js: { ref: "#3313", reason: "the copy takes style 1, the tag's default, not its source's 4" }
+    cells: { ref: "#2983", reason: "styleNumber isn't a property: $C.styleNumber is an error; no info at styleNumber=\"$mi\"" }
 ```
 
 ```yaml case
