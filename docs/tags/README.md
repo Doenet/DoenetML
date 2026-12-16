@@ -78,6 +78,13 @@ case moves between a principle file and a tag spec mechanically. In short:
   isn't text, and any key it doesn't know.
 - **Write a document of more than one line as a block**, `doenetML: |`, indented. Its trailing
   line break changes nothing a case checks.
+- **A refused change has a control.** A case that checks that a change was refused (a drag that
+  leaves a fixed point where it is, a typed value that snaps back, a click that does nothing) also
+  changes something movable in the same document, in a step of its own, the same kind of step if
+  it can (a point dragged, a value typed, a button clicked), and checks that it changed. Without
+  it, the case would pass just as well if the refused step were never sent. A case whose other
+  steps already change something has its control. The control is named `free` where the case
+  adds one for no other reason.
 
 `steps` are a list, each with its own `expect`:
 
