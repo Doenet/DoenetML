@@ -557,18 +557,19 @@ Two exceptions, each for a reason:
 What follows from the rule for each attribute:
 - A reader's change to an item's `fixed` is the item's own from then on.
 - **`styleNumber`:** with no setting written on the item or around it, the component's own default,
-  by its tag wherever it is: style 0, the page's text, for everything but graphical objects, which
-  default to style 1. `styleNumber="0"` returns a component inside a styled container to the page's
-  text. An author can't redefine style 0: `<styleDefinition styleNumber="0">` is an error. Style 0
-  draws no graphics, so a graphical object doesn't inherit it (a 0 around it stops there, and it
-  takes style 1), and `styleNumber="0"` written on one is an error. A label takes its object's
-  style, written or default; its own wins. In a graph, an object and its label are in the object's
-  style. Outside a graph, an object drawn as text (a point's coordinates, a vector, a line's
-  equation) is in the text color of its container's style, as a `<text>` there would be; its own
-  `styleNumber`, written or default, doesn't color that text, and its `styleNumber` property still
-  reports it. One written on the object where it is drawn as text is an info, which says to wrap
-  the object in `<text styleNumber="…">` to color it; a reference such as `$P` that carries its
-  source's `styleNumber` is not.
+  by its tag wherever it is: style 1 for what draws in a style's colors (graphical objects, a
+  `<function>` among them, charts and buttons), and style 0, the page's text, for everything else.
+  `styleNumber="0"` returns a component inside a styled container to the page's text. An author
+  can't redefine style 0: `<styleDefinition styleNumber="0">` is an error. Style 0 draws no graphics,
+  so what draws in a style's colors doesn't inherit it (a 0 around it stops there, and it takes
+  style 1), and `styleNumber="0"` written on it is an error. A label takes its object's style,
+  written or default; its own wins. In a graph, an object and its label are in the object's style.
+  Outside a graph, an object drawn as text (a point's coordinates, a vector, a line's equation, an
+  angle, a function's formula) is in the text color of its container's style, as a `<text>` there
+  would be; its own `styleNumber`, written or default, doesn't color that text, and its
+  `styleNumber` property still reports it. One written on the object where it is drawn as text is an
+  info, which says to wrap the object in `<text styleNumber="…">` to color it; a reference such as
+  `$P` that carries its source's `styleNumber` is not.
 - Through a reference, attribute by attribute: INHERITANCE-2.4.
 
 A list's own attributes act on its entries as a container's do: they fill in what an entry's source
@@ -1528,7 +1529,11 @@ while still allowing the reader's direct drag. It is now dropped with deprecatio
 `doenet-w0177`, which says to put `fixed` on what uses the value, or `disabled` on an input.
 
 **Styles beyond inheritance.** A palette restyles styles 1 and up; style 0, the page's text, is not
-part of a palette, and the reader or host sets it in one place.
+part of a palette, and the reader or host sets it in one place. A style that states no text color of
+its own, such as one a `<styleDefinition>` adds beyond the palette with only a line color, shows the
+page's text color. The entries of a list of points or vectors drawn as text are in the text color of
+the list's container. A `<legend>` is style 0 by default: it draws text and a box, and its swatches
+are in the styles of the objects it names.
 
 **Tests of the JavaScript core's internals.** These pin how the core does it, not DoenetML:
 

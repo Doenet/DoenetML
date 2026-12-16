@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
+import { updateMathInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -295,7 +296,7 @@ describe("Style 0, the page's text @group4", async () => {
         },
     );
 
-    it(
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
         "drawn as text outside a graph, a graphical object is in its container's text color",
         { tags: [...principle("INHERITANCE-1.5"), "internal"] },
         async () => {
@@ -309,35 +310,55 @@ describe("Style 0, the page's text @group4", async () => {
 <p><text styleNumber="2"><point name="E" /></text></p>
 `,
             });
-            const expected: Record<string, [number, string]> = {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            // The text color an object is drawn in: its own renderer's, or,
+            // in prose, that of the component that stands for it there (its
+            // adapter); `undefined` when it isn't drawn as text.
+            function colorDrawn(idx: number) {
+                const component = core.core._components[idx];
+                const drawnIdx =
+                    component.adapterUsed?.componentIdx ??
+                    component.componentIdx;
+                const sv = rendererState[drawnIdx]?.stateValues;
+                return (
+                    sv && (sv.textStyleWhereDrawn ?? sv.selectedStyle).textColor
+                );
+            }
+            const expected: Record<string, [number, string | undefined]> = {
                 A: [1, "black"],
                 v: [1, "black"],
                 l: [1, "black"],
                 B: [3, "#BE5A0E"],
                 C: [2, "black"],
                 D: [3, "#BE5A0E"],
-                E: [2, "#D4042D"],
+                // inside a `<text>`, drawn by the text, in its color
+                E: [2, undefined],
             };
             for (const [name, [styleNumber, color]] of Object.entries(
                 expected,
             )) {
-                const sv = await stateValuesOf(
-                    core,
-                    resolvePathToNodeIdx,
-                    name,
+                const idx = await resolvePathToNodeIdx(name);
+                expect(stateVariables[idx].stateValues.styleNumber, name).eq(
+                    styleNumber,
                 );
-                expect(sv.styleNumber, name).eq(styleNumber);
-                expect(sv.textStyleWhereDrawn.textColor, name).eq(color);
+                expect(colorDrawn(idx), name).eq(color);
             }
+            const E = await resolvePathToNodeIdx("E");
+            const textAroundE = core.core._components[E].ancestors[0];
+            expect(
+                stateVariables[textAroundE.componentIdx].stateValues
+                    .selectedStyle.textColor,
+            ).eq("#D4042D");
             // In the graph, P is drawn in its own style; its copies `$P` in
             // prose keep its style number and are in the text color around
             // them.
             const P = await stateValuesOf(core, resolvePathToNodeIdx, "P");
             expect(P.selectedStyle.markerColor).eq("#D4042D");
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
             const named = new Set<number>();
             for (const name of ["P", ...Object.keys(expected)]) {
                 named.add(await resolvePathToNodeIdx(name));
@@ -347,9 +368,9 @@ describe("Style 0, the page's text @group4", async () => {
                     ([idx, c]: [string, any]) =>
                         c.componentType === "point" && !named.has(Number(idx)),
                 )
-                .map(([, c]: [string, any]) => [
+                .map(([idx, c]: [string, any]) => [
                     c.stateValues.styleNumber,
-                    c.stateValues.textStyleWhereDrawn.textColor,
+                    colorDrawn(Number(idx)),
                 ]);
             expect(copyColors).eqls([
                 [2, "black"],
@@ -360,6 +381,48 @@ describe("Style 0, the page's text @group4", async () => {
             const infos = getDiagnosticsByType(core).infos;
             expect(infos.map((i: any) => i.code)).eqls(["doenet-i0067"]);
             expect(infos[0].position.start.line).eq(5);
+        },
+    );
+
+    // A graph draws its objects in their own styles: the where-drawn text
+    // style is made only where an object is drawn as text, so an object in a
+    // graph has none of it (#2125).
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+        "an object in a graph makes no where-drawn state variables; one drawn as text does",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<graph><point name="P">(1,2)</point><vector name="v" /><function name="f">x</function><pointList name="pl">(1,1)</pointList></graph>
+<point name="Q" />
+<p><point name="R" /> <function name="g">x</function></p>
+<pointList name="ql">(2,2)</pointList>
+`,
+            });
+            await core.returnAllStateVariables(false, true);
+            async function whereDrawn(name: string) {
+                const state =
+                    core.core._components[await resolvePathToNodeIdx(name)]
+                        .state;
+                return ["styleNumberWhereDrawn", "textStyleWhereDrawn"].filter(
+                    (x) => x in state,
+                );
+            }
+            for (const name of ["P", "v", "f", "pl"]) {
+                expect(await whereDrawn(name), name).eqls([]);
+            }
+            expect(await whereDrawn("Q")).eqls([
+                "styleNumberWhereDrawn",
+                "textStyleWhereDrawn",
+            ]);
+            // drawn by the component standing for it in the `<p>`, which
+            // reads only its style number where drawn
+            expect(await whereDrawn("R")).eqls(["styleNumberWhereDrawn"]);
+            expect(await whereDrawn("ql")).eqls([
+                "styleNumberWhereDrawn",
+                "textStyleWhereDrawn",
+            ]);
+            expect((await whereDrawn("g")).length).greaterThan(0);
         },
     );
 
@@ -402,6 +465,170 @@ describe("Style 0, the page's text @group4", async () => {
             expect(await colorsDrawn("p4")).eqls(["#644CD6", "#644CD6"]);
             expect(await colorsDrawn("p5")).eqls(["black", "black"]);
             expect(await colorsDrawn("p6")).eqls(["#644CD6"]);
+        },
+    );
+
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+        "a function drawn as text is in its container's text color; in a graph it is drawn in its own style",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<graph><function name="f">x^2</function><function name="g" styleNumber="3">x</function></graph>
+<p name="p1"><function>x^2</function> $f <derivative>$f</derivative> <piecewiseFunction><function domain="(-inf,0)">x</function></piecewiseFunction> <clampFunction>$f</clampFunction></p>
+<p name="p2" styleNumber="4"><function>x^2</function> $g</p>
+<p name="p3"><function styleNumber="2">x</function></p>
+`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            async function drawn(name: string) {
+                return rendererState[
+                    await resolvePathToNodeIdx(name)
+                ].childrenInstructions
+                    .filter((child: any) => child?.componentIdx !== undefined)
+                    .map((child: any) => {
+                        const sv =
+                            rendererState[child.componentIdx].stateValues;
+                        return [
+                            child.componentType,
+                            (sv.textStyleWhereDrawn ?? sv.selectedStyle)
+                                .textColor,
+                        ];
+                    });
+            }
+            expect(await drawn("p1")).eqls([
+                ["function", "black"],
+                ["function", "black"],
+                ["derivative", "black"],
+                ["piecewiseFunction", "black"],
+                ["clampFunction", "black"],
+            ]);
+            expect(await drawn("p2")).eqls([
+                ["function", "#644CD6"],
+                ["function", "#644CD6"],
+            ]);
+            expect(await drawn("p3")).eqls([["function", "black"]]);
+            // Its own style is still 1 by default, and colors its curve in a
+            // graph, where it is drawn by the curve that stands for it.
+            for (const [name, styleNumber, lineColor] of [
+                ["f", 1, "#1f5dff"],
+                ["g", 3, "#a6510c"],
+            ] as const) {
+                const f =
+                    core.core._components[await resolvePathToNodeIdx(name)];
+                expect(
+                    stateVariables[f.componentIdx].stateValues.styleNumber,
+                ).eq(styleNumber);
+                const curve = f.adapterUsed;
+                expect(curve.componentType).eq("curve");
+                expect(
+                    rendererState[curve.componentIdx].stateValues.selectedStyle
+                        .lineColor,
+                    name,
+                ).eq(lineColor);
+            }
+            const infos = getDiagnosticsByType(core).infos;
+            expect(infos.map((i: any) => i.code)).eqls(["doenet-i0067"]);
+            expect(infos[0].position.start.line).eq(5);
+        },
+    );
+
+    it(
+        "buttons and charts default to style 1 wherever they are",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<p><callAction name="b" target="$x" actionName="a" /><updateValue name="u" target="$x" newValue="1" /><triggerSet name="ts"><updateValue target="$x" newValue="2" /></triggerSet></p>
+<number name="x">0</number>
+<chart name="c"><series name="s1">1 2</series><series name="s2">3 4</series></chart>
+`,
+            });
+            for (const name of ["b", "u", "ts", "c"]) {
+                const sv = await stateValuesOf(
+                    core,
+                    resolvePathToNodeIdx,
+                    name,
+                );
+                expect(sv.styleNumber, name).eq(1);
+            }
+            // a button is filled in its style's high-contrast color
+            const b = await stateValuesOf(core, resolvePathToNodeIdx, "b");
+            expect(b.selectedStyle.highContrastColor).eq("#2963FF");
+            // a chart's series take its style number and the ones after it
+            const c = await stateValuesOf(core, resolvePathToNodeIdx, "c");
+            expect(Object.values(c.seriesStyleNumbers)).eqls([1, 2]);
+        },
+    );
+
+    it(
+        "a style a styleDefinition adds with no text color of its own shows the page's text",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<setup><styleDefinition styleNumber="20" lineColor="red" /></setup>
+<text name="t" styleNumber="20">a</text>
+<text name="one" styleNumber="1">b</text>
+<graph><legend name="l" styleNumber="20"><label>x</label></legend></graph>
+`,
+            });
+            const t = await stateValuesOf(core, resolvePathToNodeIdx, "t");
+            expect(t.selectedStyle.lineColor).eq("red");
+            expect(t.selectedStyle.textColor).eq("black");
+            expect(t.selectedStyle.textColorDarkMode).eq("white");
+            const one = await stateValuesOf(core, resolvePathToNodeIdx, "one");
+            expect(one.selectedStyle.textColor).eq("#2963FF");
+            const l = await stateValuesOf(core, resolvePathToNodeIdx, "l");
+            expect(l.selectedStyle.textColorDarkMode).eq("white");
+        },
+    );
+
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+        "a style changed at run time around an object drawn as text redraws it in the new text color",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<mathInput name="mi" prefill="2" />
+<group styleNumber="$mi"><point name="P" styleNumber="5">(1,2)</point><pointList name="pl" styleNumber="5">(3,4)</pointList><function name="f" styleNumber="5">x</function></group>
+`,
+            });
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            async function colors() {
+                const P = await resolvePathToNodeIdx("P");
+                const f = await resolvePathToNodeIdx("f");
+                const pl = await resolvePathToNodeIdx("pl");
+                const entry =
+                    rendererState[
+                        core.core.rendererInstructionBuilder.rendererIdxForListEntry(
+                            core.core._components[pl],
+                            0,
+                        )
+                    ];
+                return [
+                    rendererState[P].stateValues.textStyleWhereDrawn.textColor,
+                    rendererState[f].stateValues.textStyleWhereDrawn.textColor,
+                    entry.stateValues.textStyleWhereDrawn.textColor,
+                ];
+            }
+            await core.returnAllStateVariables(false, true);
+            expect(await colors()).eqls(["#D4042D", "#D4042D", "#D4042D"]);
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await core.returnAllStateVariables(false, true);
+            // Their own style, 5, didn't change; only the text color around
+            // them did.
+            expect(await colors()).eqls(["#BE5A0E", "#BE5A0E", "#BE5A0E"]);
         },
     );
 });

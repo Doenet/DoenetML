@@ -10,7 +10,7 @@
  * - `doenet-i0067`, an info at the attribute: a `styleNumber` written on an
  *   object that is drawn as text where it is written, outside a graph
  *   (`drawnAsTextOutsideGraph`: a point's coordinates, a vector, a line's
- *   equation, an angle). That text is in its container's text color, as a `<text>`
+ *   equation, an angle, a function's formula). That text is in its container's text color, as a `<text>`
  *   there would be, so the style number doesn't color it; a `<text
  *   styleNumber>` around it does. Only where it is written: a reference such
  *   as `$P` that carries its source's `styleNumber` says nothing.

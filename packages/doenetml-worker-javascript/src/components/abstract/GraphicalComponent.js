@@ -4,7 +4,11 @@ import {
     attributeSpecFromStyleAttribute,
     returnSelectedStyleStateVariableDefinition,
 } from "@doenet/utils";
-import { returnWhereDrawnStateVariableDefinitions } from "../../utils/defaultStyleNumber";
+import {
+    rendererVariablesWithWhereDrawn,
+    whereDrawnRendererVariablesOnDemand,
+    whereDrawnStateVariablesOnDemand,
+} from "../../utils/defaultStyleNumber";
 import {
     returnLabelAttributes,
     returnLabelStateVariableDefinitions,
@@ -41,6 +45,28 @@ export default class GraphicalComponent extends BaseComponent {
 
     // A graphical object with no style is drawn in style 1 (INHERITANCE-1.5).
     static drawsInStyleColors = true;
+
+    /**
+     * One drawn as text outside a graph (`drawnAsTextOutsideGraph`) makes
+     * `styleNumberWhereDrawn` and `textStyleWhereDrawn` when they are read,
+     * which is only where it is drawn as text (`utils/defaultStyleNumber.ts`).
+     */
+    createOnDemandStateVariableDefinitions({ stateVariable }) {
+        return whereDrawnStateVariablesOnDemand(
+            this.constructor,
+            stateVariable,
+        );
+    }
+
+    get rendererVariablesOnDemand() {
+        return whereDrawnRendererVariablesOnDemand(this);
+    }
+
+    get rendererVariables() {
+        return this.constructor.drawnAsTextOutsideGraph
+            ? rendererVariablesWithWhereDrawn(this.constructor)
+            : undefined;
+    }
 
     /**
      * Subclasses opt into per-component style overrides by listing the
@@ -159,13 +185,6 @@ export default class GraphicalComponent extends BaseComponent {
             });
 
         Object.assign(stateVariableDefinitions, selectedStyleDefinition);
-
-        if (this.drawnAsTextOutsideGraph) {
-            Object.assign(
-                stateVariableDefinitions,
-                returnWhereDrawnStateVariableDefinitions(),
-            );
-        }
 
         if (this.includeLabels !== false) {
             let labelDefinitions = returnLabelStateVariableDefinitions();

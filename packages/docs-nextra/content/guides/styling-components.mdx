@@ -20,7 +20,7 @@ We build up from the simplest tool to the most precise:
 
 ## Use a predefined style
 
-Doenet comes with six predefined styles, numbered **1 through 6**. Every graphical object — a point, a curve, a polygon — starts out using **style number 1**. Text, math and everything else that isn't drawn on a graph starts in **style 0**, the page's text: the page's normal text color, and nothing else. To switch a component to a different predefined style, set its `styleNumber{:dn}` attribute.
+Doenet comes with six predefined styles, numbered **1 through 6**. Every graphical object — a point, a curve, a polygon, a function — starts out using **style number 1**, and so do charts and buttons. Text, math and everything else starts in **style 0**, the page's text: the page's normal text color, and nothing else. To switch a component to a different predefined style, set its `styleNumber{:dn}` attribute.
 
 The example below draws the same point six times, once in each predefined style. Notice that each style has its own color *and* its own marker shape.
 
@@ -78,7 +78,7 @@ Style numbers also set the color of text and math, so you can color text just by
 
 A label on a graphical object takes its object's style: a label on an unstyled point is drawn in style 1's text color, and a label on a `styleNumber="2"{:dn}` curve in style 2's. A `styleNumber{:dn}` written on the `<label>{:dn}` itself wins.
 
-Outside a graph, a point, vector, line or angle is shown as text (a point's coordinates, a line's equation), in the text color of whatever it sits in, as a `<text>{:dn}` there would be. Its own `styleNumber{:dn}` colors it only in a graph. To color it in a sentence, wrap it in a `<text>{:dn}`: `<text styleNumber="3"><point>(1,2)</point></text>{:dn}`.
+Outside a graph, a point, vector, line, angle or function is shown as text (a point's coordinates, a line's equation, a function's formula), in the text color of whatever it sits in, as a `<text>{:dn}` there would be. Its own `styleNumber{:dn}` colors it only in a graph. To color it in a sentence, wrap it in a `<text>{:dn}`: `<text styleNumber="3"><point>(1,2)</point></text>{:dn}`.
 
 ## Show a region's fill
 
@@ -280,7 +280,7 @@ Like `<styleDefinition>{:dn}`, a `<stylePalette>{:dn}` scopes to its containing 
 
 ## Summary
 
-- Every graphical object starts in **style 1**, and text and everything else in **style 0**, the page's text. Switch to another predefined style with `styleNumber{:dn}` (1–6); the editor's context help describes each one.
+- Every graphical object (and chart and button) starts in **style 1**, and text and everything else in **style 0**, the page's text. Switch to another predefined style with `styleNumber{:dn}` (1–6); the editor's context help describes each one.
 - A component inherits `styleNumber{:dn}` from its nearest container, so you can style several components at once.
 - What a style controls depends on the component: markers for points, strokes for lines, strokes and fills for regions. Use `filled="true"{:dn}` to see a region's fill color.
 - Override **non-color** settings per component with attributes like `lineWidth{:dn}`, `lineStyle{:dn}`, `markerStyle{:dn}`, `markerSize{:dn}`, `markerFilled{:dn}`, and `fillOpacity{:dn}` — for appearance, not to carry meaning.

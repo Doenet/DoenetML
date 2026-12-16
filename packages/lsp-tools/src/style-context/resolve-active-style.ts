@@ -246,8 +246,9 @@ function parseStyleNumberAttribute(element: DastElement): number | undefined {
 
 /**
  * Whether a `<styleDefinition>` names style 0 (or below): the page's text,
- * which no style definition restyles. The runtime ignores such a block with a
- * warning (#2695), so the merges below skip it rather than read it as style 1.
+ * which no style definition restyles. The runtime ignores such a block, with
+ * an error at load (`doenet-e0107`, #2695), so the merges below skip it rather
+ * than read it as style 1.
  */
 function namesPageTextStyle(styleDef: DastElement): boolean {
     const raw = readAttributeText(styleDef, "styleNumber");

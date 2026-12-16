@@ -382,18 +382,22 @@ function createAdapterStateVariableDefinitions({
         // An object drawn as text outside a graph (a point's coordinates in a
         // `<p>`) is drawn as the component that stands for it there, this
         // adapter, which is in the style of its container, not the object's
-        // own (`styleNumberWhereDrawn`, INHERITANCE-1.5). An adapter that is
-        // itself drawn in a style's colors (a vector's point, in a list of
-        // points in a graph) keeps the object's style.
-        const adapterTargetVariableName =
+        // own (`styleNumberWhereDrawn`, INHERITANCE-1.5; the object makes it
+        // when this dependency asks for it). An adapter that is itself drawn
+        // in a style's colors (a vector's point, in a list of points in a
+        // graph) keeps the object's style.
+        const readsStyleNumberWhereDrawn =
             varName === "styleNumber" &&
             adapterTargetComponent.constructor.drawnAsTextOutsideGraph &&
-            !componentClass.drawsInStyleColors &&
-            "styleNumberWhereDrawn" in adapterTargetComponent.state
-                ? "styleNumberWhereDrawn"
-                : varName;
+            !componentClass.drawsInStyleColors;
+        const adapterTargetVariableName = readsStyleNumberWhereDrawn
+            ? "styleNumberWhereDrawn"
+            : varName;
 
-        if (adapterTargetVariableName in adapterTargetComponent.state) {
+        if (
+            readsStyleNumberWhereDrawn ||
+            adapterTargetVariableName in adapterTargetComponent.state
+        ) {
             stateVarDef.returnDependencies = () => ({
                 adapterTargetVariable: {
                     dependencyType: "stateVariable",

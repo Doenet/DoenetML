@@ -246,9 +246,11 @@ export default class BaseComponent {
 
     /**
      * Whether this graphical object is drawn as text outside a graph (a
-     * point's coordinates, a vector, a line's equation, an angle). That text
-     * is in the text color of its container's style, as a `<text>` there
-     * would be, not its own (`textStyleWhereDrawn`, INHERITANCE-1.5).
+     * point's coordinates, a vector, a line's equation, an angle, a
+     * function's formula). That text is in the text color of its container's
+     * style, as a `<text>` there would be, not its own (`textStyleWhereDrawn`,
+     * made on demand where it is drawn so, `utils/defaultStyleNumber.ts`;
+     * INHERITANCE-1.5).
      */
     static drawnAsTextOutsideGraph = false;
 

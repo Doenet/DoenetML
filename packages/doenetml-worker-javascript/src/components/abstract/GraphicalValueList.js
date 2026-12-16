@@ -19,7 +19,10 @@ import {
     isNotCoordinates,
 } from "../../utils/coordinateContent";
 import { levelFromSource } from "../../utils/decidedByDoenetML";
-import { returnWhereDrawnStateVariableDefinitions } from "../../utils/defaultStyleNumber";
+import {
+    whereDrawnRendererVariablesOnDemand,
+    whereDrawnStateVariablesOnDemand,
+} from "../../utils/defaultStyleNumber";
 
 /**
  * Base class for the lists of graphical objects an author writes out:
@@ -52,6 +55,26 @@ export default class GraphicalValueList extends AuthoredValueList {
     // Its entries are graphical objects, style 1 with no style
     // (INHERITANCE-1.5).
     static drawsInStyleColors = true;
+    // Outside a graph its entries are drawn as text, in its container's text
+    // color, as a point there is (INHERITANCE-1.5): it makes
+    // `textStyleWhereDrawn` then, and only then (`utils/defaultStyleNumber.ts`).
+    static entriesDrawnAsTextOutsideGraph = true;
+
+    createOnDemandStateVariableDefinitions({ stateVariable }) {
+        return whereDrawnStateVariablesOnDemand(
+            this.constructor,
+            stateVariable,
+        );
+    }
+
+    get rendererVariablesOnDemand() {
+        return whereDrawnRendererVariablesOnDemand(this);
+    }
+
+    // An entry drawn as text reads its list's `textStyleWhereDrawn`, which
+    // the class of its entries doesn't list among its renderer variables
+    // since it, too, makes it on demand.
+    static listEntryAdditionalRendererVariables = ["textStyleWhereDrawn"];
 
     // The values a parent reads are the coordinates, held as one math per
     // entry, which a parent that takes maths reads as it reads a point.
@@ -272,13 +295,6 @@ export default class GraphicalValueList extends AuthoredValueList {
         const rowPrefix = this.listEntryComponentType;
         const shadowName = this.primaryStateVariableForDefinition;
         const childRendererVariables = this.listEntryChildRendererVariables;
-
-        // Its entries are drawn as text outside a graph in its container's
-        // text color, as a point there is (INHERITANCE-1.5).
-        Object.assign(
-            stateVariableDefinitions,
-            returnWhereDrawnStateVariableDefinitions(),
-        );
 
         // The values of a shadowed array of entries, each the array of its
         // coordinates (a polygon's `vertices`).

@@ -51,6 +51,14 @@ interface MathSVs {
     equationTag?: string;
     mrowChildRendererIds?: string[];
     selectedStyle: ResolvedStyleDefinition;
+    /** A function's: the text style of its container (INHERITANCE-1.5). */
+    textStyleWhereDrawn?: Pick<
+        ResolvedStyleDefinition,
+        | "textColor"
+        | "textColorDarkMode"
+        | "backgroundColor"
+        | "backgroundColorDarkMode"
+    >;
 }
 
 function getMathDelimiters(SVs: MathSVs): [string, string] {
@@ -354,7 +362,12 @@ export default React.memo(function MathComponent(
 
     const style =
         !choiceInputInlineContext.inOption && !inheritTextColor
-            ? textRendererStyle(darkMode ?? "light", SVs.selectedStyle)
+            ? textRendererStyle(
+                  darkMode ?? "light",
+                  // A function drawn as text is in its container's text
+                  // color, not its own (INHERITANCE-1.5).
+                  SVs.textStyleWhereDrawn ?? SVs.selectedStyle,
+              )
             : undefined;
 
     // Core's list, not the template's text, decides that there are inputs to
