@@ -914,6 +914,66 @@ describe("Style 0, the page's text @group4", async () => {
         },
     );
 
+    // Read as not written, the style number is what is around the object, or
+    // its default, so the info names the value used, which follows a
+    // container's style number as it changes.
+    it(
+        "the info about a style 0 reaching a graphical object names the style number it takes",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<mathInput name="mi" prefill="0"/><mathInput name="k" prefill="3"/>
+<graph styleNumber="$k"><point name="P" styleNumber="$mi">(1,2)</point></graph>
+<p styleNumber="5">a <point name="A" styleNumber="$mi">(1,2)</point></p>
+<section styleNumber="0"><p>b <point name="B" styleNumber="$mi">(1,2)</point></p></section>
+`,
+            });
+            async function styleNumbersAndInfos() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const styleNumbers: Record<string, number> = {};
+                for (const name of ["P", "A", "B"]) {
+                    styleNumbers[name] =
+                        stateVariables[
+                            await resolvePathToNodeIdx(name)
+                        ].stateValues.styleNumber;
+                }
+                const infos = getDiagnosticsByType(core)
+                    .infos.filter((d: any) => d.code === "doenet-i0048")
+                    .map((d: any) => [d.position.start.line, d.message])
+                    .sort((a: any, b: any) => a[0] - b[0]);
+                return { styleNumbers, infos };
+            }
+            const using = (n: number) =>
+                `Invalid value \`0\` for attribute \`styleNumber\`, using value \`${n}\``;
+            expect(await styleNumbersAndInfos()).eqls({
+                styleNumbers: { P: 3, A: 5, B: 1 },
+                infos: [
+                    [3, using(3)],
+                    [4, using(5)],
+                    [5, using(1)],
+                ],
+            });
+
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("k"),
+                core,
+            });
+            expect(await styleNumbersAndInfos()).eqls({
+                styleNumbers: { P: 4, A: 5, B: 1 },
+                infos: [
+                    [3, using(4)],
+                    [4, using(5)],
+                    [5, using(1)],
+                ],
+            });
+        },
+    );
+
     // A reference from inside a graph that isn't fixed counts as one that can
     // change (DIAGNOSTICS-2.2's exceptions), so the 0 is decided here in a
     // fixed graph and on a button.
