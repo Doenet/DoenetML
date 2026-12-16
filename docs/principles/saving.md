@@ -107,6 +107,15 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "hide on a <mathInput> is an unsupported attribute: an error box, and the input stays shown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" hide=\"$b\"/>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" hide=\"$b\"/>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" hide=\"$b\"/>"'
+            - "after step 3 (setBoolean): shows"
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" hide=\"$b\"/>"'
 ```
 
 ```yaml case
@@ -373,6 +382,12 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "disabled on a <textInput> is an unsupported attribute: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
+            - 'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
 ```
 
 ```yaml case
@@ -393,8 +408,23 @@ steps:
       value: false
       expect: { shows: "[false] [hello] hello" }
 expectedFailures:
-    js: { ref: "#3196", reason: "a hidden input keeps its edit unentered: $ti stays blank" }
-    cells: { ref: "#3163", reason: "hide on a <textInput> is an unsupported attribute: an error box" }
+    js:
+        ref: "#3196"
+        reason: "a hidden input keeps its edit unentered: $ti stays blank"
+        fails:
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (setBoolean): shows"
+    cells:
+        ref: "#3163"
+        reason: "hide on a <textInput> is an unsupported attribute: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" hide=\"$b\"/>"'
+            - 'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" hide=\"$b\"/>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" hide=\"$b\"/>"'
+            - "after step 3 (setBoolean): shows"
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" hide=\"$b\"/>"'
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { principles } from "./registry";
 import { caseProblems, casesFromMarkdown, readCaseFiles } from "./specCases";
+import { namedFailuresProblem } from "./namedFailures";
 
 const spec = [
     "# `<point>`",
@@ -34,7 +35,10 @@ const spec = [
     "      to: [3, 4]",
     '      expect: { shows: "[graph]" }',
     "expectedFailures:",
-    '    cells: { ref: "#3163", reason: "a note" }',
+    "    cells:",
+    '        ref: "#3163"',
+    '        reason: "a note"',
+    '        fails: ["after step 1 (drag): shows"]',
     "```",
     "",
     "#### An example of a nested heading, not a statement",
@@ -61,7 +65,11 @@ describe("Spec-file cases", () => {
             { do: "drag", name: "P", to: [3, 4], expect: { shows: "[graph]" } },
         ]);
         expect(cases[1].expectedFailures).eqls({
-            cells: { ref: "#3163", reason: "a note" },
+            cells: {
+                ref: "#3163",
+                reason: "a note",
+                fails: ["after step 1 (drag): shows"],
+            },
         });
         expect(cases[2].doenetML).eq("<p>```</p>");
     });
@@ -170,6 +178,204 @@ describe("Spec-file cases", () => {
                 principle: ["INTERACTION-1.4", 3],
             }),
         ).eqls(["principle is not an id or a list of ids"]);
+    });
+
+    it("refuses an expected failure that doesn't name what fails, naming its line", () => {
+        const bad = (failure: string[]) =>
+            casesFromMarkdown(
+                [
+                    "### point.coordinates: s",
+                    "```yaml case",
+                    "name: x",
+                    "doenetML: <p/>",
+                    "expect: {}",
+                    "expectedFailures:",
+                    ...failure.map((line) => `    ${line}`),
+                    "```",
+                ].join("\n"),
+                "tags/point.md",
+            );
+        expect(() => bad(['cells: { ref: "#1", reason: "r" }'])).toThrow(
+            /tags\/point.md:2: expectedFailures.cells: no fails: list what fails/,
+        );
+        expect(() =>
+            bad(['cells: { ref: "#1", reason: "r", fails: [] }']),
+        ).toThrow(
+            /expectedFailures.cells: fails is not a non-empty list of non-empty strings/,
+        );
+        expect(() =>
+            bad(['cells: { ref: "#1", reason: "r", fails: ["shows", ""] }']),
+        ).toThrow(/fails is not a non-empty list of non-empty strings/);
+        expect(() =>
+            bad(['cells: { ref: "#1", reason: "r", fails: "shows" }']),
+        ).toThrow(/fails is not a non-empty list of non-empty strings/);
+        expect(() =>
+            bad(['cells: { ref: "#1", reason: "r", fails: [3] }']),
+        ).toThrow(/fails is not a non-empty list of non-empty strings/);
+        expect(() => bad(['cells: { ref: "#1", fails: ["shows"] }'])).toThrow(
+            /expectedFailures.cells: no reason/,
+        );
+        expect(() =>
+            bad(['rust: { ref: "#1", reason: "r", fails: ["shows"] }']),
+        ).toThrow(/expectedFailures.rust: unknown core "rust"/);
+        expect(() =>
+            bad([
+                'cells: { ref: "#1", reason: "r", fails: ["shows"], fail: [] }',
+            ]),
+        ).toThrow(/expectedFailures.cells: unknown key "fail"/);
+        expect(
+            bad(['cells: { ref: "#1", reason: "r", fails: ["shows"] }'])[0]
+                .expectedFailures,
+        ).eqls({ cells: { ref: "#1", reason: "r", fails: ["shows"] } });
+    });
+
+    it("a listed case must fail as its fails names: no more, no less", () => {
+        const listed = {
+            ref: "#1",
+            reason: "r",
+            fails: ["after the load: renders P: movable"],
+        };
+        const where = "expectedFailures.cells";
+        const movable =
+            "after the load: renders P: movable is true, expected false";
+        // fails as named
+        expect(namedFailuresProblem([movable], listed, where)).toBeUndefined();
+        // a check that passed now fails too: the test fails, naming it
+        const extra =
+            "after the load: renders P: coords is [1,2], expected [3,4]";
+        expect(namedFailuresProblem([movable, extra], listed, where)).toMatch(
+            /doesn't name .*\n {4}after the load: renders P: coords is/,
+        );
+        // an entry of fails that matches nothing is stale
+        expect(
+            namedFailuresProblem(
+                [movable],
+                {
+                    ...listed,
+                    fails: [...listed.fails, "after step 1 (drag): shows"],
+                },
+                where,
+            ),
+        ).toMatch(
+            /names a failure that no longer happens: remove it from fails:\n {4}"after step 1 \(drag\): shows"/,
+        );
+        // nothing fails: remove the whole expected failure
+        expect(namedFailuresProblem([], listed, where)).toMatch(
+            /expected to fail \(#1: r\), but it passes: remove it from expectedFailures.cells/,
+        );
+    });
+
+    it("an entry of fails doesn't name a line in which it ends mid-name", () => {
+        const listed = (fails: string[]) => ({ ref: "#1", reason: "r", fails });
+        const where = "expectedFailures.cells";
+        const shows = 'after the load: shows "a", expected "b"';
+        // a whole-document `shows` entry doesn't name a `showsOf` line
+        const showsOf =
+            "after the load: showsOf P: it does not resolve (unresolved)";
+        expect(
+            namedFailuresProblem(
+                [shows, showsOf],
+                listed(["after the load: shows"]),
+                where,
+            ),
+        ).toMatch(/doesn't name .*\n {4}after the load: showsOf P:/);
+        // nor a field's entry a longer field, nor a name's a longer name
+        const color =
+            'after the load: renders P: style.markerColor is not sent, expected "#1f5dff"';
+        const dark =
+            'after the load: renders P: style.markerColorDarkMode is not sent, expected "#648FFF"';
+        expect(
+            namedFailuresProblem(
+                [color, dark],
+                listed(["after the load: renders P: style.markerColor"]),
+                where,
+            ),
+        ).toMatch(/doesn't name .*\n {4}.*markerColorDarkMode/);
+        expect(
+            namedFailuresProblem(
+                [dark],
+                listed(["after the load: renders P: style.markerColor"]),
+                where,
+            ),
+        ).toMatch(/ends mid-name/);
+        expect(
+            namedFailuresProblem(
+                ["after the load: renders P2: movable is true, expected false"],
+                listed(["after the load: renders P"]),
+                where,
+            ),
+        ).toMatch(/doesn't name/);
+        // nor a name's entry a name going on with `-`, nor a path's entry a
+        // path going on with `.` or `[`
+        for (const [line, entry] of [
+            [
+                "after the load: renders P-2: movable is true, expected false",
+                "after the load: renders P",
+            ],
+            [
+                "after the load: renders g.P: movable is true, expected false",
+                "after the load: renders g",
+            ],
+            [
+                "after the load: renders Ps[2]: it does not resolve (unresolved)",
+                "after the load: renders Ps",
+            ],
+            ["after the load: $P.x is 3, expected 4", "after the load: $P"],
+            [
+                "after the load: renders P: style.lineWidth is 1, expected 2",
+                "after the load: renders P: style",
+            ],
+        ]) {
+            expect(
+                namedFailuresProblem([line], listed([entry]), where),
+                entry,
+            ).toMatch(/doesn't name[^]*ends mid-name/);
+        }
+        // an entry cut at the end of a name in a path is told to go on, not
+        // that its failure no longer happens
+        const cut = namedFailuresProblem(
+            ['after the load: no error at "$cc.numItems"'],
+            listed(['after the load: no error at "$cc']),
+            where,
+        );
+        expect(cut).toMatch(
+            /ends mid-name in a failure line[^\n]*: write it to the end of the name or path:\n {4}"after the load: no error at \\"\$cc"/,
+        );
+        expect(cut).not.toMatch(/no longer happens/);
+        // but an entry whose longer line another entry names was fixed: it
+        // no longer happens, and isn't cut short
+        const fixed = namedFailuresProblem(
+            ['after the load: renders P: style.markerColorDarkMode is "x"'],
+            listed([
+                "after the load: renders P: style.markerColor",
+                "after the load: renders P: style.markerColorDarkMode",
+            ]),
+            where,
+        );
+        expect(fixed).toMatch(
+            /no longer happens: remove it from fails:\n {4}"after the load: renders P: style.markerColor"$/,
+        );
+        expect(fixed).not.toMatch(/ends mid-name/);
+        // a `.` that ends a sentence doesn't go on with a name
+        expect(
+            namedFailuresProblem(
+                ["after step 1 (click): Error: no such component P."],
+                listed(["after step 1 (click): Error: no such component P"]),
+                where,
+            ),
+        ).toBeUndefined();
+        // an entry ending at a word's end, or at a non-word character, names it
+        expect(
+            namedFailuresProblem(
+                [shows, color, dark],
+                listed([
+                    "after the load: shows",
+                    "after the load: renders P: style.markerColor",
+                    'after the load: renders P: style.markerColorDarkMode is not sent, expected "',
+                ]),
+                where,
+            ),
+        ).toBeUndefined();
     });
 
     it("refuses a fence that looks like a case but isn't one, naming its line", () => {

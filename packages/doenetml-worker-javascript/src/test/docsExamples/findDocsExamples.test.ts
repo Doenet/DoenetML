@@ -281,7 +281,11 @@ describe("Finding the docs examples @docsExamples", () => {
             ...example,
             expectation: { line: 4, expect: { expect: { shows: "bye" } } },
         };
-        const listed = { ref: "#1", reason: "r" };
+        const listed = {
+            ref: "#1",
+            reason: "r",
+            fails: ["after the load: shows"],
+        };
         await checkExpectation("js", example, undefined);
         await expect(checkExpectation("js", wrong, undefined)).rejects.toThrow(
             "the expectation of f.mdx:1 (line 4)",
@@ -289,6 +293,69 @@ describe("Finding the docs examples @docsExamples", () => {
         await checkExpectation("js", wrong, listed);
         await expect(checkExpectation("js", example, listed)).rejects.toThrow(
             'but it passes: remove "f.mdx#',
+        );
+    });
+
+    it("a listed expectation must fail as its fails names: an unlisted failure or a stale entry fails the test", async () => {
+        const [example] = findDocsExamples(
+            [
+                "```doenet-example",
+                '<p>hi</p><graph><point name="P">(1,2)</point></graph>',
+                "```",
+                "```yaml expect",
+                'expect: { shows: "bye [graph: point]" }',
+                "```",
+            ].join("\n"),
+            "f.mdx",
+        );
+        const withDrag = {
+            ...example,
+            expectation: {
+                line: 4,
+                expect: {
+                    expect: { shows: "bye [graph: point]" },
+                    steps: [
+                        {
+                            do: "drag" as const,
+                            name: "P",
+                            to: [3, 4],
+                            expect: {
+                                shows: "bye [graph: point]",
+                                renders: { P: { coords: [5, 6] } },
+                            },
+                        },
+                    ],
+                },
+            },
+        };
+        const listed = {
+            ref: "#1",
+            reason: "r",
+            fails: ["after the load: shows"],
+        };
+        // fails as named
+        await checkExpectation("js", example, listed);
+        // a failure fails names doesn't: the drag's checks fail too
+        await expect(checkExpectation("js", withDrag, listed)).rejects.toThrow(
+            /doesn't name[^]*after step 1 \(drag\): shows[^]*after step 1 \(drag\): renders P: coords/,
+        );
+        // all named: passes
+        await checkExpectation("js", withDrag, {
+            ...listed,
+            fails: [
+                "after the load: shows",
+                "after step 1 (drag): shows",
+                "after step 1 (drag): renders P: coords",
+            ],
+        });
+        // an entry that matches no failure is stale
+        await expect(
+            checkExpectation("js", example, {
+                ...listed,
+                fails: [...listed.fails, "after the load: renders P: movable"],
+            }),
+        ).rejects.toThrow(
+            /names a failure that no longer happens: remove it from fails:\n {4}"after the load: renders P: movable"/,
         );
     });
 
