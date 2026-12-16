@@ -517,6 +517,7 @@ pastes an input (COPIES-1.1): it is a new input where the copy is written, under
 | `<math><mathInput/></math><p>a</p>` | shows an error box, then `a`; an error at `<mathInput/>` (today `e0100`) |
 | `<tally><group><mathInput/> <math>4</math></group></tally>` | shows an error box, then `1`; an error at `<mathInput/>` |
 | `<shuffle><group><mathInput/> text</group></shuffle>` | shows `[] text` |
+| `<list type="math"><mathInput/> 3</list>` | shows `＿, 3`, then an error box; an error at `<mathInput/>` |
 | `<choiceInput inline><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>` | an error at `<textInput prefill="alpha"/>` |
 | `<boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</choice><choice>b</choice></choiceInput>` | an error at `inline="$b"` (today `e0090`) |
 | `<mathInput name="mi" prefill="1"/><ref to="$mi">go to $mi</ref>` | shows `[1] go to 1` |
@@ -528,20 +529,22 @@ an input read as a number; the error says where it belongs.
 
 **Related.** REFERENCES-1.3, LISTS-2.5, COPIES-1.1, DIAGNOSTICS-1.1, TYPES-2.5.
 
-**Status.** Holds.
+**Status.** Known violations: #2857 (the JavaScript core: an input written as an item of a list
+shows its error box in the item's place, not `＿` with the box after the list).
 
 **Cases.**
 
 ```yaml case
 principle: LISTS-2.8
-name: an input in a group in a list of maths is an error, as in any list of values
-doenetML: <list type="math"><group><mathInput/> 4</group> 3</list>
+name: an input in a list of maths is an error, as in any list of values
+doenetML: <list type="math"><mathInput/> 3</list>
 expect:
-    shows: ⟦e0100⟧ 4, 3
+    shows: ＿, 3 ⟦e0100⟧
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a group in a list of values: cells-no-default-prop" }
+    js: { ref: "#2857", reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`" }
+    cells: { ref: "#3075", reason: "shows `＿, 3`, with no error at the input" }
 ```
 
 ```yaml case

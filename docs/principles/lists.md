@@ -702,7 +702,9 @@ one type is what makes an index, a property after an item and a sort mean one th
 **Status.** Known violations: #2569 (a `copy` with another `type` and a wrapper of several the
 DoenetML doesn't reveal are not checked at load; text beside a reference isn't read as its type;
 `e0077`'s suggested `<collect>` names one tag), #2581 (a `<math>` whose content doesn't parse is a
-blank with no diagnostic).
+blank with no diagnostic), #2857 (the JavaScript core: an input written as an item shows its error
+box in the item's place, not `＿` with the box after the list), #3312 (a list of groups of several
+shows no commas between its items).
 
 **Cases.**
 
@@ -747,6 +749,15 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a list of groups of several shows commas between its items
+doenetML: <list><group><math>1</math><math>x</math></group><group><math>1</math><math>x</math></group></list>
+expect: { shows: "1 x, 1 x" }
+expectedFailures:
+    js: { ref: "#3312", reason: "no commas between the groups: `1x1x`" }
+    cells: { ref: "#3312", reason: "no commas between the groups: `1x1x`" }
+```
+
+```yaml case
 name: a sort of a group of several is an error
 doenetML: <sort><group><math>1</math><math>2</math></group><math>3</math></sort>
 expect:
@@ -788,10 +799,11 @@ expect:
 name: an input written as an item is an error
 doenetML: <list><mathInput/></list>
 expect:
-    shows: ⟦e0100⟧
+    shows: ＿ ⟦e0100⟧
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
+    js: { ref: "#2857", reason: "the error box takes the item's place, with no `＿`: `⟦e0100⟧`" }
     cells: { ref: "#3163", reason: "the input is shown, with no error" }
 ```
 
