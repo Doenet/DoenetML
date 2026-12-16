@@ -400,11 +400,14 @@ style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor `rend
 style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is`.
 The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
 and now fails, or a new reason to fail: the message prints those lines), and when an entry names
-no failure line (fixed: remove the entry, or the whole expected failure when nothing fails). Keep
+no failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or,
+when a line contains it but goes on with a name or path there, cut too short: the message says
+which). Keep
 each entry short, but name the moment, the check and the component, so that another failure of
 the same kind doesn't match it: `after the load: renders P: movable`, not `renders`. A
-diagnostic's marks may be cut short once they name the tag, at the end of a name or after a
-character that isn't a letter or digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`).
+diagnostic's marks may be cut short once they name the tag, at the end of a name or path or after a
+character that isn't a letter or digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`;
+`at "$cc.numItems`, not `at "$cc`).
 Write `fails` from the report: `PRINCIPLE_CASES_REPORT=/tmp/cases.txt npx vitest run
 src/test/principles/cases.test.ts` in `packages/doenetml-worker-javascript` lists each case's
 failure lines under it. An entry with `"` in it, as a diagnostic's marks have, is written in

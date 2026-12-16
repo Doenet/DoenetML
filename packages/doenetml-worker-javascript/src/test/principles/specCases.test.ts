@@ -297,7 +297,7 @@ describe("Spec-file cases", () => {
                 listed(["after the load: renders P: style.markerColor"]),
                 where,
             ),
-        ).toMatch(/no longer happens/);
+        ).toMatch(/ends mid-name/);
         expect(
             namedFailuresProblem(
                 ["after the load: renders P2: movable is true, expected false"],
@@ -329,8 +329,19 @@ describe("Spec-file cases", () => {
             expect(
                 namedFailuresProblem([line], listed([entry]), where),
                 entry,
-            ).toMatch(/doesn't name[^]*no longer happens/);
+            ).toMatch(/doesn't name[^]*ends mid-name/);
         }
+        // an entry cut at the end of a name in a path is told to go on, not
+        // that its failure no longer happens
+        const cut = namedFailuresProblem(
+            ['after the load: no error at "$cc.numItems"'],
+            listed(['after the load: no error at "$cc']),
+            where,
+        );
+        expect(cut).toMatch(
+            /ends mid-name in a failure line[^\n]*: write it to the end of the name or path:\n {4}"after the load: no error at \\"\$cc"/,
+        );
+        expect(cut).not.toMatch(/no longer happens/);
         // a `.` that ends a sentence doesn't go on with a name
         expect(
             namedFailuresProblem(

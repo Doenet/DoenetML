@@ -106,11 +106,23 @@ export function namedFailuresProblem(
             ].join("\n"),
         );
     }
-    if (stale.length > 0) {
+    // An entry a line contains but doesn't name ends mid-name there: the
+    // failure still happens, and the entry is cut too short.
+    const cut = stale.filter((f) => failures.some((line) => line.includes(f)));
+    const gone = stale.filter((f) => !cut.includes(f));
+    if (cut.length > 0) {
+        problems.push(
+            [
+                `${where} has an entry that ends mid-name in a failure line, where a name or path goes on (a letter, digit, _ or -, or . or [ after it): write it to the end of the name or path:`,
+                ...cut.map((f) => `    ${JSON.stringify(f)}`),
+            ].join("\n"),
+        );
+    }
+    if (gone.length > 0) {
         problems.push(
             [
                 `${where} names a failure that no longer happens: remove it from fails:`,
-                ...stale.map((f) => `    ${JSON.stringify(f)}`),
+                ...gone.map((f) => `    ${JSON.stringify(f)}`),
             ].join("\n"),
         );
     }
