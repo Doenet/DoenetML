@@ -513,7 +513,15 @@ pub enum FlatDastElement {
 pub struct ElementData {
     /// The element's id.
     pub id: ComponentIdx,
-    /// The values of its props.
+    /// Its id in the viewer's page: the shortest reference to the
+    /// component from the document (`a.b:2.c` for `$a.b[2].c`), else
+    /// `_id_<n>`, else an opaque id where a name would tell the order its
+    /// author wrote it in. None for an element the core gives none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub html_id: Option<String>,
+    /// The values of its props. JSON has no NaN: a number prop that may be
+    /// NaN is `number | null`, and a viewer reads null as NaN.
     #[cfg_attr(feature = "tsify", tsify(type = "Record<string, unknown>"))]
     pub props: BTreeMap<String, Value>,
     /// The props a consumer may request now.
@@ -758,6 +766,7 @@ mod tests {
                     children: vec![],
                     data: ElementData {
                         id: 1,
+                        html_id: None,
                         props: BTreeMap::from([("value".into(), json!("x"))]),
                         writable: vec!["immediateValue".into(), "value".into()],
                     },
