@@ -4,10 +4,11 @@
  * check compares one. The cases run them on both cores' own flat DAST.
  */
 import { describe, expect, it } from "vitest";
-import type { HeadlessFlatDastElement } from "@doenet/utils";
+import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 import {
     describe as describeDrawn,
     describePoint,
+    elementInGraph,
     kindOf,
     rendersDifferences,
 } from "./graphics";
@@ -187,6 +188,35 @@ describe("rendersDifferences", () => {
         ).toEqual(['style.markerColor is not sent, expected "#1f5dff"']);
     });
 
+    it("compares a number to within 1e-9, of its size when it is larger than 1", () => {
+        const far = describePoint({
+            x: { math_object: "1000000" },
+            y: { math_object: "0.3" },
+            selectedStyle: style1,
+        });
+        expect(
+            rendersDifferences(
+                {
+                    coords: [1000000.0001, 0.1 + 0.2],
+                    style: { markerOpacity: 0.7 + 1e-12 },
+                },
+                far,
+            ),
+        ).toEqual([]);
+        expect(
+            rendersDifferences(
+                {
+                    coords: [1000000.01, 0.3 + 1e-8],
+                    style: { markerOpacity: 0.71 },
+                },
+                far,
+            ),
+        ).toEqual([
+            "coords is [1000000,0.3], expected [1000000.01,0.30000001]",
+            "style.markerOpacity is 0.7, expected 0.71",
+        ]);
+    });
+
     it("says what a component with no description yet is drawn as", () => {
         expect(
             rendersDifferences(
@@ -197,5 +227,52 @@ describe("rendersDifferences", () => {
             "it is drawn as a circle, expected a point",
             "it is drawn as a circle, which has no description yet: no coords to check",
         ]);
+    });
+});
+
+describe("elementInGraph", () => {
+    // ids: 0 a graph, 1 a point in it, 2 a hidden point in it, 3 a list's
+    // wrapper in it, 4 a point in the wrapper, 5 a point outside a graph,
+    // 6 a hidden section, 7 a graph in it, 8 a point in that graph.
+    function element(
+        id: number,
+        name: string,
+        children: number[] = [],
+        props: Record<string, unknown> = {},
+    ): HeadlessFlatDastElement {
+        return {
+            type: "element",
+            name,
+            attributes: {},
+            children: children.map((c) => ({ id: c })),
+            data: { id, props },
+        };
+    }
+    const flatDast: HeadlessFlatDast = {
+        type: "root",
+        children: [{ id: 0 }, { id: 5 }, { id: 6 }],
+        elements: [
+            element(0, "graph", [1, 2, 3]),
+            element(1, "point"),
+            element(2, "point", [], { hidden: true }),
+            element(3, "asList", [4]),
+            element(4, "point"),
+            element(5, "point"),
+            element(6, "section", [7], { hidden: true }),
+            element(7, "graph", [8]),
+            element(8, "point"),
+        ],
+    };
+
+    it("finds a component drawn in a graph, through a list's wrapper", () => {
+        expect(elementInGraph(flatDast, 1)?.data.id).toBe(1);
+        expect(elementInGraph(flatDast, 4)?.data.id).toBe(4);
+    });
+
+    it("finds none for a component hidden, inside something hidden, or outside a graph", () => {
+        expect(elementInGraph(flatDast, 2)).toBe(null);
+        expect(elementInGraph(flatDast, 8)).toBe(null);
+        expect(elementInGraph(flatDast, 5)).toBe(null);
+        expect(elementInGraph(flatDast, 99)).toBe(null);
     });
 });

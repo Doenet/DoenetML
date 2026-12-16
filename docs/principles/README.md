@@ -439,8 +439,8 @@ An `expect` has any of:
   sees, not how a core spells it. A `<point>`'s fields, which an `<endpoint>` and an
   `<equilibriumPoint>` have too (they are drawn as points):
     - `kind`: `point`.
-    - `coords`: its coordinates, numbers (`null` for one that isn't a number), compared to within
-      1e-9 of their size.
+    - `coords`: its coordinates, numbers (`null` for one that isn't a number), each compared to
+      within 1e-9 (1e-9 of its size, for a number larger than 1), as every number is.
     - `label`: its label as typeset, math in `\(…\)` (`'\(\alpha^2\)'`), `""` when it has
       none; `labelHasLatex`: whether it has math.
     - `labelPosition`: where the label is drawn, in lowercase (`upperright`, the default,
@@ -454,9 +454,10 @@ An `expect` has any of:
       a `plus`), `markerOpacity`, and, when it has a label, `labelColor` and
       `labelColorDarkMode`, the label's text color. A color is compared without case.
 
-  A component not drawn in a graph (hidden, or outside one) fails the check, and so does a field a
+  A component not drawn in a graph (hidden, or outside one) fails the check, and so does a style a
   core doesn't send (`style.markerColor is not sent, expected "#D4042D"`): a mismatch names the
-  field that differs. Every other kind (a `circle`, a `line`) has no description yet: `renders`
+  field that differs. What else a core doesn't send is read as its renderer draws it without it:
+  no label (`label: ""`), `labelPosition` `upperright`, and `movable` from `draggable`. Every other kind (a `circle`, a `line`) has no description yet: `renders`
   can check only its `kind`.
 
 - `references`: what references are, written where the document doesn't have them, each

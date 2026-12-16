@@ -7,10 +7,12 @@
  * A description says what a reader sees, not how a core spells it: a
  * point's coordinates as numbers, its label as typeset, its style as
  * resolved (colors, marker shape and size, whether it is filled), not its
- * `styleNumber`, and whether the reader can drag it. A field a core doesn't
- * send is `undefined` in the description, so a check of it fails, saying
- * so; a field a core sends only when it differs from its renderer's
- * default (the cells core's `labelPosition`) takes that default.
+ * `styleNumber`, and whether the reader can drag it. What a core doesn't
+ * send is read as its renderer draws it without it: no label (`""`, no
+ * math), the default `labelPosition` (which the cells core sends only when
+ * it differs), and `movable` from `draggable` (a core that sends no
+ * `movable`). A style a core doesn't send is `undefined` in the
+ * description, so a check of a style field fails, saying it isn't sent.
  *
  * Only a point has a description so far. Every other element drawn in a
  * graph is described by its kind alone (`kindOf`).
@@ -267,7 +269,8 @@ function sameValue(field: string, want: unknown, got: unknown): boolean {
  * How `got` differs from `want` in the fields `want` names, each as a
  * sentence (`style.markerColor is "#1f5dff", expected "#D4042D"`); none
  * when every field named matches. Fields `want` leaves out aren't compared.
- * A color is compared without case, a number to within 1e-9 of its size.
+ * A color is compared without case, a number to within 1e-9 (1e-9 of its
+ * size, for a number larger than 1).
  */
 export function rendersDifferences(
     want: Record<string, unknown>,
