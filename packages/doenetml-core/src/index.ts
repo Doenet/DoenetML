@@ -12,10 +12,11 @@
  * Their TypeScript is generated from those declarations with `tsify-next`
  * into the core's WebAssembly binding, and re-exported here, so the two
  * cannot drift. The interfaces below are the API's calls over that data.
- * They are declared here until migration step 3 implements them, when the
- * binding's own generated signatures take their place.
+ * They are declared here until the binding's own generated signatures take
+ * their place.
  *
- * This is migration step 1: the types, with no implementation.
+ * The cells core implements them (`loadCore`, `./cells/`), part by part in
+ * migration step 3.
  */
 import type {
     AnalysisResolution,
@@ -184,3 +185,5 @@ export interface DocumentAnalysis {
     /** Free the analysis. */
     dispose(): void;
 }
+
+export { loadCore, type LoadCoreOptions } from "./cells/core";
