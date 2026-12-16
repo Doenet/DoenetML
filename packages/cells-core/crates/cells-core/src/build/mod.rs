@@ -50,6 +50,7 @@ use crate::program::{Instr, OpSpec, Post, SymKind};
 use crate::program::{Operands, Program, ValueType};
 use crate::session::{Counts, MathStore, Session};
 
+mod chunk_vec;
 #[cfg(feature = "testing")]
 pub(crate) mod coverage;
 mod define;
@@ -148,7 +149,7 @@ struct CellOwners {
     /// The slot defining each cell; `NONE` for a pooled constant.
     cell_def_slot: Vec<SlotId>,
     /// The component owning each slot; `NONE` for an anonymous one.
-    slot_comp: Vec<CompIdx>,
+    slot_comp: chunk_vec::ChunkVec<CompIdx>,
     /// Each component's first slot.
     slot_base: Vec<SlotId>,
 }
