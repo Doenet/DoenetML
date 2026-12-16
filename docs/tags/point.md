@@ -1613,12 +1613,6 @@ doenetML: <graph><point name="P">(1,2)<label>A</label></point></graph>
 expect:
     renders:
         P: { label: A, labelHasLatex: false }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no label"
-        fails:
-            - "after the load: renders P: label"
 ```
 
 ```yaml case
@@ -1792,29 +1786,6 @@ expect:
         g: { style: { markerStyle: diamond, filled: true } }
         h: { style: { markerStyle: cross, filled: false } }
         i: { style: { markerStyle: plus, filled: false } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no style"
-        fails:
-            - "after the load: renders a: style.markerStyle"
-            - "after the load: renders a: style.filled"
-            - "after the load: renders b: style.markerStyle"
-            - "after the load: renders b: style.filled"
-            - "after the load: renders c: style.markerStyle"
-            - "after the load: renders c: style.filled"
-            - "after the load: renders d: style.markerStyle"
-            - "after the load: renders d: style.filled"
-            - "after the load: renders e: style.markerStyle"
-            - "after the load: renders e: style.filled"
-            - "after the load: renders f: style.markerStyle"
-            - "after the load: renders f: style.filled"
-            - "after the load: renders g: style.markerStyle"
-            - "after the load: renders g: style.filled"
-            - "after the load: renders h: style.markerStyle"
-            - "after the load: renders h: style.filled"
-            - "after the load: renders i: style.markerStyle"
-            - "after the load: renders i: style.filled"
 ```
 
 ```yaml case
@@ -1828,13 +1799,6 @@ expect:
     renders:
         P: { style: { markerStyle: triangle } }
         Q: { style: { markerStyle: triangle } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no style"
-        fails:
-            - "after the load: renders P: style.markerStyle"
-            - "after the load: renders Q: style.markerStyle"
 ```
 
 ```yaml case
@@ -1850,14 +1814,4 @@ expect:
         P: { style: { markerSize: 5, filled: true } }
         Q: { style: { markerColor: "#1f5dff", filled: false } }
         R: { style: { markerSize: 9 } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no style"
-        fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders P: style.filled"
-            - "after the load: renders Q: style.markerColor"
-            - "after the load: renders Q: style.filled"
-            - "after the load: renders R: style.markerSize"
 ```

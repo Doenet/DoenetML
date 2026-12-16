@@ -107,13 +107,6 @@ steps:
       expect:
           renders:
               free: { coords: [6, 7] }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a fixed point is sent with only its x and y, so it is drawn as movable"
-        fails:
-            - "after the load: renders P: movable"
-            - "after step 1 (drag): renders P: movable"
 ```
 
 ```yaml case
@@ -212,13 +205,6 @@ steps:
       expect:
           renders:
               free: { coords: [6, 7] }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point with fixLocation is sent with only its x and y, so it is drawn as movable"
-        fails:
-            - "after the load: renders P: movable"
-            - "after step 1 (drag): renders P: movable"
 ```
 
 ```yaml case
@@ -1471,17 +1457,6 @@ expect:
                 markerSize: 5
                 filled: true
                 markerOpacity: 0.7
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no style"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerColorDarkMode"
-            - "after the load: renders P: style.markerStyle"
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders P: style.filled"
-            - "after the load: renders P: style.markerOpacity"
 ```
 
 ```yaml case
@@ -1497,17 +1472,6 @@ expect:
                 filled: true
                 labelColor: "#D4042D"
                 labelColorDarkMode: "#FF7A7A"
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no label and no style"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerColorDarkMode"
-            - "after the load: renders P: style.markerStyle"
-            - "after the load: renders P: style.filled"
-            - "after the load: renders P: style.labelColor"
-            - "after the load: renders P: style.labelColorDarkMode"
 ```
 
 ```yaml case
@@ -1522,18 +1486,6 @@ expect:
     renders:
         P: { style: { markerColor: green, markerStyle: triangle, markerSize: 9, filled: true } }
         Q: { style: { markerColor: green, markerStyle: diamond, markerSize: 8 } }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point is sent with no style"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerStyle"
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders P: style.filled"
-            - "after the load: renders Q: style.markerColor"
-            - "after the load: renders Q: style.markerStyle"
-            - "after the load: renders Q: style.markerSize"
 ```
 
 ```yaml case
@@ -1544,16 +1496,6 @@ expect:
         P:
             label: A
             style: { markerColor: "#D4042D", labelColor: "#D4042D", labelColorDarkMode: "#F1466A" }
-expectedFailures:
-    cells:
-        ref: "#3292, #2985"
-        reason: "a point is sent with no label and no style, and applyStyleToLabel is refused with an error"
-        fails:
-            - "after the load: renders P: label"
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.labelColor"
-            - "after the load: renders P: style.labelColorDarkMode"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<point name=\"P\" styleNumber=\"2\"'
 ```
 
 ### INHERITANCE-2.3: generated values are fixed by default
@@ -1855,13 +1797,6 @@ steps:
       expect:
           renders:
               GP: { coords: [1, 2] }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a point with fixLocation from its group is sent with only its x and y, so it is drawn as movable"
-        fails:
-            - "after the load: renders GR: movable"
-            - "after the load: renders GP: movable"
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -2207,14 +2142,10 @@ expectedFailures:
             - "after the load: renders XF: movable"
             - "after the load: $XF.fixLocation is"
     cells:
-        ref: "#3292, #3204"
-        reason: "no drag lock is sent to the renderer, and fixLocation=\"false\" on the extend reports false"
+        ref: "#3204"
+        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
         fails:
-            - "after the load: renders F: movable"
             - "after the load: renders XF: movable"
-            - "after the load: renders XH: movable"
-            - "after the load: renders XF2: movable"
-            - "after the load: renders CF2: movable"
             - "after the load: $XF.fixLocation is"
 ```
 

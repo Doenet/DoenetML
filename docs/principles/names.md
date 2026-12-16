@@ -897,10 +897,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3320, #3372"
-        reason: "the labels are empty, and a label written from coords is an arity error"
+        reason: "a label with the point in an <m> is empty, and a label written from coords is an arity error"
         fails:
             - "after the load: renders viaM: label"
-            - "after the load: renders viaMath: label"
             - "after the load: renders ref: label"
             - 'after the load: unexpected error cells-arity-mismatch at "<label>$ref.coords</label>"'
 ```
