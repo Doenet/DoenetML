@@ -290,7 +290,7 @@ expect:
           marks: <selectFromSequence from="1" to="$k" numToSelect="$k" sort/>
           code: doenet-i0023
 expectedFailures:
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+    cells: { ref: "#2978", reason: "numToSelect from a module attribute is refused: a literal attribute (cells-banned)" }
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown

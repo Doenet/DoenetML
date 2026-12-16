@@ -372,7 +372,7 @@ expect:
           marks: <selectFromSequence from="1" to="100" numToSelect="$k"/>
           code: doenet-i0023
 expectedFailures:
-    cells: { ref: "#3163", reason: unsupported tag <module> }
+    cells: { ref: "#2978", reason: "numToSelect from a module attribute is refused: a literal attribute (cells-banned)" }
 ```
 
 ## References in a copy
