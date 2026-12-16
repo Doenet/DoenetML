@@ -362,6 +362,30 @@ impl Planning<'_> {
         }
     }
 
+    /// Holds clone `ne` of a `copyWithState` at its source's choice when
+    /// what a module copy passes reaches it: every prop the source's
+    /// (a bare copy), and `doenet-w0186` at the module copy for each
+    /// attribute passed (COPIES-1.3). False when nothing passed reaches it.
+    fn hold_choice(&mut self, t: TemplateId, ne: ElemId) -> bool {
+        let held = self.rd.held_module_attrs(&self.ar, t, ne);
+        if held.is_empty() {
+            return false;
+        }
+        for (module, a) in held {
+            let attribute = self.rd.dast.attr_name(a).to_string();
+            let node = self.rd.own_row(t, module).node;
+            self.ar.warn_with(
+                node,
+                "doenet-w0186",
+                &format!("`{attribute}` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again."),
+                [("attribute", attribute.clone())].into_iter().collect(),
+            );
+        }
+        self.tables[t.index()].plans[ne.index()].extend = self.rd.own_row(t, ne).extend;
+        self.plan_bare_copy(t, ne);
+        true
+    }
+
     /// Plan clone `ne` of a copy, in template `t`, whose original, followed
     /// to the element written in the source, is `w` of template `wt`: plan
     /// `w` as it is planned where it sits, and give the clone that plan,
@@ -434,6 +458,16 @@ impl Planning<'_> {
         self.ar.warnings.truncate(n_warnings);
         if let Err(error) = r {
             self.box_in_place(t, ne, error);
+            return;
+        }
+        // A copy with state keeps the choice: what a module copy passes
+        // that the choice reads is held at the source's value, so the
+        // clone is the source's draw, and the copy is told (COPIES-1.3).
+        let draws = given
+            .first()
+            .and_then(Option::as_ref)
+            .is_some_and(|g| g.contains_key(&GivenId::Draw));
+        if draws && under.len() == 1 && self.hold_choice(t, ne) {
             return;
         }
         // Each row `w`'s planning wrote, and the clone it goes to.

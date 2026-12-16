@@ -289,6 +289,15 @@ impl Record {
         }
     }
 
+    /// The number of the `Literal` at index `i` of the type's attributes,
+    /// if it is one and was read.
+    pub(in crate::compile) fn literal_at(&self, i: usize) -> Option<f64> {
+        match self.values.get(i) {
+            Some(AttrValue::Literal(Ok(v))) => Some(*v),
+            _ => None,
+        }
+    }
+
     /// A `Literal`: its number, `default` when absent, or the error
     /// reading it met.
     pub(crate) fn literal(&self, attr: Attr, default: f64) -> Result<f64> {
@@ -660,6 +669,65 @@ impl Reader<'_> {
         Ok(record)
     }
 
+    /// The source node clone `e` is made from: its original's, followed
+    /// through clones of clones.
+    fn clone_source(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<NodeId> {
+        let elems = &self.outlined(t).elems;
+        let mut x = e;
+        for _ in 0..elems.len() {
+            let el = &elems[x.index()];
+            if el.node != NodeId::NONE {
+                return Some(el.node);
+            }
+            if !el.cloned {
+                return None;
+            }
+            let r = self.plan_elem_target(ar, t, el.extend?)?;
+            if r == x {
+                return None;
+            }
+            x = r;
+        }
+        None
+    }
+
+    /// The record of clone `e` of a `copy` whose literal attribute (a
+    /// select's `numToSelect`) is read through a reference, which may
+    /// reach what a module's attribute gives: the count the module
+    /// instance passes ([`Self::count_text`]). A clone has its original's
+    /// record, so this one is its own, parsed from its original's source
+    /// where `e` sits, as an element written there would be; the original
+    /// gives the diagnostics, once. A `copyWithState` keeps its
+    /// original's record.
+    pub(in crate::compile) fn clone_counted_record(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Result<Record>> {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.cloned || el.copy != CopyKind::Copy {
+            return None;
+        }
+        let node = self.clone_source(ar, t, e)?;
+        // A count written is its original's; only one read through a
+        // reference may differ.
+        let referenced = el.planned_as.def().attributes.iter().any(|decl| {
+            matches!(decl.kind, AttrKind::Literal { .. })
+                && self
+                    .dast
+                    .attr_peek(node, decl.name)
+                    .is_some_and(|a| self.attr_text(a).is_none())
+        });
+        if !referenced {
+            return None;
+        }
+        let n_warnings = ar.warnings.len();
+        let record = self.parse_node_record(ar, t, el.name_scope, node, el.planned_as);
+        ar.warnings.truncate(n_warnings);
+        Some(record)
+    }
+
     /// Whether attribute `a` is written with no value, or only space.
     fn blank_attr(&self, a: AttrId) -> bool {
         let d = self.dast;
@@ -721,7 +789,7 @@ impl Reader<'_> {
         };
         let m = self.single_macro(a).ok_or_else(refused)?;
         let target = self.literal_target(t, scope, m).ok_or_else(refused)?;
-        let text = self.element_text(target).ok_or_else(refused)?;
+        let text = self.count_text(ar, t, target).ok_or_else(refused)?;
         let v = text.trim().parse::<f64>().map_err(|_| refused())?;
         if name == "numToSelect" {
             let tag = self.dast.str(node).to_string();
@@ -735,17 +803,70 @@ impl Reader<'_> {
         Ok(v)
     }
 
-    /// The source node of the component reference `m` names, read from
-    /// `scope`: each part of its path a name, looked up in turn.
-    fn literal_target(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<NodeId> {
+    /// The component the reference `m` names, read from `scope`: each
+    /// part of its path a name, looked up in turn.
+    fn literal_target(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<ElemId> {
         let path = self.dast.macro_path(m);
         let (&first, rest) = path.split_first()?;
         let mut at = self.lookup(t, scope, first).ok()??.1;
         for &part in rest {
             at = self.lookup(t, at, part).ok()??.1;
         }
+        Some(at)
+    }
+
+    /// The text of component `at`, which a literal attribute reads as a
+    /// count: its content written, or, where a module's attribute gives
+    /// its content (ADR 0117), what that module instance writes. A
+    /// `copyWithState` keeps the choices it copies, so a count it passes
+    /// changes none: the count stays its source's (COPIES-1.3).
+    fn count_text(&self, ar: &Arenas, t: TemplateId, at: ElemId) -> Option<String> {
         let node = self.outlined(t).elems[at.index()].node;
-        (node != NodeId::NONE).then_some(node)
+        if let Some((module, a)) = self.module_attr(ar, t, at)
+            && self.outlined(t).elems[module.index()].copy != CopyKind::CopyWithState
+        {
+            return self.attr_text(a);
+        }
+        (node != NodeId::NONE)
+            .then(|| self.element_text(node))
+            .flatten()
+    }
+
+    /// What a `copyWithState` of a module passes that clone `e`'s
+    /// attributes read, each written as one reference to what a module's
+    /// attribute gives: the module copy and its attribute, once each
+    /// (COPIES-1.3). A choice `e` makes keeps its source's, so these are
+    /// held at the source's values.
+    pub(in crate::compile) fn held_module_attrs(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Vec<(ElemId, AttrId)> {
+        let elems = &self.outlined(t).elems;
+        let el = &elems[e.index()];
+        let mut held: Vec<(ElemId, AttrId)> = Vec::new();
+        if !el.cloned || el.copy != CopyKind::CopyWithState {
+            return held;
+        }
+        let Some(node) = self.clone_source(ar, t, e) else {
+            return held;
+        };
+        for a in self.dast.attrs(node) {
+            let Some(m) = self.single_macro(a) else {
+                continue;
+            };
+            let Some(at) = self.literal_target(t, el.name_scope, m) else {
+                continue;
+            };
+            if let Some((module, given)) = self.module_attr(ar, t, at)
+                && elems[module.index()].copy == CopyKind::CopyWithState
+                && !held.contains(&(module, given))
+            {
+                held.push((module, given));
+            }
+        }
+        held
     }
 
     /// The text element `node` holds when it holds text alone: a number
