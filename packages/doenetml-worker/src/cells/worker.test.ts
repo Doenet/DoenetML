@@ -547,6 +547,75 @@ describe("the host's display flags", () => {
         expect(JSON.stringify(shown.root)).toContain("solution-text");
     });
 
+    // A given answer is a solution named "Answer" (#3307): withheld in mode
+    // none, and what it holds sent only once it is open, as a solution's.
+    // A pretzel's answers are what the student matches: always sent.
+    describe("a given answer", () => {
+        async function given(flags: Record<string, unknown>, source: string) {
+            const worker = await start(source);
+            await worker.initialize({ flags: { ...FLAGS, ...flags } });
+            const root = await worker.returnDast();
+            const solution = (root.elements as any[]).find(
+                (e) => e?.name === "solution",
+            );
+            return { worker, root, solution };
+        }
+        const GIVEN = `<givenAnswer><p>given-text</p></givenAnswer>`;
+
+        it("is withheld in mode none", async () => {
+            const { root, solution } = await given(
+                { solutionDisplayMode: "none" },
+                GIVEN,
+            );
+            expect(solution).toBeUndefined();
+            expect(JSON.stringify(root)).not.toContain("given-text");
+        });
+
+        it("holds nothing until it is opened in mode button", async () => {
+            const { worker, root, solution } = await given(
+                { solutionDisplayMode: "button" },
+                GIVEN,
+            );
+            expect(solution.data.props).toMatchObject({
+                open: false,
+                sectionName: "Answer",
+            });
+            expect(JSON.stringify(root)).not.toContain("given-text");
+            const opened = await worker.dispatchAction({
+                component: "givenAnswer",
+                actionName: "revealSolution",
+                componentIdx: solution.data.id,
+                args: {},
+            });
+            expect(JSON.stringify(opened)).toContain("given-text");
+        });
+
+        it("is open for good in mode displayed", async () => {
+            const { root, solution } = await given(
+                { solutionDisplayMode: "displayed" },
+                GIVEN,
+            );
+            expect(solution.data.props).toMatchObject({
+                open: true,
+                canBeClosed: false,
+            });
+            expect(JSON.stringify(root)).toContain("given-text");
+        });
+
+        it("in a pretzel is sent in mode none", async () => {
+            const { root } = await given(
+                { solutionDisplayMode: "none" },
+                `<pretzel>
+  <problem><statement>first</statement><answer>pretzel-one</answer></problem>
+  <problem><statement>second</statement><answer>pretzel-two</answer></problem>
+</pretzel>`,
+            );
+            const text = JSON.stringify(root);
+            expect(text).toContain("pretzel-one");
+            expect(text).toContain("pretzel-two");
+        });
+    });
+
     it("reads the flags as the JavaScript core's defaults", () => {
         expect(displayFlags({})).toEqual({
             showCorrectness: true,

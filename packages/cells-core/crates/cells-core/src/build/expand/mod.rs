@@ -93,7 +93,7 @@ pub(in crate::build) enum BuiltSource {
     Alias(SlotId),
     /// Operator over `op_inputs[start..start + n]`; for a vector operator,
     /// the head (output 0).
-    Op(PlannedOp, OpInputIdx, u8),
+    Op(Box<PlannedOp>, OpInputIdx, u8),
     /// Output `k` of the vector instruction headed at `head`.
     VecOut(SlotId, u8),
 }
@@ -1850,7 +1850,7 @@ impl<'c> Builder<'c> {
                         }
                         self.op_inputs.push(slot);
                     }
-                    BuiltSource::Op(PlannedOp::Spec(*spec), start, byte(args.len()))
+                    BuiltSource::Op(Box::new(PlannedOp::Spec(**spec)), start, byte(args.len()))
                 }
                 Flow::VecOut(head, k) => BuiltSource::VecOut(self.slot(comp, head.index()), *k),
                 Flow::Math(expr) => {
@@ -1995,7 +1995,7 @@ impl<'c> Builder<'c> {
     ) -> BuiltSource {
         let start = OpInputIdx::from_index(self.op_inputs.len());
         self.op_inputs.extend_from_slice(inputs);
-        BuiltSource::Op(op, start, byte(inputs.len()))
+        BuiltSource::Op(Box::new(op), start, byte(inputs.len()))
     }
 
     pub(in crate::build) fn op_slot(

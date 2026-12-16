@@ -27,6 +27,8 @@ import {
     OMITTED,
     PER_SCOPE,
     Reads,
+    revealsOnRequest,
+    shownItems,
     TRANSPARENT,
 } from "./contracts";
 import { resolveRendererAction } from "./actions";
@@ -196,8 +198,11 @@ export class CellsBridge {
 
     /** Whether the display flags withhold component `c` of `type`, with
      * all it holds. A `<feedback>` is a `<conditionalContent>` written as
-     * one. */
+     * one; a `<givenAnswer>` outside a pretzel is a solution. */
     _withholds(c: number, type: string): boolean {
+        if (revealsOnRequest(this.table, c, type)) {
+            return this.display.solutionDisplayMode === "none";
+        }
         switch (type) {
             case "conditionalContent":
                 return (
@@ -206,19 +211,19 @@ export class CellsBridge {
                 );
             case "hint":
                 return !this.display.showHints;
-            case "solution":
-                return this.display.solutionDisplayMode === "none";
             default:
                 return false;
         }
     }
 
     /** Whether `owner`, which postpones rendering what it holds, is open,
-     * as its contract sends `open`: a solution's `open` (always, under
-     * `solutionDisplayMode` `"displayed"`), a division's when it is not
-     * collapsible or its `openState`. Any other is open. */
+     * as its contract sends `open`: a solution's or a given answer's `open`
+     * (always, under `solutionDisplayMode` `"displayed"`), a division's when
+     * it is not collapsible or its `openState`. Any other is open. */
     _revealed(reads: Reads, owner: number): boolean {
-        if (this.table.componentType(owner) === "solution") {
+        if (
+            revealsOnRequest(this.table, owner, this.table.componentType(owner))
+        ) {
             return (
                 this.display.solutionDisplayMode === "displayed" ||
                 reads.bool(owner, "open")
@@ -235,16 +240,16 @@ export class CellsBridge {
 
     /** An element's props under the display flags: with `showCorrectness`
      * false, no credit (an answer's, an input's or a check work's), and
-     * nothing just submitted to color; a solution open for good under
-     * `"displayed"`. */
-    _displayProps(type: string, props: Record<string, unknown>) {
+     * nothing just submitted to color; a solution (or a given answer drawn
+     * as one) open for good under `"displayed"`. */
+    _displayProps(type: string, c: number, props: Record<string, unknown>) {
         if (!this.display.showCorrectness && "creditAchieved" in props) {
             delete props.creditAchieved;
             if ("justSubmitted" in props) props.justSubmitted = false;
             props.showCorrectness = false;
         }
         if (
-            type === "solution" &&
+            revealsOnRequest(this.table, c, type) &&
             this.display.solutionDisplayMode === "displayed"
         ) {
             props.open = true;
@@ -729,6 +734,15 @@ export class CellsBridge {
             }
             this._componentById.set(id, c);
             this._idByComponent.set(c, id);
+            // The items whose order the display shuffles take their ids
+            // in the order shown, so the ids do not tell the order they
+            // were written in (#3307).
+            for (const k of shownItems(this.table, c, (cell) =>
+                this.table.value(cell),
+            ) ?? []) {
+                const node = this.table.node(k);
+                if (node !== NONE) visit(k, `${node}:${this.table.scope(k)}`);
+            }
             // A component the compile made has no DAST node: it is keyed by
             // its parent's key, its type and its place among such siblings.
             const made = new Map<string, number>();
@@ -822,7 +836,7 @@ export class CellsBridge {
         } else {
             const contract = CONTRACTS[type];
             const props = contract?.props?.(reads, c, inGraph) ?? {};
-            this._displayProps(type, props);
+            this._displayProps(type, c, props);
             // A value in a graph is drawn at its anchor, whatever its type.
             if (inGraph) Object.assign(props, anchorProps(reads, c));
             const children: FlatDastElementContent[] = [];
@@ -1027,6 +1041,20 @@ export class CellsBridge {
         k: number,
     ): ({ component: number } | { text: string })[] {
         const children = [...this.table.children(k)];
+        // A choice input's choices as shown, not as written (#3307).
+        if (this.table.componentType(k) === "choiceInput") {
+            const shown = shownItems(this.table, k, (cell) => reads.cell(cell));
+            if (shown) {
+                const items = new Set(shown);
+                return [
+                    ...children.filter(
+                        (ch) =>
+                            !("component" in ch) || !items.has(ch.component),
+                    ),
+                    ...shown.map((component) => ({ component })),
+                ];
+            }
+        }
         if (
             this.table.cell(k, "inOrderOfComponents") === undefined ||
             reads.num(k, "inOrderOfComponents") !== 1

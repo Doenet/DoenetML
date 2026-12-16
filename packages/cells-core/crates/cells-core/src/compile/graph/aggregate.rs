@@ -99,7 +99,7 @@ impl<'c> Stamp<'c> {
                 self.g.counted.push(s);
                 self.set(
                     s,
-                    Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Grid)), inputs),
+                    Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::Grid)), inputs),
                 );
             }
         }
@@ -220,7 +220,7 @@ impl AggregateTree for Stamp<'_> {
     fn fill(&mut self, s: GraphNode, _: AggOp, fill: Fill<GraphNode>) {
         let def = match fill {
             Fill::Alias(n) => Def::Alias(n),
-            Fill::Op(spec, inputs) => Def::Op(GraphOp::Spec(spec), inputs),
+            Fill::Op(spec, inputs) => Def::op(GraphOp::Spec(spec), inputs),
             Fill::Const(v) | Fill::Counted(v) => Def::Const(Some(v)),
         };
         self.set(s, def);
@@ -234,9 +234,9 @@ impl AggregateTree for Stamp<'_> {
         }
         let k1 = self.constant(counter.known + 1.0);
         let number = match counter.before {
-            None if counter.follows => Def::Op(GraphOp::Spec(OpSpec::Copy), vec![k1]),
+            None if counter.follows => Def::op(GraphOp::Spec(OpSpec::Copy), vec![k1]),
             None => Def::Const(Some(counter.known + 1.0)),
-            Some(b) => Def::Op(GraphOp::Spec(OpSpec::Add), vec![b, k1]),
+            Some(b) => Def::op(GraphOp::Spec(OpSpec::Add), vec![b, k1]),
         };
         self.set(s, number);
     }

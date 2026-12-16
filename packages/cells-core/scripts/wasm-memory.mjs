@@ -21,7 +21,7 @@
 // count moves, up or down, by more than PAGE_SLACK from what
 // `scripts/wasm-memory-session.json` records, when the runtime strings'
 // bytes differ at all, or when the 100th load of sir holds more than the
-// first; `SPEC_UPDATE=1` records the measures, so a change shows in its
+// 10th; `SPEC_UPDATE=1` records the measures, so a change shows in its
 // diff. There are no ceilings.
 
 import { execFileSync } from "node:child_process";
@@ -40,6 +40,9 @@ const TYPED = `<textInput name="ti" />
 const DRAGS = 10_000;
 const KEYS = 5_000;
 const RELOADS = 100;
+/** The load of sir the last is compared with: one the heap has settled by
+ * (see `--check`). */
+const SETTLED = 10;
 
 /** The wire-format DAST of a DoenetML source, as the bridge sends it. */
 async function dastOf(source) {
@@ -75,7 +78,9 @@ async function session(pkg) {
     core = new mod.Core(sir);
     core.free();
     out.reload_first = memory();
-    for (let k = 1; k < RELOADS; k++) new mod.Core(sir).free();
+    for (let k = 1; k < SETTLED; k++) new mod.Core(sir).free();
+    out.reload_settled = memory();
+    for (let k = SETTLED; k < RELOADS; k++) new mod.Core(sir).free();
     out.reloads = memory();
 
     core = new mod.Core(await dastOf(TYPED));
@@ -106,6 +111,7 @@ if (args[0] === "--session") {
             `  symbolic document loaded         ${mib(out.symbolic_loaded)}`,
             `  after ${DRAGS} symbolic drags      ${mib(out.symbolic_drags)}`,
             `  after one load of sir            ${mib(out.reload_first)}`,
+            `  after ${SETTLED} loads of sir            ${mib(out.reload_settled)}`,
             `  after ${RELOADS} loads of sir           ${mib(out.reloads)}`,
             `  after ${KEYS} keystrokes            ${mib(out.keystrokes)}  (text kept +${mib(out.keystroke_string_bytes)})`,
         ].join("\n"),
@@ -138,10 +144,16 @@ if (args[0] === "--session") {
         const failures = [];
         // An invariant, not a record: a load whose core is freed leaves
         // nothing behind, so the 100th load of sir holds exactly the
-        // memory of the first.
-        if (out.reloads !== out.reload_first)
+        // memory of the 10th. Not of the first: the first few loads after
+        // the drags can grow memory once, by a few pages, as the allocator
+        // settles around what the drags left, and then never again (on one
+        // build, 90 pages at the first load, 93 by the sixth, 93 at the
+        // 3,000th; 91 throughout with no drags before). A leak grows
+        // memory at every load, so the 10th and the 100th still catch it,
+        // with no slack.
+        if (out.reloads !== out.reload_settled)
             failures.push(
-                `the ${RELOADS}th load of sir holds ${out.reloads - out.reload_first} bytes more than the first: a load leaks`,
+                `the ${RELOADS}th load of sir holds ${out.reloads - out.reload_settled} bytes more than the ${SETTLED}th: a load leaks`,
             );
         const want = JSON.parse(readFileSync(file, "utf8")).recorded;
         // At most 2% of the recorded pages, and at least 2 pages.

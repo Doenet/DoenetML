@@ -120,15 +120,15 @@ pub struct Structure {
     pub late_seeds: Vec<(crate::document::CellIdx, crate::document::CellIdx)>,
     /// Per value slot this build's own walk finds writable, in slot order:
     /// its essential key, whatever the record says.
-    #[cfg(feature = "testing")]
+    #[cfg(feature = "slot-records")]
     pub walked_essential_slots: Vec<(ScopeId, TemplateSlot)>,
     /// What each live template slot's own source makes it in this build,
     /// by its (scope, template, template slot).
-    #[cfg(feature = "testing")]
+    #[cfg(feature = "slot-records")]
     pub slot_classes: Vec<((ScopeId, u32, TemplateSlot), SlotClass)>,
     /// What each template slot's cell holds in this build, by its (scope,
     /// template, template slot).
-    #[cfg(feature = "testing")]
+    #[cfg(feature = "slot-records")]
     pub slot_types: Vec<((ScopeId, u32, TemplateSlot), crate::program::ValueType)>,
 }
 

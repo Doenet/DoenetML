@@ -247,7 +247,7 @@ impl<'a> Planning<'a> {
             let id = self.answer_math(t, scope, el, &text_nodes)?;
             Source::sym_expr(id, Post::None)
         };
-        let mut submitted = Source::Leaf(Leaf::GivenMath(None));
+        let mut submitted = Source::Leaf(Leaf::given_math(None));
         // Comparing a `forAnswer` input's response, it is that response,
         // submitted copy and all: one response, not two.
         if needs_input
@@ -1743,7 +1743,7 @@ impl<'a> Planning<'a> {
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
                 response::Props {
                     response: Source::sym_expr(id, Post::None),
-                    submitted: Source::Leaf(Leaf::GivenMath(None)),
+                    submitted: Source::Leaf(Leaf::given_math(None)),
                     value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.submitted]),
                     creditAchieved: Source::absent(),
                 }
@@ -1773,7 +1773,7 @@ impl<'a> Planning<'a> {
         let submitted_port = response::Props::PORTS.submitted;
         let (submitted, value) = if math {
             (
-                Source::Leaf(Leaf::GivenMath(None)),
+                Source::Leaf(Leaf::given_math(None)),
                 Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![submitted_port]),
             )
         } else if matches!(response, ResponseKind::Text(_)) {
@@ -1810,7 +1810,7 @@ impl<'a> Planning<'a> {
                 OpSpec::Sym(SymKind::Evaluate),
                 vec![math_input::Props::PORTS.expr],
             ),
-            expr: Source::Leaf(Leaf::GivenMath(None)),
+            expr: Source::Leaf(Leaf::given_math(None)),
             numDimensions: Source::computed(
                 OpSpec::Sym(SymKind::Count),
                 vec![math_input::Props::PORTS.expr],

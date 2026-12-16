@@ -91,12 +91,21 @@ steps:
       expect: { shows: "[graph: point]" }
 ```
 
-`expectedFailures` name a core that fails the case, with the issue that explains it; the runner
-fails a listed case that passes:
+`expectedFailures` name a core that fails the case, with the issue that explains it and what
+fails: `fails` lists pieces of the failure lines the runner reports, each naming the moment, the
+check and the component ([What fails](../principles/README.md#what-fails-fails)). The runner fails
+a listed case that passes, one that fails in a way `fails` doesn't name, and one where an entry of
+`fails` no longer fails:
 
 ```yaml
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: three are refused" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: three are refused"
+        fails:
+            - "after the load: shows"
+            - "after the load: $P.z is"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(1,2,3)</point>"'
 ```
 
 ### Checks of one component
@@ -205,6 +214,102 @@ that each id it names is known.
 ## The screening records
 
 [screening/](screening/) holds, per tag, where each of the JavaScript core's tests of the tag
-went: a case here, a principle case, a gap in a spec filled by a new statement, the JavaScript
-core's internals, a duplicate of another test, or open, when nothing states it yet. A record
-changes no test.
+went (`screening/<tag>.md`, [point](screening/point.md) the first). A record changes no test: it
+says, for each test, whether the spec files check what it checks, and if not, why not.
+
+### A record
+
+Its header names the test files it covers, as a list of links after a `**Covers:**` line:
+
+```markdown
+**Covers:**
+
+- [`point.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/point.test.ts)
+```
+
+Each covered file has a section, a `##` heading that is the same link, and under it a table with
+one row per test of the file, by the line its `it(` is on:
+
+```markdown
+| Line | Test | Sorted as | Where | Why | Tagged with |
+| ---- | ---- | --------- | ----- | --- | ----------- |
+| 102 | point sugar a copy | tag spec case | `point.drag: a coordinate copied from another point` | The same document, dragged both ways. | point.coordinates, point.drag |
+```
+
+- **Test** is the test's name, exactly.
+- **Sorted as** is one of the categories below.
+- **Where** names, each in a code span, what the category needs: a case, as the id it checks and
+  its name (`` `point.drag: a coordinate copied from another point` ``, or
+  `` `INTERACTION-2.4: a drag writing one value twice: the first write wins` ``); a principle or a
+  tag statement, by its id (`` `INTERACTION-1.6` ``, `` `point.constraints` ``); another test of the file, by its line and name
+  (`` `3411: point constrained to union of lines and attracted to intersections` ``); a format
+  feature from the list below; another spec (`` `<graph>` ``); an issue, written as `#3284`. It may
+  name more, such as the cases that check the rest of a test that is open.
+- **Why** says, in words, what the test checks and why it is sorted so.
+- **Tagged with** is the test's tags, exactly: the ids its `principle(…)` names and the tags written
+  beside it (`internal`), not the tier. A test's tags say what it checks; they don't change with its
+  category (the suite is frozen).
+
+### The categories
+
+- **tag spec case**: a case in the tag spec checks it. Name the case.
+- **principle case**: a case under a principle checks it. Name the case.
+- **principle, no case yet**: a principle states it, but no case checks it. Name the principle.
+- **tag statement, no case yet**: a statement of the tag spec states it, but no case checks it.
+  Name the statement, by its id (`` `point.constraints` ``).
+- **JavaScript internals**: it checks only state that isn't public (a state variable the schema
+  doesn't list, the core's components). Check with `npm run trace:internal` where in doubt
+  ([AGENTS.md](../../AGENTS.md), "Tagging tests by principle"). A test that also checks something
+  public is sorted by that.
+- **duplicate**: it checks nothing another test of the file doesn't. Name that test.
+- **open: unstated, checkable now**: no spec states it, and today's case format could check it.
+- **open: needs a format feature**: a case can't check it until the format has a feature. Name
+  the feature.
+- **open: another spec**: it belongs to another tag's spec, or to a principle not yet written.
+  Name which.
+- **open: pending a decision**: it waits on a decision. Name the issue.
+
+A test that checks several things is sorted by the part least covered, so that a test sorted as a
+case is one the cases replace whole: open before a principle or a tag statement with no case, and
+those before a case
+(among the open: a format feature, then a decision, then another spec, then unstated). The cases
+that check the rest are named beside it. A case covers a part when it checks the same behavior,
+not necessarily with the same numbers.
+
+### Format features
+
+The features of the case format a row may name, as `open: needs a format feature`:
+
+- `theme`: loading a document in the dark theme.
+- `animation`: a check after an animation has run.
+- `a step for <choiceInput>`: choosing a choice.
+- `typing into an answer's own input`: a step into an answer's unnamed input.
+- `a step that focuses a point`: a focus, which `triggerWhenObjectsFocused` counts.
+- `a drag with a third coordinate`: a drag that gives a point a `z`.
+- `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
+  only a `<point>` and the other objects it lists.
+- `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
+
+### The check
+
+`src/test/principles/screening.test.ts` reads every record and fails when:
+
+- a row's line doesn't start a test of that name in its file;
+- a row's "Tagged with" isn't the test's tags;
+- a test of a covered file isn't listed, or is listed twice, or its name isn't a string (a name
+  made from a template, which a record can't list);
+- a covered file has no section, or a section names a file the header doesn't cover;
+- a row's category isn't one of the above, or doesn't name what it needs;
+- what it names doesn't exist: an id the registry doesn't have, a case that doesn't check that id,
+  another test that isn't on that line, a feature not in the list.
+
+It reads the test files' source with the TypeScript parser and the spec files' cases, and loads no
+core:
+
+```bash
+cd packages/doenetml-worker-javascript
+npx vitest run src/test/principles/screening.test.ts
+```
+
+A test's tags are read from `principle(…)` with ids written as strings, and strings beside it in an
+array; tags written any other way, or on a `describe`, aren't read.

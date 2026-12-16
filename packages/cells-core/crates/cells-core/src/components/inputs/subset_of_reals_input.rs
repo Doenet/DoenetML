@@ -115,7 +115,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     .parse_given("emptyset")
                     .map_err(crate::error::Error::Internal)?,
             };
-            Source::Leaf(Leaf::GivenMath(Some(tree))).into()
+            Source::Leaf(Leaf::given_math(Some(tree))).into()
         }
     };
     let mut wiring = ElemWiring::of(ComponentType::SubsetOfRealsInput);
