@@ -119,7 +119,12 @@ expect:
     diagnostics:
         - { level: error, marks: <text extend="$c.center"/>, code: doenet-e0065 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a text is made from a point, with no error" }
+    cells:
+        ref: "#3163"
+        reason: "a text is made from a point, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<text extend=\"$c.center\"/>"'
 ```
 
 ```yaml case
@@ -130,7 +135,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a point from a choice input's selected value is an error (one cell for two coordinates)
+        reason: "a point from a choice input's selected value is an error (one cell for two coordinates)"
+        fails:
+            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$c.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -141,7 +148,12 @@ expect:
     diagnostics:
         - { level: error, marks: $g.grid, code: doenet-e0106 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "`$g.grid` reads the grid" }
+    cells:
+        ref: "#3163"
+        reason: "`$g.grid` reads the grid"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$g.grid"'
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
@@ -179,7 +191,11 @@ name: a math response and a text response, each reached by name with its own typ
 doenetML: <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><answer name="a"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <text extend="$a.currentResponses.ti"/></p>
 expect: { shows: "[x] [hi] [answer] x hi" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a text response reached by name shows nothing }
+    cells:
+        ref: "#3163"
+        reason: "a text response reached by name shows nothing"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -191,7 +207,12 @@ expect:
     diagnostics:
         - { level: error, marks: <boolean extend="$a.currentResponse"/>, code: doenet-e0065 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a text list entry in a condition is unsupported }
+    cells:
+        ref: "#3163"
+        reason: "a text list entry in a condition is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>$l[3]'
 ```
 
 ```yaml case
@@ -205,7 +226,13 @@ expect:
           marks: <conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent>
           code: doenet-e0082
 expectedFailures:
-    cells: { ref: "#3163", reason: a <conditionalContent> inside a <when> is unsupported }
+    cells:
+        ref: "#3163"
+        reason: "a <conditionalContent> inside a <when> is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<conditionalContent><case'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><condit'
 ```
 
 ```yaml case
@@ -225,9 +252,21 @@ expectedFailures:
     js:
         ref: "#2646"
         reason: "`$a.currentResponse` is `e0091` at the `<text extend>`, a type the DoenetML decides"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0091 at "<text extend=\"$a.currentResponse\"/>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-e0091 at "<text extend=\"$a.currentResponse\"/>"'
     cells:
         ref: "#3163"
-        reason: a `<considerAsResponses>` naming a `<conditionalContent>` is unsupported, an error at the answer
+        reason: "a `<considerAsResponses>` naming a `<conditionalContent>` is unsupported, an error at the answer"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses'
+            - 'after the load: unexpected error cells-boxed-referent at "<text extend=\"$a.currentResponse\"/>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses'
+            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<text extend=\"$a.currentResponse\"/>"'
 ```
 
 ### TYPES-2.3: a type that can't be decided is an error at load
@@ -263,7 +302,13 @@ expect:
     diagnostics:
         - { level: error, marks: $a.currentResponses, code: doenet-e0091 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a <repeat> inside a <when> is unsupported }
+    cells:
+        ref: "#3163"
+        reason: "a <repeat> inside a <when> is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$a.currentResponses"'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
 ```
 
 ### TYPES-2.4: saved state never decides a type
@@ -353,7 +398,11 @@ expect:
     diagnostics:
         - { level: error, marks: type="$t", code: doenet-e0090 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "no error: the reference is read" }
+    cells:
+        ref: "#3163"
+        reason: "no error: the reference is read"
+        fails:
+            - 'after the load: no error at "type=\"$t\""'
 ```
 
 ```yaml case
@@ -363,7 +412,12 @@ expect:
     diagnostics:
         - { level: error, marks: sortByProp="$p", code: doenet-e0090 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the error is at the whole tag, not the attribute" }
+    cells:
+        ref: "#3163"
+        reason: "the error is at the whole tag, not the attribute"
+        fails:
+            - 'after the load: no error at "sortByProp=\"$p\""'
+            - 'after the load: unexpected error cells-banned at "<sort sortByProp=\"$p\"><point>(2,1)</p'
 ```
 
 ```yaml case
@@ -373,8 +427,17 @@ expect:
     diagnostics:
         - { level: error, marks: componentType="$t", code: doenet-e0090 }
 expectedFailures:
-    js: { ref: "#2647", reason: "componentType takes a reference, matched as the document runs" }
-    cells: { ref: "#3163", reason: "the error is at the whole tag, not the attribute" }
+    js:
+        ref: "#2647"
+        reason: "componentType takes a reference, matched as the document runs"
+        fails:
+            - 'after the load: no error at "componentType=\"$t\""'
+    cells:
+        ref: "#3163"
+        reason: "the error is at the whole tag, not the attribute"
+        fails:
+            - 'after the load: no error at "componentType=\"$t\""'
+            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"$t\"'
 ```
 
 ```yaml case
@@ -384,8 +447,17 @@ expect:
     diagnostics:
         - { level: error, marks: selectMultiple="$b", code: doenet-e0090 }
 expectedFailures:
-    js: { ref: "#2756", reason: selectMultiple takes a reference }
-    cells: { ref: "#3163", reason: "the error is at the whole tag, not the attribute" }
+    js:
+        ref: "#2756"
+        reason: "selectMultiple takes a reference"
+        fails:
+            - 'after the load: no error at "selectMultiple=\"$b\""'
+    cells:
+        ref: "#3163"
+        reason: "the error is at the whole tag, not the attribute"
+        fails:
+            - 'after the load: no error at "selectMultiple=\"$b\""'
+            - 'after the load: unexpected error cells-banned at "<choiceInput selectMultiple=\"$b\"><cho'
 ```
 
 ```yaml case
@@ -399,10 +471,16 @@ expect:
 expectedFailures:
     js:
         ref: "#2647"
-        reason: type="Text" is w0145 and read as no type, so the values are maths
+        reason: 'type="Text" is w0145 and read as no type, so the values are maths, and the point made from them is missing, with an info (i0053), not an error'
+        fails:
+            - 'after the load: no error at "<point extend=\"$s\"/>"'
+            - 'after the load: unexpected info doenet-i0053 at "<point extend=\"$s\"/>"'
     cells:
         ref: "#3163"
-        reason: type="Text" is w0145 and read as no type, so the values are maths
+        reason: 'type="Text" is w0145 and read as no type, so the values are maths, and the point made from them is missing, with an info (i0053), not an error'
+        fails:
+            - 'after the load: no error at "<point extend=\"$s\"/>"'
+            - 'after the load: unexpected info doenet-i0053 at "$s"'
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load
@@ -461,7 +539,11 @@ name: a piece that is no number leaves the others maths, sorted by value before 
 doenetML: <sort>10 9 x</sort>
 expect: { shows: "9, 10, x" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the pieces are read as texts, so the sort shows 10, 9, x" }
+    cells:
+        ref: "#3163"
+        reason: "the pieces are read as texts, so the sort shows 10, 9, x"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -476,7 +558,11 @@ name: plain text in an index operator is maths, like its target
 doenetML: <indexOf target="b">a b c</indexOf>
 expect: { shows: "2" }
 expectedFailures:
-    cells: { ref: "#3163", reason: shows nothing }
+    cells:
+        ref: "#3163"
+        reason: "shows nothing"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -520,7 +606,12 @@ expect:
           marks: <tally><number>1</number><text>a</text></tally>
           code: doenet-e0076
 expectedFailures:
-    cells: { ref: "#3163", reason: "no error: the tally counts both" }
+    cells:
+        ref: "#3163"
+        reason: "no error: the tally counts both"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<tally><number>1</number><text>a</text>'
 ```
 
 ---

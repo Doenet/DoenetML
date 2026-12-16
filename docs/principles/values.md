@@ -88,7 +88,12 @@ name: a vector in a text is its displacement, shown as a tuple
 doenetML: <vector name="v" tail="(1,1)" head="(2,4)"/><text>$v</text>
 expect: { shows: "(1, 3) (1, 3)" }
 expectedFailures:
-    js: { ref: "#3254", reason: the `<text>` leaves the vector out (`w0107`) }
+    js:
+        ref: "#3254"
+        reason: "the `<text>` leaves the vector out (`w0107`)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0107 at "<text>$v</text>"'
 ```
 
 ### VALUES-1.5: what is written inside a value component is part of its value
@@ -136,10 +141,16 @@ name: numbers written inside a math or a number are part of its value; a collect
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="number"/></p>
 expect: { shows: "3 + 1 4 + 1 7 4, 7" }
 expectedFailures:
-    js: { ref: "#3219", reason: the collect walks into the <math> and finds 3 4 7 }
+    js:
+        ref: "#3219"
+        reason: "the collect walks into the <math> and finds 3 4 7"
+        fails:
+            - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1
+        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -147,10 +158,16 @@ name: a collect of maths finds the outer math, not one inside a number
 doenetML: <section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="math"/></p>
 expect: { shows: 3 + 1 4 + 1 7 3 + 1 }
 expectedFailures:
-    js: { ref: "#3219", reason: "the collect also finds a math inside the <number>, 6 + 1" }
+    js:
+        ref: "#3219"
+        reason: "the collect also finds a math inside the <number>, 6 + 1"
+        fails:
+            - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1
+        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -170,10 +187,16 @@ name: collecting from a value component finds nothing
 doenetML: <math name="m"><number>3</number>+1</math><p><collect from="$m" componentType="number"/></p>
 expect: { shows: 3 + 1 }
 expectedFailures:
-    js: { ref: "#3219", reason: the collect finds the number 3 inside the <math> }
+    js:
+        ref: "#3219"
+        reason: "the collect finds the number 3 inside the <math>"
+        fails:
+            - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1
+        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -183,7 +206,9 @@ expect: { shows: 3 + 1 3 }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1
+        reason: "a <math> with a <number> written inside shows its simplified value, 4, not 3 + 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -234,7 +259,11 @@ name: a whole-content reference in a number, a text and a p keeps the digits; an
 doenetML: <number name="n" displayDigits="5">5.123456</number><number>$n</number><text>$n</text><p>$n</p><math>$n + x</math>
 expect: { shows: 5.1235 5.1235 5.1235 5.1235 5.12 + x }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a text of a number reference shows every digit: 5.123456" }
+    cells:
+        ref: "#3163"
+        reason: "a text of a number reference shows every digit: 5.123456"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
@@ -322,7 +351,12 @@ name: a text with isLatex is read as LaTeX in a math of format text
 doenetML: <text name="tl" isLatex>\frac{x+1}{2}</text><math format="text">$tl</math>
 expect: { shows: "\\frac{x+1}{2} \\frac{x + 1}{2}" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "isLatex is unsupported on a <text>: an error, and the math is ＿" }
+    cells:
+        ref: "#3163"
+        reason: "isLatex is unsupported on a <text>: an error, and the math is ＿"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<text name=\"tl\" isLatex>\\frac{x+1}{2'
 ```
 
 ```yaml case
@@ -330,8 +364,17 @@ name: a text of unknown notation is read as LaTeX in a math of format latex
 doenetML: <text name="t">\frac{x}{2}</text><math format="latex">$t</math>
 expect: { shows: "\\frac{x}{2} \\frac{x}{2}" }
 expectedFailures:
-    js: { ref: "#2408", reason: "the text is parsed as plain text: ＿" }
-    cells: { ref: "#3163", reason: "a LaTeX math holding a reference is unsupported: an error" }
+    js:
+        ref: "#2408"
+        reason: "the text is parsed as plain text: ＿"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "a LaTeX math holding a reference is unsupported: an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">$t</math>"'
 ```
 
 ```yaml case
@@ -339,7 +382,12 @@ name: a .latex property is read as LaTeX
 doenetML: <math name="mm">y/3</math><math>$mm.latex</math>
 expect: { shows: "\\frac{y}{3} \\frac{y}{3}" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "no latex property: an error, and the math is ＿" }
+    cells:
+        ref: "#3163"
+        reason: "no latex property: an error, and the math is ＿"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$mm.latex"'
 ```
 
 ```yaml case
@@ -408,8 +456,10 @@ steps:
               - { level: info, marks: "$l[$i]", code: doenet-w0104 }
 expectedFailures:
     cells:
-        ref: principles-alignment.md §4.3
+        ref: "principles-alignment.md §4.3"
         reason: "no value-driven diagnostic: an index from an input that names nothing reports nothing"
+        fails:
+            - 'after step 1 (typeMath): no info at "$l[$i]"'
 ```
 
 ```yaml case
@@ -426,7 +476,11 @@ expect:
     diagnostics:
         - { level: warning, marks: <math>@</math> }
 expectedFailures:
-    js: { ref: "#2581", reason: no diagnostic for a math that doesn't parse }
+    js:
+        ref: "#2581"
+        reason: "no diagnostic for a math that doesn't parse"
+        fails:
+            - 'after the load: no warning at "<math>@</math>"'
 ```
 
 ```yaml case
@@ -440,6 +494,8 @@ expectedFailures:
     js:
         ref: "#2857"
         reason: "an unknown tag inside a math makes the whole math the error: no ＿ for it"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -451,8 +507,10 @@ expect:
         - { level: info, marks: '<math extend="$l[$i]" hide/>', code: doenet-i0054 }
 expectedFailures:
     cells:
-        ref: principles-alignment.md §4.3
+        ref: "principles-alignment.md §4.3"
         reason: "no value-driven diagnostic: an index from an input that names nothing reports nothing"
+        fails:
+            - 'after the load: no info at "<math extend=\"$l[$i]\" hide/>"'
 ```
 
 ```yaml case
@@ -463,6 +521,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a reference to a whole <group> is an error: cannot copy a <group>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -473,7 +534,13 @@ expect:
     diagnostics:
         - { level: info, marks: <math extend="$g"/>, code: doenet-i0055 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a <math> extend of a <group> is an error (e0065) }
+    cells:
+        ref: "#3163"
+        reason: "a <math> extend of a <group> is an error (e0065)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<math extend=\"$g\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$g\"/>"'
 ```
 
 ```yaml case
@@ -484,6 +551,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a reference to a whole <conditionalContent> is an error: not allowed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
@@ -582,7 +652,11 @@ steps:
       value: "2"
       expect: { shows: "[2] 2 + 1 3 2 x 2 y" }
 expectedFailures:
-    js: { ref: "#3210", reason: a number computed from a blank input is NaN }
+    js:
+        ref: "#3210"
+        reason: "a number computed from a blank input is NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -590,8 +664,16 @@ name: a number list holds a blank entry, and its sum is a blank
 doenetML: <mathInput name="mi"/><list name="m" type="number">1 $mi 3</list><p><sum>$m</sum></p>
 expect: { shows: "[] 1, ＿, 3 ＿" }
 expectedFailures:
-    js: { ref: "#3210", reason: the entry and the sum are NaN }
-    cells: { ref: "#3163", reason: the sum is NaN }
+    js:
+        ref: "#3210"
+        reason: "the entry and the sum are NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "the sum is NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -611,8 +693,17 @@ name: a property with no value now is a blank
 doenetML: <point name="P">(1,2)</point><p>[$P.z] [<number extend="$P.z"/>]</p>
 expect: { shows: "(1, 2) [＿] [＿]" }
 expectedFailures:
-    js: { ref: "#3210", reason: the number made from $P.z is NaN }
-    cells: { ref: "#3163", reason: "a point has no z property: an error" }
+    js:
+        ref: "#3210"
+        reason: "the number made from $P.z is NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2989"
+        reason: "a point has no z property: an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.z"'
 ```
 
 ```yaml case
@@ -620,7 +711,11 @@ name: an angle whose measure nothing gives is a blank
 doenetML: <angle/><p>end</p>
 expect: { shows: ＿ end }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a bare angle is a right angle: 1.570796327" }
+    cells:
+        ref: "#3163"
+        reason: "a bare angle is a right angle: 1.570796327"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank
@@ -744,7 +839,11 @@ expect:
     diagnostics:
         - { level: warning, marks: '<point x="3" y="4">(5,6)</point>', code: doenet-w0202 }
 expectedFailures:
-    cells: { ref: "#3163", reason: no warning for content the attributes override entirely }
+    cells:
+        ref: "#3163"
+        reason: "no warning for content the attributes override entirely"
+        fails:
+            - 'after the load: no warning at "<point x=\"3\" y=\"4\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -755,7 +854,11 @@ expect:
     diagnostics:
         - { level: warning, marks: '<point coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
 expectedFailures:
-    cells: { ref: "#3163", reason: no warning for content the attributes override entirely }
+    cells:
+        ref: "#3163"
+        reason: "no warning for content the attributes override entirely"
+        fails:
+            - 'after the load: no warning at "<point coords=\"(3,4)\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -771,10 +874,20 @@ steps:
           diagnostics:
               - { level: info, marks: "$l[$i]", code: doenet-w0104 }
 expectedFailures:
-    js: { ref: "#3210", reason: "with the entry blank the point is 3, one-dimensional" }
+    js:
+        ref: "#3210"
+        reason: "with the entry blank the point is 3, one-dimensional"
+        fails:
+            - "after step 1 (typeMath): shows"
     cells:
         ref: "#3163"
-        reason: a point's content of unknown size beside x is an error (arity mismatch)
+        reason: "a point's content of unknown size beside x is an error (arity mismatch)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point x=\"3\">$l[$i]</point>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "$l[$i]"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point x=\"3\">$l[$i]</point>"'
 ```
 
 ```yaml case
@@ -782,7 +895,11 @@ name: a vector takes the point's order, and x alone gives two coordinates
 doenetML: <vector x="3">(5,6)</vector><vector x="3"/>
 expect: { shows: "(3, 6) (3, 0)" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a vector's content comes before its x: (5, 6)" }
+    cells:
+        ref: "#3163"
+        reason: "a vector's content comes before its x: (5, 6)"
+        fails:
+            - "after the load: shows"
 ```
 
 ---
@@ -849,7 +966,11 @@ expect:
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
 expectedFailures:
-    js: { ref: "#3210", reason: the number is NaN }
+    js:
+        ref: "#3210"
+        reason: "the number is NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -866,7 +987,12 @@ expect:
     diagnostics:
         - { level: warning, marks: $n, code: doenet-w0203 }
 expectedFailures:
-    js: { ref: "#3210", reason: the warning marks the whole <boolean> }
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n</boolean>"'
 ```
 
 ```yaml case
@@ -904,7 +1030,12 @@ expect:
     diagnostics:
         - { level: warning, marks: $t, code: doenet-w0203 }
 expectedFailures:
-    js: { ref: "#3210", reason: the warning marks the whole <boolean> }
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$t</boolean>"'
 ```
 
 ```yaml case
@@ -915,7 +1046,12 @@ expect:
     diagnostics:
         - { level: warning, marks: $t, code: doenet-w0203 }
 expectedFailures:
-    js: { ref: "#3210", reason: the warning marks the whole attribute }
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole attribute"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$t\""'
 ```
 
 ```yaml case
@@ -926,7 +1062,12 @@ expect:
     diagnostics:
         - { level: warning, marks: $t, code: doenet-w0204 }
 expectedFailures:
-    js: { ref: "#3210", reason: the warning marks the whole <boolean> }
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$t"'
+            - 'after the load: unexpected warning doenet-w0204 at "<boolean>$t > 2</boolean>"'
 ```
 
 ```yaml case
@@ -954,7 +1095,13 @@ steps:
       name: a
       expect: { shows: "[answer] 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a comparison in credit doesn't parse: an error" }
+    cells:
+        ref: "#3163"
+        reason: "a comparison in credit doesn't parse: an error"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (submit): shows"
 ```
 
 ---
@@ -994,8 +1141,16 @@ name: the operator words are read in any case
 doenetML: <p><boolean>true AND true</boolean> <boolean>true Or false</boolean> <boolean>NOT false</boolean></p>
 expect: { shows: true true true }
 expectedFailures:
-    js: { ref: "#1326", reason: "all three are false, silently" }
-    cells: { ref: "#1326", reason: "all three are false, silently" }
+    js:
+        ref: "#1326"
+        reason: "all three are false, silently"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#1326"
+        reason: "all three are false, silently"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1003,7 +1158,12 @@ name: isBlank() is isblank()
 doenetML: <mathInput name="x"/><p><boolean>isBlank($x)</boolean></p>
 expect: { shows: "[] true" }
 expectedFailures:
-    js: { ref: "#1326", reason: "false, with a warning (w0203) that reads it as a product" }
+    js:
+        ref: "#1326"
+        reason: "false, with a warning (w0203) that reads it as a product"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>isBlank($x)</boolean>"'
 ```
 
 ```yaml case
@@ -1011,8 +1171,18 @@ name: isNumber() and IsInteger() are the tests
 doenetML: <p><boolean>isNumber(3)</boolean> <boolean>IsInteger(3)</boolean></p>
 expect: { shows: true true }
 expectedFailures:
-    js: { ref: "#1326", reason: "both false, with warnings (w0203) that read them as products" }
-    cells: { ref: "#3163", reason: "both false: the tests aren't read" }
+    js:
+        ref: "#1326"
+        reason: "both false, with warnings (w0203) that read them as products"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>isNumber(3)</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>IsInteger(3)</boolean>"'
+    cells:
+        ref: "#3163"
+        reason: "both false: the tests aren't read"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-2.8: a `<number>` reads text as a `<math>` does
@@ -1050,7 +1220,11 @@ name: a number has no JavaScript literals
 doenetML: <p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>
 expect: { shows: NaN NaN NaN }
 expectedFailures:
-    js: { ref: "#1849", reason: shows 16 5 1000 }
+    js:
+        ref: "#1849"
+        reason: "shows 16 5 1000"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1060,10 +1234,15 @@ expect: { shows: "1000" }
 expectedFailures:
     js:
         ref: "#1849"
-        reason: parseScientificNotation is an invalid attribute on <number> (e0004)
+        reason: "parseScientificNotation is an invalid attribute on <number> (e0004)"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "parseScientificNotation"'
     cells:
         ref: "#1849"
-        reason: parseScientificNotation is unsupported on <number>, a box, and NaN
+        reason: "parseScientificNotation is unsupported on <number>, a box, and NaN"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<number parseScientificNotation>1E3</nu'
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written
@@ -1090,7 +1269,11 @@ name: isNumber reads the expression as written
 doenetML: <isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>
 expect: { shows: false true }
 expectedFailures:
-    cells: { ref: "#3163", reason: an <isNumber>'s value shows as 0 and 1 }
+    cells:
+        ref: "#3163"
+        reason: "an <isNumber>'s value shows as 0 and 1"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1098,8 +1281,16 @@ name: isnumber() reads the expression as written
 doenetML: <p><boolean>isnumber(x-x)</boolean> <boolean>isnumber(2+3)</boolean></p>
 expect: { shows: false true }
 expectedFailures:
-    js: { ref: "#1797", reason: "isnumber(x-x) is true: it simplifies first" }
-    cells: { ref: "#3163", reason: isnumber() is false for both }
+    js:
+        ref: "#1797"
+        reason: "isnumber(x-x) is true: it simplifies first"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "isnumber() is false for both"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-2.10: a text's value is trimmed, and its runs of spaces are one space
@@ -1128,8 +1319,17 @@ name: a text's value is trimmed, its spaces collapsed
 doenetML: <text name="t">  a   b  </text><p>$t.numCharacters</p>
 expect: { shows: a b 3 }
 expectedFailures:
-    js: { ref: "#21", reason: "numCharacters is 9: the spaces are kept" }
-    cells: { ref: "#3163", reason: a text has no numCharacters property }
+    js:
+        ref: "#21"
+        reason: "numCharacters is 9: the spaces are kept"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "a text has no numCharacters property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$t.numCharacters"'
 ```
 
 ```yaml case
@@ -1137,7 +1337,11 @@ name: a text compares by its trimmed value
 doenetML: <text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>
 expect: { shows: a b a b true }
 expectedFailures:
-    cells: { ref: "#21", reason: "false: the spaces are kept" }
+    cells:
+        ref: "#21"
+        reason: "false: the spaces are kept"
+        fails:
+            - "after the load: shows"
 ```
 
 ---

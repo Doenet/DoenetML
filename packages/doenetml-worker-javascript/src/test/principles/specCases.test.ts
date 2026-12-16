@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { principles } from "./registry";
 import { caseProblems, casesFromMarkdown, readCaseFiles } from "./specCases";
+import { namedFailuresProblem } from "./namedFailures";
 
 const spec = [
     "# `<point>`",
@@ -34,7 +35,10 @@ const spec = [
     "      to: [3, 4]",
     '      expect: { shows: "[graph]" }',
     "expectedFailures:",
-    '    cells: { ref: "#3163", reason: "a note" }',
+    "    cells:",
+    '        ref: "#3163"',
+    '        reason: "a note"',
+    '        fails: ["after step 1 (drag): shows"]',
     "```",
     "",
     "#### An example of a nested heading, not a statement",
@@ -61,7 +65,11 @@ describe("Spec-file cases", () => {
             { do: "drag", name: "P", to: [3, 4], expect: { shows: "[graph]" } },
         ]);
         expect(cases[1].expectedFailures).eqls({
-            cells: { ref: "#3163", reason: "a note" },
+            cells: {
+                ref: "#3163",
+                reason: "a note",
+                fails: ["after step 1 (drag): shows"],
+            },
         });
         expect(cases[2].doenetML).eq("<p>```</p>");
     });
@@ -170,6 +178,91 @@ describe("Spec-file cases", () => {
                 principle: ["INTERACTION-1.4", 3],
             }),
         ).eqls(["principle is not an id or a list of ids"]);
+    });
+
+    it("refuses an expected failure that doesn't name what fails, naming its line", () => {
+        const bad = (failure: string[]) =>
+            casesFromMarkdown(
+                [
+                    "### point.coordinates: s",
+                    "```yaml case",
+                    "name: x",
+                    "doenetML: <p/>",
+                    "expect: {}",
+                    "expectedFailures:",
+                    ...failure.map((line) => `    ${line}`),
+                    "```",
+                ].join("\n"),
+                "tags/point.md",
+            );
+        expect(() => bad(['cells: { ref: "#1", reason: "r" }'])).toThrow(
+            /tags\/point.md:2: expectedFailures.cells: no fails: list what fails/,
+        );
+        expect(() =>
+            bad(['cells: { ref: "#1", reason: "r", fails: [] }']),
+        ).toThrow(
+            /expectedFailures.cells: fails is not a non-empty list of non-empty strings/,
+        );
+        expect(() =>
+            bad(['cells: { ref: "#1", reason: "r", fails: ["shows", ""] }']),
+        ).toThrow(/fails is not a non-empty list of non-empty strings/);
+        expect(() =>
+            bad(['cells: { ref: "#1", reason: "r", fails: "shows" }']),
+        ).toThrow(/fails is not a non-empty list of non-empty strings/);
+        expect(() =>
+            bad(['cells: { ref: "#1", reason: "r", fails: [3] }']),
+        ).toThrow(/fails is not a non-empty list of non-empty strings/);
+        expect(() => bad(['cells: { ref: "#1", fails: ["shows"] }'])).toThrow(
+            /expectedFailures.cells: no reason/,
+        );
+        expect(() =>
+            bad(['rust: { ref: "#1", reason: "r", fails: ["shows"] }']),
+        ).toThrow(/expectedFailures.rust: unknown core "rust"/);
+        expect(() =>
+            bad([
+                'cells: { ref: "#1", reason: "r", fails: ["shows"], fail: [] }',
+            ]),
+        ).toThrow(/expectedFailures.cells: unknown key "fail"/);
+        expect(
+            bad(['cells: { ref: "#1", reason: "r", fails: ["shows"] }'])[0]
+                .expectedFailures,
+        ).eqls({ cells: { ref: "#1", reason: "r", fails: ["shows"] } });
+    });
+
+    it("a listed case must fail as its fails names: no more, no less", () => {
+        const listed = {
+            ref: "#1",
+            reason: "r",
+            fails: ["after the load: renders P: movable"],
+        };
+        const where = "expectedFailures.cells";
+        const movable =
+            "after the load: renders P: movable is true, expected false";
+        // fails as named
+        expect(namedFailuresProblem([movable], listed, where)).toBeUndefined();
+        // a check that passed now fails too: the test fails, naming it
+        const extra =
+            "after the load: renders P: coords is [1,2], expected [3,4]";
+        expect(namedFailuresProblem([movable, extra], listed, where)).toMatch(
+            /doesn't name .*\n {4}after the load: renders P: coords is/,
+        );
+        // an entry of fails that matches nothing is stale
+        expect(
+            namedFailuresProblem(
+                [movable],
+                {
+                    ...listed,
+                    fails: [...listed.fails, "after step 1 (drag): shows"],
+                },
+                where,
+            ),
+        ).toMatch(
+            /names a failure that no longer happens: remove it from fails:\n {4}"after step 1 \(drag\): shows"/,
+        );
+        // nothing fails: remove the whole expected failure
+        expect(namedFailuresProblem([], listed, where)).toMatch(
+            /expected to fail \(#1: r\), but it passes: remove it from expectedFailures.cells/,
+        );
     });
 
     it("refuses a fence that looks like a case but isn't one, naming its line", () => {

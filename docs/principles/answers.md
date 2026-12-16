@@ -131,7 +131,13 @@ steps:
       name: a
       expect: { shows: "[answer] x" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a bare $a is a copy of the answer, not its response" }
+    cells:
+        ref: "#3163"
+        reason: "a bare $a is a copy of the answer, not its response"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -167,7 +173,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a text response before the first submission is an empty text, not ＿
+        reason: "a text response before the first submission is an empty text, not ＿"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeText): shows"
 ```
 
 ```yaml case
@@ -190,6 +200,8 @@ expectedFailures:
     js:
         ref: "#2756"
         reason: "an input in a repeat in the answer is not a response: its field reads ＿ and the answer earns nothing"
+        fails:
+            - "after step 3 (submit): shows"
 ```
 
 ```yaml case
@@ -304,7 +316,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: an <award> outside an <answer> is cells-unsupported, so its copy is boxed
+        reason: "an <award> outside an <answer> is cells-unsupported, so its copy is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<award name=\"aw\">hello</award>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<answer name=\"a\"><textInput'
+            - 'after step 1 (typeText): Error: "ti" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -312,7 +329,12 @@ name: typed award content decides, and plain text follows it
 doenetML: <answer><award><text>hello</text></award><award credit="0.5">hi</award></answer>
 expect: { shows: "[answer]" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a <text> award reads the answer as math: cells-unsupported" }
+    cells:
+        ref: "#3163"
+        reason: "a <text> award reads the answer as math: cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer><award><text>hello</text></awar'
 ```
 
 ```yaml case
@@ -335,7 +357,13 @@ expect:
     diagnostics:
         - { level: error, marks: type="math", code: doenet-e0092 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "cells-unsupported at the whole answer, not an error at type" }
+    cells:
+        ref: "#3163"
+        reason: "cells-unsupported at the whole answer, not an error at type"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "type=\"math\""'
+            - 'after the load: unexpected error cells-unsupported at "<answer type=\"math\"><textInput/>hello'
 ```
 
 ```yaml case
@@ -346,7 +374,11 @@ expect:
     diagnostics:
         - { level: warning, marks: <math>2</math>, code: doenet-w0205 }
 expectedFailures:
-    cells: { ref: "#3163", reason: no warning }
+    cells:
+        ref: "#3163"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>2</math>"'
 ```
 
 ```yaml case
@@ -360,7 +392,11 @@ expect:
           quotes: [$t]
           code: doenet-w0205
 expectedFailures:
-    cells: { ref: "#3163", reason: no warning }
+    cells:
+        ref: "#3163"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "$t"'
 ```
 
 ```yaml case
@@ -373,7 +409,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: cells-unsupported at the whole answer, not a warning at the award
+        reason: "cells-unsupported at the whole answer, not a warning at the award"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<award>x</award>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><mathInput/><award>'
 ```
 
 ```yaml case
@@ -384,7 +424,11 @@ expect:
     diagnostics:
         - { level: warning, marks: <award>x</award>, code: doenet-w0207 }
 expectedFailures:
-    cells: { ref: "#3163", reason: no warning }
+    cells:
+        ref: "#3163"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<award>x</award>"'
 ```
 
 ### ANSWERS-1.4: `maxNumAttempts` and `disableAfterCorrect` stop submission
@@ -476,7 +520,18 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades
+        reason: "disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
+            - "after step 4 (submit): shows"
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<answer name=\"a\" disableAfterCorrect>'
 ```
 
 ```yaml case
@@ -502,9 +557,13 @@ expectedFailures:
     js:
         ref: "#3221"
         reason: "the section's maxNumAttempts limits only its own check work: the second submission is taken"
+        fails:
+            - "after step 4 (submit): shows"
     cells:
         ref: "#3221"
         reason: "the section's maxNumAttempts limits only its own check work: the second submission is taken"
+        fails:
+            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -529,10 +588,28 @@ steps:
 expectedFailures:
     js:
         ref: "#3221"
-        reason: disableAfterCorrect is an invalid attribute on <problem> (an error), and the answer takes the next submission
+        reason: "disableAfterCorrect is an invalid attribute on <problem> (an error), and the answer takes the next submission"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "disableAfterCorrect"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0004 at "disableAfterCorrect"'
+            - 'after step 2 (submit): unexpected error doenet-e0004 at "disableAfterCorrect"'
+            - 'after step 3 (typeMath): unexpected error doenet-e0004 at "disableAfterCorrect"'
+            - "after step 4 (submit): shows"
+            - 'after step 4 (submit): unexpected error doenet-e0004 at "disableAfterCorrect"'
     cells:
         ref: "#3221"
-        reason: disableAfterCorrect is cells-unsupported-attribute on <problem>, and the answer takes the next submission
+        reason: "disableAfterCorrect is cells-unsupported-attribute on <problem>, and the answer takes the next submission"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
+            - "after step 4 (submit): shows"
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "<problem disableAfterCorrect><answer'
 ```
 
 ### ANSWERS-1.5: a part with nothing to weigh carries no weight
@@ -591,7 +668,12 @@ steps:
       name: a
       expect: { shows: "[answer] Read this. 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "an empty problem is a part: the document starts at 0.5" }
+    cells:
+        ref: "#3163"
+        reason: "an empty problem is a part: the document starts at 0.5"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -607,7 +689,9 @@ expect: { shows: hi text 0 0 }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: weight reads 1 for a section that doesn't aggregate and a problem with nothing to weigh
+        reason: "weight reads 1 for a section that doesn't aggregate and a problem with nothing to weigh"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -620,7 +704,11 @@ expect:
           marks: <section weight="2"><answer><mathInput/><award><when>true</when></award></answer></section>
           code: doenet-w0254
 expectedFailures:
-    cells: { ref: "#3163", reason: no warning }
+    cells:
+        ref: "#3163"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<section weight=\"2\"><answer><mathInpu'
 ```
 
 ```yaml case
@@ -636,8 +724,16 @@ steps:
       name: a
       expect: { shows: "[answer] [answer] 0.5" }
 expectedFailures:
-    js: { ref: "#2811", reason: a section that doesn't aggregate reads creditAchieved 0 }
-    cells: { ref: "#3163", reason: a section that doesn't aggregate reads creditAchieved 0 }
+    js:
+        ref: "#2811"
+        reason: "a section that doesn't aggregate reads creditAchieved 0"
+        fails:
+            - "after step 2 (submit): shows"
+    cells:
+        ref: "#3163"
+        reason: "a section that doesn't aggregate reads creditAchieved 0"
+        fails:
+            - "after step 2 (submit): shows"
 ```
 
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
@@ -730,7 +826,11 @@ expect:
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
 expectedFailures:
-    cells: { ref: "#3163", reason: no warning }
+    cells:
+        ref: "#3163"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ```yaml case
@@ -741,7 +841,11 @@ expect:
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
 expectedFailures:
-    cells: { ref: "#3163", reason: no warning }
+    cells:
+        ref: "#3163"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise
@@ -791,7 +895,14 @@ steps:
       name: a
       expect: { shows: "[answer] [answer] 1 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a <list> in an <award> is cells-unsupported }
+    cells:
+        ref: "#3163"
+        reason: "a <list> in an <award> is cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\" unorderedCompare><ma'
+            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ### ANSWERS-1.9: an answer with nothing entered earns no credit
@@ -840,7 +951,11 @@ steps:
       name: a
       expect: { shows: "[answer] 1" }
 expectedFailures:
-    cells: { ref: "#3009", reason: "credit is derived, not recorded: 1 before any submission" }
+    cells:
+        ref: "#3009"
+        reason: "credit is derived, not recorded: 1 before any submission"
+        fails:
+            - "after the load: shows"
 ```
 
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
@@ -896,7 +1011,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: every reference in the award is a response, so the singular is e0102
+        reason: "every reference in the award is a response, so the singular is e0102"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error doenet-e0102 at "$a.submittedResponse"'
+            - "after step 3 (submit): shows"
+            - 'after step 3 (submit): unexpected error doenet-e0102 at "$a.submittedResponse"'
 ```
 
 ### ANSWERS-2.2: an award or a choice can only be copied
@@ -932,7 +1056,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: cells-unsupported at the answer holding it, not e0078 at the award
+        reason: "cells-unsupported at the answer holding it, not e0078 at the award"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<award extend=\"$aw\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award'
 ```
 
 ```yaml case
@@ -957,7 +1085,12 @@ expect:
     diagnostics:
         - { level: error, marks: <choice extend="$c"/>, code: doenet-e0078 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "no error: the extended choice is made" }
+    cells:
+        ref: "#3163"
+        reason: "no error: the extended choice is made"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<choice extend=\"$c\"/>"'
 ```
 
 ---

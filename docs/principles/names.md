@@ -123,7 +123,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: an error at the `<collect>` (`cells-bad-collect-type`), not the tag applied with a warning
+        reason: "an error at the `<collect>` (`cells-bad-collect-type`), not the tag applied with a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "componentType=\"Point\""'
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect componentType=\"Point\"'
 ```
 
 ### NAMES-2.2: a name made of several words is camelCase
@@ -154,7 +158,12 @@ name: a compound property name is camelCase
 doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yIntercept</p>
 expect: { shows: "1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a line has no `yIntercept` property }
+    cells:
+        ref: "#3163"
+        reason: "a line has no `yIntercept` property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$l.yIntercept"'
 ```
 
 ```yaml case
@@ -166,7 +175,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a line has no `yIntercept` property, and the other case is silent
+        reason: "a line has no `yIntercept` property, and the other case is silent"
+        fails:
+            - 'after the load: no error at "$l.yintercept"'
 ```
 
 ---
@@ -226,7 +237,11 @@ expect: { shows: a false b }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: two components named alike are an error (`cells-duplicate-name`), and a `<p>` has no `hidden`
+        reason: "two components named alike are an error (`cells-duplicate-name`), and a `<p>` has no `hidden`"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$x.hidden"'
+            - 'after the load: unexpected error cells-duplicate-name at "<p name=\"x\">b</p>"'
 ```
 
 ```yaml case
@@ -234,7 +249,12 @@ name: from outside, a name inside a component of the same name is behind it
 doenetML: <group name="y"><math name="y">1</math><math>2</math></group><p>$y</p>
 expect: { shows: 1 2 1 2 }
 expectedFailures:
-    cells: { ref: "#3163", reason: the outer and the inner name are ambiguous }
+    cells:
+        ref: "#3163"
+        reason: "the outer and the inner name are ambiguous"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0105 at "$y"'
 ```
 
 ```yaml case
@@ -281,7 +301,12 @@ name: an attribute sees its tag's children first
 doenetML: <p hide="$h">a<boolean name="h">true</boolean></p><boolean name="h">false</boolean>
 expect: { shows: "false" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "an attribute doesn't see its tag's children first: ambiguous" }
+    cells:
+        ref: "#3163"
+        reason: "an attribute doesn't see its tag's children first: ambiguous"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0105 at "$h"'
 ```
 
 ```yaml case
@@ -289,7 +314,11 @@ name: inside a component, a same-named child comes before the component
 doenetML: <p name="P">a <number name="P">3</number> $P</p>
 expect: { shows: a 3 3 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a same-named child inside a component isn't found ahead of it }
+    cells:
+        ref: "#3163"
+        reason: "a same-named child inside a component isn't found ahead of it"
+        fails:
+            - "after the load: shows"
 ```
 
 ### NAMES-1.3: a path walks down through names and indices
@@ -373,7 +402,12 @@ steps:
       value: "1.5"
       expect: { shows: "10, 20, 30 [1.5] 20" }
 expectedFailures:
-    cells: { ref: "#3163", reason: an index that isn't an integer names nothing }
+    cells:
+        ref: "#3163"
+        reason: "an index that isn't an integer names nothing"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -383,7 +417,10 @@ expect: { shows: "(3, 4) ((1,2),(3,4)) 4 3" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a math holding a tuple of tuples can't be indexed twice (`cells-not-indexable`)
+        reason: "a math holding a tuple of tuples can't be indexed twice (`cells-not-indexable`)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-indexable at "$m[2][1]"'
 ```
 
 ```yaml case
@@ -422,7 +459,12 @@ expect:
     diagnostics:
         - { level: error, marks: "$n[1]", code: doenet-w0100 }
 expectedFailures:
-    js: { ref: "#2674", reason: "a warning (`w0100`), not an error" }
+    js:
+        ref: "#2674"
+        reason: "a warning (`w0100`), not an error"
+        fails:
+            - 'after the load: no error at "$n[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$n[1]"'
 ```
 
 ```yaml case
@@ -432,8 +474,17 @@ expect:
     diagnostics:
         - { level: error, marks: "$P.x[2]", code: doenet-w0100 }
 expectedFailures:
-    js: { ref: "#2674", reason: "a warning (`w0100`), not an error" }
-    cells: { ref: "#3075", reason: "a silent blank, no diagnostic" }
+    js:
+        ref: "#2674"
+        reason: "a warning (`w0100`), not an error"
+        fails:
+            - 'after the load: no error at "$P.x[2]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$P.x[2]"'
+    cells:
+        ref: "#3075"
+        reason: "a silent blank, no diagnostic"
+        fails:
+            - 'after the load: no error at "$P.x[2]"'
 ```
 
 ```yaml case
@@ -443,7 +494,12 @@ expect:
     diagnostics:
         - { level: error, marks: "$q[1]", code: doenet-w0180 }
 expectedFailures:
-    js: { ref: "#2674", reason: "a warning (`w0180`), not an error" }
+    js:
+        ref: "#2674"
+        reason: "a warning (`w0180`), not an error"
+        fails:
+            - 'after the load: no error at "$q[1]"'
+            - 'after the load: unexpected warning doenet-w0180 at "$q[1]"'
 ```
 
 ```yaml case
@@ -549,6 +605,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "an attribute on a copy doesn't see the children written inside it first: ambiguous"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0105 at "$h"'
 ```
 
 ```yaml case
@@ -561,7 +620,11 @@ steps:
       value: y
       expect: { shows: "[y] [x] y + 1" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a child written inside a copy finds the copied content }
+    cells:
+        ref: "#3163"
+        reason: "a child written inside a copy finds the copied content"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -571,7 +634,12 @@ expect:
     diagnostics:
         - { level: error, marks: $v, code: doenet-e0104 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a copy of a repeat is not allowed (`cells-banned`) }
+    cells:
+        ref: "#3163"
+        reason: "a copy of a repeat is not allowed (`cells-banned`)"
+        fails:
+            - 'after the load: no error at "$v"'
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\"><number>2$v</number'
 ```
 
 ```yaml case
@@ -579,7 +647,12 @@ name: a copy of a repeat writes its own valueName
 doenetML: <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>
 expect: { shows: "1, 2 12, 24" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a copy of a repeat is not allowed (`cells-banned`) }
+    cells:
+        ref: "#3163"
+        reason: "a copy of a repeat is not allowed (`cells-banned`)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" valueName=\"v\"><nu'
 ```
 
 ```yaml case
@@ -590,7 +663,13 @@ expect:
     diagnostics:
         - { level: error, marks: $$f(<math name="m">x</math>), code: doenet-e0104 }
 expectedFailures:
-    cells: { ref: "#3163", reason: a component in a function reference's arguments is unsupported }
+    cells:
+        ref: "#3163"
+        reason: "a component in a function reference's arguments is unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "$$f(<math name=\"m\">x</math>)"'
+            - 'after the load: unexpected error doenet-w0104 at "$m"'
 ```
 
 ```yaml case
@@ -601,8 +680,19 @@ expect:
     diagnostics:
         - { level: error, marks: $xmin, code: doenet-e0055 }
 expectedFailures:
-    js: { ref: "#3233", reason: "the error marks the `<moduleAttributes>`, not the attribute" }
-    cells: { ref: "#3163", reason: unsupported tag <module> }
+    js:
+        ref: "#3233"
+        reason: "the error marks the `<moduleAttributes>`, not the attribute"
+        fails:
+            - 'after the load: no error at "$xmin"'
+            - 'after the load: unexpected error doenet-e0055 at "<moduleAttributes><number'
+    cells:
+        ref: "#3163"
+        reason: "unsupported tag <module>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$xmin"'
+            - 'after the load: unexpected error doenet-e0005 at "<number name=\"xmin\">1</number>"'
 ```
 
 ### NAMES-1.6: content from another document is sealed
@@ -674,7 +764,12 @@ expect:
     diagnostics:
         - { level: error, marks: $p, code: doenet-e0005 }
 expectedFailures:
-    cells: { ref: "#3163", reason: unsupported tag <module> }
+    cells:
+        ref: "#3163"
+        reason: "unsupported tag <module>"
+        fails:
+            - 'after the load: no error at "$p"'
+            - 'after the load: unexpected error doenet-e0005 at "<number name=\"xmin\">1</number>"'
 ```
 
 ```yaml case
@@ -684,8 +779,16 @@ expect:
     diagnostics:
         - { level: error, marks: $m4.xmin, code: doenet-e0005 }
 expectedFailures:
-    js: { ref: "#3233", reason: a circular dependency stops the document }
-    cells: { ref: "#3163", reason: unsupported tag <module> }
+    js:
+        ref: "#3233"
+        reason: "a circular dependency stops the document"
+        fails:
+            - "does not load: Error: Circular dependency involving these"
+    cells:
+        ref: "#3163"
+        reason: "unsupported tag <module>"
+        fails:
+            - "does not load: Error: dependency cycle involving component"
 ```
 
 ```yaml case
@@ -695,7 +798,12 @@ expect:
     diagnostics:
         - { level: error, marks: $m, code: doenet-e0005 }
 expectedFailures:
-    cells: { ref: "#3075", reason: "one error, at the tag, not at the reference" }
+    cells:
+        ref: "#3075"
+        reason: "one error, at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$m"'
+            - 'after the load: unexpected error doenet-e0005 at "<math name=\"m\">$m+1</math>"'
 ```
 
 ```yaml case
@@ -713,7 +821,12 @@ expect:
     diagnostics:
         - { level: error, marks: $n.value, code: doenet-e0005 }
 expectedFailures:
-    cells: { ref: "#3075", reason: "one error, at the tag, not at the reference" }
+    cells:
+        ref: "#3075"
+        reason: "one error, at the tag, not at the reference"
+        fails:
+            - 'after the load: no error at "$n.value"'
+            - 'after the load: unexpected error doenet-e0005 at "<number name=\"n\">$n.value</number>"'
 ```
 
 ```yaml case
@@ -730,7 +843,13 @@ expect:
         - { level: error, marks: "$L[2]", code: doenet-e0005 }
         - { level: error, marks: "$L[1]", code: doenet-e0005 }
 expectedFailures:
-    cells: { ref: "#3075", reason: "one error, at the list, not at each reference" }
+    cells:
+        ref: "#3075"
+        reason: "one error, at the list, not at each reference"
+        fails:
+            - 'after the load: no error at "$L[2]"'
+            - 'after the load: no error at "$L[1]"'
+            - 'after the load: unexpected error doenet-e0005 at "<list name=\"L\"><number>$L[2]</number>'
 ```
 
 ```yaml case
@@ -738,7 +857,12 @@ name: a point's label may show the point
 doenetML: <graph><point name="P">(1,2)<label>$P</label></point></graph><p>$P</p>
 expect: { shows: "[graph] (1, 2)" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a point in a `<label>` is an error (`cells-arity-mismatch`) }
+    cells:
+        ref: "#3163"
+        reason: "a point in a `<label>` is an error (`cells-arity-mismatch`)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<label>$P</label>"'
 ```
 
 ```yaml case
@@ -748,7 +872,11 @@ expect:
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "doesn't load: the structure doesn't settle" }
+    cells:
+        ref: "#3163"
+        reason: "doesn't load: the structure doesn't settle"
+        fails:
+            - "does not load: Error: a build after the load found an error"
 ```
 
 ---

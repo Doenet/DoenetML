@@ -91,12 +91,21 @@ steps:
       expect: { shows: "[graph: point]" }
 ```
 
-`expectedFailures` name a core that fails the case, with the issue that explains it; the runner
-fails a listed case that passes:
+`expectedFailures` name a core that fails the case, with the issue that explains it and what
+fails: `fails` lists pieces of the failure lines the runner reports, each naming the moment, the
+check and the component ([What fails](../principles/README.md#what-fails-fails)). The runner fails
+a listed case that passes, one that fails in a way `fails` doesn't name, and one where an entry of
+`fails` no longer fails:
 
 ```yaml
 expectedFailures:
-    cells: { ref: "#3163", reason: "a point has two coordinates: three are refused" }
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: three are refused"
+        fails:
+            - "after the load: shows"
+            - "after the load: $P.z is"
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"P\">(1,2,3)</point>"'
 ```
 
 ### Checks of one component
