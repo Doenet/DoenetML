@@ -10,7 +10,7 @@ use cells_core::{Document, Error, RELEASE, Request};
 use common::{set, type_into, v};
 
 fn type_text(doc: &mut Document, name: &str, s: &str) {
-    let id = doc.intern(s);
+    let id = doc.typed_text(s);
     let cell = doc.cell(name, "value").unwrap();
     doc.request(&[Request { cell, value: id }]);
 }

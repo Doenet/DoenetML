@@ -7,7 +7,9 @@ const rows = listFixtures().map((m) => {
     const text = fixtureText(m);
     const src = m.source.generate
         ? `generated ${m.source.generate}`
-        : (m.source.file ?? m.source.path);
+        : m.source.homework
+          ? `homework.doenet × ${m.source.homework}`
+          : (m.source.file ?? m.source.path);
     const steps = m.steps
         .map((s) => `${s.action} ${s.target}`)
         .filter((s, i, a) => a.indexOf(s) === i)

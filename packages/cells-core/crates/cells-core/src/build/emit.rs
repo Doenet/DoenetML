@@ -526,6 +526,7 @@ impl Emit<'_> {
                         strings: &mut strings,
                         interned: &mut interned,
                         added: &mut runtime_strings,
+                        typed: &self.x.session.typed,
                     }),
                 },
                 &mut cells,
@@ -614,6 +615,7 @@ impl Emit<'_> {
             touched,
             made: self.x.session.made.clone(),
             runtime_strings,
+            typed: self.x.session.typed.clone(),
             pool,
             last_build: (self.x.components.component_type.len(), self.x.sources.len()),
         };

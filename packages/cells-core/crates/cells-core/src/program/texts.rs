@@ -10,9 +10,15 @@
 //! added is appended to the session's runtime strings and never removed, so
 //! the table grows by the distinct strings the document has made, never by
 //! the ticks.
+//!
+//! What a student types into a text input is the one text that is not
+//! interned ([`Typed`]): each keystroke is a text of its own, and interning
+//! them would keep every one of them for the session. The input holds its
+//! current text beside an id of its own, which a keystroke replaces.
 
 use std::collections::HashMap;
 
+use crate::build::{ScopeId, TemplateSlot};
 use crate::dast::{StrId, StringTable};
 use crate::program::ValueType;
 use crate::sym::{Engine, Handle};
@@ -28,6 +34,8 @@ pub struct Texts<'a> {
     pub interned: &'a mut Option<HashMap<String, StrId>>,
     /// The strings added since load, in the order they were added.
     pub added: &'a mut Vec<String>,
+    /// What students have typed ([`Typed`]), which [`Texts::get`] reads.
+    pub typed: &'a Typed,
 }
 
 impl Texts<'_> {
@@ -37,14 +45,14 @@ impl Texts<'_> {
             strings: self.strings,
             interned: self.interned,
             added: self.added,
+            typed: self.typed,
         }
     }
 
     /// The string text cell value `v` names; None for no string (NaN,
-    /// missing, or no id of the table).
+    /// missing, or no id of the table or of what was typed).
     pub fn get(&self, v: f64) -> Option<&str> {
-        (v >= 0.0 && v.fract() == 0.0 && (v as usize) < self.strings.len())
-            .then(|| self.strings.get(StrId::from_value(v)))
+        text_of(self.strings, self.typed, v)
     }
 
     /// The id `text` has, as a text cell's value; None when the table has
@@ -417,6 +425,149 @@ impl TextFind {
     }
 }
 
+/// The text a text cell value `v` names in `strings` or `typed`; None for
+/// no string (NaN, missing, or an id of neither).
+pub fn text_of<'a>(strings: &'a StringTable, typed: &'a Typed, v: f64) -> Option<&'a str> {
+    if Typed::is_typed(v) {
+        typed.get(v)
+    } else {
+        (v >= 0.0 && v.fract() == 0.0 && (v as usize) < strings.len())
+            .then(|| strings.get(StrId::from_value(v)))
+    }
+}
+
+/// The first id of a typed text ([`Typed`]): 2^40, past any id of the
+/// string table, whose bytes stay under a `u32`'s offsets
+/// ([`MAX_TEXT_TABLE`](crate::limits::MAX_TEXT_TABLE)).
+pub const TYPED_BASE: f64 = 1_099_511_627_776.0;
+
+/// Where a typed text is held: the essential cell of a scope's template
+/// slot (a text input's value), as `Session::touched` names one.
+pub type TypedOwner = (ScopeId, TemplateSlot);
+
+/// What students have typed into text inputs (ADR 0053's one exception to
+/// interning). A keystroke's text is not interned, which would keep it in
+/// the string table for the session: it is held here under a fresh id,
+/// which the input's essential cell holds, and the next keystroke on that
+/// input replaces it. Each owner keeps two texts, its current one and the
+/// one before (which a failed rebuild puts back), so a session holds two
+/// texts per text input, however much is typed.
+///
+/// An id is never used twice, so a text cell's value still changes exactly
+/// when its text does, as the recompute's change test and the symbolic
+/// memos need. A typed text is not in the interned index, so two equal
+/// texts may have different ids: text is compared by its content
+/// ([`SymKind::TextEquals`](super::SymKind::TextEquals), `exact` in a
+/// condition), never by id. A copy of a typed text into another essential
+/// cell is interned (`Document::settle_typed`): only its owner holds its
+/// id.
+#[derive(Debug, Clone, Default)]
+pub struct Typed {
+    /// The next id, past [`TYPED_BASE`].
+    next: u64,
+    /// Each held text by id, and its owner; None while it is pending.
+    texts: HashMap<u64, (String, Option<TypedOwner>)>,
+    /// Each owner's current text and the one before.
+    owners: HashMap<TypedOwner, (u64, Option<u64>)>,
+}
+
+impl Typed {
+    /// Whether `v` is the id of a typed text (held or not).
+    pub fn is_typed(v: f64) -> bool {
+        v >= TYPED_BASE && v.fract() == 0.0 && v < 2.0 * TYPED_BASE
+    }
+
+    fn key(v: f64) -> Option<u64> {
+        Self::is_typed(v).then_some((v - TYPED_BASE) as u64)
+    }
+
+    fn value(k: u64) -> f64 {
+        TYPED_BASE + k as f64
+    }
+
+    /// The typed text `v` names, if it is held.
+    pub fn get(&self, v: f64) -> Option<&str> {
+        let k = Self::key(v)?;
+        self.texts.get(&k).map(|(t, _)| t.as_str())
+    }
+
+    /// A new id for `text`, owned by no input yet: the value a request on
+    /// a text input's cell carries. The tick that writes it to an
+    /// essential cell gives it that cell as owner ([`Typed::adopt`]); one
+    /// that does not drops it ([`Typed::drop_pending`]). Cut to
+    /// [`MAX_TEXT_LEN`](crate::limits::MAX_TEXT_LEN) bytes, as any text a
+    /// running program makes is.
+    pub fn pending(&mut self, text: &str) -> f64 {
+        use crate::limits::MAX_TEXT_LEN;
+        let text = match text.len() > MAX_TEXT_LEN {
+            true => &text[..text.floor_char_boundary(MAX_TEXT_LEN)],
+            false => text,
+        };
+        let k = self.next;
+        self.next += 1;
+        self.texts.insert(k, (text.to_string(), None));
+        Self::value(k)
+    }
+
+    /// Who owns typed text `v`: None for a pending one or one not held.
+    pub fn owner(&self, v: f64) -> Option<TypedOwner> {
+        self.texts.get(&Self::key(v)?).and_then(|&(_, o)| o)
+    }
+
+    /// Whether `v` is a pending typed text.
+    pub fn is_pending(&self, v: f64) -> bool {
+        Self::key(v)
+            .and_then(|k| self.texts.get(&k))
+            .is_some_and(|(_, o)| o.is_none())
+    }
+
+    /// Pending text `v` is now `owner`'s current text: its current one
+    /// becomes the one before, and the one before that is dropped.
+    pub fn adopt(&mut self, v: f64, owner: TypedOwner) {
+        let Some(k) = Self::key(v) else { return };
+        let Some(entry) = self.texts.get_mut(&k) else {
+            return;
+        };
+        entry.1 = Some(owner);
+        let (current, before) = self.owners.get(&owner).copied().unzip();
+        if let Some(Some(old)) = before
+            && old != k
+        {
+            self.texts.remove(&old);
+        }
+        self.owners.insert(owner, (k, current.filter(|&c| c != k)));
+    }
+
+    /// A failed rebuild put `owner`'s text before back: it is current
+    /// again, and the text that failed is the one before.
+    pub fn reinstate(&mut self, v: f64, owner: TypedOwner) {
+        let Some(k) = Self::key(v) else { return };
+        if let Some(&(current, Some(before))) = self.owners.get(&owner)
+            && before == k
+        {
+            self.owners.insert(owner, (k, Some(current)));
+        }
+    }
+
+    /// Whether a pending text is held.
+    pub fn has_pending(&self) -> bool {
+        self.texts.values().any(|(_, o)| o.is_none())
+    }
+
+    /// Drop every pending text no tick wrote.
+    pub fn drop_pending(&mut self) {
+        self.texts.retain(|_, (_, o)| o.is_some());
+    }
+
+    /// How many texts are held, and their bytes.
+    pub fn held(&self) -> (usize, usize) {
+        (
+            self.texts.len(),
+            self.texts.values().map(|(t, _)| t.len()).sum(),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -431,10 +582,12 @@ mod tests {
         let mut strings = StringTable::new();
         let mut interned = None;
         let mut added = Vec::new();
+        let typed = Typed::default();
         let mut texts = Texts {
             strings: &mut strings,
             interned: &mut interned,
             added: &mut added,
+            typed: &typed,
         };
         // `é` is two bytes, so the cut falls inside one.
         let long = "é".repeat(MAX_TEXT_LEN);

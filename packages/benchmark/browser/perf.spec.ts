@@ -280,6 +280,9 @@ async function mirrorNpm(page: Page) {
 for (const m of FIXTURES) {
     for (const core of CORES) {
         test(`${m.name} [${core}]`, async ({ page }) => {
+            // A load-only document (`steps: []`) is for the Node layer:
+            // the browser's load waits on its first step's target.
+            test.skip(!m.steps.length, "no steps: measured in Node only");
             await mirrorNpm(page);
             test.setTimeout(LOAD_MS + LOCATE_MS + 3 * STAGE_MS + 60_000);
             const record: any = { core, fixture: m.name, status: "ok" };

@@ -129,7 +129,10 @@ impl Document {
 
     /// Write `writes` to their essential cells, recompute, and rebuild if
     /// the structure moved: whether it rebuilt.
-    fn write_seeds(&mut self, writes: Vec<(CellIdx, f64)>, out: &mut TickOutcome) -> bool {
+    fn write_seeds(&mut self, mut writes: Vec<(CellIdx, f64)>, out: &mut TickOutcome) -> bool {
+        // A copy of typed text holds it interned (`program::Typed`).
+        let essentials = self.essentials();
+        self.settle_typed(&mut writes, &essentials);
         let mut changed = Vec::new();
         for (cell, value) in writes {
             let old = self.built.cells[cell.index()];
