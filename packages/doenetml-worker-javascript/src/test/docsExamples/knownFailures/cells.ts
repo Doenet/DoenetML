@@ -1438,10 +1438,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'mi1' has no prop 'latex'",
     },
-    "reference/mathInput.mdx#707c444488": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'mi1' has no prop 'immediateValue'",
-    },
     "reference/mathInput.mdx#874c9e2329": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'roots' has no prop 'numItems'",
@@ -1601,10 +1597,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/text.mdx#f39e5921cc": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'a' has no prop 'draggable'",
-    },
-    "reference/textInput.mdx#9188dcaf2e": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'ti' has no prop 'immediateValue'",
     },
     "reference/triggerSet.mdx#522806ed1a": {
         ref: "#2983",
