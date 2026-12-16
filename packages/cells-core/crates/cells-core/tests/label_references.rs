@@ -87,7 +87,7 @@ fn a_point_in_a_label_or_short_description_reads_as_text_shows_it() {
 #[test]
 fn a_hint_title_is_not_read() {
     let doc = load(r#"<hint name="h"><title>A</title><p>x</p></hint><p>$h.title</p>"#).unwrap();
-    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| &*d.code).collect();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert!(codes.contains(&"cells-unknown-prop"), "{codes:?}");
 }
 
