@@ -534,6 +534,41 @@ describe("error boxes (DIAGNOSTICS-1.2)", () => {
 });
 
 describe("renderer actions", () => {
+    it("reads what is typed across keystrokes without keeping each one (ADR 0121)", async () => {
+        const bridge = await load(
+            `<textInput name="ti"/><p><text name="echo">$ti</text></p>`,
+        );
+        const root = bridge.flatDast();
+        const [input] = byName(root, "textInput");
+        const echo = () =>
+            (byName(bridge.flatDast(), "text")[0].data as any).props.value;
+        const type = (text: string) =>
+            bridge.dispatch({
+                component: "textInput",
+                actionName: "updateImmediateValue",
+                componentIdx: input.data.id,
+                args: { text },
+            });
+        const cached = bridge.table._strings.size;
+        const interned = bridge.table.core.n_strings();
+        // Typing, deleting and typing again.
+        for (const typed of ["a", "ab", "abc", "ab", "a", "ad", "ade"]) {
+            const { payload } = type(typed);
+            expect(Object.keys(payload).length).toBeGreaterThan(0);
+            expect(echo()).toBe(typed);
+            expect(
+                (byName(bridge.flatDast(), "textInput")[0].data as any).props
+                    .immediateValue,
+            ).toBe(typed);
+        }
+        // Nothing typed was interned in the core or cached here.
+        expect(bridge.table.core.n_strings()).toBe(interned);
+        expect(bridge.table._strings.size).toBe(cached);
+        expect(bridge.table.core.typed_bytes()).toBe(
+            "ade".length + "ad".length,
+        );
+    });
+
     it("moves a point and sends only what changed", async () => {
         const bridge = await load(
             `<graph><point name="P">(1,2)</point></graph><p><number>$P.x</number></p>`,

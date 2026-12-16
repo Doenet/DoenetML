@@ -8,8 +8,9 @@ mod common;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
 
-/// `updateRowText` names the active row by a string id the caller
-/// interned, as a renderer's typing does; `selectRow` picks the row.
+/// `updateRowText` names the active row by the text the caller passes as a
+/// typed text (ADR 0121), as a renderer's typing does; `selectRow` picks
+/// the row.
 #[test]
 fn a_row_is_named_by_the_text_the_student_types() {
     let mut doc = load(
@@ -17,10 +18,12 @@ fn a_row_is_named_by_the_text_the_student_types() {
     )
     .unwrap();
     let o = doc.resolve_path("o").unwrap();
-    let id = doc.intern("2s");
+    let id = doc.typed_text("2s");
     doc.act(o, "updateRowText", &[id]);
-    let id = doc.intern("1s");
     doc.act(o, "selectRow", &[1.0]);
+    // Made just before the act that writes it: a tick drops a typed text
+    // it did not write.
+    let id = doc.typed_text("1s");
     doc.act(o, "updateRowText", &[id]);
     let value = doc.text_value(doc.cell("o", "value").unwrap());
     assert_eq!(

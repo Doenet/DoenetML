@@ -425,19 +425,32 @@ fn settle(
         {
             let _s = crate::trace::span("compute");
             crate::trace::count("cells", built.cells.len());
-            built.recompute(&mut math.engine, &mut returned.runtime_strings);
+            built.recompute(
+                &mut math.engine,
+                &mut returned.runtime_strings,
+                &returned.typed,
+            );
             // A copy seeded from a computed value takes it now, and what
-            // reads the copy is computed again (ADR 0056, decision 4).
+            // reads the copy is computed again (ADR 0056, decision 4). A
+            // typed text is copied as interned text: only its input holds
+            // its id.
             let mut late = false;
-            for &(cell, source) in &built.structure.late_seeds {
-                let (a, b) = (built.cells[cell.index()], built.cells[source.index()]);
+            let seeds = built.structure.late_seeds.clone();
+            for (cell, source) in seeds {
+                let a = built.cells[cell.index()];
+                let b = built.cells[source.index()];
+                let b = built.interned_copy(b, &mut returned.runtime_strings, &returned.typed);
                 if a != b && !(a.is_nan() && b.is_nan()) {
                     built.cells[cell.index()] = b;
                     late = true;
                 }
             }
             if late {
-                built.recompute(&mut math.engine, &mut returned.runtime_strings);
+                built.recompute(
+                    &mut math.engine,
+                    &mut returned.runtime_strings,
+                    &returned.typed,
+                );
             }
         }
         if built.structure_settled() {
