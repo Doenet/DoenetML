@@ -54,7 +54,7 @@ fn element<'a>(
     &root.elements[&view.id_of(c).unwrap()]
 }
 
-fn props<'a>(e: &'a FlatDastElement) -> &'a std::collections::BTreeMap<String, Value> {
+fn props(e: &FlatDastElement) -> &std::collections::BTreeMap<String, Value> {
     match e {
         FlatDastElement::Element { data, .. } => &data.props,
         FlatDastElement::Error { .. } => panic!("an error box"),
