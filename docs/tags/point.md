@@ -181,6 +181,13 @@ steps:
           shows: "[(3,4)] [graph]"
           renders:
               P: { coords: [3, 4] }
+    - do: drag
+      name: P
+      to: [1, 2]
+      expect:
+          shows: "[(1,2)] [graph]"
+          renders:
+              P: { coords: [1, 2] }
 expectedFailures:
     cells:
         ref: "#3371"
@@ -1222,13 +1229,21 @@ steps:
       to: [0, 4]
       expect:
           renders:
+              P1: { coords: [0, 4] }
               A: { coords: [3, 0.3] }
     - do: drag
       name: P2
-      to: [1, 0.5]
+      to: [1, 4]
       expect:
           renders:
+              P2: { coords: [1, 4] }
               A: { coords: [3, 0.3] }
+    - do: drag
+      name: A
+      to: [2, 3.8]
+      expect:
+          renders:
+              A: { coords: [2, 4] }
 ```
 
 ```yaml case
