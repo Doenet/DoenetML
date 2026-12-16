@@ -29,7 +29,7 @@ import type {
     HeadlessFlatDastElement,
     HeadlessFlatDastError,
 } from "@doenet/utils";
-import { drawnInGraph } from "./graphics";
+import { drawnInGraph, kindOf } from "./graphics";
 
 const BLANK = "＿";
 
@@ -189,7 +189,7 @@ function renderer(flatDast: HeadlessFlatDast) {
         // `_missing`), drawn as a blank.
         if (el.name === "_missing") return BLANK;
         if (el.name === "graph") {
-            const kinds = drawnInGraph(flatDast, el).map((e) => e.name);
+            const kinds = drawnInGraph(flatDast, el).map(kindOf);
             const listed = kinds.length > 0 ? ` ${kinds.join(", ")}` : "";
             return `[graph:${listed}]${boxesInside(el)}`;
         }

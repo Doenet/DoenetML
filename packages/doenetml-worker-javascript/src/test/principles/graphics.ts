@@ -12,8 +12,8 @@
  * so; a field a core sends only when it differs from its renderer's
  * default (the cells core's `labelPosition`) takes that default.
  *
- * Only `<point>` has a description so far. Every other element drawn in a
- * graph is described by its kind alone, its element's name.
+ * Only a point has a description so far. Every other element drawn in a
+ * graph is described by its kind alone (`kindOf`).
  */
 import type {
     HeadlessFlatDast,
@@ -154,12 +154,28 @@ export function describePoint(props: Record<string, any>): PointDescription {
     };
 }
 
+/** Elements a core names after what they are written as but draws as
+ * another kind, by their kind: the JavaScript core's `<endpoint>` and
+ * `<equilibriumPoint>`, drawn by the point's renderer, which the cells core
+ * sends as points. */
+const KIND_OF_ELEMENT: Record<string, string> = {
+    endpoint: "point",
+    equilibriumPoint: "point",
+};
+
+/** The kind of what `element` draws, the same on every core: its element's
+ * name, but for one a core names otherwise (`KIND_OF_ELEMENT`). */
+export function kindOf(element: HeadlessFlatDastElement): string {
+    return KIND_OF_ELEMENT[element.name] ?? element.name;
+}
+
 /** What the element `element` draws in a graph. */
 export function describe(
     element: HeadlessFlatDastElement,
 ): GraphicalDescription {
-    if (element.name === "point") return describePoint(propsOf(element));
-    return { kind: element.name };
+    const kind = kindOf(element);
+    if (kind === "point") return describePoint(propsOf(element));
+    return { kind };
 }
 
 /** Elements in a graph that draw only their children: the JavaScript core's

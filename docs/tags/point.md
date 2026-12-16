@@ -1116,6 +1116,8 @@ expect:
 
 **Statement.** A point in a graph is drawn as a marker at its coordinates, with its label, if it has
 one, beside it. With nothing written but its coordinates, it has no label and a reader can drag it.
+An `<endpoint>`, an `<equilibriumPoint>` and each entry of a `<list type="point">` are drawn as
+points too: an open endpoint, and an equilibrium point that isn't stable, as an open marker.
 
 ```yaml case
 name: a plain point
@@ -1146,6 +1148,51 @@ expect:
     renders:
         P: { coords: [1, 2] }
         R: { coords: [5, 6] }
+```
+
+```yaml case
+name: an endpoint and an equilibrium point are drawn as points
+doenetML: |
+    <graph>
+      <endpoint name="E">(1,2)</endpoint>
+      <equilibriumPoint name="Q">(3,4)</equilibriumPoint>
+    </graph>
+expect:
+    shows: "[graph: point, point]"
+    renders:
+        E: { kind: point, coords: [1, 2], movable: true }
+        Q: { kind: point, coords: [3, 4], movable: true }
+```
+
+```yaml case
+name: each entry of a point list is drawn as a point
+doenetML: <graph><list type="point" name="Ps">(1,2) (3,4)</list></graph>
+expect:
+    shows: "[graph: point, point]"
+    renders:
+        Ps[1]: { kind: point, coords: [1, 2], movable: true }
+        Ps[2]: { kind: point, coords: [3, 4], movable: true }
+expectedFailures:
+    js: { ref: "#3316", reason: "Ps[1] does not resolve: a list's entry is not a component" }
+```
+
+```yaml case
+name: an open endpoint and an unstable equilibrium point are drawn open
+doenetML: |
+    <graph>
+      <endpoint name="E">(1,2)</endpoint>
+      <endpoint name="F" open>(3,4)</endpoint>
+      <equilibriumPoint name="Q">(5,6)</equilibriumPoint>
+      <equilibriumPoint name="R" stable="false">(7,8)</equilibriumPoint>
+    </graph>
+expect:
+    renders:
+        E: { style: { filled: true } }
+        F: { style: { filled: false } }
+        Q: { style: { filled: true } }
+        R: { style: { filled: false } }
+expectedFailures:
+    cells: { ref: "#3292", reason: "a point is sent with no style" }
 ```
 
 ### point.style: a point is drawn in the style its `styleNumber` selects, style 1 by default

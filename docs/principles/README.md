@@ -436,7 +436,8 @@ An `expect` has any of:
 
   The description is the same for every core, made by one function (`graphics.ts`, beside the
   runner) from the props the core sends the component's element in its flat DAST: what a reader
-  sees, not how a core spells it. A `<point>`'s fields:
+  sees, not how a core spells it. A `<point>`'s fields, which an `<endpoint>` and an
+  `<equilibriumPoint>` have too (they are drawn as points):
     - `kind`: `point`.
     - `coords`: its coordinates, numbers (`null` for one that isn't a number), compared to within
       1e-9 of their size.
@@ -501,9 +502,11 @@ The rendered document as one line of text, in document order:
 - A `<graph>` shows as `[graph: ` the kinds of what it draws, in document order, `]`:
   `[graph: point, point, circle]`, with no coordinates, labels or styles (those are `renders`'
   part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript
-  core sends as one element lists its items. A kind is the name of the element a core draws:
-  `point` on both cores, but a `<function>` is a `curve` on the JavaScript core and a `polyline`
-  on the cells core, so a case lists only kinds both cores agree on. **`[graph]` written in a case
+  core sends as one element lists its items. A kind is the name of the element a core draws,
+  but for what the point's renderer draws: a `<point>`, an `<endpoint>` and an
+  `<equilibriumPoint>` are each a `point` on both cores. A `<function>` is a `curve` on the
+  JavaScript core and a `polyline` on the cells core, so a case lists only kinds both cores agree
+  on. **`[graph]` written in a case
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.

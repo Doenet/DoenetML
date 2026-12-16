@@ -4,7 +4,13 @@
  * check compares one. The cases run them on both cores' own flat DAST.
  */
 import { describe, expect, it } from "vitest";
-import { describePoint, rendersDifferences } from "./graphics";
+import type { HeadlessFlatDastElement } from "@doenet/utils";
+import {
+    describe as describeDrawn,
+    describePoint,
+    kindOf,
+    rendersDifferences,
+} from "./graphics";
 
 const style1 = {
     markerColor: "#1f5dff",
@@ -105,6 +111,36 @@ describe("describePoint", () => {
             describePoint({ x: { math_object: "1" }, draggable: false })
                 .movable,
         ).toBe(false);
+    });
+});
+
+describe("kindOf", () => {
+    function element(name: string): HeadlessFlatDastElement {
+        return {
+            type: "element",
+            name,
+            attributes: {},
+            children: [],
+            data: {
+                id: 1,
+                props: { x: { math_object: "3" }, y: { math_object: "4" } },
+            },
+        };
+    }
+
+    it("is a point for what the point's renderer draws, whatever a core names it", () => {
+        for (const name of ["point", "endpoint", "equilibriumPoint"]) {
+            expect(kindOf(element(name))).toBe("point");
+            expect(describeDrawn(element(name))).toMatchObject({
+                kind: "point",
+                coords: [3, 4],
+            });
+        }
+    });
+
+    it("is the element's name for anything else", () => {
+        expect(kindOf(element("circle"))).toBe("circle");
+        expect(describeDrawn(element("curve"))).toEqual({ kind: "curve" });
     });
 });
 
