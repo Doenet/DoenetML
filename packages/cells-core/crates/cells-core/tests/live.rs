@@ -255,7 +255,9 @@ fn census() {
     // two and `sticky.doenet`'s two have 4 more, the sticky group's live
     // since it reads its members whole. A value list's `maxNumber` and a
     // repeat's `numItems` are props (#2866): 1 more, dead.
-    assert!(golden[0] <= 200 && golden[1] == 347, "{golden:?}");
+    // An input's `hide`, a display setting (ADR 0071), which a choice's
+    // interface stand-in chooses among the cases' too: 1 more, dead.
+    assert!(golden[0] <= 200 && golden[1] == 348, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

@@ -179,13 +179,6 @@ steps:
       expect: { shows: "[true]" }
     - do: reload
       expect: { shows: "[true]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change to hide is dropped"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -562,12 +555,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "[true]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change to hide is dropped"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -579,12 +566,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "a [true]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change to hide is dropped"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
