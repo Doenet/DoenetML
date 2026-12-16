@@ -103,6 +103,9 @@ export default class Chart extends BlockComponent {
     }
 
     static componentType = "chart";
+    // A chart draws in a style's colors, so with no style it is style 1, as
+    // a graphical object is, and its series start there (INHERITANCE-1.5).
+    static drawsInStyleColors = true;
     // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 

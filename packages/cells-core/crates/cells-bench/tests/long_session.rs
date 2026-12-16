@@ -1,16 +1,14 @@
 //! A long session in one document: what a student's session accumulates
-//! that nothing reclaims (Doenet/DoenetML#3022). Session memory only grows
-//! today: every distinct value a symbolic `<math>` takes is a new
-//! expression in the engine, and every text a `<textInput>` is given is a
-//! new runtime string.
+//! that nothing reclaims (Doenet/DoenetML#3022). Every distinct value a
+//! symbolic `<math>` takes is a new expression in the engine, which only
+//! grows. What a `<textInput>` is typed is not interned: the input holds
+//! its current text, which each keystroke replaces (`program::Typed`), so
+//! the text a session keeps does not grow with the keystrokes.
 //!
 //! The counts are exact and recorded in `long_session.json` beside this
 //! file: a change that moves one, up or down, fails here until the file is
 //! rewritten in the same change (`SPEC_UPDATE=1`, as the components' cost
-//! snapshots are), so the difference shows in its diff. There is no
-//! ceiling: what the counts should be is #3023's to set, as a fixed
-//! assertion of its own (retained strings that do not grow with the
-//! keystrokes).
+//! snapshots are), so the difference shows in its diff.
 //!
 //! The wasm side, linear memory over the same drives and over reloads in
 //! one instance, is `scripts/wasm-memory.mjs --session`.
@@ -94,8 +92,8 @@ fn symbolic_drags() {
 }
 
 /// Types 5,000 characters into a `<textInput>` echoed by a `<text>`, one
-/// keystroke at a time, as the bridge sends them: each prefix interned,
-/// then requested.
+/// keystroke at a time, as the bridge sends them: each prefix a typed
+/// text, then requested.
 #[test]
 fn text_input_keystrokes() {
     const KEYS: usize = 5_000;
@@ -112,14 +110,19 @@ fn text_input_keystrokes() {
     let mut typed = String::new();
     for k in 0..KEYS {
         typed.push(char::from(b'a' + (k % 26) as u8));
-        let v = doc.intern(&typed);
-        doc.request(&[Request {
+        let v = doc.typed_text(&typed);
+        let t = doc.request(&[Request {
             cell: value,
             value: v,
         }]);
+        assert!(t.dropped.is_empty());
     }
-    // Today every prefix is interned once (the `<text>` echoes the same
-    // string): bytes quadratic in the typed length, n(n + 1)/2.
+    assert_eq!(doc.text_value(cell(&doc, "t.value")), typed);
+    // Nothing is interned, and the input holds its text and the one
+    // before: bytes linear in the typed length, not n(n + 1)/2.
+    let (held, held_bytes) = doc.typed_held();
+    assert_eq!(held, 2);
+    assert_eq!(held_bytes, 2 * KEYS - 1);
     check(
         "text_input_keystrokes",
         BTreeMap::from([
@@ -131,6 +134,8 @@ fn text_input_keystrokes() {
                 doc.session.runtime_strings.len(),
             ),
             ("string_bytes_after_keystrokes", runtime_string_bytes(&doc)),
+            ("typed_texts_after_keystrokes", held),
+            ("typed_bytes_after_keystrokes", held_bytes),
         ]),
     );
 }

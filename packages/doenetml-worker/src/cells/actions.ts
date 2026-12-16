@@ -298,7 +298,9 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     textInput: {
         updateImmediateValue: (t, c, { text }) => ({
             kind: "request",
-            pairs: [[cellOf(t, c, "value"), t.core.intern(String(text))]],
+            // Typed, not interned: the core holds the input's current text
+            // and drops the one before the last.
+            pairs: [[cellOf(t, c, "value"), t.core.typed_text(String(text))]],
         }),
         // The cells core keeps no separate immediate value: every keystroke
         // was already the value.
@@ -620,7 +622,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     },
     // chemistry group
     // An orbital diagram input's actions are the core's: a row's label
-    // passed as the string id of its text, a selection as its index.
+    // passed as a typed text (ADR 0121), a selection as its index.
     orbitalDiagramInput: {
         ...coreActs([
             "addRow",
@@ -635,7 +637,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             kind: "act",
             component: c,
             action: "updateRowText",
-            args: [t.core.intern(String(newValue ?? ""))],
+            args: [t.core.typed_text(String(newValue ?? ""))],
         }),
         selectRow: (_t, c, { index }) => ({
             kind: "act",
@@ -688,14 +690,14 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             args: [Number(intervalInd)],
         }),
     },
-    // A code editor's edit in progress, passed as the string id of its
-    // text, and its commit (ADR 0118).
+    // A code editor's edit in progress, passed as a typed text (ADR 0121),
+    // and its commit (ADR 0118).
     codeEditor: {
         updateImmediateValue: (t, c, { text }) => ({
             kind: "act",
             component: c,
             action: "updateImmediateValue",
-            args: [t.core.intern(String(text ?? ""))],
+            args: [t.core.typed_text(String(text ?? ""))],
         }),
         updateValue: (_t, c) => ({
             kind: "act",
@@ -718,7 +720,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     _pretzelResponse: {
         updateImmediateValue: (t, c, { text }) => ({
             kind: "request",
-            pairs: [[cellOf(t, c, "value"), t.core.intern(String(text))]],
+            pairs: [[cellOf(t, c, "value"), t.core.typed_text(String(text))]],
         }),
         updateValue: () => ({ kind: "none" }),
     },

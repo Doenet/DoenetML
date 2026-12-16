@@ -1,41 +1,33 @@
 /**
- * The table's cache of decoded strings follows the core when it frees
- * runtime strings (#3151): a freed string keeps its id, which now decodes
- * to the empty string, and the cache lets its old text go.
+ * The table's strings: one of the core's string table is decoded once and
+ * cached, since an id keeps its text; a typed text (ADR 0121) is read from
+ * the core on every use and never cached, since the input's next keystroke
+ * replaces it.
  */
 import { describe, expect, it } from "vitest";
-import { CellsTable } from "./table";
+import { CellsTable, TYPED_BASE } from "./table";
 
 /** A core with no components and the strings `strings`, laid out in a
- * memory of its own as the cells core lays out its string table: the
- * offsets, then the UTF-8 bytes. `free(id)` empties a string, as a
- * reclaim does, and moves the later strings' bytes down. */
+ * memory of its own as the cells core lays out its string table (the
+ * offsets, then the UTF-8 bytes), and typed texts it holds by id. */
 function fakeCore(strings: string[]) {
     const memory = new WebAssembly.Memory({ initial: 1 });
     const OFFSETS = 1024;
     const BYTES = 4096;
     const CELLS = 8192;
-    let texts = [...strings];
-    let bytesLen = 0;
-    const write = () => {
-        const encoder = new TextEncoder();
-        const offsets = new Uint32Array(
-            memory.buffer,
-            OFFSETS,
-            texts.length + 1,
-        );
-        const bytes = new Uint8Array(memory.buffer, BYTES, 2048);
-        let at = 0;
-        texts.forEach((t, i) => {
-            offsets[i] = at;
-            const b = encoder.encode(t);
-            bytes.set(b, at);
-            at += b.length;
-        });
-        offsets[texts.length] = at;
-        bytesLen = at;
-    };
-    write();
+    const encoder = new TextEncoder();
+    const offsets = new Uint32Array(memory.buffer, OFFSETS, strings.length + 1);
+    const bytes = new Uint8Array(memory.buffer, BYTES, 2048);
+    let at = 0;
+    strings.forEach((t, i) => {
+        offsets[i] = at;
+        const b = encoder.encode(t);
+        bytes.set(b, at);
+        at += b.length;
+    });
+    offsets[strings.length] = at;
+    const typed = new Map<number, string>();
+    let reads = 0;
     const core = {
         type_tags: () => "[]",
         type_props: () => "[]",
@@ -55,63 +47,48 @@ function fakeCore(strings: string[]) {
         comp_scope_ptr: () => CELLS,
         comp_referent_ptr: () => CELLS,
         string_offsets_ptr: () => OFFSETS,
-        n_strings: () => texts.length,
+        n_strings: () => strings.length,
         string_bytes_ptr: () => BYTES,
-        string_bytes_len: () => bytesLen,
+        string_bytes_len: () => at,
         cells_ptr: () => CELLS,
         cells_len: () => 0,
+        typed_string: (id: number) => {
+            reads++;
+            return typed.get(id);
+        },
     };
     return {
         table: new CellsTable(core as any, memory),
-        free(id: number) {
-            texts[id] = "";
-            write();
-        },
-        add(text: string) {
-            texts = [...texts, text];
-            write();
-        },
+        typed,
+        reads: () => reads,
     };
 }
 
-describe("the table's decoded strings", () => {
-    it("forgets the text of a string the core freed, and keeps the rest", () => {
-        const core = fakeCore(["typed a", "typed ab", "label"]);
+describe("the table's strings", () => {
+    it("caches the strings of the core's table", () => {
+        const core = fakeCore(["label", "hello"]);
         const t = core.table;
-        expect([t.string(0), t.string(1), t.string(2)]).toEqual([
-            "typed a",
-            "typed ab",
+        expect([t.string(0), t.string(1), t.string(0)]).toEqual([
+            "label",
+            "hello",
             "label",
         ]);
-        expect(t._strings.size).toBe(3);
-
-        core.free(0);
-        core.free(1);
-        t.sync();
-        expect([...t._strings.keys()]).toEqual([2]);
-        expect(t.string(2)).toBe("label");
-        // A freed id decodes to the empty string, as the core now has it.
-        expect(t.string(0)).toBe("");
+        expect([...t._strings.keys()]).toEqual([0, 1]);
     });
 
-    it("keeps every decoded string when the core only adds", () => {
-        const core = fakeCore(["a", "b"]);
+    it("reads a typed text from the core each time, and caches none", () => {
+        const core = fakeCore(["label"]);
         const t = core.table;
-        t.string(0);
-        t.string(1);
-        core.add("c");
-        t.sync();
-        expect(t._strings.size).toBe(2);
-        expect(t.string(2)).toBe("c");
-    });
-
-    it("forgets them across a rebuild too", () => {
-        const core = fakeCore(["x", "y"]);
-        const t = core.table;
-        t.string(0);
-        t.string(1);
-        core.free(1);
-        t.reload();
-        expect([...t._strings.keys()]).toEqual([0]);
+        let id = TYPED_BASE;
+        for (const typed of ["h", "hi", "h", "hey"]) {
+            core.typed.clear();
+            core.typed.set(++id, typed);
+            expect(t.string(id)).toBe(typed);
+            expect(t.string(id)).toBe(typed);
+        }
+        expect(core.reads()).toBe(8);
+        expect(t._strings.size).toBe(0);
+        // A typed text the core no longer holds reads as empty.
+        expect(t.string(TYPED_BASE + 1)).toBe("");
     });
 });

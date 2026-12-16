@@ -3916,11 +3916,11 @@ export async function createTestCoreCells({
                     return;
                 case "updateValue": {
                     if (componentType === "textInput") {
-                        // The text is interned in the core's string table
-                        // and its id requested on the value cell.
+                        // The text is held by the core as typed text (ADR
+                        // 0116) and its id requested on the value cell.
                         const text = rawValues.get(componentIdx) ?? "";
                         const cell = propCells(componentIdx, "value")[0];
-                        inputRequest([[cell, core.intern(text)]]);
+                        inputRequest([[cell, core.typed_text(text)]]);
                         return;
                     }
                     const latex = rawValues.get(componentIdx) ?? "";

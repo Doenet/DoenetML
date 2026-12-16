@@ -92,14 +92,32 @@ export function resolvePanelBorderColor(darkMode: DarkMode): string {
 
 /**
  * The text color of a style definition, resolved for the current theme.
- * Unlike the background, this always has a value: `DEFAULT_STYLE_VALUES`
- * pairs `textColor: black` with `textColorDarkMode: white`, so a component
- * that has authored no text color of its own still reads against the canvas
- * in both themes.
+ * Unlike the background, this always has a value: every style has a text
+ * color in both themes (style 0, the page's text, is black and white), so a
+ * component that has authored no text color of its own still reads against
+ * the canvas in both themes.
  */
 export function resolveTextColor(
     style: Pick<ResolvedStyleDefinition, "textColor" | "textColorDarkMode">,
     darkMode: DarkMode,
 ): string {
     return darkMode === "dark" ? style.textColorDarkMode : style.textColor;
+}
+
+/**
+ * The color a graphical object's label is drawn in when it isn't drawn in the
+ * object's own line or marker color (`applyStyleToLabel`): its label's style's
+ * text color (`labelTextStyle`), which for a label on an unstyled object is
+ * style 1's. A renderer for a component with no `labelTextStyle` falls back to
+ * the page's text color.
+ */
+export function resolveLabelTextColor(
+    labelTextStyle:
+        | Pick<ResolvedStyleDefinition, "textColor" | "textColorDarkMode">
+        | undefined,
+    darkMode: DarkMode,
+): string {
+    return labelTextStyle
+        ? resolveTextColor(labelTextStyle, darkMode)
+        : "var(--canvasText)";
 }

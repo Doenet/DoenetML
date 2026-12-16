@@ -1,0 +1,30 @@
+
+<setup>
+  <sampleRandomNumbers name="ns" type="gaussian" mean="20"
+      standardDeviation="10" numSamples="50" fixed="false"
+      variantDeterminesSeed />
+</setup>
+
+<graph displayYAxis="false" fixAxes aspectRatio="4" xMin="-2" xMax="102"
+    yMin="-3" size="full" showBorder="false">
+  <lineSegment name="axis" hide endpoints="(0,0) (100,0)" />
+  <repeatForSequence from="1" to="50" indexName="i" name="Ps">
+    <point name="P" labelPosition="top">
+      ($ns[$i], <number fixed>0.5 ($sortedPos[$i] - $first[$i])</number>)
+      <constrainToGraph />
+      <constrainToGrid dx="2" dy="0.5" />
+    </point>
+  </repeatForSequence>
+</graph>
+
+<setup>
+  <numberList name="values">$Ps.x</numberList>
+  <sequence name="indices" from="1" to="50" />
+  <sortIndices name="perm">$values</sortIndices>
+  <indexOf name="sortedPos" target="$indices">$perm</indexOf>
+  <searchSorted name="first" allowUnsorted target="$values">$values</searchSorted>
+  <tally name="tally">$values</tally>
+</setup>
+
+<p>Mean: <mean name="mean">$values</mean></p>
+<p>Median: <median name="median">$values</median></p>

@@ -48,6 +48,9 @@ pub struct Session {
     /// Strings interned since load, appended after every build's own
     /// table.
     pub runtime_strings: Vec<String>,
+    /// What students have typed into text inputs, held beside ids of its
+    /// own instead of interned (`program::Typed`).
+    pub typed: Arc<crate::program::Typed>,
     /// The constant pool: the document constants every build has made, one
     /// cell per distinct value, at the front of every build's cells. It
     /// only grows, so a document constant's cell is the same in every build.

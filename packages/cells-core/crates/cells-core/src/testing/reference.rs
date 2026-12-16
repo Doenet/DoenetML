@@ -76,6 +76,7 @@ impl<'a> ReferenceEvaluator<'a> {
                 strings: &mut strings,
                 interned: &mut interned,
                 added: &mut added,
+                typed: &self.doc.session.typed,
             }),
         };
         self.doc

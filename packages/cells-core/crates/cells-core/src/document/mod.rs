@@ -19,7 +19,6 @@ use crate::tick::{Request, TickOutcome};
 
 mod act;
 mod cascade;
-pub(crate) mod compile_cache;
 mod copies;
 mod counters;
 mod display;
@@ -250,8 +249,14 @@ impl Built {
     }
 
     /// Recompute all derived cells from the essential cells, in `engine`;
-    /// a string a join makes is added to `added`, the session's (ADR 0053).
-    pub(crate) fn recompute(&mut self, engine: &mut crate::sym::Engine, added: &mut Vec<String>) {
+    /// a string a join makes is added to `added`, the session's (ADR 0053),
+    /// and what was typed is read from `typed`.
+    pub(crate) fn recompute(
+        &mut self,
+        engine: &mut crate::sym::Engine,
+        added: &mut Vec<String>,
+        typed: &crate::program::Typed,
+    ) {
         let mut sym = SymRun {
             state: &mut self.sym,
             engine,
@@ -259,9 +264,35 @@ impl Built {
                 strings: &mut self.strings,
                 interned: &mut self.interned,
                 added,
+                typed,
             }),
         };
         self.program.run_all(&mut sym, &mut self.cells);
+    }
+
+    /// `v`, or, when it is a typed text, the interned id of its text: the
+    /// value a copy of it into any essential cell but its owner's holds,
+    /// since the owner's next keystroke drops the typed one
+    /// (`program::Typed`). A typed text no longer held is the missing value.
+    pub(crate) fn interned_copy(
+        &mut self,
+        v: f64,
+        added: &mut Vec<String>,
+        typed: &crate::program::Typed,
+    ) -> f64 {
+        if !crate::program::Typed::is_typed(v) {
+            return v;
+        }
+        let Some(text) = typed.get(v).map(str::to_string) else {
+            return crate::program::MISSING;
+        };
+        crate::program::Texts {
+            strings: &mut self.strings,
+            interned: &mut self.interned,
+            added,
+            typed,
+        }
+        .intern(&text)
     }
 }
 
@@ -381,8 +412,28 @@ impl Document {
             strings: &mut self.built.strings,
             interned: &mut self.built.interned,
             added: &mut self.session.runtime_strings,
+            typed: &self.session.typed,
         }
         .intern(text)
+    }
+
+    /// The value to request on a text input's cell for what a student
+    /// typed: `text` under an id of its own, not interned
+    /// (`program::Typed`). The tick that writes it makes it the input's
+    /// text, replacing the one before; a tick that does not drops it.
+    pub fn typed_text(&mut self, text: &str) -> f64 {
+        Arc::make_mut(&mut self.session.typed).pending(text)
+    }
+
+    /// The text text cell value `v` names (an interned string or a typed
+    /// one), if any.
+    pub fn text_of(&self, v: f64) -> Option<&str> {
+        crate::program::texts::text_of(&self.built.strings, &self.session.typed, v)
+    }
+
+    /// How many typed texts the session holds, and their bytes.
+    pub fn typed_held(&self) -> (usize, usize) {
+        self.session.typed.held()
     }
 
     /// What a reader of math cell `cell` finds. A cell past the table,
@@ -478,23 +529,31 @@ impl Document {
         })
     }
 
-    /// Whether `cell` can hold `value`: any number for a number cell, NaN
-    /// or a string id in the table for a text cell, NaN or a handle in the
-    /// engine for a math cell; nothing for a cell the document has not.
+    /// Whether `cell` can hold `value`: any number for a number cell, NaN,
+    /// a string id in the table or a typed text held for a text cell, NaN
+    /// or a handle in the engine for a math cell; nothing for a cell the
+    /// document has not.
     pub(super) fn can_hold(&self, cell: CellIdx, value: f64) -> bool {
         let index_below = |n: usize| value >= 0.0 && value.fract() == 0.0 && value < n as f64;
         match self.value_types.get(cell.index()) {
             None => false,
             Some(ValueType::Number) => true,
-            Some(ValueType::Text) => value.is_nan() || index_below(self.strings.len()),
+            Some(ValueType::Text) => {
+                value.is_nan()
+                    || index_below(self.strings.len())
+                    || self.session.typed.get(value).is_some()
+            }
             Some(ValueType::Math) => value.is_nan() || index_below(self.math.engine.len()),
         }
     }
 
     /// Recompute all derived cells from the essential cells.
     pub fn recompute(&mut self) {
-        self.built
-            .recompute(&mut self.math.engine, &mut self.session.runtime_strings);
+        self.built.recompute(
+            &mut self.math.engine,
+            &mut self.session.runtime_strings,
+            &self.session.typed,
+        );
     }
 
     /// Write an essential cell and recompute. Panics if `cell` is derived.

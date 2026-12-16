@@ -178,8 +178,12 @@ const DEFAULTS: &[(Key, Value)] = &[
     (Key::MarkerColorDarkMode, Value::Str("#648FFF")),
     (Key::FillColor, Value::Str("#1f5dff")),
     (Key::FillColorDarkMode, Value::Str("#648FFF")),
-    (Key::TextColor, Value::Str("#2963FF")),
-    (Key::TextColorDarkMode, Value::Str("#92B4FF")),
+    // The page's text colors, so a style that states no text color of its
+    // own (an added style number, `<styleDefinition styleNumber="10">`, or a
+    // key missing at resolve time) shows ordinary text. A palette's style
+    // states its own (the default palette's style 1, `palettes.rs`).
+    (Key::TextColor, Value::Str("black")),
+    (Key::TextColorDarkMode, Value::Str("white")),
     (Key::HighContrastColor, Value::Str("#2963FF")),
     (Key::HighContrastColorDarkMode, Value::Str("#92B4FF")),
 ];

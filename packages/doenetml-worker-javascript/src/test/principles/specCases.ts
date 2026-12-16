@@ -39,6 +39,7 @@ import {
     tagsDocsDir,
 } from "./docHeadings";
 import type { PrincipleId } from "./registry";
+import { POINT_FIELDS, POINT_STYLE_FIELDS } from "./graphics";
 
 type Level = "error" | "warning" | "info";
 
@@ -74,9 +75,16 @@ export type ShowsOfCheck = {
     shows: string;
 };
 
+/** A check of what one component drawn in a graph renders: the fields of
+ * its description (`./graphics.ts`) the case names, each compared; the
+ * others aren't. */
+export type RendersCheck = Record<string, unknown>;
+
 export type Expectation = {
     shows?: string;
     showsOf?: ShowsOfCheck[];
+    /** By the component's name, a path from the root. */
+    renders?: Record<string, RendersCheck>;
     diagnostics?: ExpectedDiagnostic[];
     references?: ReferenceCheck[];
 };
@@ -123,7 +131,13 @@ const CASE_KEYS = new Set([
     "steps",
     "expectedFailures",
 ]);
-const EXPECT_KEYS = new Set(["shows", "showsOf", "diagnostics", "references"]);
+const EXPECT_KEYS = new Set([
+    "shows",
+    "showsOf",
+    "renders",
+    "diagnostics",
+    "references",
+]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
 const SHOWS_OF_KEYS = new Set(["name", "shows"]);
 
@@ -201,6 +215,9 @@ export function caseProblems(c: any): string[] {
                 }
             }
         }
+        if (e.renders !== undefined) {
+            problems.push(...rendersProblems(e.renders, where));
+        }
         if (e.showsOf !== undefined) {
             if (!Array.isArray(e.showsOf)) {
                 problems.push(`${where}: showsOf is not a list`);
@@ -223,6 +240,56 @@ export function caseProblems(c: any): string[] {
                         `${where}: showsOf ${s.name}: shows is not text (quote it)`,
                     );
                 }
+            }
+        }
+    }
+    return problems;
+}
+
+function isMapping(x: unknown): x is Record<string, unknown> {
+    return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+/** What is wrong with a `renders` check's form, as sentences. */
+function rendersProblems(renders: unknown, where: string): string[] {
+    if (!isMapping(renders)) {
+        return [`${where}: renders is not a mapping from names to fields`];
+    }
+    const problems: string[] = [];
+    for (const [name, fields] of Object.entries(renders)) {
+        if (!isMapping(fields)) {
+            problems.push(`${where}: renders ${name} is not a mapping`);
+            continue;
+        }
+        for (const [field, value] of Object.entries(fields)) {
+            if (!POINT_FIELDS.has(field)) {
+                problems.push(
+                    `${where}: renders ${name}: unknown field "${field}"`,
+                );
+            } else if (field === "style") {
+                if (!isMapping(value)) {
+                    problems.push(
+                        `${where}: renders ${name}: style is not a mapping`,
+                    );
+                    continue;
+                }
+                for (const key of Object.keys(value)) {
+                    if (!POINT_STYLE_FIELDS.has(key)) {
+                        problems.push(
+                            `${where}: renders ${name}: unknown style field "${key}"`,
+                        );
+                    }
+                }
+            } else if (
+                field === "coords" &&
+                !(
+                    Array.isArray(value) &&
+                    value.every((c) => typeof c === "number" || c === null)
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: coords is not a list of numbers`,
+                );
             }
         }
     }

@@ -1,0 +1,44 @@
+
+<variantControl numVariants="1" seeds="2" />
+<setup>
+  <module name="dotPlot">
+    <moduleAttributes>
+      <numberList name="values" />
+      <label name="label" />
+      <number name="dx">1</number>
+      <number name="xMin">-3</number>
+      <number name="xMax">54</number>
+    </moduleAttributes>
+    <setup>
+      <count name="n">$values</count>
+      <numberList name="valuesBinned">$Ps.x</numberList>
+      <sequence name="indices" from="1" to="$n" />
+      <sortIndices name="perm">$valuesBinned</sortIndices>
+      <indexOf name="sortedPos" target="$indices">$perm</indexOf>
+      <searchSorted name="first" allowUnsorted target="$valuesBinned">$valuesBinned</searchSorted>
+    </setup>
+    <graph size="medium" aspectRatio="2" displayYAxis="false" fixAxes xMin="$xMin" xmax="$xMax"
+        showBorder="false" yMin="-3" yMax="8" xLabelPosition="left">
+      <shortDescription>A dot plot of the values: $values</shortDescription>
+      <xLabel>$label</xLabel>
+      <repeatForSequence from="1" to="$n" indexName="i" name="Ps">
+        <point name="P" labelPosition="top">
+          ($values[$i], <number fixed>0.5 ($sortedPos[$i] - $first[$i])</number>)
+          <constrainToGraph /> <constrainToGrid dx="$dx" dy="0.5" />
+        </point>
+      </repeatForSequence>
+    </graph>
+  </module>
+</setup>
+<sideBySide margins="1%">
+  <stack><setup><selectRandomNumbers type="gaussian" mean="10" standardDeviation="2" numToSelect="50" name="values1" /></setup>1.
+    <module fixed copy="$dotPlot" name="dp1" values="$values1" /></stack>
+  <stack><setup><selectRandomNumbers type="gaussian" mean="30" standardDeviation="6" numToSelect="50" name="values2" /></setup>2.
+    <module fixed copy="$dotPlot" name="dp2" values="$values2" /></stack>
+</sideBySide>
+<sideBySide margins="1%">
+  <stack><setup><selectRandomNumbers type="logNormal" logMean="1" logStandardDeviation="1.25" numToSelect="50" name="values3" /></setup>3.
+    <module fixed copy="$dotPlot" name="dp3" values="$values3" /></stack>
+  <stack><setup><selectRandomNumbers type="normalMixture" means="5 50" standardDeviations="3 2" weights="1 1" numToSelect="50" name="values4" /></setup>4.
+    <module fixed copy="$dotPlot" name="dp4" values="$values4" /></stack>
+</sideBySide>

@@ -363,8 +363,8 @@ expect: { shows: after }
   rather than created and withheld. What an author sees is PLACEMENT-1.2's and PLACEMENT-1.5's.
 - **A typed list tag reads a `<group>`'s components as its items:**
   `<numberList><group><number>1</number><number>2</number></group> 5</numberList>` is `1, 2, 5`.
-  A `<list>` doesn't: there a group of several is one item (LISTS-2.5), so
-  `<list type="number">` with the same content is an error. The typed list tags are being phased
+  A `<list>` doesn't: there a group of several is one item (LISTS-2.5), and
+  `<list type="number">` with the same content is an error (LISTS-2.11). The typed list tags are being phased
   out.
 - **How the JavaScript core builds these tags.** It splices what a tag produces into the tag's
   parent, and turns a `collect`, `sort`, `shuffle` or a repeat of single values into one list

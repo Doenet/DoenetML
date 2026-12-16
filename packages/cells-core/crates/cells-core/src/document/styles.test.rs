@@ -143,3 +143,23 @@ fn style_1_has_a_text_color_matching_its_graphics() {
     // A palette restyles 1 and up, never 0.
     assert_eq!(style(src, "o0")["textColor"], "black");
 }
+
+#[test]
+fn a_style_that_states_no_text_color_writes_the_page_s_text() {
+    // The base values carry the page's text colors: a style number no
+    // table names, and one a definition adds, show ordinary text; the
+    // default palette's style 1 states its own.
+    let src = r#"<styleDefinition styleNumber="20" lineColor="red" />
+<text name="t" styleNumber="20">x</text>
+<text name="u" styleNumber="9">y</text>
+<text name="v" styleNumber="1">z</text>"#;
+    for name in ["t", "u"] {
+        let s = style(src, name);
+        assert_eq!(s["textColor"], "black", "{name}");
+        assert_eq!(s["textColorDarkMode"], "white", "{name}");
+    }
+    assert_eq!(style(src, "t")["lineColor"], "red");
+    let v = style(src, "v");
+    assert_eq!(v["textColor"], "#2963FF");
+    assert_eq!(v["textColorDarkMode"], "#92B4FF");
+}

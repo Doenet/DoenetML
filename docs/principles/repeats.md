@@ -60,7 +60,7 @@ expect: { shows: hi hi 1 hi 2 }
 ```yaml case
 name: a reference inside an item keeps its meaning, though it shares the value's name
 doenetML: <list name="m">11 22 33 44</list><repeatForSequence from="2" to="3" valueName="i" name="rounded"><math>$m[$i]</math></repeatForSequence><p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>
-expect: { shows: 11 22 33 44 22 33 22 33 }
+expect: { shows: "11, 22, 33, 44 22, 33 22, 33" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -111,18 +111,18 @@ that holds several: NAMES-1.3.
 ```yaml case
 name: an index selects an iteration, and a name after it what is inside
 doenetML: <repeat name="r" for="a b c" valueName="v"><text name="t">$v!</text></repeat><p>$r[2].t</p>
-expect: { shows: a! b! c! b! }
+expect: { shows: "a!, b!, c! b!" }
 ```
 
 ```yaml case
 name: the index can come from a value
 doenetML: <repeat name="r" for="a b c" valueName="v"><text name="t">$v!</text></repeat><mathInput name="n" prefill="2"/><p>$r[$n].t</p>
-expect: { shows: "a! b! c! [2] b!" }
+expect: { shows: "a!, b!, c! [2] b!" }
 steps:
     - do: typeMath
       name: n
       value: "3"
-      expect: { shows: "a! b! c! [3] c!" }
+      expect: { shows: "a!, b!, c! [3] c!" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -132,7 +132,7 @@ expectedFailures:
 ```yaml case
 name: nested repeats take one index per level
 doenetML: <repeat name="r" for="1 2" valueName="i"><repeat name="s" for="x y" valueName="j"><math name="m">$i $j</math></repeat></repeat><p>$r[2].s[1].m</p><p>$r[2][1]</p>
-expect: { shows: 1x 1y 2x 2y 2x 2x }
+expect: { shows: "1x, 1y, 2x, 2y 2x 2x" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -166,12 +166,12 @@ replaced by another) may lose the reader's work in all of them, and that is acce
 ```yaml case
 name: a shorter repeat hides iterations, and a longer one brings them back as they were
 doenetML: <mathInput name="n" prefill="2"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><mathInput name="mi"/></repeatForSequence>
-expect: { shows: "[2] [] []" }
+expect: { shows: "[2] [], []" }
 steps:
     - do: typeMath
       name: r[2].mi
       value: x
-      expect: { shows: "[2] [] [x]" }
+      expect: { shows: "[2] [], [x]" }
     - do: typeMath
       name: n
       value: "1"
@@ -179,7 +179,7 @@ steps:
     - do: typeMath
       name: n
       value: "2"
-      expect: { shows: "[2] [] [x]" }
+      expect: { shows: "[2] [], [x]" }
     - do: typeMath
       name: n
       value: "0"
@@ -189,7 +189,7 @@ steps:
     - do: typeMath
       name: n
       value: "2"
-      expect: { shows: "[2] [] [x]" }
+      expect: { shows: "[2] [], [x]" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -273,7 +273,7 @@ expect: { shows: hi 2 hi }
 ```yaml case
 name: a number and a math are one type, and the value is a math
 doenetML: <number name="n">3</number><repeat for="$n x" valueName="v"><math>$v + 1</math></repeat>
-expect: { shows: 3 3+1 x+1 }
+expect: { shows: "3 3+1, x+1" }
 ```
 
 ```yaml case
@@ -287,7 +287,7 @@ expectedFailures:
 ```yaml case
 name: a repeat over another repeat goes over records
 doenetML: <repeat name="data" for="1 2" valueName="k"><number name="P">$k^2</number><text name="L">P$k</text></repeat><repeat for="$data" valueName="d"><p>$d.P is labelled $d.L.</p></repeat>
-expect: { shows: 1 P1 4 P2 1 is labelled P1. 4 is labelled P2. }
+expect: { shows: "1 P1, 4 P2 1 is labelled P1. 4 is labelled P2." }
 expectedFailures:
     cells:
         ref: "#3163"

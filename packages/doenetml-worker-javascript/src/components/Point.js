@@ -55,6 +55,9 @@ export default class Point extends GraphicalComponent {
         });
     }
     static componentType = "point";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
 
     // Missing while what it holds is only references that name nothing, or
     // a blank entry of a list (`contentNamesNothing`, VALUES-2.3, #2544).
@@ -1568,6 +1571,42 @@ export default class Point extends GraphicalComponent {
             isAlias: true,
             targetVariableName: "coords",
             description: "The point's coordinates as a single math expression.",
+        };
+
+        // What its renderer needs to know of `draggable`, `fixLocation` and
+        // `fixed`, computed here so that no renderer combines them: whether
+        // a reader can drag it (`movable`), and whether it takes a click, a
+        // focus or a switch at all (`interactive`). One definition makes
+        // both, so they share their dependencies.
+        stateVariableDefinitions.movable = {
+            forRenderer: true,
+            additionalStateVariablesDefined: [
+                { variableName: "interactive", forRenderer: true },
+            ],
+            returnDependencies: () => ({
+                draggable: {
+                    dependencyType: "stateVariable",
+                    variableName: "draggable",
+                },
+                fixLocation: {
+                    dependencyType: "stateVariable",
+                    variableName: "fixLocation",
+                },
+                fixed: {
+                    dependencyType: "stateVariable",
+                    variableName: "fixed",
+                },
+            }),
+            definition: ({ dependencyValues }) => ({
+                setValue: {
+                    movable: Boolean(
+                        dependencyValues.draggable &&
+                        !dependencyValues.fixLocation &&
+                        !dependencyValues.fixed,
+                    ),
+                    interactive: !dependencyValues.fixed,
+                },
+            }),
         };
 
         stateVariableDefinitions.numericalXs = {

@@ -9,7 +9,7 @@ import { GraphicalSVs } from "./utils/graphicalSVs";
 import { JXGCurve } from "./jsxgraph-distrib/types";
 import { styleToDash } from "./utils/styleToDash";
 import { getPatternFillAttributes } from "./utils/fillPatterns";
-import { resolveCanvasColor } from "./utils/styleColors";
+import { resolveCanvasColor, resolveLabelTextColor } from "./utils/styleColors";
 import {
     attachLabelHoverHighlight,
     computeLabelMaskCssStyle,
@@ -102,6 +102,7 @@ export default React.memo(function RegionBetweenCurves(
 
         jsxAttributes.label = {
             highlight: false,
+            strokeColor: resolveLabelTextColor(SVs.labelTextStyle, darkMode),
             ...computeLabelMaskCssStyle({
                 layer: SVs.layer,
                 masked: SVs.maskLabel,
@@ -290,6 +291,8 @@ export default React.memo(function RegionBetweenCurves(
             }
 
             if (regionJXG.current.hasLabel && regionJXG.current.label) {
+                regionJXG.current.label.visProp.strokecolor =
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode);
                 syncLabelMaskCssStyle(regionJXG.current.label, SVs.layer, {
                     maskLabel: SVs.maskLabel,
                 });

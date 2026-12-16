@@ -24,6 +24,7 @@ import {
     resolveLineColor,
     resolveFillColor,
     resolveCanvasColor,
+    resolveLabelTextColor,
 } from "./utils/styleColors";
 
 interface AngleSVs extends GraphicalSVs {
@@ -106,6 +107,7 @@ export default React.memo(function Angle(props: UseDoenetRendererProps) {
 
         jsxAngleAttributes.label = {
             highlight: false,
+            strokeColor: resolveLabelTextColor(SVs.labelTextStyle, darkMode),
             ...computeLabelMaskCssStyle({
                 layer: SVs.layer,
                 masked: SVs.maskLabel,
@@ -271,6 +273,8 @@ export default React.memo(function Angle(props: UseDoenetRendererProps) {
 
             if (angleJXG.current.hasLabel && angleJXG.current.label) {
                 angleJXG.current.label.needsUpdate = true;
+                angleJXG.current.label.visProp.strokecolor =
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode);
                 syncLabelMaskCssStyle(angleJXG.current.label, SVs.layer, {
                     maskLabel: SVs.maskLabel,
                 });
@@ -284,7 +288,11 @@ export default React.memo(function Angle(props: UseDoenetRendererProps) {
 
     const mathJaxify = "\\(" + SVs.latexForRenderer + "\\)";
     const style = !choiceInputInlineContext.inOption
-        ? textRendererStyle(darkMode ?? "light", SVs.selectedStyle)
+        ? textRendererStyle(
+              darkMode ?? "light",
+              // In its container's text color, not its own (INHERITANCE-1.5).
+              SVs.textStyleWhereDrawn ?? SVs.selectedStyle,
+          )
         : undefined;
     return (
         <span style={style} id={id}>

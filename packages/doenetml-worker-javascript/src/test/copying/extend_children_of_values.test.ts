@@ -402,7 +402,11 @@ describe("What an extend of a value or an object may be given (REFERENCES-1.9, #
 <point name="P">(1,2)</point>
 <point name="P2" extend="$P" styleNumber="2"/>
 `);
-        expect(d.diagnostics()).eqls([]);
+        // Drawn as text, `P2` isn't colored by its styleNumber: an info
+        // (INHERITANCE-1.5).
+        expect(d.diagnostics()).eqls([
+            'doenet-i0067: Outside a graph, this <point> is drawn as text, in the text color around it; its styleNumber colors it only in a graph. To color the text, wrap it in <text styleNumber="2">.',
+        ]);
         expect(await d.text("m2")).eq("x");
     });
 });
