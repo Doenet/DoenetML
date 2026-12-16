@@ -124,10 +124,13 @@ impl Parsing<'_> {
                 continue;
             }
             // A clone has its original's record, unless a module's
-            // attribute is its content (ADR 0117).
+            // attribute is its content (ADR 0117), or a copy's count read
+            // through a reference is its own (ADR 0028 as amended).
             if self.rd.elem(t, e).cloned {
                 if self.rd.module_attr(self.ar, t, e).is_some() {
                     let record = self.rd.parse_record(self.ar, t, e);
+                    parsed.records.insert((t, e), record);
+                } else if let Some(record) = self.rd.clone_counted_record(self.ar, t, e) {
                     parsed.records.insert((t, e), record);
                 }
                 continue;

@@ -459,6 +459,39 @@ impl Core {
         self.apply(&[], &[pts])
     }
 
+    /// Requests and points dragged together, as one tick: `cells` and
+    /// `values` as `request` takes them, `point_cells` and `point_values`
+    /// one point group as `request_points` takes it (the core API's
+    /// `request`, ADR 0120).
+    pub fn request_with_points(
+        &mut self,
+        cells: &[u32],
+        values: &[f64],
+        point_cells: &[u32],
+        point_values: &[f64],
+    ) -> Vec<u32> {
+        let reqs: Vec<Request> = cells
+            .iter()
+            .zip(values)
+            .map(|(&cell, &value)| Request {
+                cell: CellIdx::new(cell),
+                value,
+            })
+            .collect();
+        let pts: Vec<PointRequest> = point_cells
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(point_values.as_chunks::<2>().0)
+            .map(|(&[x, y], &values)| PointRequest {
+                cells: [CellIdx::new(x), CellIdx::new(y)],
+                values,
+            })
+            .collect();
+        let groups: &[Vec<PointRequest>] = if pts.is_empty() { &[] } else { &[pts] };
+        self.apply(&reqs, groups)
+    }
+
     /// Submit an answer, an action: copy its live responses into its
     /// submitted cells and count the submission, as one tick. Returns the
     /// changed cells.
@@ -706,6 +739,23 @@ impl Core {
     pub fn is_writable_prop(&self, comp: u32, prop: &str) -> bool {
         (comp as usize) < self.doc.n_components()
             && self.doc.is_writable_prop(CompIdx::new(comp), prop)
+    }
+
+    /// Whether prop `prop` of component `comp` is points, which one core
+    /// API request moves as one point group (ADR 0006, ADR 0120).
+    pub fn is_point_prop(&self, comp: u32, prop: &str) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self.doc.is_point_prop(CompIdx::new(comp), prop)
+    }
+
+    /// The name of item `k` (1-based) of list prop `prop` of component
+    /// `comp`, or `undefined`: the prop a core API request on one item of
+    /// a list writes (ADR 0120).
+    pub fn item_prop(&self, comp: u32, prop: &str, k: u32) -> Option<String> {
+        if (comp as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.item_prop(CompIdx::new(comp), prop, k as usize)
     }
 
     /// Whether `cell` is held now by a set `fixed`, `fixLocation` or
@@ -1101,12 +1151,15 @@ impl Core {
 
     /// Keep the flat DAST a viewer is sent in the core (ADR 0120, step
     /// 5): `flags` as the API's `Flags` JSON, `words` the words of the
-    /// document's language by tag, as JSON. Each tick from now on updates
-    /// it; `view_flat_dast_json` and `view_last_diff_json` read it.
+    /// document's language by tag, as JSON, and `salt`, the host's entropy
+    /// (`Math.random()`), which keys the opaque html ids so they differ
+    /// from one run to the next. Each tick from now on updates it;
+    /// `view_flat_dast_json` and `view_take_diff_json` read it.
     pub fn view_enable(
         &mut self,
         flags: Option<String>,
         words: Option<String>,
+        salt: Option<f64>,
     ) -> Result<(), JsError> {
         let flags: cells_core::api::Flags = match flags {
             Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
@@ -1116,10 +1169,13 @@ impl Core {
             Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
             None => Default::default(),
         };
-        self.view = Some(cells_core::view::View::new(
+        // Every bit of a random double is entropy enough.
+        let salt = salt.map_or(0, f64::to_bits);
+        self.view = Some(cells_core::view::View::with_salt(
             &self.doc,
             (&flags).into(),
             words,
+            salt,
         ));
         Ok(())
     }

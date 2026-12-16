@@ -11,7 +11,13 @@ import {
 import { doenetSchema } from "@doenet/static-assets/schema";
 import { isTypedListTag } from "@doenet/parser";
 import { createTestCore } from "../utils/test-core";
-import { headlessFactory, type CoreName } from "../utils/headless-cores";
+import {
+    RUN_CORES,
+    headlessFactory,
+    judgedAs,
+    type CoreName,
+    type RunCore,
+} from "../utils/headless-cores";
 import type { KnownFailure } from "./knownFailures/knownFailure";
 import { JS_KNOWN_FAILURES } from "./knownFailures/js";
 import { CELLS_KNOWN_FAILURES } from "./knownFailures/cells";
@@ -545,9 +551,12 @@ export async function readAllProperties(core: HeadlessCore, name: string) {
  * error that only reading the properties reported is grouped as "a property
  * reports an error".
  */
-export async function loadDocsExampleOnCells(example: DocsExample) {
+export async function loadDocsExampleOnCells(
+    example: DocsExample,
+    on: RunCore = "cells",
+) {
     const name = exampleName(example);
-    const made = await headlessFactory("cells");
+    const made = await headlessFactory(on);
 
     let core: HeadlessCore;
     try {
@@ -626,9 +635,10 @@ function errorGroup(error: DiagnosticRecord) {
 }
 
 /** What each core checks of an example. */
-const LOADERS: Record<CoreName, (example: DocsExample) => Promise<void>> = {
+const LOADERS: Record<RunCore, (example: DocsExample) => Promise<void>> = {
     js: loadDocsExample,
-    cells: loadDocsExampleOnCells,
+    cells: (example) => loadDocsExampleOnCells(example),
+    cellsApi: (example) => loadDocsExampleOnCells(example, "cellsApi"),
 };
 
 /** The known failures of each core, by `exampleKey`. */
@@ -637,9 +647,10 @@ export const KNOWN_FAILURES: Record<CoreName, Record<string, KnownFailure>> = {
     cells: CELLS_KNOWN_FAILURES,
 };
 
-const CORE_TITLES: Record<CoreName, string> = {
+const CORE_TITLES: Record<RunCore, string> = {
     js: "JavaScript core",
     cells: "cells core",
+    cellsApi: "cells core through the core API",
 };
 
 /**
@@ -648,7 +659,7 @@ const CORE_TITLES: Record<CoreName, string> = {
  * reads it.
  */
 function report(
-    core: CoreName,
+    core: RunCore,
     example: DocsExample,
     failure: unknown,
     expected: KnownFailure | undefined,
@@ -696,11 +707,11 @@ function report(
  * otherwise.
  */
 export async function checkExpectation(
-    core: CoreName,
+    core: RunCore,
     example: DocsExample,
-    expected: NamedFailure | undefined = EXPECTATION_KNOWN_FAILURES[core][
-        exampleKey(example)
-    ],
+    expected: NamedFailure | undefined = EXPECTATION_KNOWN_FAILURES[
+        judgedAs(core)
+    ][exampleKey(example)],
 ) {
     const { line, expect: expectation } = example.expectation!;
     const failures = await runCase(
@@ -708,7 +719,7 @@ export async function checkExpectation(
         core,
     );
     if (expected) {
-        const where = `"${exampleKey(example)}" in EXPECTATION_KNOWN_FAILURES.${core} (knownFailures/expectations.ts)`;
+        const where = `"${exampleKey(example)}" in EXPECTATION_KNOWN_FAILURES.${judgedAs(core)} (knownFailures/expectations.ts)`;
         const problem = namedFailuresProblem(
             failures,
             expected,
@@ -730,7 +741,7 @@ export async function checkExpectation(
 }
 
 /** The test of `example`'s expectation on `core` (`checkExpectation`). */
-function itExpectation(core: CoreName, example: DocsExample) {
+function itExpectation(core: RunCore, example: DocsExample) {
     it(`${exampleName(example)} (#${exampleHash(example)}): its expectation, at line ${example.expectation!.line}`, async () => {
         await checkExpectation(core, example);
     });
@@ -748,17 +759,17 @@ export function describeDocsExamples(title: string, examples: DocsExample[]) {
         it("finds examples", () => {
             expect(examples.length).toBeGreaterThan(0);
         });
-        for (const core of ["js", "cells"] as CoreName[]) {
+        for (const core of RUN_CORES) {
             // The older Rust core (`DOENET_TEST_CORE=rust`) stands in for the
             // JavaScript core of `createTestCore`; the cells core's tests
             // don't use it, and are left out of that run, as the principle
             // cases are.
             describe.skipIf(
-                core === "cells" && process.env.DOENET_TEST_CORE === "rust",
+                core !== "js" && process.env.DOENET_TEST_CORE === "rust",
             )(CORE_TITLES[core], () => {
                 for (const example of examples) {
                     const key = exampleKey(example);
-                    const expected = KNOWN_FAILURES[core][key];
+                    const expected = KNOWN_FAILURES[judgedAs(core)][key];
                     if (example.expectation) {
                         itExpectation(core, example);
                     }
@@ -773,7 +784,7 @@ export function describeDocsExamples(title: string, examples: DocsExample[]) {
                         if (expected) {
                             expect(
                                 failure,
-                                `expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${key}" from knownFailures/${core}.ts`,
+                                `expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${key}" from knownFailures/${judgedAs(core)}.ts`,
                             ).toBeDefined();
                         } else if (failure !== undefined) {
                             throw failure;

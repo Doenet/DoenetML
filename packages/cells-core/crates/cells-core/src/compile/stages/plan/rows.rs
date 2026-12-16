@@ -68,6 +68,17 @@ impl<'a> Rows<'a> {
         self.whole.module_attr(ar, t, e)
     }
 
+    /// What a `copyWithState` of a module passes that clone `e` reads
+    /// ([`Reader::held_module_attrs`]).
+    pub(super) fn held_module_attrs(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Vec<(ElemId, AttrId)> {
+        self.whole.held_module_attrs(ar, t, e)
+    }
+
     /// The row of element `e` of template `t`, the element being planned.
     pub(super) fn own_row(&self, t: TemplateId, e: ElemId) -> &'a Elem {
         self.whole.elem(t, e)

@@ -334,6 +334,38 @@ impl Built {
         }
     }
 
+    /// Whether prop `prop` of `comp` is points: a point's coordinates (a
+    /// combined prop of two parts, such as `coords`, `center` or `head`),
+    /// or a list of points or one of them (`vertices`, `vertex2`). The core
+    /// API moves one request's changes on such props as one point group
+    /// (ADR 0006, ADR 0120).
+    pub fn is_point_prop(&self, comp: CompIdx, prop: &str) -> bool {
+        let component_type = self.component_type(comp);
+        if let Some(parts) = component_type.combined_prop(prop) {
+            return parts.len() == 2;
+        }
+        let Some(list) = component_type.list() else {
+            return false;
+        };
+        let points = self.components.shape(comp).width() == 2;
+        if list.names.contains(&prop) {
+            return points;
+        }
+        points && matches!(component_type.prop_at(prop), Some(PropAt::Item(_)))
+    }
+
+    /// The name of item `k` (1-based) of list prop `prop` of `comp`
+    /// (`vertex2` of `vertices`), when it has one: how the core API writes
+    /// one item of a list (`PropChange.index`, ADR 0120).
+    pub fn item_prop(&self, comp: CompIdx, prop: &str, k: usize) -> Option<String> {
+        let list = self.component_type(comp).list()?;
+        if !list.names.contains(&prop) || k == 0 {
+            return None;
+        }
+        let name = format!("{}{k}", list.item);
+        self.prop_slots(comp, &name).map(|_| name)
+    }
+
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold
     /// refuses it ([`is_held`](Self::is_held)): it has cells, its
     /// component's definition marks each one interactive, and none is a
