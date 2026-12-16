@@ -155,8 +155,6 @@ steps:
       expect: { shows: "[true]" }
     - do: reload
       expect: { shows: "[true]" }
-expectedFailures:
-    cells: { ref: "#3163", reason: the change to hide is dropped }
 ```
 
 ```yaml case
@@ -505,8 +503,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "[true]" }
-expectedFailures:
-    cells: { ref: "#3163", reason: the change to hide is dropped }
 ```
 
 ```yaml case
@@ -518,8 +514,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "a [true]" }
-expectedFailures:
-    cells: { ref: "#3163", reason: the change to hide is dropped }
 ```
 
 ```yaml case
