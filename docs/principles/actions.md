@@ -163,7 +163,13 @@ steps:
       name: a
       expect: { shows: "[true] 24" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the action in the case not shown still fires: 23, not 13" }
+    cells:
+        ref: "#3163"
+        reason: "the action in the case not shown still fires: 23, not 13"
+        fails:
+            - "after step 3 (click): shows"
+            - "after step 4 (setBoolean): shows"
+            - "after step 5 (click): shows"
 ```
 
 ```yaml case
@@ -198,7 +204,24 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "$n, named in the one case, is an unknown reference outside it: error boxes, and the click changes nothing"
+        reason: "$n, named in the one case, is an unknown reference outside it: error boxes, and the click changes nothing, with a warning (w0223) that the target can't take the value"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$n"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected error doenet-w0104 at "$n"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$n"'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
+            - "after step 3 (click): shows"
+            - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$n\"'
+            - 'after step 3 (click): unexpected error doenet-w0104 at "$n"'
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
+            - "after step 4 (setBoolean): shows"
+            - 'after step 4 (setBoolean): no info at "<updateValue name=\"uv\" target=\"$n\"'
+            - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$n"'
+            - 'after step 4 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
@@ -268,8 +291,19 @@ steps:
           diagnostics:
               - { level: warning, marks: <updateValue name="uv" target="$m" newValue="10"/> }
 expectedFailures:
-    js: { ref: "#3178", reason: "no warning: the click silently changes nothing" }
-    cells: { ref: "#3178", reason: "no warning, and the click writes a: shows 8 2 10" }
+    js:
+        ref: "#3178"
+        reason: "no warning: the click silently changes nothing"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$m\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$m\"'
+    cells:
+        ref: "#3178"
+        reason: "no warning, and the click writes a: shows 8 2 10"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$m\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$m\"'
 ```
 
 ```yaml case
@@ -287,8 +321,17 @@ steps:
           diagnostics:
               - { level: warning, marks: <updateValue name="uv" target="$n" newValue="5"/> }
 expectedFailures:
-    js: { ref: "#3178", reason: "no warning: the click silently changes nothing" }
-    cells: { ref: "#3178", reason: the warning comes only on the click }
+    js:
+        ref: "#3178"
+        reason: "no warning: the click silently changes nothing"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\"'
+    cells:
+        ref: "#3178"
+        reason: "the warning comes only on the click"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
 ### ACTIONS-1.3: `newValue` is read as the target's type
@@ -359,7 +402,11 @@ steps:
       name: uv
       expect: { shows: "[bye now]" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the text input is left empty: []" }
+    cells:
+        ref: "#3163"
+        reason: "the text input is left empty: []"
+        fails:
+            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -371,7 +418,11 @@ steps:
       name: uv
       expect: { shows: x + 1 x + 1 }
 expectedFailures:
-    cells: { ref: "#3163", reason: the text becomes empty }
+    cells:
+        ref: "#3163"
+        reason: "the text becomes empty"
+        fails:
+            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -393,8 +444,17 @@ steps:
                 marks: <updateValue name="uv" target="$n" newValue="true"/>
                 code: doenet-w0203
 expectedFailures:
-    js: { ref: "#3190", reason: "the update isn't refused: the number shows NaN" }
-    cells: { ref: "#3163", reason: "no warning, and the click changes nothing" }
+    js:
+        ref: "#3190"
+        reason: "the update isn't refused: the number shows NaN"
+        fails:
+            - "after step 1 (click): shows"
+    cells:
+        ref: "#3163"
+        reason: "no warning, and the click changes nothing"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
 ```yaml case
@@ -416,10 +476,17 @@ steps:
                 marks: <updateValue name="uv" target="$cc" newValue="true"/>
                 code: doenet-e0097
 expectedFailures:
-    js: { ref: "#2825", reason: the error shows no box }
+    js:
+        ref: "#2825"
+        reason: "the error shows no box"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
     cells:
         ref: "#3163"
-        reason: the reference to the conditionalContent is refused as having no value (cells-no-default-prop)
+        reason: "the reference to the conditionalContent is refused as having no value (cells-no-default-prop)"
+        fails:
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -437,8 +504,20 @@ steps:
           diagnostics:
               - { level: error, marks: type="text", code: doenet-e0096 }
 expectedFailures:
-    js: { ref: "#2825", reason: the error shows no box }
-    cells: { ref: "#3163", reason: "no error, and the click makes the number 10" }
+    js:
+        ref: "#2825"
+        reason: "the error shows no box"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+    cells:
+        ref: "#3163"
+        reason: "no error, and the click makes the number 10"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "type=\"text\""'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no error at "type=\"text\""'
 ```
 
 ```yaml case
@@ -468,10 +547,20 @@ steps:
 expectedFailures:
     js:
         ref: "#2706"
-        reason: a choice input target is ignored, with a warning that it has no value (w0044)
+        reason: "a choice input target is ignored, with a warning that it has no value (w0044)"
+        fails:
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\"'
     cells:
         ref: "#3163"
-        reason: the click selects nothing, and no choice matching c gives no warning
+        reason: "the click selects nothing, and no choice matching c gives no warning"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv2\"'
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
@@ -535,6 +624,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a newValue of text and references for a list is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -546,7 +639,11 @@ steps:
       name: uv
       expect: { shows: "" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the document does not load: the core traps (unreachable)" }
+    cells:
+        ref: "#3163"
+        reason: "the document does not load: the core traps (unreachable)"
+        fails:
+            - "does not load: RuntimeError: unreachable"
 ```
 
 ```yaml case
@@ -564,6 +661,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a newValue of text and references for a list is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -584,7 +685,12 @@ steps:
                 quotes: [$l]
                 code: doenet-w0223
 expectedFailures:
-    cells: { ref: "#3163", reason: "the warning doesn't quote the target, $l" }
+    cells:
+        ref: "#3163"
+        reason: "the warning doesn't quote the target, $l"
+        fails:
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv3\"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv3\"'
 ```
 
 ```yaml case
@@ -602,6 +708,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a newValue of text and references for a list is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -613,7 +723,12 @@ steps:
       name: uv
       expect: { shows: "1, 7, 3" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the entry is refused, with a warning (w0223)" }
+    cells:
+        ref: "#3163"
+        reason: "the entry is refused, with a warning (w0223)"
+        fails:
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -625,7 +740,12 @@ steps:
       name: uv
       expect: { shows: "7, 8, 9 7, 8, 9" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the write is refused, with a warning (w0223)" }
+    cells:
+        ref: "#3163"
+        reason: "the write is refused, with a warning (w0223)"
+        fails:
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -660,7 +780,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: $r.n is an error (cells-unknown-prop), a box, and the click adds a warning (w0223)
+        reason: "$r.n is an error (cells-unknown-prop), a box, and the click adds a warning (w0223)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$r.n"'
+            - 'after the load: unexpected error cells-unknown-prop at "$r.n"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): no warning at "$r.n"'
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.n"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): no warning at "$r.n"'
+            - 'after step 2 (click): unexpected error cells-unknown-prop at "$r.n"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -680,6 +812,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a newValue of text and references for a list is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -701,8 +837,16 @@ steps:
                 marks: <updateValue name="uv" target="$s" newValue="5 6 7"/>
                 code: doenet-w0223
 expectedFailures:
-    js: { ref: "#3178", reason: the warning comes only on the click }
-    cells: { ref: "#3178", reason: the warning comes only on the click }
+    js:
+        ref: "#3178"
+        reason: "the warning comes only on the click"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$s\"'
+    cells:
+        ref: "#3178"
+        reason: "the warning comes only on the click"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$s\"'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares
@@ -759,10 +903,24 @@ steps:
       name: ca
       expect: { shows: "1, 2, 3, 4, 5" }
 expectedFailures:
-    js: { ref: "#2690", reason: "value is an invalid attribute, and a list has no append (w0102)" }
+    js:
+        ref: "#2690"
+        reason: "value is an invalid attribute, and a list has no append (w0102)"
+        fails:
+            - 'after the load: unexpected error doenet-e0004 at "value=\"4 5\""'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected error doenet-e0004 at "value=\"4 5\""'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
     cells:
         ref: "#2690"
-        reason: value is an unsupported attribute, and a list has no append (w0102)
+        reason: "value is an unsupported attribute, and a list has no append (w0102)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
+            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<callAction name=\"ca\" target=\"$l\"'
+            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\" target=\"$l\"'
 ```
 
 ### ACTIONS-1.6: an action's target names one component
@@ -817,6 +975,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a target of a group is refused as having no value (cells-no-default-prop): an error box, no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$g\"'
+            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"uv\" target=\"$g\"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -841,6 +1004,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a target of a group of one is refused as having no value (cells-no-default-prop): an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<updateValue name=\"uv\" target=\"$g\"'
+            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -883,7 +1050,11 @@ steps:
       name: ts
       expect: { shows: "113" }
 expectedFailures:
-    cells: { ref: "#3014", reason: "the second action reads n from before the first: 103" }
+    cells:
+        ref: "#3014"
+        reason: "the second action reads n from before the first: 103"
+        fails:
+            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -908,10 +1079,22 @@ steps:
       name: a
       expect: { shows: 0 2 }
 expectedFailures:
-    js: { ref: "#2692", reason: "the chained action is dropped: m stays 0" }
+    js:
+        ref: "#2692"
+        reason: "the chained action is dropped: m stays 0"
+        fails:
+            - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
     cells:
         ref: "#3163"
         reason: "$a, named in every case, is an unknown reference outside: an error box, and m stays 0"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$a"'
+            - "after step 1 (click): shows"
+            - 'after step 1 (click): unexpected error doenet-w0104 at "$a"'
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected error doenet-w0104 at "$a"'
 ```
 
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers
@@ -947,7 +1130,12 @@ steps:
       name: uv2
       expect: { shows: "[true] 3" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the extend keeps triggerWhen: checking b adds 2" }
+    cells:
+        ref: "#3163"
+        reason: "the extend keeps triggerWhen: checking b adds 2"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (click): shows"
 ```
 
 ```yaml case
