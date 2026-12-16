@@ -225,6 +225,34 @@ const DRIVERS: Record<
     },
 };
 
+/** The actions `coreName`'s renderer sends for `step`, a step that acts on
+ * the element `componentIdx` of type `componentType` (not `load` or
+ * `reload`). */
+export function stepActions(
+    coreName: CoreName,
+    step: Exclude<Step, { do: "load" } | { do: "reload" }>,
+    componentIdx: number,
+    componentType: string,
+): HeadlessAction[] {
+    const driver = DRIVERS[coreName];
+    switch (step.do) {
+        case "typeMath":
+            return driver.typeMath(componentIdx, step.value);
+        case "typeText":
+            return driver.typeText(componentIdx, step.value);
+        case "editText":
+            return driver.editText(componentIdx, step.value);
+        case "setBoolean":
+            return driver.setBoolean(componentIdx, step.value);
+        case "submit":
+            return driver.submit(componentIdx);
+        case "drag":
+            return driver.drag(componentIdx, componentType, step.to);
+        case "click":
+            return driver.click(componentIdx, componentType);
+    }
+}
+
 // ---- Checks -----------------------------------------------------------------
 
 /** What fails of `expectation` now, as sentences; none when it holds. */
@@ -356,22 +384,8 @@ export async function takeStep(
     coreName: CoreName,
     step: Exclude<Step, { do: "reload" } | { do: "load" }>,
 ): Promise<void> {
-    const driver = DRIVERS[coreName];
     const { componentIdx: idx, componentType } = await resolve(core, step.name);
-    const actions =
-        step.do === "typeMath"
-            ? driver.typeMath(idx, step.value)
-            : step.do === "typeText"
-              ? driver.typeText(idx, step.value)
-              : step.do === "editText"
-                ? driver.editText(idx, step.value)
-                : step.do === "setBoolean"
-                  ? driver.setBoolean(idx, step.value)
-                  : step.do === "submit"
-                    ? driver.submit(idx)
-                    : step.do === "drag"
-                      ? driver.drag(idx, componentType, step.to)
-                      : driver.click(idx, componentType);
+    const actions = stepActions(coreName, step, idx, componentType);
     for (const action of actions) {
         await core.dispatchAction(action);
     }
