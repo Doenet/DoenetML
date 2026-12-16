@@ -6027,8 +6027,8 @@ describe("Vector Tag Tests @group4", function () {
     `,
         });
 
-        let variableTextStyleDescription = "black";
-        let variableTextColor = "black";
+        let variableTextStyleDescription = "blue";
+        let variableTextColor = "blue";
         let variableBackgroundColor = "none";
 
         async function check_items() {
@@ -6039,11 +6039,11 @@ describe("Vector Tag Tests @group4", function () {
             expect(
                 stateVariables[await resolvePathToNodeIdx("tsd_no_style")]
                     .stateValues.value,
-            ).toContain("black");
+            ).toContain("blue");
             expect(
                 stateVariables[await resolvePathToNodeIdx("tc_no_style")]
                     .stateValues.value,
-            ).toContain("black");
+            ).toContain("blue");
             expect(
                 stateVariables[await resolvePathToNodeIdx("bc_no_style")]
                     .stateValues.value,

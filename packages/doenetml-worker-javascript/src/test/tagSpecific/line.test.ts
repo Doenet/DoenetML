@@ -6075,11 +6075,11 @@ describe("Line tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("tsd_no_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("tc_no_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("bc_no_style")]
                 .stateValues.text,
@@ -6101,11 +6101,11 @@ describe("Line tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("tsd_variable_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("tc_variable_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("bc_variable_style")]
                 .stateValues.text,
@@ -6134,11 +6134,11 @@ describe("Line tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("tsd_no_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("tc_no_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("bc_no_style")]
                 .stateValues.text,
@@ -6180,11 +6180,11 @@ describe("Line tag tests @group3", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("tsd_no_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("tc_no_style")]
                 .stateValues.text,
-        ).eq("black");
+        ).eq("blue");
         expect(
             stateVariables[await resolvePathToNodeIdx("bc_no_style")]
                 .stateValues.text,

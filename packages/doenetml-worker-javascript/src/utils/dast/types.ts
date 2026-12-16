@@ -486,6 +486,31 @@ export type AttributeDefinition<T> = {
      * composite's value is left at its default, the parent's value is used.
      */
     fallBackToSourceCompositeStateVariable?: string;
+    /**
+     * Set by the developer in the attribute definition, with
+     * `fallBackToParentStateVariable`: take the parent's value even when it is
+     * the parent's own default. A `<label>` uses it for `styleNumber`, so a
+     * label takes its object's style, written or default (INHERITANCE-1.5).
+     */
+    fallBackToParentDefault?: boolean;
+    /**
+     * Set by the developer in the attribute definition, with the fall-backs:
+     * values a parent or source composite has that this component doesn't
+     * inherit, taking its own default instead. A graphical object doesn't
+     * inherit style 0, the page's text, which draws no graphics
+     * (INHERITANCE-1.5, `utils/defaultStyleNumber.ts`).
+     */
+    fallBackIgnoresValues?: unknown[];
+    /**
+     * Set by the developer in the attribute definition: values the attribute
+     * can't take. Written in place, such a value is an error at load (a
+     * check of its own, as `graphicalStyleNumberAtLoad.ts`); reached through
+     * a reference, the attribute is read as if it weren't written, with
+     * `doenet-i0048` at the attribute while it has the value: an info when
+     * the value can change, a warning when the DoenetML decides it
+     * (DIAGNOSTICS-2.2, DIAGNOSTICS-2.8). A graphical object can't take style 0.
+     */
+    invalidValues?: unknown[];
     /** when create the `createComponentOfType`, give it these attributes */
     attributesForCreatedComponent?: Record<string, string>;
     /** when create the `createComponentOfType`, copy these attributes from the parent */

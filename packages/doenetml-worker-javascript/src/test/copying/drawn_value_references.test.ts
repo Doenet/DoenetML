@@ -339,7 +339,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 },
                 {
                     hidden: false,
-                    styleNumber: 1,
+                    styleNumber: 0,
                     renderMode: "inline",
                     text: "y",
                 },

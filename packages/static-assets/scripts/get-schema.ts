@@ -172,6 +172,10 @@ type AttributeObject = {
     valueNamesComponentType?: boolean;
     valueForTrue?: unknown;
     valueForFalse?: unknown;
+    /** See `AttributeDefinition.fallBackIgnoresValues` in the worker. */
+    fallBackIgnoresValues?: unknown[];
+    /** See `AttributeDefinition.fallBackToParentDefault` in the worker. */
+    fallBackToParentDefault?: boolean;
     description: string;
 };
 
@@ -524,6 +528,19 @@ type SchemaAttribute = {
     description: string;
     /** Default value for the attribute (if defined). */
     defaultValue?: unknown;
+    /**
+     * Values a parent or container has for the attribute that this element
+     * doesn't inherit, taking its own `defaultValue` instead (the worker's
+     * `fallBackIgnoresValues`): a graphical object's `styleNumber` doesn't
+     * inherit 0. Read by the editor to follow the runtime's style number.
+     */
+    notInheritedValues?: unknown[];
+    /**
+     * `true` when the element takes its parent's value even when that is the
+     * parent's own default (the worker's `fallBackToParentDefault`): a
+     * `<label>`'s `styleNumber` is its object's.
+     */
+    inheritsParentDefault?: boolean;
     /** Docs-only: functional group this attribute belongs to in the reference
      * docs (e.g. `"number-display"`). See `AttributeDefinition.groupName`. */
     groupName?: string;
@@ -1074,6 +1091,18 @@ export function getSchema(
             if (resolvedDefault !== undefined) {
                 attrSpec.defaultValue =
                     encodeDefaultValueForJson(resolvedDefault);
+            }
+            // How the attribute is inherited where the runtime departs from
+            // "a value written around it": read by the editor so its style
+            // number matches the runtime's (INHERITANCE-1.5).
+            if (
+                attrDef.fallBackIgnoresValues &&
+                attrDef.fallBackIgnoresValues.length > 0
+            ) {
+                attrSpec.notInheritedValues = attrDef.fallBackIgnoresValues;
+            }
+            if (attrDef.fallBackToParentDefault) {
+                attrSpec.inheritsParentDefault = true;
             }
 
             const booleanAliasValues: string[] = [];

@@ -19,6 +19,10 @@ import {
 } from "../../utils/literalAttribute";
 import { expressionAttributeVariable } from "../../utils/expressionAttributeNames";
 import type { ExpressionAttribute } from "../../utils/dast/types";
+import {
+    changeContext,
+    partsDecidedByDoenetML,
+} from "../../utils/decidedByDoenetML";
 
 /**
  * Whether `attribute` is one the dependency reads: a component, a reference
@@ -170,6 +174,7 @@ export class AttributeComponentDependency extends Dependency {
         this.dontRecurseToShadowsIfHaveAttribute =
             this.definition.dontRecurseToShadowsIfHaveAttribute;
         this.notFromReferenceSource = this.definition.notFromReferenceSource;
+        this.withDecidedByDoenetML = this.definition.withDecidedByDoenetML;
     }
 
     async determineDownstreamComponents() {
@@ -621,7 +626,36 @@ export class AttributeComponentDependency extends Dependency {
         );
     }
 
-    async getValue({ verbose, consumeChanges = true }: any = {}) {
+    async getValue(args: any = {}) {
+        const result = await this.getValueOfAttribute(args);
+        if (!this.withDecidedByDoenetML || !result.value) {
+            return result;
+        }
+        // whether the attribute is decided by the DoenetML alone
+        // (`withDecidedByDoenetML`), decided once, the first time it is read
+        // with a component, as the `decidedByDoenetML` dependency is: the
+        // level of a diagnostic about its value (DIAGNOSTICS-2.2)
+        if (this.decidedByDoenetML === undefined) {
+            const component =
+                this.dependencyHandler._components[this.parentIdx];
+            this.decidedByDoenetML = component
+                ? partsDecidedByDoenetML({
+                      component,
+                      attributeNames: [this.attributeName],
+                      ctx: changeContext(this.dependencyHandler.core),
+                  })
+                : true;
+        }
+        return {
+            ...result,
+            value: {
+                ...result.value,
+                decidedByDoenetML: this.decidedByDoenetML,
+            },
+        };
+    }
+
+    async getValueOfAttribute({ verbose, consumeChanges = true }: any = {}) {
         let result = await this.getValueNoProxy({
             verbose,
             consumeChanges,

@@ -55,6 +55,9 @@ export default class Point extends GraphicalComponent {
         });
     }
     static componentType = "point";
+    // Drawn as text outside a graph, in its container's text color
+    // (INHERITANCE-1.5).
+    static drawnAsTextOutsideGraph = true;
 
     // Missing while what it holds is only references that name nothing, or
     // a blank entry of a list (`contentNamesNothing`, VALUES-2.3, #2544).

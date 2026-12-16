@@ -24,7 +24,7 @@ import { usePointerDragState } from "./utils/pointerDragState";
 import { useBoardPointerTracking } from "./utils/useBoardPointerTracking";
 import { useRerenderOnBoundingBoxChange } from "./utils/useRerenderOnBoundingBoxChange";
 import { pointerEventToUserCoords } from "./utils/pointerToBoardCoords";
-import { resolveMarkerColor } from "./utils/styleColors";
+import { resolveMarkerColor, resolveLabelTextColor } from "./utils/styleColors";
 import {
     removeJXGEventHandlers,
     syncLabelMaskCssStyle,
@@ -217,7 +217,10 @@ export default React.memo(function Point(props: UseDoenetRendererProps) {
             if (SVs.applyStyleToLabel) {
                 jsxPointAttributes.label.strokeColor = markerColor;
             } else {
-                jsxPointAttributes.label.strokeColor = "var(--canvasText)";
+                jsxPointAttributes.label.strokeColor = resolveLabelTextColor(
+                    SVs.labelTextStyle,
+                    darkMode,
+                );
             }
         } else {
             jsxPointAttributes.label = {
@@ -575,7 +578,12 @@ export default React.memo(function Point(props: UseDoenetRendererProps) {
             if (pointJXG.current.hasLabel && pointJXG.current.label) {
                 const label = pointJXG.current.label;
                 label.needsUpdate = true;
-                syncLabelStrokeColor(label, SVs.applyStyleToLabel, markerColor);
+                syncLabelStrokeColor(
+                    label,
+                    SVs.applyStyleToLabel,
+                    markerColor,
+                    resolveLabelTextColor(SVs.labelTextStyle, darkMode),
+                );
                 // Keep the point's label mask (and its live `highlightcssstyle`,
                 // which `attachLabelHoverHighlight` reads on hover) in sync with
                 // the current layer, preserving an active hover highlight.
@@ -621,7 +629,11 @@ export default React.memo(function Point(props: UseDoenetRendererProps) {
 
     const mathJaxify = "\\(" + SVs.latex + "\\)";
     const style = !choiceInputInlineContext.inOption
-        ? textRendererStyle(darkMode ?? "light", SVs.selectedStyle)
+        ? textRendererStyle(
+              darkMode ?? "light",
+              // In its container's text color, not its own (INHERITANCE-1.5).
+              SVs.textStyleWhereDrawn ?? SVs.selectedStyle,
+          )
         : undefined;
     return (
         <span style={style} id={id}>

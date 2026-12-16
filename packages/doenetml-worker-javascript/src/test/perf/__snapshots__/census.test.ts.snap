@@ -164,10 +164,10 @@ exports[`component census of the micro-documents > math extend=$P.x simplify 1`]
   },
   "components": 7,
   "copies": 1,
-  "dependencies": 535,
+  "dependencies": 539,
   "shadows": 1,
-  "stateVariables": 538,
-  "stateVariablesResolved": 225,
+  "stateVariables": 540,
+  "stateVariablesResolved": 227,
 }
 `;
 

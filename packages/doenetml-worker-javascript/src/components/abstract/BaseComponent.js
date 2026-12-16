@@ -11,6 +11,10 @@ import { SHARED_STATE_VARIABLE_DEFINITIONS } from "../../core/StateVariableDefin
 import { flattenDeep, mapDeep } from "@doenet/utils";
 import { deepClone, combinationAtIndex } from "@doenet/utils";
 import { gatherVariantComponents } from "../../utils/variants";
+import {
+    defaultStyleNumber,
+    styleNumbersNotInherited,
+} from "../../utils/defaultStyleNumber";
 import { variableRefSnapshot } from "../../utils/variableRefAttribute";
 import { copyOfLiteralAttribute } from "../../utils/literalAttribute";
 import { copyOfExpressionAttribute } from "../../utils/expressionAttributeNames";
@@ -231,6 +235,24 @@ export default class BaseComponent {
      * definition-set essential values are persisted like the reader's own.
      */
     static definitionEssentialValuesAreReproducible = true;
+
+    /**
+     * Whether this component draws in a style's line, marker or fill colors
+     * (graphical objects, charts, buttons), which decides its default
+     * `styleNumber`, and that it doesn't inherit style 0
+     * (`utils/defaultStyleNumber.ts`).
+     */
+    static drawsInStyleColors = false;
+
+    /**
+     * Whether this graphical object is drawn as text outside a graph (a
+     * point's coordinates, a vector, a line's equation, an angle, a
+     * function's formula). That text is in the text color of its container's
+     * style, as a `<text>` there would be, not its own (`textStyleWhereDrawn`,
+     * made on demand where it is drawn so, `utils/defaultStyleNumber.ts`;
+     * INHERITANCE-1.5).
+     */
+    static drawnAsTextOutsideGraph = false;
 
     /**
      * Set on a list component: one component that holds its entries as
@@ -807,15 +829,27 @@ export default class BaseComponent {
                 description:
                     "Whether this component's location is fixed (preventing it from being moved while still allowing other modifications).",
             },
+            // With no `styleNumber` written on a component or around it, the
+            // component's own default, decided in `utils/defaultStyleNumber.ts`
+            // (INHERITANCE-1.5, #2695).
             styleNumber: {
                 createComponentOfType: "integer",
                 createStateVariable: "styleNumber",
-                defaultValue: 1,
+                defaultValue: defaultStyleNumber(this),
+                fallBackIgnoresValues: styleNumbersNotInherited(this),
+                // a 0 reached through a reference (`styleNumber="$n"`) is
+                // read as if `styleNumber` weren't written, with an info
+                ...(this.drawsInStyleColors
+                    ? { invalidValues: styleNumbersNotInherited(this) }
+                    : {}),
                 public: true,
                 fallBackToParentStateVariable: "styleNumber",
                 fallBackToSourceCompositeStateVariable: "styleNumber",
                 description:
-                    "The style number used to select this component's visual styling from the available style definitions.",
+                    "The style number used to select this component's visual styling from the available style definitions. " +
+                    (this.drawsInStyleColors
+                        ? "Style 0, the page's text, draws no lines or markers, so it can't be used here."
+                        : "Style 0 is the page's text."),
             },
             isResponse: {
                 createPrimitiveOfType: "boolean",

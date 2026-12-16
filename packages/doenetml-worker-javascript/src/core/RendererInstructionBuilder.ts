@@ -759,6 +759,16 @@ export class RendererInstructionBuilder {
             }
             return { stateValues, alwaysUpdate };
         }
+        // What the renderer reads that the component makes on demand, only
+        // where it is drawn that way (`textStyleWhereDrawn` of an object
+        // drawn as text outside a graph, `utils/defaultStyleNumber.ts`).
+        if (component.rendererVariablesOnDemand?.length) {
+            addOnDemandStateVariables({
+                core: this.core,
+                component,
+                stateVariables: component.rendererVariablesOnDemand,
+            });
+        }
         for (let stateVariable in component.state) {
             if (component.state[stateVariable].forRenderer) {
                 stateValues[stateVariable] = removeFunctionsMathExpressionClass(
@@ -766,6 +776,26 @@ export class RendererInstructionBuilder {
                 );
                 if (component.state[stateVariable].alwaysUpdateRenderer) {
                     alwaysUpdate = true;
+                }
+            }
+        }
+        // What the renderer reads that the component makes on demand, given
+        // the values above (`labelTextStyle` of a graphical object with a
+        // label to draw). Made when that is so, and sent from then on.
+        const onDemandGiven = (
+            component.rendererVariablesOnDemandGiven?.(stateValues) ?? []
+        ).filter((name: string) => !(name in stateValues));
+        if (onDemandGiven.length > 0) {
+            addOnDemandStateVariables({
+                core: this.core,
+                component,
+                stateVariables: onDemandGiven,
+            });
+            for (const name of onDemandGiven) {
+                if (name in component.state) {
+                    stateValues[name] = removeFunctionsMathExpressionClass(
+                        await component.state[name].value,
+                    );
                 }
             }
         }
@@ -1067,6 +1097,13 @@ export class RendererInstructionBuilder {
     ): Promise<Record<string, any>> {
         const listClass = list.constructor;
         const stateValues: Record<string, any> = {};
+        if (!missing && list.rendererVariablesOnDemand?.length) {
+            addOnDemandStateVariables({
+                core: this.core,
+                component: list,
+                stateVariables: list.rendererVariablesOnDemand,
+            });
+        }
         // An entry drawn as a blank (VALUES-2.3) is sent only whether it is hidden,
         // as a value reference drawn as one is (`rendererStateValuesOf`).
         for (const name of missing
