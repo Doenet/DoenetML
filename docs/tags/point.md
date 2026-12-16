@@ -1223,11 +1223,12 @@ steps:
 ```
 
 ```yaml case
-name: a grid's spacing and thresholds from inputs; blank, no attraction applies
+name: a grid's spacing, offsets and thresholds from inputs; blank, no attraction applies
 doenetML: |
     <mathInput name="dx"/><mathInput name="dy"/>
+    <mathInput name="xo" prefill="0"/><mathInput name="yo" prefill="0"/>
     <mathInput name="xt" prefill="0.2"/><mathInput name="yt" prefill="0.2"/>
-    <graph><point name="P" xs="1.5 3.9"><attractToGrid dx="$dx" dy="$dy" xThreshold="$xt" yThreshold="$yt"/></point></graph>
+    <graph><point name="P" xs="1.5 3.9"><attractToGrid dx="$dx" dy="$dy" xOffset="$xo" yOffset="$yo" xThreshold="$xt" yThreshold="$yt"/></point></graph>
 expect:
     renders:
         P: { coords: [1.5, 3.9] }
@@ -1268,6 +1269,18 @@ steps:
       expect:
           renders:
               P: { coords: [2, 3] }
+    - do: typeMath
+      name: xo
+      value: "1"
+      expect:
+          renders:
+              P: { coords: [1, 3] }
+    - do: typeMath
+      name: yo
+      value: "0.5"
+      expect:
+          renders:
+              P: { coords: [1, 3.5] }
 ```
 
 ```yaml case

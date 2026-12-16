@@ -240,7 +240,7 @@ one row per test of the file, by the line its `it(` is on:
 ```markdown
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 102 | point sugar a copy | tag spec case | `point.coordinates: a reference to another point's coordinates` | The same document. | point.coordinates, point.drag |
+| 102 | point sugar a copy | tag spec case | `point.coordinates: a reference to another point's coordinates`, `INTERACTION-1.2: a coordinate copied from another point passes a drag back to it` | The same document, dragged both ways. | point.coordinates, point.drag |
 ```
 
 - **Test** is the test's name, exactly.
