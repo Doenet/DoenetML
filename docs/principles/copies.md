@@ -112,6 +112,23 @@ doenetML: <p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><
 expect: { shows: «a» «b» 10 }
 ```
 
+```yaml case
+name: a copy of a point starts where it is, and moves on its own
+doenetML: <graph><point name="P">(1,2)</point><point copy="$P" name="C"/></graph>
+expect:
+    renders:
+        P: { coords: [1, 2] }
+        C: { coords: [1, 2] }
+steps:
+    - do: drag
+      name: C
+      to: [3, 4]
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+              C: { coords: [3, 4] }
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the

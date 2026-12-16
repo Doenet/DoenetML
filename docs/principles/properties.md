@@ -207,24 +207,36 @@ steps:
 
 ```yaml case
 name: a fixed component refuses a change through its property
-doenetML: <point name="P" fixed>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>
-expect: { shows: "(1, 2) [1]" }
+doenetML: <point name="P" fixed>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/><mathInput name="free"/>
+expect: { shows: "(1, 2) [1] []" }
 steps:
     - do: typeMath
       name: mi
       value: "5"
-      expect: { shows: "(1, 2) [1]" }
+      expect: { shows: "(1, 2) [1] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
 ```
 
 ```yaml case
 name: fixLocation refuses a change through a location property
-doenetML: <point name="P" fixLocation>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>
-expect: { shows: "(1, 2) [1]" }
+doenetML: <point name="P" fixLocation>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/><mathInput name="free"/>
+expect: { shows: "(1, 2) [1] []" }
 steps:
     - do: typeMath
       name: mi
       value: "5"
-      expect: { shows: "(1, 2) [1]" }
+      expect: { shows: "(1, 2) [1] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
 ```
 
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
@@ -419,6 +431,33 @@ expectedFailures:
         reason: "$t.hide shows 1, not true"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: fixed, fixLocation and draggable are properties of a point
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+      <point name="P">(1,2)</point>
+      <point name="Q" draggable="false">(1,2)</point>
+      <point name="R" fixed>(1,2)</point>
+      <point name="S" fixLocation>(1,2)</point>
+    </graph>
+expect:
+    references:
+        - { ref: $P.draggable, value: true }
+        - { ref: $Q.draggable, value: false }
+        - { ref: $R.fixed, value: true }
+        - { ref: $P.fixed, value: false }
+        - { ref: $S.fixLocation, value: true }
+        - { ref: $P.fixLocation, value: false }
+expectedFailures:
+    cells:
+        ref: "#3320"
+        reason: "draggable reads as a number, 1 or 0"
+        fails:
+            - "after the load: $P.draggable is"
+            - "after the load: $Q.draggable is"
 ```
 
 ### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number

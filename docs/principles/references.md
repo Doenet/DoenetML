@@ -889,6 +889,33 @@ steps:
       expect: { shows: 2 2 }
 ```
 
+```yaml case
+name: an extend in another graph drags the original
+doenetML: |
+    <graph name="g1"><point name="P">(1,2)</point></graph>
+    <graph><point extend="$P" name="Q"/></graph>
+expect:
+    shows: "[graph: point] [graph: point]"
+    renders:
+        P: { coords: [1, 2] }
+        Q: { coords: [1, 2] }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect:
+          renders:
+              P: { coords: [3, 4] }
+              Q: { coords: [3, 4] }
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect:
+          renders:
+              P: { coords: [5, 6] }
+              Q: { coords: [5, 6] }
+```
+
 ---
 
 ## What an extend may change
@@ -959,6 +986,15 @@ expect: { shows: 1.2 1.2 }
 name: a reference to a label shows it again
 doenetML: <textInput name="ti" prefill="a"><label name="l">T</label></textInput><p>$l</p><p>$ti.label</p>
 expect: { shows: "[a] T T" }
+```
+
+```yaml case
+name: an extend of a point may change a coordinate, and the rest follow
+doenetML: <graph><point name="A" x="1" y="2"/><point extend="$A" name="A1" x="-1"/></graph>
+expect:
+    renders:
+        A: { coords: [1, 2] }
+        A1: { coords: [-1, 2] }
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's

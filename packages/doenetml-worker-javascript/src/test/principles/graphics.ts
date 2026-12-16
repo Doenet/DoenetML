@@ -116,7 +116,12 @@ export function describePoint(props: Record<string, any>): PointDescription {
     if (selected) {
         style.markerColor = selected.markerColor;
         style.markerColorDarkMode = selected.markerColorDarkMode;
-        style.markerStyle = selected.markerStyle;
+        // `triangleup` is the renderer's own name for `triangle`, the same
+        // shape (`normalizePointStyle`), so a reader sees one marker.
+        style.markerStyle =
+            selected.markerStyle === "triangleup"
+                ? "triangle"
+                : selected.markerStyle;
         style.markerSize = selected.markerSize;
         style.markerOpacity = selected.markerOpacity;
         // As the renderer draws it (`point.tsx`): an `open` of its own

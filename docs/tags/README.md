@@ -233,13 +233,13 @@ one row per test of the file, by the line its `it(` is on:
 ```markdown
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 102 | point sugar a copy | tag spec case | `point.drag: a coordinate copied from another point` | The same document, dragged both ways. | point.coordinates, point.drag |
+| 102 | point sugar a copy | tag spec case | `point.coordinates: a reference to another point's coordinates` | The same document. | point.coordinates, point.drag |
 ```
 
 - **Test** is the test's name, exactly.
 - **Sorted as** is one of the categories below.
 - **Where** names, each in a code span, what the category needs: a case, as the id it checks and
-  its name (`` `point.drag: a coordinate copied from another point` ``, or
+  its name (`` `point.coordinates: a reference to another point's coordinates` ``, or
   `` `INTERACTION-2.4: a drag writing one value twice: the first write wins` ``); a principle or a
   tag statement, by its id (`` `INTERACTION-1.6` ``, `` `point.constraints` ``); another test of the file, by its line and name
   (`` `3411: point constrained to union of lines and attracted to intersections` ``); a format
