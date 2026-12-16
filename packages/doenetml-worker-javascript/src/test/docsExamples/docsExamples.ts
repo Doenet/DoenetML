@@ -23,6 +23,10 @@ import {
     type DocsExpectation,
 } from "../principles/specCases";
 import { runCase } from "../principles/runCase";
+import {
+    namedFailuresProblem,
+    type NamedFailure,
+} from "../principles/namedFailures";
 
 /**
  * Every DoenetML example in the docs loads, on the JavaScript core and on the
@@ -687,13 +691,14 @@ function report(
  * Checks `example`'s expectation on `core`: runs it as a case, on the
  * example's source, by the case runner's code (`runCase`). `expected` is the
  * core's known failure of it, from `knownFailures/expectations.ts`: an
- * expectation listed there must fail, and one not listed must pass. Throws
- * (through `expect`) otherwise.
+ * expectation listed there must fail as its `fails` names
+ * (`../principles/namedFailures.ts`), and one not listed must pass. Throws
+ * otherwise.
  */
 export async function checkExpectation(
     core: CoreName,
     example: DocsExample,
-    expected: KnownFailure | undefined = EXPECTATION_KNOWN_FAILURES[core][
+    expected: NamedFailure | undefined = EXPECTATION_KNOWN_FAILURES[core][
         exampleKey(example)
     ],
 ) {
@@ -703,10 +708,19 @@ export async function checkExpectation(
         core,
     );
     if (expected) {
-        expect(
-            failures.length,
-            `the expectation of ${exampleName(example)} is expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${exampleKey(example)}" from EXPECTATION_KNOWN_FAILURES.${core} in knownFailures/expectations.ts`,
-        ).toBeGreaterThan(0);
+        const where = `"${exampleKey(example)}" in EXPECTATION_KNOWN_FAILURES.${core} (knownFailures/expectations.ts)`;
+        const problem = namedFailuresProblem(
+            failures,
+            expected,
+            where,
+            `remove ${where}`,
+        );
+        if (problem) {
+            // Thrown whole: an assertion's message would be cut short.
+            throw Error(
+                `the expectation of ${exampleName(example)} (line ${line}) on the ${CORE_TITLES[core]}: ${problem}`,
+            );
+        }
     } else {
         expect(
             failures.join("\n"),
