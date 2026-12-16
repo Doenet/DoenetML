@@ -31,12 +31,7 @@ impl<'a> Planning<'a> {
         extend: Option<RefId>,
         by_machinery: bool,
     ) -> Result<()> {
-        let d = self.rd.dast;
-        let Elem {
-            component_type,
-            copy,
-            ..
-        } = *self.rd.own_row(t, e);
+        let copy = self.rd.own_row(t, e).copy;
         // Where each attribute is read: the element, then, for a copy
         // (ADR 0056), the chain of referents it stands on, each planned
         // where it sits. An extend reads only its own, and takes the rest
@@ -46,6 +41,25 @@ impl<'a> Planning<'a> {
             _ => None,
         }
         .unwrap_or_else(|| vec![self.own_site(t, e)]);
+        self.plan_table_at(t, e, extend, by_machinery, sites)
+    }
+
+    /// [`Self::plan_table`], reading the attributes and children of
+    /// `sites`, nearest first.
+    pub(super) fn plan_table_at(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        extend: Option<RefId>,
+        by_machinery: bool,
+        sites: Vec<AttrSite>,
+    ) -> Result<()> {
+        let d = self.rd.dast;
+        let Elem {
+            component_type,
+            copy,
+            ..
+        } = *self.rd.own_row(t, e);
         let unlinked = sites.len() > 1;
         // Without an attribute a prop is the type's default, or under
         // `extend` the referent's port of the same position (ADR 0032).

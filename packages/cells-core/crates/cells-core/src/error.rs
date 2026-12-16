@@ -33,6 +33,38 @@ pub enum Error {
         /// The attribute nothing reads.
         attr: String,
     },
+    /// An `extend` of a `<module>` writes an attribute the module declares:
+    /// an extend shows the same module, so it can't give the module
+    /// different content (REFERENCES-1.9, ADR 0117).
+    #[error(
+        "an extend of '{referent}' shows the same module, so it can't change '{attr}'; to make the module with a different '{attr}', use copy"
+    )]
+    ExtendModuleAttribute {
+        /// The referent, as written.
+        referent: String,
+        /// The declared attribute the extend writes.
+        attr: String,
+    },
+    /// A `<module>`, or a copy of one, writes an attribute that is neither
+    /// one of its own nor one its `<moduleAttributes>` declares
+    /// (DIAGNOSTICS-2.8, ADR 0117).
+    #[error(
+        "invalid attribute \"{attr}\" for a component of type <module>: the module declares no attribute of that name"
+    )]
+    UndeclaredModuleAttribute {
+        /// The attribute written.
+        attr: String,
+    },
+    /// A `<module>`'s attribute whose reference is the attribute's own name
+    /// (`xmin="$xmin"`): it would read the component it gives the content
+    /// of, so it is ignored (NAMES-1.5, ADR 0117).
+    #[error(
+        "the `{attr}` attribute of this module refers to the module's own `{attr}`, so its value would depend on itself; the attribute is ignored"
+    )]
+    ModuleAttributeReadsItself {
+        /// The attribute written.
+        attr: String,
+    },
     /// Two siblings in one name scope carry the same `name`.
     #[error("duplicate name '{0}'")]
     DuplicateName(String),
