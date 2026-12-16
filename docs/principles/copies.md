@@ -537,7 +537,7 @@ steps:
       expect: { shows: "3 5 [graph] 9 [graph]" }
 expectedFailures:
     js: { ref: "#3244", reason: "no `initialValue`: e0004 invalid attribute, and `x` is NaN" }
-    cells: { ref: "#3244", reason: "no `initialValue`, and unsupported tag <module> (#3163)" }
+    cells: { ref: "#3244", reason: "no `initialValue`: an unsupported attribute, and `x` is NaN" }
 ```
 
 ```yaml case
