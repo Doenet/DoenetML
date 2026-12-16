@@ -167,6 +167,20 @@ describe("dropDoenetExpectations", () => {
                 "p.mdx",
             ),
         ).rejects.toThrow("p.mdx:7: an expectation");
+        // a second block after one example
+        await expect(
+            compiled(
+                "```doenet-example\n<p/>\n```\n\n```yaml expect\nexpect: {}\n```\n\n```yaml expect\nexpect: {}\n```\n",
+                "p.mdx",
+            ),
+        ).rejects.toThrow("p.mdx:9: an expectation");
+        // outside the JSX element that holds its example
+        await expect(
+            compiled(
+                "<Callout>\n```doenet-example\n<p/>\n```\n</Callout>\n\n```yaml expect\nexpect: {}\n```\n",
+                "p.mdx",
+            ),
+        ).rejects.toThrow("p.mdx:7: an expectation");
     });
 
     it("the pages with expectations build without them", async () => {

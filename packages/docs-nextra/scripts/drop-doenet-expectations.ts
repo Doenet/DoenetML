@@ -18,7 +18,7 @@ const EXAMPLE_LANGUAGES = [
  *
  * Throws, naming the file and line, on an expectation that doesn't follow an
  * example: the block before it, among the same parent's children, must be an
- * example's code block. Run it before the plugins that wrap the examples, so
+ * example's code block (not another expectation, so an example has one). Run it before the plugins that wrap the examples, so
  * that the example is still a code block. The runner checks the
  * expectation's form when it finds the examples.
  *
@@ -35,13 +35,17 @@ export const dropDoenetExpectations: Plugin<void[], MdastRoot, MdastRoot> =
             const visit = (parent: { children?: any[] }) => {
                 const children = parent.children;
                 if (!Array.isArray(children)) return;
+                // The sibling before `node` as written, a dropped block
+                // included, so a second block after one example throws.
+                let before: any = undefined;
                 for (let i = 0; i < children.length; i++) {
                     const node = children[i];
+                    const previous = before;
+                    before = node;
                     if (isExpectation(node)) {
-                        const before = children[i - 1];
                         if (
-                            before?.type !== "code" ||
-                            !EXAMPLE_LANGUAGES.includes(before.lang)
+                            previous?.type !== "code" ||
+                            !EXAMPLE_LANGUAGES.includes(previous.lang)
                         ) {
                             const line = node.position?.start?.line ?? "?";
                             throw Error(

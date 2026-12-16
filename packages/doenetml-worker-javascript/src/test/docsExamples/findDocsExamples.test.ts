@@ -141,8 +141,8 @@ describe("Finding the docs examples @docsExamples", () => {
         const find = (lines: string[]) =>
             findDocsExamples(lines.join("\n"), "f.mdx");
 
-        // at the start, after prose, after a plain `doenet` block, and a
-        // second one after an example
+        // at the start, after prose, after a plain `doenet` block, a second
+        // one after an example, and one outside its example's JSX element
         expect(() => find(expectation("expect: {}"))).toThrow(
             "f.mdx:1: an expectation (`yaml expect`) that doesn't follow an example",
         );
@@ -159,6 +159,17 @@ describe("Finding the docs examples @docsExamples", () => {
                 ...expectation("expect: {}"),
             ]),
         ).toThrow("f.mdx:7: an expectation");
+        // outside the JSX element that holds its example
+        expect(() =>
+            find([
+                "<Callout>",
+                ...example,
+                "</Callout>",
+                ...expectation("expect: {}"),
+            ]),
+        ).toThrow(
+            "an expectation (`yaml expect`) that doesn't follow an example",
+        );
 
         // what the case format refuses, and what a docs expectation leaves
         // to its example or the runner
