@@ -369,7 +369,24 @@ export async function createJavascriptHeadlessCore({
         };
     }
 
-    return {
+    // Calls run one at a time, in the order made. `showReference` makes a
+    // scratch scope in the core and tears it down across many awaits, and an
+    // action changes the core across many awaits: a call made meanwhile, such
+    // as a second `showReference` made before the first resolves, would read
+    // or change the core halfway, and the scratch scopes' teardown would put
+    // back what the other changed.
+    let lastCall: Promise<unknown> = Promise.resolve();
+    function oneAtATime<Args extends unknown[], Result>(
+        call: (...args: Args) => Promise<Result>,
+    ): (...args: Args) => Promise<Result> {
+        return (...args) => {
+            const result = lastCall.then(() => call(...args));
+            lastCall = result.catch(() => undefined);
+            return result;
+        };
+    }
+
+    const headless: HeadlessCore = {
         capabilities: { loadState: false, grading: true, showReference: true },
         variantIndex:
             typeof generatedVariant.index === "number"
@@ -538,6 +555,13 @@ export async function createJavascriptHeadlessCore({
             await release();
         },
     };
+    for (const key of Object.keys(headless) as (keyof HeadlessCore)[]) {
+        const member = headless[key];
+        if (typeof member === "function") {
+            (headless as any)[key] = oneAtATime(member as any);
+        }
+    }
+    return headless;
 }
 
 /**

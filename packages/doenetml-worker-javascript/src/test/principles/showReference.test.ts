@@ -496,6 +496,30 @@ describe.skipIf(SKIP)("showReference on the JavaScript core", () => {
         await written.terminate();
     });
 
+    it("answers calls made without waiting, one at a time", async () => {
+        const doenetML = `<graph name="g"><point name="P">(1,2)</point></graph><math name="m">x+1</math>`;
+        const refs = ["$P", "$nope", "$m", "$g", "$P.x", "$zz"];
+        const inTurn = await jsCore(doenetML);
+        const expected = [];
+        for (const ref of refs) expected.push(await ask(inTurn, ref));
+        const core = await jsCore(doenetML);
+        const before = await observable(core);
+        const together = await Promise.all([
+            ...refs.map((ref) => core.showReference(ref)),
+            core.getFlatDast(),
+        ]);
+        expect(
+            together.slice(0, refs.length).map((shown: any) => ({
+                shows: canonicalShows(shows(shown.flatDast)),
+                value: shown.value,
+                diagnostics: shown.diagnostics,
+            })),
+        ).toEqual(expected);
+        expect(await observable(core)).toEqual(before);
+        await inTurn.terminate();
+        await core.terminate();
+    });
+
     it("rejects a place that names nothing and what is not one reference", async () => {
         const core = await jsCore(`<p name="p">a</p>`);
         await expect(core.showReference("$p", "$nothing")).rejects.toThrow(
