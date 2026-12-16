@@ -88,6 +88,9 @@ const DEFAULT_FLAGS: Required<
     readOnly: defaultFlags.readOnly,
 };
 
+/** How the message of a fatal result, a panic in the cells core, begins. */
+export const FATAL_PREFIX = "The cells core stopped:";
+
 /** Every consumer loads the first variant when it names none. */
 const DEFAULT_VARIANT = 1;
 
@@ -172,6 +175,9 @@ export class CellsDocument implements DoenetDocument {
      * before holds and `readOnly`, by component: they change only with a
      * rebuild. */
     _writableCache = new Map<number, string[]>();
+    /** The warnings the ticks since the load reported, as the core
+     * reports them (`last_warnings`). */
+    _tickWarnings: Parameters<typeof cellsDiagnosticRecords>[0] = [];
 
     constructor(core: CellsCoreHandle, render: boolean) {
         this._core = core;
@@ -293,40 +299,55 @@ export class CellsDocument implements DoenetDocument {
         const bridge = this._loaded();
         bridge.table.sync();
         const refusedChanges: RefusedChange[] = [];
-        const writes: [cell: number, value: number][][] = [];
+        // The changes on points (a point's coordinates, a list of points or
+        // one of them) are one point group, so a constrained point carries
+        // the others with it (ADR 0006); the others are plain requests. All
+        // of them are one tick.
+        const plain: [cell: number, value: number][] = [];
+        const points: [cell: number, value: number][] = [];
         for (const change of changes) {
             const write = this._write(bridge, change);
             if ("reason" in write) {
                 refusedChanges.push({
                     component: change.component,
                     prop: change.prop,
+                    ...(change.index !== undefined
+                        ? { index: change.index }
+                        : {}),
                     reason: write.reason,
                 });
             } else {
-                writes.push(write.pairs);
+                (write.points ? points : plain).push(...write.pairs);
             }
         }
-        const pairs = writes.flat();
-        const failed =
-            pairs.length === 0
-                ? undefined
-                : this._run(() => {
-                      const cells = Uint32Array.from(pairs.map(([k]) => k));
-                      const values = Float64Array.from(pairs.map(([, v]) => v));
-                      // Points moved together, each change both of a
-                      // point's coordinates, are one point group (ADR 0006).
-                      const points =
-                          writes.length > 1 &&
-                          writes.every((w) => w.length === 2);
-                      this._tick(
-                          bridge,
-                          points
-                              ? bridge.core.request_points(cells, values)
-                              : bridge.core.request(cells, values),
-                      );
-                  });
+        const any = plain.length + points.length > 0;
+        const failed = !any
+            ? undefined
+            : this._run(() => {
+                  const cellsOf = (pairs: [number, number][]) =>
+                      Uint32Array.from(pairs.map(([k]) => k));
+                  const valuesOf = (pairs: [number, number][]) =>
+                      Float64Array.from(pairs.map(([, v]) => v));
+                  const core = bridge.core;
+                  this._tick(
+                      bridge,
+                      points.length === 0
+                          ? core.request(cellsOf(plain), valuesOf(plain))
+                          : plain.length === 0
+                            ? core.request_points(
+                                  cellsOf(points),
+                                  valuesOf(points),
+                              )
+                            : core.request_with_points(
+                                  cellsOf(plain),
+                                  valuesOf(plain),
+                                  cellsOf(points),
+                                  valuesOf(points),
+                              ),
+                  );
+              });
         if (failed) return failed;
-        const result = this._result({ stateChanged: pairs.length > 0 });
+        const result = this._result({ stateChanged: any });
         result.refusedChanges = refusedChanges;
         return result;
     }
@@ -334,7 +355,13 @@ export class CellsDocument implements DoenetDocument {
     submit(answer?: ComponentIdx): CallResult {
         return this._verb((bridge) => {
             if (answer === undefined) {
-                bridge.submitAllAnswers();
+                // Every answer, one tick each, as the bridge's
+                // `submitAllAnswers`.
+                for (let c = 0; c < bridge.table.length; c++) {
+                    if (bridge.table.componentType(c) === "answer") {
+                        this._tick(bridge, bridge.core.submit(c));
+                    }
+                }
                 return true;
             }
             const c = this._componentOf(bridge, answer);
@@ -604,6 +631,10 @@ export class CellsDocument implements DoenetDocument {
     _tick(bridge: CellsBridge, changed: Uint32Array) {
         bridge._afterTick(changed);
         if (bridge.core.last_rebuilt()) this._writableCache.clear();
+        // The warnings the tick reported as it ran (an `<updateValue>`
+        // whose write changed nothing): the core keeps only the last
+        // tick's, so the document keeps them, until the next load.
+        this._tickWarnings.push(...JSON.parse(bridge.core.last_warnings()));
     }
 
     /** A verb: `act` runs it, and returns whether it changed the state, or
@@ -636,16 +667,24 @@ export class CellsDocument implements DoenetDocument {
      * refused. */
     _write(
         bridge: CellsBridge,
-        { component, prop, value }: PropChange,
-    ): { pairs: [number, number][] } | { reason: RefusalReason } {
+        { component, prop, index, value }: PropChange,
+    ):
+        | { pairs: [number, number][]; points: boolean }
+        | { reason: RefusalReason } {
         if (this._readOnly()) return { reason: "readOnly" };
         const c = bridge._componentById.get(component);
         if (c === undefined || c === NONE) return { reason: "notWritable" };
         const type = bridge.table.componentType(c);
         const property = propertiesOf(type).get(prop);
         if (property === undefined) return { reason: "notWritable" };
-        const target = targetProp(bridge, c, prop, property);
         const core = bridge.core;
+        // One item of a list is the list's prop of that item (`vertex2`).
+        const item =
+            index === undefined ? undefined : core.item_prop(c, prop, index);
+        if (index !== undefined && item === undefined) {
+            return { reason: "notWritable" };
+        }
+        const target = item ?? targetProp(bridge, c, prop, property);
         if (!core.is_writable_prop(c, target)) {
             return { reason: "notWritable" };
         }
@@ -659,11 +698,15 @@ export class CellsDocument implements DoenetDocument {
         if (SOLUTIONS.has(type) && prop === "open" && value !== false) {
             return { reason: "notWritable" };
         }
+        // An array of points, `[[x, y], …]`, is its coordinates in order.
+        const flat = Array.isArray(value) ? value.flat() : undefined;
         const values =
-            cells.length === 1 && !isArrayProperty(property)
+            cells.length === 1 &&
+            item === undefined &&
+            !isArrayProperty(property)
                 ? [value]
-                : Array.isArray(value) && value.length === cells.length
-                  ? value
+                : flat !== undefined && flat.length === cells.length
+                  ? flat
                   : undefined;
         if (values === undefined) return { reason: "invalidValue" };
         const pairs: [number, number][] = [];
@@ -672,7 +715,7 @@ export class CellsDocument implements DoenetDocument {
             if (encoded === undefined) return { reason: "invalidValue" };
             pairs.push([cells[i], encoded]);
         }
-        return { pairs };
+        return { pairs, points: core.is_point_prop(c, target) };
     }
 
     /** Whether component `c`'s `fixed` holds it, rather than its
@@ -844,6 +887,7 @@ export class CellsDocument implements DoenetDocument {
         this.dispose();
         this._bridge = bridge;
         this._writableCache.clear();
+        this._tickWarnings = [];
         this._generation = this._core.generation();
         bridge.words = words.bridge;
         this._applyFlags(bridge);
@@ -925,7 +969,7 @@ export class CellsDocument implements DoenetDocument {
                 this._bridge = undefined;
                 this._core.reset();
                 this._fatal = refused(
-                    `The cells core stopped: ${message}. Load the document again, from its last saved state.`,
+                    `${FATAL_PREFIX} ${message}. Load the document again, from its last saved state.`,
                 );
                 return this._fatal;
             }
@@ -949,15 +993,19 @@ export class CellsDocument implements DoenetDocument {
             stateChanged,
             refusedChanges: [],
         };
-        if (stateChanged) this._reportCredit(bridge, result);
-        if (this._render) result.diff = this._diff(bridge);
-        const diagnostics = this._diagnostics(bridge);
-        const json = JSON.stringify(diagnostics);
-        if (alwaysDiagnostics || json !== this._sentDiagnostics) {
-            result.diagnostics = diagnostics;
-            this._sentDiagnostics = json;
-        }
-        return result;
+        // What the call produced is read from the core too, so a failure
+        // reading it fails the call, as one in the call itself does.
+        const failed = this._run(() => {
+            if (stateChanged) this._reportCredit(bridge, result);
+            if (this._render) result.diff = this._diff(bridge);
+            const diagnostics = this._diagnostics(bridge);
+            const json = JSON.stringify(diagnostics);
+            if (alwaysDiagnostics || json !== this._sentDiagnostics) {
+                result.diagnostics = diagnostics;
+                this._sentDiagnostics = json;
+            }
+        });
+        return failed ?? result;
     }
 
     /** The flat DAST's elements that differ from what was last returned,
@@ -988,7 +1036,11 @@ export class CellsDocument implements DoenetDocument {
     _diagnostics(bridge: CellsBridge): DiagnosticRecord[] {
         const failure = bridge.rebuildFailure?.diagnostic;
         return cellsDiagnosticRecords(
-            failure ? [...bridge.diagnostics, failure] : bridge.diagnostics,
+            [
+                ...bridge.diagnostics,
+                ...(failure ? [failure] : []),
+                ...this._tickWarnings,
+            ],
             this._dast,
             this._source,
         ).map(toApiDiagnostic);
@@ -1091,7 +1143,9 @@ function encodeValue(
     if (typeof value === "boolean") return value ? 1 : 0;
     if (value === null) return NaN;
     if (typeof value === "number") return value;
-    if (typeof value === "string" && value.trim() !== "") {
+    // A blank entry is no number (an emptied input), as the bridge asks.
+    if (typeof value === "string" && value.trim() === "") return NaN;
+    if (typeof value === "string") {
         const n = Number(value);
         return Number.isNaN(n) ? undefined : n;
     }
