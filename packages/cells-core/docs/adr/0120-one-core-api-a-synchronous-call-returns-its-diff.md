@@ -524,6 +524,13 @@ and a graph's bounding box are all property requests. The changes in one
 polygon's `vertices` or one of them; the core says which props are points)
 are one point group, and the others plain requests, in the same tick.
 
+**What a drag means is the core's.** Where a reader's drag moves something
+other than the property it names, the core says so, and the API follows
+it: a circle's `center` (the center as a reference) is written as its
+numerical center, which is what a drag of the circle moves; one point of a
+ray moved alone asks for the other where it is. No consumer, adapter or
+renderer keeps such a rule (#3369).
+
 **One item of a list.** A change with `index` writes that item of a list
 property alone (`{ prop: "vertices", index: 2, value: [x, y] }`, one vertex
 dragged); without it, a change writes the whole value. A whole-value write
