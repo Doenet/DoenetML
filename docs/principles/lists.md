@@ -2708,7 +2708,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$l\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.numItems"'
 ```
 
 ```yaml case

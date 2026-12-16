@@ -856,13 +856,6 @@ expectedFailures:
 name: a point's label may show the point
 doenetML: <graph><point name="P">(1,2)<label>$P</label></point></graph><p>$P</p>
 expect: { shows: "[graph] (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a point in a `<label>` is an error (`cells-arity-mismatch`)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<label>$P</label>"'
 ```
 
 ```yaml case

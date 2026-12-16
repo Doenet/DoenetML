@@ -1144,10 +1144,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "no title is drawn, and no title property"
+        reason: "no title is drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.title"'
 ```
 
 ```yaml case
@@ -1162,11 +1161,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "no title is drawn, and no title property"
+        reason: "no title is drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.title"'
-            - 'after the load: unexpected error cells-unknown-prop at "$t2.title"'
 ```
 
 ```yaml case
@@ -1181,10 +1178,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "no caption is drawn, and no caption property"
+        reason: "no caption is drawn"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$f.caption"'
 ```
 
 ```yaml case
