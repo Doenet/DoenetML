@@ -42,6 +42,7 @@ pub(crate) mod video;
 
 pub(crate) mod blocks;
 pub(crate) mod cascade;
+pub(crate) mod cell;
 pub mod graph;
 pub(crate) mod label;
 pub(crate) mod style;
@@ -98,10 +99,6 @@ mod spreadsheet_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "row.spec.rs"]
 mod row_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "cell.spec.rs"]
-mod cell_spec;
 
 /// `<document>`: the root, and the credit of everything scored in it.
 pub mod document {
@@ -364,13 +361,6 @@ containers! {
     /// presentation, as written (ADR 0089).
     row: ["row"] {
         presentation { rowNum, header, halign, valign, startBorder, bottomBorder }
-    };
-
-    /// `<cell>` of a row: where it lands (`rowNum`, `colNum`), its
-    /// alignment, borders and span are presentation, as written (ADR
-    /// 0089).
-    cell: ["cell"] {
-        presentation { rowNum, colNum, halign, bottomBorder, endBorder, colSpan }
     };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the

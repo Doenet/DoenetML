@@ -205,13 +205,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/cell.mdx#691a04f471": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'prefill' is not supported on <cell> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/cell.mdx#bd0fbda5f0": {
-        ref: "#2970",
-        reason: "cells-unsupported-attribute: attribute 'prefill' is not supported on <cell> in this core: nothing reads it, so the tag is made without it",
+        ref: "#2866",
+        reason: "cells-unknown-prop: component 'c1' has no prop 'colSpan': presentation read as a prop waits on the attribute echo",
     },
     "reference/chart.mdx#07e56601a4": {
         ref: "#2960",
@@ -1138,22 +1134,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'p' has no prop 'styleDescriptionWithNoun'",
     },
-    "reference/cell.mdx#4813065b14": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'inHeader'",
-    },
-    "reference/cell.mdx#6b0a9c6744": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'text'",
-    },
-    "reference/cell.mdx#71de80daaf": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'math'",
-    },
-    "reference/cell.mdx#822617d059": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'number'",
-    },
     "reference/choice.mdx#3c7f5483e4": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'c1' has no prop 'math'",
@@ -1547,8 +1527,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-e0002: unsupported tag <split>",
     },
     "reference/tabular.mdx#9315eb150b": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'tabular1' has no prop 'width'",
+        ref: "#2866",
+        reason: "cells-unknown-prop: component 'tabular1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/text.mdx#d6efe512f6": {
         ref: "#3163",
@@ -1810,8 +1790,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-e0002: unsupported tag <cardSort>",
     },
     "reference/column_table.mdx#2dbb3e34ef": {
-        ref: "#2958",
-        reason: "doenet-e0002: unsupported tag <column>",
+        ref: "#2866",
+        reason: "cells-unknown-prop: component 'col1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/matching.mdx#3411bfa0c4": {
         ref: "#3163",
