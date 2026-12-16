@@ -1825,8 +1825,10 @@ mod tests {
         // many components the children are (a paginator's pages); the inputs-ode group (ADR 0118) added
         // `inner_expr`, a child's prop as a math cell (an ODE's right-hand
         // side), and `children_source`, the children written back as
-        // DoenetML (a code editor's prefill).
-        const PLAN_CTX_METHODS: usize = 74;
+        // DoenetML (a code editor's prefill). #2866 added
+        // `sole_literal_text`, a label written as one literal text, a
+        // given value a change through `$P.label` sets.
+        const PLAN_CTX_METHODS: usize = 75;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -104,3 +104,20 @@ fn a_title_inside_an_extend_is_no_error() {
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
+
+/// A label written as one literal text takes a change written through a
+/// reference to it (INHERITANCE-2.1): an input bound to `$P.label` sets
+/// it, as one bound to a `<text>` does.
+#[test]
+fn a_literal_label_takes_a_change_through_a_reference() {
+    let mut doc = load(
+        r#"<graph><point name="P"><label>A</label>(1,2)</point></graph>
+           <textInput name="ti">$P.label</textInput><p name="q">$P.label</p>"#,
+    )
+    .unwrap();
+    let cell = doc.cell("ti", "value").unwrap();
+    let typed = doc.typed_text("B");
+    let out = doc.request(&[cells_core::Request { cell, value: typed }]);
+    assert!(out.dropped.is_empty(), "{:?}", out.dropped);
+    assert_eq!(text(&doc, "q"), "B");
+}

@@ -103,6 +103,17 @@ impl<'a> PlanCtx<'_, 'a> {
             .map_or_else(|| self.scope(), |b| b.scope)
     }
 
+    /// The string id of the element's children when they are one literal
+    /// text and nothing else (`<label>A</label>`), interned: a value a
+    /// student's change may write, as a `<text>`'s literal is.
+    pub(crate) fn sole_literal_text(&mut self) -> Option<crate::dast::StrId> {
+        let d = self.p.rd.dast;
+        match self.elem().children[..] {
+            [Child::Text(s)] => Some(self.p.ar.intern_literal(d, d.strings.get(s))),
+            _ => None,
+        }
+    }
+
     /// The text of the element's children, as they are built, joined
     /// (ADR 0053, ADR 0075): a text piece as written, a reference's and an
     /// element child's value as `Join` writes it (a number as shown, a
