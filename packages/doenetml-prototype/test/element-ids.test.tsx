@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Every element the prototype draws carries its html id on its root, so a
- * test or a host can find it (#3352): `doenet-id-<id>` today, the author's
- * name once the flat DAST carries an `htmlId`.
+ * test or a host can find it (#3352): the flat DAST's `htmlId`, which the
+ * cells core builds from the author's name, else `doenet-id-<id>`.
  */
 import "../src/index";
 import React, { act } from "react";
@@ -44,7 +44,7 @@ type FlatElement = {
     type: "element";
     name: string;
     children: ({ id: number } | string)[];
-    data: { id: number };
+    data: { id: number; htmlId?: string };
 };
 
 /**
@@ -137,12 +137,24 @@ describe("element ids", () => {
         const missing = new Set<string>();
         for (const element of textModeElements(elements, 0)) {
             if (NO_ELEMENT_OF_THEIR_OWN.has(element.name)) continue;
-            if (!html.includes(`id="doenet-id-${element.data.id}"`)) {
+            const id = element.data.htmlId ?? `doenet-id-${element.data.id}`;
+            if (!html.includes(`id="${id}"`)) {
                 missing.add(element.name);
             }
         }
         expect([...missing].sort()).toEqual([]);
     });
+    test("an author's name is the element's id; a name a repeat gives each instance is not", async () => {
+        const { html } = await render(
+            `<p name="intro">Hi <text name="who">you</text></p>` +
+                `<repeat for="1 2" valueName="v"><p name="line">$v</p></repeat>`,
+        );
+        expect(html).toContain('<div class="para" id="intro">');
+        expect(html).toMatch(/<span id="who"[^>]*>you<\/span>/);
+        expect(html).not.toContain('id="line"');
+        expect(html.match(/<div class="para" id="_id_\d+">/g)).toHaveLength(2);
+    });
+
     test("an input's field and a button carry DoenetViewer's suffixes", async () => {
         const label = {
             label: "",

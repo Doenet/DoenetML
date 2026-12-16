@@ -1,5 +1,7 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
+import { useAppSelector } from "../../state/hooks";
+import { elementsArraySelector } from "../../state/redux-slices/dast";
 
 type RefData = {
     props: {
@@ -12,9 +14,19 @@ type RefData = {
     };
 };
 
-/** The HTML id of the element `id`, as `generateHtmlId` writes it. */
-export function elementHtmlId(id: number): string {
-    return `doenet-id-${id}`;
+/** The HTML id of the element `id`, as `generateHtmlId` writes it: its
+ * `htmlId` from the flat DAST (the author's name, #3352), else
+ * `doenet-id-<id>`. */
+export function useElementHtmlId(id: number | null | undefined) {
+    const htmlId = useAppSelector((state) =>
+        id == null
+            ? undefined
+            : (
+                  elementsArraySelector(state)[id] as
+                      { data?: { htmlId?: string } } | undefined
+              )?.data?.htmlId,
+    );
+    return id == null ? null : (htmlId ?? `doenet-id-${id}`);
 }
 
 /**
@@ -27,8 +39,8 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
     htmlId,
 }) => {
     const { url, targetId } = node.data.props;
-    if (targetId != null) {
-        const target = elementHtmlId(targetId);
+    const target = useElementHtmlId(targetId);
+    if (target != null) {
         return (
             <a
                 className="ref"
