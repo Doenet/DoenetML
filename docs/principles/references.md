@@ -342,9 +342,9 @@ expect: { shows: 3.1 3.1 3.1 }
    linked to the originals: `$p`, `$g`, `$r[1]`, `$cc`, whatever the count, a group of one
    included. Adding a second component to a group doesn't flip `$g` from a value to an input.
 3. **Where a value is read, a wrapper of one stands for its component and an input for its
-   value:** in a value tag's content, a list, a sort, an operator or an attribute, `$g` of a group
-   holding one `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is
-   content there: a type mismatch (VALUES-1.4). So no linked input lands where a value is read.
+   value:** in a value tag's content, an operator or an attribute, `$g` of a group holding one
+   `<mathInput>` is the input's value. A wrapper of several, or a container (`$p`), is content
+   there: a type mismatch (VALUES-1.4). So no linked input lands where a value is read.
 
 **Examples.**
 | Written | Result |
@@ -362,6 +362,7 @@ expect: { shows: 3.1 3.1 3.1 }
 - What a bare `$a` gives for an answer with several responses: ANSWERS-1.2, open (#3192).
 - Where an input may be written at all: REFERENCES-1.11.
 - A hidden input's value is shown: INHERITANCE-2.4.
+- A group of several as an item of a list, a sort or a shuffle: LISTS-2.11 (an error at load).
 
 **Why.** "A reference to an input is the value the reader entered" is a long-standing author idiom;
 `extend` with the input's tag is how to show the input twice.
@@ -369,13 +370,13 @@ expect: { shows: 3.1 3.1 3.1 }
 **Related.** REFERENCES-1.2, REFERENCES-1.11, LISTS-2.4, VALUES-1.4, ANSWERS-1.2, ANSWERS-2.2,
 INHERITANCE-2.4.
 
-**Status.** Open: #3192. Known violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`,
-`<choice>` or `<ref>` shows the linked input for `$g` where it should read its value; a wrapper of
-one isn't typed at load as its input's value; a wrapper of several is read, not a mismatch, also
-when it is an item of a list read where a value is read (`<sum>$l</sum>`, `<math>($l)</math>`,
-`<point xs="$l"/>`); what a wrapper holds is counted as the document runs), #3163 (the cells core:
-a list holding a group of several, read where a value is read, is an error for another reason, at
-the tag that reads it).
+**Status.** Open: #3192, #3311 (whether a mismatch decided at load is an error). Known
+violations: #2727 (a `<label>`, `<title>`, `<shortDescription>`, `<choice>` or `<ref>` shows the
+linked input for `$g` where it should read its value; a wrapper of one isn't typed at load as its
+input's value; a wrapper of several is read, not a mismatch, also when it is an item of a list read
+where a value is read (`<sum>$l</sum>`, `<math>($l)</math>`, `<point xs="$l"/>`); what a wrapper
+holds is counted as the document runs), #3163 (the cells core: a list holding a group of several,
+read where a value is read, is an error for another reason, at the tag that reads it).
 
 **Cases.**
 
@@ -466,7 +467,7 @@ expectedFailures:
 name: a list holding a group of several, in brackets in a math, is a type mismatch
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><p><math>($l)</math></p>
 expect:
-    shows: 1 x (＿)
+    shows: 1 x ＿
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
 expectedFailures:
