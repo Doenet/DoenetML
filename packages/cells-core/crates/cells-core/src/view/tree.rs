@@ -1,0 +1,464 @@
+//! The walk from the root: each element described, its children found
+//! through the components that stand as their children, lists given their
+//! commas, and error boxes put where the core placed them.
+
+use crate::DiagnosticKind;
+use crate::api::{ElementData, ErrorData, ErrorType, FlatDastContent, FlatDastElement};
+use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
+
+use super::elements::{Props, check_work_props, contract};
+use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TRANSPARENT, is};
+use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
+use super::{View, element_ref};
+
+impl View {
+    /// Describe an element and every element under it.
+    pub(super) fn describe_tree(&mut self, doc: &Document, c: CompIdx, in_graph: bool) {
+        let mut stack = vec![(c, in_graph)];
+        while let Some((c, in_graph)) = stack.pop() {
+            let under = self.describe(doc, c, in_graph);
+            let child_in_graph = child_in_graph(doc, c, in_graph);
+            for id in under.into_iter().rev() {
+                if let Some(k) = self.component_of(id) {
+                    stack.push((k, child_in_graph));
+                }
+            }
+        }
+    }
+
+    /// Describe the elements under `c` (its `under`) the viewer has not
+    /// been sent.
+    pub(super) fn describe_missing(
+        &mut self,
+        doc: &Document,
+        c: CompIdx,
+        in_graph: bool,
+        under: &[u32],
+    ) {
+        for &id in under {
+            if self.sent.contains_key(&id) {
+                continue;
+            }
+            if let Some(k) = self.component_of(id) {
+                self.describe_tree(doc, k, child_in_graph(doc, c, in_graph));
+            }
+        }
+    }
+
+    /// Describe one element: its name, props and children, and the cells
+    /// they read. Returns the elements it shows: its children, then those
+    /// its props name.
+    pub(super) fn describe(&mut self, doc: &Document, c: CompIdx, in_graph: bool) -> Vec<u32> {
+        let Some(id) = self.id_of(c) else {
+            return Vec::new();
+        };
+        let ty = doc.component_type(c);
+        let tag = ty.tag();
+        let mut r = Reader::new(doc, self.ids.clone(), self.words.clone());
+        let mut children = Vec::new();
+        let element = if tag == "_error" {
+            let node = doc.components.dast_node[c.index()];
+            let message = self
+                .diagnostics
+                .iter()
+                .find(|d| d.kind == DiagnosticKind::Error && d.node == Some(node))
+                .map(|d| d.message.clone());
+            // A box made for a parser error keeps its children and shows
+            // them (ADR 0096). One with no error of its own shows no
+            // message: the error is the parser's, among its children.
+            self.children(&mut r, c, &mut children, c);
+            let message =
+                message.unwrap_or_else(|| if children.is_empty() { "error" } else { "" }.into());
+            FlatDastElement::Error {
+                message,
+                error_type: None,
+                children: children.clone(),
+                data: ErrorData { id },
+            }
+        } else {
+            let contract = contract(ty);
+            let mut props: Props = contract
+                .and_then(|k| k.props)
+                .map(|f| f(&mut r, c))
+                .unwrap_or_default();
+            check_work_props(&mut r, c, &mut props);
+            self.display_props(tag, &mut props);
+            // A value in a graph is drawn at its anchor: those props come
+            // with the graph types.
+            self.children(&mut r, c, &mut children, c);
+            FlatDastElement::Element {
+                name: contract
+                    .and_then(|k| k.name_of.and_then(|f| f(doc, c)).or(k.name))
+                    .unwrap_or(tag)
+                    .to_string(),
+                children: children.clone(),
+                data: ElementData {
+                    id,
+                    props,
+                    writable: Vec::new(),
+                },
+            }
+        };
+        self.note_before(id);
+        let refs: Vec<u32> = r.refs.iter().filter_map(|&k| self.id_of(k)).collect();
+        let deps = std::mem::take(&mut r.deps);
+        drop(r);
+        self.set_deps(id, deps);
+        let mut under: Vec<u32> = children
+            .iter()
+            .filter_map(|e| match e {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .collect();
+        under.extend(&refs);
+        self.refs.insert(id, refs);
+        self.in_graph.insert(id, in_graph);
+        self.sent.insert(id, element);
+        under
+    }
+
+    /// The children `c` shows, into `out`: text, and an element per child
+    /// component, with a component that stands as its children spliced in
+    /// and one with no view (or hidden) left out. `owner` is the element
+    /// whose contract may exclude a child.
+    fn children<'d>(
+        &mut self,
+        r: &mut Reader<'d>,
+        c: CompIdx,
+        out: &mut Vec<FlatDastContent>,
+        owner: CompIdx,
+    ) {
+        let doc = r.doc;
+        if contract(doc.component_type(owner)).is_some_and(|k| k.no_children) {
+            return;
+        }
+        // A step a cascade holds back keeps its heading and shows nothing
+        // it holds but a message it is chosen to show (ADR 0062).
+        let held = r.revealed(owner) == Revealed::Heading;
+        for child in self.in_order(r, c) {
+            if held && !matches!(child, Child::Component(k) if is_tag(doc, k, "cascadeMessage")) {
+                continue;
+            }
+            self.child(r, child, out, owner);
+        }
+    }
+
+    /// One child of a component into `out`, with the error boxes placed
+    /// at it around what it shows, or in its place.
+    fn child<'d>(
+        &mut self,
+        r: &mut Reader<'d>,
+        child: Child<'d>,
+        out: &mut Vec<FlatDastContent>,
+        owner: CompIdx,
+    ) {
+        let k = match child {
+            Child::Text(text) => {
+                out.push(FlatDastContent::Text(text.to_string()));
+                return;
+            }
+            Child::Component(k) => k,
+        };
+        if let Some(slot) = self.shown_in.get_mut(k.index()) {
+            *slot = Some(owner);
+        }
+        self.push_rebuild_failure(k, BoxPlace::Before, out);
+        match self.boxes.get(&k).cloned() {
+            None => self.child_body(r, k, out, owner),
+            Some(boxes) => {
+                self.push_boxes(r.doc, k, BoxPlace::Before, &boxes.before, out);
+                if boxes.instead.is_empty() {
+                    self.child_body(r, k, out, owner);
+                } else {
+                    self.push_boxes(r.doc, k, BoxPlace::Instead, &boxes.instead, out);
+                }
+                self.push_boxes(r.doc, k, BoxPlace::After, &boxes.after, out);
+            }
+        }
+        self.push_rebuild_failure(k, BoxPlace::After, out);
+    }
+
+    /// The error box of the last tick's failed rebuild, where the core
+    /// placed it: a warning when the change asked for more than the core
+    /// builds, an error otherwise (#3042).
+    fn push_rebuild_failure(
+        &mut self,
+        at: CompIdx,
+        place: BoxPlace,
+        out: &mut Vec<FlatDastContent>,
+    ) {
+        let Some((d, b)) = &self.rebuild_failure else {
+            return;
+        };
+        if b.at != at || b.place != place {
+            return;
+        }
+        let key = format!("rebuild:{}:{}:{}", d.code, node_text(d.node), d.message);
+        let message = d.message.clone();
+        let error_type = (d.kind == DiagnosticKind::Warning).then_some(ErrorType::Warning);
+        let id = self.id_for_key(key);
+        self.note_before(id);
+        self.sent.insert(
+            id,
+            FlatDastElement::Error {
+                message,
+                error_type,
+                children: Vec::new(),
+                data: ErrorData { id },
+            },
+        );
+        out.push(element_ref(id));
+    }
+
+    /// An error box per diagnostic into `out`, by a key that keeps its id
+    /// across rebuilds; sent again only when it is new.
+    fn push_boxes(
+        &mut self,
+        doc: &Document,
+        at: CompIdx,
+        place: BoxPlace,
+        diagnostics: &[usize],
+        out: &mut Vec<FlatDastContent>,
+    ) {
+        for &i in diagnostics {
+            let Some(d) = self.diagnostics.get(i) else {
+                continue;
+            };
+            let place_name = match place {
+                BoxPlace::Instead => "instead",
+                BoxPlace::Before => "before",
+                BoxPlace::After => "after",
+            };
+            let key = format!(
+                "box:{}:{}:{}:{}:{}:{}",
+                d.code,
+                node_text(d.node),
+                doc.components.dast_node[at.index()].get(),
+                doc.components.scope[at.index()].get(),
+                place_name,
+                d.message
+            );
+            let message = d.message.clone();
+            let id = self.id_for_key(key);
+            let current = matches!(
+                self.sent.get(&id),
+                Some(FlatDastElement::Error { message: m, .. }) if *m == message
+            );
+            if !current {
+                self.note_before(id);
+                self.sent.insert(
+                    id,
+                    FlatDastElement::Error {
+                        message,
+                        error_type: None,
+                        children: Vec::new(),
+                        data: ErrorData { id },
+                    },
+                );
+            }
+            out.push(element_ref(id));
+        }
+    }
+
+    /// What a child component shows (see `child`).
+    fn child_body<'d>(
+        &mut self,
+        r: &mut Reader<'d>,
+        k: CompIdx,
+        out: &mut Vec<FlatDastContent>,
+        owner: CompIdx,
+    ) {
+        let doc = r.doc;
+        let ty = doc.component_type(k);
+        let tag = ty.tag();
+        if is(ty, OMITTED) {
+            return;
+        }
+        if contract(doc.component_type(owner))
+            .and_then(|c| c.exclude_child)
+            .is_some_and(|exclude| exclude(doc, k))
+        {
+            return;
+        }
+        if hidden_by_hide(r, k) {
+            return;
+        }
+        if self.withholds(doc, k) {
+            return;
+        }
+        // What a solution (or a proof or an aside that postpones
+        // rendering) holds is not sent until it is open (PLACEMENT-1.5):
+        // the parser wraps it in a `_postponeRenderContainer`. Reading the
+        // owner's `open` makes a reveal describe the owner again, which
+        // then sends what it holds.
+        if tag == "_postponeRenderContainer" && !self.revealed(r, owner) {
+            return;
+        }
+        if tag == "case" && r.num(k, "active") != 1.0 {
+            return;
+        }
+        // A step a cascade does not show, a message it does not choose.
+        if r.revealed(k) == Revealed::Hidden {
+            return;
+        }
+        if is(ty, TRANSPARENT) {
+            if self.is_list(doc, k, owner) {
+                self.list_items(r, k, out, owner);
+            } else {
+                self.children(r, k, out, owner);
+            }
+            return;
+        }
+        if let Some(id) = self.id_of(k) {
+            out.push(element_ref(id));
+        }
+    }
+
+    /// The children of `k` in the order it shows them: a `<sort>` or
+    /// `<shuffle>` of components (LISTS-2.5) in its `componentOrder`, the
+    /// cells after its entries, one per child; any other in the table's
+    /// order.
+    fn in_order<'d>(&self, r: &mut Reader<'d>, k: CompIdx) -> Vec<Child<'d>> {
+        let doc = r.doc;
+        let children: Vec<Child<'d>> = doc.children(k).collect();
+        if prop_cell(doc, k, "inOrderOfComponents").is_none()
+            || r.num(k, "inOrderOfComponents") != 1.0
+        {
+            return children;
+        }
+        // A copied list of components among them is its items: in this
+        // mode no other `group` is an operand.
+        fn flat<'d>(doc: &'d Document, kids: Vec<Child<'d>>, out: &mut Vec<Child<'d>>) {
+            for ch in kids {
+                match ch {
+                    Child::Component(g) if is_tag(doc, g, "group") => {
+                        flat(doc, doc.children(g).collect(), out)
+                    }
+                    Child::Component(_) => out.push(ch),
+                    Child::Text(_) => {}
+                }
+            }
+        }
+        let mut items = Vec::new();
+        flat(doc, children.clone(), &mut items);
+        let cells = list_cells(doc, k);
+        let n = items.len();
+        // As JavaScript's `slice(cells.length - n)`.
+        let len = cells.len();
+        let start = if len >= n {
+            len - n
+        } else {
+            (2 * len).saturating_sub(n)
+        };
+        let order: Vec<f64> = cells
+            .get(start..)
+            .unwrap_or(&[])
+            .iter()
+            .map(|&cell| r.cell(cell))
+            .collect();
+        let shown: Vec<Child<'d>> = order
+            .into_iter()
+            .filter_map(|at| {
+                (at.fract() == 0.0 && at >= 1.0)
+                    .then(|| items.get(at as usize - 1).copied())
+                    .flatten()
+            })
+            .collect();
+        if shown.len() == n { shown } else { children }
+    }
+
+    /// Whether `k`, which stands as its children, shows them as a list: a
+    /// repeat, a select or a collect unless `asList="false"`, a group only
+    /// with `asList`, and never inside a graph.
+    fn is_list(&self, doc: &Document, k: CompIdx, owner: CompIdx) -> bool {
+        if contract(doc.component_type(owner)).is_some_and(|c| c.graph) {
+            return false;
+        }
+        if let Some(as_list) = doc.attr_through(k, "asList") {
+            return !as_list.trim().eq_ignore_ascii_case("false");
+        }
+        is(doc.component_type(k), LIST_LIKE)
+    }
+
+    /// The items of a list-like `k` into `out`, comma-separated: each
+    /// iteration or pick (the children of one scope) is one item, each
+    /// gathered or grouped child one. An empty item is skipped; a block
+    /// item turns the commas off for the whole list.
+    fn list_items<'d>(
+        &mut self,
+        r: &mut Reader<'d>,
+        k: CompIdx,
+        out: &mut Vec<FlatDastContent>,
+        owner: CompIdx,
+    ) {
+        let doc = r.doc;
+        let by_scope = is(doc.component_type(k), PER_SCOPE);
+        let mut items: Vec<Vec<FlatDastContent>> = Vec::new();
+        let mut last_scope = None;
+        for child in self.in_order(r, k) {
+            let scope = match child {
+                Child::Component(c) if by_scope => Some(doc.components.scope[c.index()]),
+                _ => None,
+            };
+            let mut part = Vec::new();
+            self.child(r, child, &mut part, owner);
+            if part.is_empty() {
+                continue;
+            }
+            // The space between two gathered or grouped children is no item.
+            if !by_scope && part.iter().all(is_space) {
+                continue;
+            }
+            match items.last_mut() {
+                Some(last) if scope.is_some() && scope == last_scope => last.extend(part),
+                _ => items.push(part),
+            }
+            last_scope = scope;
+        }
+        // Whitespace around an item is layout, not an item (LISTS-1.1). Of
+        // gathered or grouped children, only the whitespace a comma takes
+        // the place of goes.
+        let count = items.len();
+        for (i, item) in items.iter_mut().enumerate() {
+            let first = by_scope || i > 0;
+            let last = by_scope || i + 1 < count;
+            if first {
+                let lead = item.iter().take_while(|e| is_space(e)).count();
+                item.drain(..lead);
+            }
+            if last {
+                while item.last().is_some_and(is_space) {
+                    item.pop();
+                }
+            }
+        }
+        items.retain(|item| !item.is_empty());
+        let block = items.iter().flatten().any(|e| match e {
+            FlatDastContent::Element(e) => self
+                .component_of(e.id)
+                .is_some_and(|c| is(doc.component_type(c), BLOCK)),
+            FlatDastContent::Text(_) => false,
+        });
+        for (i, item) in items.into_iter().enumerate() {
+            if i > 0 && !block {
+                out.push(FlatDastContent::Text(", ".into()));
+            }
+            out.extend(item);
+        }
+    }
+}
+
+/// Whether the children of `c` are in a graph, given whether `c` is.
+fn child_in_graph(doc: &Document, c: CompIdx, in_graph: bool) -> bool {
+    in_graph || contract(doc.component_type(c)).is_some_and(|k| k.graph)
+}
+
+fn is_space(e: &FlatDastContent) -> bool {
+    matches!(e, FlatDastContent::Text(t) if t.trim().is_empty())
+}
+
+/// A diagnostic's node in an error box's key: its index, or nothing.
+fn node_text(node: Option<crate::dast::NodeId>) -> String {
+    node.map(|n| n.get().to_string()).unwrap_or_default()
+}
