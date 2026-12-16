@@ -4,6 +4,10 @@
 
 use crate::compile::*;
 
+/// The child tags a reference reads as a prop of their parent, the last of
+/// them, when the parent's type has no prop of the name (ADR 0075).
+const CHILD_PROPS: &[&str] = &["label", "title", "caption", "shortDescription"];
+
 /// What a reference names, as far as the templates tell: its type, and
 /// the last element its path named.
 pub(in crate::compile) type RefTarget = (Option<ComponentType>, Option<(TemplateId, ElemId)>);
@@ -118,11 +122,13 @@ impl<'a> SourceReader<'a> {
         last.map(|e| (self.template_up(t, plan.hops), e))
     }
 
-    /// The last `<label>` child of element `e` of template `t`, as written,
-    /// when its type has no prop named `label` (ADR 0075).
-    fn label_child(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+    /// The last `<name>` child of element `e` of template `t`, as written,
+    /// for a `name` of [`CHILD_PROPS`], when its type has no prop of that
+    /// name (ADR 0075): `$P.label`, `$s.title`, `$f.caption`,
+    /// `$g.shortDescription`.
+    fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
         let el = &self.outlined(t).elems[e.index()];
-        if el.component_type.prop_index("label").is_some() {
+        if !CHILD_PROPS.contains(&name) || el.component_type.prop_index(name).is_some() {
             return None;
         }
         el.children.iter().rev().find_map(|ch| match *ch {
@@ -130,7 +136,7 @@ impl<'a> SourceReader<'a> {
                 let node = self.outlined(t).elems[k.index()].node;
                 (node != NodeId::NONE
                     && self.dast.kind(node) == NodeKind::Element
-                    && self.dast.str(node) == "label")
+                    && self.dast.str(node) == name)
                     .then_some(k)
             }
             _ => None,
@@ -635,14 +641,15 @@ impl<'a> SourceReader<'a> {
                     }
                     // `$P.label` of a type with no `label` prop: its
                     // `<label>` child, the last, a component of it (ADR
-                    // 0024, ADR 0075), read as any reference to one is.
+                    // 0024, ADR 0075), read as any reference to one is; a
+                    // title, a caption and a short description the same.
                     At::Elem(e)
-                        if let Some(label) = (!after_iface && name == "label")
-                            .then(|| self.label_child(cur_t, e))
+                        if let Some(child) = (!after_iface)
+                            .then(|| self.prop_child(cur_t, e, name))
                             .flatten() =>
                     {
-                        steps.push(Step::Elem(label));
-                        at = At::Elem(label);
+                        steps.push(Step::Elem(child));
+                        at = At::Elem(child);
                     }
                     At::Elem(e) => {
                         let component_type = self.outlined(cur_t).elems[e.index()].component_type;

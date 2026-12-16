@@ -31,8 +31,9 @@ component! {
     planner: Plan(plan),
 }
 
-/// Its value: its children's text joined ([`PlanCtx::children_joined`]).
-fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+/// Its value: its children's text joined ([`PlanCtx::children_joined`]):
+/// a label's, and a short description's.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     let value = match ctx.children_joined(&mut wiring)? {
         Some(source) => Wire::from(source),

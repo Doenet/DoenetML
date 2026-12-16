@@ -1,6 +1,7 @@
 //! `$P.label` (ADR 0075): a reference to a component's `<label>` child,
 //! which ADR 0024 makes a component of it, read as any reference to that
-//! label is: in text, its text.
+//! label is: in text, its text. A `<title>`, a `<caption>` and a
+//! `<shortDescription>` child are read the same way (#2866).
 
 mod common;
 use cells_core::Document;
@@ -31,4 +32,29 @@ fn a_label_reference_reads_the_label_child() {
     assert_eq!(text(&doc, "q"), "Q is 3");
     doc.request(&[req(&doc, "n", "value", 4.0)]);
     assert_eq!(text(&doc, "q"), "Q is 4");
+}
+
+/// `$s.title`, `$f.caption` and `$g.shortDescription` read the child of
+/// that tag, the last of two, as `$P.label` reads a label (#2866).
+#[test]
+fn a_title_caption_or_short_description_reads_the_child() {
+    let doc = load(
+        r#"<section name="s"><title>A</title><title>B</title><p>x</p></section>
+           <figure name="f"><caption>first</caption><caption>last</caption><p>y</p></figure>
+           <graph name="g"><shortDescription>points</shortDescription></graph>
+           <p name="t">$s.title</p>
+           <p name="c">$f.caption</p>
+           <p name="d">$g.shortDescription</p>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unknown-prop"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(text(&doc, "t"), "B");
+    assert_eq!(text(&doc, "c"), "last");
+    assert_eq!(text(&doc, "d"), "points");
 }

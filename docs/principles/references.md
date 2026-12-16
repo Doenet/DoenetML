@@ -894,8 +894,6 @@ expectedFailures:
 name: of two short descriptions, the last is used
 doenetML: <graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>
 expect: { shows: "[graph] B" }
-expectedFailures:
-    cells: { ref: "#3163", reason: no shortDescription property }
 ```
 
 ```yaml case

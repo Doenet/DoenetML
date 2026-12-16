@@ -251,8 +251,6 @@ collects in one build; a name after a collect differs between the builds).
 name: a repeat of values is indexed and counted as its items
 doenetML: <repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat><p>$r[2] $r.numItems</p>
 expect: { shows: "1, 4, 9 4 3" }
-expectedFailures:
-    cells: { ref: "#3163", reason: no `numItems` there }
 ```
 
 ```yaml case
@@ -462,8 +460,6 @@ through a group holding a list, and `$r[2].g.P` from outside a repeat, are silen
 name: an index then a name reaches into an item
 doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>
 expect: { shows: "(1, 0), (2, 0) 2 2" }
-expectedFailures:
-    cells: { ref: "#3163", reason: no `numItems` there }
 ```
 
 ```yaml case
@@ -509,8 +505,6 @@ doenetML: <list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>
 expect:
     shows: 1, 2 2
     diagnostics: []
-expectedFailures:
-    cells: { ref: "#3163", reason: "`$l.maxNumber` is an error: the list has no such prop" }
 ```
 
 ```yaml case

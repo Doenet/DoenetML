@@ -186,12 +186,25 @@ pub mod document {
     pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
 }
 
-containers! {
-    /// `<shortDescription>`: the accessible description of its parent (a
-    /// graph, an input); text, not rendered in place.
-    short_description: ["shortDescription"] {
+pub(crate) mod short_description {
+    use crate::components::define::*;
+
+    component! {
+        /// `<shortDescription>`: the accessible description of its parent
+        /// (a graph, an input), not rendered in place; its text a value a
+        /// reference reads, as a label's is (ADR 0075):
+        /// `$g.shortDescription` is that text.
+        tags: ["shortDescription"],
+        flags: [container, copyable],
         renders: Never,
-    };
+        reads_as: Text,
+        structure: Transparent,
+        default_prop: value,
+        props {
+            value: by_planner { text },
+        }
+        planner: Plan(crate::components::containers::label::plan),
+    }
 }
 
 pub(crate) mod error {
