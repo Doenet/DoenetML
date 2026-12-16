@@ -671,8 +671,9 @@ position still counts them. Points and vectors sort as they are. Objects and con
 a math: to sort it with maths, write `<math><m>…</m></math>`.
 
 **An input written as an item is an error** at load, at the input: it is shown where it is
-written, and a list shows no children. Write it outside with a name and put `$name` in the list.
-This holds for every tag that reads its children rather than showing them (REFERENCES-1.3).
+written, and a list shows no children. The item shows `＿`, and the error box follows the list
+(DIAGNOSTICS-2.5). Write it outside with a name and put `$name` in the list. This holds for every
+tag that reads its children rather than showing them (REFERENCES-1.3).
 
 **Examples.**
 
@@ -687,7 +688,7 @@ This holds for every tag that reads its children rather than showing them (REFER
 | `<sort><p>b</p><p>a</p></sort>`                                                                                                                        | shows an error box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
 | `<sort sortByProp="text"><p>b</p><p>a</p></sort>`                                                                                                      | shows `a b`                                                                           |
 | `<sort>$nothing 3 1</sort>`                                                                                                                            | shows `1, 3, ＿` and an error box; an error at `$nothing`                                    |
-| `<list><mathInput/></list>`                                                                                                                            | shows an error box; an error at `<mathInput/>` (today `e0100`)                               |
+| `<list><mathInput/></list>`                                                                                                                            | shows `＿` and an error box; an error at `<mathInput/>` (today `e0100`)                       |
 | `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                      |
 
 **Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
@@ -1877,7 +1878,7 @@ Two-dimensional data is a repeat, or groups of several named components (`$l[2].
 **Why.** Joining a list inside a group would surprise whoever meant two dimensions, and treating it
 as one item would decide a question not decided yet. As errors, nothing relies on either.
 
-**Related.** LISTS-2.4, LISTS-2.5, LISTS-1.8.
+**Related.** LISTS-2.3, LISTS-2.4, LISTS-2.5, LISTS-2.8, LISTS-1.8, DIAGNOSTICS-2.5.
 
 **Status.** Known violations: #2847 (these forms are joined, with no error, in a `<list>`, a
 `<sort>` or a `<shuffle>`; in a list with a `type`, a group of several is read as separate entries,
@@ -1945,7 +1946,7 @@ expect:
         - { level: error, marks: <group><select numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></group> }
 expectedFailures:
     js: { ref: "#2847", reason: "joined, with no error" }
-    cells: { ref: "#3309", reason: "the `3` after the group is dropped, with no diagnostic of its own; one error at the <list>, for another reason: the group has no default prop" }
+    cells: { ref: "#3163", reason: "one error at the <list>, for another reason: the group has no default prop" }
 ```
 
 ```yaml case
