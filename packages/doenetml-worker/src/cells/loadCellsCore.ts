@@ -105,6 +105,19 @@ export type CellsLoadOptions = {
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
 export async function loadCellsDocument(
     dast: DastRoot,
+    options: CellsLoadOptions = {},
+): Promise<CellsBridge> {
+    const memory = await initCellsCore();
+    return loadCellsDocumentNow(memory, dast, options);
+}
+
+/**
+ * `loadCellsDocument` once the wasm is instantiated (`initCellsCore`'s
+ * `memory`): synchronous, as the core API's document loads (ADR 0120).
+ */
+export function loadCellsDocumentNow(
+    memory: WebAssembly.Memory,
+    dast: DastRoot,
     {
         seed = 0,
         variant,
@@ -114,8 +127,7 @@ export async function loadCellsDocument(
         prune,
         words,
     }: CellsLoadOptions = {},
-): Promise<CellsBridge> {
-    const memory = await initCellsCore();
+): CellsBridge {
     const start = performance.now();
     // The binary wire format (ADR 0002), which the core reads faster than
     // JSON and which takes a fraction of `JSON.stringify`'s time to write

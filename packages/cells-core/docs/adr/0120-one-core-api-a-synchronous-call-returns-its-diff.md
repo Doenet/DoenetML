@@ -608,7 +608,13 @@ interface DoenetDocument {
 A read changes nothing, so the invariant holds. The headless grader, the
 principle cases and the docs examples use these reads now, through
 `HeadlessCore`; here they lose their promises. `readProperties` reads the
-schema's public properties and nothing else.
+schema's public properties and nothing else. It never returns a value the
+core did not compute. A document that renders is pruned: it computes only
+what its renderers and graders read (as the viewer's does), so a property
+nothing reads is refused, naming the pruning, rather than read stale. A
+document made with `render: false` computes every property, so a host that
+reads properties freely uses one; computing a pruned property on demand is
+a later optimisation, not part of the contract.
 
 **Credit is as last submitted.** There is no "credit if submitted now".
 Grading uses the credit each answer has as last submitted. To learn what a
