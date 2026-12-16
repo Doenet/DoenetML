@@ -526,7 +526,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/label.mdx#8c009cb2ba": {
-        ref: "#2995",
+        ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/label.mdx#9c56f5145f": {
@@ -734,7 +734,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'showCoordsWhenDragging' is not supported on <point> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/point.mdx#a1c297c023": {
-        ref: "#2995",
+        ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <booleanInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/polygon.mdx#590fa9e175": {
@@ -878,7 +878,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'width' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/textInput.mdx#089a6f3eb8": {
-        ref: "#2995",
+        ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/textInput.mdx#0e4cda715f": {
@@ -906,7 +906,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/textInput.mdx#d11cc77237": {
-        ref: "#2995",
+        ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/textInput.mdx#df42a1b0a2": {

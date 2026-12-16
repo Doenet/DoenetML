@@ -26,6 +26,17 @@ the binding's generated signatures take their place.
 
 ## Status
 
-This is migration step 1: the types, with no implementation. The package is
-internal (private, not published); it is built, published and used when the
-API is ready, at the cut-over (ADR 0120, Migration). Nothing imports it yet.
+Migration step 3 is under way. The cells core implements the API in
+`src/cells/`: loading a core (`loadCore`), a document's load, its reads, its
+state and the host's calls. The verbs, credit and property requests come
+next, then time. The document imports the cells bridge, the loader and their
+helpers from `packages/doenetml-worker/src/cells` until the cut-over moves
+them here.
+
+The package is internal (private, not published). It is published when the
+API is ready, at the cut-over (ADR 0120, Migration).
+
+## Tests
+
+`npm test -w @doenet/doenetml-core` runs the document through the API alone,
+on the cells core's test build (`pkg-test/`, which it builds first).

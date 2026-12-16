@@ -124,7 +124,12 @@ steps:
       value: "5"
       expect: { shows: "5 4 [5]" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "bindValueTo is used: the input shows 4, and typing writes k" }
+    cells:
+        ref: "#3163"
+        reason: "bindValueTo is used: the input shows 4, and typing writes k"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -143,7 +148,11 @@ steps:
       value: x
       expect: { shows: "3 [3]" }
 expectedFailures:
-    js: { ref: "#3202", reason: "the number takes the entry as NaN, and the input goes blank" }
+    js:
+        ref: "#3202"
+        reason: "the number takes the entry as NaN, and the input goes blank"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -156,8 +165,16 @@ steps:
       value: ""
       expect: { shows: "3 [3]" }
 expectedFailures:
-    js: { ref: "#3202", reason: the number takes the blank as NaN }
-    cells: { ref: "#3202", reason: the number takes the blank as NaN }
+    js:
+        ref: "#3202"
+        reason: "the number takes the blank as NaN"
+        fails:
+            - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#3202"
+        reason: "the number takes the blank as NaN"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -193,8 +210,18 @@ steps:
                 marks: <mathInput name="mi">$m</mathInput>
                 quotes: [$m]
 expectedFailures:
-    js: { ref: "#3178", reason: "no warning: the input snaps back silently" }
-    cells: { ref: "#3178", reason: "no warning: the input snaps back silently" }
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -202,7 +229,12 @@ name: "a disabled input bound to a fixed value only shows it: no warning"
 doenetML: <math name="m" fixed>1</math><mathInput name="mi" disabled>$m</mathInput>
 expect: { shows: "1 [1]" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "disabled isn't supported on <mathInput>: an error" }
+    cells:
+        ref: "#3163"
+        reason: "disabled isn't supported on <mathInput>: an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" disabled>$m</'
 ```
 
 ```yaml case
@@ -253,6 +285,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -272,6 +308,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -287,6 +327,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -303,7 +347,11 @@ steps:
       value: y,z
       expect: { shows: "y [y]" }
 expectedFailures:
-    cells: { ref: "#3163", reason: typing two entries makes the math a list of two }
+    cells:
+        ref: "#3163"
+        reason: "typing two entries makes the math a list of two"
+        fails:
+            - "after step 2 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension
@@ -380,8 +428,10 @@ steps:
       expect: { shows: "(1,2,3), (4,5,6)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#2989"
         reason: "each entry keeps its dimension, cut to two coordinates: (1, 2), (4, 5)"
+        fails:
+            - "after step 1 (click): shows"
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set
@@ -521,7 +571,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: it shows (4, 3), simplified, and reports an info that the binding meets a power
+        reason: "it shows (4, 3), simplified, and reports an info that the binding meets a power"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -534,7 +589,11 @@ steps:
       to: [7, 8]
       expect: { shows: "1 2 8 [graph]" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the sum of two changeable values is written: a becomes 5" }
+    cells:
+        ref: "#3163"
+        reason: "the sum of two changeable values is written: a becomes 5"
+        fails:
+            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -605,8 +664,20 @@ steps:
                 marks: <mathInput name="mi">$m</mathInput>
                 quotes: [$m]
 expectedFailures:
-    js: { ref: "#3178", reason: "no warning: the input snaps back silently" }
-    cells: { ref: "#3178", reason: "an info at the input, not a warning" }
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "an info at the input, not a warning"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -629,8 +700,19 @@ steps:
                 marks: <mathInput name="mi">$m</mathInput>
                 quotes: [$m]
 expectedFailures:
-    js: { ref: "#3178", reason: "no warning: the input snaps back silently" }
-    cells: { ref: "#3178", reason: "no warning, and typing writes a: a becomes 8" }
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning, and typing writes a: a becomes 8"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -653,8 +735,18 @@ steps:
                 marks: <textInput name="ti">$h</textInput>
                 quotes: [$h]
 expectedFailures:
-    js: { ref: "#3178", reason: "no warning: the input snaps back silently" }
-    cells: { ref: "#3178", reason: "no warning: the input snaps back silently" }
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<textInput name=\"ti\">$h</textInput>"'
+            - 'after step 1 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<textInput name=\"ti\">$h</textInput>"'
+            - 'after step 1 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
 ```
 
 ```yaml case
@@ -667,10 +759,18 @@ steps:
       value: false
       expect: { shows: "true false [false]" }
 expectedFailures:
-    js: { ref: "#3208", reason: "not doesn't run backward: the input snaps back" }
+    js:
+        ref: "#3208"
+        reason: "not doesn't run backward: the input snaps back"
+        fails:
+            - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3208"
         reason: "not doesn't run backward: an info at the input, and it snaps back"
+        fails:
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$nb</'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$nb</'
 ```
 
 ```yaml case
@@ -686,9 +786,19 @@ expectedFailures:
     js:
         ref: "#3211, #3208"
         reason: "xor in an expression isn't read as an operator (#3211): x is false, and the input snaps back"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3211, #3208"
         reason: "xor in an expression isn't read as an operator (#3211): x is false, a warning at $b and an info at the input"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning doenet-w0203 at "$b"'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$b"'
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
 ```
 
 ```yaml case
@@ -711,10 +821,22 @@ steps:
                 marks: <booleanInput name="bi">$x</booleanInput>
                 quotes: [$x]
 expectedFailures:
-    js: { ref: "#3178", reason: "no warning: the input snaps back silently" }
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</'
     cells:
         ref: "#3178, #3211"
-        reason: an info at the input, not a warning; xor in an expression isn't read as an operator, a warning at $a
+        reason: "an info at the input, not a warning; xor in an expression isn't read as an operator, a warning at $a"
+        fails:
+            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</'
+            - 'after the load: unexpected warning doenet-w0203 at "$a"'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$a"'
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
@@ -748,7 +870,11 @@ steps:
       to: [3, 5]
       expect: { shows: "3 [graph]" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the last write wins: a becomes 5" }
+    cells:
+        ref: "#3328"
+        reason: "the last write wins: a becomes 5"
+        fails:
+            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -763,7 +889,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: a warning that the request reaches a twice, and the edit is refused
+        reason: "a warning that the request reaches a twice, and the edit is refused"
+        fails:
+            - 'after the load: unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\">$m</mathInput>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ### INTERACTION-1.4: dragging a whole object moves it rigidly, or not at all
@@ -842,7 +972,11 @@ steps:
       to: [[2, 1], [3, 3]]
       expect: { shows: "2 [graph]" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the drag is refused: x stays 1" }
+    cells:
+        ref: "#3163"
+        reason: "the drag is refused: x stays 1"
+        fails:
+            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -868,7 +1002,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: the drag moves B to (2, 1), the fixed point that isn't a number left behind
+        reason: "the drag moves B to (2, 1), the fixed point that isn't a number left behind"
+        fails:
+            - "after step 1 (drag): shows"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
@@ -910,7 +1046,11 @@ steps:
       value: "3.7"
       expect: { shows: "4 [4]" }
 expectedFailures:
-    js: { ref: "#3220", reason: "the value typed is written to n, not the rounded value" }
+    js:
+        ref: "#3220"
+        reason: "the value typed is written to n, not the rounded value"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -923,7 +1063,11 @@ steps:
       value: "3.7"
       expect: { shows: "3 [3]" }
 expectedFailures:
-    js: { ref: "#3220", reason: "the value typed is written to n, not the floor" }
+    js:
+        ref: "#3220"
+        reason: "the value typed is written to n, not the floor"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -936,7 +1080,11 @@ steps:
       value: "3.2"
       expect: { shows: "4 [4]" }
 expectedFailures:
-    js: { ref: "#3220", reason: "the value typed is written to n, not the ceil" }
+    js:
+        ref: "#3220"
+        reason: "the value typed is written to n, not the ceil"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -971,8 +1119,16 @@ steps:
       value: "3.7"
       expect: { shows: "4 [4]" }
 expectedFailures:
-    js: { ref: "#3220", reason: n takes 3.7 and keeps it; the slider snaps only what it shows }
-    cells: { ref: "#3220", reason: n takes 3.7 and keeps it; the slider snaps only what it shows }
+    js:
+        ref: "#3220"
+        reason: "n takes 3.7 and keeps it; the slider snaps only what it shows"
+        fails:
+            - "after step 1 (typeMath): shows"
+    cells:
+        ref: "#3220"
+        reason: "n takes 3.7 and keeps it; the slider snaps only what it shows"
+        fails:
+            - "after step 1 (typeMath): shows"
 ```
 
 ### INTERACTION-1.5: what blocks a change
