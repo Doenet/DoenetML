@@ -695,7 +695,10 @@ function inIteration(
     if (!list || !ITERATION_LISTS.includes(list.componentType)) {
         return { resolution, path };
     }
-    const iteration = iterationOf(core._components[list.parentIdx], origin);
+    const iteration = iterationOf(
+        core._components[list.parentIdx],
+        enclosing(core, origin),
+    );
     if (iteration !== undefined) {
         const entry = { value: [`${iteration + 1}`] };
         const [first, ...rest] = path;
@@ -713,14 +716,30 @@ function inIteration(
     return { resolution, path };
 }
 
-/** Which iteration of `repeat` `origin` is in, numbered from 0, or
- * `undefined` if it is in none. */
-function iterationOf(repeat: any, origin: any): number | undefined {
+/**
+ * The indices of `origin` and of each component it is in, up to the
+ * document: a component a composite made (a repeat's iteration, or what a
+ * group in it holds) is in that composite, and any other in its parent.
+ * Their `ancestors` list only the parents, which are the composite's own.
+ */
+function enclosing(core: Core, origin: any): number[] {
+    const indices: number[] = [];
+    for (
+        let component = origin;
+        component && !indices.includes(component.componentIdx);
+        component =
+            component.replacementOf ?? core._components[component.parentIdx]
+    ) {
+        indices.push(component.componentIdx);
+    }
+    return indices;
+}
+
+/** Which iteration of `repeat` the first of `indices` (`enclosing`) is in,
+ * numbered from 0, or `undefined` if it is in none. */
+function iterationOf(repeat: any, indices: number[]): number | undefined {
     const replacements: any[] = repeat?.replacements ?? [];
-    for (const idx of [
-        origin.componentIdx,
-        ...origin.ancestors.map((a: any) => a.componentIdx),
-    ]) {
+    for (const idx of indices) {
         const iteration = replacements.findIndex(
             (replacement) => replacement?.componentIdx === idx,
         );
@@ -758,10 +777,8 @@ async function unreadIterationValue({
     ) {
         return undefined;
     }
-    for (const idx of [
-        origin.componentIdx,
-        ...origin.ancestors.map((a: any) => a.componentIdx),
-    ]) {
+    const indices = enclosing(core, origin);
+    for (const idx of indices) {
         const repeat = core._components[idx]?.replacementOf;
         if (
             repeat?.componentType !== "repeat" &&
@@ -769,7 +786,7 @@ async function unreadIterationValue({
         ) {
             continue;
         }
-        const iteration = iterationOf(repeat, origin);
+        const iteration = iterationOf(repeat, indices);
         if (iteration === undefined) continue;
         const name = path[0].name;
         let componentType: string | undefined;
@@ -785,7 +802,8 @@ async function unreadIterationValue({
             componentType = type === "letters" ? "text" : type;
             value = (await repeat.stateValues.forValues)[iteration];
         }
-        if (componentType === undefined) return undefined;
+        // not this repeat's: perhaps a repeat this one is in
+        if (componentType === undefined) continue;
         return {
             type: "serialized",
             componentType,

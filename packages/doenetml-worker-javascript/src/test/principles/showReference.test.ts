@@ -387,6 +387,26 @@ describe.skipIf(SKIP)("showReference on the JavaScript core", () => {
         await core.terminate();
     });
 
+    it("resolves a repeat's value and index from inside an iteration, and of a repeat the iteration is in", async () => {
+        // `i` is read, so the repeat holds the indices as one list; `w` is
+        // not, so the outer repeat holds its values nowhere
+        const core = await jsCore(`
+<repeat name="r" for="a b" valueName="v" indexName="i"><p name="q">$v $i <text name="t">z</text></p></repeat>
+<repeatForSequence name="o" from="1" to="2" valueName="w"><repeat name="inner" for="c d" valueName="u"><p name="q2">$u</p></repeat></repeatForSequence>
+`);
+        expect((await ask(core, "$i", "$r[2].q")).value).toEqual([
+            { componentType: "integer", value: 2 },
+        ]);
+        expect((await ask(core, "$i", "$r[2].q.t")).shows).toBe("2");
+        expect((await ask(core, "$v", "$r[2].q.t")).shows).toBe("b");
+        expect((await ask(core, "$w", "$o[2].inner[1]")).value).toEqual([
+            { componentType: "number", value: 2 },
+        ]);
+        expect((await ask(core, "$w", "$o[2].inner[1].q2")).shows).toBe("2");
+        expect((await ask(core, "$u", "$o[2].inner[2].q2")).shows).toBe("d");
+        await core.terminate();
+    });
+
     it("leaves a component made from its content, which the <setup> route changes", async () => {
         const doenetML = `<point name="P"/><math name="m">x+1</math><text name="t">ab</text>`;
         const core = await jsCore(doenetML);
