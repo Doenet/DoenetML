@@ -28,6 +28,7 @@ import {
     PER_SCOPE,
     Reads,
     revealsOnRequest,
+    shownItems,
     TRANSPARENT,
 } from "./contracts";
 import { resolveRendererAction } from "./actions";
@@ -733,6 +734,15 @@ export class CellsBridge {
             }
             this._componentById.set(id, c);
             this._idByComponent.set(c, id);
+            // The items whose order the display shuffles take their ids
+            // in the order shown, so the ids do not tell the order they
+            // were written in (#3307).
+            for (const k of shownItems(this.table, c, (cell) =>
+                this.table.value(cell),
+            ) ?? []) {
+                const node = this.table.node(k);
+                if (node !== NONE) visit(k, `${node}:${this.table.scope(k)}`);
+            }
             // A component the compile made has no DAST node: it is keyed by
             // its parent's key, its type and its place among such siblings.
             const made = new Map<string, number>();
@@ -1031,6 +1041,20 @@ export class CellsBridge {
         k: number,
     ): ({ component: number } | { text: string })[] {
         const children = [...this.table.children(k)];
+        // A choice input's choices as shown, not as written (#3307).
+        if (this.table.componentType(k) === "choiceInput") {
+            const shown = shownItems(this.table, k, (cell) => reads.cell(cell));
+            if (shown) {
+                const items = new Set(shown);
+                return [
+                    ...children.filter(
+                        (ch) =>
+                            !("component" in ch) || !items.has(ch.component),
+                    ),
+                    ...shown.map((component) => ({ component })),
+                ];
+            }
+        }
         if (
             this.table.cell(k, "inOrderOfComponents") === undefined ||
             reads.num(k, "inOrderOfComponents") !== 1

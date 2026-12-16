@@ -17,8 +17,9 @@
  *   The branches of a `<select>` and of a `<conditionalContent>`'s cases
  *   are marked too, by branch: no more of them may show at once than the
  *   select picks (its literal `numToSelect`, or 1) or one case.
- * - **Order.** Whether the order an author wrote a choice input's choices
- *   or a Parsons problem's blocks in can be read off what is sent.
+ * - **Order.** That the order an author wrote shuffled choices or a
+ *   Parsons problem's blocks in cannot be read off what is sent: neither
+ *   from the order they are sent in nor from their ids.
  *
  * Each word or number of a marked text becomes a marker, a number, so
  * the text keeps its shape wherever it lands (`(1,2)` stays a tuple,
@@ -333,26 +334,26 @@ function content(root: any, id: number): string {
 }
 
 /** The widgets of `root` whose order the display shuffles, each as the
- * contents of its choices or blocks in the order they are sent: a choice
- * input's choices in its children's order, a Parsons problem's blocks in
- * its `blocks`' order. */
-function sentOrders(root: any): string[][] {
-    const out: string[][] = [];
+ * contents of its choices or blocks in the two orders a viewer can read
+ * off what is sent: the order they are sent in (a choice input's
+ * children, a Parsons problem's `blocks`), and the order of their ids. */
+function sentOrders(root: any): [string[], string[]][] {
+    const out: [string[], string[]][] = [];
     for (const e of root.elements as any[]) {
         if (e?.type !== "element") continue;
-        if (e.name === "choiceInput") {
-            out.push(
-                (e.children ?? [])
-                    .filter((c: any) => typeof c !== "string")
-                    .map((c: any) => content(root, c.id)),
-            );
-        } else if (e.name === "parsons") {
-            out.push(
-                (e.data?.props?.blocks ?? []).map((id: number) =>
-                    content(root, id),
-                ),
-            );
-        }
+        const ids: number[] =
+            e.name === "choiceInput"
+                ? (e.children ?? [])
+                      .filter((c: any) => typeof c !== "string")
+                      .map((c: any) => c.id)
+                : e.name === "parsons"
+                  ? (e.data?.props?.blocks ?? [])
+                  : [];
+        if (ids.length === 0) continue;
+        out.push([
+            ids.map((id) => content(root, id)),
+            [...ids].sort((a, b) => a - b).map((id) => content(root, id)),
+        ]);
     }
     return out;
 }
@@ -368,7 +369,8 @@ function reverseShuffled(dast: DastRoot): boolean {
             (node.name === "choiceInput" &&
                 attrText(node, "shuffleOrder") !== undefined &&
                 attrText(node, "shuffleOrder")?.trim() !== "false") ||
-            node.name === "parsons";
+            (node.name === "parsons" &&
+                attrText(node, "shuffle")?.trim() !== "false");
         if (shuffled) {
             const item = node.name === "parsons" ? "block" : "choice";
             const places = node.children
@@ -416,15 +418,20 @@ async function orderRecoverable(source: Source): Promise<boolean | undefined> {
             sentOrders(b.flatDast()),
         ];
         let checked = false;
-        for (const [k, orderA] of ordersA.entries()) {
-            const orderB = ordersB[k];
-            if (!orderB || orderA.length < 3) continue;
-            if (new Set(orderA).size !== orderA.length) continue;
-            checked = true;
-            if (
-                JSON.stringify([...orderA].reverse()) === JSON.stringify(orderB)
-            ) {
-                return true;
+        for (const [k, widgetA] of ordersA.entries()) {
+            const widgetB = ordersB[k];
+            if (!widgetB) continue;
+            for (const which of [0, 1]) {
+                const [orderA, orderB] = [widgetA[which], widgetB[which]];
+                if (orderA.length < 3) continue;
+                if (new Set(orderA).size !== orderA.length) continue;
+                checked = true;
+                if (
+                    JSON.stringify([...orderA].reverse()) ===
+                    JSON.stringify(orderB)
+                ) {
+                    return true;
+                }
             }
         }
         return checked ? false : undefined;
@@ -525,19 +532,13 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
             expect((await checked()).length).toBeGreaterThan(0);
         }, 600_000);
 
-        // Expected to fail (#3307): choices and blocks are sent in the order
-        // the author wrote them, with ids in that order, and `choiceOrder`
-        // and `initialOrder` only permute what is drawn. Whether they are
-        // sent in display order instead is still to be decided.
-        it.fails(
-            "cannot be read off what is sent",
-            async () => {
-                const recoverable = (await checked())
-                    .filter(([, r]) => r)
-                    .map(([name]) => name);
-                expect(recoverable).toEqual([]);
-            },
-            600_000,
-        );
+        // Choices and blocks are sent as shown, with their ids assigned in
+        // that order, so the order they were written in is not (#3307).
+        it("cannot be read off what is sent", async () => {
+            const recoverable = (await checked())
+                .filter(([, r]) => r)
+                .map(([name]) => name);
+            expect(recoverable).toEqual([]);
+        }, 600_000);
     });
 });
