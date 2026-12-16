@@ -102,6 +102,11 @@ pub struct Core {
     last_warnings: String,
     /// The ids of the load's `words` that were refused, as JSON.
     refused_words: String,
+    /// The flat DAST a viewer is sent (ADR 0120, step 5), once
+    /// `view_enable` asks for one: each tick then updates it.
+    view: Option<cells_core::view::View>,
+    /// The last tick's change to the view's flat DAST, as JSON.
+    last_view_diff: Option<String>,
 }
 
 #[wasm_bindgen]
@@ -163,6 +168,8 @@ impl Core {
             last_rebuild_failure_box: None,
             last_warnings: "[]".into(),
             refused_words,
+            view: None,
+            last_view_diff: None,
         })
     }
 
@@ -621,6 +628,9 @@ impl Core {
     /// One tick, its outcome recorded for the rebuild getters.
     fn act(&mut self, tick: impl FnOnce(&mut Document) -> cells_core::TickOutcome) -> Vec<u32> {
         let tick = tick(&mut self.doc);
+        self.last_view_diff = self.view.as_mut().map(|view| {
+            serde_json::to_string(&view.after_tick(&self.doc, &tick)).unwrap_or_default()
+        });
         self.last_rebuilt = tick.rebuilt;
         self.last_rebuild_error = tick.rebuild_error;
         self.last_rebuild_diagnostic = tick
@@ -997,6 +1007,13 @@ impl Core {
         self.doc.style_number(CompIdx::new(idx)).0
     }
 
+    /// Whether a reader may drag component `idx`: its `draggable` is not
+    /// 0 and neither `fixed` nor `fixLocation` holds it. False for no
+    /// component.
+    pub fn movable(&self, idx: u32) -> bool {
+        (idx as usize) < self.doc.n_components() && self.doc.movable(CompIdx::new(idx))
+    }
+
     /// The style of component `idx` (`selectedStyle`, ADR 0084), every
     /// key, as JSON: what its style number means in its scope's table,
     /// with its own override attributes over it. Empty for no component.
@@ -1130,6 +1147,51 @@ impl Core {
             .map(|&c| self.doc.cells.get(c as usize).copied().unwrap_or(f64::NAN))
             .collect();
         display_of(display).coords_latex(&values)
+    }
+
+    /// Keep the flat DAST a viewer is sent in the core (ADR 0120, step
+    /// 5): `flags` as the API's `Flags` JSON, `words` the words of the
+    /// document's language by tag, as JSON. Each tick from now on updates
+    /// it; `view_flat_dast_json` and `view_last_diff_json` read it.
+    pub fn view_enable(
+        &mut self,
+        flags: Option<String>,
+        words: Option<String>,
+    ) -> Result<(), JsError> {
+        let flags: cells_core::api::Flags = match flags {
+            Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
+            None => cells_core::api::Flags::default(),
+        };
+        let words: std::collections::HashMap<String, String> = match words {
+            Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
+            None => Default::default(),
+        };
+        self.view = Some(cells_core::view::View::new(
+            &self.doc,
+            (&flags).into(),
+            words,
+        ));
+        Ok(())
+    }
+
+    /// The view's flat DAST, as the API's `FlatDastRoot` JSON; none until
+    /// `view_enable`.
+    pub fn view_flat_dast_json(&mut self) -> Option<String> {
+        let view = self.view.as_mut()?;
+        serde_json::to_string(&view.flat_dast(&self.doc)).ok()
+    }
+
+    /// What the ticks since the last call changed in the view's flat
+    /// DAST, as the API's `FlatDastDiff` JSON, the latest tick's; none
+    /// when no tick ran or without a view.
+    pub fn view_take_diff_json(&mut self) -> Option<String> {
+        self.last_view_diff.take()
+    }
+
+    /// The tags of the types the view describes as the bridge does, as a
+    /// JSON array: what the parity check compares.
+    pub fn view_ported_tags_json() -> String {
+        serde_json::to_string(&cells_core::view::ported_tags()).unwrap_or_else(|_| "[]".into())
     }
 
     /// What the load reported about the elements it stamped, as a JSON array

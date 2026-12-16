@@ -223,24 +223,105 @@ spec! {
         expect { "m2.P.x" = 4, "m.P.x" = 3 }
     }
 
-    case "an extend of a module shows the same module" {
+    // An extend shows the same module, so it can't change an attribute
+    // the module declares: an error, and the extend is boxed
+    // (REFERENCES-1.9).
+    case "an extend of a module can't set its attribute" {
         doenet r#"<module name="m">
                     <moduleAttributes><text name="item">who?</text></moduleAttributes>
                     <text name="t">Hello $item!</text>
                   </module>
                   <module extend="$m" item="plant" name="m2" />"#;
-        expect { "m2.t.value" = "Hello who?!" }
-        diagnostics ["cells-unsupported-attribute"]
+        expect { "m.t.value" = "Hello who?!" }
+        diagnostics ["doenet-e0060"]
     }
 
-    case "an attribute its moduleAttributes does not declare is unsupported" {
+    // An attribute the module doesn't declare is one it doesn't have
+    // (DIAGNOSTICS-2.8): the copy is made without it.
+    case "an attribute its moduleAttributes does not declare is an error" {
         doenet r#"<module name="m">
                     <moduleAttributes><text name="item">who?</text></moduleAttributes>
                     <text name="t">Hello $item!</text>
                   </module>
                   <module copy="$m" thing="plant" name="m2" />"#;
         expect { "m2.t.value" = "Hello who?!" }
-        diagnostics ["cells-unsupported-attribute"]
+        diagnostics ["doenet-e0004"]
+    }
+
+    // A supplied value is the whole value: the default's `xs` gives way to
+    // it, and its other attributes stay (PLACEMENT-1.3).
+    case "a supplied point replaces the default's coordinates" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes>
+                    <point name="shown" copy="$P"/>
+                  </module>
+                  <module copy="$m" P="(3, 4)" name="m2" />"#;
+        expect { "m.P.x" = 1, "m.P.y" = 2, "m2.P.x" = 3, "m2.P.y" = 4 }
+    }
+
+    // A copy of a module's attribute pastes the module copy's value of it:
+    // what the copy was given, here a reference, so a change to the copy
+    // writes to what was passed (COPIES-1.5).
+    case "a copy of an attribute pastes what the module copy was given" {
+        doenet r#"<number name="initial">3</number>
+                  <module name="m">
+                    <moduleAttributes><number name="x0">5</number></moduleAttributes>
+                    <number name="x" copy="$x0"/>
+                    <graph><point name="P">($x, 0)</point></graph>
+                  </module>
+                  <module name="m2" copy="$m" x0="$initial"/>"#;
+        expect { "m.x.value" = 5, "m2.x.value" = 3 }
+        request { "m2.P.x" = 9 }
+        expect { "initial.value" = 9, "m2.x.value" = 9, "m.x.value" = 5 }
+    }
+
+    // An attribute whose reference is its own name would read the
+    // component it gives the content of: an error, and the attribute is
+    // ignored (NAMES-1.5).
+    case "an attribute naming itself is ignored, with an error" {
+        doenet r#"<module name="g" xmin="$xmin">
+                    <moduleAttributes><number name="xmin">1</number></moduleAttributes>
+                    <number name="shown">$xmin</number>
+                  </module>"#;
+        expect { "g.shown.value" = 1 }
+        diagnostics ["doenet-e0055"]
+    }
+
+    // One that reaches it by a longer path is a cycle, and the rest of
+    // the document is made (NAMES-1.7).
+    case "a copy's attribute reading the copy's own is a cycle" {
+        doenet r#"<module name="g">
+                    <moduleAttributes><number name="xmin">1</number></moduleAttributes>
+                    <number name="shown">$xmin</number>
+                  </module>
+                  <module copy="$g" name="m4" xmin="$m4.xmin"/>
+                  <number name="after">2</number>"#;
+        expect { "g.shown.value" = 1, "after.value" = 2 }
+        diagnostics ["doenet-e0005"]
+    }
+
+    // A declared boolean written with no value is true, as any boolean
+    // attribute written bare is (PLACEMENT-1.3).
+    case "a declared boolean written bare is true" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><boolean name="b">false</boolean></moduleAttributes>
+                    <boolean name="shown">$b</boolean>
+                  </module>
+                  <module copy="$m" b name="m2" />"#;
+        expect { "m.shown.value" = 0, "m2.shown.value" = 1 }
+    }
+
+    // Any other declared attribute needs a value: written empty, it is an
+    // error at the module, which keeps the default (PLACEMENT-1.3,
+    // DIAGNOSTICS-2.8).
+    case "a declared number written empty keeps its default, with an error" {
+        doenet r#"<module name="m">
+                    <moduleAttributes><number name="n">1</number></moduleAttributes>
+                    <number name="shown">$n</number>
+                  </module>
+                  <module copy="$m" n="" name="m2" />"#;
+        expect { "m2.shown.value" = 1 }
+        diagnostics ["doenet-e0072"]
     }
 
     // The current core's "a module attribute replaces a default whose

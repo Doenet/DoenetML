@@ -121,3 +121,18 @@ against the missing value; `<text hide>` likewise.
   show by the prop's owner's settings after their own, and a point's and
   a vector's text round (ADR 0107). The settings of an operator and a
   `<mathInput>` are still open.
+- *2026-12-16:* the inputs (`<mathInput>`, `<textInput>`,
+  `<booleanInput>`, `<choiceInput>`, `<numberInput>`, `<slider>`,
+  `<fractionInput>`, `<matrixInput>`) declare `hide` as a display
+  setting. A component made from its referent's value or a prop of it,
+  of another type (`$mi` of an input read as a math, a tag made from
+  `$t.value`), takes no `hide` from it: a value copy does not alias it,
+  and the walk through referents stops there (`Document::hidden_value`,
+  the bridge's `hiddenByHide`), so it shows wherever it is
+  (INHERITANCE-1.5); an extend, of the referent's type, keeps it. `hide`
+  is a boolean prop (`$t.hide` shows `true`). Where the source names
+  `hide` in a reference (`bindValueTo="$p.hide"`), a literal or unwritten
+  `hide` is a value a request may set (a given leaf, not given to start),
+  as `fixed` is (ADR 0087): a change through a bound input lands on the
+  element that writes it, or on the referent an extend that writes none
+  aliases (ATTRIBUTES-2.3, ATTRIBUTES-2.4).
