@@ -40,6 +40,7 @@ import {
 } from "./docHeadings";
 import type { PrincipleId } from "./registry";
 import { POINT_FIELDS, POINT_STYLE_FIELDS } from "./graphics";
+import { failsProblem, type NamedFailure } from "./namedFailures";
 
 type Level = "error" | "warning" | "info";
 
@@ -101,7 +102,10 @@ export type Step = (
     | { do: "load"; doenetML?: string; variant?: number }
 ) & { expect: Expectation };
 
-export type ExpectedFailure = { ref: string; reason: string };
+/** A core's known failure of a case: `ref` the issue that tracks it,
+ * `reason` one line on how it fails, and `fails` what fails, as substrings
+ * of the failure lines (`./namedFailures.ts`). */
+export type ExpectedFailure = NamedFailure;
 
 export type Case = {
     /** The ids it checks: its statement's first, then those its
@@ -139,6 +143,8 @@ const EXPECT_KEYS = new Set([
     "references",
 ]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
+const CORE_NAMES = new Set(["js", "cells"]);
+const EXPECTED_FAILURE_KEYS = new Set(["ref", "reason", "fails"]);
 const SHOWS_OF_KEYS = new Set(["name", "shows"]);
 
 /** What is wrong with a case's form, as sentences; none when it is
@@ -164,6 +170,9 @@ export function caseProblems(c: any): string[] {
         )
     ) {
         problems.push("principle is not an id or a list of ids");
+    }
+    if (c.expectedFailures !== undefined) {
+        problems.push(...expectedFailuresProblems(c.expectedFailures));
     }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
@@ -283,6 +292,40 @@ export function docsExpectationProblems(e: any): string[] {
     problems.push(
         ...caseProblems({ ...rest, name: "expectation", doenetML: "" }),
     );
+    return problems;
+}
+
+/** What is wrong with a case's `expectedFailures`, as sentences: each is
+ * under a core's name, with `ref` and `reason` text and `fails` a non-empty
+ * list of non-empty strings. */
+function expectedFailuresProblems(expectedFailures: unknown): string[] {
+    if (!isMapping(expectedFailures)) {
+        return ["expectedFailures is not a mapping from cores to failures"];
+    }
+    const problems: string[] = [];
+    for (const [core, failure] of Object.entries(expectedFailures)) {
+        const where = `expectedFailures.${core}`;
+        if (!CORE_NAMES.has(core)) {
+            problems.push(`${where}: unknown core "${core}"`);
+            continue;
+        }
+        if (!isMapping(failure)) {
+            problems.push(`${where} is not a mapping`);
+            continue;
+        }
+        for (const key of Object.keys(failure)) {
+            if (!EXPECTED_FAILURE_KEYS.has(key)) {
+                problems.push(`${where}: unknown key "${key}"`);
+            }
+        }
+        for (const key of ["ref", "reason"]) {
+            if (typeof failure[key] !== "string" || failure[key] === "") {
+                problems.push(`${where}: no ${key}`);
+            }
+        }
+        const form = failsProblem(failure.fails);
+        if (form) problems.push(`${where}: ${form}`);
+    }
     return problems;
 }
 
