@@ -1101,12 +1101,15 @@ impl Core {
 
     /// Keep the flat DAST a viewer is sent in the core (ADR 0120, step
     /// 5): `flags` as the API's `Flags` JSON, `words` the words of the
-    /// document's language by tag, as JSON. Each tick from now on updates
-    /// it; `view_flat_dast_json` and `view_last_diff_json` read it.
+    /// document's language by tag, as JSON, and `salt`, the host's entropy
+    /// (`Math.random()`), which keys the opaque html ids so they differ
+    /// from one run to the next. Each tick from now on updates it;
+    /// `view_flat_dast_json` and `view_take_diff_json` read it.
     pub fn view_enable(
         &mut self,
         flags: Option<String>,
         words: Option<String>,
+        salt: Option<f64>,
     ) -> Result<(), JsError> {
         let flags: cells_core::api::Flags = match flags {
             Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
@@ -1116,10 +1119,13 @@ impl Core {
             Some(json) => serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?,
             None => Default::default(),
         };
-        self.view = Some(cells_core::view::View::new(
+        // Every bit of a random double is entropy enough.
+        let salt = salt.map_or(0, f64::to_bits);
+        self.view = Some(cells_core::view::View::with_salt(
             &self.doc,
             (&flags).into(),
             words,
+            salt,
         ));
         Ok(())
     }

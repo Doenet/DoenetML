@@ -1118,10 +1118,20 @@ function toApiElement(element: BridgeElement): FlatDastElement {
         children: element.children,
         data: {
             id: element.data.id,
+            // The bridge's interim html id (#3354), until step 5 sends the
+            // core's own (ADR 0120).
+            ...(htmlIdOf(element) !== undefined
+                ? { htmlId: htmlIdOf(element) }
+                : {}),
             props: element.data.props ?? {},
             writable: [],
         },
     };
+}
+
+/** The html id the bridge gave an element, if any. */
+function htmlIdOf(element: BridgeElement): string | undefined {
+    return (element.data as { htmlId?: string }).htmlId;
 }
 
 /** A `@doenet/utils` record as the API's: the same fields. */
