@@ -82,7 +82,7 @@ impl View {
                 .map(|f| f(&mut r, c))
                 .unwrap_or_default();
             check_work_props(&mut r, c, &mut props);
-            self.display_props(tag, &mut props);
+            self.display_props(doc, c, &mut props);
             // A value in a graph is drawn at its anchor: those props come
             // with the graph types.
             self.children(&mut r, c, &mut children, c);

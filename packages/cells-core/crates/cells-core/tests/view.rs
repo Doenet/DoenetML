@@ -182,3 +182,25 @@ fn ids_stay_the_same_across_a_rebuild() {
     assert_eq!(v.id_of(doc.resolve_path("after").unwrap()), Some(after));
     assert!(!diff.elements.is_empty());
 }
+
+#[test]
+fn a_given_answer_is_withheld_as_a_solution_is() {
+    let doc = load(r#"<p>Question</p><givenAnswer name="g"><p>42</p></givenAnswer>"#).unwrap();
+    let none = DisplayFlags {
+        solution_display_mode: SolutionDisplayMode::None,
+        ..DisplayFlags::default()
+    };
+    let (_, withheld) = view(&doc, none);
+    assert_eq!(shown(&withheld), ["document", "p"]);
+    // Closed, it holds nothing yet.
+    let (v, closed) = view(&doc, DisplayFlags::default());
+    let g = v.id_of(doc.resolve_path("g").unwrap()).unwrap();
+    let FlatDastElement::Element { children, .. } = &closed.elements[&g] else {
+        panic!("a given answer");
+    };
+    assert!(
+        !children
+            .iter()
+            .any(|c| matches!(c, FlatDastContent::Element(_)))
+    );
+}
