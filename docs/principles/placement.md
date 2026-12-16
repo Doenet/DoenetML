@@ -338,12 +338,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#2978"
-        reason: "numToSelect from a module attribute is refused: a literal attribute (cells-banned)"
+        reason: "a module copy's count is the definition's, not the one it passes, and copyWithState gives no w0186"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<module copyWithState=\"$m\" k=\"4\"/>"'
-            - 'after the load: no info at "<selectFromSequence from=\"1\" to=\"$k\" numToSelect=\"$k\" sort/>"'
-            - 'after the load: unexpected error cells-banned at "<selectFromSequence from=\"1\"'
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown

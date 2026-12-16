@@ -396,11 +396,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2978"
-        reason: "numToSelect from a module attribute is refused: a literal attribute (cells-banned)"
+        reason: "copyWithState passing an attribute that reaches a carried choice gives no w0186"
         fails:
             - 'after the load: no warning at "<module copyWithState=\"$m\" k=\"4\"/>"'
-            - 'after the load: no info at "<selectFromSequence from=\"1\" to=\"100\" numToSelect=\"$k\"/>"'
-            - 'after the load: unexpected error cells-banned at "<selectFromSequence from=\"1\"'
 ```
 
 ## References in a copy

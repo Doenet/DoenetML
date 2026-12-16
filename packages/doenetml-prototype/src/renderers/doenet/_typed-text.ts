@@ -7,56 +7,48 @@ import React from "react";
  * The answers arrive later than the keystrokes, so a field that showed the
  * core's text would go back to an earlier text while the student types on
  * ("world" shown as "w", then "wr"...), and lose keystrokes. The field shows
- * what was typed instead, and keeps a list of the texts it has sent and not
- * yet seen back. A text from the core that is on the list is the echo of a
- * keystroke: it and the texts sent before it are done with, and the field
- * takes it only once nothing sent after it is waiting. Any other text is a
- * change from elsewhere (a reset, another input bound to the same value), and
- * the field shows it at once.
+ * what was typed instead, while any keystroke it sent is still unanswered.
+ * Each send is matched to its own answer, not to a text: `send` returns a
+ * promise that settles once the core's answer to that send is in the store.
+ * When the last one is answered, the field shows the text the core holds.
+ * That is the core's answer even when it differs from what was typed (a
+ * trimmed or normalised text, a bound value), and a keystroke that changed
+ * nothing leaves nothing waiting.
  *
- * A text sent that the core already held brings no change, so it may stay on
- * the list until the next text arrives; it is then dropped with the others
- * before that one.
+ * A text from the core that arrives with nothing in flight is a change from
+ * elsewhere (a reset, another input bound to the same value), and the field
+ * shows it at once.
  */
 export function useTypedText(
     fromCore: string,
-    send: (text: string) => void,
+    send: (text: string) => Promise<unknown> | unknown,
 ): [string, (text: string) => void] {
     const [text, setText] = React.useState(fromCore);
-    const pending = React.useRef<string[]>([]);
+    // Sends whose answers have not reached the store yet.
+    const inFlight = React.useRef(0);
+    // Bumped when a send is answered, so the field then takes the core's text
+    // even if that text did not change.
+    const [answered, setAnswered] = React.useState(0);
 
     React.useEffect(() => {
-        const { stillPending, show } = takeFromCore(pending.current, fromCore);
-        pending.current = stillPending;
-        if (show) {
+        if (inFlight.current === 0) {
             setText(fromCore);
         }
-    }, [fromCore]);
+    }, [fromCore, answered]);
 
     const type = React.useCallback(
         (typed: string) => {
             setText(typed);
-            pending.current.push(typed);
-            send(typed);
+            inFlight.current += 1;
+            Promise.resolve(send(typed))
+                .catch(() => {})
+                .finally(() => {
+                    inFlight.current -= 1;
+                    setAnswered((n) => n + 1);
+                });
         },
         [send],
     );
 
     return [text, type];
-}
-
-/**
- * The texts still waited for once the core answers `fromCore`, and whether
- * the field should now show it.
- */
-export function takeFromCore(
-    pending: readonly string[],
-    fromCore: string,
-): { stillPending: string[]; show: boolean } {
-    const index = pending.indexOf(fromCore);
-    if (index === -1) {
-        return { stillPending: [], show: true };
-    }
-    const stillPending = pending.slice(index + 1);
-    return { stillPending, show: stillPending.length === 0 };
 }

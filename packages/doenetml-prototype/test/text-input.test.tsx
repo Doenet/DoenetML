@@ -2,9 +2,11 @@
 /**
  * A `<textInput>` sends every keystroke to the core, and the core answers
  * each with the text it holds. The answers come later than the keystrokes,
- * so the field must not go back to an answer that is older than what was
- * typed (which lost keystrokes on every core), and must still show a change
- * the core makes on its own.
+ * so the field must not go back to an answer older than what was typed
+ * (which lost keystrokes on every core). It matches each answer to its own
+ * send, not to a text: once every send is answered it shows what the core
+ * holds, even when that differs from what was typed, and a change the core
+ * makes on its own shows at once.
  */
 import "../src/index";
 import React from "react";
@@ -13,49 +15,23 @@ import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TextInput } from "../src/renderers/doenet/text-input";
-import { takeFromCore } from "../src/renderers/doenet/_typed-text";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-describe("takeFromCore", () => {
-    it("waits for the last text sent", () => {
-        expect(takeFromCore(["w", "wo"], "w")).toEqual({
-            stillPending: ["wo"],
-            show: false,
-        });
-        expect(takeFromCore(["wo"], "wo")).toEqual({
-            stillPending: [],
-            show: true,
-        });
-    });
-
-    it("takes an answer that skipped texts sent before it", () => {
-        expect(takeFromCore(["w", "wo", "wor"], "wor")).toEqual({
-            stillPending: [],
-            show: true,
-        });
-    });
-
-    it("shows a text it never sent at once", () => {
-        expect(takeFromCore(["w", "wo"], "reset")).toEqual({
-            stillPending: [],
-            show: true,
-        });
-    });
-});
-
-/** A store that only counts the actions dispatched to it. */
-function countingStore() {
-    let count = 0;
+/** A store whose every dispatch is a send the test answers by hand. */
+function answeringStore() {
+    const waiting: (() => void)[] = [];
     const store = {
         getState: () => ({ global: { renderingOnServer: false } }),
         subscribe: () => () => {},
-        dispatch: () => {
-            count++;
-            return Promise.resolve();
-        },
+        dispatch: () => new Promise<void>((resolve) => waiting.push(resolve)),
     };
-    return { store: store as any, sent: () => count };
+    return {
+        store: store as any,
+        sent: () => waiting.length,
+        /** Answer the oldest send still waiting. */
+        answer: () => act(async () => waiting.shift()!()),
+    };
 }
 
 function node(immediateValue: string) {
@@ -97,19 +73,23 @@ function typeInto(input: HTMLInputElement, text: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+function setup() {
+    const core = answeringStore();
+    const root = createRoot(container);
+    const render = (value: string) =>
+        act(() =>
+            root.render(
+                <Provider store={core.store}>
+                    <TextInput node={node(value)} ancestors="" />
+                </Provider>,
+            ),
+        );
+    return { ...core, root, render };
+}
+
 describe("the textInput renderer", () => {
     it("keeps what was typed while the core's answers catch up", async () => {
-        const { store, sent } = countingStore();
-        const root = createRoot(container);
-        const render = (value: string) =>
-            act(() =>
-                root.render(
-                    <Provider store={store}>
-                        <TextInput node={node(value)} ancestors="" />
-                    </Provider>,
-                ),
-            );
-
+        const { root, render, sent, answer } = setup();
         await render("");
         const input = container.querySelector("input")!;
         await act(() => typeInto(input, "w"));
@@ -119,15 +99,47 @@ describe("the textInput renderer", () => {
 
         // The answer to the first keystroke arrives after the second.
         await render("w");
+        await answer();
         expect(input.value).toBe("wo");
 
         await render("wo");
+        await answer();
         expect(input.value).toBe("wo");
 
-        // A change the core makes on its own is shown.
+        // A change the core makes on its own is shown at once.
         await render("reset");
         expect(input.value).toBe("reset");
+        await act(() => root.unmount());
+    });
 
+    it("shows the core's answer when it differs from what was typed", async () => {
+        const { root, render, answer } = setup();
+        await render("");
+        const input = container.querySelector("input")!;
+        await act(() => typeInto(input, " hi "));
+        // The core holds the text trimmed.
+        await render("hi");
+        expect(input.value).toBe(" hi ");
+        await answer();
+        expect(input.value).toBe("hi");
+        await act(() => root.unmount());
+    });
+
+    it("leaves nothing waiting after keystrokes that changed nothing", async () => {
+        const { root, render, sent, answer } = setup();
+        await render("x");
+        const input = container.querySelector("input")!;
+        // A letter typed and deleted: the core's text ends as it began, so
+        // no answer changes what the renderer is given.
+        await act(() => typeInto(input, "xa"));
+        await act(() => typeInto(input, "x"));
+        expect(sent()).toBe(2);
+        await answer();
+        await answer();
+        expect(input.value).toBe("x");
+        // Nothing is left waiting: a change from elsewhere shows at once.
+        await render("y");
+        expect(input.value).toBe("y");
         await act(() => root.unmount());
     });
 });

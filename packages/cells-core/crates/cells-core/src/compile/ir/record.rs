@@ -695,6 +695,74 @@ impl Reader<'_> {
         Ok(record)
     }
 
+    /// A literal attribute (`numToSelect`): a number written, or one
+    /// reference to a component whose content is a number written,
+    /// resolved where the element sits (ADR 0028's scope constant, as
+    /// amended). A count read through a reference makes the element's
+    /// unique variants uncountable, an info (`doenet-i0023`). Anything
+    /// else is refused: a count computed from a value would be read
+    /// before any value is computed.
+    fn literal_count(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        a: AttrId,
+        name: &str,
+    ) -> Result<f64> {
+        if self.attr_text(a).is_some() {
+            return self.literal_attr(a, name);
+        }
+        let refused = || {
+            Error::Banned(format!(
+                "'{name}' must be a number written, or a reference to a component whose content is one: a count computed from a value is read before any value is computed"
+            ))
+        };
+        let m = self.single_macro(a).ok_or_else(refused)?;
+        let target = self.literal_target(t, scope, m).ok_or_else(refused)?;
+        let text = self.element_text(target).ok_or_else(refused)?;
+        let v = text.trim().parse::<f64>().map_err(|_| refused())?;
+        if name == "numToSelect" {
+            let tag = self.dast.str(node).to_string();
+            ar.warn_with(
+                node,
+                "doenet-i0023",
+                &format!("cannot determine unique variants of <{tag}> as numToSelect isn't constant number"),
+                [("component", format!("<{tag}>"))].into_iter().collect(),
+            );
+        }
+        Ok(v)
+    }
+
+    /// The source node of the component reference `m` names, read from
+    /// `scope`: each part of its path a name, looked up in turn.
+    fn literal_target(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<NodeId> {
+        let path = self.dast.macro_path(m);
+        let (&first, rest) = path.split_first()?;
+        let mut at = self.lookup(t, scope, first).ok()??.1;
+        for &part in rest {
+            at = self.lookup(t, at, part).ok()??.1;
+        }
+        let node = self.outlined(t).elems[at.index()].node;
+        (node != NodeId::NONE).then_some(node)
+    }
+
+    /// The text element `node` holds when it holds text alone: a number
+    /// written as its content.
+    fn element_text(&self, node: NodeId) -> Option<String> {
+        let d = self.dast;
+        let mut text = String::new();
+        for &c in d.children(node) {
+            match d.kind(c) {
+                NodeKind::Text => text.push_str(d.str(c)),
+                NodeKind::Other => {}
+                _ => return None,
+            }
+        }
+        Some(text)
+    }
+
     /// A comma outside brackets in what element `node`, of type
     /// `component_type`, reads as one math value, its content or an
     /// attribute (LISTS-1.7): `doenet-e0098`, saying what to write instead
@@ -1389,7 +1457,9 @@ impl Reader<'_> {
                     }
                 }
             }
-            AttrKind::Literal { .. } => AttrValue::Literal(self.literal_attr(a, decl.name)),
+            AttrKind::Literal { .. } => {
+                AttrValue::Literal(self.literal_count(ar, t, scope, node, a, decl.name))
+            }
             AttrKind::LiteralFlag => AttrValue::LiteralFlag(
                 self.attr_text(a)
                     .is_some()

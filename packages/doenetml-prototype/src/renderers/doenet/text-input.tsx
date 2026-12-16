@@ -4,6 +4,7 @@ import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
+import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
 
 /** Validation state for answer submissions */
@@ -35,7 +36,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
                 actionName: "updateImmediateValue",
                 args: { text },
             };
-            dispatch(coreActions.dispatchAction(action));
+            // Settles once the core's answer is in the store.
+            return dispatch(coreActions.dispatchAction(action));
         },
         [dispatch, id],
     );
@@ -52,6 +54,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
 
     // TODO: change style to gray out when disabled
     const control = {
+        id: suffixedId(htmlId, "_input"),
         value: text,
         ...ariaProps(labelProps),
         onChange: (
