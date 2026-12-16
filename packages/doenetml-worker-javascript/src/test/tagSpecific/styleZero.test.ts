@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
-import { updateMathInputValue } from "../utils/actions";
+import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -423,6 +423,86 @@ describe("Style 0, the page's text @group4", async () => {
                 "textStyleWhereDrawn",
             ]);
             expect((await whereDrawn("g")).length).greaterThan(0);
+        },
+    );
+
+    // A label's text style is made only for an object with a label to draw,
+    // so an unlabeled object in a graph costs nothing for it; a label that
+    // appears at run time, or whose style changes, is drawn in its style.
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+        "a graphical object makes its label's text style only when it has a label, and redraws it when that changes",
+        { tags: [...principle("INHERITANCE-1.5"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
+<textInput name="ti" />
+<mathInput name="mi" prefill="3" />
+<graph>
+  <point name="P" />
+  <point name="Q" styleNumber="2"><label>$ti</label></point>
+  <point name="R"><label styleNumber="$mi">R</label></point>
+  <function name="f">x<label styleNumber="$mi">F</label></function>
+</graph>
+`,
+            });
+            await core.returnAllStateVariables(false, true);
+            const rendererState =
+                core.core.rendererInstructionBuilder.rendererState;
+            async function labelColor(name: string) {
+                const component =
+                    core.core._components[await resolvePathToNodeIdx(name)];
+                // a function in a graph is drawn by its curve
+                const drawn = component.adapterUsed ?? component;
+                return {
+                    made: "labelTextStyle" in drawn.state,
+                    color: rendererState[drawn.componentIdx].stateValues
+                        .labelTextStyle?.textColor,
+                };
+            }
+            expect(await labelColor("P")).eqls({
+                made: false,
+                color: undefined,
+            });
+            expect(await labelColor("Q")).eqls({
+                made: false,
+                color: undefined,
+            });
+            expect(await labelColor("R")).eqls({
+                made: true,
+                color: "#BE5A0E",
+            });
+            expect(await labelColor("f")).eqls({
+                made: true,
+                color: "#BE5A0E",
+            });
+
+            await updateTextInputValue({
+                text: "A",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "4",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await core.returnAllStateVariables(false, true);
+            expect(await labelColor("P")).eqls({
+                made: false,
+                color: undefined,
+            });
+            expect(await labelColor("Q")).eqls({
+                made: true,
+                color: "#D4042D",
+            });
+            expect(await labelColor("R")).eqls({
+                made: true,
+                color: "#644CD6",
+            });
+            expect(await labelColor("f")).eqls({
+                made: true,
+                color: "#644CD6",
+            });
         },
     );
 

@@ -779,6 +779,26 @@ export class RendererInstructionBuilder {
                 }
             }
         }
+        // What the renderer reads that the component makes on demand, given
+        // the values above (`labelTextStyle` of a graphical object with a
+        // label to draw). Made when that is so, and sent from then on.
+        const onDemandGiven = (
+            component.rendererVariablesOnDemandGiven?.(stateValues) ?? []
+        ).filter((name: string) => !(name in stateValues));
+        if (onDemandGiven.length > 0) {
+            addOnDemandStateVariables({
+                core: this.core,
+                component,
+                stateVariables: onDemandGiven,
+            });
+            for (const name of onDemandGiven) {
+                if (name in component.state) {
+                    stateValues[name] = removeFunctionsMathExpressionClass(
+                        await component.state[name].value,
+                    );
+                }
+            }
+        }
         return { stateValues, alwaysUpdate };
     }
 

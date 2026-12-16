@@ -173,19 +173,37 @@ const rendererVariablesOfClass = new WeakMap<object, Record<string, any>>();
 /**
  * The variables whose change queues an update of the renderer of a component
  * of `componentClass` (`Core.rendererVariablesOf`): its class's renderer
- * variables and `textStyleWhereDrawn`, which it has only where it is drawn as
- * text.
+ * variables and `onDemand`, the ones it makes on demand where its renderer
+ * reads them (`textStyleWhereDrawn` where it is drawn as text,
+ * `labelTextStyle` where it has a label). `onDemand` is the same for every
+ * component of a class.
+ */
+export function rendererVariablesWithOnDemand(
+    componentClass: any,
+    onDemand: string[],
+) {
+    const cached = rendererVariablesOfClass.get(componentClass);
+    if (cached !== undefined) {
+        return cached;
+    }
+    const variables: Record<string, any> = {
+        ...componentClass.returnStateVariableInfo({
+            onlyForRenderer: true,
+        }).stateVariableDescriptions,
+    };
+    for (const name of onDemand) {
+        variables[name] = true;
+    }
+    rendererVariablesOfClass.set(componentClass, variables);
+    return variables;
+}
+
+/**
+ * {@link rendererVariablesWithOnDemand} of a class whose renderer reads
+ * `textStyleWhereDrawn`, which it has only where it is drawn as text.
  */
 export function rendererVariablesWithWhereDrawn(componentClass: any) {
-    let variables = rendererVariablesOfClass.get(componentClass);
-    if (variables === undefined) {
-        variables = {
-            ...componentClass.returnStateVariableInfo({
-                onlyForRenderer: true,
-            }).stateVariableDescriptions,
-            textStyleWhereDrawn: true,
-        };
-        rendererVariablesOfClass.set(componentClass, variables);
-    }
-    return variables;
+    return rendererVariablesWithOnDemand(componentClass, [
+        "textStyleWhereDrawn",
+    ]);
 }

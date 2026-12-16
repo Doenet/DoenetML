@@ -1,5 +1,7 @@
 import InlineComponent from "./abstract/InlineComponent";
-import GraphicalComponent from "./abstract/GraphicalComponent";
+import GraphicalComponent, {
+    labelTextStyleOnDemand,
+} from "./abstract/GraphicalComponent";
 import me from "math-expressions";
 import {
     returnGraphicalStyleDescriptionDefinitions,
@@ -177,11 +179,16 @@ export default class Function extends InlineComponent {
     // (`utils/defaultStyleNumber.ts`).
     static drawnAsTextOutsideGraph = true;
 
+    // Its label is drawn by its curve in a graph, whose `labelTextStyle`
+    // reads its own (`labelTextStyleOnDemand`).
     createOnDemandStateVariableDefinitions({ stateVariable }) {
-        return whereDrawnStateVariablesOnDemand(
-            this.constructor,
-            stateVariable,
-        );
+        return [
+            ...whereDrawnStateVariablesOnDemand(
+                this.constructor,
+                stateVariable,
+            ),
+            ...labelTextStyleOnDemand(this, stateVariable),
+        ];
     }
 
     get rendererVariablesOnDemand() {
@@ -5063,12 +5070,7 @@ export default class Function extends InlineComponent {
             componentType: "curve",
             // Shadow selectedStyle so the adapted curve inherits the
             // function's per-component lineStyle/lineWidth overrides.
-            stateVariablesToShadow: [
-                "label",
-                "labelHasLatex",
-                "selectedStyle",
-                "labelTextStyle",
-            ],
+            stateVariablesToShadow: ["label", "labelHasLatex", "selectedStyle"],
         },
         {
             stateVariable: "formula",
