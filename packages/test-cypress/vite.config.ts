@@ -94,6 +94,18 @@ export default defineConfig({
                     dest: "doenetml-worker/",
                     overwrite: false,
                 },
+                // The cells core runs in a worker of its own, built apart
+                // from the published worker (ADR 0020 in packages/cells-core).
+                // The prototype looks for it beside the other worker, at
+                // `/doenetml-worker/cells-worker.js` (`doenetCellsWorkerUrl`).
+                {
+                    src: path.join(
+                        require.resolve("@doenet/doenetml-worker/dist-cells/cells-worker.js"),
+                        "../*",
+                    ),
+                    dest: "doenetml-worker/",
+                    overwrite: false,
+                },
                 {
                     src: path.join(
                         require.resolve("@doenet/doenetml"),
