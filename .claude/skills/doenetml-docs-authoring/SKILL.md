@@ -1,6 +1,6 @@
 ---
 name: doenetml-docs-authoring
-description: Author DoenetML documentation under packages/docs-nextra/ within the Diátaxis framework (Tutorials, Guides/how-to, Reference, Concepts/explanation) — which section a page belongs in, the concept↔guide split pattern, MDX structure, example fences, the AttrPropDisplay machinery, prose vs example math, and the schema/index files that reference pages must keep in sync.
+description: Author DoenetML documentation under packages/docs-nextra/ within the Diátaxis framework (Tutorials, Guides/how-to, Reference, Concepts/explanation) — which section a page belongs in, the concept↔guide split pattern, MDX structure, example fences, the `yaml expect` blocks that check what a page says an example shows, the AttrPropDisplay machinery, prose vs example math, and the schema/index files that reference pages must keep in sync.
 ---
 
 # DoenetML Reference-Docs Authoring Skill
@@ -231,6 +231,38 @@ Fenced code-block forms registered in `next.config.mjs`:
 Mechanics: `next.config.mjs` registers four `wrap*` remark plugins (`wrapDoenetEditor`, `wrapDoenetEditorHorizontal`, `wrapDoenetExample`, `wrapDoenetViewer`) that intercept the four hyphenated fence names and wrap them in the live React components. ```` ```doenet ```` has no wrapper — it falls through to Shiki and renders as a static highlighted block. ```` ```doenetml ```` is **not** registered; it would render as an unstyled unknown-language block. Do not use it.
 
 For reference pages, default to ```` ```doenet-editor-horiz ````. Pick a static ```` ```doenet ```` fence only when you specifically don't want the example to be runnable (e.g. illustrating "what this would look like" in prose that already showed a runnable version elsewhere). A bare ```` ``` ```` block (no language) renders as a plain prose-code block — do not use it for DoenetML.
+
+## Expectations: check what the page says an example shows
+
+Every docs example is loaded on both cores by the docs-example runner (`packages/doenetml-worker-javascript/src/test/docsExamples/`), and fails on an error. When the page **says what an example shows**, the example also carries an **expectation** that checks it: a fenced `yaml expect` block right after the example. The docs drop it from the built page (`scripts/drop-doenet-expectations.ts`), so readers never see it.
+
+````markdown
+```doenet-editor-horiz
+<p><m>p = $p</m></p>
+<graph size="small">
+  <shortDescription>A graph of a point at (3,2)</shortDescription>
+  <point name="p" x="3" y="2"/>
+</graph>
+```
+
+```yaml expect
+expect:
+    shows: "p = (3,2) [graph: point]"
+    renders:
+        p: { coords: [3, 2] }
+```
+````
+
+Rules:
+
+- **Write one when the page states what the example shows**: its coordinates or value, its label, its style (color, marker shape and size, filled), whether it can be dragged, what a drag or a typed value changes, what a reference displays. Every such claim is checked through the example, styling included (with `renders`). Check only what the page says: don't add claims the page doesn't make, and an example the page says nothing particular about needs no expectation.
+- **Put it right after its example**, with only blank lines between, in the same JSX element if the example is in one. One that follows no example fails the docs build and the runner.
+- **The format is a case's** (`docs/principles/README.md`, "Cases"): `expect`, and `steps` each with its own `expect`, and `variants`. There is no `doenetML` and no `name` (both come from the example), no `principle` (the docs don't cite spec ids) and no `expectedFailures`. The checks are `shows` (the whole example's text; quote it, `shows: "[graph: point]"`), `showsOf`, `renders` (what a graph draws, by name), `references` and `diagnostics` (left out, the example must report none: no error, warning or info).
+- **Add `name="…"` only where a check or a step needs to target a component.** An example's other components stay unnamed, as a reader would write them.
+- **Docs expectations are supplemental.** Edge cases, odd inputs and a tag's full behavior go in a spec file (`docs/tags/<tag>.md` for one tag, `docs/principles/<family>.md` for a rule across tags), with their cases, not on the docs page. A page doesn't restate or cite the spec files. Where a statement goes is in `docs/principles/spec-files.md`.
+- **No test status on the page.** A core that fails an expectation is listed in `packages/doenetml-worker-javascript/src/test/docsExamples/knownFailures/expectations.ts`, by the example's key (its file and the hash of its source, from the test's name), with the open issue that tracks the gap and a one-line reason. A listed expectation that passes fails its test, so the entry is removed when the core is fixed. Editing the example's source changes its key: move its entry.
+- **An animated example** is checked at its first state until steps can advance an animation (#3291).
+- **Run it**: `npx vitest run src/test/docsExamples/ -t "reference/<page>.mdx"` in `packages/doenetml-worker-javascript` (after `npm run test:before`), which runs each example and its expectation on both cores.
 
 ## Verify every example against the schema
 
@@ -465,6 +497,7 @@ Before opening a PR that adds or renames a reference page:
 - [ ] Examples follow the conventions: `<setup>`, `<shortDescription>`, labeled inputs, no `<asList>`, indexed array access, no redundant `<tag extend="$x" />`.
 - [ ] **Accessibility sweep of every example** (separate, blocking step — *not* satisfied by copying test code): every `<graph>` has a `<shortDescription>`; every input-creating tag (`<mathInput>`, `<textInput>`, `<booleanInput>`, `<choiceInput>`, `<matrixInput>`, `<subsetOfRealsInput>`, `<orbitalDiagramInput>`, `<slider>`, …) has a `<label>` or `<shortDescription>`; every `<answer>` that sugars an input (no explicit `<*Input>` child and not just `<award><when>`) has a `<label>` *inside* the answer; every `<answer>` that has an explicit `<*Input>` child has the `<label>` on the input, not on the answer.
 - [ ] Math in prose uses `$…$` / `$$…$$` (KaTeX); `<m>` / `<me>` / `<md>` appear only inside example fences.
+- [ ] Every example the page says something about has a `yaml expect` block right after it that checks those claims, and no more; a core's failures of it are listed in the runner's `knownFailures/expectations.ts`, not on the page.
 - [ ] `_meta.ts`, `componentIndex.mdx`, `componentTypes.mdx` updated.
 - [ ] Component removed from `undocumented-components-allowlist.txt` if it was on it.
 - [ ] `npm run build:schema -w packages/static-assets` run; schema diff committed.

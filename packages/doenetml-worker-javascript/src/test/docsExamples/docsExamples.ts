@@ -15,6 +15,14 @@ import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import type { KnownFailure } from "./knownFailures/knownFailure";
 import { JS_KNOWN_FAILURES } from "./knownFailures/js";
 import { CELLS_KNOWN_FAILURES } from "./knownFailures/cells";
+import { EXPECTATION_KNOWN_FAILURES } from "./knownFailures/expectations";
+import { parse as parseYaml } from "yaml";
+import {
+    DOCS_EXPECTATION_FENCE_INFO,
+    docsExpectationProblems,
+    type DocsExpectation,
+} from "../principles/specCases";
+import { runCase } from "../principles/runCase";
 
 /**
  * Every DoenetML example in the docs loads, on the JavaScript core and on the
@@ -62,6 +70,23 @@ import { CELLS_KNOWN_FAILURES } from "./knownFailures/cells";
  * the page above it is edited: editing the example tests it afresh, and
  * editing the rest of the page leaves the list alone.
  *
+ * An example may carry an **expectation**: a fence whose info string is
+ * `yaml expect`, right after the example (only blank lines between), that
+ * says what the page says the example shows. It is a case of the spec files'
+ * format (`docs/principles/README.md`, "Cases") without `doenetML` and
+ * `name`, which come from the example, and without `principle` and
+ * `expectedFailures`; the docs drop it from the built page
+ * (`packages/docs-nextra/scripts/drop-doenet-expectations.ts`). Finding the
+ * examples fails on an expectation that follows no example, that isn't
+ * valid YAML, or that isn't well formed (`docsExpectationProblems`). An
+ * example with an expectation has one more test per core, which runs the
+ * expectation as a case through `HeadlessCore` on that core, by the case
+ * runner's own code (`../principles/runCase.ts`), steps and checks
+ * included. A core's known failures of the expectations are listed in
+ * `knownFailures/expectations.ts`, by `exampleKey`, with the issue and a
+ * reason, and a listed expectation that passes fails its test, as a listed
+ * case does.
+ *
  * `DOCS_EXAMPLES_REPORT=<path>` appends each example's result on each core to
  * that file, a line of JSON each, with the group of its failure;
  * `scripts/update-docs-examples-known-failures.ts` turns it into the lists.
@@ -91,7 +116,14 @@ export type DocsExample = {
     /** The words after the language on the code fence. */
     meta: string[];
     source: string;
+    /** What the page says the example shows: the `yaml expect` fence right
+     * after it, and the line of that fence. */
+    expectation?: { line: number; expect: DocsExpectation };
 };
+
+/** The words of the info string of a docs example's expectation. */
+const [EXPECTATION_LANG, EXPECTATION_MARKER] =
+    DOCS_EXPECTATION_FENCE_INFO.split(" ");
 
 /**
  * The DoenetML examples among the fenced code blocks of `content`, the text of
@@ -99,10 +131,19 @@ export type DocsExample = {
  * indented or not (one in a JSX element is indented); it is closed by a
  * fence of the same character at least as long. Each line of the block loses
  * as much of its indentation as the opening fence had, as in CommonMark.
+ *
+ * A `yaml expect` fence right after an example, with only blank lines
+ * between, is that example's expectation. Throws, naming the line, on one
+ * that follows no example (or follows one that has one already), that isn't
+ * valid YAML, or that isn't well formed (`docsExpectationProblems`), and on
+ * a fence whose info string looks like an expectation's but isn't
+ * (`yaml expects`).
  */
 export function findDocsExamples(content: string, file: string) {
     const examples: DocsExample[] = [];
     const lines = content.split(/\r?\n/);
+    // The example just closed, while nothing but blank lines follows it.
+    let last: DocsExample | undefined;
     let open:
         | {
               fence: string;
@@ -117,6 +158,7 @@ export function findDocsExamples(content: string, file: string) {
     for (const [ind, text] of lines.entries()) {
         if (open === undefined) {
             const match = text.match(/^(\s*)(`{3,}|~{3,})\s*([^\s`]*)(.*)$/);
+            if (!match && text.trim() !== "") last = undefined;
             if (match) {
                 open = {
                     fence: match[2],
@@ -136,14 +178,53 @@ export function findDocsExamples(content: string, file: string) {
             close[1][0] === open.fence[0] &&
             close[1].length >= open.fence.length
         ) {
+            const where = `${file}:${open.line}`;
             if (DOENETML_EXAMPLE_LANGUAGES.includes(open.lang)) {
-                examples.push({
+                last = {
                     file,
                     line: open.line,
                     lang: open.lang,
                     meta: open.meta,
                     source: open.body.join("\n"),
-                });
+                };
+                examples.push(last);
+            } else if (
+                open.lang === EXPECTATION_LANG &&
+                open.meta.length === 1 &&
+                open.meta[0] === EXPECTATION_MARKER
+            ) {
+                if (last === undefined || last.expectation !== undefined) {
+                    throw Error(
+                        `${where}: an expectation (\`${DOCS_EXPECTATION_FENCE_INFO}\`) that doesn't follow an example: write it right after the example it is about`,
+                    );
+                }
+                let expect: unknown;
+                try {
+                    expect = parseYaml(open.body.join("\n"));
+                } catch (e) {
+                    throw Error(
+                        `${where}: the expectation isn't valid YAML: ${e}`,
+                    );
+                }
+                const problems = docsExpectationProblems(expect);
+                if (problems.length > 0) {
+                    throw Error(`${where}: ${problems.join("; ")}`);
+                }
+                last.expectation = {
+                    line: open.line,
+                    expect: expect as DocsExpectation,
+                };
+                last = undefined;
+            } else {
+                if (
+                    /^ya?ml$/.test(open.lang) &&
+                    open.meta.some((word) => /^expect/i.test(word))
+                ) {
+                    throw Error(
+                        `${where}: a fence \`${[open.lang, ...open.meta].join(" ")}\` that isn't an expectation; an expectation's fence is \`${DOCS_EXPECTATION_FENCE_INFO}\``,
+                    );
+                }
+                last = undefined;
             }
             open = undefined;
             continue;
@@ -597,9 +678,40 @@ function report(
 }
 
 /**
+ * The test of `example`'s expectation on `core`: the expectation run as a
+ * case, on the example's source, by the case runner's code (`runCase`). An
+ * expectation listed in `knownFailures/expectations.ts` for the core must
+ * fail: if it passes, the test fails.
+ */
+function itExpectation(core: CoreName, example: DocsExample) {
+    const key = exampleKey(example);
+    const expected = EXPECTATION_KNOWN_FAILURES[core][key];
+    const { line, expect: expectation } = example.expectation!;
+    it(`${exampleName(example)} (#${exampleHash(example)}): its expectation, at line ${line}`, async () => {
+        const failures = await runCase(
+            { doenetML: example.source, ...expectation },
+            core,
+        );
+        if (expected) {
+            expect(
+                failures.length,
+                `the expectation of ${exampleName(example)} is expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${key}" from EXPECTATION_KNOWN_FAILURES.${core} in knownFailures/expectations.ts`,
+            ).toBeGreaterThan(0);
+        } else {
+            expect(
+                failures.join("\n"),
+                `the expectation of ${exampleName(example)} (line ${line})`,
+            ).toBe("");
+        }
+    });
+}
+
+/**
  * The tests of the examples `examples`: one per example and core, named by
- * its file, line and hash, each core in a `describe` of its own. An example
- * in the core's known failures must fail: if it passes, the test fails.
+ * its file, line and hash, each core in a `describe` of its own, and one
+ * more per example and core for an example's expectation (`itExpectation`).
+ * An example in the core's known failures must fail: if it passes, the test
+ * fails.
  */
 export function describeDocsExamples(title: string, examples: DocsExample[]) {
     describe(`${title} @docsExamples`, () => {
@@ -617,6 +729,9 @@ export function describeDocsExamples(title: string, examples: DocsExample[]) {
                 for (const example of examples) {
                     const key = exampleKey(example);
                     const expected = KNOWN_FAILURES[core][key];
+                    if (example.expectation) {
+                        itExpectation(core, example);
+                    }
                     it(`${exampleName(example)} (#${exampleHash(example)})`, async () => {
                         let failure: unknown = undefined;
                         try {
