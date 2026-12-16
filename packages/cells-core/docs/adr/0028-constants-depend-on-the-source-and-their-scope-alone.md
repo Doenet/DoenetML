@@ -1,6 +1,7 @@
 # Constants depend on the source and their scope alone
 
-Status: accepted 2026-12-14. Proposed 2026-10-30; every migration step is done; see
+Status: accepted 2026-12-14; amended 2026-12-16 (a module copy's count; a count may be a reference to
+a number written). Proposed 2026-10-30; every migration step is done; see
 Migration. Drafted as 0026, and renumbered as `cells` took 0026 (composed
 inverses) and 0027 (the compile runs in passes) first.
 
@@ -526,3 +527,57 @@ now marked once per build. `scripts/load-diff.sh` against 79761c6, at
 10,000 elements: breadth 93.5 to 47.2 ms, isolated 96.6 to 46.7 ms, the
 other shapes within noise. `docs/load-cost.md` has the load's history
 since this ADR and where its time goes.
+
+## Amendment: a count may be a reference to a number written, 2026-12-16
+
+A literal attribute is one read when the element's record is parsed,
+before any value is computed: a count that fixes the element's structure,
+such as `numToSelect` on `<selectFromSequence>` and the other
+`select…`/`sample…` tags, whose number of picks is its list's length.
+Until now it had to be a number written in the attribute.
+
+It may now also be one reference to a component whose content is a
+number written (`<number name="k">3</number>` and `numToSelect="$k"`),
+resolved where the element sits. That number depends on the source and
+the scope alone, so it is a scope constant in the sense above, known when
+the record is parsed. This is what lets a module parameterize how many to
+pick (`<module copy="$m" k="4"/>`, COPIES-1.3, ADR 0117). Read this way,
+`numToSelect` makes the element's unique variants uncountable, an info
+(`doenet-i0023`), as in the current core.
+
+**The boundary.** A count that is a computed value stays refused, in
+every form: a reference to a component whose content is an expression
+(`<number name="j">$k + 1</number>`), to a prop, to an input, or an
+expression written in the attribute. It would be read before any value is
+computed, and making it follow a value would make the element's structure
+change with state, which a count settled by a rebuild (a repeat's) does
+and a select's picks do not. The refusal (`cells-banned`) says so: "a
+number written, or a reference to a component whose content is one: a
+count computed from a value is read before any value is computed".
+
+A `<select>`'s `numToSelect` is not a literal attribute: it is planned,
+and the check requires it to be a constant (ADR 0037), so it already
+reads a reference to a constant.
+
+## Amendment: a module copy's count, 2026-12-16
+
+A count read through a reference is resolved where the element sits, so
+in a copy of a module it is the count that copy passes: in
+`<module copy="$m" k="4"/>`, the inner `numToSelect="$k"` is 4, where the
+module itself says 2. A clone has its original's record, and is planned
+from the original's plan; a clone of a `copy` whose count is read through
+a reference has its own record instead, parsed from its original's source
+where it sits, and is planned from it, as an element written there would
+be. The copy chooses again with its own count (COPIES-1.1). Its list
+length follows the same record, so what reads its picks counts them right.
+
+A `copyWithState` keeps the choices it copies (COPIES-1.3). What a module
+copy passes that the choice reads (each attribute written as one reference
+to what the module's attribute gives) is held at the source's value: the
+clone is the source's draw, and the copy is warned once per attribute
+passed (`doenet-w0186`), while the component the attribute gives shows
+the value passed. An attribute that reaches the choice only through an
+expression (`to="$k + 1"`) is not found this way.
+
+A count is still a scope constant: it depends on the source and on where
+the element sits, and a copy of a module is a place.

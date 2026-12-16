@@ -119,7 +119,7 @@ impl SourceReader<'_> {
     pub(in crate::compile) fn literal_attr(&self, a: AttrId, name: &str) -> Result<f64> {
         let text = self.attr_text(a).ok_or_else(|| {
             Error::Banned(format!(
-                "'{name}' must be a literal number: it is read before any value is computed"
+                "'{name}' must be a number written, or a reference to a component whose content is one: a count computed from a value is read before any value is computed"
             ))
         })?;
         text.trim().parse::<f64>().map_err(|_| Error::BadValue {

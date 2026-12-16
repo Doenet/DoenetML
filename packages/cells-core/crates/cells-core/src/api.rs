@@ -1,0 +1,886 @@
+//! The data of the consumer API (ADR 0120): every value a consumer passes
+//! to a document or gets back from one, as serde types.
+//!
+//! These are the API's contract. The TypeScript types of
+//! `@doenet/doenetml-core` are generated from them with `tsify-next` (the
+//! `tsify` feature, which the WebAssembly binding turns on), so the two
+//! cannot drift. Everything here is plain data: no maps keyed by anything
+//! but strings, no handles, no callbacks.
+//!
+//! Nothing in the core uses these types yet: migration step 1 declares
+//! them, and step 3 implements the API over them.
+//!
+//! Names follow the API, not the core's internals: a component is the id of
+//! its element in the flat DAST (a [`ComponentIdx`]), which stays the same
+//! for the life of a document, rebuilds included.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+#[cfg(feature = "tsify")]
+use tsify_next::Tsify;
+
+/// A component, by the id of its element in the flat DAST. Stable for the
+/// life of a document, across every call, rebuilds included.
+#[cfg_attr(feature = "tsify", tsify_next::declare)]
+pub type ComponentIdx = u32;
+
+/// A node of the source's DAST, by its index, as analysis reports it.
+#[cfg_attr(feature = "tsify", tsify_next::declare)]
+pub type SourceNodeIdx = u32;
+
+// --- Input --------------------------------------------------------------
+
+/// What a document is loaded from. The source is DoenetML text: the binding
+/// parses it, and only the core takes a DAST (Decision 2).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct LoadInput {
+    /// The DoenetML text.
+    pub source: String,
+    /// The sources of external references, by URI (or cid), fetched by the
+    /// consumer after a load listed them in
+    /// [`CallResult::unresolved_externals`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(feature = "tsify", tsify(optional, type = "Record<string, string>"))]
+    pub externals: BTreeMap<String, String>,
+    /// Its flags; a flag left out has its default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub flags: Option<Flags>,
+    /// The variant to load, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub variant_index: Option<u32>,
+    /// Its language; English without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub locale: Option<LocaleData>,
+    /// Who is taking it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub attempt: Option<Attempt>,
+    /// A state to restore.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub saved_state: Option<SavedState>,
+}
+
+/// The flags a document takes: each changes only how the document is
+/// presented, never its values, its credit or its structure (Decision 2).
+/// A flag left out keeps its value; on a load, its default.
+///
+/// The host's own flags (saving and loading state, events, messaging the
+/// parent page) are its wrapper's, not the core's, and `autoSubmit` and
+/// `maxNumAttempts` change credit, so they are in [`Attempt`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Flags {
+    /// Show whether a response is correct.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub show_correctness: Option<bool>,
+    /// Show feedback.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub show_feedback: Option<bool>,
+    /// Show hints.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub show_hints: Option<bool>,
+    /// How solutions are shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub solution_display_mode: Option<SolutionDisplayMode>,
+    /// The document refuses every change a student asks for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub read_only: Option<bool>,
+    /// Draw every graph this way, whatever its `renderer` attribute says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub graph_renderer: Option<GraphRenderer>,
+    /// Show every step of every cascade, whatever its `revealAll` says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub reveal_cascades: Option<bool>,
+}
+
+/// How solutions are shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum SolutionDisplayMode {
+    /// Behind a button.
+    Button,
+    /// Behind a button that asks the host first.
+    ButtonRequirePermission,
+    /// Shown.
+    Displayed,
+    /// Not shown.
+    None,
+}
+
+/// How every graph is drawn, when a host overrides the authors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum GraphRenderer {
+    /// As PreFigure.
+    Prefigure,
+}
+
+/// Who is taking the document, and the host's limits on credit.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Attempt {
+    /// The activity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub activity_id: Option<String>,
+    /// The document within the activity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub doc_id: Option<String>,
+    /// Which attempt, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub attempt_number: Option<u32>,
+    /// Submit an answer as its response changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub auto_submit: Option<bool>,
+    /// A cap on each answer's submissions, on top of the author's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional, type = "number | null"))]
+    pub max_num_attempts: Option<u32>,
+}
+
+/// The document's language: the `@doenet/i18n` `LocaleData` a host already
+/// has.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct LocaleData {
+    /// The content locale, such as `"es-MX"`.
+    pub locale: String,
+    /// The FTL source of each locale's catalog.
+    #[cfg_attr(feature = "tsify", tsify(type = "Record<string, string>"))]
+    pub resources: BTreeMap<String, String>,
+}
+
+/// A saved state, one envelope for every core. `state` is opaque to all but
+/// the core that wrote it; a document refuses a state of another core or
+/// release, and says why.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct SavedState {
+    /// The envelope's version.
+    #[serde(rename = "data_format_version")]
+    pub data_format_version: String,
+    /// The core that wrote it, such as `"cells"`.
+    pub core_kind: String,
+    /// The release of the core that wrote it.
+    pub release: String,
+    /// Who is taking it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub attempt: Option<Attempt>,
+    /// The variant it was saved at, from 1.
+    pub variant_index: u32,
+    /// The core's own state, opaque to everyone else.
+    pub state: String,
+}
+
+/// A change a consumer asks for: a new value of a public property, in the
+/// encoding `readProperties` returns it in.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct PropChange {
+    /// The component.
+    pub component: ComponentIdx,
+    /// The property.
+    pub prop: String,
+    /// One item of a list property, from 1 (`vertices` item 2): the change
+    /// writes that item alone. Absent, it writes the whole value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub index: Option<u32>,
+    /// Its new value.
+    #[cfg_attr(feature = "tsify", tsify(type = "unknown"))]
+    pub value: Value,
+}
+
+// --- Output -------------------------------------------------------------
+
+/// Everything a call produced, in one value (Decision 3). `diff` and
+/// `requests` are for a viewer; the rest is for the host only, and a remote
+/// wrapper forwards only the first part.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct CallResult {
+    /// False when the call was refused or failed; the diagnostics say why.
+    /// A fatal failure (a panic, a document that cannot go on) is returned
+    /// by every later call until the document is loaded again.
+    pub ok: bool,
+
+    // Viewer-facing.
+    /// What changed in the flat DAST; absent for a document made with
+    /// `render: false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub diff: Option<FlatDastDiff>,
+    /// What the host is asked to answer with a later call.
+    pub requests: Vec<HostRequest>,
+
+    // Host-only.
+    /// The saved state is now out of date.
+    pub state_changed: bool,
+    /// When to call `setTime` next, in ms; absent, never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub next_wake_at: Option<f64>,
+    /// The document's credit, when it changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub score: Option<f64>,
+    /// Each answer whose credit or submission changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub answers: Option<Vec<AnswerChange>>,
+    /// The whole list, when it changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub diagnostics: Option<Vec<DiagnosticRecord>>,
+    /// The requested changes the document refused, with why.
+    pub refused_changes: Vec<RefusedChange>,
+    /// A load's external references that the consumer must fetch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub unresolved_externals: Option<Vec<ExternalReference>>,
+}
+
+/// What a document asks its host, to be answered with another call.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum HostRequest {
+    /// May the student see this solution? Answered by `grantSolutionView`.
+    SolutionView {
+        /// The solution.
+        component: ComponentIdx,
+    },
+}
+
+/// A requested change the document refused.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct RefusedChange {
+    /// The component.
+    pub component: ComponentIdx,
+    /// The property.
+    pub prop: String,
+    /// The item of a list property the change named, from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub index: Option<u32>,
+    /// Why.
+    pub reason: RefusalReason,
+}
+
+/// Why a requested change was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum RefusalReason {
+    /// The property is not in the element's `writable`.
+    NotWritable,
+    /// The component is `fixed`.
+    Fixed,
+    /// The component's location is fixed (`fixLocation`).
+    FixLocation,
+    /// The document is read-only.
+    ReadOnly,
+    /// The value is not one the property takes: math text that does not
+    /// parse, or a value of another type.
+    InvalidValue,
+}
+
+/// An answer whose credit or submission a call changed: every field a
+/// `submitted` statement needs, so the wrapper builds it from the call and
+/// this (Decision 3).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct AnswerChange {
+    /// The component.
+    pub component: ComponentIdx,
+    /// Its place among the answers written in the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub answer_number: Option<u32>,
+    /// Its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub name: Option<String>,
+    /// As last submitted.
+    pub credit_achieved: f64,
+    /// How many times it was submitted.
+    pub num_submissions: u32,
+    /// Its cap on submissions, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub max_num_attempts: Option<u32>,
+    /// How many submissions are left, if capped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub num_attempts_left: Option<u32>,
+    /// Present when this call submitted it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub submitted: Option<Submission>,
+}
+
+/// What an answer submitted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Submission {
+    /// The responses, as values.
+    #[cfg_attr(feature = "tsify", tsify(type = "unknown[]"))]
+    pub response: Vec<Value>,
+    /// The responses, as text.
+    pub response_text: Vec<String>,
+    /// The type of each response.
+    pub component_types: Vec<String>,
+}
+
+/// An external reference a load could not resolve.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ExternalReference {
+    /// Its URI.
+    pub uri: String,
+    /// Its content id, when it names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub cid: Option<String>,
+    /// Where it is in the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub position: Option<Position>,
+}
+
+// --- The flat DAST ------------------------------------------------------
+
+/// What changed in the flat DAST. A load returns the whole of it, as a
+/// diff from an empty document; a rebuild returns only what differs.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct FlatDastDiff {
+    /// The root's children, when they changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub root: Option<Vec<FlatDastContent>>,
+    /// Each element that changed, by its id.
+    #[cfg_attr(
+        feature = "tsify",
+        tsify(type = "Record<ComponentIdx, FlatDastElementUpdate>")
+    )]
+    pub elements: BTreeMap<ComponentIdx, FlatDastElementUpdate>,
+}
+
+/// How one element changed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct FlatDastElementUpdate {
+    /// The whole element, when the viewer has not seen it or it changed
+    /// kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub new_flat_dast_element: Option<FlatDastElement>,
+    /// Its new children.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub new_children: Option<Vec<FlatDastContent>>,
+    /// The props whose values changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional, type = "Record<string, unknown>"))]
+    pub changed_state: Option<BTreeMap<String, Value>>,
+    /// Its new `writable`, when it changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub writable: Option<Vec<String>>,
+}
+
+/// The whole flat DAST, as `getFlatDast` returns it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct FlatDastRoot {
+    /// Its children.
+    pub children: Vec<FlatDastContent>,
+    /// Each element, by its id.
+    #[cfg_attr(
+        feature = "tsify",
+        tsify(type = "Record<ComponentIdx, FlatDastElement>")
+    )]
+    pub elements: BTreeMap<ComponentIdx, FlatDastElement>,
+}
+
+/// A child in the flat DAST: text, or an element by its id.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(untagged)]
+pub enum FlatDastContent {
+    /// Text.
+    Text(String),
+    /// An element, by its id.
+    Element(ElementRef),
+}
+
+/// A reference to an element of the flat DAST.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ElementRef {
+    /// The element's id.
+    pub id: ComponentIdx,
+    /// Whether this is its own place or a copy.
+    pub annotation: ElementRefAnnotation,
+}
+
+/// Whether a reference is an element's own place or a copy of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum ElementRefAnnotation {
+    /// The element's own place.
+    Original,
+    /// A copy of it.
+    Duplicate,
+}
+
+/// An element of the flat DAST: a component as its renderer draws it, or an
+/// error box in its place.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum FlatDastElement {
+    /// An element, by its id.
+    Element {
+        /// Its name.
+        name: String,
+        /// Its children.
+        children: Vec<FlatDastContent>,
+        /// Its id and data.
+        data: ElementData,
+    },
+    /// An error box (ADR 0096).
+    Error {
+        /// What the error box says.
+        message: String,
+        /// Whether it is an error or a warning.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "tsify", tsify(optional))]
+        error_type: Option<ErrorType>,
+        /// Its children.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[cfg_attr(feature = "tsify", tsify(optional))]
+        children: Vec<FlatDastContent>,
+        /// Its id and data.
+        data: ErrorData,
+    },
+}
+
+/// An element's id, the values of its props, and the props a consumer may
+/// request now.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ElementData {
+    /// The element's id.
+    pub id: ComponentIdx,
+    /// Its id in the viewer's page: the shortest reference to the
+    /// component from the document (`a.b:2.c` for `$a.b[2].c`), else
+    /// `_id_<n>`, else an opaque id where a name would tell the order its
+    /// author wrote it in. None for an element the core gives none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub html_id: Option<String>,
+    /// The values of its props. JSON has no NaN: a number prop that may be
+    /// NaN is `number | null`, and a viewer reads null as NaN.
+    #[cfg_attr(feature = "tsify", tsify(type = "Record<string, unknown>"))]
+    pub props: BTreeMap<String, Value>,
+    /// The props a consumer may request now.
+    pub writable: Vec<String>,
+}
+
+/// An error box's id.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorData {
+    /// The element's id.
+    pub id: ComponentIdx,
+}
+
+/// What an error box shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub enum ErrorType {
+    /// An error.
+    Error,
+    /// A warning.
+    Warning,
+}
+
+// --- Diagnostics and positions -----------------------------------------
+
+/// A place in the source.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Position {
+    /// Where it starts.
+    pub start: Point,
+    /// Where it ends.
+    pub end: Point,
+}
+
+/// A point in the source: a line and a column, from 1, and an offset.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Point {
+    /// The line, from 1.
+    pub line: u32,
+    /// The column, from 1.
+    pub column: u32,
+    /// The offset from the start of the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub offset: Option<u32>,
+}
+
+/// A diagnostic, as `@doenet/utils`' `DiagnosticRecord` has it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum DiagnosticRecord {
+    /// An error.
+    Error(DiagnosticBody),
+    /// A warning.
+    Warning(DiagnosticBody),
+    /// Information.
+    Info(DiagnosticBody),
+    /// An accessibility diagnostic.
+    Accessibility {
+        /// What every diagnostic has.
+        #[serde(flatten)]
+        body: DiagnosticBody,
+        /// 1, a WCAG AA violation; 2, advice.
+        level: u8,
+    },
+}
+
+/// What every diagnostic has.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DiagnosticBody {
+    /// The diagnostic as a finished sentence, in English.
+    pub message: String,
+    /// The stable code naming the situation, in `@doenet/i18n`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub code: Option<String>,
+    /// The values filling the coded message in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional, type = "Record<string, unknown>"))]
+    pub args: Option<BTreeMap<String, Value>>,
+    /// Where it is in the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub position: Option<Position>,
+    /// The source document, when there are several.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub source_doc: Option<u32>,
+}
+
+// --- Reads --------------------------------------------------------------
+
+/// A component and its type.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentComponent {
+    /// The component.
+    pub component: ComponentIdx,
+    /// Its type.
+    pub component_type: String,
+}
+
+/// What a path resolves to in a document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum PathResolution {
+    /// It resolves.
+    Resolved {
+        /// The component it resolves to.
+        component: DocumentComponent,
+    },
+    /// Nothing answers to the path.
+    NotFound,
+    /// More than one component answers to a step of the path.
+    NotUnique,
+}
+
+/// A scored part of a document, with its credit as last submitted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentAnswer {
+    /// The component.
+    pub component: ComponentIdx,
+    /// Its place among the answers written in the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub answer_number: Option<u32>,
+    /// Its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub name: Option<String>,
+    /// Where it is in the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub position: Option<Position>,
+    /// The credit as last submitted, from 0 to 1.
+    pub credit_achieved: f64,
+    /// How many times it was submitted.
+    pub num_submissions: u32,
+}
+
+/// The document's credit, from its parts' credit as last submitted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentCredit {
+    /// The credit as last submitted, from 0 to 1.
+    pub credit_achieved: f64,
+}
+
+/// The document's variant: the index loaded, from 1, and how many there are.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct Variant {
+    /// Its indices, as written.
+    pub index: u32,
+    /// How many variants there are.
+    pub count: u32,
+    /// Its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub name: Option<String>,
+}
+
+/// What a host's `documentStructureCallback` receives today.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentStructure {
+    /// Every variant the document may be.
+    #[cfg_attr(feature = "tsify", tsify(type = "unknown"))]
+    pub all_possible_variants: Value,
+    /// The counts of its base components.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional, type = "unknown"))]
+    pub base_component_counts: Option<Value>,
+}
+
+// --- Analysis -----------------------------------------------------------
+
+/// A path as the language server writes it: names, each with its indices.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct FlatPathPart {
+    /// Its name.
+    pub name: String,
+    /// Its indices, as written.
+    pub index: Vec<String>,
+}
+
+/// What a path resolves to in an analysis, with the rest of the path it
+/// could not follow.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum AnalysisResolution {
+    /// It resolves.
+    Resolved {
+        /// The source node.
+        node: SourceNodeIdx,
+        /// The rest of the path it could not follow.
+        unresolved: Vec<FlatPathPart>,
+    },
+    /// Nothing answers to the path.
+    NotFound,
+    /// More than one component answers to a step of the path.
+    NotUnique,
+    /// The name depends on what the document computes.
+    Indeterminate,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A load's result as a consumer reads it: camelCase, optional fields
+    /// left out, the envelope's `data_format_version` as hosts write it.
+    #[test]
+    fn a_call_result_reads_as_the_api_says() {
+        let mut elements = BTreeMap::new();
+        elements.insert(
+            1,
+            FlatDastElementUpdate {
+                new_flat_dast_element: Some(FlatDastElement::Element {
+                    name: "textInput".into(),
+                    children: vec![],
+                    data: ElementData {
+                        id: 1,
+                        html_id: None,
+                        props: BTreeMap::from([("value".into(), json!("x"))]),
+                        writable: vec!["immediateValue".into(), "value".into()],
+                    },
+                }),
+                ..Default::default()
+            },
+        );
+        let result = CallResult {
+            ok: true,
+            diff: Some(FlatDastDiff {
+                root: Some(vec![FlatDastContent::Element(ElementRef {
+                    id: 1,
+                    annotation: ElementRefAnnotation::Original,
+                })]),
+                elements,
+            }),
+            requests: vec![HostRequest::SolutionView { component: 2 }],
+            state_changed: true,
+            next_wake_at: Some(1500.0),
+            score: None,
+            answers: None,
+            diagnostics: None,
+            refused_changes: vec![RefusedChange {
+                component: 1,
+                prop: "x".into(),
+                index: None,
+                reason: RefusalReason::FixLocation,
+            }],
+            unresolved_externals: None,
+        };
+        assert_eq!(
+            serde_json::to_value(&result).unwrap(),
+            json!({
+                "ok": true,
+                "diff": {
+                    "root": [{ "id": 1, "annotation": "original" }],
+                    "elements": { "1": { "newFlatDastElement": {
+                        "type": "element",
+                        "name": "textInput",
+                        "children": [],
+                        "data": {
+                            "id": 1,
+                            "props": { "value": "x" },
+                            "writable": ["immediateValue", "value"],
+                        },
+                    } } },
+                },
+                "requests": [{ "type": "solutionView", "component": 2 }],
+                "stateChanged": true,
+                "nextWakeAt": 1500.0,
+                "refusedChanges": [
+                    { "component": 1, "prop": "x", "reason": "fixLocation" }
+                ],
+            })
+        );
+    }
+
+    #[test]
+    fn a_load_input_takes_only_what_is_given() {
+        let input: LoadInput = serde_json::from_value(json!({
+            "source": "<p>hi</p>",
+            "flags": { "solutionDisplayMode": "buttonRequirePermission",
+                       "graphRenderer": "prefigure" },
+            "attempt": { "attemptNumber": 2, "maxNumAttempts": 3 },
+            "savedState": {
+                "data_format_version": "cells-1",
+                "coreKind": "cells",
+                "release": "r",
+                "variantIndex": 1,
+                "state": "{}",
+            },
+        }))
+        .unwrap();
+        assert_eq!(input.source, "<p>hi</p>");
+        assert!(input.externals.is_empty());
+        let flags = input.flags.unwrap();
+        assert_eq!(
+            flags.solution_display_mode,
+            Some(SolutionDisplayMode::ButtonRequirePermission)
+        );
+        assert_eq!(flags.graph_renderer, Some(GraphRenderer::Prefigure));
+        assert_eq!(flags.show_hints, None);
+        let attempt = input.attempt.unwrap();
+        assert_eq!(attempt.max_num_attempts, Some(3));
+        assert_eq!(attempt.auto_submit, None);
+        assert_eq!(input.saved_state.unwrap().core_kind, "cells");
+    }
+
+    #[test]
+    fn a_diagnostic_reads_as_the_utils_record() {
+        let d = DiagnosticRecord::Accessibility {
+            body: DiagnosticBody {
+                message: "m".into(),
+                code: Some("c".into()),
+                args: None,
+                position: None,
+                source_doc: None,
+            },
+            level: 1,
+        };
+        assert_eq!(
+            serde_json::to_value(&d).unwrap(),
+            json!({ "type": "accessibility", "message": "m", "code": "c", "level": 1 })
+        );
+        let resolved = PathResolution::Resolved {
+            component: DocumentComponent {
+                component: 3,
+                component_type: "point".into(),
+            },
+        };
+        assert_eq!(
+            serde_json::to_value(&resolved).unwrap(),
+            json!({ "status": "resolved",
+                    "component": { "component": 3, "componentType": "point" } })
+        );
+    }
+}

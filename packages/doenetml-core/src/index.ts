@@ -1,0 +1,193 @@
+/**
+ * The DoenetML core API (ADR 0120,
+ * `packages/cells-core/docs/adr/0120-one-core-api-a-synchronous-call-returns-its-diff.md`).
+ *
+ * A consumer loads a document and changes it only by calls. Every call is
+ * synchronous and returns a `CallResult`: the flat-DAST diff it caused and
+ * everything else it produced. Nothing in a document changes except in
+ * response to a call.
+ *
+ * The data types are the contract, and they are declared in Rust, in the
+ * cells core's `api` module (`packages/cells-core/crates/cells-core/src/api.rs`).
+ * Their TypeScript is generated from those declarations with `tsify-next`
+ * into the core's WebAssembly binding, and re-exported here, so the two
+ * cannot drift. The interfaces below are the API's calls over that data.
+ * They are declared here until the binding's own generated signatures take
+ * their place.
+ *
+ * The cells core implements them (`loadCore`, `./cells/`), part by part in
+ * migration step 3.
+ */
+import type {
+    AnalysisResolution,
+    CallResult,
+    ComponentIdx,
+    DiagnosticRecord,
+    DocumentAnswer,
+    DocumentComponent,
+    DocumentCredit,
+    DocumentStructure,
+    FlatDastRoot,
+    FlatPathPart,
+    Flags,
+    LoadInput,
+    LocaleData,
+    PathResolution,
+    Position,
+    PropChange,
+    SavedState,
+    SourceNodeIdx,
+    Variant,
+} from "@doenet/cells-core/pkg/cells_wasm.js";
+
+export type {
+    AnalysisResolution,
+    AnswerChange,
+    Attempt,
+    CallResult,
+    ComponentIdx,
+    DiagnosticBody,
+    DiagnosticRecord,
+    DocumentAnswer,
+    DocumentComponent,
+    DocumentCredit,
+    DocumentStructure,
+    ElementData,
+    ElementRef,
+    ElementRefAnnotation,
+    ErrorData,
+    ErrorType,
+    ExternalReference,
+    FlatDastContent,
+    FlatDastDiff,
+    FlatDastElement,
+    FlatDastElementUpdate,
+    FlatDastRoot,
+    FlatPathPart,
+    Flags,
+    GraphRenderer,
+    HostRequest,
+    LoadInput,
+    LocaleData,
+    PathResolution,
+    Point,
+    Position,
+    PropChange,
+    RefusalReason,
+    RefusedChange,
+    SavedState,
+    SolutionDisplayMode,
+    SourceNodeIdx,
+    Submission,
+    Variant,
+} from "@doenet/cells-core/pkg/cells_wasm.js";
+
+/** A path as the language server writes it: names, each with its indices. */
+export type FlatPath = FlatPathPart[];
+
+/**
+ * A core, loaded once per thread (its WebAssembly instantiated): what makes
+ * documents and analyses.
+ */
+export interface DoenetCore {
+    /**
+     * A new, empty document. With `render: false` it builds no flat DAST
+     * and returns no diffs, for a consumer that does not render; `render`
+     * is fixed for the document's life.
+     */
+    createDocument(options?: { render?: boolean }): DoenetDocument;
+    /**
+     * The names in `source`, resolved without evaluating anything: the
+     * compile as far as outlining, and the references walked for the name
+     * diagnostics (Decision 7).
+     */
+    analyze(source: string): DocumentAnalysis;
+}
+
+/**
+ * A document. Every call that changes it is one tick, with its follow-up
+ * ticks, and returns everything it produced; every read changes nothing.
+ */
+export interface DoenetDocument {
+    /** Load `input`; the result's diff is the whole flat DAST. */
+    load(input: LoadInput): CallResult;
+    /**
+     * Ask for new values of public properties, in one tick. A property
+     * not in its element's `writable` is refused.
+     */
+    request(changes: PropChange[]): CallResult;
+    /** Submit one answer, or every answer. */
+    submit(answer?: ComponentIdx): CallResult;
+    /**
+     * Fire a button, a `<callAction>`, a `<triggerSet>`, an
+     * `<updateValue>`, or a point clicked or focused.
+     */
+    trigger(componentIdx: ComponentIdx): CallResult;
+    /** Open a solution, asking the host first when the flags say so. */
+    revealSolution(componentIdx: ComponentIdx): CallResult;
+    /** The host's answer to a `solutionView` request. */
+    grantSolutionView(componentIdx: ComponentIdx): CallResult;
+    /** Change flags; a flag left out keeps its value. */
+    setFlags(flags: Flags): CallResult;
+    /** Change the document's language. */
+    setLocale(locale: LocaleData): CallResult;
+    /** Load again at another variant, from 1. */
+    setVariant(variantIndex: number): CallResult;
+    /** Replace the document's state with a saved one. */
+    loadState(savedState: SavedState): CallResult;
+    /** Tell the document the time, in ms; call again at `nextWakeAt`. */
+    setTime(now: number): CallResult;
+
+    /** The variant loaded, and how many there are. */
+    readonly variant: Variant;
+    /** The whole flat DAST as it is now. */
+    getFlatDast(): FlatDastRoot;
+    /** Resolve a path from the root, or from `origin`. */
+    resolvePath(path: string | FlatPath, origin?: ComponentIdx): PathResolution;
+    /** A component's children, in order. */
+    getChildren(componentIdx: ComponentIdx): DocumentComponent[];
+    /**
+     * The values of public properties, by name; a name that is not one is
+     * left out.
+     */
+    readProperties(
+        componentIdx: ComponentIdx,
+        names: string[],
+    ): Record<string, unknown>;
+    /** The scored parts, each with its credit as last submitted. */
+    getAnswers(): DocumentAnswer[];
+    /** The document's credit as last submitted. */
+    getDocumentCredit(): DocumentCredit;
+    /** Every diagnostic so far. */
+    getDiagnostics(): DiagnosticRecord[];
+    /** The variants and component counts a host records. */
+    getDocumentStructure(): DocumentStructure;
+    /** The state to save, in the envelope every core writes. */
+    saveState(): SavedState;
+    /** Free the document; it cannot be used again. */
+    dispose(): void;
+}
+
+/** The names of a source, resolved without evaluating it. */
+export interface DocumentAnalysis {
+    /** Resolve `path` from the source node `origin`. */
+    resolvePath(
+        path: FlatPath,
+        origin: SourceNodeIdx,
+        options?: { skipParentSearch?: boolean },
+    ): AnalysisResolution;
+    /** The names reachable under a node. */
+    namesUnder(node: SourceNodeIdx): string[];
+    /** Where every source node is, including those that failed. */
+    positions(): [SourceNodeIdx, Position][];
+    /** The name-level diagnostics: lint, references, outlining, the walk. */
+    diagnostics(): DiagnosticRecord[];
+    /** Free the analysis. */
+    dispose(): void;
+}
+
+export { loadCore, type LoadCoreOptions } from "./cells/core";
+export {
+    createCellsApiHeadlessCoreFactory,
+    type CellsApiHeadlessCoreFactoryOptions,
+} from "./headless";

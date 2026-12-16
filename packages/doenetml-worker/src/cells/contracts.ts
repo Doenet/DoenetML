@@ -226,6 +226,13 @@ export function hiddenByHide(
         if (cell === undefined) return false;
         const v = read(cell);
         if (!Number.isNaN(v)) return v !== 0;
+        // Made from its referent's value or a prop of it (`$mi` of an
+        // input), not an extend of it: shown wherever it is
+        // (INHERITANCE-1.5), as the core's `hidden_value` has it.
+        const r = table.referent(k);
+        if (r !== null && table.componentType(r) !== table.componentType(k)) {
+            return false;
+        }
     }
     return false;
 }
@@ -582,18 +589,6 @@ export function inputShortDescription(table: CellsTable, c: number): string {
         return shortDescription(table, parent);
     }
     return "";
-}
-
-/** A choice input's `choiceOrder` (ADR 0053): its cells after its table's,
- * one per choice, each the position among its choices of the one shown
- * there; the choices in order when it has none. */
-function choiceOrder(r: Reads, c: number, n: number): number[] {
-    // Its named sequences, `choiceOrder`, `selectedIndices` and
-    // `selectedValues`, one cell a choice each (ADR 0077, amended).
-    const cells = r.table.listCells(c);
-    return n > 0 && cells.length === 3 * n
-        ? cells.slice(0, n).map((cell) => r.cell(cell))
-        : Array.from({ length: n }, (_, i) => i + 1);
 }
 
 /** The places chosen of a choice input, as shown and in the order chosen:
@@ -1055,6 +1050,19 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
     const fixedInPlace =
         r.table.cell(c, "draggable") !== undefined &&
         r.num(c, "draggable") === 0;
+    // Its label, and the style each is drawn in, as the core resolves it
+    // (ADR 0084): the point's, and its label's text color, the label's
+    // own style's (a label takes its point's unless it writes its own).
+    const text = label(r.table, c);
+    const labels = labelChildren(r.table, c);
+    const styleOf = (k: number) =>
+        JSON.parse(r.table.core.selected_style(k) || "{}") as Record<
+            string,
+            unknown
+        >;
+    const labelStyle = text
+        ? styleOf(labels.length ? labels[labels.length - 1] : c)
+        : null;
     return {
         x: mathObject(x),
         y: mathObject(y),
@@ -1064,6 +1072,24 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
             ? { labelPosition: pointLabelPosition(r, c) }
             : {}),
         ...(fixedInPlace ? { draggable: false } : {}),
+        // Held still by `fixed` or `fixLocation` too (INHERITANCE-1.1,
+        // 1.2), which the core decides.
+        ...(r.table.core.movable(c) ? {} : { movable: false }),
+        selectedStyle: styleOf(c),
+        // A presentation attribute: its label drawn in its marker's color.
+        ...(flag(r.table, c, "applyStyleToLabel")
+            ? { applyStyleToLabel: true }
+            : {}),
+        ...(labelStyle
+            ? {
+                  labelForGraph: text,
+                  labelHasLatex: labelHasLatex(text),
+                  labelTextStyle: {
+                      textColor: labelStyle.textColor,
+                      textColorDarkMode: labelStyle.textColorDarkMode,
+                  },
+              }
+            : {}),
     };
 }
 
@@ -1589,11 +1615,10 @@ export const CONTRACTS: Record<string, Contract> = {
                 selectedIndices: selectedPlaces(r, c, n),
                 selectMultiple: r.num(c, "selectMultiple") === 1,
                 inline: flag(r.table, c, "inline"),
-                // Its `choiceOrder`, the cells after its table's (ADR
-                // 0053): the choices' positions as shown, drawn at load
-                // with `shuffleOrder`. `selectedIndices` are places as
-                // shown.
-                choiceOrder: choiceOrder(r, c, n),
+                // Its choices are sent as shown (`shownItems`, #3307), so
+                // the order drawn is theirs; `selectedIndices` are places
+                // as shown.
+                choiceOrder: Array.from({ length: n }, (_, i) => i + 1),
                 choicesDisabled: new Array(n).fill(false),
                 choicesHidden: new Array(n).fill(false),
             };
@@ -2345,11 +2370,12 @@ export const CONTRACTS: Record<string, Contract> = {
         props: (r, c) => {
             const blocks = parsonsBlocks(r.table, c);
             const n = blocks.length;
-            const cells = r.table.listCells(c);
-            const initialOrder =
-                n > 0 && cells.length === 3 * n
-                    ? cells.slice(0, n).map((cell) => r.cell(cell))
-                    : Array.from({ length: n }, (_, i) => i + 1);
+            // The blocks as the source column shows them (`shownItems`,
+            // #3307): a block's index from here on is its place there,
+            // not where the author wrote it.
+            const shown =
+                shownItems(r.table, c, (cell) => r.cell(cell)) ?? blocks;
+            const place = new Map(shown.map((b, i) => [b, i + 1]));
             const rows = blocks.map((b) => r.num(b, "solutionRow"));
             const numRows = Math.max(
                 0,
@@ -2360,7 +2386,7 @@ export const CONTRACTS: Record<string, Contract> = {
             blocks.forEach((b, k) => {
                 const row = rows[k];
                 if (!Number.isInteger(row) || row < 1) return;
-                allSolutionOrder[row - 1] = k + 1;
+                allSolutionOrder[row - 1] = place.get(blocks[k]) ?? 0;
                 const indent = r.num(b, "solutionIndent");
                 allSolutionIndents[row - 1] = Number.isFinite(indent)
                     ? indent
@@ -2369,8 +2395,8 @@ export const CONTRACTS: Record<string, Contract> = {
             const maxIndent = r.num(c, "maxIndent");
             return {
                 ...inputPresentation(r, c),
-                blocks: blocks.map((b) => r.idOf(b)),
-                initialOrder,
+                blocks: shown.map((b) => r.idOf(b)),
+                initialOrder: Array.from({ length: n }, (_, i) => i + 1),
                 allSolutionOrder,
                 allSolutionIndents,
                 indentationGraded: r.bool(c, "indentationGraded"),
@@ -2577,15 +2603,33 @@ function underCheckWork(r: Reads, c: number): boolean {
     return false;
 }
 
+/** Whether `c`, a `<givenAnswer>`, is a pretzel problem's: its content is
+ * then the answer the student matches, shown with the problem, not an
+ * answer revealed on request. */
+function inPretzel(table: CellsTable, c: number): boolean {
+    const p = table.parent(c);
+    return p !== null && table.componentType(p) === "pretzelProblem";
+}
+
+/** Whether `c` of type `type` reveals what it holds on request, as a
+ * solution does: a `<solution>`, or a `<givenAnswer>` outside a pretzel
+ * (#3307). The display flags withhold it (`solutionDisplayMode` `"none"`),
+ * and what it holds is sent only once it is open (PLACEMENT-1.5). */
+export function revealsOnRequest(
+    table: CellsTable,
+    c: number,
+    type: string,
+): boolean {
+    return (
+        type === "solution" || (type === "givenAnswer" && !inPretzel(table, c))
+    );
+}
+
 // Inside a pretzel, a problem's given answer is its content alone, drawn
 // beside another problem's statement, as the current core's pretzel draws
 // it (a `span` of its content); elsewhere, a solution named "Answer".
 {
     const givenAnswer = CONTRACTS.givenAnswer;
-    const inPretzel = (table: CellsTable, c: number) => {
-        const p = table.parent(c);
-        return p !== null && table.componentType(p) === "pretzelProblem";
-    };
     CONTRACTS.givenAnswer = {
         ...givenAnswer,
         name: (table, c, inGraph) =>
@@ -2607,6 +2651,55 @@ export function parsonsBlocks(table: CellsTable, c: number): number[] {
         if (type === "anyOrder") return parsonsBlocks(table, child.component);
         return [];
     });
+}
+
+/**
+ * The items of `c` whose order the display shuffles, as they are shown: a
+ * choice input's choices by its `choiceOrder`, a Parsons problem's blocks
+ * by its `initialOrder` (the first of its named sequences, one cell an
+ * item each, the authored position of the item shown at each place). Null
+ * for anything else. They are sent in this order, with their ids assigned
+ * in it, so what is sent does not tell the order the author wrote them in
+ * (#3307). `read` reads a cell.
+ */
+export function shownItems(
+    table: CellsTable,
+    c: number,
+    read: (cell: number) => number,
+): number[] | null {
+    const type = table.componentType(c);
+    const items =
+        type === "choiceInput"
+            ? table
+                  .children(c)
+                  .flatMap((child) =>
+                      "component" in child &&
+                      table.componentType(child.component) === "choice"
+                          ? [child.component]
+                          : [],
+                  )
+            : type === "parsons"
+              ? parsonsBlocks(table, c)
+              : null;
+    if (items === null) return null;
+    const n = items.length;
+    const cells = table.listCells(c);
+    if (n === 0 || cells.length !== 3 * n) return items;
+    const shown = cells.slice(0, n).map((cell) => items[read(cell) - 1]);
+    return shown.every((item) => item !== undefined) ? shown : items;
+}
+
+/** For a Parsons problem `c`, the authored place of the block shown at
+ * each place (1-based): what maps a renderer's block index back to the
+ * core's. */
+export function parsonsAuthoredPlace(
+    table: CellsTable,
+    c: number,
+): (shownPlace: number) => number {
+    const blocks = parsonsBlocks(table, c);
+    const shown = shownItems(table, c, (cell) => table.value(cell)) ?? blocks;
+    const authored = new Map(blocks.map((b, i) => [b, i + 1]));
+    return (p) => (p >= 1 ? (authored.get(shown[p - 1]) ?? 0) : 0);
 }
 
 // A container's section-wide check work (ADR 0097), when it is under one
@@ -3034,8 +3127,8 @@ export const OMITTED = new Set([
     // The values an answer records as responses (ADR 0098), read at its
     // submit; it draws nothing.
     "considerAsResponses",
-    // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
-    "col",
+    // A tabular's `<column>`: the tabular reads its settings (ADR 0089).
+    "column",
     // What style numbers mean, settled at load (ADR 0084).
     "styleDefinition",
     "styleDefinitions",

@@ -6,6 +6,7 @@ import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
 import "./boolean-input.css";
+import { suffixedId } from "../utils";
 
 type BooleanInputData = {
     props: {
@@ -49,6 +50,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
         >
             <input
                 type="checkbox"
+                id={suffixedId(htmlId, "_input")}
                 checked={immediateValue}
                 disabled={disabled}
                 {...ariaProps(labelProps)}

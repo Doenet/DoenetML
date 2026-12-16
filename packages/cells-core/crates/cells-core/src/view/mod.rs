@@ -1,0 +1,448 @@
+//! The flat DAST a viewer is sent, and what each tick changes in it (ADR
+//! 0120, step 5): element ids by stable component identity, what the
+//! host's flags withhold, the walk from the root, and the diff after a
+//! tick. The TypeScript bridge's work (`packages/doenetml-worker/src/
+//! cells/bridge.ts`), moved into the core; the flat DAST is where the core
+//! decides what a viewer may see.
+//!
+//! A [`View`] lives beside a [`Document`] and is handed it on every call:
+//! the document is the state, the view what was sent of it.
+
+mod elements;
+mod ids;
+mod kinds;
+mod permission;
+mod read;
+mod tree;
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::rc::Rc;
+
+use crate::api::{
+    ElementRef, ElementRefAnnotation, Flags, FlatDastContent, FlatDastDiff, FlatDastElement,
+    FlatDastElementUpdate, FlatDastRoot, SolutionDisplayMode,
+};
+use crate::document::{BoxPlace, CellIdx, CompIdx, Document, RebuildBox};
+use crate::{Diagnostic, DiagnosticKind, TickOutcome};
+
+pub use elements::ported_tags;
+use read::NO_ID;
+
+/// The host's flags that decide what the view withholds (#2937): a hidden
+/// hint's, feedback's or solution's content is never sent, nor is the
+/// credit that `show_correctness` false hides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DisplayFlags {
+    /// Whether credit is sent.
+    pub show_correctness: bool,
+    /// Whether a `<feedback>` is sent.
+    pub show_feedback: bool,
+    /// Whether a hint is sent.
+    pub show_hints: bool,
+    /// How solutions are sent.
+    pub solution_display_mode: SolutionDisplayMode,
+}
+
+impl Default for DisplayFlags {
+    /// The flags that hide nothing: the JavaScript core's defaults.
+    fn default() -> Self {
+        DisplayFlags {
+            show_correctness: true,
+            show_feedback: true,
+            show_hints: true,
+            solution_display_mode: SolutionDisplayMode::Button,
+        }
+    }
+}
+
+impl From<&Flags> for DisplayFlags {
+    fn from(flags: &Flags) -> Self {
+        let all = DisplayFlags::default();
+        DisplayFlags {
+            show_correctness: flags.show_correctness.unwrap_or(all.show_correctness),
+            show_feedback: flags.show_feedback.unwrap_or(all.show_feedback),
+            show_hints: flags.show_hints.unwrap_or(all.show_hints),
+            solution_display_mode: flags
+                .solution_display_mode
+                .unwrap_or(all.solution_display_mode),
+        }
+    }
+}
+
+/// The boxes of the errors no `_error` component shows (DIAGNOSTICS-1.2)
+/// at one component: the diagnostics' indices, by place.
+#[derive(Debug, Default, Clone)]
+struct Boxes {
+    instead: Vec<usize>,
+    before: Vec<usize>,
+    after: Vec<usize>,
+}
+
+/// What a viewer was sent of a document, and how to send what changed.
+#[derive(Debug, Default)]
+pub struct View {
+    flags: DisplayFlags,
+    /// The host's words in the document's language, by tag: a division's
+    /// label, a solution's toggle. Empty in English.
+    words: Rc<HashMap<String, String>>,
+    /// Element id by stable component key, for the life of the document.
+    id_by_key: HashMap<String, u32>,
+    /// This build's component of each element id, and the reverse
+    /// ([`NO_ID`] for a component no walk reaches).
+    comp_by_id: HashMap<u32, CompIdx>,
+    ids: Rc<[u32]>,
+    /// Whether each element is inside a graph (it takes its in-graph props).
+    in_graph: HashMap<u32, bool>,
+    /// The elements as last sent, by id.
+    sent: BTreeMap<u32, FlatDastElement>,
+    /// The cells each element read, and for each cell the elements that
+    /// read it.
+    deps: HashMap<u32, Vec<CellIdx>>,
+    readers: HashMap<CellIdx, BTreeSet<u32>>,
+    /// The elements each element's props name (a division's title).
+    refs: HashMap<u32, Vec<u32>>,
+    /// The document's diagnostics, read per build.
+    diagnostics: Vec<Diagnostic>,
+    /// The error boxes by the component each goes at, read per build.
+    boxes: HashMap<CompIdx, Boxes>,
+    /// For each component, the component whose element showed it among
+    /// its children when last described: where a refused rebuild's error
+    /// box beside it goes. Per build.
+    shown_in: Vec<Option<CompIdx>>,
+    /// The last tick's failed rebuild and where its error box goes.
+    rebuild_failure: Option<(Diagnostic, RebuildBox)>,
+    /// What each element described again this tick was before it, kept
+    /// while a tick describes them.
+    before: Option<BTreeMap<u32, Option<FlatDastElement>>>,
+    /// Each component's html id in this build, by component index.
+    html_id_of: Vec<Option<String>>,
+    /// The opaque html ids handed out, for the life of the view.
+    opaque: ids::Opaque,
+}
+
+impl View {
+    /// A view of `doc` under the host's `flags`, with `words`, the
+    /// document's language's words by tag (`CellsWords.bridge`).
+    pub fn new(doc: &Document, flags: DisplayFlags, words: HashMap<String, String>) -> View {
+        View::with_salt(doc, flags, words, 0)
+    }
+
+    /// [`View::new`], with `salt`, the host's entropy, keying the opaque
+    /// html ids so that they differ from one run to the next.
+    pub fn with_salt(
+        doc: &Document,
+        flags: DisplayFlags,
+        words: HashMap<String, String>,
+        salt: u64,
+    ) -> View {
+        let mut view = View {
+            flags,
+            words: Rc::new(words),
+            opaque: ids::Opaque::new(salt),
+            ..View::default()
+        };
+        view.read_diagnostics(doc);
+        view.assign_ids(doc);
+        view
+    }
+
+    /// The flags the view applies.
+    pub fn flags(&self) -> DisplayFlags {
+        self.flags
+    }
+
+    /// The element id of component `c`, if a walk from the root reaches it.
+    pub fn id_of(&self, c: CompIdx) -> Option<u32> {
+        self.ids.get(c.index()).copied().filter(|&id| id != NO_ID)
+    }
+
+    /// The component of element `id`, in this build.
+    pub fn component_of(&self, id: u32) -> Option<CompIdx> {
+        self.comp_by_id.get(&id).copied()
+    }
+
+    /// The document as flat DAST: every element the viewer can reach, each
+    /// described again, and every element sent before.
+    pub fn flat_dast(&mut self, doc: &Document) -> FlatDastRoot {
+        self.read_diagnostics(doc);
+        let root = doc.root;
+        self.describe_tree(doc, root, false);
+        FlatDastRoot {
+            children: self
+                .id_of(root)
+                .map(|id| vec![element_ref(id)])
+                .unwrap_or_default(),
+            elements: self.sent.clone(),
+        }
+    }
+
+    /// What a tick changed in what the viewer was sent: the elements that
+    /// read a changed cell, or after a rebuild every element, described
+    /// again and compared with what was sent.
+    pub fn after_tick(&mut self, doc: &Document, tick: &TickOutcome) -> FlatDastDiff {
+        // A failed rebuild (#3042): the document is as it was before the
+        // tick, and the failure is shown at the input that asked for it,
+        // until the next tick.
+        let failure = tick.rebuild_failure.clone().zip(tick.rebuild_failure_box);
+        let shown_at = self.set_rebuild_failure(failure, tick.rebuilt);
+        let before = if tick.rebuilt {
+            // Every element is described again: what was sent is the before.
+            let before: BTreeMap<u32, Option<FlatDastElement>> = std::mem::take(&mut self.sent)
+                .into_iter()
+                .map(|(id, e)| (id, Some(e)))
+                .collect();
+            self.comp_by_id.clear();
+            self.readers.clear();
+            self.deps.clear();
+            self.refs.clear();
+            self.in_graph.clear();
+            self.read_diagnostics(doc);
+            self.assign_ids(doc);
+            // Elements are described once a flat DAST has been asked for;
+            // until then a rebuild only renumbers.
+            if !before.is_empty() {
+                self.describe_tree(doc, doc.root, false);
+            }
+            before
+        } else {
+            self.before = Some(BTreeMap::new());
+            let mut affected: Vec<u32> = shown_at;
+            for cell in &tick.changed {
+                if let Some(ids) = self.readers.get(cell) {
+                    affected.extend(ids.iter().copied());
+                }
+            }
+            let mut seen = BTreeSet::new();
+            for id in affected {
+                if !seen.insert(id) {
+                    continue;
+                }
+                let Some(c) = self.component_of(id) else {
+                    continue;
+                };
+                let in_graph = self.in_graph.get(&id).copied().unwrap_or(false);
+                let under = self.describe(doc, c, in_graph);
+                // An element reachable for the first time (a case that
+                // became active) has never been described.
+                self.describe_missing(doc, c, in_graph, &under);
+            }
+            self.before.take().unwrap_or_default()
+        };
+        self.diff(&before, tick.rebuilt)
+    }
+
+    /// Read the diagnostics and where their boxes go: per build, since
+    /// only the elements a build stamps are in them.
+    fn read_diagnostics(&mut self, doc: &Document) {
+        self.diagnostics = doc.diagnostics().to_vec();
+        self.boxes.clear();
+        if !self
+            .diagnostics
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::Error)
+        {
+            return;
+        }
+        for b in doc.error_boxes() {
+            if b.diagnostic >= self.diagnostics.len() {
+                continue;
+            }
+            let at = self.boxes.entry(b.at).or_default();
+            match b.place {
+                BoxPlace::Instead => at.instead.push(b.diagnostic),
+                BoxPlace::Before => at.before.push(b.diagnostic),
+                BoxPlace::After => at.after.push(b.diagnostic),
+            }
+        }
+    }
+
+    /// The id of `key`: a new key gets the next id, a known one its own.
+    fn id_for_key(&mut self, key: String) -> u32 {
+        let next = self.id_by_key.len() as u32;
+        *self.id_by_key.entry(key).or_insert(next)
+    }
+
+    /// Give every component reachable from the root an element id, by its
+    /// stable key: its DAST node and scope, or, for a component the
+    /// compile made, its parent's key, its type and its place among such
+    /// siblings.
+    fn assign_ids(&mut self, doc: &Document) {
+        let n = doc.n_components();
+        self.shown_in = vec![None; n];
+        let mut ids = vec![NO_ID; n];
+        let mut keys = vec![String::new(); n];
+        let root = doc.root;
+        let mut stack = vec![(root, stable_key(doc, root))];
+        while let Some((c, key)) = stack.pop() {
+            let id = self.id_for_key(key.clone());
+            self.comp_by_id.insert(id, c);
+            if let Some(slot) = ids.get_mut(c.index()) {
+                *slot = id;
+            }
+            if let Some(slot) = keys.get_mut(c.index()) {
+                slot.clone_from(&key);
+            }
+            let mut made: HashMap<&str, usize> = HashMap::new();
+            let mut children = Vec::new();
+            for child in doc.children(c) {
+                let crate::Child::Component(k) = child else {
+                    continue;
+                };
+                let child_key = if doc.components.dast_node[k.index()] == crate::dast::NodeId::NONE
+                {
+                    let tag = doc.component_type(k).tag();
+                    let n = made.entry(tag).or_insert(0);
+                    let child_key = format!("{key}/{tag}#{n}");
+                    *n += 1;
+                    child_key
+                } else {
+                    stable_key(doc, k)
+                };
+                children.push((k, child_key));
+            }
+            stack.extend(children.into_iter().rev());
+        }
+        self.ids = ids.into();
+        self.html_id_of = self.html_ids(doc, &keys);
+    }
+
+    /// Record the tick's failed rebuild and return the elements whose
+    /// children change: those holding the error box it adds and the one
+    /// it takes away. After a rebuild every element is described again.
+    fn set_rebuild_failure(
+        &mut self,
+        failure: Option<(Diagnostic, RebuildBox)>,
+        rebuilt: bool,
+    ) -> Vec<u32> {
+        let mut owners = Vec::new();
+        if !rebuilt
+            && let Some((_, b)) = &self.rebuild_failure
+            && let Some(owner) = self.shown_by(b.at)
+        {
+            owners.push(owner);
+        }
+        self.rebuild_failure = failure;
+        if let Some((_, b)) = &self.rebuild_failure
+            && let Some(owner) = self.shown_by(b.at)
+        {
+            owners.push(owner);
+        }
+        owners
+    }
+
+    /// The id of the element that shows component `c` among its children,
+    /// if one was sent.
+    fn shown_by(&self, c: CompIdx) -> Option<u32> {
+        let owner = (*self.shown_in.get(c.index())?)?;
+        let id = self.id_of(owner)?;
+        self.sent.contains_key(&id).then_some(id)
+    }
+
+    /// Record that element `id` is described again this tick: what it was
+    /// before is kept, once.
+    fn note_before(&mut self, id: u32) {
+        if let Some(before) = &mut self.before
+            && !before.contains_key(&id)
+        {
+            before.insert(id, self.sent.get(&id).cloned());
+        }
+    }
+
+    /// The updates between what was sent `before` and now.
+    fn diff(&self, before: &BTreeMap<u32, Option<FlatDastElement>>, rebuilt: bool) -> FlatDastDiff {
+        let mut elements = BTreeMap::new();
+        let candidates: Vec<u32> = if rebuilt {
+            self.sent.keys().copied().collect()
+        } else {
+            before.keys().copied().collect()
+        };
+        for id in candidates {
+            let Some(element) = self.sent.get(&id) else {
+                continue;
+            };
+            let old = before.get(&id).and_then(Option::as_ref);
+            if old == Some(element) {
+                continue;
+            }
+            let whole = FlatDastElementUpdate {
+                new_flat_dast_element: Some(element.clone()),
+                ..FlatDastElementUpdate::default()
+            };
+            let (
+                Some(FlatDastElement::Element {
+                    name: old_name,
+                    children: old_children,
+                    data: old_data,
+                }),
+                FlatDastElement::Element {
+                    name,
+                    children,
+                    data,
+                },
+            ) = (old, element)
+            else {
+                elements.insert(id, whole);
+                continue;
+            };
+            if old_name != name || old_data.html_id != data.html_id {
+                elements.insert(id, whole);
+                continue;
+            }
+            let mut update = FlatDastElementUpdate::default();
+            for (key, value) in &data.props {
+                if old_data.props.get(key) != Some(value) {
+                    update
+                        .changed_state
+                        .get_or_insert_with(BTreeMap::new)
+                        .insert(key.clone(), value.clone());
+                }
+            }
+            if old_children != children {
+                update.new_children = Some(children.clone());
+            }
+            if update != FlatDastElementUpdate::default() {
+                elements.insert(id, update);
+            }
+        }
+        FlatDastDiff {
+            root: None,
+            elements,
+        }
+    }
+
+    /// Record the cells element `id` read.
+    fn set_deps(&mut self, id: u32, deps: Vec<CellIdx>) {
+        if self.deps.get(&id) == Some(&deps) {
+            // A tick that describes an element again mostly finds it
+            // reading what it read before (#2931).
+            return;
+        }
+        if let Some(old) = self.deps.get(&id) {
+            for cell in old {
+                if let Some(readers) = self.readers.get_mut(cell) {
+                    readers.remove(&id);
+                }
+            }
+        }
+        for &cell in &deps {
+            self.readers.entry(cell).or_default().insert(id);
+        }
+        self.deps.insert(id, deps);
+    }
+}
+
+/// A component's stable key: its DAST node and scope.
+fn stable_key(doc: &Document, c: CompIdx) -> String {
+    format!(
+        "{}:{}",
+        doc.components.dast_node[c.index()].get(),
+        doc.components.scope[c.index()].get()
+    )
+}
+
+fn element_ref(id: u32) -> FlatDastContent {
+    FlatDastContent::Element(ElementRef {
+        id,
+        annotation: ElementRefAnnotation::Original,
+    })
+}

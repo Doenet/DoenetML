@@ -143,6 +143,11 @@ pub struct ComponentDef {
     pub params: &'static [&'static str],
     /// Attributes of this type a renderer reads and the core does not.
     pub presentation: &'static [&'static str],
+    /// The attributes that give the element's value besides its content
+    /// (a point's `coords`, `xs`, `x` and `y`): what a `<module>`'s
+    /// attribute, which gives the content, replaces, so that the value
+    /// supplied is the whole value (PLACEMENT-1.3, ADR 0117).
+    pub value_attributes: &'static [&'static str],
     /// The argument its `tags { .. }` table's row hands the planner the
     /// types of the table share ([`ComponentType::planner_argument`]).
     /// `None` for a type of a block without one.
@@ -1345,6 +1350,11 @@ pub struct Flags {
     /// Its content is another document's source, read as text and never
     /// checked as this document's (a `<codeEditor>`'s, ADR 0118).
     pub source_content: bool,
+    /// What it and its descendants are would tell the order the author
+    /// wrote them in (a matching's items): the viewer gets opaque element
+    /// html ids for them, not names or places (ADR 0120, step 5). No type
+    /// sets it yet: `<matching>` will (the JavaScript core's `MatchingItem`).
+    pub hides_authored_order: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
