@@ -366,7 +366,7 @@ expect:
 ### math.display-blanks: a missing part of the expression is shown as `＿`
 
 **Statement.** A part of the expression that is missing (an empty exponent `x^()`, a missing
-operand `2+2+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks="false"` shows nothing in
+operand `2+2+` or `x+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks="false"` shows nothing in
 its place. It may follow a value.
 
 ```yaml case
@@ -375,6 +375,23 @@ doenetML: |
     <p><math>x^() + /2</math>|<math>2+2+</math>|<math>(,]</math>|<math>2+()+5</math>|<math displayBlanks="false">x^() + /2</math>|<math displayBlanks="false">2+()+5</math></p>
 expect:
     shows: 'x^{＿} + \frac{＿}{2}|2 + 2 + ＿|( ＿, ＿ ]|2 + ＿ + 5|x^{} + \frac{}{2}|2 + + 5'
+```
+
+```yaml case
+name: a single term followed by an operator has a blank after it
+doenetML: <p><math>x+</math>|<math>2+</math>|<math>x-</math>|<math>2x+</math>|<math>x+y+</math></p>
+expect: { shows: 'x + ＿|2 + ＿|x - ＿|2 x + ＿|x + y + ＿' }
+expectedFailures:
+    js:
+        ref: "#3490"
+        reason: "x+ is read as one symbol, \\operatorname{x+}"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3490"
+        reason: "x+ is read as one symbol, \\operatorname{x+}"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
