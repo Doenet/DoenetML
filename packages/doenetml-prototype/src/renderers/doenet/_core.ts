@@ -65,6 +65,7 @@ export function switchRequest(
     shownOpen: boolean,
 ): { prop: string; value: boolean } | undefined {
     if (writable.includes("open")) return { prop: "open", value: !shownOpen };
-    if (writable.includes("stable")) return { prop: "stable", value: shownOpen };
+    if (writable.includes("stable"))
+        return { prop: "stable", value: shownOpen };
     return undefined;
 }

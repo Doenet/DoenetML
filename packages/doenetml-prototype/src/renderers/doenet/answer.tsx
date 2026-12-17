@@ -115,10 +115,7 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     const core = useCore();
 
-    const submitAnswer = React.useCallback(
-        () => core.submit(id),
-        [core, id],
-    );
+    const submitAnswer = React.useCallback(() => core.submit(id), [core, id]);
     const { pending, submitWithPending } = useSubmitWithPending(submitAnswer);
 
     const toInput = Boolean(delegateCheckWorkToInput);

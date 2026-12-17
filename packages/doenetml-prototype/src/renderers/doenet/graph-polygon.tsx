@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import {
     isPoints,
     refresh,
@@ -37,28 +35,26 @@ type PolygonData = {
  * of vertices draws it anew.
  */
 export const PolygonInGraph: BasicComponent<PolygonData> = ({ node }) => (
-    <Shape node={node} closed actionName="movePolygon" />
+    <Shape node={node} closed />
 );
 
 /**
  * A polyline that is a shape (ADR 0075): a polygon that is not closed,
- * dragged as a polygon is (`movePolyline`).
+ * dragged as a polygon is.
  */
 export const OpenPolygonInGraph: BasicComponent<PolygonData> = ({ node }) => (
-    <Shape node={node} closed={false} actionName="movePolyline" />
+    <Shape node={node} closed={false} />
 );
 
 function Shape({
     node,
     closed,
-    actionName,
 }: {
     node: React.ComponentProps<BasicComponent<PolygonData>>["node"];
     closed: boolean;
-    actionName: "movePolygon" | "movePolyline";
 }) {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
     const { numericalVertices } = node.data.props;
     // Read when a side is dragged, after the props the shape was made with.
@@ -82,15 +78,16 @@ function Shape({
                 const borders = (polygon as any).borders as JSG.Segment[];
                 borders[borders.length - 1]?.setAttribute({ visible: false });
             }
-            const move = (pointCoords: Record<number, [number, number]>) => {
-                const action: Action = {
-                    component: node.name,
-                    actionName,
-                    componentIdx: id,
-                    args: { pointCoords },
-                };
-                dispatch(coreActions.dispatchAction(action));
-            };
+            // Its vertices, the whole value: those moved where they are
+            // moved, the others where they are.
+            const move = (pointCoords: Record<number, [number, number]>) =>
+                core.requestProp(
+                    id,
+                    "vertices",
+                    latest.current.numericalVertices.map(
+                        (v, i) => pointCoords[i] ?? v,
+                    ),
+                );
             polygon.on("drag", () =>
                 move(Object.fromEntries(vertices.map((v, i) => [i, xy(v)]))),
             );

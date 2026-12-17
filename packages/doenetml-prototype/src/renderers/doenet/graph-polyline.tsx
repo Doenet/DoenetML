@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { switchRequest, useCore, writableOf } from "./_core";
 import {
     finite,
     isPoints,
@@ -33,7 +31,7 @@ type PolylineData = {
         vectorControlDirections?: string[];
         /** Drawn dashed (an unstable equilibrium curve). */
         dashed?: boolean;
-        /** Whether a click switches `dashed` (`switchCurve`). */
+        /** Whether a click switches `dashed`. */
         switchable?: boolean;
     };
 };
@@ -63,11 +61,14 @@ function Curve({
     node: React.ComponentProps<BasicComponent<PolylineData>>["node"];
 }) {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
     // Read when the curve is clicked, after the props it was made with.
     const latest = React.useRef(node.data.props);
     latest.current = node.data.props;
+    // What it may request now, for a switch.
+    const writableRef = React.useRef(writableOf(node));
+    writableRef.current = writableOf(node);
     const nThrough = node.data.props.numericalThroughPoints?.length ?? 0;
 
     useGraphObjects(board, node.data.props, {
@@ -83,13 +84,11 @@ function Curve({
                 if (!latest.current.switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: node.name,
-                    actionName: "switchCurve",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                const flip = switchRequest(
+                    writableRef.current,
+                    Boolean(latest.current.dashed),
+                );
+                if (flip) core.requestProp(id, flip.prop, flip.value);
             });
             const handles = Array.from({ length: nThrough }, (_, i) => {
                 const handle: JSG.Point = board.create(
@@ -98,26 +97,28 @@ function Curve({
                     look.vertex(),
                 );
                 handle.on("drag", () => {
-                    const action: Action = {
-                        component: node.name,
-                        actionName: "moveThroughPoint",
-                        componentIdx: id,
-                        args: { throughPointInd: i, throughPoint: xy(handle) },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    // Its through points, the whole value, this one moved.
+                    const through = latest.current.numericalThroughPoints ?? [];
+                    core.requestProp(
+                        id,
+                        "throughPoints",
+                        through.map((p, j) => (j === i ? xy(handle) : p)),
+                    );
                 });
                 handle.on("up", resync);
                 return handle;
             });
             // Each through point's two Bézier controls, a handle and the
             // segment joining it to its point, shown as its direction
-            // says. A drag writes the control's vector from its point
-            // (`moveControlVector`).
+            // says. They are not dragged: the core API has no request for
+            // a control vector yet (the current core's
+            // `moveControlVector`), a gap for the API to fill.
             const controls = Array.from({ length: nThrough }, (_, i) =>
                 ([0, 1] as const).map((side) => {
                     const handle: JSG.Point = board.create("point", [0, 0], {
                         ...look.vertex(),
                         size: 2,
+                        fixed: true,
                     });
                     const arm: JSG.Segment = board.create(
                         "segment",
@@ -129,21 +130,6 @@ function Curve({
                             fixed: true,
                         },
                     );
-                    handle.on("drag", () => {
-                        const [px, py] = xy(handles[i]);
-                        const [cx, cy] = xy(handle);
-                        const action: Action = {
-                            component: node.name,
-                            actionName: "moveControlVector",
-                            componentIdx: id,
-                            args: {
-                                controlVectorInds: [i, side],
-                                controlVector: [cx - px, cy - py],
-                            },
-                        };
-                        dispatch(coreActions.dispatchAction(action));
-                    });
-                    handle.on("up", resync);
                     return { handle, arm };
                 }),
             );

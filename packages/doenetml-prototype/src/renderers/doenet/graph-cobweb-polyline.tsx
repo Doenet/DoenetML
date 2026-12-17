@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext, LAYER_OFFSETS } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import {
     finite,
     isPoints,
@@ -42,7 +40,10 @@ type CobwebData = {
  */
 export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
+    // Read when a vertex is dragged, after the props it was made with.
+    const latest = React.useRef(node.data.props);
+    latest.current = node.data.props;
     const id = node.data.id;
     const { numericalVertices } = node.data.props;
 
@@ -88,13 +89,15 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({ node }) => {
                     showInfobox: true,
                 });
                 vertex.on("drag", () => {
-                    const action: Action = {
-                        component: node.name,
-                        actionName: "movePolyline",
-                        componentIdx: id,
-                        args: { pointCoords: { [i]: xy(vertex) } },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    // Its vertices, the whole value, this one moved; the
+                    // core holds each to the cobweb.
+                    core.requestProp(
+                        id,
+                        "vertices",
+                        latest.current.numericalVertices.map((p, j) =>
+                            j === i ? xy(vertex) : p,
+                        ),
+                    );
                 });
                 vertex.on("up", resync);
                 return vertex;

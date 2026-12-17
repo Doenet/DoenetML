@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext, LAYER_OFFSETS } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import {
     finite,
     isPoints,
@@ -51,20 +49,6 @@ const POSITIONS: Record<string, [string, string]> = {
     right: ["left", "middle"],
     center: ["middle", "middle"],
 };
-
-/** The elements whose drag the current core calls `moveText`, and
- * `moveNumber`; a label's is `moveLabel`, and any other value's
- * `moveMath`. */
-const TEXT_VALUES = new Set(["text", "intComma", "pluralize", "latex"]);
-const NUMBER_VALUES = new Set(["number", "integer"]);
-
-/** The action a drag of `name` sends. */
-export function moveActionOf(name: string): string {
-    if (name === "label") return "moveLabel";
-    if (TEXT_VALUES.has(name)) return "moveText";
-    if (NUMBER_VALUES.has(name)) return "moveNumber";
-    return "moveMath";
-}
 
 /** What a value shows: its LaTeX, typeset, or its text. */
 function content({
@@ -116,9 +100,8 @@ export function inlineLatex(
  */
 export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
-    const name = node.name;
 
     useGraphObjects(board, node.data.props, {
         ready: ({ numericalAnchor }) => isPoints([numericalAnchor]),
@@ -144,13 +127,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
                 },
             );
             label.on("drag", () => {
-                const action: Action = {
-                    component: name,
-                    actionName: moveActionOf(name),
-                    componentIdx: id,
-                    args: { x: label.X(), y: label.Y() },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                core.requestProp(id, "anchor", [label.X(), label.Y()]);
             });
             label.on("up", resync);
             return { objects: [label], label, shown: content(props) };

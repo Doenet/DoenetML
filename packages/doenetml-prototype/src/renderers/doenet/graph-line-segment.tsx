@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import {
     finite,
     isPoints,
@@ -38,7 +36,7 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
     node,
 }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
@@ -59,23 +57,10 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
                 [point1, point2],
                 look.line(),
             );
-            const move = (args: {
-                point1coords?: [number, number];
-                point2coords?: [number, number];
-            }) => {
-                const action: Action = {
-                    component: "lineSegment",
-                    actionName: "moveLineSegment",
-                    componentIdx: id,
-                    args,
-                };
-                dispatch(coreActions.dispatchAction(action));
-            };
-            segment.on("drag", () =>
-                move({ point1coords: xy(point1), point2coords: xy(point2) }),
-            );
-            point1.on("drag", () => move({ point1coords: xy(point1) }));
-            point2.on("drag", () => move({ point2coords: xy(point2) }));
+            // Its endpoints, the whole value, as dragged.
+            const move = () =>
+                core.requestProp(id, "endpoints", [xy(point1), xy(point2)]);
+            for (const o of [segment, point1, point2]) o.on("drag", move);
             const objects = [segment, point1, point2];
             for (const o of objects) {
                 o.on("up", resync);

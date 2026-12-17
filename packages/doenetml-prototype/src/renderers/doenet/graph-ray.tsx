@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import {
     finite,
     isPoints,
@@ -27,7 +25,7 @@ type RayData = {
 /** A ray from its endpoint through a point. Dragging it moves both. */
 export const RayInGraph: BasicComponent<RayData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
@@ -43,16 +41,10 @@ export const RayInGraph: BasicComponent<RayData> = ({ node }) => {
                 { ...look.line(), straightFirst: false, straightLast: true },
             );
             ray.on("drag", () => {
-                const action: Action = {
-                    component: "ray",
-                    actionName: "moveRay",
-                    componentIdx: id,
-                    args: {
-                        endpointcoords: xy(ray.point1),
-                        throughcoords: xy(ray.point2),
-                    },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                core.request([
+                    { component: id, prop: "endpoint", value: xy(ray.point1) },
+                    { component: id, prop: "through", value: xy(ray.point2) },
+                ]);
             });
             ray.on("up", resync);
             return { objects: [ray], ray };
