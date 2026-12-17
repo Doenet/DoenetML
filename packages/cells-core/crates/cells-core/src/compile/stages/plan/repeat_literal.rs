@@ -15,11 +15,12 @@ use crate::components::EntryKind;
 /// over: by its pieces' tag, else its `type` (math by default, as the
 /// normalizer reads it); None when `for` is one reference (`$l`) or
 /// absent. Reads `type`, so the attribute is not refused as unread.
-pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Option<EntryKind> {
+pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, row: &Elem) -> Option<EntryKind> {
     let d = rd.dast;
-    if let Some(kind) = typed_sequence(rd, el) {
+    if let Some(kind) = typed_sequence(rd, row) {
         return Some(kind);
     }
+    let el = row.attr_node(d, "for");
     let a = d.attr_peek(el, "for")?;
     // Pieces the normalizer made elements; a lone reference, or references
     // alone, it leaves as written.
@@ -33,7 +34,9 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Opti
         "boolean" => EntryKind::Boolean,
         _ => EntryKind::Math,
     };
-    let written = d.attr(el, "type").and_then(|t| rd.attr_text(t));
+    let written = d
+        .attr(row.attr_node(d, "type"), "type")
+        .and_then(|t| rd.attr_text(t));
     Some(
         match pieces.iter().find(|&&n| d.kind(n) == NodeKind::Element) {
             Some(&n) => kind(d.str(n)),
@@ -45,13 +48,21 @@ pub(in crate::compile) fn literal_for(rd: &SourceReader<'_>, el: NodeId) -> Opti
 /// The kind of value a `<repeatForSequence type="letters">` or
 /// `type="math"` iterates over (ADR 0074): a text or a math; None for
 /// any other element.
-fn typed_sequence(rd: &SourceReader<'_>, el: NodeId) -> Option<EntryKind> {
+fn typed_sequence(rd: &SourceReader<'_>, row: &Elem) -> Option<EntryKind> {
     use crate::components::values::typed_sequence::SeqKind;
     let d = rd.dast;
-    if d.str(el) != "repeatForSequence" {
+    // A rebuilt copy is of its source's tag (a bare `$r` is no element).
+    let tag_node = if row.source != NodeId::NONE {
+        row.source
+    } else {
+        row.node
+    };
+    if d.kind(tag_node) != NodeKind::Element || d.str(tag_node) != "repeatForSequence" {
         return None;
     }
-    let written = d.attr_peek(el, "type").and_then(|a| rd.attr_text(a));
+    let written = d
+        .attr_peek(row.attr_node(d, "type"), "type")
+        .and_then(|a| rd.attr_text(a));
     match SeqKind::of(written.as_deref()) {
         SeqKind::Number => None,
         kind => Some(kind.entry()),
@@ -94,17 +105,16 @@ impl Planning<'_> {
         e: ElemId,
         kind: EntryKind,
     ) -> Result<()> {
-        let Elem {
-            node: el,
-            name_scope: scope,
-            ..
-        } = *self.rd.own_row(t, e);
+        let row = self.rd.own_row(t, e).clone();
+        let scope = row.name_scope;
         let d = self.rd.dast;
-        if typed_sequence(&self.rd, el).is_some() {
-            let pieces = self.typed_sequence_pieces(el, kind)?;
+        if typed_sequence(&self.rd, &row).is_some() {
+            let pieces = self.typed_sequence_pieces(&row, kind)?;
             return self.plan_repeat_over_pieces(t, e, kind, pieces);
         }
-        let a = d.attr(el, "for").expect("a literal `for`");
+        let a = d
+            .attr(row.attr_node(d, "for"), "for")
+            .expect("a literal `for`");
         let mut pieces = Vec::new();
         // Plain numbers stay numbers, of any type (ADR 0043): a math list
         // of them is numbers, unless one piece is no number.
@@ -150,13 +160,13 @@ impl Planning<'_> {
     /// that type counts them (ADR 0074): each letters' string interned, a
     /// text; each expression a given math. A parameter that is no literal
     /// is refused, as for a static sequence of that type.
-    fn typed_sequence_pieces(&mut self, el: NodeId, kind: EntryKind) -> Result<Vec<Source>> {
+    fn typed_sequence_pieces(&mut self, row: &Elem, kind: EntryKind) -> Result<Vec<Source>> {
         use crate::components::values::typed_sequence::{TypedParams, letter_run, math_values};
         let d = self.rd.dast;
         // Read, so none is refused as unread.
-        d.attr(el, "type");
+        d.attr(row.attr_node(d, "type"), "type");
         let text = |name: &str| -> Result<Option<String>> {
-            let Some(a) = d.attr(el, name) else {
+            let Some(a) = d.attr(row.attr_node(d, name), name) else {
                 return Ok(None);
             };
             match self.rd.attr_text(a) {

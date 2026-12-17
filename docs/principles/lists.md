@@ -2385,11 +2385,10 @@ expectedFailures:
             - 'after the load: no error at "<group>$r</group>"'
     cells:
         ref: "#3163"
-        reason: "an error for another reason at `$r`: a <repeat> can't be copied; the `3` is dropped, and the list shows only the error box"
+        reason: "no error: the repeat the group holds is copied as an item"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>$r</group>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
 ```
 
 ```yaml case

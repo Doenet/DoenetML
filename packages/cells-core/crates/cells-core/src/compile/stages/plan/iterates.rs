@@ -208,17 +208,16 @@ impl<'a> Planning<'a> {
     /// prop of the tuple of iteration `k` of the `<functionIterates>`
     /// (`k + 1` for `iterates`, which leaves out the initial value).
     pub(super) fn plan_repeat_for(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
-        let Elem {
-            node: el,
-            name_scope: scope,
-            ..
-        } = *self.rd.own_row(t, e);
+        let row = self.rd.own_row(t, e).clone();
+        let scope = row.name_scope;
+        // `for` as written, or as the repeat a copy rebuilds writes it.
+        let el = row.attr_node(self.rd.dast, "for");
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
             unreachable!("a repeat has a body template")
         };
         // A literal list in `for` (`for="1 2 3"`): an anonymous static
         // list (ADR 0074).
-        if let Some(kind) = super::literal_for(&self.rd, el) {
+        if let Some(kind) = super::literal_for(&self.rd, &row) {
             return self.plan_repeat_for_literal(t, e, kind);
         }
         let m = self.attr_macro(el, "repeat", "for")?;
@@ -295,12 +294,10 @@ impl<'a> Planning<'a> {
     /// change (`hide="$h"`), else 0. Any other is not read, so it is
     /// refused (ADR 0021).
     pub(super) fn repeat_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
-        let Elem {
-            node: el,
-            name_scope: scope,
-            ..
-        } = *self.rd.own_row(t, e);
+        let row = self.rd.own_row(t, e);
+        let scope = row.name_scope;
         let d = self.rd.dast;
+        let el = row.attr_node(d, "hide");
         let Some(a) = d.attr_peek(el, "hide") else {
             return Source::constant(0.0);
         };
