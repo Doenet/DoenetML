@@ -53,8 +53,22 @@ fn seen(doc: &Document) -> (String, String, String) {
 
 /// Each document, loaded with `sites` and without, is the same to a host.
 fn same_with_sites(source: &str, sites: &[(&str, Option<&str>)], variant: Option<f64>) {
-    let plain = seen(&load(source, &[], variant));
-    let with = seen(&load(source, sites, variant));
+    let (plain_doc, with_doc) = (load(source, &[], variant), load(source, sites, variant));
+    // Every component of the document keeps its index: what a site makes
+    // comes after (an element's html id is its component's index).
+    let types = |doc: &Document, n: usize| -> Vec<&str> {
+        (0..n)
+            .map(|c| doc.component_type(cells_core::CompIdx::new(c as u32)).tag())
+            .collect()
+    };
+    let n = plain_doc.n_components();
+    assert_eq!(
+        types(&plain_doc, n),
+        types(&with_doc, n),
+        "components of {source}"
+    );
+    let plain = seen(&plain_doc);
+    let with = seen(&with_doc);
     assert_eq!(plain.0, with.0, "flat DAST of {source}");
     assert_eq!(plain.1, with.1, "saved state of {source}");
     assert_eq!(plain.2, with.2, "diagnostics of {source}");
@@ -63,7 +77,7 @@ fn same_with_sites(source: &str, sites: &[(&str, Option<&str>)], variant: Option
 #[test]
 fn sites_change_nothing_the_document_shows_saves_or_reports() {
     same_with_sites(
-        r#"<graph><point name="P">(1,2)</point></graph><p name="p">$P.x</p>"#,
+        r#"<graph><point name="P">(1,2)</point></graph><p name="p">$P.x</p><p>$P</p>"#,
         &[
             ("$P.x", None),
             ("$P", Some("$p")),

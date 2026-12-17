@@ -653,6 +653,7 @@ interface DoenetDocument {
     getAnswers(): DocumentAnswer[]; // each with its credit as last submitted
     getDocumentCredit(): DocumentCredit;
     getDiagnostics(): DiagnosticRecord[];
+    showReference(ref: string, at?: string): ReferenceShown; // a reference the load declared
     getDocumentStructure(): DocumentStructure;
     saveState(): SavedState;
     dispose(): void;
@@ -669,6 +670,35 @@ nothing reads is refused, naming the pruning, rather than read stale. A
 document made with `render: false` computes every property, so a host that
 reads properties freely uses one; computing a pruned property on demand is
 a later optimisation, not part of the contract.
+
+**A reference is shown where the document doesn't have it.**
+`showReference(ref, at)` gives what a reference (`$P.x`, one reference with
+literal indices) shows and is, as if written as the last child of the
+component the path `at` names (the root when left out), in that component's
+scope and iteration. It gives a flat DAST with element ids of its own, each
+component it makes with its `value` (or its `coords`), and the diagnostics
+it causes, which are none of the document's. A reference that names nothing
+gives its diagnostics. A malformed reference, or an `at` that names no one
+component, throws. It is the contract `HeadlessCore.showReference` has
+(#3363), so principle cases and docs expectations check references
+without writing them into the source.
+
+The cells core resolves a reference when it compiles, so the references are
+declared at load (`LoadInput.references`, each `{ref, at?}`). A reference
+not declared throws. The core compiles the declared ones with the document
+and apart from it, as reference sites:
+- each is planned as a `$ref` child written last in the element its path
+  names (or in a repeat's iteration) would be, and is built in each
+  instance of that place;
+- it is in no component's children;
+- its nodes come after the document's, and the version hash and the
+  whole-source scans (`mentions_part`) are the document's alone;
+- what it causes is reported for it, not the document.
+
+So declaring references changes nothing the document shows, saves or
+reports, at any variant. A document that renders and declares references
+computes every property (it is not pruned), since nothing the document
+draws reads a site's cells.
 
 **Credit is as last submitted.** There is no "credit if submitted now".
 Grading uses the credit each answer has as last submitted. To learn what a

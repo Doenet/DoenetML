@@ -37,6 +37,11 @@ import {
     submissionCounts,
     submittedEvents,
 } from "../../../doenetml-worker/src/cells/events";
+import {
+    referenceSites,
+    showReference as showSite,
+    type ReferenceSites,
+} from "../../../doenetml-worker/src/cells/showReference";
 import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
 import { NONE } from "../../../doenetml-worker/src/cells/table";
 import { cellsWords } from "../../../doenetml-worker/src/cells/words";
@@ -62,6 +67,7 @@ import type {
     LocaleData,
     PathResolution,
     PropChange,
+    ReferenceShown,
     RefusalReason,
     RefusedChange,
     SavedState,
@@ -162,6 +168,8 @@ export class CellsDocument implements DoenetDocument {
     _fatal: CallResult | undefined;
     /** Why the last load could not restore the state it was given. */
     _unrestorable: string | undefined;
+    /** The references the load declared, to show (`showReference`). */
+    _references: ReferenceSites = referenceSites([]);
     /** Each answer's number among those written in the source, by DAST
      * node. */
     _answerNumbers = new Map<number, number>();
@@ -195,6 +203,12 @@ export class CellsDocument implements DoenetDocument {
         this._flags = { ...(input.flags ?? {}) };
         this._attempt = { ...(input.attempt ?? {}) };
         this._locale = input.locale;
+        this._references = referenceSites(
+            (input.references ?? []).map(({ ref, at }) => ({
+                ref,
+                ...(at !== undefined ? { at } : {}),
+            })),
+        );
         this._variantIndex = input.variantIndex ?? DEFAULT_VARIANT;
         // The source, parsed and normalized as the viewer does, with each
         // external reference the caller supplied expanded.
@@ -579,6 +593,31 @@ export class CellsDocument implements DoenetDocument {
         return { creditAchieved: bridge.credits().score };
     }
 
+    showReference(ref: string, at?: string): ReferenceShown {
+        const bridge = this._loaded();
+        const shown = showSite(bridge, this._references, ref, at, (path) => {
+            const c = bridge.core.resolve_path(path);
+            return c === NONE ? undefined : c;
+        });
+        const elements: Record<ComponentIdx, FlatDastElement> = {};
+        shown.flatDast.elements.forEach((element, id) => {
+            if (element) {
+                elements[id] = toApiElement(
+                    element as unknown as BridgeElement,
+                );
+            }
+        });
+        return {
+            flatDast: {
+                children: shown.flatDast.children as FlatDastContent[],
+                elements,
+            },
+            value: shown.value,
+            diagnostics:
+                shown.diagnostics as unknown as ReferenceShown["diagnostics"],
+        };
+    }
+
     getDiagnostics(): DiagnosticRecord[] {
         return this._diagnostics(this._loaded());
     }
@@ -859,8 +898,11 @@ export class CellsDocument implements DoenetDocument {
             // A document that renders computes what its renderers and
             // graders read; one that does not is read by property, so it
             // computes every prop.
-            prune: this._render,
+            // and so does one with references to show, which read cells
+            // nothing of the document reads.
+            prune: this._render && this._references.sites.length === 0,
             words: words.core,
+            sites: this._references.sites,
         };
         this._unrestorable = undefined;
         const memory = this._core.memory();

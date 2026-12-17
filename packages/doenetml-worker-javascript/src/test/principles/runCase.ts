@@ -30,7 +30,6 @@ import {
     type CoreName,
     type RunCore,
 } from "../utils/headless-cores";
-import { lezerToDast } from "@doenet/parser";
 import { shows, showsMatch, showsOf } from "./shows";
 import {
     describe as describeDrawn,
@@ -39,9 +38,6 @@ import {
 } from "./graphics";
 import {
     diagnosticsInSource,
-    readReference,
-    siteKey,
-    writeReferenceChecks,
     type InjectedSource,
     type ReferenceSite,
 } from "./referenceChecks";
@@ -333,11 +329,12 @@ async function check(
             }
         }
     }
-    // What a reference is, written in a `<setup>` where the document
-    // doesn't have it (`./referenceChecks.ts`): its exact value.
+    // What a reference is where the document doesn't have it, asked of the
+    // core (`showReference`), the reference declared at the load: its
+    // exact value.
     for (const r of expectation.references ?? []) {
         const what = `${when}: ${r.ref}${r.at ? ` at ${r.at}` : ""}`;
-        const made = await readReference(core, injected.paths.get(siteKey(r))!);
+        const made = (await core.showReference(r.ref, r.at)).value;
         if (!valueMatches(r.value, made)) {
             failures.push(
                 `${what} is ${describeMade(made)}, expected ${describeValue(r.value)}`,
@@ -407,13 +404,15 @@ export function referenceSites(c: RunnableCase): ReferenceSite[][] {
     return segments;
 }
 
-/** `doenetML` with `sites` written in (`./referenceChecks.ts`). */
-function inject(doenetML: string, sites: ReferenceSite[]): InjectedSource {
-    return writeReferenceChecks({
+/** `doenetML` as the core loads it: as written, the reference checks
+ * declared to the core (`showReference`), not written in. */
+function asWritten(doenetML: string): InjectedSource {
+    return {
         doenetML,
-        dast: lezerToDast(doenetML),
-        sites,
-    });
+        paths: new Map(),
+        toOriginal: (offset) => offset,
+        injectedStart: (offset) => offset,
+    };
 }
 
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
@@ -438,10 +437,11 @@ export async function runCase(
         let current = variant;
         let core: HeadlessCore;
         try {
-            injected = inject(doenetML, sites[segment]);
+            injected = asWritten(doenetML);
             core = await made.create({
-                doenetML: injected.doenetML,
+                doenetML,
                 variantIndex: variant,
+                references: sites[segment],
             });
         } catch (e) {
             failures.push(`does not load${v}: ${e}`);
@@ -472,17 +472,19 @@ export async function runCase(
                         const savedState = await core.serializeState();
                         await core.terminate();
                         core = await made.create({
-                            doenetML: injected.doenetML,
+                            doenetML,
                             variantIndex: current,
                             savedState,
+                            references: sites[segment],
                         });
                     } else if (step.do === "load") {
                         await core.terminate();
                         doenetML = step.doenetML ?? c.doenetML;
-                        injected = inject(doenetML, sites[++segment]);
+                        injected = asWritten(doenetML);
                         core = await made.create({
-                            doenetML: injected.doenetML,
+                            doenetML,
                             variantIndex: (current = step.variant ?? current),
+                            references: sites[++segment],
                         });
                     } else {
                         await takeStep(core, coreName, step);

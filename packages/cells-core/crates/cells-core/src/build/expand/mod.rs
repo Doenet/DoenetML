@@ -184,6 +184,10 @@ pub(in crate::build) struct Builder<'c> {
     /// The reference sites built: one per site and instance of where it
     /// stands (a core API `showReference`, ADR 0120).
     pub(in crate::build) sites: Vec<SiteComp>,
+    /// The reference sites to build once the document is placed: each
+    /// with its template, the scope of its instance and the component it
+    /// stands in (`NONE` for an iteration).
+    pub(in crate::build) deferred_sites: Vec<(SiteEntry, TemplateId, ScopeId, CompIdx)>,
     /// `$ref` children awaiting a type: (component, plan, scope, has index).
     pub(in crate::build) pending: Vec<(CompIdx, RefId, ScopeId, bool)>,
     /// Collect components awaiting expansion.
@@ -617,6 +621,7 @@ impl<'c> Builder<'c> {
             comp_repeat: Vec::with_capacity(guess),
             repeats: Vec::new(),
             sites: Vec::new(),
+            deferred_sites: Vec::new(),
             pending: Vec::new(),
             collects: Vec::new(),
             pointlists: Vec::new(),
@@ -893,8 +898,14 @@ impl<'c> Builder<'c> {
         let n_elems = self.compiled.plans.templates[t.index()].elems.len();
         // Create every element's component first so children can refer to them.
         for e in 0..n_elems {
-            // What is under a box is not built (ADR 0027).
-            if self.compiled.plans.templates[t.index()].is_dead(ElemId::from_index(e)) {
+            // What is under a box is not built (ADR 0027), and a reference
+            // site's box is built after the document (`place_sites`).
+            if self.compiled.plans.templates[t.index()].is_dead(ElemId::from_index(e))
+                || self.compiled.plans.templates[t.index()]
+                    .sites
+                    .iter()
+                    .any(|s| matches!(s.child, Child::Elem(k) if k.index() == e))
+            {
                 continue;
             }
             let tpl = &self.compiled.plans.templates[t.index()];
@@ -1071,25 +1082,55 @@ impl<'c> Builder<'c> {
             if at == CompIdx::NONE {
                 continue;
             }
+            self.deferred_sites.push((site, t, scope, at));
+        }
+    }
+
+    /// Build the reference sites, once every component of the document is
+    /// made and every `$ref` of it placed: what a site makes comes after
+    /// the document's components, so no component of the document is
+    /// numbered otherwise than without it (an element's html id is its
+    /// component's index where it has no name).
+    fn place_sites(&mut self) -> Result<()> {
+        let deferred = std::mem::take(&mut self.deferred_sites);
+        for (site, t, scope, at) in deferred {
             let comp = match site.child {
-                // A container copy made in the reference's place: built with
-                // the template's elements, under `at`, in no child list.
-                Child::Elem(e) => {
-                    let c = self.scope_comps[scope.index()][e.index()];
-                    if c != CompIdx::NONE {
-                        self.components.parent[c.index()] = at;
+                Child::Macro(id) => {
+                    let tpl = &self.compiled.plans.templates[t.index()];
+                    let node = tpl.ref_children[id.index()].node;
+                    match tpl.tables.ref_child_plans[id.index()] {
+                        RefChildPlan::Ref(plan) => {
+                            let shown = if self.compiled.plans.refs[plan.index()].names_nothing() {
+                                node
+                            } else {
+                                NodeId::NONE
+                            };
+                            let idx = self.new_component(
+                                Role::Root.ty(),
+                                StrId::NONE,
+                                at,
+                                shown,
+                                scope,
+                                0,
+                            );
+                            if let Err(e) = self.place(idx, plan, scope) {
+                                self.fail_at(node);
+                                return Err(e);
+                            }
+                            idx
+                        }
+                        RefChildPlan::Boxed | RefChildPlan::Unplanned => {
+                            self.new_component(Role::Refused.ty(), StrId::NONE, at, node, scope, 0)
+                        }
                     }
-                    c
                 }
-                Child::Macro(_) => match self.child_entry(t, &site.child, scope, at).as_comp() {
-                    Some(c) => c,
-                    None => continue,
-                },
+                // A site boxed in place: its box.
+                Child::Elem(e) => {
+                    let node = self.compiled.plans.templates[t.index()].row(e).node;
+                    self.new_component(Role::Refused.ty(), StrId::NONE, at, node, scope, 0)
+                }
                 Child::Text(_) => continue,
             };
-            if comp == CompIdx::NONE {
-                continue;
-            }
             self.sites.push(SiteComp {
                 site: site.site,
                 at: if site.owner.is_some() {
@@ -1101,6 +1142,7 @@ impl<'c> Builder<'c> {
                 comp,
             });
         }
+        Ok(())
     }
 
     pub(in crate::build) fn child_entries(
@@ -1229,6 +1271,7 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        self.place_sites()?;
         self.resolve_links();
         self.choice_sources();
         for i in 0..self.instances.len() {
