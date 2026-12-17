@@ -19,6 +19,8 @@ component! {
         numIteratesClamped: computed(OpSpec::Vec(VecOp::Clamp), [numIteratesFloor, (0.0), (10_000.0)]),
         iterates: computed(OpSpec::NanTo, [numIteratesClamped, (0.0)]),
         count: computed(OpSpec::Add, [iterates, (1.0)]),
+        // How many iterations it makes, as the current core names it.
+        numItems: computed(OpSpec::Copy, [count]),
         allIteratesWithInitial: by_planner,
     }
     machinery: FunctionIterates,
