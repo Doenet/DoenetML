@@ -29,7 +29,16 @@ import {
     eventPayload,
     interactedEvent,
 } from "../../../doenetml-worker/src/cells/events";
-import type { CallResult } from "../index";
+import type {
+    CallResult,
+    FlatDastDiff,
+    FlatDastRoot,
+    Flags,
+    HostRequest,
+    LocaleData,
+    PropChange,
+} from "../index";
+import type { CellsDocument } from "./document";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import {
     type CellsAttempt,
@@ -79,6 +88,22 @@ export function attemptsCap(flag: unknown): number | undefined {
               ? Number(flag)
               : NaN;
     return Number.isNaN(n) ? undefined : n;
+}
+
+/** The viewer-facing part of a call's result (ADR 0120): whether it was
+ * done, what changed in the flat DAST, and what the host is asked. */
+export type ViewerReply = {
+    ok: boolean;
+    diff?: FlatDastDiff;
+    requests: HostRequest[];
+};
+
+function viewerReply(result: CallResult): ViewerReply {
+    return {
+        ok: result.ok,
+        ...(result.diff ? { diff: result.diff } : {}),
+        requests: result.requests,
+    };
 }
 
 /** What became of the state a load was to restore (`stateRestore`). */
@@ -299,8 +324,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     returnDast(args?: { variantIndex?: number }) {
-        return this._run(async () => {
+        return this._run(() => this._load(args?.variantIndex));
+    }
+
+    /** Load, falling back from a local state the core cannot restore to
+     * the host's, and return the flat DAST. */
+    async _load(variantIndex?: number) {
+        {
             this._cancelReport();
+            const args = { variantIndex };
             let root = await this._cells.load(args?.variantIndex);
             if (this._cells.unrestorable !== null && this._fromLocal) {
                 // The local state is ignored: the host's is loaded instead,
@@ -318,7 +350,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             }
             this._lastReported = this._cells.saveState();
             return root;
-        });
+        }
     }
 
     dispatchAction(action: CoreAction): Promise<ActionResponse> {
@@ -562,6 +594,193 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     handleVisibilityChange(_documentIsVisible: boolean) {}
 
+    // --- The core API's calls (ADR 0120, migration step 6) ----------------
+    //
+    // What a viewer that makes property requests and the verbs calls (step
+    // 9), beside the renderer actions above. Each answers with the
+    // viewer-facing part of its `CallResult`; the rest stays here: the
+    // state reports, the events, the clock and the solution permission.
+
+    /** Where replies the viewer did not ask for go: the clock's ticks and
+     * a solution the host allowed (a `Comlink.proxy`). */
+    setDiffListener(listener: ((reply: ViewerReply) => unknown) | null) {
+        this._onDiff = listener ?? undefined;
+    }
+
+    _onDiff: ((reply: ViewerReply) => unknown) | undefined;
+
+    /**
+     * Load the document `setSource` and `initialize` gave, as `returnDast`
+     * does, answered with the whole flat DAST as a diff. A document loaded
+     * this way keeps its own time (`setTime` at `nextWakeAt`): its viewer
+     * sends no `advanceAnimation`.
+     */
+    loadDocument(args?: { variantIndex?: number }): Promise<ViewerReply> {
+        return this._run(async () => {
+            this._clockOn = true;
+            await this._load(args?.variantIndex);
+            const result = this._cells.loadResult!;
+            this._schedule(result.nextWakeAt);
+            return viewerReply(result);
+        });
+    }
+
+    getFlatDast(): Promise<FlatDastRoot> {
+        return this._run(() => this._cells.flatDast());
+    }
+
+    /**
+     * Ask for new values of properties, in one tick. While it waits behind
+     * the calls ahead of it, a newer request naming the same properties
+     * (the same component, property and item each) supersedes it: a drag
+     * sends one per pointer event. A superseded request changes nothing.
+     */
+    request(changes: PropChange[]): Promise<ViewerReply> {
+        const key = JSON.stringify(
+            changes.map((c) => [c.component, c.prop, c.index ?? null]).sort(),
+        );
+        const ticket = ++this._requestTickets;
+        this._latestRequest.set(key, ticket);
+        return this._run(() => {
+            if (this._latestRequest.get(key) !== ticket) {
+                return { ok: true, requests: [], diff: { elements: {} } };
+            }
+            this._latestRequest.delete(key);
+            return this._call("request", (doc) => doc.request(changes));
+        });
+    }
+
+    _latestRequest = new Map<string, number>();
+    _requestTickets = 0;
+
+    submit(answer?: number): Promise<ViewerReply> {
+        return this._run(() =>
+            this._call("submit", (doc) => doc.submit(answer)),
+        );
+    }
+
+    trigger(componentIdx: number): Promise<ViewerReply> {
+        return this._run(() =>
+            this._call("trigger", (doc) => doc.trigger(componentIdx)),
+        );
+    }
+
+    /**
+     * Open a solution. Under `"buttonRequirePermission"` the document asks
+     * its host (a `solutionView` request), which this worker answers with
+     * the viewer's `requestSolutionView`, and the solution opens, in a
+     * reply pushed through `setDiffListener`, when it allows.
+     */
+    revealSolution(componentIdx: number): Promise<ViewerReply> {
+        return this._run(() => {
+            const reply = this._call("reveal a solution", (doc) =>
+                doc.revealSolution(componentIdx),
+            );
+            for (const request of reply.requests) {
+                if (request.type !== "solutionView") continue;
+                void this._permission(request.component);
+            }
+            return { ...reply, requests: [] };
+        });
+    }
+
+    /** Ask the host whether a solution may open, and open it if so. */
+    async _permission(componentIdx: number) {
+        if (
+            !(await this._solutionViewAllowed({ componentIdx } as CoreAction))
+        ) {
+            return;
+        }
+        const reply = await this._run(() =>
+            this._call("grant a solution", (doc) =>
+                doc.grantSolutionView(componentIdx),
+            ),
+        );
+        this._recordEvent({
+            verb: "viewed",
+            object: { componentIdx, componentType: "solution" },
+            result: {},
+        });
+        this._push(reply);
+    }
+
+    setFlags(flags: Flags): Promise<ViewerReply> {
+        return this._run(() =>
+            this._call("set the flags", (doc) => doc.setFlags(flags)),
+        );
+    }
+
+    setLocale(locale: LocaleData): Promise<ViewerReply> {
+        return this._run(() =>
+            this._call("set the locale", (doc) => doc.setLocale(locale)),
+        );
+    }
+
+    setVariant(variantIndex: number): Promise<ViewerReply> {
+        return this._run(() =>
+            this._call("set the variant", (doc) =>
+                doc.setVariant(variantIndex),
+            ),
+        );
+    }
+
+    /** A call on the document, and what this worker does after one: its
+     * events, its state report, its clock. */
+    _call(what: string, act: (doc: CellsDocument) => CallResult): ViewerReply {
+        const result = this._cells.call(what, act);
+        this._afterCall(result);
+        return viewerReply(result);
+    }
+
+    _afterCall(result: CallResult) {
+        const submitted = this._recordSubmissions(result);
+        if (result.stateChanged) this._afterTick(submitted);
+        this._schedule(result.nextWakeAt);
+    }
+
+    // --- The clock (`setTime` at `nextWakeAt`, ADR 0116) -------------------
+
+    /** Whether this worker keeps the document's time: for a document
+     * loaded with `loadDocument`. */
+    _clockOn = false;
+    _wakeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    /** Wake at `at` (the clock's time, `performance.now()`), and tell the
+     * document the time then; none, and the clock sleeps. */
+    _schedule(at: number | undefined) {
+        if (this._wakeTimer !== null) {
+            clearTimeout(this._wakeTimer);
+            this._wakeTimer = null;
+        }
+        if (!this._clockOn || at === undefined) return;
+        this._wakeTimer = setTimeout(
+            () => {
+                this._wakeTimer = null;
+                this._run(() =>
+                    this._call("tell the time", (doc) =>
+                        doc.setTime(performance.now()),
+                    ),
+                )
+                    .then((reply) => this._push(reply))
+                    .catch((err) =>
+                        console.error("the cells worker's clock failed", err),
+                    );
+            },
+            Math.max(0, at - performance.now()),
+        );
+    }
+
+    /** Send a reply the viewer did not ask for, when it changes anything. */
+    _push(reply: ViewerReply) {
+        const changed =
+            reply.diff?.root !== undefined ||
+            Object.keys(reply.diff?.elements ?? {}).length > 0;
+        if (!changed) return;
+        Promise.resolve(this._onDiff?.(reply)).catch((err) =>
+            console.error("the cells worker's diff listener failed", err),
+        );
+    }
+
     // --- Hosted cores, as `CoreWorker` hosts them (#1466) -----------------
     //
     // Every core a worker hosts shares its one wasm instance; a trap in one
@@ -603,6 +822,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     async terminate() {
         await this._run(() => {
             if (this._reportTimer !== null) this._report(false);
+            this._clockOn = false;
+            this._schedule(undefined);
             this._cells.free();
         });
         if (!this._isHostedCore) {
