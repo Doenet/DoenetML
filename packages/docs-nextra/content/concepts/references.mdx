@@ -328,8 +328,9 @@ is a tuple. A `copy`, such as `<math copy="$m[2]"/>{:dn}`, doesn't follow its
 source, so it keeps the info it was made with, as it keeps what it shows. An
 index past the last entry also references nothing. Where the DoenetML fixes the
 number of entries, as for `$l[4]` of the list above, that is an error too;
-where the number can change, as for a list from an input, it is an info while
-the index is past the end.
+where the number can change, as for
+`<list><sequence length="$n"/></list>{:dn}` with `n` from an input, it is an
+info while the index is past the end.
 
 ### Marking where a name ends with `$(...)`
 
@@ -637,7 +638,7 @@ a while, shown as `＿`, with an info, and none changes its type:
   shows `＿` too, and while `i` is below 1 it gives an info, as `$l[$i]` of a
   list does, which goes away once `i` names an entry. That is when `i` can
   change, as an input can. A literal index below 1, such as `$l[0]`, never
-  names anything, and is a warning in either form, as is an index from a
+  names anything, and is an error in either form, as is an index from a
   number written as one, such as `$l[$i]` with `<number name="i">0</number>{:dn}`.
 * **A composite that holds nothing.** `<math extend="$cc"/>{:dn}` of a
   `<conditionalContent>` with no `<else>` is missing while no case is true,
@@ -936,7 +937,8 @@ value is written in the document, or comes from a reference to something that
 can't change, so `bins="$edges"` of `<list name="edges" type="number">0 5 2</list>{:dn}`
 gives the same warning as `bins="0 5 2"`. It is an **info** when the value can
 change as the document is used, and the info lasts only while the value causes
-it.
+it. An index the DoenetML proves can never name anything is not such a warning:
+it is an error, as any reference that can never name anything is (above).
 
 A value can change when it comes from an input, an `<answer>{:dn}`, a random
 choice, which case of a `<conditionalContent>{:dn}` is shown when its condition
@@ -987,16 +989,16 @@ An iteration whose whole content is **one component** stands for that
 component, and passes a further index on to it. The component decides what the
 index means: the iterations of a repeat, so nested repeats take one index for
 each level (below); an entry of a list, or of a value such as the tuple of a
-`<math>{:dn}` or a `<point>{:dn}`; or nothing, with a warning, for a component
+`<math>{:dn}` or a `<point>{:dn}`; or nothing, an error, for a component
 with nothing to index, such as a `<number>{:dn}` holding one number or a
 `<p>{:dn}`. A `<group>{:dn}` and a pick of a [`<select>`](../reference/select)
 do the same, and so does a reference as that one component: with
 `<group name="g">$nl</group>{:dn}`, `$g[2]` is the second entry of `nl`. Blank text and a `<setup>{:dn}` don't count, but any
 other text does. When an iteration or a group holds several components, or text
-beside one, a further index names nothing, and DoenetML gives a warning that
-says how many it holds and shows the name to use. A property after it names
-nothing too: with two points in `<group name="g">{:dn}`, `$g.x` is `＿`, with a
-warning. Name the point you mean, such as `<point name="P">{:dn}`, and write
+beside one, a further index names nothing, and it is an error that says how
+many it holds and shows the name to use. A property after it names nothing
+too: with two points in `<group name="g">{:dn}`, `$g.x` is the same error.
+Name the point you mean, such as `<point name="P">{:dn}`, and write
 `$g.P.x` (or `$rep[1].P.x`, `$cc.P.x`, and `$s.P.x` of a `<select>{:dn}`
 that picks one, `$s[1].P.x` of one that picks several). The group's own settings, such
 as `$g.hide`, `$g.fixed` and `$g.disabled`, are still its own.
