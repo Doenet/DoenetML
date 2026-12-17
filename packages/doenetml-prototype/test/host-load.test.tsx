@@ -194,8 +194,9 @@ describe("the variant a host gets from the cells core", () => {
 
     // The README's `generatedVariantCallback` row.
     it("does not call generatedVariantCallback when the core reports no variant", async () => {
+        // A load that names no variant loads the first, as every consumer
+        // of the core API does (ADR 0120, drift 3), so it reports one.
         for (const [source, index] of [
-            [SELECT, undefined],
             [`<problem><p>x</p></problem>${SELECT}`, 2],
             [
                 `<repeatForSequence length="2"><p>x</p></repeatForSequence>${SELECT}`,

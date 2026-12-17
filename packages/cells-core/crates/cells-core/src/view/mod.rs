@@ -182,6 +182,34 @@ impl View {
         }
     }
 
+    /// What a reference site shows (`showReference`, #3409): the flat DAST
+    /// of component `c` alone, a component the compile made apart from the
+    /// document, drawn as it would be where it stands (`in_graph`), under
+    /// `flags`, in `words`. Its ids are its own, from 0.
+    pub fn site(
+        doc: &Document,
+        flags: DisplayFlags,
+        words: HashMap<String, String>,
+        c: CompIdx,
+        in_graph: bool,
+    ) -> FlatDastRoot {
+        let mut view = View {
+            flags,
+            words: Rc::new(words),
+            ..View::default()
+        };
+        view.read_diagnostics(doc);
+        view.assign_ids_from(doc, c, format!("site:{}", c.index()));
+        view.describe_tree(doc, c, in_graph);
+        FlatDastRoot {
+            children: view
+                .id_of(c)
+                .map(|id| vec![element_ref(id)])
+                .unwrap_or_default(),
+            elements: view.sent,
+        }
+    }
+
     /// Two diffs in a row as one, for a viewer that takes them after
     /// several ticks: an element only one changed keeps its change, and
     /// one both changed is sent whole, as it now is; the root's children
@@ -298,12 +326,19 @@ impl View {
     /// compile made, its parent's key, its type and its place among such
     /// siblings.
     fn assign_ids(&mut self, doc: &Document) {
+        let root = doc.root;
+        self.assign_ids_from(doc, root, stable_key(doc, root));
+    }
+
+    /// [`View::assign_ids`], from component `start`, keyed `start_key`: a
+    /// reference site's (`View::site`), which no walk from the root
+    /// reaches.
+    fn assign_ids_from(&mut self, doc: &Document, start: CompIdx, start_key: String) {
         let n = doc.n_components();
         self.shown_in = vec![None; n];
         let mut ids = vec![NO_ID; n];
         let mut keys = vec![String::new(); n];
-        let root = doc.root;
-        let mut stack = vec![(root, stable_key(doc, root))];
+        let mut stack = vec![(start, start_key)];
         while let Some((c, key)) = stack.pop() {
             let id = self.id_for_key(key.clone());
             self.comp_by_id.insert(id, c);
