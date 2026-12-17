@@ -1,0 +1,686 @@
+# `<math>`
+
+What a `<math>` does: how its content is read into one mathematical expression, what `simplify`
+and `expand` do to it, how it is shown (its display settings and what each does to a math), what
+its properties are, and where it is drawn in a graph. This is a tag spec ([README](README.md)):
+each statement has an id from what it says, `math.simplify`, and under it the cases that check it,
+run on the JavaScript core and the cells core. The statements are grouped under headings that
+carry no id. What every value shares is stated by the principles, and checked there, with maths
+among their cases; a statement here names the principle:
+
+- a math is one value, and several values are a `<list>` (LISTS-1.7);
+- a reference read in its content acts as its value written there (VALUES-1.1), and what is
+  written inside it is part of its value (VALUES-1.5);
+- a reference to one thing that isn't there is a blank, `＿` (VALUES-1.2), and `valueOnBlank`
+  (VALUES-2.5);
+- display settings travel with the value and pass down from containers (INHERITANCE-1.8,
+  VALUES-2.1);
+- a property is a new value (PROPERTIES-1.1), and a change to it changes the math
+  (PROPERTIES-1.2);
+- an extend follows the source's definition, and an attribute written on it replaces the
+  source's (REFERENCES-2.4, REFERENCES-1.5), and a copy of a property holds its value
+  (COPIES-1.5);
+- an input bound to a math shows it and changes it (INTERACTION-1.1), back through a formula
+  (INTERACTION-1.3), or snaps back (INTERACTION-2.2);
+- an index reaches an entry of its value (NAMES-1.3).
+
+A result reads as the principle cases do: `shows` is what the document shows, a math showing the
+LaTeX it is typeset from, read as text (`\frac{x}{y}`, `x^{2}`; `\cdot` and spacing are dropped,
+and whitespace isn't compared). A reference check is a reference's exact `value`: a math compared
+as math, so `1 + 1` equals `2`, a tuple equals a vector, and `-0` equals `0`. What `simplify`,
+`expand` and the display settings do is checked by what is shown, and a value by a reference.
+
+## The expression
+
+### math.content: a math's content is one expression, kept as written
+
+**Statement.** The content of a `<math>` is read as one mathematical expression (LISTS-1.7), in
+text notation unless `format` says otherwise (math.format, math.notation). Its value is the
+expression as written: nothing is combined, reordered or evaluated unless `simplify` or `expand`
+asks for it (math.simplify, math.expand), so `<math>1+1</math>` is `1 + 1`, and `<math>2 3 4</math>`
+the product `2 · 3 · 4`. A `<math>` or a reference written in the content is one operand, as if
+in parentheses: `<math>3<math>x+1</math>+5</math>` is `3 (x + 1) + 5` (VALUES-1.1, VALUES-1.5). A
+math with no content, or only spaces, is a blank, `＿` (VALUES-1.2).
+
+```yaml case
+name: an expression is kept as written
+doenetML: <p><math>1+1</math>|<math>2 3 4</math>|<math>x/y</math>|<math>(x-3)(2x+4)</math>|<math>(-3)^2</math></p>
+expect: { shows: '1 + 1|2 3 4|\frac{x}{y}|(x - 3) (2 x + 4)|(-3)^{2}' }
+```
+
+```yaml case
+name: a math written inside is one operand, whatever it holds
+doenetML: |
+    <math name="h" hide>x+1</math>
+    <p><math>3<math>x+1</math>+5</math>|<math>3<math extend="$h"/>+5</math>|<math name="a" simplify><math name="x">x</math> + $x + $z</math>|<math name="z">z</math></p>
+expect:
+    shows: '3 (x + 1) + 5|3 (x + 1) + 5|2 x + z|z'
+    references:
+        - { ref: $a, value: 2x+z }
+```
+
+```yaml case
+name: a math with no content is a blank
+doenetML: <p><math></math>|<math> </math>|<math/></p>
+expect: { shows: "＿|＿|＿" }
+```
+
+### math.notation: text notation
+
+**Statement.** In text notation (`format="text"`, the default): `+`, `-`, `*` and `/`; `^` for a
+power and `_` for a subscript; a product written by putting factors side by side or with spaces
+between them (`2x`, `2 3 4`); a function applied to its argument in parentheses (`sin(x)`,
+`sqrt(x)`, `log(x)`, natural; `4!`, `binom(5,3)`), with which letters are functions decided by
+math.function-symbols and how words split into letters by math.split-symbols; `pi`, `e` and `i`;
+`±` (`a ± b`, `±sqrt(x)`); the relations `=`, `<` (followed by a space, or written `&lt;`), `<=`, `>` and `>=`; the
+units `$5`, `25%` and `60 deg`; the logical operators `not` (or `!`), `implies` (`⇒`), `impliedby`
+(`⇐`) and `iff` (`⇔`); `vec a`; `linesegment(A, B)`; `v perp u` and `v^perp`; `v parallel u`; and
+integrals, `int f(x) dx` and `int_a^b f(x) dx`. A tuple is written in parentheses, `(1, 2)`, a
+vector in angle brackets, `⟨1, 2⟩`, and a matrix in LaTeX (math.format).
+
+```yaml case
+name: what text notation reads
+doenetML: |
+    <p><math>±sqrt(x)</math>|<math>a ± b</math>|<math>x &lt; y</math>|<math>x < y</math>|<math>x <= y</math></p>
+    <p><math>$5</math>|<math>25%</math>|<math>60 deg</math>|<math>sin(90 deg)</math></p>
+    <p><math>vec a</math>|<math>linesegment(A,B)</math>|<math>v perp u</math>|<math>v^perp</math>|<math>v parallel u</math>|<math>int_a^b f(x) dx</math></p>
+    <p><math>not a</math>|<math>!a</math>|<math>a implies b</math>|<math>a impliedby b</math>|<math>a iff b</math></p>
+    <p><math>4!</math>|<math>⟨1,2⟩</math></p>
+expect:
+    shows: '\pm \sqrt{x}|a \pm b|x < y|x < y|x \le y \$ 5|25 \%|60^{\circ}|\sin(90^{\circ}) \vec{a}|\overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int_{a}^{b} f(x) dx \lnot a|\lnot a|a \implies b|a \impliedby b|a \iff b 4!|\langle 1, 2 \rangle'
+```
+
+### math.format: `format="latex"` reads the content as LaTeX
+
+**Statement.** `format` is `text`, the default (math.notation), or `latex`, written in any case.
+With `latex`, the content is read as LaTeX: `\frac{x}{z}` is `x/z`, and `\pm`, `\lt`, `\le`,
+`\$`, `^{\circ}`, `\vec`, `\overline`, `\perp`, `\parallel`, `\int`, `\lnot`, `\implies` and `\iff`
+read as the text notation's `±`, `<`, `<=`, `$`, `deg`, `vec`, `linesegment`, `perp`, `parallel`,
+`int`, `not`, `implies` and `iff`; a matrix is written `\begin{bmatrix} … \end{bmatrix}`. Each math
+reads its own content in its own format, so a math written inside one of the other format is read
+in its own. (Whether `format` may be written as a reference: #3482.)
+
+```yaml case
+name: LaTeX content
+doenetML: <p><math name="m" format="latex">\frac{x}{z}</math>|<math format="LaTeX">\frac{x}{z}</math>|<math format="text">x/z</math></p>
+expect:
+    shows: '\frac{x}{z}|\frac{x}{z}|\frac{x}{z}'
+    references:
+        - { ref: $m, value: x/z }
+```
+
+```yaml case
+name: what LaTeX reads
+doenetML: |
+    <p><math format="latex">\pm \sqrt{x}</math>|<math format="latex">a \pm b</math>|<math format="latex">x \lt y</math>|<math format="latex">x \le y</math></p>
+    <p><math format="latex">\$5</math>|<math format="latex">60^{\circ}</math>|<math format="latex">\vec{a}</math>|<math format="latex">\lnot a</math>|<math format="latex">a \implies b</math>|<math format="latex">a \iff b</math></p>
+    <p><math format="latex">\overline{AB}</math>|<math format="latex">v \perp u</math>|<math format="latex">v^\perp</math>|<math format="latex">v \parallel u</math>|<math format="latex">\int f(x) dx</math></p>
+expect:
+    shows: '\pm \sqrt{x}|a \pm b|x < y|x \le y \$ 5|60^{\circ}|\vec{a}|\lnot a|a \implies b|a \iff b \overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int f(x) dx'
+```
+
+```yaml case
+name: a math inside is read in its own format
+doenetML: <p><math>2+<math format="latex">\frac{1}{2}</math></math>|<math format="latex">2+<math>1/2</math></math></p>
+expect: { shows: '2 + \frac{1}{2}|2 + \frac{1}{2}' }
+expectedFailures:
+    cells:
+        ref: "#3473"
+        reason: "a math read as LaTeX can't hold another math: cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>1/2</math></math>"'
+```
+
+### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`
+
+**Statement.** In text notation, a word of letters is the product of its letters (`xyz` is
+`x y z`), unless it names a function or a constant (`sin`, `pi`); a word with a digit after its
+first letter is one symbol (`x2y`, `x2`), and a number before letters multiplies them (`2x`).
+`splitSymbols="false"` keeps every word one symbol. (In LaTeX: #3481. On an extend:
+REFERENCES-2.4. In a math written inside another: #3473.)
+
+```yaml case
+name: words split into letters unless splitSymbols is false
+doenetML: |
+    <p><math>xyz</math>|<math splitSymbols="false">xyz</math>|<math>xy uv x2y 2x x2</math>|<math splitSymbols="false">xy uv x2y 2x x2</math>|<math simplify>xyx</math>|<math simplify splitSymbols="false">xyx</math></p>
+expect:
+    shows: 'x y z|\operatorname{xyz}|x y u v \operatorname{x2y} 2 x \operatorname{x2}|\operatorname{xy} \operatorname{uv} \operatorname{x2y} 2 x \operatorname{x2}|x^{2} y|\operatorname{xyx}'
+```
+
+### math.function-symbols: which letters are functions
+
+**Statement.** A letter followed by an argument in parentheses is that function applied to it when
+the letter is a function symbol, and otherwise their product: `f` and `g` are function symbols,
+unless `functionSymbols` lists the letters that are, in their place (`functionSymbols="g h"`: `g`
+and `h`, and not `f`). `referencesAreFunctionSymbols` lists references in the content whose values
+are function symbols there. (On an extend: REFERENCES-2.4. In a math written inside another:
+#3473.)
+
+```yaml case
+name: f and g are functions, unless functionSymbols says which letters are
+doenetML: |
+    <p><math simplify>f(x) - f x</math>|<math simplify>g(t) - g t</math>|<math simplify>h(z) - h z</math>|<math simplify functionSymbols="g h">f(x) - f x + h(z) - h z</math></p>
+expect:
+    shows: '-f x + f(x)|-g t + g(t)|0|-h z + h(z)'
+```
+
+```yaml case
+name: a reference listed in referencesAreFunctionSymbols is a function
+doenetML: |
+    <math name="f">h</math>
+    <p><math>$f(x)</math>|<math referencesAreFunctionSymbols="$f">$f(x)</math></p>
+expect: { shows: "h h x|h(x)" }
+expectedFailures:
+    cells:
+        ref: "#2986"
+        reason: "referencesAreFunctionSymbols is an unsupported attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols'
+```
+
+### math.scientific-notation: `parseScientificNotation` reads `2E3` as 2000
+
+**Statement.** In the content, `E` is a letter: `2E3` is `2` times the symbol `E3`. With
+`parseScientificNotation`, a number followed by `E` and a whole number is that power of ten: `2E3`
+is 2000, `2.5E3` is 2500 and `2E-3` is 0.002. (In a math written inside another: #3473.)
+
+```yaml case
+name: E is a letter unless parseScientificNotation
+doenetML: |
+    <p><math simplify>2E3+3E2</math>|<math parseScientificNotation>2E3</math>|<math parseScientificNotation>x+2E3</math>|<math parseScientificNotation>2.5E3</math>|<math parseScientificNotation>2E-3</math>|<math parseScientificNotation displaySmallAsZero="false">1E-15</math></p>
+expect:
+    shows: '3 \operatorname{E2} + 2 \operatorname{E3}|2000|x + 2000|2500|0.002|1 10^{-15}'
+```
+
+## Simplifying
+
+### math.simplify: `simplify` and its levels
+
+**Statement.** A math isn't simplified unless it says so: `simplify="none"` (the default, also
+`false`). `simplify` written alone, `full` or `true`, applies every simplification: numbers and
+like terms are combined, a factor 1 or a term 0 dropped, terms and factors put in a standard
+order, and numbers evaluated where the result is exact (`sqrt(40)` is `2 \sqrt{10}`, `i^2` is -1,
+`1/0` is ∞); products of sums aren't multiplied out (math.expand). `numbers` combines numbers,
+drops a factor 1 and a term 0, and puts terms in the standard order, but doesn't combine like
+terms; `numbersPreserveOrder` does the same and keeps the order written; `normalizeOrder` only
+reorders. The keyword is read in any
+case. Tuples, vectors and matrices are added, subtracted and multiplied by a number entry by entry
+(math.expand for products of matrices). (Intervals: #3483.)
+
+```yaml case
+name: the levels of simplify
+doenetML: |
+    <p><math>1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math></p>
+    <p><math simplify="none">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math></p>
+    <p><math simplify>1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math></p>
+    <p><math simplify="full">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math></p>
+    <p><math simplify="numbers">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math></p>
+    <p><math simplify="numberspreserveorder">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math></p>
+    <p><math simplify="normalizeorder">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math></p>
+    <p><math simplify="FULL">x+x</math>|<math simplify="true">x+x</math>|<math simplify="false">x+x</math></p>
+expect:
+    shows: '1 x^{2} - 3 + 0 x^{2} + 4 - 2 x^{2} - 3 + 5 x^{2} 1 x^{2} - 3 + 0 x^{2} + 4 - 2 x^{2} - 3 + 5 x^{2} 4 x^{2} - 2 4 x^{2} - 2 -2 x^{2} + x^{2} + 5 x^{2} - 2 x^{2} + 1 - 2 x^{2} - 3 + 5 x^{2} -2 x^{2} + 0 x^{2} + 1 x^{2} + 5 x^{2} - 3 - 3 + 4 2 x|2 x|x + x'
+```
+
+```yaml case
+name: a full simplify evaluates numbers exactly
+doenetML: |
+    <p><math simplify>sqrt(40)</math>|<math simplify>i^2</math>|<math simplify>i^3</math>|<math simplify>(1+i)(1-i)</math>|<math simplify>4!</math>|<math simplify>binom(5,3)</math>|<math simplify>log(e)</math>|<math simplify>log10(10)</math>|<math simplify>|-1| + abs(-1)</math>|<math simplify>- ((q t)/(3 s ))</math></p>
+    <p><math simplify>1/0</math>|<math simplify>-1/0</math>|<math simplify>1/((0)(-1))</math>|<math simplify>-1/(-0)</math></p>
+expect:
+    shows: '2 \sqrt{10}|-1|-i|2|24|10|1|1|2|-\frac{q t}{3 s} \infty|-\infty|-\infty|\infty'
+```
+
+```yaml case
+name: tuples, vectors and matrices combine entry by entry
+doenetML: |
+    <math name="t">(a,b)</math><math name="v">⟨p,q⟩</math><math name="M" format="latex">\begin{bmatrix}a&amp;b\\c&amp;d\end{bmatrix}</math>
+    <p><math>$t+$t</math>|<math simplify>$t+$t</math>|<math simplify>$t-$v</math>|<math simplify>m$t</math>|<math simplify>$M+$M</math></p>
+expect:
+    shows: '( a, b ) \langle p, q \rangle \begin{bmatrix} a & b \ c & d \end{bmatrix} ( a, b ) + ( a, b )|( 2 a, 2 b )|( a - p, b - q )|( a m, b m )|\begin{bmatrix} 2 a & 2 b \ 2 c & 2 d \end{bmatrix}'
+```
+
+### math.expand: `expand` multiplies out
+
+**Statement.** `expand` multiplies out products and powers of sums, and simplifies the result as
+a full `simplify` does: `(x-3)(2x+4)` is `2x^2 - 2x - 12`. A matrix times a matrix, a tuple or a
+vector is multiplied out by the rules of matrix products. Without `expand`, a product stays as
+written.
+
+```yaml case
+name: expand multiplies out and simplifies
+doenetML: |
+    <p><math>(x-3)(2x+4)</math>|<math expand="true">(x-3)(2x+4)</math>|<math expand>(x-3)(2x+4) - (3x+5)(7-x)</math>|<math expand>2(1-x)(1+x)(-2)</math>|<math simplify="none" expand>(x+1)(x+1)</math></p>
+expect:
+    shows: '(x - 3) (2 x + 4)|2 x^{2} - 2 x - 12|5 x^{2} - 18 x - 47|4 x^{2} - 4|x^{2} + 2 x + 1'
+```
+
+```yaml case
+name: expand multiplies matrices
+doenetML: |
+    <math name="M" format="latex">\begin{bmatrix}a&amp;b\\c&amp;d\end{bmatrix}</math><math name="t">(e,f)</math>
+    <p><math>$M$t</math>|<math expand>$M$t</math>|<math expand>$M^2</math></p>
+expect:
+    shows: '\begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f ) \begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f )|( a e + b f, c e + d f )|\begin{bmatrix} a^{2} + b c & a b + b d \ a c + c d & b c + d^{2} \end{bmatrix}'
+```
+
+### math.assumptions: what a full simplify may assume
+
+**Statement.** `assumptions` lists what a full `simplify` may assume about the symbols: relations
+(`x > 0`) and memberships (`x elementof R`, `x ∈ R`), joined by `and`. Without one, a step that is
+true only under an assumption isn't taken: `sqrt(x^2)` stays as it is; given `x > 0` it is `x`,
+and given that `x` is real, `|x|`. A cube root or another odd root of a power is taken back only
+under an assumption too.
+
+```yaml case
+name: a square root of a square, under assumptions
+doenetML: |
+    <math name="m1">sqrt(x^2)</math>
+    <p><math simplify extend="$m1"/>|<math simplify extend="$m1" assumptions="x > 0"/>|<math simplify extend="$m1" assumptions="x elementof R"/></p>
+    <p><math simplify>cbrt(x^3)</math>|<math simplify assumptions="x elementof R">cbrt(x^3)</math>|<math simplify>nthroot(x^5, 5)</math>|<math simplify assumptions="x > 0">nthroot(x^5, 5)</math></p>
+expect:
+    shows: '\sqrt{x^{2}} \sqrt{x^{2}}|x||x| \sqrt[3]{x^{3}}|x|\sqrt[5]{x^{5}}|x'
+```
+
+## How it is shown
+
+### math.rounding: numbers are shown rounded; the value isn't
+
+**Statement.** A math is shown with each number in it rounded, and its value keeps every digit. With
+neither `displayDigits` nor `displayDecimals` written, a number is rounded to 3 significant digits
+or to 2 decimals, whichever keeps more digits. `displayDigits` alone rounds to that many
+significant digits, and `displayDecimals` alone to that many decimals; written together, the one
+that keeps more digits wins. They are display settings: they travel with the value and pass down
+from a container (INHERITANCE-1.8, VALUES-2.1), and may follow a value.
+
+```yaml case
+name: the default rounding, displayDigits and displayDecimals
+doenetML: |
+    <p><math name="a">621802.3520303639164826281</math>|<math>31.3835205397397634 x + 4pi</math>|<math>1.001</math>|<math>0.3004 x + 4pi</math></p>
+    <p><math displayDigits="5">621802.3520303639164826281</math>|<math displayDigits="5">31.3835205397397634 x + 4pi</math>|<math displayDecimals="5">621802.3520303639164826281</math>|<math displayDecimals="5">31.3835205397397634 x + 4pi</math></p>
+    <p><math displayDigits="5" displayDecimals="1">31.3835205397397634 x</math>|<math displayDigits="2" displayDecimals="4">31.3835205397397634 x</math></p>
+expect:
+    shows: '621802.35|31.38 x + 4 \pi|1|0.3 x + 4 \pi 621800|31.384 x + 4 \pi|621802.35203|31.38352 x + 4 \pi 31.384 x|31.3835 x'
+    references:
+        - { ref: $a, value: 621802.3520303639 }
+```
+
+```yaml case
+name: displayDigits follows a value
+doenetML: |
+    <math name="n">35203423.02352343201</math>
+    <mathInput name="d" prefill="3"/>
+    <p><math extend="$n" displayDigits="$d"/></p>
+expect: { shows: "35203423.02 [3] 35200000" }
+steps:
+    - do: typeMath
+      name: d
+      value: "10"
+      expect: { shows: "35203423.02 [10] 35203423.02" }
+```
+
+### math.pad-zeros: `padZeros` writes the zeros rounding leaves off
+
+**Statement.** With `padZeros`, a number is written with trailing zeros up to the digits or
+decimals it is rounded to (math.rounding): `62.1` is `62.100` with `displayDigits="5"`, `62.10000`
+with `displayDecimals="5"`, and `62.10` by default.
+
+```yaml case
+name: padZeros writes trailing zeros
+doenetML: |
+    <p><math displayDigits="5" padZeros>62.1</math>|<math displayDigits="5" padZeros>162.1*10^(-3)</math>|<math displayDigits="5" padZeros>1.3 x + 4pi</math>|<math displayDecimals="5" padZeros>62.1</math>|<math displayDecimals="5" padZeros>1.3 x + 4pi</math>|<math displayDigits="5">62.1</math>|<math padZeros>62.1</math></p>
+expect:
+    shows: '62.100|162.10 10^{-3}|1.3000 x + 4.0000 \pi|62.10000|1.30000 x + 4.00000 \pi|62.1|62.10'
+```
+
+### math.small-as-zero: a number smaller than `displaySmallAsZero` is shown as 0
+
+**Statement.** A number smaller in size than `displaySmallAsZero` is shown as `0`: `10^{-14}` by
+default, or `true`; `false` shows every number; a number gives the size. Its value is unchanged.
+
+```yaml case
+name: small numbers are shown as zero
+doenetML: |
+    <p><math parseScientificNotation displaySmallAsZero="false">2x + (1E-15)y</math>|<math parseScientificNotation>2x + (1E-15)y</math>|<math parseScientificNotation displaySmallAsZero>2x + (1E-13)y</math>|<math parseScientificNotation displaySmallAsZero="1E-12">2x + (1E-13)y</math></p>
+expect:
+    shows: '2 x + 1 10^{-15} y|2 x + 0 y|2 x + 1 10^{-13} y|2 x + 0 y'
+```
+
+### math.scientific-display: very large and very small numbers are shown in scientific notation
+
+**Statement.** A number of size `10^{21}` or more, or less than `10^{-6}`, is shown in scientific
+notation, `7 · 10^{-12}`; others are written out. `avoidScientificNotation` writes every number
+out.
+
+```yaml case
+name: scientific notation, unless avoidScientificNotation
+doenetML: |
+    <p><math>0.000001 x</math>|<math>0.0000001 x</math>|<math>100000000000000000000 x</math>|<math>1000000000000000000000 x</math></p>
+    <p><math>0.000000000007 x^2</math>|<math avoidScientificNotation>0.000000000007 x^2</math>|<math>2000000000000000000000 x^2</math>|<math avoidScientificNotation>2000000000000000000000 x^2</math></p>
+expect:
+    shows: '0.000001 x|1 10^{-7} x|100000000000000000000 x|1 10^{21} x 7 10^{-12} x^{2}|0.000000000007 x^{2}|2 10^{21} x^{2}|2000000000000000000000 x^{2}'
+```
+
+### math.display-blanks: a missing part of the expression is shown as `＿`
+
+**Statement.** A part of the expression that is missing (an empty exponent `x^()`, a missing
+operand `2+2+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks="false"` shows nothing in
+its place. It may follow a value.
+
+```yaml case
+name: missing parts are shown as blanks, unless displayBlanks is false
+doenetML: |
+    <p><math>x^() + /2</math>|<math>2+2+</math>|<math>(,]</math>|<math>2+()+5</math>|<math displayBlanks="false">x^() + /2</math>|<math displayBlanks="false">2+()+5</math></p>
+expect:
+    shows: 'x^{＿} + \frac{＿}{2}|2 + 2 + ＿|( ＿, ＿ ]|2 + ＿ + 5|x^{} + \frac{}{2}|2 + + 5'
+```
+
+```yaml case
+name: displayBlanks may follow a value
+doenetML: |
+    <booleanInput name="b"/>
+    <p><math displayBlanks="$b">x^() + /2</math></p>
+expect: { shows: '[false] x^{} + \frac{}{2}' }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: '[true] x^{＿} + \frac{＿}{2}' }
+```
+
+### math.render-mode: `renderMode` typesets a math inline or as a display
+
+**Statement.** `renderMode` is `inline`, the default, or `display`, written in any case and with
+spaces around it; `$m.renderMode` is the mode in lowercase. Another value is an error at the
+attribute, and the math is made without it (DIAGNOSTICS-2.8).
+
+```yaml case
+name: renderMode in any case
+doenetML: |
+    <math name="m1" renderMode="Display">x</math>
+    <math name="m2" renderMode=" INLINE ">x</math>
+    <math name="m3">x</math>
+expect:
+    references:
+        - { ref: $m1.renderMode, value: display }
+        - { ref: $m2.renderMode, value: inline }
+        - { ref: $m3.renderMode, value: inline }
+expectedFailures:
+    cells:
+        ref: "#2986"
+        reason: "renderMode is an unsupported attribute"
+        fails:
+            - "after the load: $m1.renderMode is"
+            - "after the load: $m2.renderMode is"
+            - "after the load: $m3.renderMode is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"m1\"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"m2\"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a renderMode that isn't a mode is an error at the attribute
+doenetML: <p><math renderMode="bananas">x</math></p>
+expect:
+    shows: x ⟦⟧
+    diagnostics:
+        - { level: error, marks: renderMode="bananas" }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "an info, i0048, at the whole tag, and no error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "renderMode=\"bananas\""'
+            - "after the load: unexpected info doenet-i0048 at"
+    cells:
+        ref: "#2986"
+        reason: "renderMode is an unsupported attribute: the error is at the whole tag"
+        fails:
+            - 'after the load: no error at "renderMode=\"bananas\""'
+            - "after the load: unexpected error cells-unsupported-attribute at"
+```
+
+## Properties
+
+### math.latex-text: `latex` is the LaTeX it is shown with, `text` the expression in text notation
+
+**Statement.** `$m.latex` is the LaTeX the math is shown with, its display settings applied.
+`$m.text` is the expression in text notation, with digits and signs in a subscript or a
+superscript written as Unicode subscripts and superscripts (`a² - b₂`), and a negative number in
+a fraction's numerator written in front (`2/3 - 3 x/4`). A text written to `text` is read in text
+notation, Unicode subscripts and superscripts included, and changes the math (PROPERTIES-1.2).
+
+```yaml case
+name: the latex and text of a math
+doenetML: |
+    <math name="m">x/y</math>
+    <number name="a">-3</number>
+    <p><math name="f">2/3 + $a x/4</math></p>
+    <p><text extend="$m.latex"/></p>
+expect:
+    shows: '\frac{x}{y} -3 \frac{2}{3} - \frac{3 x}{4} \frac{x}{y}'
+    references:
+        - { ref: $m.text, value: x/y }
+        - { ref: $f.text, value: 2/3 - 3 x/4 }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no latex or text property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $m.text is"
+            - "after the load: $f.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
+```
+
+```yaml case
+name: subscripts and superscripts in text are Unicode, and a text written back is read
+doenetML: |
+    <math name="m1">2x_1y_23+z_456-a_(7+8-90)</math>
+    <math name="m3">a^2 - b_2</math>
+    <updateValue name="uv" type="text" target="$m3.text" newValue="a₂-b²"/>
+expect:
+    shows: '2 x_{1} y_{23} + z_{456} - a_{7 + 8 - 90} a^{2} - b_{2}'
+    references:
+        - { ref: $m1.text, value: 2 x₁ y₂₃ + z₄₅₆ - a₇₊₈₋₉₀ }
+        - { ref: $m3.text, value: a² - b₂ }
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: '2 x_{1} y_{23} + z_{456} - a_{7 + 8 - 90} a_{2} - b^{2}'
+          references:
+              - { ref: $m3.text, value: a₂ - b² }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no text property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $m1.text is"
+            - "after the load: $m3.text is"
+            - 'after the load: unexpected error cells-unknown-prop at "$m3.text"'
+            - "after step 1 (click): shows"
+            - "after step 1 (click): $m3.text is"
+            - 'after step 1 (click): unexpected error cells-unknown-prop at "$m3.text"'
+            - "after step 1 (click): unexpected warning doenet-w0223 at"
+```
+
+### math.number: `number`, `isNumber` and `isNumeric`
+
+**Statement.** `$m.number` is the math's value as a number: `7` for `3+4`, a complex number when
+it is one (`2 i` for `sqrt(-4)`), and `NaN` when it has none (`x+y`). `$m.isNumeric` is whether it
+has one; `$m.isNumber` is whether the value is a number as it stands, not yet evaluated, so `3+4`
+isn't one and `5` is.
+
+```yaml case
+name: the number of a math
+doenetML: |
+    <math name="n">3+4</math><math name="k">5</math><math name="s">x+y</math><math name="c">sqrt(-4)</math>
+    <p>$s.number|$c.number</p>
+expect:
+    shows: '3 + 4 5 x + y \sqrt{-4} NaN|2 i'
+    references:
+        - { ref: $n.number, value: 7 }
+        - { ref: $k.number, value: 5 }
+        - { ref: $n.isNumber, value: false }
+        - { ref: $k.isNumber, value: true }
+        - { ref: $s.isNumber, value: false }
+        - { ref: $c.isNumber, value: false }
+        - { ref: $n.isNumeric, value: true }
+        - { ref: $s.isNumeric, value: false }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no number, isNumber or isNumeric property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $n.number is"
+            - "after the load: $k.number is"
+            - "after the load: $n.isNumber is"
+            - "after the load: $k.isNumber is"
+            - "after the load: $s.isNumber is"
+            - "after the load: $c.isNumber is"
+            - "after the load: $n.isNumeric is"
+            - "after the load: $s.isNumeric is"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.number"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.number"'
+```
+
+### math.entries: a tuple's entries and a matrix's rows
+
+**Statement.** A math holding a tuple or a vector has entries: `$m.numDimensions` counts them (1
+for a math that isn't a tuple), `$m[i]` is the `i`th, and `$m.x`, `$m.y` and `$m.z` the first
+three (NAMES-1.3; on a math that isn't a tuple or a vector: #3241). A math holding a matrix has
+`$M.numRows` and `$M.numColumns`, `$M[i]` is its `i`th row (in what form: #3241) and `$M[i][j]`
+the entry in row `i` and column `j`.
+
+```yaml case
+name: the entries of a tuple
+doenetML: |
+    <math name="m">(a,b,c)</math><math name="s">x+1</math>
+    <p>$m[2] $m.y</p>
+expect:
+    shows: "( a, b, c ) x + 1 b b"
+    references:
+        - { ref: $m.numDimensions, value: 3 }
+        - { ref: $s.numDimensions, value: 1 }
+        - { ref: "$m[2]", value: b }
+        - { ref: $m.x, value: a }
+        - { ref: $m.z, value: c }
+expectedFailures:
+    cells:
+        ref: "#3474"
+        reason: "a reference to an entry of a math reads no value"
+        fails:
+            - "after the load: $m[2] is"
+            - "after the load: $m.x is"
+            - "after the load: $m.z is"
+```
+
+```yaml case
+name: the rows and entries of a matrix
+doenetML: |
+    <math name="M" format="latex">\begin{bmatrix}1&amp;2\\3&amp;4\\5&amp;6\end{bmatrix}</math>
+expect:
+    references:
+        - { ref: $M.numRows, value: 3 }
+        - { ref: $M.numColumns, value: 2 }
+        - { ref: "$M[2][1]", value: 3 }
+expectedFailures:
+    cells:
+        ref: "#2987, #3474"
+        reason: "a math has no numRows or numColumns, and a reference to an entry reads no value"
+        fails:
+            - "after the load: $M.numRows is"
+            - "after the load: $M.numColumns is"
+            - "after the load: $M[2][1] is"
+```
+
+### math.unordered: `unordered` compares a tuple's entries in any order
+
+**Statement.** A comparison with a math written `unordered` matches a tuple's entries in any
+order: `(3,2)` equals `<math unordered>(2,3)</math>`. `$m.unordered` is whether it is, `false`
+by default. An extend that writes `unordered` decides for itself (REFERENCES-1.5). (A math whose
+content is one unordered math: #3478.)
+
+```yaml case
+name: an unordered math matches entries in any order
+doenetML: |
+    <math name="u" unordered>(2,3)</math>
+    <math name="o">(2,3)</math>
+    <math name="o2" extend="$u" unordered="false"/>
+    <math name="u2" extend="$o" unordered/>
+    <p><boolean>$u = (3,2)</boolean>|<boolean>$o = (3,2)</boolean>|<boolean>$o2 = (3,2)</boolean>|<boolean>$u2 = (3,2)</boolean>|<boolean>(3,2) = $u</boolean></p>
+expect:
+    shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false|false|true|true"
+    references:
+        - { ref: $u.unordered, value: true }
+        - { ref: $o.unordered, value: false }
+        - { ref: $o2.unordered, value: false }
+        - { ref: $u2.unordered, value: true }
+expectedFailures:
+    cells:
+        ref: "#3475"
+        reason: "unordered is a number, 1, 0 or NaN"
+        fails:
+            - "after the load: $u.unordered is"
+            - "after the load: $o.unordered is"
+            - "after the load: $o2.unordered is"
+            - "after the load: $u2.unordered is"
+```
+
+```yaml case
+name: unordered may follow a value
+doenetML: |
+    <booleanInput name="b"/>
+    <math name="d" unordered="$b">(2,3)</math>
+    <p><boolean>$d = (3,2)</boolean></p>
+expect: { shows: "[false] ( 2, 3 ) false" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] ( 2, 3 ) true" }
+expectedFailures:
+    cells:
+        ref: "#2986"
+        reason: "unordered written as a reference is refused, cells-banned"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<math name=\"d\"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math name=\"d\"'
+```
+
+## In a graph
+
+### math.anchor: a math in a graph is drawn at its anchor
+
+**Statement.** A math in a `<graph>` is drawn there, typeset, at its `anchor`, the origin unless
+written, placed beside it as `positionFromAnchor` says. `$m.anchor` is that point, and
+`$m.positionFromAnchor` the placement. (An anchor whose value isn't a point: #3488.) How it is drawn and dragged is not checked yet (a format
+feature, `a drag of a drawn <math>`).
+
+```yaml case
+name: a math in a graph and its anchor
+doenetML: |
+    <graph><math name="m" anchor="(3,4)" positionFromAnchor="left">x^2</math><math name="n">y</math></graph>
+expect:
+    shows: "[graph: math, math]"
+    references:
+        - { ref: $m.anchor, value: "(3,4)" }
+        - { ref: $n.anchor, value: "(0,0)" }
+        - { ref: $m.positionFromAnchor, value: left }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a math has no anchor or positionFromAnchor property"
+        fails:
+            - "after the load: $m.anchor is"
+            - "after the load: $n.anchor is"
+            - "after the load: $m.positionFromAnchor is"
+```
