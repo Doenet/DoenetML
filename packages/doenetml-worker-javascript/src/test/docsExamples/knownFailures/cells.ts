@@ -1270,13 +1270,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'f' has no prop 'variables'",
     },
-    "reference/functionIterates.mdx#d4f536ab17": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'fI' has no prop 'numItems'",
-    },
     "reference/hint.mdx#a9f04a4a9c": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'myHint' has no prop 'title'",
+        ref: "#3307",
+        reason: "cells-unknown-prop: a hint's title isn't read until a reference into withheld content is withheld too",
     },
     "reference/label.mdx#bc03f29e5b": {
         ref: "#2983",
@@ -1485,10 +1481,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/regularPolygon2.mdx#cd4d769b82": {
         ref: "#2982",
         reason: "cells-unknown-prop: component 'fixLocationTri' has no prop 'hide'",
-    },
-    "reference/repeat.mdx#49a6982ae8": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'r' has no prop 'numItems'",
     },
     "reference/repeat.mdx#78943a734d": {
         ref: "#3163",
@@ -1704,30 +1696,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
-    "reference/constrainToGraph.mdx#c62ed8a9d0": {
-        ref: "#3163",
-        reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
-    },
-    "reference/constrainToGraph.mdx#e1feffaafc": {
-        ref: "#3163",
-        reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
-    },
-    "reference/constrainToGrid.mdx#1ce3130a2c": {
-        ref: "#3163",
-        reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
-    },
-    "reference/constrainToGrid.mdx#759c1754f3": {
-        ref: "#3163",
-        reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
-    },
-    "reference/constrainToGrid.mdx#98e2af6d62": {
-        ref: "#3163",
-        reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
-    },
-    "reference/constrainToGrid.mdx#eb5363d402": {
-        ref: "#3163",
-        reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
-    },
     "reference/eigenDecomposition.mdx#32ef212777": {
         ref: "#2965",
         reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
@@ -1736,17 +1704,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <indexOf> expects 1 cell(s) but the reference supplies 3",
     },
-    "reference/legend.mdx#3e417b8774": {
-        ref: "#3163",
-        reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
-    },
     "reference/math2.mdx#e7e78a43b0": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <math> expects 2 cell(s) but the reference supplies 1",
-    },
-    "reference/mathInput.mdx#04bf54f724": {
-        ref: "#3163",
-        reason: "cells-arity-mismatch: prop 'value' of <label> expects 1 cell(s) but the reference supplies 2",
     },
     "reference/paginator.mdx#a95e8baac5": {
         ref: "#2969",

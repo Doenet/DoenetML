@@ -68,6 +68,8 @@ pub(crate) mod repeat_for_sequence {
             lengthFloor: computed(OpSpec::Floor, [length]),
             lengthNonNeg: computed(OpSpec::Max, [lengthFloor, (0.0)]),
             count: computed(OpSpec::Min, [lengthNonNeg, maxNumber]),
+            // How many iterations it makes, as the current core names it.
+            numItems: computed(OpSpec::Copy, [count]),
             // Hides it and what it holds: a literal or a reference a
             // tick may change, planned as a display setting is (ADR 0071).
             hide: display,
