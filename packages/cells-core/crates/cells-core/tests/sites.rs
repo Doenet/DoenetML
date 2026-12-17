@@ -1,0 +1,148 @@
+//! Reference sites (a core API `showReference`, ADR 0120): references
+//! compiled with a document and apart from it. A document with sites
+//! shows, saves and reports what it does without them.
+
+use std::collections::HashMap;
+
+use cells_core::testing::test_utils::dast_json;
+use cells_core::view::{DisplayFlags, View};
+use cells_core::{Document, LoadOptions};
+use serde_json::Value;
+
+/// A macro node's JSON, as the parser writes `written`.
+fn macro_json(written: &str) -> String {
+    // The normalized DAST: the root's `<document>`, the reference in it.
+    let root: Value = serde_json::from_str(&dast_json(written)).unwrap();
+    let node = &root["children"][0]["children"][0];
+    assert_eq!(node["type"], "macro", "{written} is one reference");
+    node.to_string()
+}
+
+fn load(source: &str, sites: &[(&str, Option<&str>)], variant: Option<f64>) -> Document {
+    let sites = sites
+        .iter()
+        .map(|(r, at)| (macro_json(r), at.map(macro_json)))
+        .collect();
+    let (doc, _) = Document::load(
+        dast_json(source).as_bytes(),
+        LoadOptions {
+            prune: false,
+            variant,
+            sites,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    doc
+}
+
+fn flat(doc: &Document) -> String {
+    let mut view = View::new(doc, DisplayFlags::default(), HashMap::new());
+    serde_json::to_string(&view.flat_dast(doc)).unwrap()
+}
+
+/// The document as a host sees it: its flat DAST, saved state and
+/// diagnostics.
+fn seen(doc: &Document) -> (String, String, String) {
+    (
+        flat(doc),
+        doc.save_state(),
+        format!("{:?}", doc.diagnostics()),
+    )
+}
+
+/// Each document, loaded with `sites` and without, is the same to a host.
+fn same_with_sites(source: &str, sites: &[(&str, Option<&str>)], variant: Option<f64>) {
+    let plain = seen(&load(source, &[], variant));
+    let with = seen(&load(source, sites, variant));
+    assert_eq!(plain.0, with.0, "flat DAST of {source}");
+    assert_eq!(plain.1, with.1, "saved state of {source}");
+    assert_eq!(plain.2, with.2, "diagnostics of {source}");
+}
+
+#[test]
+fn sites_change_nothing_the_document_shows_saves_or_reports() {
+    same_with_sites(
+        r#"<graph><point name="P">(1,2)</point></graph><p name="p">$P.x</p>"#,
+        &[
+            ("$P.x", None),
+            ("$P", Some("$p")),
+            ("$nope", None),
+            ("$P.nonexistent", None),
+        ],
+        None,
+    );
+    same_with_sites(
+        r#"<section name="sec2"><number name="x">5</number></section>"#,
+        &[("$x", Some("$sec2"))],
+        None,
+    );
+    same_with_sites(
+        r#"<repeatForSequence name="r" length="3" valueName="v" indexName="i"><p name="q">$v</p></repeatForSequence>"#,
+        &[("$v", Some("$r[2]")), ("$i", Some("$r[2].q"))],
+        None,
+    );
+    // A name only a site reads is unread in the document all the same.
+    same_with_sites(
+        r#"<repeatForSequence name="r" length="2" valueName="v" indexName="i"><p name="q">hi</p></repeatForSequence>"#,
+        &[("$v", Some("$r[1]")), ("$i", Some("$r[2].q"))],
+        None,
+    );
+    same_with_sites(
+        r#"<select name="s" numToSelect="1"><option><p>a</p></option><option><p>b</p></option></select><math name="m">x+1</math>"#,
+        &[("$s", None), ("$m", Some("$m"))],
+        Some(2.0),
+    );
+}
+
+/// What site `site` makes where it stands in `at` (a path from the root;
+/// none for the document): its type and its `value` cell.
+fn made(doc: &Document, site: u32, at: Option<&str>) -> Option<(String, f64)> {
+    let at = match at {
+        Some(path) => doc.resolve_path(path)?,
+        None => doc.root,
+    };
+    let c = doc.site_component(site, at)?;
+    let value = doc
+        .prop_cells(c, "value")
+        .and_then(|cells| cells.first().copied())
+        .map_or(f64::NAN, |k| doc.cells[k.index()]);
+    Some((doc.component_type(c).tag().to_string(), value))
+}
+
+#[test]
+fn a_site_makes_what_the_reference_would_where_it_stands() {
+    let doc = load(
+        r#"<number name="n">5</number>
+           <repeatForSequence name="r" length="3" valueName="v" indexName="i">
+             <p name="q">$v</p>
+           </repeatForSequence>"#,
+        &[("$n", None), ("$v", Some("$r[2]")), ("$i", Some("$r[3].q"))],
+        None,
+    );
+    assert_eq!(made(&doc, 0, None), Some(("number".into(), 5.0)));
+    assert_eq!(made(&doc, 1, Some("r[2]")).map(|m| m.1), Some(2.0));
+    assert_eq!(made(&doc, 2, Some("r[3].q")).map(|m| m.1), Some(3.0));
+    // A site that stands in an iteration stands in each, and a path into
+    // one names that one's.
+    assert_eq!(made(&doc, 1, Some("r[1].q")).map(|m| m.1), Some(1.0));
+}
+
+#[test]
+fn a_site_reports_what_it_causes_and_the_document_does_not() {
+    let doc = load(
+        r#"<point name="P">(1,2)</point>"#,
+        &[("$nope", None), ("$P.nonexistent", None), ("$P", None)],
+        None,
+    );
+    let codes = |i: u32| -> Vec<String> {
+        doc.site_diagnostics(i)
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    assert_eq!(codes(0), ["doenet-w0104"]);
+    assert_eq!(codes(1).len(), 1, "{:?}", codes(1));
+    assert!(codes(2).is_empty());
+    assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-w0104"));
+}

@@ -5,6 +5,7 @@
 
 use super::chunk_vec::ChunkVec;
 use super::*;
+use crate::build::structure::SiteComp;
 use crate::compile::variants::Desired;
 use crate::components::{Collection, PropAt, PropSel};
 
@@ -180,6 +181,9 @@ pub(in crate::build) struct Builder<'c> {
     /// NONE.
     pub(in crate::build) comp_repeat: Vec<RepeatIdx>,
     pub(in crate::build) repeats: Vec<Repeat>,
+    /// The reference sites built: one per site and instance of where it
+    /// stands (a core API `showReference`, ADR 0120).
+    pub(in crate::build) sites: Vec<SiteComp>,
     /// `$ref` children awaiting a type: (component, plan, scope, has index).
     pub(in crate::build) pending: Vec<(CompIdx, RefId, ScopeId, bool)>,
     /// Collect components awaiting expansion.
@@ -285,6 +289,7 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) comp_instance: Vec<InstanceId>,
     pub(in crate::build) instances: Vec<Instance>,
     pub(in crate::build) repeats: Vec<Repeat>,
+    pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
     /// bits.
@@ -366,6 +371,7 @@ impl<'c> Builder<'c> {
             comp_instance,
             instances,
             repeats,
+            sites,
             missing,
             consts,
             holds,
@@ -396,6 +402,7 @@ impl<'c> Builder<'c> {
             comp_instance,
             instances,
             repeats,
+            sites,
             missing,
             consts,
             holds,
@@ -609,6 +616,7 @@ impl<'c> Builder<'c> {
             instances: Vec::with_capacity(guess),
             comp_repeat: Vec::with_capacity(guess),
             repeats: Vec::new(),
+            sites: Vec::new(),
             pending: Vec::new(),
             collects: Vec::new(),
             pointlists: Vec::new(),
@@ -1007,6 +1015,7 @@ impl<'c> Builder<'c> {
             let ch = &self.compiled.plans.templates[t.index()].children[i];
             out.push(self.child_entry(t, ch, scope, parent));
         }
+        self.expand_sites(t, scope, parent);
         Ok(out)
     }
 
@@ -1041,6 +1050,56 @@ impl<'c> Builder<'c> {
                 Some((pt, pe)) => (t, e) = (pt, pe),
                 None => return node,
             }
+        }
+    }
+
+    /// The reference sites that stand in template `t`, built for its
+    /// instance in `scope`, whose components are made (a core API
+    /// `showReference`, ADR 0120): each as a `$ref` child written last in
+    /// the element it stands in would be, in no component's children, so
+    /// what the document shows, saves and reports is as it would be
+    /// without it. `parent` stands for the instance itself, a repeat's
+    /// iteration.
+    fn expand_sites(&mut self, t: TemplateId, scope: ScopeId, parent: CompIdx) {
+        let n = self.compiled.plans.templates[t.index()].sites.len();
+        for i in 0..n {
+            let site = self.compiled.plans.templates[t.index()].sites[i].clone();
+            let at = match site.owner {
+                Some(e) => self.scope_comps[scope.index()][e.index()],
+                None => parent,
+            };
+            if at == CompIdx::NONE {
+                continue;
+            }
+            let comp = match site.child {
+                // A container copy made in the reference's place: built with
+                // the template's elements, under `at`, in no child list.
+                Child::Elem(e) => {
+                    let c = self.scope_comps[scope.index()][e.index()];
+                    if c != CompIdx::NONE {
+                        self.components.parent[c.index()] = at;
+                    }
+                    c
+                }
+                Child::Macro(_) => match self.child_entry(t, &site.child, scope, at).as_comp() {
+                    Some(c) => c,
+                    None => continue,
+                },
+                Child::Text(_) => continue,
+            };
+            if comp == CompIdx::NONE {
+                continue;
+            }
+            self.sites.push(SiteComp {
+                site: site.site,
+                at: if site.owner.is_some() {
+                    at
+                } else {
+                    CompIdx::NONE
+                },
+                scope,
+                comp,
+            });
         }
     }
 

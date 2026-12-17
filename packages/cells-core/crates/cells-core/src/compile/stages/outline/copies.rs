@@ -548,6 +548,12 @@ impl Outlining<'_> {
                 *ch = Child::Elem(e);
             }
         }
+        // A reference site, in no element's children, is the copy now.
+        for site in &mut self.outlined_mut(t).sites {
+            if matches!(site.child, Child::Macro(k) if k == id) {
+                site.child = Child::Elem(e);
+            }
+        }
     }
 
     /// Whether `e` is a container copy (`<graph extend="$g"/>`), which

@@ -624,6 +624,7 @@ impl Emit<'_> {
             essential_keys,
             essential_defaults,
             repeats: self.x.repeats,
+            sites: self.x.sites,
             copy_seeds,
             late_seeds,
             #[cfg(feature = "slot-records")]
