@@ -468,6 +468,14 @@ component_types! {
     Block => inputs::parsons::block::DEFINITION,
     /// `<anyOrder>`: a `<parsons>`' blocks that may come in any order.
     AnyOrder => inputs::parsons::any_order::DEFINITION,
+    /// `<matching>`: premises a student matches to responses.
+    Matching => inputs::matching::DEFINITION,
+    /// `<premise>` in a `<matching>`.
+    Premise => inputs::matching::premise::DEFINITION,
+    /// `<response>` in a `<matching>`.
+    MatchResponse => inputs::matching::response::DEFINITION,
+    /// `<match>`: premises and their response, in a `<matching>`.
+    Match => inputs::matching::group::DEFINITION,
     /// `<pretzel>`: problems a student numbers back into order.
     Pretzel => inputs::pretzel::DEFINITION,
     /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
@@ -1842,8 +1850,11 @@ mod tests {
         // as text, math and a number, its `prefill` read when it holds
         // nothing, and whether its row is a header. #2866 added
         // `sole_literal_text`, a label written as one literal text, a
-        // given value a change through `$P.label` sets.
-        const PLAN_CTX_METHODS: usize = 80;
+        // given value a change through `$P.label` sets. The matching
+        // group (#3349) added `target_elem`, the element a premise's
+        // `matches` names, and `Inner::elem`, a child's element to compare
+        // it with.
+        const PLAN_CTX_METHODS: usize = 82;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

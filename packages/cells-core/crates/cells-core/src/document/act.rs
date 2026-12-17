@@ -190,6 +190,20 @@ impl ActionView<'_> {
             .collect()
     }
 
+    /// The request writing entry `k` of named sequence `i` of the
+    /// component, which must be one an action writes
+    /// ([`crate::components::ListProp::written`]).
+    pub fn request_sequence(&self, i: usize, k: usize, value: f64) -> Request {
+        let n = self.doc.comp_cells(self.comp).len();
+        let pi = self
+            .doc
+            .component_type(self.comp)
+            .sequence_slots(n, i)
+            .nth(k)
+            .expect("an entry of the sequence");
+        self.request(pi, value)
+    }
+
     /// The components under the component, in document order, whose type
     /// lists the action `name`, not looking inside one (an answer's
     /// descendants: ADR 0097).

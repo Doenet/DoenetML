@@ -325,6 +325,12 @@ pub enum SymKind {
     /// (REFERENCES-2.2): `0 = a x + b y + c`, as the current core writes it, the
     /// blank where the points are not two. One-way.
     LineEquation,
+    /// The list of the 1-based places of the bits set in input 0, a
+    /// whole number (bit 0 is place 1): a `<matching>` premise's matched
+    /// responses, held as a mask, as the current core's list of their
+    /// indices; the empty list for 0, the missing value, or no whole
+    /// number. One-way.
+    MaskList,
     /// The number in input 0 as an expression: what a choice's stand-in
     /// for a math reads from a case whose math is lowered, or a number
     /// (ADR 0076 §5), so a math leaf reading it has the number; the
@@ -1112,6 +1118,7 @@ impl SymKind {
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation
                 | SymKind::NumberAsMath
+                | SymKind::MaskList
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
@@ -1260,7 +1267,8 @@ impl OpSpec {
                 | SymKind::Count
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. }
-                | SymKind::NumberAsMath,
+                | SymKind::NumberAsMath
+                | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::LineEquation) => 6,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
@@ -1579,6 +1587,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::LineEquation),
             OpSpec::Sym(SymKind::NumberAsMath),
+            OpSpec::Sym(SymKind::MaskList),
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Sym(SymKind::LettersLowercase),
@@ -1779,12 +1788,13 @@ mod arity {
                     SymKind::OdeSolution { .. } => 86,
                     SymKind::OdeLatex { .. } => 87,
                     SymKind::PeriodicSet { .. } => 88,
+                    SymKind::MaskList => 89,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 117;
+    const N_TAGS: usize = 118;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -920,6 +920,18 @@ pub enum Reduction {
         /// Whether the first problem comes first (`mode="circuit"`).
         circuit: bool,
     },
+    /// A `<matching>`'s credit, as the current core's
+    /// `calculateMatchingCredit`, over a triple per premise in document
+    /// order (the mask of the responses it is matched to, the mask of its
+    /// correct responses, 1 when it takes part): each premise taking part
+    /// scores the overlap of the two sets, `|m ∩ c| / |m ∪ c|`, 1 when both
+    /// are empty; the credit is their mean with `partial`, else 1 only when
+    /// every score is 1. 0 when nothing is matched, or no premise takes
+    /// part.
+    MatchingCredit {
+        /// Partial credit, one share per premise (`matchPartial`).
+        partial: bool,
+    },
 }
 
 /// [`Reduction::ParsonsCredit`] over `inp`: the segments of the blocks
@@ -953,6 +965,45 @@ fn parsons_credit(needed: u8, inp: &[f64]) -> f64 {
     }
     let score = best.iter().copied().fold(0.0, f64::max) - distractors;
     (score / f64::from(needed)).clamp(0.0, 1.0)
+}
+
+/// [`Reduction::MatchingCredit`] over `inp`: a triple per premise.
+fn matching_credit(partial: bool, inp: &[f64]) -> f64 {
+    let mask = |x: f64| -> u64 {
+        if x.is_finite() && x >= 0.0 && x.fract() == 0.0 {
+            x as u64
+        } else {
+            0
+        }
+    };
+    let premises: Vec<(u64, u64)> = inp
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|t| t[2] == 1.0)
+        .map(|t| (mask(t[0]), mask(t[1])))
+        .collect();
+    if premises.is_empty() || premises.iter().all(|&(m, _)| m == 0) {
+        return 0.0;
+    }
+    let scores: Vec<f64> = premises
+        .iter()
+        .map(|&(m, c)| {
+            let union = (m | c).count_ones();
+            if union == 0 {
+                1.0
+            } else {
+                f64::from((m & c).count_ones()) / f64::from(union)
+            }
+        })
+        .collect();
+    if partial {
+        scores.iter().sum::<f64>() / scores.len() as f64
+    } else if scores.iter().all(|&s| s == 1.0) {
+        1.0
+    } else {
+        0.0
+    }
 }
 
 /// [`Reduction::PretzelCredit`] over `inp`: a triple per problem.
@@ -1285,6 +1336,7 @@ impl Reduction {
             }
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
+            Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
             Reduction::AwardCredited { k, j } => {
                 let m = inp.len() / 2;
                 let j = usize::from(j);
@@ -2389,6 +2441,7 @@ impl VecOp {
                     | Reduction::AwardCredited { .. }
                     | Reduction::ParsonsCredit { .. }
                     | Reduction::PretzelCredit { .. }
+                    | Reduction::MatchingCredit { .. }
             ),
             _ => true,
         }
