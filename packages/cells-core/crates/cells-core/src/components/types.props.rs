@@ -1015,6 +1015,7 @@ impl ComponentType {
                 ("numValues", Is(Integer)),
                 ("animationOn", Is(Boolean)),
                 ("animationInterval", Is(Number)),
+                ("lastStepAt", Is(Number)),
                 ("allowAdjustmentsWhileRunning", Is(Boolean)),
                 ("target", Code),
                 ("from", Is(Number)),

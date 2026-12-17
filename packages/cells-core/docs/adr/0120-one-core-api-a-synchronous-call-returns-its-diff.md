@@ -207,7 +207,12 @@ client cannot tamper with a timed exam.
 
 An animation (`<animateFromSequence>`) is the first user. `animationOn` is a
 writable property, so starting and stopping one is a plain request; a step
-happens when `now` passes the time of the next step. This supersedes ADR
+happens when `now` passes the time of the next step. It keeps when it last
+stepped (`lastStepAt`, saved with the state), and a started one learns the
+time from the next `setTime`, so the result that starts it asks to wake at
+once (the last time the host gave, else 0). Far behind (more than 1000
+steps, after a sleeping laptop), it takes one step and goes on from `now`,
+rather than replaying every step. This supersedes ADR
 0116's actions, in which the host calls `advanceAnimation` every
 `animationInterval` while the animation is rendered: with time an input,
 headless use and PreTeXt export can drive an animation too (PreTeXt export
