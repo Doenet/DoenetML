@@ -14,14 +14,16 @@ among their cases; a statement here names the principle:
 - a reference to one thing that isn't there is a blank, `＿` (VALUES-1.2), and `valueOnBlank`
   (VALUES-2.5);
 - display settings travel with the value and pass down from containers (INHERITANCE-1.8,
-  VALUES-2.1);
+  VALUES-2.1), and a math whose whole content is one value, a reference or a math or number written
+  there, takes its display settings and its `unordered` unless it writes its own (VALUES-2.1);
 - a property is a new value (PROPERTIES-1.1), and a change to it changes the math
   (PROPERTIES-1.2);
 - an extend follows the source's definition, and an attribute written on it replaces the
   source's (REFERENCES-2.4, REFERENCES-1.5), and a copy of a property holds its value
   (COPIES-1.5);
-- an input bound to a math shows it and changes it (INTERACTION-1.1), back through a formula
-  (INTERACTION-1.3), or snaps back (INTERACTION-2.2);
+- an input bound to a math shows it and changes it (INTERACTION-1.1), to a tuple of another size
+  too (INTERACTION-1.6's exceptions), back through a formula (INTERACTION-1.3), or snaps back
+  (INTERACTION-2.2);
 - an index reaches an entry of its value (NAMES-1.3).
 
 A result reads as the principle cases do: `shows` is what the document shows, a math showing the
@@ -40,7 +42,9 @@ expression as written: nothing is combined, reordered or evaluated unless `simpl
 asks for it (math.simplify, math.expand), so `<math>1+1</math>` is `1 + 1`, and `<math>2 3 4</math>`
 the product `2 · 3 · 4`. A `<math>` or a reference written in the content is one operand, as if
 in parentheses: `<math>3<math>x+1</math>+5</math>` is `3 (x + 1) + 5` (VALUES-1.1, VALUES-1.5). A
-math with no content, or only spaces, is a blank, `＿` (VALUES-1.2).
+reference to a group of several is not one value: it is a type mismatch, `＿` in its place, with a
+warning at the reference (REFERENCES-1.3). A math with no content, or only spaces, is a blank, `＿`
+(VALUES-1.2).
 
 ```yaml case
 name: an expression is kept as written
@@ -57,6 +61,36 @@ expect:
     shows: '3 (x + 1) + 5|3 (x + 1) + 5|5 + 3 (x + 1)|2 x + z|z'
     references:
         - { ref: $a, value: 2x+z }
+```
+
+```yaml case
+principle: REFERENCES-1.3
+name: a group of several in a math's content is a type mismatch
+doenetML: |
+    <group name="grp"><math>a</math> b <math>c</math></group>
+    <p><math>$grp</math>|<math>($grp)</math>|<math>2$grp</math></p>
+expect:
+    shows: "a b c ＿|＿|2 ＿"
+    diagnostics:
+        - { level: warning, marks: $grp, code: doenet-w0203 }
+        - { level: warning, marks: $grp, code: doenet-w0203 }
+        - { level: warning, marks: $grp, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#2727"
+        reason: "the group's items are read and multiplied: a b c, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$grp"'
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a group is an error at each math: cells-no-default-prop"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$grp"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>$grp</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>($grp)</math>"'
+            - 'after the load: unexpected error cells-no-default-prop at "<math>2$grp</math>"'
 ```
 
 ```yaml case
@@ -104,7 +138,8 @@ With `latex`, the content is read as LaTeX: `\frac{x}{z}` is `x/z`, and `\pm`, `
 `perp`, `parallel`, `int`, `not`, `implies`, `impliedby`, `iff`, `rightarrow`, `leftarrow` and
 `leftrightarrow`; a matrix is written `\begin{bmatrix} … \end{bmatrix}`. Each math
 reads its own content in its own format, so a math written inside one of the other format is read
-in its own. (Whether `format` may be written as a reference: #3482.)
+in its own (INHERITANCE-1.8). `format` is written literally: a reference there is an error at the
+attribute, and the math is made without it (TYPES-2.5).
 
 ```yaml case
 name: LaTeX content
@@ -146,8 +181,10 @@ expectedFailures:
 `x y z`), unless it names a function or a constant (`sin`, `pi`); a word with a digit after its
 first letter is one symbol (`x2y`, `x2`), and a number before letters multiplies them (`2x`). A
 subscript takes the letter just before it: `xy_uv` is `x y_u v`. `splitSymbols="false"` keeps every
-word one symbol (`xy_uv` is `xy_{uv}`). (In LaTeX: #3481. On an extend:
-REFERENCES-2.4. In a math written inside another: #3473.)
+word one symbol (`xy_uv` is `xy_{uv}`), in LaTeX too (`<math format="latex"
+splitSymbols="false">xyx</math>` is one symbol). It is written literally (TYPES-2.5). A math written
+inside another takes the outer math's `splitSymbols` unless it writes its own (INHERITANCE-1.8). (On
+an extend: REFERENCES-2.4.)
 
 ```yaml case
 name: words split into letters unless splitSymbols is false
@@ -157,14 +194,27 @@ expect:
     shows: 'x y z|\operatorname{xyz}|x y u v \operatorname{x2y} 2 x \operatorname{x2}|\operatorname{xy} \operatorname{uv} \operatorname{x2y} 2 x \operatorname{x2}|x^{2} y|\operatorname{xyx}|x y_{u} v|\operatorname{xy}_{\operatorname{uv}}'
 ```
 
+```yaml case
+name: splitSymbols applies to LaTeX content
+doenetML: <p><math format="latex" simplify>xyx</math>|<math format="latex" simplify splitSymbols="false">xyx</math>|<math format="latex" splitSymbols="false">xy+uv</math></p>
+expect: { shows: 'x^{2} y|\operatorname{xyx}|\operatorname{xy} + \operatorname{uv}' }
+expectedFailures:
+    cells:
+        ref: "#3481"
+        reason: "LaTeX is split whatever splitSymbols says: x^{2} y"
+        fails:
+            - "after the load: shows"
+```
+
 ### math.function-symbols: which letters are functions
 
 **Statement.** A letter followed by an argument in parentheses is that function applied to it when
 the letter is a function symbol, and otherwise their product: `f` and `g` are function symbols,
 unless `functionSymbols` lists the letters that are, in their place (`functionSymbols="g h"`: `g`
 and `h`, and not `f`). `referencesAreFunctionSymbols` lists references in the content whose values
-are function symbols there. (On an extend: REFERENCES-2.4. In a math written inside another:
-#3473.)
+are function symbols there. `functionSymbols` is written literally (TYPES-2.5). A math written
+inside another takes the outer math's `functionSymbols` unless it writes its own (INHERITANCE-1.8).
+(On an extend: REFERENCES-2.4.)
 
 ```yaml case
 name: f and g are functions, unless functionSymbols says which letters are
@@ -218,8 +268,9 @@ expectedFailures:
 
 **Statement.** In the content, `E` is a letter: `2E3` is `2` times the symbol `E3`. With
 `parseScientificNotation`, a number followed by `E` and a whole number is that power of ten: `2E3`
-is 2000, `2.5E3` is 2500 and `2E-3` is 0.002. (Two of them in one sum: #3491. In a math written
-inside another: #3473.)
+is 2000, `2.5E3` is 2500 and `2E-3` is 0.002. A math written inside another takes the outer math's
+`parseScientificNotation` unless it writes its own (INHERITANCE-1.8). (Two of them in one sum:
+#3491.)
 
 ```yaml case
 name: E is a letter unless parseScientificNotation
@@ -239,13 +290,16 @@ like terms are combined, a factor 1 or a term 0 dropped, terms and factors put i
 order, and numbers evaluated where the result is exact (`sqrt(40)` is `2 \sqrt{10}`, `i^2` is -1,
 `1/0` is ∞). A number divided by zero is ∞ or -∞ by the signs written, a zero written `-0` or
 multiplied by a negative number counting as negative: `-1/0` and `1/(-0)` are -∞, and `-1/(-0)` is
-∞ (what `-0` alone shows: #3479). Products of sums aren't multiplied out (math.expand). `numbers` combines numbers,
+∞. A zero written `-0` is shown as written, `-0`, and simplified it is `0`. Products of sums aren't multiplied out (math.expand). `numbers` combines numbers,
 drops a factor 1 and a term 0, and puts terms in the standard order, but doesn't combine like
 terms; `numbersPreserveOrder` does the same and keeps the order written; `normalizeOrder` only
 reorders. The keyword is read in any
 case. Tuples, vectors and matrices are added, subtracted and multiplied by a number entry by entry
 (math.expand for products of matrices); a matrix and a tuple, or matrices of different sizes, are
-left as a sum. (Intervals: #3483.)
+left as a sum. `createVectors` changes nothing a reader sees: a vector and a tuple show, compare and
+add the same. An interval (`createIntervals`) is left as it is in arithmetic: an interval plus a
+tuple stays a sum, a number times an interval stays a product, and an interval plus itself is `2`
+times it.
 
 ```yaml case
 name: the levels of simplify
@@ -269,6 +323,32 @@ doenetML: |
     <p><math simplify>1/0</math>|<math simplify>-1/0</math>|<math simplify>1/((0)(-1))</math>|<math simplify>-1/(-0)</math>|<math simplify>1/(-0)</math></p>
 expect:
     shows: '2 \sqrt{10}|-1|-i|2|24|10|1|1|2|-\frac{q t}{3 s} \infty|-\infty|-\infty|\infty|-\infty'
+```
+
+```yaml case
+name: -0 is shown as written, and simplified is 0
+doenetML: <p><math>-0</math>|<math simplify>-0</math>|<math>0 - - 0</math>|<math simplify>0 - -0</math>|<math>-0+x</math></p>
+expect: { shows: "-0|0|0 - -0|0|-0 + x" }
+expectedFailures:
+    cells:
+        ref: "#3479"
+        reason: "a lone -0 is shown 0"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: createVectors changes nothing a reader sees, and an interval is left as it is in arithmetic
+doenetML: |
+    <math name="t">(a,b)</math><math name="v" createVectors>(c,d)</math><math name="i" createIntervals>(e,f)</math>
+    <p><math simplify>$t+$v</math>|<math simplify>$t+$i</math>|<math simplify>3$i</math>|<math simplify>$i+$i</math>|<boolean>$v = (c,d)</boolean>|<boolean>$v = $t</boolean></p>
+expect: { shows: "( a, b ) ( c, d ) ( e, f ) ( a + c, b + d )|( a, b ) + ( e, f )|3 ( e, f )|2 ( e, f )|true|false" }
+expectedFailures:
+    cells:
+        ref: "#3483"
+        reason: "an interval is added and scaled entry by entry: ( a + e, b + f )"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -333,9 +413,11 @@ or to 2 decimals, whichever keeps more digits. `displayDigits` alone rounds to t
 significant digits, and `displayDecimals` alone to that many decimals; written together, the one
 that keeps more digits wins. `displayDecimals` may be negative, rounding to tens, hundreds and so on:
 `-3` shows `35203423.02` as `35203000`. A setting whose value isn't a number counts as not written
-where the other one is a number. (Where neither is a number: #3494.) They are display
-settings: they travel with the value and pass down from a container (INHERITANCE-1.8, VALUES-2.1),
-and may follow a value.
+where the other one is a number. Where neither is a number, a number is rounded by default, as if
+neither were written, with a warning at the setting that isn't a number (DIAGNOSTICS-2.8). They are
+display settings: they travel with the value and pass down from a container (INHERITANCE-1.8,
+VALUES-2.1), and may follow a value. A math whose whole content is one math or number, written
+there or a reference, takes its settings unless it writes its own (VALUES-2.1).
 
 ```yaml case
 name: the default rounding, displayDigits and displayDecimals
@@ -370,6 +452,35 @@ doenetML: |
     <mathInput name="d" prefill="x"/>
     <p><math extend="$n" displayDecimals="-3"/>|<math extend="$n" displayDigits="$d" displayDecimals="-3"/>|<math extend="$n" displayDigits="$d" displayDecimals="1"/></p>
 expect: { shows: "35203423.02 [x] 35203000|35203000|35203423" }
+```
+
+```yaml case
+name: a setting that isn't a number, with no other, rounds by default with a warning
+doenetML: |
+    <math name="n">35203423.02352343201</math>
+    <mathInput name="d" prefill="x"/>
+    <p><math extend="$n" displayDigits="$d"/></p>
+expect:
+    shows: "35203423.02 [x] 35203423.02"
+    diagnostics:
+        - { level: warning, marks: displayDigits="$d" }
+steps:
+    - do: typeMath
+      name: d
+      value: "2"
+      expect: { shows: "35203423.02 [2] 35000000" }
+expectedFailures:
+    js:
+        ref: "#3494"
+        reason: "every digit is shown, 35203423.02352343201, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "displayDigits=\"$d\""'
+    cells:
+        ref: "#3494"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "displayDigits=\"$d\""'
 ```
 
 ### math.pad-zeros: `padZeros` writes the zeros rounding leaves off
@@ -626,8 +737,9 @@ expectedFailures:
 **Statement.** A math holding a tuple or a vector has entries: `$m.numDimensions` counts them,
 `$m[i]` is the `i`th, and `$m.x`, `$m.y` and `$m.z` the first
 three (NAMES-1.3; on a math that isn't a tuple or a vector: #3241). A math holding a matrix has
-`$M.numRows` and `$M.numColumns`, `$M[i]` is its `i`th row (in what form: #3241) and `$M[i][j]`
-the entry in row `i` and column `j`.
+`$M.numRows` and `$M.numColumns`, `$M[i]` is its `i`th row as a tuple, and `$M[i][j]` the entry
+in row `i` and column `j`, whatever the matrix's shape. A row or column matrix is a matrix, not a
+vector: `$A[1]` of a 1×n matrix is its only row, and `$A[1][j]` an entry.
 
 ```yaml case
 name: the entries of a tuple
@@ -652,14 +764,18 @@ expectedFailures:
 ```
 
 ```yaml case
-name: the rows and entries of a matrix
+name: the entries of a matrix, a row matrix and a column matrix
 doenetML: |
     <math name="M" format="latex">\begin{bmatrix}1&amp;2\\3&amp;4\\5&amp;6\end{bmatrix}</math>
+    <math name="A" format="latex">\begin{bmatrix}7&amp;8&amp;9\end{bmatrix}</math>
+    <math name="C" format="latex">\begin{bmatrix}7\\8\end{bmatrix}</math>
 expect:
     references:
         - { ref: $M.numRows, value: 3 }
         - { ref: $M.numColumns, value: 2 }
         - { ref: "$M[2][1]", value: 3 }
+        - { ref: "$A[1][2]", value: 8 }
+        - { ref: "$C[2][1]", value: 8 }
 expectedFailures:
     cells:
         ref: "#2987, #3474"
@@ -668,14 +784,33 @@ expectedFailures:
             - "after the load: $M.numRows is"
             - "after the load: $M.numColumns is"
             - "after the load: $M[2][1] is"
+            - "after the load: $A[1][2] is"
+            - "after the load: $C[2][1] is"
+```
+
+```yaml case
+name: a row of a matrix is a tuple, and a row matrix's only row is its first
+doenetML: |
+    <math name="M" format="latex">\begin{bmatrix}1&amp;2\\3&amp;4\\5&amp;6\end{bmatrix}</math>
+    <math name="A" format="latex">\begin{bmatrix}7&amp;8&amp;9\end{bmatrix}</math>
+    <p>$M[2]|$A[1]</p>
+expect:
+    shows: '\begin{bmatrix} 1 & 2 \ 3 & 4 \ 5 & 6 \end{bmatrix} \begin{bmatrix} 7 & 8 & 9 \end{bmatrix} ( 3, 4 )|( 7, 8, 9 )'
+expectedFailures:
+    js:
+        ref: "#3241"
+        reason: "a row is a 1×n matrix"
+        fails:
+            - "after the load: shows"
 ```
 
 ### math.unordered: `unordered` compares a tuple's entries in any order
 
 **Statement.** A comparison with a math written `unordered` matches a tuple's entries in any
 order: `(3,2)` equals `<math unordered>(2,3)</math>`. `$m.unordered` is whether it is, `false`
-by default. An extend that writes `unordered` decides for itself (REFERENCES-1.5). (A math whose
-content is one unordered math: #3478.)
+by default. An extend that writes `unordered` decides for itself (REFERENCES-1.5). A math whose
+whole content is one math, written there or a reference, keeps its `unordered` unless it writes its
+own (VALUES-2.1).
 
 ```yaml case
 name: an unordered math matches entries in any order
@@ -732,8 +867,11 @@ expectedFailures:
 
 **Statement.** A math in a `<graph>` is drawn there, typeset, at its `anchor`, the origin unless
 written, placed beside it as `positionFromAnchor` says. `$m.anchor` is that point, and
-`$m.positionFromAnchor` the placement. (An anchor whose value isn't a point: #3488.) How it is drawn and dragged is not checked yet (a format
-feature, `a drag of a drawn <math>`).
+`$m.positionFromAnchor` the placement. An anchor whose value isn't a point in the plane is a
+warning at the anchor: the math keeps its last anchor that was a point, or the default one if it
+never had one, and moves when the value becomes a point. This holds for every object placed by an
+`anchor` (`<math>`, `<text>`, `<number>`, `<label>`, `<image>`, …). How it is drawn and dragged is
+not checked yet (a format feature, `a drag of a drawn <math>`).
 
 ```yaml case
 name: a math in a graph and its anchor
@@ -753,4 +891,67 @@ expectedFailures:
             - "after the load: $m.anchor is"
             - "after the load: $n.anchor is"
             - "after the load: $m.positionFromAnchor is"
+```
+
+```yaml case
+name: an anchor whose value isn't a point is a warning, and the last point is kept
+doenetML: |
+    <graph><math name="m" anchor="$ai">x^2</math><text name="t" anchor="$ai">a</text></graph>
+    <mathInput name="ai" prefill="x"/>
+expect:
+    shows: "[graph: math, text] [x]"
+    references:
+        - { ref: $m.anchor, value: "(0,0)" }
+        - { ref: $t.anchor, value: "(0,0)" }
+    diagnostics:
+        - { level: warning, marks: anchor="$ai" }
+        - { level: warning, marks: anchor="$ai" }
+steps:
+    - do: typeMath
+      name: ai
+      value: "(1,2)"
+      expect:
+          references:
+              - { ref: $m.anchor, value: "(1,2)" }
+              - { ref: $t.anchor, value: "(1,2)" }
+    - do: typeMath
+      name: ai
+      value: "q"
+      expect:
+          references:
+              - { ref: $m.anchor, value: "(1,2)" }
+              - { ref: $t.anchor, value: "(1,2)" }
+          diagnostics:
+              - { level: warning, marks: anchor="$ai" }
+              - { level: warning, marks: anchor="$ai" }
+expectedFailures:
+    js:
+        ref: "#3488"
+        reason: "the anchor takes the value that isn't a point, x, with no warning"
+        fails:
+            - "after the load: $m.anchor is"
+            - "after the load: $t.anchor is"
+            - 'after the load: no warning at "anchor=\"$ai\""'
+            - "after step 2 (typeMath): $m.anchor is"
+            - "after step 2 (typeMath): $t.anchor is"
+            - 'after step 2 (typeMath): no warning at "anchor=\"$ai\""'
+    cells:
+        ref: "#3488"
+        reason: "an error at each tag, cells-arity-mismatch, and neither is drawn"
+        fails:
+            - "after the load: shows"
+            - "after the load: $m.anchor is"
+            - "after the load: $t.anchor is"
+            - 'after the load: no warning at "anchor=\"$ai\""'
+            - 'after the load: unexpected error cells-arity-mismatch at "<math name=\"m\"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - "after step 1 (typeMath): $m.anchor is"
+            - "after step 1 (typeMath): $t.anchor is"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
+            - "after step 2 (typeMath): $m.anchor is"
+            - "after step 2 (typeMath): $t.anchor is"
+            - 'after step 2 (typeMath): no warning at "anchor=\"$ai\""'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<math name=\"m\"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<text name=\"t\"'
 ```
