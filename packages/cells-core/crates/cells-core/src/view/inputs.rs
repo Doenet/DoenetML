@@ -53,17 +53,19 @@ pub(crate) fn number_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// What the student typed comes back as the expression the core parsed
-/// it to, as text (or the number, for a math input bound to one).
+/// it to, as text and as LaTeX (or the number, for a math input bound to
+/// one).
 pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let expr = prop_cell(r.doc, c, "expr");
     let handle = expr.map_or(f64::NAN, |cell| r.cell(cell));
     let value = r.num(c, "value");
-    let text = match expr {
-        Some(cell) if !handle.is_nan() => r.doc.math_text(cell),
-        _ if value.is_nan() => String::new(),
-        _ => js_number(value),
+    // As text, and as LaTeX for an editor that draws math (#3391).
+    let (text, latex) = match expr {
+        Some(cell) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
+        _ if value.is_nan() => (String::new(), String::new()),
+        _ => (js_number(value), js_number(value)),
     };
-    let mut out = props([("text", text.into())]);
+    let mut out = props([("text", text.into()), ("latex", latex.into())]);
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
     out

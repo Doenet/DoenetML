@@ -12,6 +12,7 @@ use crate::components::ComponentType;
 use crate::document::{Child, CompIdx, Document};
 
 use super::inputs;
+use super::layout;
 use super::read::{Reader, children_of_type, flag, is_tag, prop_cell, shown_parent};
 use super::values::js_number;
 
@@ -295,6 +296,55 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
+            // Layout (ADR 0089): resolved from the literal attributes.
+            (
+                "sideBySide",
+                Contract {
+                    props: Some(|r, c| props_of(layout::side_by_side_props(r.doc, c))),
+                    ..Contract::default()
+                },
+            ),
+            plain("stack"),
+            // Its side-by-sides one above the other; each takes the
+            // group's `widths` when it gives none.
+            named("sbsGroup", "stack"),
+            // Its size, top border and columns; what its cells inherit of
+            // its alignment and borders reaches them.
+            (
+                "tabular",
+                Contract {
+                    props: Some(|r, c| props_of(layout::tabular_props(r.doc, c))),
+                    ..Contract::default()
+                },
+            ),
+            // A spreadsheet shows as a table.
+            named("spreadsheet", "tabular"),
+            (
+                "row",
+                Contract {
+                    props: Some(|r, c| props_of(layout::row_props(r.doc, c))),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "cell",
+                Contract {
+                    props: Some(|r, c| props_of(layout::cell_props(r.doc, c))),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "table",
+                Contract {
+                    props: Some(table_props),
+                    exclude_child: Some(not_title),
+                    ..Contract::default()
+                },
+            ),
+            // The PreTeXt wrappers, drawn as their children.
+            plain("pretext"),
+            plain("article"),
+            plain("book"),
             plain("introduction"),
             plain("conclusion"),
             plain("statement"),
@@ -474,6 +524,50 @@ fn proof_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let boxed = flag(r.doc, c, "boxed");
     // A proof is unnumbered: its label's idents are empty.
     division_props(r, c, "", "proof", label, boxed)
+}
+
+/// A table's title, its number (shared with the figures' counter, ADR
+/// 0044) and how it is named.
+fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let title = title_child(r.doc, c);
+    let number = r.counter(c);
+    let name = match number {
+        Some(n) => format!("Table {n}"),
+        None => "Table".into(),
+    };
+    let ident = number.map(|n| n.to_string()).unwrap_or_default();
+    let title_id = title.and_then(|t| r.id_of(t));
+    let prefix = if flag(r.doc, c, "suppressTableNameInTitle") {
+        String::new()
+    } else if title.is_none() {
+        name
+    } else {
+        format!("{name}: ")
+    };
+    props([
+        ("title", title_id.map_or(Value::Null, Value::from)),
+        ("titlePrefix", prefix.into()),
+        ("codeNumber", ident.clone().into()),
+        ("divisionDepth", section_depth(r.doc, c).into()),
+        ("divisionType", "table".into()),
+        (
+            "xrefLabel",
+            json!({
+                "label": "Table",
+                "global_ident": ident,
+                "local_ident": ident,
+                "preferred_form": "Global",
+            }),
+        ),
+    ])
+}
+
+/// Props from name and value pairs.
+fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
+    entries
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect()
 }
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
