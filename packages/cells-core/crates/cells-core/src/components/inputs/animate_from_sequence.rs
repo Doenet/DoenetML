@@ -108,6 +108,7 @@ component! {
         advanceAnimation: advance,
         animateTo: animate_to,
     }
+    clock: next_step_of,
     children: None,
     planner: Plan(plan),
 }
@@ -518,7 +519,7 @@ const MAX_CATCH_UP: f64 = 1000.0;
 /// to learn the time (it is on and `lastStepAt` is missing), so the host
 /// says it at once.
 pub(crate) fn next_step_at(on: f64, interval: f64, last_step_at: f64) -> f64 {
-    if on != 1.0 || !(interval > 0.0) {
+    if on != 1.0 || interval.is_nan() || interval <= 0.0 {
         NO_VALUE
     } else if last_step_at.is_nan() {
         f64::NEG_INFINITY
@@ -528,8 +529,8 @@ pub(crate) fn next_step_at(on: f64, interval: f64, last_step_at: f64) -> f64 {
 }
 
 /// When component `comp`, an `<animateFromSequence>`, next wants to hear
-/// the time, as [`next_step_at`].
-pub(crate) fn next_step_of(doc: &crate::document::Document, comp: crate::index::CompIdx) -> f64 {
+/// the time, as [`next_step_at`] (its type's `clock`).
+fn next_step_of(doc: &crate::document::Document, comp: crate::index::CompIdx) -> f64 {
     let at = Props::AT;
     let cells = doc.comp_cells(comp);
     let value = |prop: usize| cells.get(prop).map_or(NO_VALUE, |&c| doc.cells[c.index()]);

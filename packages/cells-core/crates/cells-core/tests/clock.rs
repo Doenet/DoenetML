@@ -76,3 +76,15 @@ fn the_time_it_last_stepped_is_saved() {
     assert_eq!(again.value("n", "value"), Some(3.0));
     assert_eq!(again.next_wake_at(), Some(300.0));
 }
+
+#[test]
+fn a_read_only_document_does_not_wait_for_the_time() {
+    let mut doc = load(
+        r#"<number name="n">1</number>
+<animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="100" animationOn/>"#,
+    )
+    .unwrap();
+    doc.set_read_only(true);
+    assert_eq!(doc.next_wake_at(), None);
+    assert_eq!(doc.animation_due(1e9), None);
+}

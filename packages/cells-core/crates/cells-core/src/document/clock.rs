@@ -1,19 +1,26 @@
 //! The host's clock (ADR 0120, Decision 1): the core keeps none, so it
 //! says when it next needs to hear the time, and which animation a time
-//! steps. An `<animateFromSequence>` is the only one that asks.
+//! steps: each component whose type has a `clock` (an
+//! `<animateFromSequence>`'s).
 
 use super::{CompIdx, Document};
-use crate::components::ComponentType;
-use crate::components::inputs::animate_from_sequence::next_step_of;
 
 impl Document {
     /// Each animation and when it next wants to hear the time, in ms: the
-    /// missing value when off, `-inf` while it waits to learn it.
+    /// missing value when off, `-inf` while it waits to learn it. None on a
+    /// read-only document, which drops every tick, steps too.
     fn animation_steps(&self) -> impl Iterator<Item = (CompIdx, f64)> + '_ {
-        (0..self.n_components())
+        let n = if self.read_only {
+            0
+        } else {
+            self.n_components()
+        };
+        (0..n)
             .map(CompIdx::from_index)
-            .filter(|&c| self.component_type(c) == ComponentType::AnimateFromSequence)
-            .map(|c| (c, next_step_of(self, c)))
+            .filter_map(|c| {
+                let clock = self.component_type(c).def().clock?;
+                Some((c, clock(self, c)))
+            })
             .filter(|(_, at)| !at.is_nan())
     }
 

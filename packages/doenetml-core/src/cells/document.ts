@@ -467,7 +467,7 @@ export class CellsDocument implements DoenetDocument {
         }
         const bridge = this._loaded();
         this._now = now;
-        // Not a student's change, so a read-only document takes it too.
+        // A read-only document drops every tick, so nothing on it is due.
         let stepped = false;
         const failed = this._run(() => {
             bridge.table.sync();

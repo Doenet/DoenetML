@@ -639,12 +639,15 @@ describe("time", () => {
         again.dispose();
     });
 
-    it("steps a read-only document: the time is not the student's change", () => {
+    it("does not ask a read-only document's host for the time", () => {
         const doc = core.createDocument({ render: false });
-        doc.load({ source: animated, flags: { readOnly: true } });
-        doc.setTime(0);
-        expect(doc.setTime(250).stateChanged).toBe(true);
-        expect(valueOf(doc, "n")).toBe(2);
+        const result = doc.load({
+            source: animated,
+            flags: { readOnly: true },
+        });
+        expect(result.nextWakeAt).toBeUndefined();
+        expect(doc.setTime(250).stateChanged).toBe(false);
+        expect(valueOf(doc, "n")).toBe(1);
         doc.dispose();
     });
 });
