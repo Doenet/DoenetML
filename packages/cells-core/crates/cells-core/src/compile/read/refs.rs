@@ -1217,7 +1217,13 @@ impl<'a> SourceReader<'a> {
                     prop = Some(RefProp::of(ek, dsel));
                     continue;
                 }
-                if let Some(dsel @ PropSel::Parts { .. }) = ek.default_sel() {
+                // Its entries: its default prop's parts (a point's two), else
+                // its `coords` (a tuple's, whose default is its value, #3417).
+                if let Some(dsel @ PropSel::Parts { .. }) = ek
+                    .default_sel()
+                    .filter(|s| matches!(s, PropSel::Parts { .. }))
+                    .or_else(|| ek.resolve_prop("coords"))
+                {
                     if prop.is_some() || i + 1 != parts.len() {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
