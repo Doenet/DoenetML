@@ -293,15 +293,32 @@ export class CellsTable {
     }
 
     /** A literal attribute of the element `c` was made from (names ignore
-     * case), or null. A copy and a component the compile made have none. */
+     * case), or null. A copy and a component the compile made have none.
+     * A renamed attribute is read by its new name, else its old one, as
+     * the core reads it (`RENAMED_ATTRS`, LISTS-1.1). */
     attr(c: number, name: string): string | null {
         const n = this.cols.node[c];
         if (n === NONE) return null;
         const attrs = this.nodeAttrs[n];
         if (!attrs) return null;
-        if (name in attrs) return attrs[name];
-        const lower = name.toLowerCase();
-        for (const k in attrs) if (k.toLowerCase() === lower) return attrs[k];
+        const renamed = RENAMED_ATTRS.find(
+            ([to, from]) =>
+                to.toLowerCase() === name.toLowerCase() ||
+                from.toLowerCase() === name.toLowerCase(),
+        );
+        for (const spelling of renamed ?? [name]) {
+            if (spelling in attrs) return attrs[spelling];
+            const lower = spelling.toLowerCase();
+            for (const k in attrs)
+                if (k.toLowerCase() === lower) return attrs[k];
+        }
         return null;
     }
 }
+
+/** Attributes the current core renamed, as [new name, old name], as the
+ * core's `RENAMED_ATTRS`: `displayWithCommas` was `asList` (LISTS-1.1).
+ * The `<asList>` tag and the `asList` prop change with #2845. */
+const RENAMED_ATTRS: ReadonlyArray<readonly [string, string]> = [
+    ["displayWithCommas", "asList"],
+];

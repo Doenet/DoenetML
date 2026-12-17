@@ -52,7 +52,7 @@ export const LAYER_OFFSETS = {
 type GraphData = { props: GraphPropsInText };
 type BoundingBox = [x1: number, y1: number, x2: number, y2: number];
 
-export const Graph: BasicComponent<GraphData> = ({ node }) => {
+export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     const boardId = "jsxgraph-board-" + node.data.id;
     const boardRef = React.useRef<HTMLDivElement>(null);
     const [board, setBoard] = React.useState<JSG.Board | null>(null);
@@ -191,7 +191,7 @@ export const Graph: BasicComponent<GraphData> = ({ node }) => {
     );
 
     return (
-        <div className="graph-container">
+        <div className="graph-container" id={htmlId}>
             <div
                 className="jsxgraph-container"
                 id={boardId}

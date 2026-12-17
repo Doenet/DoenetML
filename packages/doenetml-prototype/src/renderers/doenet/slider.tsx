@@ -5,6 +5,7 @@ import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
 import "./slider.css";
+import { suffixedId } from "../utils";
 
 type SliderData = {
     props: {
@@ -46,6 +47,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
         >
             <input
                 type="range"
+                id={suffixedId(htmlId, "_input")}
                 min={from}
                 max={to}
                 step={step > 0 ? step : "any"}

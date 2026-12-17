@@ -270,12 +270,6 @@ expect: { shows: apple pear pear }
 name: a supplied value replaces the default's whole value, keeping its other attributes
 doenetML: <module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>
 expect: { shows: "(1, 2) (3.1, 4)" }
-expectedFailures:
-    cells:
-        ref: "#2978"
-        reason: "<module> is an unsupported tag (e0002)"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -286,11 +280,6 @@ expectedFailures:
     js:
         ref: "#2013"
         reason: "the bare boolean is false"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#2978"
-        reason: "<module> is an unsupported tag (e0002)"
         fails:
             - "after the load: shows"
 ```
@@ -311,11 +300,11 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "n=\"\""'
     cells:
-        ref: "#2978"
-        reason: "<module> is an unsupported tag (e0002)"
+        ref: "ADR 0021, #3075"
+        reason: "the attribute's error is marked at the whole tag"
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "n=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n=\"\"/>"'
 ```
 
 ```yaml case
@@ -326,12 +315,6 @@ expect:
     shows: I like apple. ⟦e0060⟧
     diagnostics:
         - { level: error, marks: <module extend="$m" item="banana"/>, code: doenet-e0060 }
-expectedFailures:
-    cells:
-        ref: "#2978"
-        reason: "<module> is an unsupported tag (e0002)"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -352,15 +335,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$k" numToSelect="$k" sort/>
           code: doenet-i0023
-expectedFailures:
-    cells:
-        ref: "#2978"
-        reason: "<module> is an unsupported tag (e0002)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<module copyWithState=\"$m\" k=\"4\"/>"'
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
-            - 'after the load: unexpected error cells-banned at "<selectFromSequence from=\"1\"'
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown

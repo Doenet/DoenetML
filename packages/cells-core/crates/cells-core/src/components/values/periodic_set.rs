@@ -28,13 +28,20 @@ component! {
         maxIndex: by_planner,
         // 1 when two offsets differ by a multiple of the period.
         redundantOffsets: by_planner { boolean },
+        // Its numbers from period `minIndexAsList` to `maxIndexAsList`,
+        // between two `…`.
+        asList: by_planner { expr_of: asList },
+        minIndexAsList: by_planner,
+        maxIndexAsList: by_planner,
         ..anchor
     }
     attributes {
         offsets: Entries,
-        period: Entries,
+        period: Math,
         minIndex: Scalar,
         maxIndex: Scalar,
+        minIndexAsList: Scalar,
+        maxIndexAsList: Scalar,
     }
     children: None,
     planner: Plan(plan),
@@ -84,11 +91,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
     let offsets = entries_math(ctx, &mut wiring, attrs.offsets)?;
-    let period = entries_math(ctx, &mut wiring, attrs.period)?;
+    // One math: `2 pi` is one period, not two entries.
+    let period = match attrs.period.as_deref() {
+        Some(nodes) if !nodes.is_empty() => {
+            let id = ctx.lenient_math(nodes)?;
+            Some(wiring.hidden(Source::sym_expr(id, Post::None)))
+        }
+        _ => None,
+    };
     let min = Wire::attr(attr::minIndex, attrs.minIndex.clone())
         .unwrap_or_else(|| Wire::constant(f64::NEG_INFINITY));
     let max = Wire::attr(attr::maxIndex, attrs.maxIndex.clone())
         .unwrap_or_else(|| Wire::constant(f64::INFINITY));
+    let min_listed = Wire::attr(attr::minIndexAsList, attrs.minIndexAsList.clone())
+        .unwrap_or_else(|| Wire::constant(-1.0));
+    let max_listed = Wire::attr(attr::maxIndexAsList, attrs.maxIndexAsList.clone())
+        .unwrap_or_else(|| Wire::constant(1.0));
     let (offsets_wire, num_offsets) = match offsets {
         // One entry may be a list (`$o.list`): its entries are the
         // offsets.
@@ -100,16 +118,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => (Wire::absent(), Wire::constant(0.0)),
     };
     let period_wire = match period {
-        Some((p, 1)) => Wire::own(p),
-        Some(_) => {
-            return Err(Error::Unsupported(
-                "a periodic set of more than one period".into(),
-            ));
-        }
+        Some(p) => Wire::own(p),
         None => Wire::absent(),
     };
-    let (expr, redundant) = match (offsets, period) {
-        (Some((o, _)), Some((p, _))) => {
+    let (expr, redundant, listed) = match (offsets, period) {
+        (Some((o, _)), Some(p)) => {
             let set = wiring.hidden(Source::op(
                 OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
                 vec![
@@ -117,12 +130,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     Arg::Own(p),
                     Arg::Own(at.minIndex),
                     Arg::Own(at.maxIndex),
+                    Arg::Own(at.minIndexAsList),
+                    Arg::Own(at.maxIndexAsList),
                 ],
             ));
             let redundant = wiring.hidden(Source::Flow(Flow::VecOut(set, 1)));
-            (Wire::own(set), Wire::own(redundant))
+            let listed = wiring.hidden(Source::Flow(Flow::VecOut(set, 2)));
+            (Wire::own(set), Wire::own(redundant), Wire::own(listed))
         }
-        _ => (Wire::absent(), Wire::constant(0.0)),
+        _ => (Wire::absent(), Wire::constant(0.0), Wire::absent()),
     };
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
     wiring.set_planned(Planned {
@@ -134,6 +150,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         minIndex: min,
         maxIndex: max,
         redundantOffsets: redundant,
+        asList: listed,
+        minIndexAsList: min_listed,
+        maxIndexAsList: max_listed,
     });
     Ok(wiring)
 }

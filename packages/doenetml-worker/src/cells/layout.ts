@@ -353,10 +353,10 @@ export function colLayout(table: CellsTable, col: number): ColumnSpec {
     };
 }
 
-/** The settings of each `<col>` of tabular `t`, in order. */
+/** The settings of each `<column>` of tabular `t`, in order. */
 export function columnAttributes(table: CellsTable, t: number): ColumnSpec[] {
     return childComponents(table, t)
-        .filter((k) => table.componentType(k) === "col")
+        .filter((k) => table.componentType(k) === "column")
         .map((k) => colLayout(table, k));
 }
 

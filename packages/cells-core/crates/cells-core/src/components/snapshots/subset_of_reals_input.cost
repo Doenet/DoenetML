@@ -8,4 +8,4 @@ bound to another input, it writes that input: cells 23 · essential 3 · constan
 a math input bound to its subset edits it: cells 28 · essential 6 · constant 11 · instrs 11 · components 4
 a math input bound to it edits it too: cells 22 · essential 6 · constant 11 · instrs 5 · components 3
 a LaTeX prefill, and a point held to the line and rounded to dx: cells 17 · essential 2 · constant 10 · instrs 5 · components 2
-a label child: cells 19 · essential 2 · constant 12 · instrs 5 · components 4
+a label child: cells 18 · essential 2 · constant 11 · instrs 5 · components 4

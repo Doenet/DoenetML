@@ -53,7 +53,7 @@ spec! {
     }
 
     case "a tabular's columns are presentation around its cells" {
-        doenet r#"<tabular><col width="40%" hAlign="end"/><col/>
+        doenet r#"<tabular><column width="40%" hAlign="end"/><column/>
                     <row><cell><number name="n">2</number></cell><cell><number name="m">$n+1</number></cell></row>
                   </tabular>"#;
         expect { "n.value" = 2, "m.value" = 3 }

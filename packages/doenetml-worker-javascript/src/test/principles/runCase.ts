@@ -24,7 +24,12 @@
  * gives.
  */
 import type { HeadlessAction, HeadlessCore } from "@doenet/utils";
-import { headlessFactory, type CoreName } from "../utils/headless-cores";
+import {
+    headlessFactory,
+    judgedAs,
+    type CoreName,
+    type RunCore,
+} from "../utils/headless-cores";
 import { lezerToDast } from "@doenet/parser";
 import { shows, showsMatch, showsOf } from "./shows";
 import {
@@ -227,12 +232,12 @@ const DRIVERS: Record<
  * the element `componentIdx` of type `componentType` (not `load` or
  * `reload`). */
 export function stepActions(
-    coreName: CoreName,
+    coreName: RunCore,
     step: Exclude<Step, { do: "load" } | { do: "reload" }>,
     componentIdx: number,
     componentType: string,
 ): HeadlessAction[] {
-    const driver = DRIVERS[coreName];
+    const driver = DRIVERS[judgedAs(coreName)];
     switch (step.do) {
         case "typeMath":
             return driver.typeMath(componentIdx, step.value);
@@ -375,9 +380,23 @@ async function resolve(
     return resolved.component;
 }
 
+/** Take `step`, one that acts on a component (not a `reload` or a
+ * `load`), on `core`, as `coreName`'s renderer would. */
+export async function takeStep(
+    core: HeadlessCore,
+    coreName: CoreName,
+    step: Exclude<Step, { do: "reload" } | { do: "load" }>,
+): Promise<void> {
+    const { componentIdx: idx, componentType } = await resolve(core, step.name);
+    const actions = stepActions(coreName, step, idx, componentType);
+    for (const action of actions) {
+        await core.dispatchAction(action);
+    }
+}
+
 /** The reference checks made while each DoenetML is loaded: the case's
  * from the start, then a new one at each `load` step. */
-function referenceSites(c: RunnableCase): ReferenceSite[][] {
+export function referenceSites(c: RunnableCase): ReferenceSite[][] {
     const segments: ReferenceSite[][] = [[...(c.expect.references ?? [])]];
     for (const step of c.steps ?? []) {
         if (step.do === "load") segments.push([]);
@@ -398,7 +417,7 @@ function inject(doenetML: string, sites: ReferenceSite[]): InjectedSource {
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
 export async function runCase(
     c: RunnableCase,
-    coreName: CoreName,
+    coreName: RunCore,
 ): Promise<string[]> {
     const made = await headlessFactory(coreName);
     const failures: string[] = [];
@@ -464,17 +483,7 @@ export async function runCase(
                             variantIndex: (current = step.variant ?? current),
                         });
                     } else {
-                        const { componentIdx: idx, componentType } =
-                            await resolve(core, step.name);
-                        const actions = stepActions(
-                            coreName,
-                            step,
-                            idx,
-                            componentType,
-                        );
-                        for (const action of actions) {
-                            await core.dispatchAction(action);
-                        }
+                        await takeStep(core, coreName, step);
                     }
                 } catch (e) {
                     failures.push(`${when}: ${e}`);

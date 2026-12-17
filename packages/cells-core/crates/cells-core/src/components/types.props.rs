@@ -54,6 +54,12 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numMaxima", Is(C::Integer)),
     ("numExtrema", Is(C::Integer)),
     ("count", Is(C::Integer)),
+    // A repeat's or a list's count, as the current core names it.
+    ("numItems", Is(C::Integer)),
+    // The most entries a list keeps.
+    ("maxNumber", Is(C::Number)),
+    // A section's own place among its siblings.
+    ("ownNumber", Is(C::Integer)),
     ("number", Is(C::Integer)),
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.
@@ -206,7 +212,6 @@ impl ComponentType {
         match self {
             Document
             | P
-            | ShortDescription
             | Error
             | Hint
             | Setup
@@ -227,7 +232,6 @@ impl ComponentType {
             | Tabular
             | Spreadsheet
             | Row
-            | Cell
             | Legend
             | Em
             | Alert
@@ -414,7 +418,7 @@ impl ComponentType {
                 ("revealAll", Is(Boolean)),
                 ("hideFutureSections", Is(Boolean)),
             ],
-            Label => &[("value", Is(Text))],
+            Label | ShortDescription => &[("value", Is(Text))],
             // markup-text group (ADR 0119).
             Annotation => &[
                 ("speech", Is(Text)),
@@ -435,6 +439,8 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
+            // Its content read as math, and whether its row is a header.
+            Cell => &[("math", Is(Math)), ("inHeader", Is(Boolean))],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),
@@ -464,12 +470,11 @@ impl ComponentType {
             CodeEditor => &[
                 ("value", Is(Text)),
                 ("immediateValue", Is(Text)),
-                ("immediateEdit", Is(Text)),
-                ("immediateBase", Code),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
                 ("resultsLocation", Is(Text)),
                 ("initialOpenTab", Is(Text)),
+                ("prefill", Is(Text)),
             ],
             SubsetOfRealsInput => &[
                 ("subsetValue", Is(SubsetOfReals)),
@@ -626,16 +631,12 @@ impl ComponentType {
             TextInput => &[
                 ("value", Is(Text)),
                 ("immediateValue", Is(Text)),
-                ("immediateEdit", Is(Text)),
-                ("immediateBase", Code),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],
             MathInput => &[
                 ("value", Is(Math)),
                 ("immediateValue", Is(Math)),
-                ("immediateEdit", Is(Math)),
-                ("immediateBase", Code),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],
@@ -867,7 +868,7 @@ impl ComponentType {
 
             // Lists and structure.
             ConditionalContent => &[("choice", Is(Integer))],
-            Collect => &[("maxNumber", Is(Number))],
+            Collect => &[],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
@@ -909,7 +910,6 @@ impl ComponentType {
             // The order its items are shown in (ADR 0053).
             Sort | Shuffle => &[
                 ("componentOrder", ListOf(Integer)),
-                ("numItems", Is(Integer)),
                 ("inOrderOfComponents", Is(Boolean)),
             ],
             Intersection => &[],
@@ -926,8 +926,8 @@ impl ComponentType {
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
             ],
-            // How many items it holds (LISTS-2.5).
-            ItemList => &[("numItems", Is(Integer))],
+            // How many items it holds (LISTS-2.5): `numItems`, as COMMON.
+            ItemList => &[],
             // What it counts into, of its `type` (ADR 0078).
             Tally => &[("categories", ByElement)],
             SampleMultivariateRandomNumber => &[
@@ -1101,6 +1101,9 @@ impl ComponentType {
                 ("minIndex", Is(Number)),
                 ("maxIndex", Is(Number)),
                 ("redundantOffsets", Is(Boolean)),
+                ("asList", Is(Math)),
+                ("minIndexAsList", Is(Integer)),
+                ("maxIndexAsList", Is(Integer)),
             ],
             Chart => &[
                 ("values", ListOf(Number)),

@@ -1,0 +1,13 @@
+{
+    "id": "apt-snapshot",
+    "version": "1.0.0",
+    "name": "Ubuntu archive snapshot",
+    "description": "Pins the Ubuntu archives apt installs from to one snapshot of snapshot.ubuntu.com, so every later feature installs from a frozen, consistent archive.",
+    "options": {
+        "date": {
+            "type": "string",
+            "default": "",
+            "description": "The snapshot to install from, as snapshot.ubuntu.com names it (e.g. 20261210T000000Z). Empty leaves the live archives."
+        }
+    }
+}

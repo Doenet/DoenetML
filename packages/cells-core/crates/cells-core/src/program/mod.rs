@@ -732,6 +732,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let (set, redundant) = engine.periodic_set(offsets, period, v(2), v(3));
             out[0] = set.to_value();
             out[1] = redundant;
+            out[2] = engine.periodic_list(offsets, period, v(4), v(5)).to_value();
         }
         SymKind::MathOnBlank => {
             let blank = match handle(v(0)) {

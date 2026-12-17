@@ -381,10 +381,17 @@ impl Document {
             return None;
         }
         let attrs = &self.loaded.literal_attrs;
-        let &(_, value) = attrs
-            .of(node)
-            .iter()
-            .find(|&&(n, _)| self.strings.get(n).eq_ignore_ascii_case(name))?;
+        // A renamed attribute's new spelling first, then its old.
+        let written = attrs.of(node);
+        let find = |want: &str| {
+            written
+                .iter()
+                .find(|&&(n, _)| self.strings.get(n).eq_ignore_ascii_case(want))
+        };
+        let &(_, value) = match crate::dast::renamed(name) {
+            Some(&(new, old)) => find(new).or_else(|| find(old)),
+            None => find(name),
+        }?;
         Some(attrs.text(&self.strings, value).to_string())
     }
 

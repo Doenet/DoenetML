@@ -226,6 +226,13 @@ export function hiddenByHide(
         if (cell === undefined) return false;
         const v = read(cell);
         if (!Number.isNaN(v)) return v !== 0;
+        // Made from its referent's value or a prop of it (`$mi` of an
+        // input), not an extend of it: shown wherever it is
+        // (INHERITANCE-1.5), as the core's `hidden_value` has it.
+        const r = table.referent(k);
+        if (r !== null && table.componentType(r) !== table.componentType(k)) {
+            return false;
+        }
     }
     return false;
 }
@@ -1043,6 +1050,19 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
     const fixedInPlace =
         r.table.cell(c, "draggable") !== undefined &&
         r.num(c, "draggable") === 0;
+    // Its label, and the style each is drawn in, as the core resolves it
+    // (ADR 0084): the point's, and its label's text color, the label's
+    // own style's (a label takes its point's unless it writes its own).
+    const text = label(r.table, c);
+    const labels = labelChildren(r.table, c);
+    const styleOf = (k: number) =>
+        JSON.parse(r.table.core.selected_style(k) || "{}") as Record<
+            string,
+            unknown
+        >;
+    const labelStyle = text
+        ? styleOf(labels.length ? labels[labels.length - 1] : c)
+        : null;
     return {
         x: mathObject(x),
         y: mathObject(y),
@@ -1052,6 +1072,24 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
             ? { labelPosition: pointLabelPosition(r, c) }
             : {}),
         ...(fixedInPlace ? { draggable: false } : {}),
+        // Held still by `fixed` or `fixLocation` too (INHERITANCE-1.1,
+        // 1.2), which the core decides.
+        ...(r.table.core.movable(c) ? {} : { movable: false }),
+        selectedStyle: styleOf(c),
+        // A presentation attribute: its label drawn in its marker's color.
+        ...(flag(r.table, c, "applyStyleToLabel")
+            ? { applyStyleToLabel: true }
+            : {}),
+        ...(labelStyle
+            ? {
+                  labelForGraph: text,
+                  labelHasLatex: labelHasLatex(text),
+                  labelTextStyle: {
+                      textColor: labelStyle.textColor,
+                      textColorDarkMode: labelStyle.textColorDarkMode,
+                  },
+              }
+            : {}),
     };
 }
 
@@ -1545,6 +1583,7 @@ export const CONTRACTS: Record<string, Contract> = {
             const typed = r.table._typedLatex.get(c);
             const typing = typed !== undefined && Object.is(handle, typed.base);
             const core = r.table.core;
+            // As text, and as LaTeX for an editor that draws math (#3391).
             const [text, latex] =
                 typing && !Number.isNaN(typed!.handle)
                     ? [
@@ -1556,6 +1595,7 @@ export const CONTRACTS: Record<string, Contract> = {
                       : [number, number];
             return {
                 text,
+                latex,
                 immediateValueLatex: latex,
                 rawRendererValue: typing ? typed!.latex : latex,
                 ...inputPresentation(r, c),
@@ -1579,18 +1619,29 @@ export const CONTRACTS: Record<string, Contract> = {
     },
     choiceInput: {
         props: (r, c) => {
-            const n = r.table
+            const choices = r.table
                 .children(c)
-                .filter(
-                    (child) =>
-                        "component" in child &&
-                        r.table.componentType(child.component) === "choice",
-                ).length;
+                .flatMap((child) =>
+                    "component" in child &&
+                    r.table.componentType(child.component) === "choice"
+                        ? [child.component]
+                        : [],
+                );
+            const n = choices.length;
             return {
                 ...inputPresentation(r, c),
                 selectedIndices: selectedPlaces(r, c, n),
                 selectMultiple: r.num(c, "selectMultiple") === 1,
                 inline: flag(r.table, c, "inline"),
+                // An inline one is a dropdown: its choices' text names
+                // them (a screen reader's announcements, typing to find
+                // one), and its placeholder shows while none is chosen.
+                // The core's text of each, until it marks a choice's
+                // `text` rendered for the bridge to read.
+                choiceTexts: choices.map((k) =>
+                    r.table.core.component_text(k).trim(),
+                ),
+                placeHolder: r.table.attr(c, "placeHolder") ?? "",
                 // Its choices are sent as shown (`shownItems`, #3307), so
                 // the order drawn is theirs; `selectedIndices` are places
                 // as shown.
@@ -3103,8 +3154,8 @@ export const OMITTED = new Set([
     // The values an answer records as responses (ADR 0098), read at its
     // submit; it draws nothing.
     "considerAsResponses",
-    // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
-    "col",
+    // A tabular's `<column>`: the tabular reads its settings (ADR 0089).
+    "column",
     // What style numbers mean, settled at load (ADR 0084).
     "styleDefinition",
     "styleDefinitions",

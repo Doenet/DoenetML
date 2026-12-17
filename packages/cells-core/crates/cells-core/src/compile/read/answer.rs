@@ -292,6 +292,8 @@ impl SourceReader<'_> {
     fn reject_compare_attrs(&self, el: NodeId, tag: &str, case_ok: bool) -> Result<()> {
         const OUT_OF_SCOPE: &[&str] = &[
             "nSignErrorsMatched",
+            // The math library's periodic-set comparison takes no minimum
+            // number of matches (#3411).
             "nPeriodicSetMatchesRequired",
             "caseInsensitiveMatch",
             "splitSymbols",

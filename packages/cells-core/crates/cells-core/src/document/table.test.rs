@@ -10,13 +10,13 @@ fn text(src: &str, name: &str) -> String {
     doc.rendered_text(c)
 }
 
-/// `compositeCommas.test.tsx`: a `<group asList>` lists its children, a
+/// `compositeCommas.test.tsx`: a `<group displayWithCommas>` lists its children, a
 /// blank one no item, a block among them turning the commas off.
 #[test]
 fn a_group_as_list_separates_its_children_by_commas() {
     let cases = [
         (
-            r#"<group asList><number>1</number><number>2</number></group>"#,
+            r#"<group displayWithCommas><number>1</number><number>2</number></group>"#,
             "1, 2",
         ),
         (
@@ -24,35 +24,35 @@ fn a_group_as_list_separates_its_children_by_commas() {
             "12",
         ),
         (
-            r#"<group asList><group><number>1</number><number>2</number></group><number>3</number></group>"#,
+            r#"<group displayWithCommas><group><number>1</number><number>2</number></group><number>3</number></group>"#,
             "12, 3",
         ),
         (
-            r#"<group asList><group asList><number>1</number><number>2</number></group><group asList><number>3</number><number>4</number></group></group>"#,
+            r#"<group displayWithCommas><group displayWithCommas><number>1</number><number>2</number></group><group displayWithCommas><number>3</number><number>4</number></group></group>"#,
             "1, 2, 3, 4",
         ),
         (
-            r#"<group asList><number>1</number><sequence length="0" /><number>2</number></group>"#,
+            r#"<group displayWithCommas><number>1</number><sequence length="0" /><number>2</number></group>"#,
             "1, 2",
         ),
         (
-            r#"<group asList><number hide>1</number><number>2</number><number>3</number></group>"#,
+            r#"<group displayWithCommas><number hide>1</number><number>2</number><number>3</number></group>"#,
             "2, 3",
         ),
         (
-            r#"<group asList><group><number>1</number> </group><group><number>2</number> </group></group>"#,
+            r#"<group displayWithCommas><group><number>1</number> </group><group><number>2</number> </group></group>"#,
             "1, 2 ",
         ),
         (
-            r#"<group asList><number>1</number> <number>2</number> <number>3</number></group>"#,
+            r#"<group displayWithCommas><number>1</number> <number>2</number> <number>3</number></group>"#,
             "1, 2, 3",
         ),
         (
-            r#"<group asList><number>1</number><number>2</number><me>x</me></group>"#,
+            r#"<group displayWithCommas><number>1</number><number>2</number><me>x</me></group>"#,
             "12x",
         ),
         (
-            r#"<group asList="false"><number>1</number><number>2</number></group>"#,
+            r#"<group displayWithCommas="false"><number>1</number><number>2</number></group>"#,
             "12",
         ),
     ];
@@ -90,8 +90,8 @@ fn a_list_s_entries_show_rounded_by_its_settings_and_their_own() {
 /// referent's `asList` says.
 #[test]
 fn a_reference_to_a_list_takes_its_as_list() {
-    let src = r#"<cumulativeSum name="c" asList="false">1 2 3</cumulativeSum>
-<list type="number" name="l" asList="false">4 5</list>
+    let src = r#"<cumulativeSum name="c" displayWithCommas="false">1 2 3</cumulativeSum>
+<list type="number" name="l" displayWithCommas="false">4 5</list>
 <p name="p">$c $l</p>"#;
     assert_eq!(text(src, "p"), "136 45");
 }

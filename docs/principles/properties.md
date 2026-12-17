@@ -58,12 +58,6 @@ expect: { shows: a }
 name: a tag made from a property of a hidden component is not hidden
 doenetML: <text name="t" hide>a</text><p><text extend="$t.value" name="v"/> $v.hide</p>
 expect: { shows: a false }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$v.hide shows NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -413,12 +407,6 @@ expectedFailures:
 name: hide read as a property
 doenetML: <text name="t" hide>a</text><p>$t.hide</p>
 expect: { shows: "true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$t.hide shows 1, not true"
-        fails:
-            - "after the load: shows"
 ```
 
 ### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number
@@ -457,14 +445,6 @@ section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
 name: sectionNumber is the number shown; ownNumber is the section's own place
 doenetML: <section name="a"/><section name="b"><section name="b1"/><section name="b2"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>
 expect: { shows: 2.2 2 2 }
-expectedFailures:
-    cells:
-        ref: "#2994"
-        reason: "a section has no ownNumber property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$b2.ownNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.ownNumber"'
 ```
 
 ```yaml case
@@ -485,27 +465,12 @@ expectedFailures:
 name: ownNumber compares as a number
 doenetML: <section name="s1"/><section name="s2"/><section name="s3"><section name="t1"/><section name="t2"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>
 expect: { shows: true true }
-expectedFailures:
-    cells:
-        ref: "#2994"
-        reason: "a section has no ownNumber property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t2.ownNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s3.ownNumber"'
 ```
 
 ```yaml case
 name: ownNumber computes as a number
 doenetML: <section name="s"/><section name="t"/><p><number>$t.ownNumber + 1</number></p>
 expect: { shows: "3" }
-expectedFailures:
-    cells:
-        ref: "#2994"
-        reason: "a section has no ownNumber property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$t.ownNumber"'
 ```
 
 ```yaml case

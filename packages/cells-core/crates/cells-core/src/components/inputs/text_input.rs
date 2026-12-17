@@ -27,12 +27,14 @@ component! {
     extend_value: Scalar(value),
     default_prop: value,
     props {
+        // Shown or not, a display setting (ADR 0071).
+        hide: display,
         value: children { attribute: prefill, bind: bindValueTo, text, interactive, rendered },
         immediateValue: by_planner { text, rendered },
         // The edit being typed and the value it was typed over (a string
         // id), which `updateImmediateValue` writes.
-        immediateEdit: by_planner { text, written_by_action },
-        immediateBase: by_planner { written_by_action },
+        immediateEdit: by_planner { private, text, written_by_action },
+        immediateBase: by_planner { private, written_by_action },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
         valueChanged: by_planner { interactive },

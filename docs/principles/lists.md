@@ -108,10 +108,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
     cells:
         ref: "#3163"
-        reason: "displayWithCommas is not supported"
+        reason: "the math shows 2, 3: the brackets around the sequence are dropped"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<sequence from=\"2\" to=\"3\"'
 ```
 
 ```yaml case
@@ -125,12 +124,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3163"
-        reason: "displayWithCommas is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group displayWithCommas><text>a</text>'
 ```
 
 ```yaml case
@@ -294,13 +287,6 @@ collects in one build; a name after a collect differs between the builds).
 name: a repeat of values is indexed and counted as its items
 doenetML: <repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat><p>$r[2] $r.numItems</p>
 expect: { shows: "1, 4, 9 4 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no `numItems` there"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$r.numItems"'
 ```
 
 ```yaml case
@@ -563,13 +549,6 @@ through a group holding a list, and `$r[2].g.P` from outside a repeat, are silen
 name: an index then a name reaches into an item
 doenetML: <repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>
 expect: { shows: "(1, 0), (2, 0) 2 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no `numItems` there"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$r.numItems"'
 ```
 
 ```yaml case
@@ -614,12 +593,6 @@ expectedFailures:
 name: a collection's settings are its own
 doenetML: <list name="l" hide>1 2</list><p>$l.hide</p>
 expect: { shows: "true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`$l.hide` shows 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -634,13 +607,6 @@ doenetML: <list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>
 expect:
     shows: 1, 2 2
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`$l.maxNumber` is an error: the list has no such prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.maxNumber"'
 ```
 
 ```yaml case
@@ -2729,7 +2695,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$l\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.numItems"'
 ```
 
 ```yaml case

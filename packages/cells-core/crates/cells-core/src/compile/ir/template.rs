@@ -442,4 +442,82 @@ pub(crate) struct Checked {
     /// The `numToSelect` of each select of the template, by element: a
     /// document constant the check evaluated (ADR 0037).
     pub(crate) picks: Vec<(ElemId, u32)>,
+    /// Which ports a build gives a slot (ADR 0123). Empty when it gives
+    /// every port one, as an unpruned load does.
+    pub(crate) kept: Kept,
+}
+
+/// Which of a template's ports a build gives a slot (ADR 0123). A port
+/// whose plan is a value of its own (a constant or a given value, which
+/// no build aliases to another cell) and that is neither live nor
+/// writable is *elided*: its cell would be the dead cell (ADR 0019), so no
+/// instance of its element gets a slot for it, and what reads it reads the
+/// build's one elided slot, whose cell is the dead cell. Every other port
+/// is *kept*, and an element's kept ports take its slots in order.
+///
+/// A port planned as a flow is kept even when it is not live: a build may
+/// alias its slot into a live cell the template graph keeps apart, and a
+/// reader through it reads that cell. Only an element's first 64 ports
+/// may be elided, so that a port's slot is its position less the elided
+/// ports before it, counted in one word.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Kept {
+    /// By element, a bit per elided port; empty when the template elides
+    /// none.
+    elided: Vec<u64>,
+}
+
+impl Kept {
+    /// Lay out a template's ports from what the check found: `attrs` by
+    /// template slot, each element's first slot, and `own(e, pi)`, whether
+    /// port `pi` of element `e` is planned as a value of its own. A port is
+    /// kept when it is live or writable (an essential slot is always kept)
+    /// or not a value of its own.
+    pub(crate) fn lay_out(
+        attrs: &[PortAttrs],
+        sealed: &SealedTemplate,
+        own: impl Fn(usize, usize) -> bool,
+    ) -> Kept {
+        let total = sealed.n_slots as usize;
+        let mut elided = Vec::with_capacity(sealed.elems.len());
+        for (e, el) in sealed.elems.iter().enumerate() {
+            let off = el.slot_off.index();
+            let end = sealed
+                .elems
+                .get(e + 1)
+                .map_or(total, |next| next.slot_off.index());
+            let mut mask = 0u64;
+            for pi in 0..end.saturating_sub(off).min(64) {
+                let a = attrs.get(off + pi).copied().unwrap_or_default();
+                if !a.has(PortAttrs::LIVE) && !a.has(PortAttrs::WRITABLE) && own(e, pi) {
+                    mask |= 1 << pi;
+                }
+            }
+            elided.push(mask);
+        }
+        if elided.iter().all(|&m| m == 0) {
+            elided = Vec::new();
+        }
+        Kept { elided }
+    }
+
+    /// Element `e`'s elided ports, a bit each.
+    pub(crate) fn mask(&self, e: usize) -> u64 {
+        self.elided.get(e).copied().unwrap_or(0)
+    }
+
+    /// Whether port plan `plan` is a value of its own: a constant or a
+    /// given value, not math that may read a reference.
+    pub(crate) fn is_own_value(plan: Option<&Source>) -> bool {
+        matches!(
+            plan,
+            Some(Source::Leaf(
+                Leaf::Const(_)
+                    | Leaf::Given(_)
+                    | Leaf::GivenText(_)
+                    | Leaf::GivenMath(None)
+                    | Leaf::Scope(_)
+            ))
+        )
+    }
 }
