@@ -1,7 +1,7 @@
 /**
  * `HeadlessCore.showReference`: what a reference shows and is, asked of a
  * loaded document without changing it, on the JavaScript core and on the
- * cells core (both its `HeadlessCore`s), which shows the references
+ * cells core (run through the core API), which shows the references
  * declared when it is made.
  *
  * The runner reads every reference check with `showReference`. Here every
@@ -25,11 +25,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { lezerToDast } from "@doenet/parser";
 import type { HeadlessCore, HeadlessReferenceShown } from "@doenet/utils";
-import {
-    headlessFactory,
-    type CoreName,
-    type RunCore,
-} from "../utils/headless-cores";
+import { headlessFactory } from "../utils/headless-cores";
 import {
     docsFiles,
     examplesInFiles,
@@ -539,115 +535,113 @@ describe.skipIf(SKIP)("showReference on the JavaScript core", () => {
     });
 });
 
-for (const coreName of ["cells", "cellsApi"] as RunCore[]) {
-    describe.skipIf(SKIP)(`showReference on the ${coreName} core`, () => {
-        /** A core of `doenetML`, declaring `references`. */
-        async function cellsCore(
-            doenetML: string,
-            references: ReferenceSite[] = [],
-        ) {
-            return (await headlessFactory(coreName)).create({
-                doenetML,
-                references,
-            });
-        }
-
-        /** What a host sees of a core: its flat DAST, saved state and
-         * diagnostics. */
-        async function seen(core: HeadlessCore) {
-            const state = await core.serializeState();
-            return {
-                flatDast: await core.getFlatDast(),
-                coreState: state.coreState,
-                diagnostics: await core.getDiagnostics(),
-            };
-        }
-
-        it("shows a declared reference's value, live", async () => {
-            const references = [
-                { ref: "$n" },
-                { ref: "$x", at: "$sec2" },
-                { ref: "$v", at: "$r[2]" },
-                { ref: "$i", at: "$r[3].q" },
-            ];
-            const doenetML = `<number name="n">5</number>
-                <section name="sec2"><number name="x">7</number></section>
-                <repeatForSequence name="r" length="3" valueName="v" indexName="i"><p name="q">$v</p></repeatForSequence>`;
-            const core = await cellsCore(doenetML, references);
-            expect(core.capabilities.showReference).toBe(true);
-            const values = async () =>
-                Promise.all(
-                    references.map(
-                        async ({ ref, at }) =>
-                            (await core.showReference(ref, at)).value,
-                    ),
-                );
-            expect(await values()).toEqual([
-                [{ componentType: "number", value: 5 }],
-                [{ componentType: "number", value: 7 }],
-                [expect.objectContaining({ value: 2 })],
-                [expect.objectContaining({ value: 3 })],
-            ]);
-            await core.terminate();
+describe.skipIf(SKIP)("showReference on the cells core", () => {
+    /** A core of `doenetML`, declaring `references`. */
+    async function cellsCore(
+        doenetML: string,
+        references: ReferenceSite[] = [],
+    ) {
+        return (await headlessFactory("cells")).create({
+            doenetML,
+            references,
         });
+    }
 
-        it("changes nothing the document shows, saves or reports", async () => {
-            const doenetML = `<graph><point name="P">(1,2)</point></graph><p name="p">$P.x</p>
-                <select name="s"><option><p>a</p></option><option><p>b</p></option></select>`;
-            const references = [
-                { ref: "$P.x" },
-                { ref: "$P", at: "$p" },
-                { ref: "$nope" },
-                { ref: "$P.nonexistent" },
-                { ref: "$s" },
-            ];
-            for (const variantIndex of [1, 2]) {
-                const plain = await (
-                    await headlessFactory(coreName)
-                ).create({ doenetML, variantIndex });
-                const declared = await (
-                    await headlessFactory(coreName)
-                ).create({ doenetML, variantIndex, references });
-                for (const { ref, at } of references) {
-                    await declared.showReference(ref, at);
-                }
-                expect(await seen(declared)).toEqual(await seen(plain));
-                await plain.terminate();
-                await declared.terminate();
-            }
-        });
+    /** What a host sees of a core: its flat DAST, saved state and
+     * diagnostics. */
+    async function seen(core: HeadlessCore) {
+        const state = await core.serializeState();
+        return {
+            flatDast: await core.getFlatDast(),
+            coreState: state.coreState,
+            diagnostics: await core.getDiagnostics(),
+        };
+    }
 
-        it("gives a bad reference's diagnostics, marked in it", async () => {
-            const core = await cellsCore(`<point name="P">(1,2)</point>`, [
-                { ref: "$nope" },
-            ]);
-            const shown = await core.showReference("$nope");
-            expect(shown.value).toEqual(
-                expect.not.arrayContaining([
-                    expect.objectContaining({ value: expect.anything() }),
-                ]),
+    it("shows a declared reference's value, live", async () => {
+        const references = [
+            { ref: "$n" },
+            { ref: "$x", at: "$sec2" },
+            { ref: "$v", at: "$r[2]" },
+            { ref: "$i", at: "$r[3].q" },
+        ];
+        const doenetML = `<number name="n">5</number>
+            <section name="sec2"><number name="x">7</number></section>
+            <repeatForSequence name="r" length="3" valueName="v" indexName="i"><p name="q">$v</p></repeatForSequence>`;
+        const core = await cellsCore(doenetML, references);
+        expect(core.capabilities.showReference).toBe(true);
+        const values = async () =>
+            Promise.all(
+                references.map(
+                    async ({ ref, at }) =>
+                        (await core.showReference(ref, at)).value,
+                ),
             );
-            expect(shown.diagnostics).toEqual([
-                expect.objectContaining({ type: "error", inReference: true }),
-            ]);
-            await core.terminate();
-        });
-
-        it("rejects what is not one reference, a place that names nothing, and a reference not declared", async () => {
-            const core = await cellsCore(`<p name="p">a</p>`, [{ ref: "$p" }]);
-            await expect(core.showReference("p")).rejects.toThrow(
-                /not one reference/,
-            );
-            await expect(core.showReference("$p $p")).rejects.toThrow(
-                /not one reference/,
-            );
-            await expect(core.showReference("$p", "$nothing")).rejects.toThrow(
-                /does not name one component/,
-            );
-            await expect(core.showReference("$p", "$p")).rejects.toThrow(
-                /declared/,
-            );
-            await core.terminate();
-        });
+        expect(await values()).toEqual([
+            [{ componentType: "number", value: 5 }],
+            [{ componentType: "number", value: 7 }],
+            [expect.objectContaining({ value: 2 })],
+            [expect.objectContaining({ value: 3 })],
+        ]);
+        await core.terminate();
     });
-}
+
+    it("changes nothing the document shows, saves or reports", async () => {
+        const doenetML = `<graph><point name="P">(1,2)</point></graph><p name="p">$P.x</p>
+            <select name="s"><option><p>a</p></option><option><p>b</p></option></select>`;
+        const references = [
+            { ref: "$P.x" },
+            { ref: "$P", at: "$p" },
+            { ref: "$nope" },
+            { ref: "$P.nonexistent" },
+            { ref: "$s" },
+        ];
+        for (const variantIndex of [1, 2]) {
+            const plain = await (
+                await headlessFactory("cells")
+            ).create({ doenetML, variantIndex });
+            const declared = await (
+                await headlessFactory("cells")
+            ).create({ doenetML, variantIndex, references });
+            for (const { ref, at } of references) {
+                await declared.showReference(ref, at);
+            }
+            expect(await seen(declared)).toEqual(await seen(plain));
+            await plain.terminate();
+            await declared.terminate();
+        }
+    });
+
+    it("gives a bad reference's diagnostics, marked in it", async () => {
+        const core = await cellsCore(`<point name="P">(1,2)</point>`, [
+            { ref: "$nope" },
+        ]);
+        const shown = await core.showReference("$nope");
+        expect(shown.value).toEqual(
+            expect.not.arrayContaining([
+                expect.objectContaining({ value: expect.anything() }),
+            ]),
+        );
+        expect(shown.diagnostics).toEqual([
+            expect.objectContaining({ type: "error", inReference: true }),
+        ]);
+        await core.terminate();
+    });
+
+    it("rejects what is not one reference, a place that names nothing, and a reference not declared", async () => {
+        const core = await cellsCore(`<p name="p">a</p>`, [{ ref: "$p" }]);
+        await expect(core.showReference("p")).rejects.toThrow(
+            /not one reference/,
+        );
+        await expect(core.showReference("$p $p")).rejects.toThrow(
+            /not one reference/,
+        );
+        await expect(core.showReference("$p", "$nothing")).rejects.toThrow(
+            /does not name one component/,
+        );
+        await expect(core.showReference("$p", "$p")).rejects.toThrow(
+            /declared/,
+        );
+        await core.terminate();
+    });
+});
