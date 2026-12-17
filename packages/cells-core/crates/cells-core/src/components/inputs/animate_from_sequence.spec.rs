@@ -138,4 +138,14 @@ spec! {
         doenet r#"<animateFromSequence type="math" from="x" to="x+2"/>"#;
         diagnostics["cells-unsupported"]
     }
+    case "hidden, it still animates" {
+        doenet r#"<number name="n">1</number>
+                  <animateFromSequence name="a" hide target="$n" from="1" to="4"/>"#;
+        expect { "a.hide" = 1 }
+        act("a", "startAnimation")
+        act("a", "advanceAnimation")
+        expect { "n.value" = 2, "a.selectedIndex" = 2, "a.animationOn" = 1 }
+        act("a", "advanceAnimation")
+        expect { "n.value" = 3 }
+    }
 }

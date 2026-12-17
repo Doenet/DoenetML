@@ -76,6 +76,10 @@ component! {
         // when it has one.
         target: by_planner { written_by_action, read_by_action },
         hasTarget: by_planner { read_by_action },
+        // 1 when the author hides it. It draws nothing, so hiding it
+        // changes nothing shown, and it keeps animating: the host's clock
+        // steps it whatever `hide` says, as the current core's runs.
+        hide: by_planner { rendered },
     }
     attributes {
         target: Value,
@@ -89,6 +93,7 @@ component! {
         animationMode: Choice(MODES),
         animationInterval: Scalar,
         allowAdjustmentsWhileRunning: Bool(false),
+        hide: Flag(false),
     }
     actions {
         startAnimation: start,
@@ -304,6 +309,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         letters: Wire::constant(f64::from(u8::from(letters))),
         lowercase: Wire::constant(lowercase),
         animationOn: Wire::scalar(attrs.animationOn, GivenId::Attr(attr::animationOn, 0)),
+        hide: Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0)),
         animationInterval: Wire::attr(attr::animationInterval, attrs.animationInterval)
             .unwrap_or(Wire::constant(1000.0)),
         mode: Wire::constant(mode as f64),
