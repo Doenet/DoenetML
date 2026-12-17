@@ -14,7 +14,9 @@ component! {
     /// has no value (an `<m>`).
     tags: ["title"],
     flags: [container, copyable],
+    reads_as: Text,
     list_item: Title,
+    default_prop: value,
     props {
         value: by_planner { text },
     }

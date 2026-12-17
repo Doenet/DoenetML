@@ -41,3 +41,29 @@ fn an_iterate_items_entries_are_numbers() {
     assert_eq!(prop_value(&doc, "s[3].P.y"), 4.0);
     assert_eq!(prop_value(&doc, "s[3].P.x"), 2.0);
 }
+
+/// A `<functionIterates>` is a collection of its iterates (LISTS-1.3):
+/// read whole, a list of them, its iterates and its iterates with the
+/// initial value first likewise; an index picks one (#3423).
+#[test]
+fn function_iterates_read_whole_are_their_lists() {
+    let doc = load(
+        r#"<function name="f">2x</function>
+    <functionIterates name="fI" function="$f" numIterates="3" initialValue="1"/>
+    <p name="p1">Iterates: $fI.iterates</p>
+    <p name="p2">$fI</p>
+    <p name="p3">$fI.allIteratesWithInitial</p>
+    <p name="p4">$fI.iterates[1] $fI[2] $fI.finalIterate $fI.numItems</p>
+    <p name="p5">$gi.iterates[1]</p>
+    <function name="g" variables="u v">(u+1, v*2)</function>
+    <functionIterates name="gi" function="$g" initialValue="(1,1)" numIterates="2"/>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let text = |path: &str| doc.rendered_text(doc.resolve_path(path).unwrap());
+    assert_eq!(text("p1"), "Iterates: 2, 4, 8");
+    assert_eq!(text("p2"), "2, 4, 8");
+    assert_eq!(text("p3"), "1, 2, 4, 8");
+    assert_eq!(text("p4"), "2 4 8 3");
+    assert_eq!(text("p5"), "(2, 2)");
+}
