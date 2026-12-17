@@ -515,9 +515,8 @@ impl Outlining<'_> {
             // value is read, it stays a `$ref` child, a group of one
             // standing in as its component (ADR 0076 §5).
             let group_shown = matches!(el.body, Body::Plain)
-                && owner.is_none_or(|o| {
-                    self.outlined(t).elems[o.index()].component_type.container()
-                });
+                && owner
+                    .is_none_or(|o| self.outlined(t).elems[o.index()].component_type.container());
             (el.node != NodeId::NONE
                 && ty.container()
                 && !ty.copyable()
