@@ -76,7 +76,7 @@ component! {
         values: selectedValues,
     }
     // Whether a renderer shows it as a dropdown.
-    presentation { inline }
+    presentation { inline, placeHolder }
     attributes {
         selectedIndex: Value,
         selectMultiple: On,

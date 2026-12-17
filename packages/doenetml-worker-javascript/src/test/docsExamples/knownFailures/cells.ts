@@ -49,14 +49,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2a.mdx#11fe8d127e": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceSmallCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#13f4169fcd": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceFullCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer2a.mdx#628537f9b4": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
@@ -77,17 +69,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#348da65e1a": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceFullCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer2b.mdx#352d29a931": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2b.mdx#39640313e1": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'submitLabel' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/answer2b.mdx#58fdb52773": {
         ref: "#2991",
@@ -680,14 +664,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/parsons.mdx#3b6d4d6e9f": {
         ref: "#2971",
         reason: "doenet-e0002: unsupported tag <parsons>",
-    },
-    "reference/periodicSet.mdx#1c965f2099": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
-    "reference/periodicSet.mdx#c4fbfe87e2": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
     },
     "reference/point.mdx#0b601ff63b": {
         ref: "#2985",
@@ -1330,10 +1306,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'mi1' has no prop 'latex'",
     },
-    "reference/mathInput.mdx#707c444488": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'mi1' has no prop 'immediateValue'",
-    },
     "reference/mathInput.mdx#874c9e2329": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'roots' has no prop 'numItems'",
@@ -1489,10 +1461,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/text.mdx#f39e5921cc": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'a' has no prop 'draggable'",
-    },
-    "reference/textInput.mdx#9188dcaf2e": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'ti' has no prop 'immediateValue'",
     },
     "reference/triggerSet.mdx#522806ed1a": {
         ref: "#2983",
@@ -1665,8 +1633,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
     "reference/eigenDecomposition.mdx#32ef212777": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+        ref: "#3163",
+        reason: "cells-arity-mismatch: prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1",
     },
     "reference/indexOf.mdx#8ae99be990": {
         ref: "#3163",
@@ -2063,12 +2031,12 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-path-too-deep: reference path '…' is too deep; only $… and $… are supported (2)
     "reference/eigenDecomposition.mdx#d227504c39": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+        ref: "#3163",
+        reason: "cells-path-too-deep: reference path '$eig.eigenvectors.x' is too deep; only $name and $name.prop are supported",
     },
     "reference/eigenDecomposition.mdx#ea25dd9ed7": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+        ref: "#3163",
+        reason: "cells-path-too-deep: reference path '$eig.eigenvectors.x' is too deep; only $name and $name.prop are supported",
     },
     // error cells-unsupported: unsupported: '…' names a component by a cell, which only a value can be read through: name a prop of it (2)
     "reference/repeat.mdx#f42f42373e": {
@@ -2087,15 +2055,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/when.mdx#95f425af0e": {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <award caseInsensitiveMatch>",
-    },
-    // error cells-unsupported: unsupported: a periodic set of more than one period (2)
-    "reference/periodicSet.mdx#9e9870af88": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
-    "reference/periodicSet.mdx#beac547009": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
     },
     // error cells-bad-index: bad index in '…' (1)
     "reference/indexOf.mdx#a4d5b762d5": {

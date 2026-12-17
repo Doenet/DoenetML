@@ -59,6 +59,12 @@ pub struct LoadOptions {
     /// document's locale. Empty, the English the core has. A change of
     /// locale is a new load: the words are planned into the compile.
     pub words: crate::Words,
+    /// References to show apart from the document (a core API
+    /// `showReference`, ADR 0120): each its reference and the path to
+    /// where it stands as if its last child (none: the root), each a DAST
+    /// macro node in JSON. They are compiled with the document and change
+    /// nothing it shows, saves or reports ([`Dast::append_sites`]).
+    pub sites: Vec<(String, Option<String>)>,
 }
 
 impl LoadOptions {
@@ -130,6 +136,7 @@ impl Default for LoadOptions {
             max_num_attempts: None,
             auto_submit: false,
             words: crate::Words::default(),
+            sites: Vec::new(),
         }
     }
 }
@@ -261,7 +268,11 @@ impl Document {
         dast: impl FnOnce() -> crate::Result<Dast>,
     ) -> crate::Result<(Document, LoadTimings)> {
         let compile_options = options.clone();
-        Self::load_compiled_with(options, move || Self::compile(dast()?, &compile_options))
+        Self::load_compiled_with(options, move || {
+            let mut dast = dast()?;
+            dast.append_sites(&compile_options.sites)?;
+            Self::compile(dast, &compile_options)
+        })
     }
 
     /// A load from a compile, recording its spans: the compile from
@@ -333,6 +344,36 @@ impl Document {
     /// count and every seed, and equal to [`crate::diagnose`]'s list.
     pub fn diagnostics(&self) -> &[crate::Diagnostic] {
         &self.loaded.diagnostics
+    }
+
+    /// The component reference site `site` (by its place in
+    /// [`LoadOptions::sites`]) makes where it stands in component `at`, as
+    /// if `at`'s last child, in `at`'s iteration: the reference, apart from
+    /// the document (a core API `showReference`, ADR 0120). `None` when it
+    /// does not stand in `at`.
+    pub fn site_component(&self, site: u32, at: crate::CompIdx) -> Option<crate::CompIdx> {
+        let sites = &self.structure.sites;
+        sites
+            .iter()
+            .find(|s| s.site == site && s.at == at)
+            // One that stands in an iteration: in the iteration `at` is in
+            // (a path to an iteration, `$r[2]`, names what it holds).
+            .or_else(|| {
+                let scope = *self.components.scope.get(at.index())?;
+                sites
+                    .iter()
+                    .find(|s| s.site == site && s.at == crate::CompIdx::NONE && s.scope == scope)
+            })
+            .map(|s| s.comp)
+    }
+
+    /// What reference site `site` causes where it stands: the diagnostics
+    /// at its reference's nodes, which are none of the document's.
+    pub fn site_diagnostics(&self, site: u32) -> &[crate::Diagnostic] {
+        self.loaded
+            .site_diagnostics
+            .get(site as usize)
+            .map_or(&[], Vec::as_slice)
     }
 
     /// The warnings among `diagnostics`, as sentences.

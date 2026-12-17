@@ -7,7 +7,7 @@ a bare copy shares both endpoints: cells 21 · essential 8 · constant 13 · ins
 a copy that overrides the endpoints has its own: cells 25 · essential 12 · constant 13 · instrs 0 · components 4
 a copy that overrides another attribute shares the endpoints: cells 21 · essential 8 · constant 13 · instrs 0 · components 4
 fixed: drags are refused: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
-its midpoint, slope and length, each a request may set: cells 29 · essential 10 · constant 15 · instrs 2 · components 6
+its midpoint, slope and length, each a request may set: cells 35 · essential 16 · constant 15 · instrs 2 · components 6
 one endpoint and a slope: the second a length along it: cells 25 · essential 8 · constant 13 · instrs 1 · components 4
 a midpoint alone: a unit horizontal segment about it: cells 26 · essential 8 · constant 14 · instrs 1 · components 3
 one endpoint and a midpoint, offset along it: cells 39 · essential 12 · constant 19 · instrs 2 · components 4

@@ -198,7 +198,7 @@ pub mod choice {
         roles: [Choice],
         props {
             credit: attr(0.0),
-            text: by_planner { text },
+            text: by_planner { text, rendered },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.

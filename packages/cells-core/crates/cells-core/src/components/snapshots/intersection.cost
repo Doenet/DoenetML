@@ -2,7 +2,7 @@ two lines: none when they coincide or are parallel: cells 32 · essential 12 · 
 segments: none when one stops short: cells 32 · essential 12 · constant 15 · instrs 3 · components 8
 hidden by the author: cells 34 · essential 14 · constant 15 · instrs 3 · components 7
 hidden by the author, in text: cells 37 · essential 14 · constant 18 · instrs 3 · components 8
-a line and a circle: two points, one where tangent: cells 40 · essential 12 · constant 17 · instrs 7 · components 11
+a line and a circle: two points, one where tangent: cells 43 · essential 15 · constant 17 · instrs 7 · components 11
 two circles: none when they share a center: cells 34 · essential 8 · constant 17 · instrs 5 · components 9
 two polygons: the edges' crossings, each once: cells 92 · essential 14 · constant 23 · instrs 28 · components 17
 a polygon and a circle: cells 57 · essential 12 · constant 18 · instrs 14 · components 11

@@ -6,11 +6,11 @@ a hexagon of a given inradius: cells 58 · essential 9 · constant 30 · instrs 
 a center and a vertex; the sizes are not used: cells 43 · essential 8 · constant 25 · instrs 4 · components 7
 one vertex: the center a circumradius to its left: cells 49 · essential 9 · constant 26 · instrs 6 · components 7
 two adjacent vertices, counterclockwise: cells 46 · essential 8 · constant 26 · instrs 5 · components 7
-the circumradius, bound to an input, scales it: cells 50 · essential 10 · constant 25 · instrs 6 · components 7
+the circumradius, bound to an input, scales it: cells 53 · essential 13 · constant 25 · instrs 6 · components 7
 a circumradius from a number, which a vertex drag writes: cells 49 · essential 9 · constant 26 · instrs 6 · components 8
-the count written is its first value: an input bound to it rebuilds it: cells 52 · essential 12 · constant 24 · instrs 8 · components 9
-a size given keeps its size when the count changes: cells 52 · essential 11 · constant 24 · instrs 9 · components 8
-two vertices keep their places when the count changes: cells 48 · essential 10 · constant 24 · instrs 7 · components 8
-a count from a number, which an input writes: cells 55 · essential 11 · constant 26 · instrs 9 · components 10
+the count written is its first value: an input bound to it rebuilds it: cells 58 · essential 18 · constant 24 · instrs 8 · components 9
+a size given keeps its size when the count changes: cells 55 · essential 14 · constant 24 · instrs 9 · components 8
+two vertices keep their places when the count changes: cells 51 · essential 13 · constant 24 · instrs 7 · components 8
+a count from a number, which an input writes: cells 58 · essential 14 · constant 26 · instrs 9 · components 10
 its vertices by name, and a point list of them: cells 59 · essential 9 · constant 28 · instrs 14 · components 14
-a copy and a clone in a copied graph share its state: cells 87 · essential 15 · constant 40 · instrs 16 · components 20
+a copy and a clone in a copied graph share its state: cells 90 · essential 18 · constant 40 · instrs 16 · components 20

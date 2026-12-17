@@ -8,7 +8,7 @@ the midpoint of two points: cells 26 · essential 8 · constant 14 · instrs 4 �
 a grid, then a line: cells 29 · essential 6 · constant 20 · instrs 1 · components 4
 an attraction to a grid is used only when near: cells 24 · essential 6 · constant 15 · instrs 1 · components 3
 with grid lines, each coordinate near its own line snaps: cells 24 · essential 6 · constant 15 · instrs 1 · components 3
-a grid's parameters may be bound: cells 26 · essential 8 · constant 14 · instrs 2 · components 4
+a grid's parameters may be bound: cells 29 · essential 11 · constant 14 · instrs 2 · components 4
 a point is held inside its graph: cells 24 · essential 6 · constant 15 · instrs 1 · components 3
 outside a graph, constrainToGraph holds nothing: cells 14 · essential 2 · constant 9 · instrs 1 · components 2
 the nearest of several targets: cells 40 · essential 12 · constant 17 · instrs 3 · components 5
