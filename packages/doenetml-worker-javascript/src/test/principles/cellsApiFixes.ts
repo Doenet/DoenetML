@@ -67,6 +67,11 @@ export const CELLS_API_FIXES: Record<string, CellsApiFix> = {
             ref: "#3433",
             why: "a request on the head writes the head, which is the tail, where the bridge's drag is refused",
         },
+    "tags/vector.md: an end of a vector written from its own displacement moves when dragged":
+        {
+            ref: "#3443",
+            why: "a request on the tail writes the tail, and the displacement with it, where the bridge's drag is refused",
+        },
     "tags/vector.md: a whole vector with a constrained end moves by where that end lands":
         {
             ref: "#3434",

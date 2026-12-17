@@ -841,6 +841,13 @@ point constrained to a grid, say) moves rigidly by where that end lands: both en
 amount the constrained end moved, so the vector keeps its displacement. Which parts a reader may
 drag: vector.drag-parts.
 
+A vector one of whose ends is written from its own displacement (`head="$(v.displacement)"` or
+`tail="$(v.displacement)"`) moves when a reader drags either end: the drag isn't refused, and the
+vector changes (INTERACTION-1.5). Where its ends land is unspecified, beyond what its definition
+fixes: with `head="$(v.displacement)"` the head minus the tail is the head, so the tail is always
+the origin, and a drag of the tail moves the head. Neither can be moved rigidly, so what a drag of
+the whole of such a vector does is unspecified.
+
 ```yaml case
 name: by the arrow, by the head and by the tail
 doenetML: <graph><vector name="v" tail="(1,2)" head="(3,5)"/></graph>
@@ -1013,6 +1020,68 @@ expectedFailures:
         reason: "a drag of the constrained tail alone moves the head by the correction"
         fails:
             - 'after step 4 (drag): renders v: head is'
+```
+
+```yaml case
+name: an end of a vector written from its own displacement moves when dragged
+principle: INTERACTION-1.5
+doenetML: |
+    <graph>
+      <vector name="h" head="$(h.displacement)" displacement="(3,4)"/>
+      <vector name="t" tail="$(t.displacement)" displacement="(3,4)"/>
+    </graph>
+    <p><boolean name="hAsWritten">$(h.head) = (3,4)</boolean> <boolean name="tAsWritten">$(t.tail) = (3,4)</boolean></p>
+expect:
+    renders:
+        h: { tail: [0, 0], head: [3, 4] }
+        t: { tail: [3, 4], head: [6, 8] }
+    references:
+        - { ref: $hAsWritten, value: true }
+        - { ref: $tAsWritten, value: true }
+steps:
+    - do: drag
+      name: h
+      part: tail
+      to: [1, 1]
+      expect:
+          renders:
+              h: { tail: [0, 0] }
+          references:
+              - { ref: $hAsWritten, value: false }
+    - do: drag
+      name: t
+      part: tail
+      to: [1, 1]
+      expect:
+          references:
+              - { ref: $tAsWritten, value: false }
+    - do: load
+      expect:
+          references:
+              - { ref: $hAsWritten, value: true }
+              - { ref: $tAsWritten, value: true }
+    - do: drag
+      name: h
+      part: head
+      to: [1, 2]
+      expect:
+          renders:
+              h: { tail: [0, 0] }
+          references:
+              - { ref: $hAsWritten, value: false }
+    - do: drag
+      name: t
+      part: head
+      to: [1, 2]
+      expect:
+          references:
+              - { ref: $tAsWritten, value: false }
+expectedFailures:
+    cells:
+        ref: "#3443"
+        reason: "the drag of a tail written from its own displacement is refused"
+        fails:
+            - 'after step 2 (drag): $tAsWritten is'
 ```
 
 ```yaml case
@@ -1607,7 +1676,8 @@ expectedFailures:
 ### vector.label-position: `labelPosition` places the label along the arrow
 
 **Statement.** `labelPosition` says where a vector's label is drawn: `center` (the default),
-`upperRight`, `upperLeft`, `lowerRight` or `lowerLeft`, in any case.
+`upperRight`, `upperLeft`, `lowerRight`, `lowerLeft`, `top`, `bottom`, `left` or `right`, in any
+case.
 
 ```yaml case
 name: the default and the positions written
@@ -1616,12 +1686,24 @@ doenetML: |
       <vector name="a" head="(1,1)"><label>a</label></vector>
       <vector name="b" head="(1,2)" labelPosition="upperLeft"><label>b</label></vector>
       <vector name="c" head="(1,3)" labelPosition="LOWERRIGHT"><label>c</label></vector>
+      <vector name="d" head="(1,4)" labelPosition="upperRight"><label>d</label></vector>
+      <vector name="e" head="(1,5)" labelPosition="lowerLeft"><label>e</label></vector>
+      <vector name="f" head="(1,6)" labelPosition="top"><label>f</label></vector>
+      <vector name="g" head="(1,7)" labelPosition="Bottom"><label>g</label></vector>
+      <vector name="h" head="(1,8)" labelPosition="left"><label>h</label></vector>
+      <vector name="i" head="(1,9)" labelPosition="right"><label>i</label></vector>
     </graph>
 expect:
     renders:
         a: { labelPosition: center }
         b: { labelPosition: upperleft }
         c: { labelPosition: lowerright }
+        d: { labelPosition: upperright }
+        e: { labelPosition: lowerleft }
+        f: { labelPosition: top }
+        g: { labelPosition: bottom }
+        h: { labelPosition: left }
+        i: { labelPosition: right }
 expectedFailures:
     cells:
         ref: "#3292"
@@ -1629,6 +1711,12 @@ expectedFailures:
         fails:
             - 'after the load: renders b: labelPosition is'
             - 'after the load: renders c: labelPosition is'
+            - 'after the load: renders d: labelPosition is'
+            - 'after the load: renders e: labelPosition is'
+            - 'after the load: renders f: labelPosition is'
+            - 'after the load: renders g: labelPosition is'
+            - 'after the load: renders h: labelPosition is'
+            - 'after the load: renders i: labelPosition is'
 ```
 
 ## Drawing

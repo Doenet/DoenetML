@@ -1703,6 +1703,14 @@ values, not to which children a container holds: `addChildren` and `deleteChildr
 `<graph>` or section, and the children added inherit `fixed`. Children added get the checks written
 ones get, as if written there: one the target doesn't take is a warning at the `<callAction>`'s
 child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the action runs.
+- **Nothing else refuses a drag.** A reader's drag of a graphical object, whole or by a part, isn't
+  refused unless something written holds what the drag would move (`fixed`, `fixLocation`,
+  `draggable="false"`, a part's own flag such as a vector's `headDraggable="false"`), or the logic
+  of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2), a
+  move that would leave a value that isn't a number (INTERACTION-1.4), the tail of a vector whose
+  head is written from its own displacement, which is always the origin. Otherwise the object
+  moves. Where it lands may be left unspecified, as for a vector written from its own
+  displacement (vector.drag).
 
 **Examples.**
 | Written | Result |
