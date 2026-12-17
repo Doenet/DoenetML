@@ -333,6 +333,21 @@ impl RequestEngine<'_> {
         }
     }
 
+    /// What cell `c` holds once this inversion lands, as far as it is
+    /// known: the value an essential write gives it, or the value asked
+    /// of its producer, else its current value.
+    fn value_after(&self, c: CellIdx) -> f64 {
+        if let Some(&i) = self.write_index.get(&c)
+            && let Some(&(_, v)) = self.inversion.writes.get(i)
+        {
+            return v;
+        }
+        if let Some(&v) = self.pending.get(&c) {
+            return v;
+        }
+        self.cells.get(c.index()).copied().unwrap_or(f64::NAN)
+    }
+
     #[allow(
         clippy::indexing_slicing,
         clippy::expect_used,
@@ -365,7 +380,12 @@ impl RequestEngine<'_> {
                 Op::Vec(n_in, _, v, start) => {
                     let v = self.program.vecs[v.index()];
                     let inputs = self.program.operands_at(start, n_in as usize);
-                    let inp: Vec<f64> = inputs.iter().map(|&c| self.cells[c.index()]).collect();
+                    // Each input as this inversion leaves it: a value it
+                    // writes, or asks of an earlier producer, in the place
+                    // of the current one, so a point group's points invert
+                    // together (a line's second point from its first,
+                    // moved in the same group, #3389).
+                    let inp: Vec<f64> = inputs.iter().map(|&c| self.value_after(c)).collect();
                     let cur: Vec<f64> = (0..n_out)
                         .map(|k| self.cells[ins.out.index() + k])
                         .collect();

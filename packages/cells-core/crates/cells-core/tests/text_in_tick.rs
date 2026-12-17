@@ -136,7 +136,7 @@ fn a_sort_follows_a_math_input() {
 fn as_list_false_shows_no_separator() {
     let doc = load(
         r#"<p name="a"><sort name="s" type="math">z b a</sort></p>
-           <p name="b"><sort extend="$s" asList="false"/></p>"#,
+           <p name="b"><sort extend="$s" displayWithCommas="false"/></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "a"), "a, b, z");

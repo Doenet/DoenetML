@@ -458,12 +458,22 @@ impl Dast {
     }
 
     /// `attr` that records no read: for what looks at the source without
-    /// giving the attribute a meaning. `extend` finds the attribute an
+    /// giving the attribute a meaning. A renamed attribute is found by
+    /// its old name too, the new one first ([`RENAMED_ATTRS`]). `extend` finds the attribute an
     /// element is made from by any of its spellings ([`EXTEND_ATTRS`]):
     /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
     pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
         if name.eq_ignore_ascii_case("extend") {
             return self.attrs(n).find(|&a| is_extend_attr(self.attr_name(a)));
+        }
+        if let Some(&(new, old)) = renamed(name) {
+            return self
+                .attrs(n)
+                .find(|&a| self.attr_name(a).eq_ignore_ascii_case(new))
+                .or_else(|| {
+                    self.attrs(n)
+                        .find(|&a| self.attr_name(a).eq_ignore_ascii_case(old))
+                });
         }
         self.attrs(n)
             .find(|&a| self.attr_name(a).eq_ignore_ascii_case(name))
@@ -878,4 +888,25 @@ pub fn load(bytes: &[u8]) -> crate::Result<Dast> {
             .map_err(|_| crate::Error::WireFormat("not UTF-8 JSON".into()))?;
         Dast::from_json(s)
     }
+}
+
+/// Attributes the current core renamed, as (new name, old name): an
+/// element writing the old name reads as writing the new one, with a
+/// deprecation warning (`doenet-w0108`), and the old is ignored where
+/// both are written (`doenet-w0109`). `displayWithCommas` was `asList`
+/// (LISTS-1.1). The `<asList>` tag, and the `asList` prop a renderer
+/// reads, change with the current core's rename (#2845).
+pub const RENAMED_ATTRS: &[(&str, &str)] = &[("displayWithCommas", "asList")];
+
+/// The rename attribute name `name` is either spelling of, if any.
+pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {
+    RENAMED_ATTRS
+        .iter()
+        .find(|(new, old)| name.eq_ignore_ascii_case(new) || name.eq_ignore_ascii_case(old))
+}
+
+/// Whether attribute names `a` and `b` name the same attribute: equal,
+/// ignoring case, or the two spellings of a rename.
+pub fn same_attr(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || renamed(a).is_some_and(|r| renamed(b) == Some(r))
 }
