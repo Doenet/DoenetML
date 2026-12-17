@@ -878,9 +878,20 @@ impl ComponentType {
                 ("numIterates", Is(Integer)),
                 ("numIteratesFloor", Is(Integer)),
                 ("numIteratesClamped", Is(Integer)),
-                // The lengths of the current core's lists of iterates.
-                ("iterates", Code),
-                ("allIteratesWithInitial", Code),
+                ("initialValue", Is(Math)),
+                ("initialEntry1", Is(Number)),
+                ("initialEntry2", Is(Number)),
+                ("initialEntry3", Is(Number)),
+                ("initialEntry4", Is(Number)),
+                ("initialEntry5", Is(Number)),
+                ("initialEntry6", Is(Number)),
+                ("initialEntry7", Is(Number)),
+                ("initialEntry8", Is(Number)),
+                // Its lists of iterates, each a math holding a list.
+                ("iterates", Is(Math)),
+                ("allIteratesWithInitial", Is(Math)),
+                ("numItemsWithInitial", Is(Integer)),
+                ("finalIterate", Is(Math)),
             ],
             StructuralSequence | StructuralLetterSequence => &[
                 // Numbers, letters or maths, by its `type` (ADR 0074).

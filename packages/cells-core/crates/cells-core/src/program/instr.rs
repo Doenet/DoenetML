@@ -443,6 +443,11 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
+    /// The list of its inputs, any number of them, each a math cell (a
+    /// missing one the blank): a list of the values of a repeat's
+    /// iterations ([`AggOp::Values`](crate::components::AggOp::Values)),
+    /// which may hold more than [`SymKind::ListOf`] reads. One-way.
+    ListOfMath,
     // A line's equation read in the tick (ADR 0083).
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
     /// equation input 0 holds, linear in the symbols inputs 1 and 2 hold
@@ -1114,6 +1119,7 @@ impl SymKind {
                 | SymKind::Extrema { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
+                | SymKind::ListOfMath
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
@@ -1289,6 +1295,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
+            OpSpec::Sym(SymKind::ListOfMath) => usize::MAX,
             OpSpec::Sym(SymKind::MatrixSize { remembers, .. }) => 1 + *remembers as usize,
             OpSpec::Sym(SymKind::FractionPart { .. }) => 1,
             OpSpec::Sym(SymKind::TextEquals { .. }) => 2,
@@ -1351,6 +1358,8 @@ impl OpSpec {
             }
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
+            // Any number of entries, none included.
+            OpSpec::Sym(SymKind::ListOfMath) => true,
             // The variable and any number of pieces.
             OpSpec::Sym(SymKind::PiecewiseCases) => n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS),
             _ => self.arity() == n,
@@ -1560,6 +1569,7 @@ mod arity {
             OpSpec::Sym(SymKind::MergeExtrema),
             OpSpec::Sym(SymKind::Interpolate { n: 2 }),
             OpSpec::Sym(SymKind::Grid),
+            OpSpec::Sym(SymKind::ListOfMath),
             OpSpec::Sym(SymKind::MatrixSize {
                 cols: true,
                 remembers: true,
@@ -1777,12 +1787,13 @@ mod arity {
                     SymKind::OdeSolution { .. } => 86,
                     SymKind::OdeLatex { .. } => 87,
                     SymKind::PeriodicSet { .. } => 88,
+                    SymKind::ListOfMath => 89,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 117;
+    const N_TAGS: usize = 118;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

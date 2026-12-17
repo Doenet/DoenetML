@@ -55,7 +55,12 @@ fn a_stand_in_is_what_reads_as_says() {
             TypeDecl::Presents(other) => {
                 // A list over a math value reads as that value (ADR 0063):
                 // a fact about the list it presents.
-                let over_value = t.is_over_value();
+                // A list the core computes (a `<functionIterates>`' iterates)
+                // reads as the math value holding them.
+                let over_value = t.is_over_value()
+                    || (t.reads_as() == Some(ComponentType::MathValue)
+                        && t.default_prop().and_then(|p| t.prop_type(p))
+                            == Some(PropType::Is(ComponentType::Math)));
                 assert!(
                     over_value || t.reads_as() == other.reads_as(),
                     "{t:?} presents {other:?} but reads as {:?}",
