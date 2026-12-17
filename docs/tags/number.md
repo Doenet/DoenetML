@@ -141,6 +141,19 @@ expect:
 ```
 
 ```yaml case
+name: displaySmallAsZero gives the size below which a number is shown as 0
+doenetML: |
+    <p><number>10.1^(-21)</number>|<number displaySmallAsZero="false">10.1^(-21)</number>|<number displaySmallAsZero="10^(-20)">10.1^(-19)</number>|<number displaySmallAsZero="10.1^(-20)">10.1^(-21)</number>|<number displaySmallAsZero="0.00001">0.000002</number></p>
+expect: { shows: "0|8.11 * 10^(-22)|8.28 * 10^(-20)|0|0" }
+expectedFailures:
+    cells:
+        ref: "#3510"
+        reason: "a size written as an expression counts as true: 8.28 * 10^(-20) is shown as 0"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
 name: the display settings may follow a value
 doenetML: |
     <number name="n">35203423.02352343201</number>
@@ -412,7 +425,7 @@ expectedFailures:
 **Statement.** An `<integer>` is a `<number>` whose value is rounded to the nearest whole number,
 a half rounded up: `2.5` is 3, `-2.5` is -2, `-6.5` is -6 and `1.2+1.1` is 2. It reads its content
 as a number does (number.content), so one with no number is `NaN`, and one computed from a blank is
-a blank (VALUES-2.3). An extend of it is the same integer. Whether its display settings round its
+a blank (VALUES-2.3). The value it takes for a blank with `valueOnBlank` is rounded too. An extend of it is the same integer. Whether its display settings round its
 digits, as a number's do, is open (#3507), and so is what it does with an entry that isn't an
 integer (#3505).
 
@@ -429,21 +442,21 @@ expect:
 
 ```yaml case
 name: an integer computed from an input follows it, rounded
-doenetML: <mathInput name="mi"/><p><integer>$mi</integer></p>
-expect: { shows: "[] ＿" }
+doenetML: <mathInput name="mi"/><p><integer>$mi</integer>|<integer valueOnBlank="2.6">$mi</integer></p>
+expect: { shows: "[] ＿|3" }
 steps:
     - do: typeMath
       name: mi
       value: "-6.5"
-      expect: { shows: "[-6.5] -6" }
+      expect: { shows: "[-6.5] -6|-6" }
     - do: typeMath
       name: mi
       value: "-6.5x"
-      expect: { shows: "[-6.5 x] NaN" }
+      expect: { shows: "[-6.5 x] NaN|NaN" }
     - do: typeMath
       name: mi
       value: "9.5"
-      expect: { shows: "[9.5] 10" }
+      expect: { shows: "[9.5] 10|10" }
 expectedFailures:
     js:
         ref: "#3210"

@@ -879,6 +879,21 @@ steps:
 ```
 
 ```yaml case
+name: a number showing its valueOnBlank is an ordinary number, and an input bound to it changes what it reads
+doenetML: <mathInput name="mi"/><number name="n" valueOnBlank="0">$mi</number><boolean>isblank($n)</boolean><mathInput name="b">$n</mathInput>
+expect: { shows: "[] 0 false [0]" }
+steps:
+    - do: typeMath
+      name: b
+      value: "3"
+      expect: { shows: "[3] 3 false [3]" }
+    - do: typeMath
+      name: mi
+      value: ""
+      expect: { shows: "[] 0 false [0]" }
+```
+
+```yaml case
 name: valueOnBlank of an empty text input
 doenetML: <textInput name="ti"/><text valueOnBlank="(no answer)">$ti</text>
 expect: { shows: "[] (no answer)" }
@@ -1112,6 +1127,18 @@ expectedFailures:
 name: convertBoolean counts a boolean as 1 or 0
 doenetML: <boolean name="b">true</boolean><number convertBoolean>$b + 1</number>
 expect: { shows: true 2 }
+```
+
+```yaml case
+name: convertBoolean counts a comparison written in the number as 1 or 0
+doenetML: <p><number convertBoolean>2 = 1 + 1</number>|<number convertBoolean>1 + 1 = 1</number>|<number convertBoolean>(2 = 1 + 1) + 3</number></p>
+expect: { shows: "1|0|4" }
+expectedFailures:
+    cells:
+        ref: "#3511"
+        reason: "a comparison written in the number isn't counted: NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
