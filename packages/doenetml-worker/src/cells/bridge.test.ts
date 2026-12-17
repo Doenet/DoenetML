@@ -621,21 +621,36 @@ describe("renderer actions", () => {
                 componentIdx: input.data.id,
                 args: { text },
             });
+        // The echo's text before typing, read (and cached) first: what
+        // follows counts only what is typed.
+        expect(echo()).toBe("");
         const cached = bridge.table._strings.size;
         const interned = bridge.table.core.n_strings();
-        // Typing, deleting and typing again.
+        // Typing, deleting and typing again: the input shows each
+        // keystroke, its value moves when the edit is entered (#3277).
         for (const typed of ["a", "ab", "abc", "ab", "a", "ad", "ade"]) {
             const { payload } = type(typed);
             expect(Object.keys(payload).length).toBeGreaterThan(0);
-            expect(echo()).toBe(typed);
+            expect(echo()).toBe("");
             expect(
                 (byName(bridge.flatDast(), "textInput")[0].data as any).props
                     .immediateValue,
             ).toBe(typed);
         }
-        // Nothing typed was interned in the core or cached here.
+        // No keystroke was interned in the core or cached here.
         expect(bridge.table.core.n_strings()).toBe(interned);
         expect(bridge.table._strings.size).toBe(cached);
+        bridge.dispatch({
+            component: "textInput",
+            actionName: "updateValue",
+            componentIdx: input.data.id,
+            args: {},
+        });
+        expect(echo()).toBe("ade");
+        // Entering copies the edit into the input's value, a second
+        // essential cell, which interns it (`Document::settle_typed`):
+        // once per edit entered, never per keystroke.
+        expect(bridge.table.core.n_strings()).toBe(interned + 1);
         expect(bridge.table.core.typed_bytes()).toBe(
             "ade".length + "ad".length,
         );
@@ -842,11 +857,13 @@ describe("renderer actions", () => {
         let payload = send("textInput", "updateImmediateValue", {
             text: "abc",
         });
-        expect(payload[id("text")].changedState).toEqual({ value: "abc" });
+        // Typing shows in the input; entering moves its value (#3277).
+        expect(payload[id("text")]).toBeUndefined();
         expect(payload[id("textInput")].changedState).toEqual({
             immediateValue: "abc",
         });
-        expect(send("textInput", "updateValue", {})).toEqual({});
+        payload = send("textInput", "updateValue", {});
+        expect(payload[id("text")].changedState).toEqual({ value: "abc" });
 
         payload = send("booleanInput", "updateBoolean", { boolean: true });
         expect(payload[id("boolean")].changedState).toEqual({ value: true });

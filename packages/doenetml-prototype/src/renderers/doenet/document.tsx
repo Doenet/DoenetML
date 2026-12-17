@@ -10,7 +10,7 @@ export const Document: BasicComponentWithPassthroughChildren = ({
     return (
         <article className="doenet-document" id={htmlId}>
             {children}
-            <SubmitAllButton node={node as any} />
+            <SubmitAllButton node={node as any} htmlId={htmlId} />
         </article>
     );
 };

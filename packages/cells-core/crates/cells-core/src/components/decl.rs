@@ -1123,6 +1123,11 @@ pub struct ListProp {
     /// `written_by_action` is: an answer's `submittedIndices`, the list
     /// its submit records (ADR 0077, amended).
     pub written: &'static [&'static str],
+    /// A named sequence with a live length of its own, shorter than the
+    /// list's: (the sequence, the table prop holding its length). A
+    /// cobweb's `iterateValues` counts `numIterateValues`, not its
+    /// vertices; a `<repeat for>` over it iterates that many times.
+    pub sequence_lives: &'static [(&'static str, &'static str)],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer
@@ -1595,6 +1600,11 @@ pub struct PropDef {
     /// The prop takes any math value, infinity included, where every other
     /// request rejects an infinite ask (a `<mathInput>`'s `value`).
     pub infinite: bool,
+    /// The core's own bookkeeping, no prop an author names: a reference
+    /// to it is an unknown prop, as on the current core, while actions,
+    /// saved state and the core itself read and write it by position (a
+    /// typed input's `immediateEdit` and `immediateBase`, #3277).
+    pub private: bool,
     /// Whether the prop stands for an expression, read in math as the
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.

@@ -136,6 +136,9 @@ pub struct Built {
     /// The answer whose credit each input shows (`Document::input_answer`),
     /// by input, made on first use.
     input_answers: std::sync::OnceLock<Vec<Option<CompIdx>>>,
+    /// The inputs that keep an edit apart from their value (an
+    /// `immediateBase`, SAVING-2.4), made on first use.
+    pub(crate) edit_inputs: std::sync::OnceLock<Vec<CompIdx>>,
 }
 
 impl std::ops::Deref for Document {
@@ -162,6 +165,9 @@ pub struct Loaded {
     pub(crate) version: u64,
     /// The compile's diagnostics.
     pub(crate) diagnostics: Arc<Vec<crate::diagnostics::Diagnostic>>,
+    /// What the reference sites cause where they stand, in node order
+    /// (a core API `showReference`, ADR 0120).
+    pub(crate) site_diagnostics: Arc<Vec<Vec<crate::diagnostics::Diagnostic>>>,
     /// The document's variant components and variants (ADR 0085).
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
     /// The style table of each scope (ADR 0084).
@@ -222,6 +228,7 @@ impl Built {
             pressed: Vec::new(),
             watches: std::sync::OnceLock::new(),
             input_answers: std::sync::OnceLock::new(),
+            edit_inputs: std::sync::OnceLock::new(),
         };
         built.sticky = built.sticky_tables();
         built.interactive = built.interactive_bits();
@@ -306,6 +313,7 @@ impl Loaded {
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
             diagnostics: compiled.diagnostics.clone(),
+            site_diagnostics: compiled.site_diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
             styles: compiled.styles.clone(),
             error_chains: Arc::new(error_boxes::error_chains(

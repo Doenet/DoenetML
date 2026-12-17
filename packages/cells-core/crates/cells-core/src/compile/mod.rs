@@ -190,11 +190,26 @@ pub(crate) fn compile(
     let _s = crate::trace::span("diagnostics");
     list.extend(warnings);
     crate::diagnostics::sort(&mut list);
+    // What a reference site causes is the site's, not the document's.
+    let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
+    let list: Vec<Diagnostic> = list
+        .into_iter()
+        .filter_map(|d| match d.node.and_then(|n| dast.site_of_node(n)) {
+            Some(i) => {
+                if let Some(site) = sites.get_mut(i) {
+                    site.push(d);
+                }
+                None
+            }
+            None => Some(d),
+        })
+        .collect();
     Ok(CompileOutput {
         compiled: Arc::new(Compiled {
             dast,
             plans,
             diagnostics: Arc::new(list),
+            site_diagnostics: Arc::new(sites),
             styles: Arc::new(styles),
         }),
     })

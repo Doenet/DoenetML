@@ -64,6 +64,7 @@ const BLANK: PropDef = PropDef {
     span: 1,
     span_when: None,
     infinite: false,
+    private: false,
     expr: None,
     choices: None,
 };
@@ -233,6 +234,12 @@ impl Prop {
     /// though no renderer requests it.
     pub(super) const fn written_by_action(mut self) -> Self {
         self.def.written_by_action = true;
+        self
+    }
+    /// The core's own bookkeeping, which no reference names
+    /// ([`PropDef::private`]).
+    pub(super) const fn private(mut self) -> Self {
+        self.def.private = true;
         self
     }
     /// A renderer reads this prop: an output when its component is
@@ -882,6 +889,7 @@ pub(crate) const fn sequence_only(
         live: None,
         quiet,
         written,
+        sequence_lives: &[],
     }
 }
 
@@ -1283,7 +1291,8 @@ macro_rules! component {
             $(capped: [$qx:ident, $qy:ident], live: $qlive:ident
                 $(, interactive: $qinteractive:literal)?
                 $(, rendered: $qrendered:literal)?
-                $(, sequences: [$($qseq:ident),+ $(,)?])? $(,)?)?
+                $(, sequences: [$($qseq:ident),+ $(,)?])?
+                $(, sequence_live: [$($qslseq:ident : $qsllive:ident),+ $(,)?])? $(,)?)?
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
@@ -1418,6 +1427,9 @@ macro_rules! component {
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                     quiet: &[],
                     written: &[],
+                    sequence_lives: &[
+                        $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
+                    ],
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
