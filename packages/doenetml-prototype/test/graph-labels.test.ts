@@ -46,10 +46,17 @@ afterEach(() => {
     div.remove();
 });
 
-const labelText = (e: JSG.GeometryElement) =>
-    e.hasLabel && e.label!.visProp.visible !== false
-        ? String(e.label!.plaintext ?? e.label!.htmlStr)
-        : null;
+/** The text JSXGraph holds for an element's label (`plaintext`, or the
+ * HTML it draws, which its types do not declare), or null when it shows
+ * none. */
+const labelText = (e: JSG.GeometryElement) => {
+    if (!e.hasLabel || e.label!.visProp.visible === false) return null;
+    const label = e.label as unknown as {
+        plaintext?: string;
+        htmlStr?: string;
+    };
+    return String(label.plaintext ?? label.htmlStr);
+};
 
 describe("a graph object's label", () => {
     test("is drawn, changed and removed with its props", () => {
