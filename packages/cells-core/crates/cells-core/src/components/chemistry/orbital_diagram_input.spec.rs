@@ -67,4 +67,20 @@ spec! {
         act("o", "addRow")
         expect { "o.selectedRowIndex" = 0, "o.selectedBoxIndex" = 0, "o.numRows" = 3 }
     }
+
+    case "the whole diagram is written at once, and one not spelled out changes nothing" {
+        doenet r#"<orbitalDiagramInput name="o" prefill="(u) (d)"><label>o</label></orbitalDiagramInput>"#;
+        act("o", "selectRow", [2])
+        act("o", "selectBox", [1])
+        // One row of two boxes: up and down, then empty.
+        act("o", "setDiagram", [1.0, f64::NAN, 2.0, 7.0, 0.0])
+        expect {
+            "o.value" = r#"[{"orbitalText":"","boxes":["UD",""]}]"#,
+            "o.numRows" = 1, "o.selectedRowIndex" = 0, "o.selectedBoxIndex" = 0,
+        }
+        act("o", "setDiagram", [2.0, f64::NAN, 1.0])
+        act("o", "setDiagram", [0])
+        act("o", "setDiagram", [1.0, f64::NAN, 1.0, 27.0])
+        expect { "o.value" = r#"[{"orbitalText":"","boxes":["UD",""]}]"#, "o.numRows" = 1 }
+    }
 }
