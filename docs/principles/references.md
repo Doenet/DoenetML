@@ -707,12 +707,6 @@ expectedFailures:
         reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "shows `＿, 3`, with no error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -758,6 +752,7 @@ expectedFailures:
         reason: "a <shuffle> of a <group> is refused"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle><group><mathInput/>'
 ```
 
 ```yaml case

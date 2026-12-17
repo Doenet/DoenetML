@@ -234,6 +234,18 @@ pub enum Error {
         "Lists of lists aren't supported yet: this `<group>` holds several values, so it can't be one item of the list. Write the list, or the values, without the `<group>`."
     )]
     ListOfLists,
+    /// An input written as an item of a list, a sort or an operator, which
+    /// reads its children as values (`doenet-e0100`, REFERENCES-1.11): an
+    /// input is shown where it is written. The item shows the blank.
+    #[error(
+        "This `<{input}>` is an input, which is shown where it is written, but the `<{tag}>` it is written in doesn't show its children. Write the `<{input}>` outside the `<{tag}>` with a name, such as `<{input} name=\"x\"/>`, and put `$x`, its value, in the `<{tag}>`."
+    )]
+    InputNotShown {
+        /// The input's tag.
+        input: String,
+        /// The tag it is written in.
+        tag: String,
+    },
     /// A comma outside brackets in a type's one math value, its content or
     /// an attribute (`doenet-e0098`, LISTS-1.7): the message says what to write
     /// instead (`one_value::comma_message`).

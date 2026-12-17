@@ -235,6 +235,22 @@ impl<'a> Planning<'a> {
             match piece {
                 ListPiece::Text(text) => entries.push(ListEntry::Text(k as u32, text)),
                 ListPiece::Math(frags) => entries.push(ListEntry::Math(self.piece_math(&frags)?)),
+                // An input written as an item stands for a value, which it
+                // isn't: an error at the input, which shows the blank
+                // (REFERENCES-1.11), as written alone or as a group's one
+                // component.
+                ListPiece::Element(p) if let Some(input) = self.written_input(t, p) => {
+                    let (node, tag) = input;
+                    let own = self.rd.own_row(t, e).component_type.tag();
+                    self.ar.error_at(
+                        node,
+                        &Error::InputNotShown {
+                            input: tag.into(),
+                            tag: own.into(),
+                        },
+                    );
+                    entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                }
                 ListPiece::Reference(p) | ListPiece::Element(p) => match self.group_item(t, p) {
                     // A group of one is its component (ADR 0076 §5): the
                     // entry reads it, as written where it is.
@@ -268,11 +284,7 @@ impl<'a> Planning<'a> {
                         if node != NodeId::NONE {
                             self.ar.error_at(node, &Error::ListOfLists);
                         }
-                        let mut q = self.ar.refs[p.index()].clone();
-                        q.steps = vec![Step::Nothing];
-                        q.prop = None;
-                        q.entries.clear();
-                        entries.push(ListEntry::Ref(self.ar.push_ref(q)));
+                        entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
                     Some(GroupItem::Several { .. }) | None => {
                         self.push_spliced(t, e, p, &mut entries)
@@ -282,6 +294,31 @@ impl<'a> Planning<'a> {
         }
         entries.truncate(cut_at(entries.len(), max));
         Ok(entries)
+    }
+
+    /// A reference like `p` that names nothing: one blank entry (ADR 0046).
+    fn nothing_ref(&mut self, p: RefId) -> RefId {
+        let mut q = self.ar.refs[p.index()].clone();
+        q.steps = vec![Step::Nothing];
+        q.prop = None;
+        q.entries.clear();
+        self.ar.push_ref(q)
+    }
+
+    /// The node and tag of the input written element reference `p` names,
+    /// alone or as a written group's one component.
+    fn written_input(&self, t: TemplateId, p: RefId) -> Option<(NodeId, &'static str)> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let mut el = self.rd.referent_row(rt, x);
+        if let Some(GroupItem::One(path)) = self.group_holds(rt, el) {
+            el = self.rd.referent_row(rt, *path.last()?);
+        }
+        (el.component_type.is_input() && el.node != NodeId::NONE)
+            .then(|| (el.node, el.component_type.tag()))
     }
 
     /// The entries reference `p` among list `e`'s children contributes,
@@ -328,7 +365,12 @@ impl<'a> Planning<'a> {
         {
             return None;
         }
-        let mut comps = el.children.iter().filter(|c| !matches!(c, Child::Text(_)));
+        // Text that is not blank is one of what the group holds: with a
+        // component beside it, the group holds several.
+        let mut comps = el.children.iter().filter(|c| match c {
+            Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
+            _ => true,
+        });
         match (comps.next(), comps.next()) {
             (None, _) => None,
             (Some(Child::Elem(y)), None) => {
