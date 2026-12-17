@@ -108,10 +108,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
     cells:
         ref: "#3163"
-        reason: "displayWithCommas is not supported"
+        reason: "the math shows 2, 3: the brackets around the sequence are dropped"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<sequence from=\"2\" to=\"3\"'
 ```
 
 ```yaml case
@@ -125,12 +124,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3163"
-        reason: "displayWithCommas is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group displayWithCommas><text>a</text>'
 ```
 
 ```yaml case
@@ -1083,7 +1076,7 @@ doenetML: <list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems<
 expect: { shows: "(1, 2), (0, 3) 2" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3445"
         reason: 'unsupported: a <list type="vector">'
         fails:
             - "after the load: shows"
@@ -1581,7 +1574,7 @@ steps:
       expect: { shows: "[(5, 6)] (5, 6), (3, 4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3444"
         reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
         fails:
             - "after the load: shows"
@@ -1602,7 +1595,7 @@ steps:
       expect: { shows: "[(5, 6)] [graph]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3444"
         reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
         fails:
             - "after the load: shows"
@@ -2122,6 +2115,23 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\" type=\"interval\"'
 ```
 
+```yaml case
+name: each entry of a point list is drawn as a point
+doenetML: <graph><list type="point" name="Ps">(1,2) (3,4)</list></graph>
+expect:
+    shows: "[graph: point, point]"
+    renders:
+        Ps[1]: { kind: point, coords: [1, 2], movable: true }
+        Ps[2]: { kind: point, coords: [3, 4], movable: true }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "Ps[1] does not resolve: a list's entry is not a component"
+        fails:
+            - "after the load: renders Ps[1]: it does not resolve"
+            - "after the load: renders Ps[2]: it does not resolve"
+```
+
 ### LISTS-2.9: a list in brackets is its items written there
 
 **Rule.** In a math, `($l)` is a tuple of the list's items, `[$l]` an array, `{$l}` a set and
@@ -2235,7 +2245,7 @@ doenetML: <point name="P">(3,4)</point><list type="vector">$P</list>
 expect: { shows: "(3, 4) (3, 4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3445"
         reason: 'unsupported: a <list type="vector">'
         fails:
             - "after the load: shows"

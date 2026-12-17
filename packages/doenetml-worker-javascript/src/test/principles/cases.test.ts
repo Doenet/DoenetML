@@ -14,7 +14,8 @@
  * ("Cases"); the tag specs' use of it is in `docs/tags/README.md`.
  *
  * - A case passes when every check after the load and after each step holds.
- * - A case listed under its core in `expectedFailures` (`js`, `cells`) must
+ * - A case listed under its core in `expectedFailures` (`js`, `cells`), or
+ *   for the core API in `CELLS_API_GAPS` (`./cellsApiFixes.ts`), must
  *   fail as its `fails` names (`./namedFailures.ts`): if it passes, fails
  *   in a way `fails` doesn't name, or no longer fails in a way it names,
  *   the test fails, so the lists stay true.
@@ -40,10 +41,23 @@ import type { PrincipleId } from "./registry";
 import { namedFailuresProblem } from "./namedFailures";
 import { runCase } from "./runCase";
 import { readCaseFiles, type Case } from "./specCases";
-import { CELLS_API_FIXES, fixKey } from "./cellsApiFixes";
+import { CELLS_API_FIXES, CELLS_API_GAPS, fixKey } from "./cellsApiFixes";
 
 // The cases, and the files they come from: `./specCases.ts`.
 const caseFiles = readCaseFiles();
+
+/** The failure `coreName` is expected to have on case `c`, if any: the
+ * core API's own gap (`CELLS_API_GAPS`) for `cellsApi`, else the listed
+ * failure of the core it is judged as. A fix of the API's
+ * (`CELLS_API_FIXES`) expects none. */
+function expectedFailure(coreName: RunCore, caseFile: string, c: Case) {
+    if (coreName === "cellsApi") {
+        const key = fixKey(caseFile, c.name);
+        if (CELLS_API_FIXES[key]) return undefined;
+        if (CELLS_API_GAPS[key]) return CELLS_API_GAPS[key];
+    }
+    return c.expectedFailures?.[judgedAs(coreName)];
+}
 
 /** Each case's result, appended to `PRINCIPLE_CASES_REPORT` when it is set:
  * the core, the result and the case's file and name, then its failure
@@ -56,7 +70,7 @@ function report(
 ) {
     const reportFile = process.env.PRINCIPLE_CASES_REPORT;
     if (!reportFile) return;
-    const expected = c.expectedFailures?.[judgedAs(coreName)];
+    const expected = expectedFailure(coreName, caseFile, c);
     const result =
         failures.length === 0
             ? expected
@@ -76,15 +90,18 @@ function report(
     );
 }
 
-describe("CELLS_API_FIXES", () => {
-    it("names only cases that exist", () => {
+describe("CELLS_API_FIXES and CELLS_API_GAPS", () => {
+    it("name only cases that exist", () => {
         const keys = new Set(
             caseFiles.flatMap(({ file, cases }) =>
                 cases.map((c) => fixKey(file, c.name)),
             ),
         );
         expect(
-            Object.keys(CELLS_API_FIXES).filter((key) => !keys.has(key)),
+            [
+                ...Object.keys(CELLS_API_FIXES),
+                ...Object.keys(CELLS_API_GAPS),
+            ].filter((key) => !keys.has(key)),
         ).toEqual([]);
     });
 });
@@ -108,10 +125,14 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                                     ? CELLS_API_FIXES[fixKey(file, c.name)]
                                     : undefined;
                             // A fix of the API's passes where the cells
-                            // core's marker says it fails.
-                            const expected = fix
-                                ? undefined
-                                : c.expectedFailures?.[judgedAs(coreName)];
+                            // core's marker says it fails; a gap of the
+                            // API's fails where the cells core passes.
+                            const expected = expectedFailure(coreName, file, c);
+                            const expectedUnder =
+                                coreName === "cellsApi" &&
+                                CELLS_API_GAPS[fixKey(file, c.name)]
+                                    ? "CELLS_API_GAPS"
+                                    : `expectedFailures.${judgedAs(coreName)}`;
                             it(
                                 `${ids.join(", ")}: ${c.name}`,
                                 { tags: principle(...ids) },
@@ -131,7 +152,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                                         const problem = namedFailuresProblem(
                                             failures,
                                             expected,
-                                            `expectedFailures.${judgedAs(coreName)}`,
+                                            expectedUnder,
                                         );
                                         // Thrown whole: an assertion's
                                         // message would be cut short.

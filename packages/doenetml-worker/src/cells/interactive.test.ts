@@ -330,7 +330,8 @@ const EXPECTED_REQUESTS = [
     "booleanInput.value",
     "mathInput.expr",
     "mathInput.value",
-    "textInput.value",
+    // A textInput's typing and entering are core actions (#3277), not
+    // requests on its value.
     "slider.value",
     "choiceInput.selectedIndex",
     "hint.open",
@@ -388,7 +389,7 @@ const EXPECTED_READS = [
     "booleanInput.value",
     "boolean.value",
     "mathInput.expr",
-    "textInput.value",
+    "textInput.immediateValue",
     "slider.step",
     "choiceInput.selectedIndex",
     "hint.open",
@@ -761,6 +762,45 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
             numSubmissions: 2,
             justSubmitted: true,
         });
+    });
+
+    // #3277: a textInput's typing is its immediateValue and moves `value`
+    // only when entered; a math input's Enter or blur, sent without text,
+    // enters its edit and parses no text "undefined".
+    it("typing moves a typed input's value only when entered", async () => {
+        const bridge = await loadCellsDocument(
+            normalizeDocumentDast(
+                lezerToDast(
+                    `<textInput name="ti" prefill="a"/><text name="t">$ti</text>
+<mathInput name="mi" prefill="x"/>`,
+                ),
+            ),
+        );
+        const elements = () => bridge.flatDast().elements as any[];
+        const idOf = (name: string) =>
+            bridge._idByComponent.get(bridge.core.resolve_path(name))!;
+        const props = (name: string) => elements()[idOf(name)].data.props;
+        const text = (name: string): string => props(name).value;
+        const act = (
+            component: string,
+            name: string,
+            actionName: string,
+            args: Record<string, unknown>,
+        ) =>
+            bridge.dispatch({
+                component,
+                actionName,
+                componentIdx: idOf(name),
+                args,
+            });
+        act("textInput", "ti", "updateImmediateValue", { text: "ab" });
+        expect(props("ti").immediateValue).toBe("ab");
+        expect(text("t")).toBe("a");
+        act("textInput", "ti", "updateValue", {});
+        expect(text("t")).toBe("ab");
+
+        act("mathInput", "mi", "updateValue", {});
+        expect(props("mi").text).toBe("x");
     });
 
     it("a circuit's first box holds 1 and is disabled", async () => {

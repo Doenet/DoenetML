@@ -48,8 +48,8 @@ component! {
         draggable: by_planner { rendered },
         // 1 when the author hides it.
         hide: by_planner { rendered },
-        // Its function's variable, which a renderer names the iterates by
-        // (`x_1`).
+        // The symbol a renderer names the iterates by (`x_1`): its
+        // `variable`, else its function's.
         variable: by_planner { rendered },
         // Its function's curve, drawn with it: 1 when it has a function,
         // and its samples over the graph's x-range cut to the function's
@@ -73,6 +73,8 @@ component! {
         // iterate values, `x_0` the initial point's `x` and `x_k` vertex
         // `2 k - 1`'s `y`: each the missing value past its length.
         sequences: [correctVertices, iterateValues],
+        // As many iterate values as `numIterateValues` says.
+        sequence_live: [iterateValues: numIterateValues],
     }
     alternate_names {
         numVertices: numPoints,
@@ -89,6 +91,7 @@ component! {
         numIterationsRequired: Scalar,
         draggable: Flag(true),
         hide: Flag(false),
+        variable: Math,
     }
     params {
         // The initial point's coordinates when no attribute gives it.
@@ -206,6 +209,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => None,
     };
+
+    // The symbol the iterates are named by: `variable` when written,
+    // which changes nothing iterated, else the function's.
+    if let Some(nodes) = attrs.variable.as_deref() {
+        let mt = ctx.math_text(nodes)?;
+        let id = ctx.sym_math(nodes, &mt)?;
+        function_curve[0] = Wire::from(Source::sym_expr(id, crate::program::Post::None));
+    }
 
     // Where a vertex not yet placed starts: `defaultPoint`, else the
     // graph's center, else the origin.

@@ -221,8 +221,9 @@ pub enum SymKind {
     /// value), period (input 1) and least and greatest index (inputs 2 and
     /// 3, numbers): the engine's `discrete_infinite_set`
     /// ([`crate::sym::Engine::periodic_set`]), then 1 when two offsets
-    /// differ by a multiple of the period. Inputs 0 and 1 may be numbers
-    /// or math cells. No inverse.
+    /// differ by a multiple of the period, then its `asList` over the
+    /// indices from input 4 to input 5 ([`crate::sym::Engine::periodic_list`]).
+    /// Inputs 0 and 1 may be numbers or math cells. No inverse.
     PeriodicSet {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
@@ -946,7 +947,7 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::LineCoeffs => 3,
             SymKind::MatchPattern { .. } => 2,
-            SymKind::PeriodicSet { .. } => 2,
+            SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { n } => {
                 1 + crate::sym::interpolate::PIECE_OUT
                     * crate::sym::interpolate::max_pieces(n as usize)
@@ -1130,7 +1131,8 @@ impl SymKind {
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
                 | SymKind::MathOnBlank
-                // Its first output, the set; the second a number.
+                // Its first output, the set; the second a number; the
+                // third its listing.
                 | SymKind::PeriodicSet { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
@@ -1328,7 +1330,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
-            OpSpec::Sym(SymKind::PeriodicSet { .. }) => 4,
+            OpSpec::Sym(SymKind::PeriodicSet { .. }) => 6,
             _ => unreachable!(),
         }
     }

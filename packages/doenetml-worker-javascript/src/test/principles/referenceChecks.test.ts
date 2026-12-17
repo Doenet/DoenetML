@@ -363,34 +363,29 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 });
 
                 // `$ti` is the input's value, not its immediate value, so an
-                // edit typed and not entered isn't in it. The cells core keeps
-                // no separate immediate value, so there the edit reads as
-                // entered: a known gap, #3277.
-                (coreName === "cells" ? it.fails : it)(
-                    "doesn't read an edit typed and not entered as entered",
-                    async () => {
-                        const site = { ref: "$ti" };
-                        const { core, read } = await load(
-                            '<textInput name="ti"/><p>$ti</p>',
-                            [site],
-                        );
-                        try {
-                            const ti = await core.resolvePath("ti");
-                            if (ti.status !== "resolved") throw Error("no ti");
-                            await core.dispatchAction({
-                                componentIdx: ti.component.componentIdx,
-                                actionName: "updateImmediateValue",
-                                args: { text: "hello" },
-                            });
-                            expect(valueMatches("", await read(site))).eq(true);
-                            expect(
-                                canonicalShows(shows(await core.getFlatDast())),
-                            ).eq("[hello]");
-                        } finally {
-                            await core.terminate();
-                        }
-                    },
-                );
+                // edit typed and not entered isn't in it.
+                it("doesn't read an edit typed and not entered as entered", async () => {
+                    const site = { ref: "$ti" };
+                    const { core, read } = await load(
+                        '<textInput name="ti"/><p>$ti</p>',
+                        [site],
+                    );
+                    try {
+                        const ti = await core.resolvePath("ti");
+                        if (ti.status !== "resolved") throw Error("no ti");
+                        await core.dispatchAction({
+                            componentIdx: ti.component.componentIdx,
+                            actionName: "updateImmediateValue",
+                            args: { text: "hello" },
+                        });
+                        expect(valueMatches("", await read(site))).eq(true);
+                        expect(
+                            canonicalShows(shows(await core.getFlatDast())),
+                        ).eq("[hello]");
+                    } finally {
+                        await core.terminate();
+                    }
+                });
             });
         }
     },

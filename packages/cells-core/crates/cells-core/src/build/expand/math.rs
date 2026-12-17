@@ -290,13 +290,30 @@ impl<'c> Builder<'c> {
         if comp == CompIdx::NONE {
             return None;
         }
-        let pi = slot.index() - self.slot_base[comp.index()].index();
+        let pi = self.slots().port_of(comp, slot);
         let crate::components::ExprOf { at, when } =
             self.components.component_type[comp.index()].expr_of(pi)?;
         let when = usize::from(when);
-        (when < self.slots().n_public(comp)
-            && self.value_type(self.slot(comp, when)) == ValueType::Math)
+        (when < self.slots().n_public(comp) && self.port_value_type(comp, when) == ValueType::Math)
             .then(|| self.slot(comp, usize::from(at)))
+    }
+
+    /// What port `pi` of `comp` holds: its template port's type, which an
+    /// elided port has though it has no slot (ADR 0123).
+    pub(in crate::build) fn port_value_type(&self, comp: CompIdx, pi: usize) -> ValueType {
+        let i = self.comp_instance[comp.index()];
+        if self.elided_ports[comp.index()] == 0 || i.is_none() {
+            return self.value_type(self.slot(comp, pi));
+        }
+        let inst = self.instances[i.index()];
+        let off = self.compiled.plans.templates[inst.template.index()]
+            .sealed
+            .elems[inst.elem.index()]
+        .slot_off;
+        self.compiled
+            .plans
+            .port_type(inst.template.index(), off.offset(pi))
+            .value_type()
     }
 
     /// What the cell of `slot` will hold: its template port's type, read
@@ -346,11 +363,11 @@ impl<'c> Builder<'c> {
         let Some(members) = self.stand_ins.get(&comp) else {
             return ValueType::Number;
         };
-        let pi = slot.get() - self.slot_base[comp.index()].get();
+        let pi = self.slots().port_of(comp, slot) as u32;
         let mut kind = ValueType::Number;
         for &m in members {
             if (pi as usize) < self.slots().n_public(m) {
-                let t = self.slot_base[m.index()].offset(pi as usize);
+                let t = self.slot(m, pi as usize);
                 match self.value_type_within(t, depth - 1) {
                     ValueType::Number => {}
                     k => kind = k,

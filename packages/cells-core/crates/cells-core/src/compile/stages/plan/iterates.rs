@@ -601,10 +601,21 @@ impl<'a> Planning<'a> {
             });
             (count, props)
         } else {
-            // A static sequence: as many iterations as it has entries,
-            // the item's value its entry `i`.
-            let Splice::Entries(n) = self.splice(t, e, fp) else {
-                return None;
+            // A static sequence: as many iterations as it has entries; a
+            // named sequence with a live length of its own (a cobweb's
+            // `iterateValues`): as many as that length. Either way the
+            // item's value is its entry `i`.
+            let count = match self.live_sequence_count(ty, &base) {
+                Some(count) => {
+                    crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+                    count
+                }
+                None => {
+                    let Splice::Entries(n) = self.splice(t, e, fp) else {
+                        return None;
+                    };
+                    Source::constant(n as f64)
+                }
             };
             let props = item.and_then(|it| {
                 let [port] = it.entry_ports()[..] else {
@@ -654,7 +665,7 @@ impl<'a> Planning<'a> {
                         .collect::<Vec<_>>(),
                 )
             });
-            (Source::constant(n as f64), props)
+            (count, props)
         };
         let hide = self.repeat_hide(t, e);
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
@@ -667,5 +678,26 @@ impl<'a> Planning<'a> {
             self.tables[sub.index()].plans[0].props = props;
         }
         Some(())
+    }
+
+    /// The live length of the named sequence `base` names as a whole,
+    /// when it has one of its own ([`crate::components::ListProp::sequence_lives`]),
+    /// as a reference to the prop holding it.
+    fn live_sequence_count(&mut self, ty: ComponentType, base: &RefPlan) -> Option<Source> {
+        if !base.entries.is_empty() {
+            return None;
+        }
+        let PropSel::At(PropAt::Sequence(k)) = base.prop?.sel else {
+            return None;
+        };
+        let list = ty.def().list.as_ref()?;
+        let name = *list.sequences.get(k)?;
+        let &(_, live) = list.sequence_lives.iter().find(|(s, _)| *s == name)?;
+        let mut counted = base.clone();
+        counted.prop = Some(RefProp::of(
+            ty,
+            PropSel::At(PropAt::Position(ty.prop_index(live)?)),
+        ));
+        Some(Source::reference(self.ar.push_ref(counted)))
     }
 }

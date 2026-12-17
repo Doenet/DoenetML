@@ -468,7 +468,12 @@ fn lists_tuples_and_a_list_from_its_scalar() {
 /// combined props and its list's names.
 fn prop_names(t: ComponentType) -> Vec<&'static str> {
     let def = t.def();
-    let mut names: Vec<&'static str> = t.prop_defs().iter().map(|p| p.name).collect();
+    let mut names: Vec<&'static str> = t
+        .prop_defs()
+        .iter()
+        .filter(|p| !p.private)
+        .map(|p| p.name)
+        .collect();
     names.extend(def.combined_props.iter().map(|(n, _)| *n));
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
@@ -541,6 +546,10 @@ fn a_props_type_agrees_with_how_it_is_held() {
     use crate::components::{AttrKind, PropFrom};
     for &t in ComponentType::ALL {
         for (i, p) in t.prop_defs().iter().enumerate() {
+            // The core's own bookkeeping has no author type.
+            if p.private {
+                continue;
+            }
             let ty = t.prop_type(p.name);
             let at = format!("{t:?}.{} is {ty:?}", p.name);
             if p.text {
