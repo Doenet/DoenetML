@@ -1504,6 +1504,7 @@ export const CONTRACTS: Record<string, Contract> = {
             xMax: r.num(c, "xmax"),
             yMin: r.num(c, "ymin"),
             yMax: r.num(c, "ymax"),
+            ...graphDisplay(r, c),
         }),
     },
     line: lineContract(),
@@ -2927,6 +2928,34 @@ function mediaLayout(r: Reads, c: number) {
         displayMode: r.text(c, "displayMode"),
         shortDescription: shortDescription(r.table, c),
         hidden: false,
+    };
+}
+
+/** How a graph is laid out and what it shows (#3345), by the current
+ * core's names: its width in pixels, from the size the core settled, and
+ * its ratio, as an image's (ADR 0078); which axes, ticks and tick labels
+ * it draws; whether it has a border and navigation buttons; whether a pan
+ * or a zoom is refused (`fixAxes`); and its grid: `none`, `medium`,
+ * `dense`, or its two spacings. */
+function graphDisplay(r: Reads, c: number): Record<string, unknown> {
+    const xSpacing = r.num(c, "xGridSpacing");
+    const ySpacing = r.num(c, "yGridSpacing");
+    const spaced = Number.isFinite(xSpacing) && Number.isFinite(ySpacing);
+    return {
+        width: { size: r.num(c, "width"), isAbsolute: true },
+        aspectRatio: r.num(c, "aspectRatio"),
+        horizontalAlign: r.text(c, "horizontalAlign"),
+        displayMode: r.text(c, "displayMode"),
+        showBorder: r.bool(c, "showBorder"),
+        showNavigation: r.bool(c, "showNavigation"),
+        fixAxes: r.bool(c, "fixAxes"),
+        displayXAxis: r.bool(c, "displayXAxis"),
+        displayYAxis: r.bool(c, "displayYAxis"),
+        displayXAxisTicks: r.bool(c, "displayXAxisTicks"),
+        displayYAxisTicks: r.bool(c, "displayYAxisTicks"),
+        displayXAxisTickLabels: r.bool(c, "displayXAxisTickLabels"),
+        displayYAxisTickLabels: r.bool(c, "displayYAxisTickLabels"),
+        grid: spaced ? [xSpacing, ySpacing] : r.text(c, "grid"),
     };
 }
 

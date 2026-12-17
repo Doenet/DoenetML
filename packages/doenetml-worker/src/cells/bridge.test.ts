@@ -149,6 +149,62 @@ describe("flat DAST", () => {
         ]);
     });
 
+    it("sends how a graph is laid out and what it shows (#3345)", async () => {
+        const props = async (source: string) => {
+            const root = (await load(source)).flatDast();
+            return (byName(root, "graph")[0] as any).data.props;
+        };
+        // Its defaults: both axes with ticks and labels, a border and
+        // navigation, no grid, a medium square centered.
+        expect(await props(`<graph />`)).toMatchObject({
+            width: { size: 425, isAbsolute: true },
+            aspectRatio: 1,
+            horizontalAlign: "center",
+            displayMode: "block",
+            showBorder: true,
+            showNavigation: true,
+            fixAxes: false,
+            displayXAxis: true,
+            displayYAxis: true,
+            displayXAxisTicks: true,
+            displayYAxisTicks: true,
+            displayXAxisTickLabels: true,
+            displayYAxisTickLabels: true,
+            grid: "none",
+        });
+        expect(
+            await props(`<graph grid="medium" fixAxes displayXAxis="false"
+showNavigation="false" size="small" aspectRatio="2" horizontalAlign="right"
+showBorder="false" displayMode="inline" />`),
+        ).toMatchObject({
+            width: { size: 255, isAbsolute: true },
+            aspectRatio: 2,
+            horizontalAlign: "right",
+            displayMode: "inline",
+            showBorder: false,
+            showNavigation: false,
+            fixAxes: true,
+            displayXAxis: false,
+            grid: "medium",
+        });
+        // A grid of two spacings is sent as them; a tick label hidden with
+        // its axis's ticks.
+        expect(
+            await props(`<graph grid="2 5" displayYAxisTicks="false" />`),
+        ).toMatchObject({
+            grid: [2, 5],
+            displayYAxisTicks: false,
+            displayYAxisTickLabels: false,
+            displayXAxisTickLabels: true,
+        });
+        expect(await props(`<graph grid />`)).toMatchObject({ grid: "medium" });
+        // A setting a reference gives is the referent's value.
+        expect(
+            await props(`<boolean name="b">false</boolean>
+<graph fixAxes="$b" displayXAxis="$b" />`),
+        ).toMatchObject({ fixAxes: false, displayXAxis: false });
+    });
+
     it("draws a math holding a value with entries, and an interval, as a math (ADR 0041)", async () => {
         const bridge = await load(`<math>{1, x}</math>
 <math>[1, 2)</math>
