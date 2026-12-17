@@ -180,6 +180,12 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("numMaxima", Is(C::Integer)),
     ("numExtrema", Is(C::Integer)),
     ("count", Is(C::Integer)),
+    // A repeat's or a list's count, as the current core names it.
+    ("numItems", Is(C::Integer)),
+    // The most entries a list keeps.
+    ("maxNumber", Is(C::Number)),
+    // A section's own place among its siblings.
+    ("ownNumber", Is(C::Integer)),
     ("number", Is(C::Integer)),
     ("matrixSize", ListOf(C::Integer)),
     // A value's text, an expression.
@@ -332,7 +338,6 @@ impl ComponentType {
         match self {
             Document
             | P
-            | ShortDescription
             | Error
             | Hint
             | Setup
@@ -527,7 +532,7 @@ impl ComponentType {
                 ("revealAll", Is(Boolean)),
                 ("hideFutureSections", Is(Boolean)),
             ],
-            Label => &[("value", Is(Text))],
+            Label | ShortDescription => &[("value", Is(Text))],
             // markup-text group (ADR 0119).
             Annotation => &[
                 ("speech", Is(Text)),
@@ -961,7 +966,7 @@ impl ComponentType {
 
             // Lists and structure.
             ConditionalContent => &[("choice", Is(Integer))],
-            Collect => &[("maxNumber", Is(Number))],
+            Collect => &[],
             Case => &[("active", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
@@ -1003,7 +1008,6 @@ impl ComponentType {
             // The order its items are shown in (ADR 0053).
             Sort | Shuffle => &[
                 ("componentOrder", ListOf(Integer)),
-                ("numItems", Is(Integer)),
                 ("inOrderOfComponents", Is(Boolean)),
             ],
             Intersection => &[],
@@ -1020,8 +1024,8 @@ impl ComponentType {
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
             ],
-            // How many items it holds (LISTS-2.5).
-            ItemList => &[("numItems", Is(Integer))],
+            // How many items it holds (LISTS-2.5): `numItems`, as COMMON.
+            ItemList => &[],
             // What it counts into, of its `type` (ADR 0078).
             Tally => &[("categories", ByElement)],
             SampleMultivariateRandomNumber => &[

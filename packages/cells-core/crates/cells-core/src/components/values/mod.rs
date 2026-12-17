@@ -103,6 +103,9 @@ macro_rules! value_list {
                 props {
                     numComponents: list_len { rendered },
                     text: by_planner { text },
+                    // The most entries it keeps, as written (infinity
+                    // unless given).
+                    maxNumber: by_planner,
                     // Shown neither drawn nor in its parent's text; planned
                     // as a display setting is (ADR 0071).
                     hide: display,
@@ -132,10 +135,12 @@ macro_rules! value_list {
             /// text from its entries ([`joined_entries`]).
             fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
                 let attrs = Attrs::of(ctx.record());
-                let (mut wiring, n) = plan_list(ctx, attrs.children, attrs.maxNumber?)?;
+                let max_number = attrs.maxNumber?;
+                let (mut wiring, n) = plan_list(ctx, attrs.children, max_number)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
                 wiring.set_planned(Planned {
                     text: joined_entries(&wiring, n, booleans).into(),
+                    maxNumber: Wire::constant(max_number),
                 });
                 Ok(wiring)
             }

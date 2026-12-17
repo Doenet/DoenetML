@@ -256,6 +256,7 @@ impl<'a> Planning<'a> {
         }
         self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
             count: Source::reference(fp),
+            numItems: Source::own(prop::repeat_for::Props::PORTS.count),
             hide: self.repeat_hide(t, e),
         }
         .into_vec();
@@ -408,8 +409,12 @@ impl<'a> Planning<'a> {
                 )
             });
             let hide = self.repeat_hide(t, e);
-            self.tables[t.index()].plans[e.index()].props =
-                prop::repeat_for::Props { count, hide }.into_vec();
+            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+                count,
+                numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                hide,
+            }
+            .into_vec();
             if let Some(props) = props {
                 self.tables[sub.index()].plans[0].props = props;
             }
@@ -525,8 +530,12 @@ impl<'a> Planning<'a> {
             (Source::constant(n as f64), props)
         };
         let hide = self.repeat_hide(t, e);
-        self.tables[t.index()].plans[e.index()].props =
-            prop::repeat_for::Props { count, hide }.into_vec();
+        self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+            count,
+            numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+            hide,
+        }
+        .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
         }

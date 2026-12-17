@@ -130,7 +130,7 @@ fn of_reference(
 
 /// The text of reference `p` among other content: a static sequence's
 /// entries joined, a value its text ([`shown`]), a text itself.
-fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     if let Some(entries) = ctx.reference_entries(p) {
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
         return super::joined(wiring, entries, kind == Some(ValueKind::Boolean));

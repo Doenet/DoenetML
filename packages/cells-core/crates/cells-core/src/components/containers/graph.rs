@@ -75,6 +75,9 @@ component! {
         yMin: ymin,
         yMax: ymax,
     }
+    // Which renderer draws it (`doenet`, `prefigure`): presentation, as
+    // written (ADR 0089).
+    presentation { renderer }
     // How it is laid out and what it shows, which the renderer reads.
     attributes {
         xmin: Value,

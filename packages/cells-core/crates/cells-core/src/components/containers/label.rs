@@ -34,9 +34,18 @@ component! {
     planner: Plan(plan),
 }
 
-/// Its value: its children's text joined ([`PlanCtx::children_joined`]).
-fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+/// Its value: its children's text joined ([`PlanCtx::children_joined`]):
+/// a label's, and a short description's.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
+    // One literal text is a given value, which a change written through
+    // a reference to it (`<textInput>$P.label</textInput>`) sets, as a
+    // `<text>`'s is (INHERITANCE-2.1).
+    if let Some(id) = ctx.sole_literal_text() {
+        let value = Wire::given_text(GivenId::Children(0), id);
+        wiring.set_planned(Planned { value });
+        return Ok(wiring);
+    }
     let value = match ctx.children_joined(&mut wiring)? {
         Some(source) => Wire::from(source),
         None => Wire::absent(),

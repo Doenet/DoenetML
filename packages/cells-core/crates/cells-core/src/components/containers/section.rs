@@ -55,6 +55,9 @@ component! {
         weight: attr(1.0),
         aggregateScores: by_planner,
         number: aggregate(Count, SectionsThrough) { rendered },
+        // Its own place among its siblings, `number`, as the current core
+        // names it; `sectionNumber` is the full number shown (#2994).
+        ownNumber: computed(OpSpec::Copy, [number]),
         includeParentNumber: by_planner { rendered },
         label: by_planner { rendered },
         // Whether it is an item of its parent's list, always (a part), and
