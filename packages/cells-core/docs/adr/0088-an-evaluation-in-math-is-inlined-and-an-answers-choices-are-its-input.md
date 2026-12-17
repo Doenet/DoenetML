@@ -128,3 +128,38 @@ Done 2026-11-26, all four. Tested by `tests/inlined_evaluations.rs`,
 `tests/choice_input.rs`, `tests/variants.rs` and the parity files
 `evaluate.test.ts`, `functionTag.test.ts`, `answer.test.ts` and
 `choiceinput.test.ts`.
+
+## Amendment: an evaluation no formula inlines is a leaf, 2026-12-17
+
+An evaluation of a function decision 2 does not inline was refused
+where it was written: a `<function extend="$ode.numericalSolution1">`
+evaluated in math, or `$$ode.numericalSolutions[1]($t)` as an answer's
+content (#3394). It is now a leaf of the expression. Whether an
+evaluation inlines is judged when outlining, before names resolve, by
+its syntax alone (`SourceReader::evaluation_inlines`):
+
+- the `<evaluate>` has no attribute but `function` and `input`;
+- its `function` is one name, with no prop and no index;
+- every element of that name in the source is a `<function>` with none
+  of decision 2's attributes (`domain`, the interpolation attributes,
+  `numInputs`, `numOutputs`, `extend`, `copy`, `copyWithState`),
+  symbolic (`symbolic` absent or literally true), its `variables`
+  written out rather than a reference.
+
+Such an evaluation is inlined as before, and the rest of decision 2
+still applies to it: one that fails a check only planning can make (its
+formula reads a math, or captures a free symbol) is refused as before.
+Any other evaluation in a value position is built as an `<evaluate>`
+(ADR 0113's value elements, which it was kept out of), and the math or
+answer reads its value as it reads any value element's.
+
+The leaf is right for any function, so a plain function the syntax
+judges otherwise (an `extend` of a plain `<function>`, or a name shared
+with another element) costs a component and reads the same values;
+`components/values/evaluate.spec.rs` tests that against inlining, and an
+evaluation as an answer's content. What was refused for its syntax (a
+domain, interpolation, a function not symbolic, a `<derivative>`) is now
+a leaf (`tests/inlined_evaluations.rs`), a domain holding where
+inlining would have dropped it. An evaluation inside a condition, or
+in math read with `format`, `splitSymbols` or `functionSymbols`, stays
+refused.

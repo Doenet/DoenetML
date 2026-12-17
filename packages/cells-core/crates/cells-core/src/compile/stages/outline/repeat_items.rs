@@ -78,7 +78,8 @@ impl Outlining<'_> {
                 continue;
             }
             // Over a named sequence with a live length of its own (a
-            // cobweb's `iterateValues`), a number per entry.
+            // cobweb's `iterateValues`), a math per entry, as the current
+            // core makes one.
             let live_sequence = match self.ar.refs[p.index()].prop {
                 Some(rp) if rp.of == ty && self.ar.refs[p.index()].entries.is_empty() => {
                     match (rp.sel, ty.def().list.as_ref()) {
@@ -101,7 +102,7 @@ impl Outlining<'_> {
             // Over the value a math or a math input holds, a math value
             // per entry (ADR 0041, decision 2: inside the handle).
             let item = if live_sequence {
-                Some(crate::compile::stages::plan::item_type(EntryKind::Number))
+                Some(crate::compile::stages::plan::item_type(EntryKind::Math))
             } else {
                 match ty.def().item {
                     Some(item) => Some(item.ty),
