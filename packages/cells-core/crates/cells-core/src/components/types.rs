@@ -502,8 +502,9 @@ impl ComponentType {
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
 
-            // A label has its text to show (REFERENCES-2.2).
-            Label => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // A label has its text to show (REFERENCES-2.2), as a short
+            // description does (#2866).
+            Label | ShortDescription => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
                 ty: Text,
             })),
@@ -512,7 +513,6 @@ impl ComponentType {
             | P
             // A list of components is content holding them (LISTS-2.5).
             | ItemList
-            | ShortDescription
             | Error
             | Hint
             | Setup

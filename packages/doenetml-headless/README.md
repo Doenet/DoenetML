@@ -241,7 +241,11 @@ read the answers, the document credit and the diagnostics; read the variant
 count; serialize the state; optionally load a state into a running core
 (`loadState`, when `capabilities.loadState` is true); terminate. A core that
 cannot grade says so with `capabilities.grading` false, and its `getAnswers`
-and `getDocumentCredit` reject. A `HeadlessCoreFactory` makes cores and says
+and `getDocumentCredit` reject. A core can also say what a reference shows and
+is, written where the document doesn't have it (`showReference(ref, at)`),
+without changing the document; one that cannot says so with
+`capabilities.showReference` false, and its `showReference` rejects. A
+`HeadlessCoreFactory` makes cores and says
 which `data_format_version` they read, so a state is checked before a core is
 made from it.
 
