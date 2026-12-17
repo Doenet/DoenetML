@@ -155,7 +155,12 @@ async function createCore(
     }
 
     return {
-        capabilities: { loadState: false, grading: false },
+        // `showReference` (#3363) is not implemented on the cells core yet.
+        capabilities: {
+            loadState: false,
+            grading: false,
+            showReference: false,
+        },
         variantIndex: doc.variant.index,
         numVariants: doc.variant.count,
 
@@ -229,6 +234,12 @@ async function createCore(
         async getDocumentCredit() {
             throw Error(
                 "getDocumentCredit is not supported by the cells core (capabilities.grading is false).",
+            );
+        },
+
+        async showReference() {
+            throw Error(
+                "showReference is not supported by the cells core (capabilities.showReference is false).",
             );
         },
 
