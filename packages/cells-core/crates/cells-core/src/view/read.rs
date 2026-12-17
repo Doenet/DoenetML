@@ -49,6 +49,12 @@ impl<'d> Reader<'d> {
         }
     }
 
+    /// A reader of the same document whose reads nobody records: for a
+    /// value the bridge reads without recording (a label).
+    pub(crate) fn scratch(&self) -> Reader<'d> {
+        Reader::new(self.doc, self.ids.clone(), self.words.clone())
+    }
+
     /// The word for `tag` in the document's language, else `english`.
     pub(crate) fn word(&self, tag: &str, english: &str) -> String {
         self.words
@@ -214,8 +220,10 @@ pub(crate) fn governed_by_cascade(doc: &Document, c: CompIdx) -> bool {
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its
 /// referents whose `hide` cell is given (not NaN) says, so an extend of a
-/// hidden value is hidden unless it says `hide="false"` (ADR 0071). A
-/// collect's copy is hidden as the collect's `hide` says, when given.
+/// hidden value is hidden unless it says `hide="false"` (ADR 0071); one
+/// made from its referent's value, of another type, is shown wherever it
+/// is (INHERITANCE-1.5). A collect's copy is hidden as the collect's
+/// `hide` says, when given.
 pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let doc = r.doc;
     if let Some(p) = doc.parent(c)
@@ -235,7 +243,14 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         if !v.is_nan() {
             return v != 0.0;
         }
-        k = doc.components.referent(at);
+        // Made from its referent's value or a prop of it (`$mi` of an
+        // input), not an extend of it: shown wherever it is
+        // (INHERITANCE-1.5), as the core's `hidden_value` has it.
+        let referent = doc.components.referent(at);
+        if referent.is_some_and(|rf| doc.component_type(rf) != doc.component_type(at)) {
+            return false;
+        }
+        k = referent;
     }
     false
 }
