@@ -868,7 +868,80 @@ steps:
       expect: { shows: 2 2 }
 ```
 
+```yaml case
+name: an extend in another graph drags the original
+doenetML: |
+    <graph name="g1"><point name="P">(1,2)</point></graph>
+    <graph><point extend="$P" name="Q"/></graph>
+expect:
+    shows: "[graph: point] [graph: point]"
+    renders:
+        P: { coords: [1, 2] }
+        Q: { coords: [1, 2] }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect:
+          renders:
+              P: { coords: [3, 4] }
+              Q: { coords: [3, 4] }
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect:
+          renders:
+              P: { coords: [5, 6] }
+              Q: { coords: [5, 6] }
+```
+
 ---
+
+```yaml case
+name: an extend of a vector, in another graph and in a copy of that graph, drags the original, and the original them
+doenetML: |
+    <graph name="g1">
+      <vector name="v" tail="(-1,2)" head="(-2,3)"/>
+      <point name="A">(-4,7)</point>
+      <point name="B">(3,5)</point>
+      <vector name="w" tail="$A" head="$B"/>
+    </graph>
+    <graph name="g2">
+      <vector extend="$g1.v" name="v"/>
+      <vector extend="$g1.w" name="w"/>
+    </graph>
+    <graph extend="$g2" name="g3"/>
+expect:
+    renders:
+        g2.v: { tail: [-1, 2], head: [-2, 3] }
+        g3.w: { tail: [-4, 7], head: [3, 5] }
+steps:
+    - do: drag
+      name: g1.v
+      part: whole
+      to: [[5, -8], [4, -7]]
+      expect:
+          renders:
+              g2.v: { tail: [5, -8], head: [4, -7] }
+              g3.v: { tail: [5, -8], head: [4, -7] }
+    - do: drag
+      name: g3.v
+      part: whole
+      to: [[2, 6], [1, 7]]
+      expect:
+          renders:
+              g1.v: { tail: [2, 6], head: [1, 7] }
+              g2.v: { tail: [2, 6], head: [1, 7] }
+    - do: drag
+      name: g2.w
+      part: whole
+      to: [[0, 0], [7, -2]]
+      expect:
+          renders:
+              g1.A: { coords: [0, 0] }
+              g1.B: { coords: [7, -2] }
+              g3.w: { tail: [0, 0], head: [7, -2] }
+```
 
 ## What an extend may change
 
@@ -938,6 +1011,52 @@ expect: { shows: 1.2 1.2 }
 name: a reference to a label shows it again
 doenetML: <textInput name="ti" prefill="a"><label name="l">T</label></textInput><p>$l</p><p>$ti.label</p>
 expect: { shows: "[a] T T" }
+```
+
+```yaml case
+name: an extend of a point may change a coordinate, and the rest follow
+doenetML: <graph><point name="A" x="1" y="2"/><point extend="$A" name="A1" x="-1"/></graph>
+expect:
+    renders:
+        A: { coords: [1, 2] }
+        A1: { coords: [-1, 2] }
+```
+
+```yaml case
+name: an extend of a vector that writes its tail, head or displacement takes the rest from its source
+doenetML: |
+    <graph>
+      <vector name="v0"/>
+      <vector extend="$v0" head="(3,4)" name="v1"/>
+      <vector extend="$v1" tail="(-1,0)" name="v2"/>
+      <vector extend="$v0" tail="(2,-6)" name="v3"/>
+      <vector extend="$v3" displacement="(-3,4)" name="v4"/>
+      <vector extend="$v0" displacement="(5,-1)" name="v5"/>
+      <vector extend="$v5" head="(6,2)" name="v6"/>
+    </graph>
+expect:
+    renders:
+        v0: { tail: [0, 0], head: [1, 0] }
+        v1: { tail: [0, 0], head: [3, 4] }
+        v2: { tail: [-1, 0], head: [3, 4] }
+        v3: { tail: [2, -6], head: [3, -6] }
+        v4: { tail: [2, -6], head: [-1, -2] }
+        v5: { tail: [0, 0], head: [5, -1] }
+        v6: { tail: [1, 3], head: [6, 2] }
+steps:
+    - do: drag
+      name: v0
+      part: whole
+      to: [[1, 1], [2, 1]]
+      expect:
+          renders:
+              v0: { tail: [1, 1], head: [2, 1] }
+              v1: { tail: [1, 1], head: [3, 4] }
+              v2: { tail: [-1, 0], head: [3, 4] }
+              v3: { tail: [2, -6], head: [3, -6] }
+              v4: { tail: [2, -6], head: [-1, -2] }
+              v5: { tail: [1, 1], head: [6, 0] }
+              v6: { tail: [1, 3], head: [6, 2] }
 ```
 
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
@@ -1523,6 +1642,32 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$sec1.t"'
+```
+
+```yaml case
+name: a point inside a graph's extend, reached through the extend's name, drags the original
+doenetML: |
+    <graph name="g1"><point name="P">(1,2)</point></graph>
+    <graph name="g2" extend="$g1"/>
+expect:
+    references:
+        - { ref: $P.coords, value: "(1,2)" }
+        - { ref: $g2.P.coords, value: "(1,2)" }
+steps:
+    - do: drag
+      name: g2.P
+      to: [3, 4]
+      expect:
+          references:
+              - { ref: $P.coords, value: "(3,4)" }
+              - { ref: $g2.P.coords, value: "(3,4)" }
+    - do: drag
+      name: P
+      to: [-5, 6]
+      expect:
+          references:
+              - { ref: $P.coords, value: "(-5,6)" }
+              - { ref: $g2.P.coords, value: "(-5,6)" }
 ```
 
 ---

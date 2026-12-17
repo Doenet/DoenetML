@@ -1,9 +1,9 @@
 /**
  * The cells core's `HeadlessCore` (`@doenet/utils`) as a thin adapter over
  * the core API (ADR 0120, migration step 4): the principle cases and the
- * docs examples run through it beside the JavaScript core and the cells
- * worker's `HeadlessCore` (`doenetml-worker/src/cells/headless.ts`), which
- * it replaces in step 7.
+ * docs examples run the cells core only through it, beside the JavaScript
+ * core. The cells worker's `HeadlessCore` (`doenetml-worker/src/cells/
+ * headless.ts`), which it replaces in step 7, is no longer run by them.
  *
  * Every call goes through a `DoenetDocument` made with `render: false`, so
  * every property is computed and read. A renderer action becomes the
@@ -32,6 +32,7 @@ import { FATAL_PREFIX } from "./cells/document";
 import type {
     CallResult,
     DoenetDocument,
+    FlatDastRoot,
     Flags,
     PropChange,
     SavedState,
@@ -95,7 +96,13 @@ function failed(result: CallResult): Error {
 
 async function createCore(
     doc: DoenetDocument,
-    { doenetML, variantIndex = 1, flags = {}, savedState }: HeadlessCoreOptions,
+    {
+        doenetML,
+        variantIndex = 1,
+        flags = {},
+        savedState,
+        references,
+    }: HeadlessCoreOptions,
     dataFormatVersion: string,
 ): Promise<HeadlessCore> {
     const apiFlags: Flags = {};
@@ -119,6 +126,12 @@ async function createCore(
         source: doenetML,
         flags: apiFlags,
         variantIndex,
+        // The references `showReference` will be asked about, compiled with
+        // the document and apart from it.
+        references: (references ?? []).map(({ ref, at }) => ({
+            ref,
+            ...(at !== undefined ? { at } : {}),
+        })),
     });
     if (!loaded.ok) throw failed(loaded);
     if (saved) {
@@ -155,12 +168,7 @@ async function createCore(
     }
 
     return {
-        // `showReference` (#3363) is not implemented on the cells core yet.
-        capabilities: {
-            loadState: false,
-            grading: false,
-            showReference: false,
-        },
+        capabilities: { loadState: false, grading: false, showReference: true },
         variantIndex: doc.variant.index,
         numVariants: doc.variant.count,
 
@@ -222,7 +230,7 @@ async function createCore(
 
         async getFlatDast() {
             live();
-            return toHeadlessFlatDast(doc);
+            return toHeadlessFlatDast(doc.getFlatDast());
         },
 
         async getAnswers() {
@@ -237,10 +245,16 @@ async function createCore(
             );
         },
 
-        async showReference() {
-            throw Error(
-                "showReference is not supported by the cells core (capabilities.showReference is false).",
-            );
+        async showReference(ref, at) {
+            live();
+            const shown = doc.showReference(ref, at);
+            return {
+                flatDast: toHeadlessFlatDast(shown.flatDast),
+                value: shown.value,
+                diagnostics: shown.diagnostics as unknown as Awaited<
+                    ReturnType<HeadlessCore["showReference"]>
+                >["diagnostics"],
+            };
         },
 
         async getDiagnostics() {
@@ -397,10 +411,12 @@ function runAction(
     );
 }
 
-/** The document's flat DAST as `HeadlessCore` has it: elements in an
- * array by id, each element with its (empty) `attributes`. */
-function toHeadlessFlatDast(doc: DoenetDocument): HeadlessFlatDast {
-    const { children, elements } = doc.getFlatDast();
+/** A flat DAST as `HeadlessCore` has it: elements in an array by id, each
+ * element with its (empty) `attributes`. */
+function toHeadlessFlatDast({
+    children,
+    elements,
+}: FlatDastRoot): HeadlessFlatDast {
     const list: HeadlessFlatDast["elements"] = [];
     for (const [id, element] of Object.entries(elements)) {
         list[Number(id)] =

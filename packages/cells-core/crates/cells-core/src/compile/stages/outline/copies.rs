@@ -478,6 +478,18 @@ impl Outlining<'_> {
     pub(super) fn make_container_refs(&mut self) {
         let macros = std::mem::take(&mut self.work.macros);
         for (t, id) in macros {
+            // A reference site stays a `$ref` child: one that names a
+            // container is boxed (the build copies none), and nothing of
+            // the document is made in its place.
+            let site = self
+                .outlined(t)
+                .sites
+                .iter()
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id));
+            if site {
+                self.work.macros.push((t, id));
+                continue;
+            }
             match self.container_ref(t, id) {
                 Some(e) => self.replace_ref_child(t, id, e),
                 None => self.work.macros.push((t, id)),
@@ -556,6 +568,12 @@ impl Outlining<'_> {
         for ch in children.iter_mut() {
             if matches!(*ch, Child::Macro(k) if k == id) {
                 *ch = Child::Elem(e);
+            }
+        }
+        // A reference site, in no element's children, is the copy now.
+        for site in &mut self.outlined_mut(t).sites {
+            if matches!(site.child, Child::Macro(k) if k == id) {
+                site.child = Child::Elem(e);
             }
         }
     }

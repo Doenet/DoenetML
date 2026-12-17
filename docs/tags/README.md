@@ -2,7 +2,8 @@
 
 Each file here states what one tag does, `<tag>.md` for `<tag>` ([point.md](point.md) is the
 first), as statements with, under each, the cases that check it. The case runner runs
-every case on the JavaScript core and the cells core, the same runner as the principle cases'
+every case on the JavaScript core and the cells core (run through the core API), the same runner
+as the principle cases'
 (`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, under
 `Principle cases > <core> core > tags/<tag>.md`). The plan is #3250.
 
@@ -78,6 +79,13 @@ case moves between a principle file and a tag spec mechanically. In short:
   isn't text, and any key it doesn't know.
 - **Write a document of more than one line as a block**, `doenetML: |`, indented. Its trailing
   line break changes nothing a case checks.
+- **A refused change has a control.** A case that checks that a change was refused (a drag that
+  leaves a fixed point where it is, a typed value that snaps back, a click that does nothing) also
+  changes something movable in the same document, in a step of its own, the same kind of step if
+  it can (a point dragged, a value typed, a button clicked), and checks that it changed. Without
+  it, the case would pass just as well if the refused step were never sent. A case whose other
+  steps already change something has its control. The control is named `free` where the case
+  adds one for no other reason.
 
 `steps` are a list, each with its own `expect`:
 
@@ -131,7 +139,11 @@ a blank): check its `value` with a reference check, or what it `renders`, instea
 description the case is about: the others aren't compared. A point's are `kind`, `coords`,
 `label`, `labelHasLatex`, `labelPosition`, `movable` and `style` (its resolved colors, marker shape
 and size, whether it is filled, its opacity and its label's color), described in the principles'
-README ([Checks](../principles/README.md#checks)):
+README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`, `head`,
+`label`, `labelHasLatex`, `labelPosition`, `movable`, `headMovable`, `tailMovable` and `style`
+(its line's resolved colors, width, dash and opacity, and its label's color). A `drag` step takes
+a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
+head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does:
 
 ```yaml
 expect:
@@ -191,11 +203,11 @@ source.
 - A math shown as LaTeX the comparison can't read (a `\frac`) and a label held only in a property
   (`labelIsName`) aren't seen by `shows`: check a `value` instead. A label that holds a math has
   LaTeX as its `value` (`\(1\)`): check what it shows instead.
-- A point's `value` is its coordinates (`coords`), and a list's value is read entry by entry, so
+- A point's `value` is its coordinates (`coords`), a vector's its displacement, and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- What is rendered is checked, through `renders`, only for a `<point>`: another graphical
-  object has no description yet, and an off-graph indicator isn't described. Grading isn't
+- What is rendered is checked, through `renders`, only for a `<point>` and a `<vector>`: another
+  graphical object has no description yet, and an off-graph indicator isn't described. Grading isn't
   checked yet.
 
 ## Running them
@@ -233,13 +245,13 @@ one row per test of the file, by the line its `it(` is on:
 ```markdown
 | Line | Test | Sorted as | Where | Why | Tagged with |
 | ---- | ---- | --------- | ----- | --- | ----------- |
-| 102 | point sugar a copy | tag spec case | `point.drag: a coordinate copied from another point` | The same document, dragged both ways. | point.coordinates, point.drag |
+| 102 | point sugar a copy | tag spec case | `point.coordinates: a reference to another point's coordinates`, `INTERACTION-1.2: a coordinate copied from another point passes a drag back to it` | The same document, dragged both ways. | point.coordinates, point.drag |
 ```
 
 - **Test** is the test's name, exactly.
 - **Sorted as** is one of the categories below.
 - **Where** names, each in a code span, what the category needs: a case, as the id it checks and
-  its name (`` `point.drag: a coordinate copied from another point` ``, or
+  its name (`` `point.coordinates: a reference to another point's coordinates` ``, or
   `` `INTERACTION-2.4: a drag writing one value twice: the first write wins` ``); a principle or a
   tag statement, by its id (`` `INTERACTION-1.6` ``, `` `point.constraints` ``); another test of the file, by its line and name
   (`` `3411: point constrained to union of lines and attracted to intersections` ``); a format

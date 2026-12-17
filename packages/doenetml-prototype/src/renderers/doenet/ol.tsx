@@ -10,7 +10,7 @@ export const Ol: BasicComponentWithPassthroughChildren<{
     return (
         <>
             <ol id={htmlId}>{children}</ol>
-            <SubmitAllButton node={node as any} />
+            <SubmitAllButton node={node as any} htmlId={htmlId} />
         </>
     );
 };

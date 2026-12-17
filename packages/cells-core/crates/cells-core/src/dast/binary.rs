@@ -64,8 +64,11 @@ impl Dast {
             path_i_count: r.u32s(n_path)?,
             idx_c_start: r.u32s(n_index)?,
             idx_c_count: r.u32s(n_index)?,
-            // The binary format carries no parser error nodes.
+            // The binary format carries no parser error nodes, and no
+            // sites: they are appended after (`Dast::append_sites`).
             parse_errors: Vec::new(),
+            sites: Vec::new(),
+            document: None,
         };
         dast.check_strings().map_err(bad)?;
         dast.check_tree().map_err(bad)?;

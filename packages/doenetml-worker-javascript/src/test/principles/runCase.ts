@@ -4,7 +4,8 @@
  * after each step (`check`). Shared by the case runner (`./cases.test.ts`),
  * which runs the cases of the spec files, and the docs-example runner
  * (`../docsExamples/docsExamples.ts`), which runs the expectations of the
- * docs examples, so that both check the same way on both cores.
+ * docs examples, so that both check the same way on both cores. The cells
+ * core is run through the core API (`../utils/headless-cores.ts`).
  *
  * What a check reads is what `HeadlessCore` gives any caller: the flat DAST
  * a renderer would hold (`getFlatDast`, turned into `shows` by `./shows.ts`,
@@ -13,24 +14,15 @@
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
  * one component drawn in a graph renders (`renders`: its element's props,
  * described the same way for every core by `./graphics.ts`), and what a
- * reference is, written where the document doesn't have it: before the
- * load, each reference check is written into the source in a `<setup>`
- * (`./referenceChecks.ts`), and a check reads the values of what its span
- * holds (`getChildren`, `readProperties`), compared by `./values.ts`. The
- * diagnostics the injected text causes are left out, and the others are
- * marked in the case's own source. A reload saves the state
+ * reference is, written where the document doesn't have it: each reference
+ * check is declared to the core at the load (`references`) and read with
+ * `showReference`, its value compared by `./values.ts`. A reload saves the state
  * (`serializeState`) and creates a new core from it; a load creates a new
  * core with no saved state, from the case's DoenetML or the one the step
  * gives.
  */
 import type { HeadlessAction, HeadlessCore } from "@doenet/utils";
-import {
-    headlessFactory,
-    judgedAs,
-    type CoreName,
-    type RunCore,
-} from "../utils/headless-cores";
-import { lezerToDast } from "@doenet/parser";
+import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { shows, showsMatch, showsOf } from "./shows";
 import {
     describe as describeDrawn,
@@ -39,14 +31,17 @@ import {
 } from "./graphics";
 import {
     diagnosticsInSource,
-    readReference,
-    siteKey,
-    writeReferenceChecks,
     type InjectedSource,
     type ReferenceSite,
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
-import type { Case, ExpectedDiagnostic, Expectation, Step } from "./specCases";
+import type {
+    Case,
+    DragPart,
+    ExpectedDiagnostic,
+    Expectation,
+    Step,
+} from "./specCases";
 
 /** What running a case needs: its document, what must hold after the load,
  * its steps and its variants. A spec file's case has these (`Case`), and so
@@ -78,9 +73,7 @@ function clickAction(componentType: string): string {
 }
 
 /** What a text input's renderer sends on both cores: the text typed, then
- * its commit. The cells core keeps no separate immediate value, so it takes
- * the text as entered at once and the commit as nothing: a known gap,
- * #3277, which `editText` cases list as expected failures on it. */
+ * its commit. */
 function typeText(componentIdx: number, value: string): HeadlessAction[] {
     return [
         {
@@ -104,26 +97,55 @@ function editText(componentIdx: number, value: string): HeadlessAction[] {
     ];
 }
 
+/** What a vector's renderer (`vector.tsx`) sends at the end of a drag of
+ * `part`: a handle's drag gives that end alone (`headcoords` or
+ * `tailcoords`), the arrow's gives both. */
+function vectorDragArgs(
+    part: DragPart,
+    to: number[] | number[][],
+): Record<string, unknown> {
+    switch (part) {
+        case "head":
+            return { headcoords: to };
+        case "tail":
+            return { tailcoords: to };
+        case "whole": {
+            const [tail, head] = to as number[][];
+            if (!Array.isArray(tail) || !Array.isArray(head)) {
+                throw Error(
+                    "a whole vector is dragged to its tail and head, [[x1, y1], [x2, y2]]",
+                );
+            }
+            return { tailcoords: tail, headcoords: head };
+        }
+    }
+}
+
 /** A drag of a graphical object, released where it ends: the action each
  * core's renderer sends at the end of the drag, the same on both cores but
  * for a point's (`movePoint` in the JavaScript core, `move` in the cells
- * core). `to` is where it ends: a point's coordinates, a vector's head, a
- * circle's center, a line's or a segment's two points, or a polygon's
- * vertices, every one. */
+ * core). `to` is where it ends: a point's coordinates, a vector's head or
+ * tail (or both, for the whole vector, `part`), a circle's center, a
+ * line's or a segment's two points, or a polygon's vertices, every one.
+ * Only a vector has parts to drag. */
 function drag(
     pointAction: string,
 ): (
     componentIdx: number,
     componentType: string,
     to: number[] | number[][],
+    part: DragPart | undefined,
 ) => HeadlessAction[] {
-    return (componentIdx, componentType, to) => {
+    return (componentIdx, componentType, to, part) => {
+        if (part !== undefined && componentType !== "vector") {
+            throw Error(`a <${componentType}> has no part ${part} to drag`);
+        }
         const [first, second] = to as number[][];
         const args: Record<string, unknown> =
             componentType === "point"
                 ? { x: to[0], y: to[1] }
                 : componentType === "vector"
-                  ? { headcoords: to }
+                  ? vectorDragArgs(part ?? "head", to)
                   : componentType === "circle"
                     ? { center: to }
                     : componentType === "line" ||
@@ -172,6 +194,7 @@ const DRIVERS: Record<
             componentIdx: number,
             componentType: string,
             to: number[] | number[][],
+            part: DragPart | undefined,
         ): HeadlessAction[];
     }
 > = {
@@ -234,12 +257,12 @@ const DRIVERS: Record<
  * the element `componentIdx` of type `componentType` (not `load` or
  * `reload`). */
 export function stepActions(
-    coreName: RunCore,
+    coreName: CoreName,
     step: Exclude<Step, { do: "load" } | { do: "reload" }>,
     componentIdx: number,
     componentType: string,
 ): HeadlessAction[] {
-    const driver = DRIVERS[judgedAs(coreName)];
+    const driver = DRIVERS[coreName];
     switch (step.do) {
         case "typeMath":
             return driver.typeMath(componentIdx, step.value);
@@ -252,7 +275,7 @@ export function stepActions(
         case "submit":
             return driver.submit(componentIdx);
         case "drag":
-            return driver.drag(componentIdx, componentType, step.to);
+            return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
             return driver.click(componentIdx, componentType);
     }
@@ -333,11 +356,12 @@ async function check(
             }
         }
     }
-    // What a reference is, written in a `<setup>` where the document
-    // doesn't have it (`./referenceChecks.ts`): its exact value.
+    // What a reference is where the document doesn't have it, asked of the
+    // core (`showReference`), the reference declared at the load: its
+    // exact value.
     for (const r of expectation.references ?? []) {
         const what = `${when}: ${r.ref}${r.at ? ` at ${r.at}` : ""}`;
-        const made = await readReference(core, injected.paths.get(siteKey(r))!);
+        const made = (await core.showReference(r.ref, r.at)).value;
         if (!valueMatches(r.value, made)) {
             failures.push(
                 `${what} is ${describeMade(made)}, expected ${describeValue(r.value)}`,
@@ -382,14 +406,65 @@ async function resolve(
     return resolved.component;
 }
 
+/** Throws unless `to` is where a reader's drag of the whole vector
+ * `componentIdx` can end: its renderer moves the arrow rigidly, so the
+ * tail and head it sends keep the displacement drawn now. A vector not
+ * drawn, or drawn at a coordinate that isn't a number, isn't checked. */
+async function checkRigid(
+    core: HeadlessCore,
+    componentIdx: number,
+    to: number[] | number[][],
+): Promise<void> {
+    const element = elementInGraph(await core.getFlatDast(), componentIdx);
+    if (!element) return;
+    const drawn = describeDrawn(element);
+    if (drawn.kind !== "vector" || !("tail" in drawn)) return;
+    const [toTail, toHead] = to as number[][];
+    if (!Array.isArray(toTail) || !Array.isArray(toHead)) return;
+    const { tail, head } = drawn;
+    if (
+        tail.length !== toTail.length ||
+        head.length !== toHead.length ||
+        [...tail, ...head].some((c) => c === null)
+    ) {
+        return;
+    }
+    const moved = (i: number) => [toTail[i] - tail[i]!, toHead[i] - head[i]!];
+    if (
+        tail.some((_, i) => {
+            const [byTail, byHead] = moved(i);
+            return (
+                Math.abs(byTail - byHead) >
+                1e-9 * Math.max(1, Math.abs(byTail), Math.abs(byHead))
+            );
+        })
+    ) {
+        throw Error(
+            `a whole vector is dragged rigidly: from tail ${JSON.stringify(tail)} and head ${JSON.stringify(head)}, its tail and head can't end at ${JSON.stringify(to)}`,
+        );
+    }
+}
+
 /** Take `step`, one that acts on a component (not a `reload` or a
- * `load`), on `core`, as `coreName`'s renderer would. */
+ * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
+ * a drag of a whole vector must be one its renderer can send
+ * (`checkRigid`); a run leaves it out once the core has drawn something
+ * the case didn't claim, from which the case's drag isn't rigid. */
 export async function takeStep(
     core: HeadlessCore,
     coreName: CoreName,
     step: Exclude<Step, { do: "reload" } | { do: "load" }>,
+    checkDrag = true,
 ): Promise<void> {
     const { componentIdx: idx, componentType } = await resolve(core, step.name);
+    if (
+        checkDrag &&
+        step.do === "drag" &&
+        componentType === "vector" &&
+        step.part === "whole"
+    ) {
+        await checkRigid(core, idx, step.to);
+    }
     const actions = stepActions(coreName, step, idx, componentType);
     for (const action of actions) {
         await core.dispatchAction(action);
@@ -407,24 +482,28 @@ export function referenceSites(c: RunnableCase): ReferenceSite[][] {
     return segments;
 }
 
-/** `doenetML` with `sites` written in (`./referenceChecks.ts`). */
-function inject(doenetML: string, sites: ReferenceSite[]): InjectedSource {
-    return writeReferenceChecks({
+/** `doenetML` as the core loads it: as written, the reference checks
+ * declared to the core (`showReference`), not written in. */
+function asWritten(doenetML: string): InjectedSource {
+    return {
         doenetML,
-        dast: lezerToDast(doenetML),
-        sites,
-    });
+        paths: new Map(),
+        toOriginal: (offset) => offset,
+        injectedStart: (offset) => offset,
+    };
 }
 
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
 export async function runCase(
     c: RunnableCase,
-    coreName: RunCore,
+    coreName: CoreName,
 ): Promise<string[]> {
     const made = await headlessFactory(coreName);
     const failures: string[] = [];
     for (const variant of c.variants ?? [undefined]) {
         const v = variant === undefined ? "" : ` (variant ${variant})`;
+        // The failures before this variant's.
+        const before = failures.length;
         // The values each `«name»` stands for, in this variant.
         const bound = new Map<string, string>();
         // The DoenetML loaded now: the case's, or a `load` step's; and that
@@ -438,10 +517,11 @@ export async function runCase(
         let current = variant;
         let core: HeadlessCore;
         try {
-            injected = inject(doenetML, sites[segment]);
+            injected = asWritten(doenetML);
             core = await made.create({
-                doenetML: injected.doenetML,
+                doenetML,
                 variantIndex: variant,
+                references: sites[segment],
             });
         } catch (e) {
             failures.push(`does not load${v}: ${e}`);
@@ -472,20 +552,27 @@ export async function runCase(
                         const savedState = await core.serializeState();
                         await core.terminate();
                         core = await made.create({
-                            doenetML: injected.doenetML,
+                            doenetML,
                             variantIndex: current,
                             savedState,
+                            references: sites[segment],
                         });
                     } else if (step.do === "load") {
                         await core.terminate();
                         doenetML = step.doenetML ?? c.doenetML;
-                        injected = inject(doenetML, sites[++segment]);
+                        injected = asWritten(doenetML);
                         core = await made.create({
-                            doenetML: injected.doenetML,
+                            doenetML,
                             variantIndex: (current = step.variant ?? current),
+                            references: sites[++segment],
                         });
                     } else {
-                        await takeStep(core, coreName, step);
+                        await takeStep(
+                            core,
+                            coreName,
+                            step,
+                            failures.length === before,
+                        );
                     }
                 } catch (e) {
                     failures.push(`${when}: ${e}`);
