@@ -1531,7 +1531,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "the drag is refused: x stays 1"
+        reason: "the second end's write wins: x becomes 1.5, not 2"
         fails:
             - "after step 1 (drag): shows"
 ```
@@ -1568,12 +1568,6 @@ steps:
       expect:
           renders:
               free: { coords: [1, 1] }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the drag moves B to (2, 1), the fixed point that isn't a number left behind"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -1606,6 +1600,13 @@ steps:
           renders:
               B: { coords: [4, 4] }
               w: { tail: [2, 2], head: [4, 4] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "a whole drag writes the head where the tail, written from a fixed point, is refused, so the vector deforms"
+        fails:
+            - "after step 1 (drag): renders B: coords is"
+            - "after step 1 (drag): renders v: head is"
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
