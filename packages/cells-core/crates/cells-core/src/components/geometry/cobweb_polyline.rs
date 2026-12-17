@@ -63,10 +63,9 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
         showCoordsWhenDragging: echo("true"),
-        rigid: echo("false"),
-        allowRotation: echo("true"),
-        allowTranslation: echo("true"),
-        allowReflection: echo("true"),
+        // Not `rigid`, `allowRotation`, `allowTranslation` or
+        // `allowReflection`: at its cap of vertices it has no ports left
+        // for them (`MAX_VERTICES`).
     }
     combined_props {
         initialPoint: [initialPointX1, initialPointX2],
