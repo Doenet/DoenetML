@@ -10,10 +10,12 @@
 
 mod elements;
 mod ids;
+mod inputs;
 mod kinds;
 mod permission;
 mod read;
 mod tree;
+mod values;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
@@ -301,6 +303,18 @@ impl View {
                 children.push((k, child_key));
             }
             stack.extend(children.into_iter().rev());
+            // The items whose order the display shuffles take their ids in
+            // the order shown, so the ids do not tell the order they were
+            // written in (#3307): visited before the rest.
+            if let Some(shown) = inputs::shown_items(doc, c, |cell| {
+                doc.cells.get(cell.index()).copied().unwrap_or(f64::NAN)
+            }) {
+                for k in shown.into_iter().rev() {
+                    if doc.components.dast_node[k.index()] != crate::dast::NodeId::NONE {
+                        stack.push((k, stable_key(doc, k)));
+                    }
+                }
+            }
         }
         self.ids = ids.into();
         self.html_id_of = self.html_ids(doc, &keys);
