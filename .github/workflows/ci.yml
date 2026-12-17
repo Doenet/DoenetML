@@ -225,8 +225,9 @@ jobs:
                 node-version: [24.x]
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
                 # docs-examples loads every DoenetML example in the docs on
-                # the JavaScript core and the cells core
-                # (src/test/docsExamples); group4 leaves those out.
+                # the JavaScript core and the cells core, the cells core
+                # through the core API (src/test/docsExamples); group4
+                # leaves those out.
                 # Every group, or only docs-examples on a cells-only PR: see
                 # `worker_js_groups` in the changes job.
                 test-group: ${{ fromJSON(needs.changes.outputs.worker_js_groups) }}
@@ -260,7 +261,7 @@ jobs:
 
     # The principle cases: the `yaml case` blocks of the spec files
     # (docs/principles/*.md, docs/tags/*.md), run on the JavaScript core and
-    # the cells core by one runner
+    # the cells core, the cells core through the core API, by one runner
     # (packages/doenetml-worker-javascript/src/test/principles/), with the
     # principle registry's checks. A check of its own, so it can be required;
     # group4 of Test Worker JS leaves this directory out. The summary lists each

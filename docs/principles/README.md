@@ -308,8 +308,9 @@ what either core does. Both cores run every case, through one runner:
 `packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`
 (`npx vitest run src/test/principles/` in that package). It reaches each core only through the
 core-neutral `HeadlessCore` interface of `@doenet/utils`, the JavaScript core's
-(`doenetml-worker-javascript/src/headless`) and the cells core's
-(`doenetml-worker/src/cells/headless.ts`), and runs every case on each as one Vitest test, under
+(`doenetml-worker-javascript/src/headless`) and the cells core's, which is run through the core
+API (`doenetml-core/src/headless.ts`, ADR 0120 of the cells core): the cells worker's own
+`HeadlessCore` is not run. It runs every case on each as one Vitest test, under
 `Principle cases > <core> core > principles/<family>.md`, tagged with its principles, not
 `internal`: a case states only public behavior. Every family but EDITOR has cases; EDITOR's
 examples are tests of the editor (see [editor.md](editor.md)). The tag specs in
@@ -447,7 +448,8 @@ both; for `editText`, `updateImmediateValue` with the text alone on both; for `s
 both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
-end of a drag. `reload` is `serializeState`, then a new core created with that as its
+end of a drag. On the cells core, the core API's `HeadlessCore` turns each action into the
+request or the call it means. `reload` is `serializeState`, then a new core created with that as its
 `savedState`; `load` is a new core created with no `savedState`.
 
 ### Checks
