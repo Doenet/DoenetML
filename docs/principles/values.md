@@ -260,6 +260,7 @@ the component that holds the expression.
 | `<math><math displayDigits="5">8.5203845251</math></math><math><number displayDigits="5">8.5203845251</number></math><math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>` | shows `8.5204 8.5204 8.5` |
 | `<math name="u"><math unordered>(2,3)</math></math><math name="o" unordered="false"><math unordered>(2,3)</math></math><p><boolean>$u = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) true false` |
 | `<math name="u" unordered>(2,3)</math><math name="r">$u</math><math name="o" unordered="false">$u</math><p><boolean>$r = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) (2, 3) true false` |
+| `<number><number displayDigits="3" padZeros>8</number></number><number><math displayDigits="3" padZeros>8</math>2</number><number padZeros="false"><math displayDigits="3" padZeros>8</math></number>` | shows `8.00 16 8`: an operand takes the outer number's settings, and the outer's own wins |
 
 **Exceptions.** A property keeps its source's display settings: PROPERTIES-1.1.
 
@@ -328,6 +329,19 @@ doenetML: |
     <math name="o" unordered="false">$u</math>
     <p><boolean>$r = (3,2)</boolean>|<boolean>$o = (3,2)</boolean></p>
 expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false" }
+```
+
+```yaml case
+name: a number whose whole content is one math or number takes its rounding, small-as-zero and padding; an operand doesn't, and the number's own wins
+doenetML: |
+    <p><number><math displaySmallAsZero="false">0.000000000000000015382487</math></number>|<number><number displayDigits="3" padZeros>8</number></number>|<number><math displayDigits="3" padZeros>8</math>2</number>|<number padZeros="false"><math displayDigits="3" padZeros>8</math></number>|<number displayDecimals="8"><math displayDigits="2">8.5203845251</math></number>|<number displaySmallAsZero="false"><math displaySmallAsZero>0.000000000000000015382487</math></number></p>
+expect: { shows: "1.54 * 10^(-17)|8.00|16|8|8.52038453|1.54 * 10^(-17)" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "the number doesn't take the math's small-as-zero or the number's padding: 0 and 8"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
