@@ -550,3 +550,46 @@ describe("calls not implemented yet", () => {
         doc.dispose();
     });
 });
+
+describe("showReference", () => {
+    const source = `<number name="n">5</number>
+        <repeatForSequence name="r" length="3" valueName="v"><p name="q">$v</p></repeatForSequence>
+        <select name="s"><option><p>a</p></option><option><p>b</p></option></select>`;
+    const references = [
+        { ref: "$n" },
+        { ref: "$v", at: "$r[2]" },
+        { ref: "$nope" },
+    ];
+
+    it("shows a declared reference, live, apart from the document", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source, references });
+        expect(doc.showReference("$n").value).toEqual([
+            { componentType: "number", value: 5 },
+        ]);
+        expect(doc.showReference("$v", "$r[2]").value).toEqual([
+            expect.objectContaining({ value: 2 }),
+        ]);
+        expect(doc.showReference("$nope").diagnostics).toEqual([
+            expect.objectContaining({ type: "error", inReference: true }),
+        ]);
+        expect(() => doc.showReference("$n", "$r[2]")).toThrow(/declared/);
+        expect(() => doc.showReference("$n $n")).toThrow(/not one reference/);
+        doc.dispose();
+    });
+
+    it("changes nothing the document shows, saves or reports", () => {
+        for (const variantIndex of [1, 2]) {
+            const plain = core.createDocument();
+            const declared = core.createDocument();
+            const a = plain.load({ source, variantIndex });
+            const b = declared.load({ source, variantIndex, references });
+            expect(b.diff).toEqual(a.diff);
+            expect(declared.getDiagnostics()).toEqual(plain.getDiagnostics());
+            expect(declared.saveState()).toEqual(plain.saveState());
+            expect(declared.getFlatDast()).toEqual(plain.getFlatDast());
+            plain.dispose();
+            declared.dispose();
+        }
+    });
+});
