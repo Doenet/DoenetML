@@ -2,6 +2,7 @@ no attributes: the origin, free to drag: cells 18 · essential 6 · constant 12 
 children, coords, xs, and x and y: cells 26 · essential 14 · constant 12 · instrs 0 · components 7
 x and y override coords and children: cells 20 · essential 8 · constant 12 · instrs 0 · components 4
 coordinates from references: a drag moves what they name: cells 18 · essential 6 · constant 12 · instrs 0 · components 4
+content coords, xs, or x and y override entirely is a warning: cells 25 · essential 13 · constant 12 · instrs 0 · components 7
 hide and draggable are flags: cells 20 · essential 8 · constant 12 · instrs 0 · components 4
 a point of vector arithmetic has its value and drags: cells 29 · essential 6 · constant 19 · instrs 4 · components 5
 the midpoint of two points: cells 25 · essential 8 · constant 13 · instrs 4 · components 5

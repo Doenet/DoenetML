@@ -922,12 +922,6 @@ expect:
     shows: (3, 4)
     diagnostics:
         - { level: warning, marks: '<point x="3" y="4">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning for content the attributes override entirely"
-        fails:
-            - 'after the load: no warning at "<point x=\"3\" y=\"4\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -937,12 +931,6 @@ expect:
     shows: (3, 4)
     diagnostics:
         - { level: warning, marks: '<point coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning for content the attributes override entirely"
-        fails:
-            - 'after the load: no warning at "<point coords=\"(3,4)\">(5,6)</point>"'
 ```
 
 ```yaml case
