@@ -884,7 +884,9 @@ steps:
 **Statement.** A vector in a graph can be dragged three ways. Dragged by its arrow, the whole
 vector moves: its tail and its head move by the same amount, and its displacement stays. Dragged
 by its head alone, the head moves and the tail stays where it is; by its tail alone, the tail
-moves and the head stays, whatever the vector is written with. Where the change lands is what
+moves and the head stays, whatever the vector is written with. A point that extends a vector's
+tail is not a drag of the tail but a change to it (vector.change): dragging that point moves a
+vector written with its displacement and not its head as a whole. Where the change lands is what
 every change does (INTERACTION-1.2): a tail or a head written from a point moves that point, and a
 displacement written as content passes the change back to it. A whole vector moves rigidly, or
 not at all (INTERACTION-1.4). A whole vector one of whose ends is constrained (written from a
@@ -981,6 +983,55 @@ steps:
               td: { tail: [1, 1], head: [5, 7] }
           references:
               - { ref: $td.displacement, value: "(4,6)" }
+```
+
+```yaml case
+name: a tail dragged alone keeps the head, but a point that extends the tail of a vector written with its displacement moves it whole
+doenetML: |
+    <graph>
+      <vector name="vd" displacement="(1,2)"/>
+      <vector name="vh" head="(1,2)"/>
+      <point name="Pd" extend="$vd.tail"/>
+      <point name="Ph" extend="$vh.tail"/>
+    </graph>
+expect:
+    renders:
+        vd: { tail: [0, 0], head: [1, 2] }
+        vh: { tail: [0, 0], head: [1, 2] }
+steps:
+    - do: drag
+      name: vd
+      part: tail
+      to: [3, 4]
+      expect:
+          renders:
+              vd: { tail: [3, 4], head: [1, 2] }
+              Pd: { coords: [3, 4] }
+    - do: drag
+      name: vh
+      part: tail
+      to: [3, 4]
+      expect:
+          renders:
+              vh: { tail: [3, 4], head: [1, 2] }
+              Ph: { coords: [3, 4] }
+    - do: load
+      expect:
+          renders:
+              vd: { tail: [0, 0], head: [1, 2] }
+              vh: { tail: [0, 0], head: [1, 2] }
+    - do: drag
+      name: Ph
+      to: [-2, 5]
+      expect:
+          renders:
+              vh: { tail: [-2, 5], head: [1, 2] }
+    - do: drag
+      name: Pd
+      to: [-2, 5]
+      expect:
+          renders:
+              vd: { tail: [-2, 5], head: [-1, 7] }
 ```
 
 ```yaml case

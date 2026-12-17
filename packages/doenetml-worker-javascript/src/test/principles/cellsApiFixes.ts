@@ -41,6 +41,12 @@ export const CELLS_API_GAPS: Record<string, NamedFailure> = {
         reason: "a drag of one end of a vector written with its tail and displacement keeps the displacement, not the other end",
         fails: ["renders v: head is", "renders w: head is"],
     },
+    "tags/vector.md: a tail dragged alone keeps the head, but a point that extends the tail of a vector written with its displacement moves it whole":
+        {
+            ref: "#3369",
+            reason: "a drag of the tail of a vector written with its displacement keeps the displacement, not the head",
+            fails: ["after step 1 (drag): renders vd: head is"],
+        },
     "tags/vector.md: an end dragged alone keeps the other end, in a vector written with its displacement":
         {
             ref: "#3369",
