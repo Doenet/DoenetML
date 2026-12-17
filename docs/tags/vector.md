@@ -187,10 +187,10 @@ its content or in `displacement`; `xs="3 4"` gives it as a list of components, a
 them (`(3,4) + 2(1,-1)`). `⟨5,6⟩` is the displacement (5, 6). A single value is a vector of one
 dimension, and a tuple of three a vector of three. A comma outside brackets, as in
 `<vector>1, 2</vector>` or `head="1, 2"`, is an error. Which of these comes first when several are
-written, and what `x`, `y` or `z` alone give, is VALUES-2.6's order, as for a point; an array,
-a set or an interval isn't coordinates and gives a blank, with a warning (DIAGNOSTICS-2.2). A
-drag of a vector passes back to what its displacement is written from (INTERACTION-1.2), as
-vector.drag says.
+written, and what `x`, `y` or `z` alone give, is VALUES-2.6's order, as for a point; an array, a set
+or an interval isn't coordinates and gives a blank, which takes no drag, with a warning, or an info
+where a value decides it (DIAGNOSTICS-2.2). A drag of a vector passes back to what its displacement
+is written from (INTERACTION-1.2), as vector.drag says.
 
 ```yaml case
 name: a tuple, a point, a vector, a math and coords as content, and xs, x and y as attributes
@@ -329,6 +329,46 @@ expect:
     diagnostics:
         - { level: error, marks: '<vector name="a">1, 2</vector>', code: doenet-e0098 }
         - { level: error, marks: '<vector name="b" head="1, 2"/>', code: doenet-e0098 }
+```
+
+```yaml case
+name: an array, a set or an interval isn't coordinates, and a blank takes no drag
+doenetML: |
+    <math name="arr">[5,6]</math>
+    <graph>
+      <vector name="v">$arr</vector>
+      <vector name="w">[5,6)</vector>
+      <vector name="u">{5,6}</vector>
+    </graph>
+    <p name="p">$arr; $v $w $u</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[5,6]; ＿ ＿ ＿" }
+    diagnostics:
+        - { level: info, marks: <vector name="v">$arr</vector>, code: doenet-i0053 }
+        - { level: warning, marks: '<vector name="w">[5,6)</vector>' }
+        - { level: warning, marks: '<vector name="u">{5,6}</vector>' }
+steps:
+    - do: drag
+      name: v
+      to: [4, 7]
+      expect:
+          showsOf:
+              - { name: p, shows: "[5,6]; ＿ ＿ ＿" }
+          diagnostics:
+              - { level: info, marks: <vector name="v">$arr</vector>, code: doenet-i0053 }
+              - { level: warning, marks: '<vector name="w">[5,6)</vector>' }
+              - { level: warning, marks: '<vector name="u">{5,6}</vector>' }
+expectedFailures:
+    cells:
+        ref: "#3327, #3371"
+        reason: "a set or an interval is read as the coordinates (5, 6), with no warning, and an array from a math is an arity error"
+        fails:
+            - "after the load: p shows"
+            - "after the load: no info at"
+            - "after the load: no warning at"
+            - "after the load: unexpected error cells-arity-mismatch at"
+            - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
 ## Changing it
@@ -816,12 +856,23 @@ doenetML: |
     <graph>
       <vector name="td" tail="(1,2)">(3,4)</vector>
       <vector name="hd" head="(4,6)" displacement="(3,4)"/>
+      <vector name="d">(3,4)</vector>
     </graph>
 expect:
     renders:
         td: { tail: [1, 2], head: [4, 6] }
         hd: { tail: [1, 2], head: [4, 6] }
+        d: { tail: [0, 0], head: [3, 4] }
 steps:
+    - do: drag
+      name: d
+      part: tail
+      to: [1, 1]
+      expect:
+          renders:
+              d: { tail: [1, 1], head: [3, 4] }
+          references:
+              - { ref: $d.displacement, value: "(2,3)" }
     - do: drag
       name: td
       part: tail

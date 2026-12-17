@@ -46,6 +46,8 @@ export const CELLS_API_GAPS: Record<string, NamedFailure> = {
             ref: "#3369",
             reason: "a drag of one end of a vector written with its displacement keeps the displacement, not the other end",
             fails: [
+                "renders d: head is",
+                "$d.displacement is",
                 "renders td: head is",
                 "renders hd: tail is",
                 "$td.displacement is",
