@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
-import { CellsSession } from "../../../../doenetml-worker/src/cells/session";
+import { CellsSession } from "../../../../doenetml-core/src/cells/session";
 import { readCaseFiles } from "../principles/specCases";
 import { docsFiles, examplesInFiles } from "../docsExamples/docsExamples";
 

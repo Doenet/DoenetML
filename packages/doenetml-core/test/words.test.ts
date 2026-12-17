@@ -10,28 +10,30 @@ import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import type { LocaleData } from "@doenet/i18n";
-import { initCellsCore } from "./loadCellsCore";
-import { NAME, NUMBER, cellsWords, documentLang } from "./words";
+import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
+import {
+    NAME,
+    NUMBER,
+    cellsWords,
+    documentLang,
+} from "../../doenetml-worker/src/cells/words";
 
 vi.hoisted(() => {
     const realm = globalThis as Record<string, unknown>;
     realm.addEventListener ??= () => {};
 });
 
-const { CellsCoreWorker } = await import("./worker");
+const { CellsCoreWorker } = await import("../src/cells/worker");
 
 beforeAll(async () => {
     await initCellsCore(
         fs.readFileSync(
-            path.resolve(
-                __dirname,
-                "../../../cells-core/pkg/cells_wasm_bg.wasm",
-            ),
+            path.resolve(__dirname, "../../cells-core/pkg/cells_wasm_bg.wasm"),
         ),
     );
 });
 
-const LOCALES = path.resolve(__dirname, "../../../i18n/locales");
+const LOCALES = path.resolve(__dirname, "../../i18n/locales");
 function localeData(locale: string): LocaleData {
     const resources: Record<string, string> = {};
     for (const tag of [locale, "es", "de"]) {
@@ -155,13 +157,22 @@ describe("the cells worker's size", () => {
         // reach every locale; the cells worker's single-file build inlined
         // them all, 23 MB. The worker's catalogs come from the host
         // (`LocaleData.resources`), so it takes `@doenet/i18n/worker`.
-        const dir = __dirname;
-        const offenders = fs
-            .readdirSync(dir)
-            .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+        // Its sources: the worker and the document here, and the cells
+        // files of `doenetml-worker` they import.
+        const dirs = [
+            path.resolve(__dirname, "../src/cells"),
+            path.resolve(__dirname, "../../doenetml-worker/src/cells"),
+        ];
+        const offenders = dirs
+            .flatMap((dir) =>
+                fs
+                    .readdirSync(dir)
+                    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+                    .map((f) => path.join(dir, f)),
+            )
             .filter((f) =>
                 /^import\s+(?!type\b)[^;]*from\s+"@doenet\/i18n"/m.test(
-                    fs.readFileSync(path.join(dir, f), "utf-8"),
+                    fs.readFileSync(f, "utf-8"),
                 ),
             );
         expect(offenders).toEqual([]);
