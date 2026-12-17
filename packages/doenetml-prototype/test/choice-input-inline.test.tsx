@@ -8,53 +8,14 @@
 import "../src/index";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { Provider } from "react-redux";
-import {
-    afterEach,
-    beforeAll,
-    beforeEach,
-    describe,
-    expect,
-    test,
-    vi,
-} from "vitest";
-import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
-import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Element } from "../src/renderers";
 import { ChoiceInput } from "../src/renderers/doenet/choice-input";
-import {
-    initCellsCore,
-    loadCellsDocument,
-} from "../../doenetml-worker/src/cells/loadCellsCore";
-
-// The thunk sending an action to the worker becomes a plain action the
-// test store hands to the bridge.
-vi.mock("../src/state/redux-slices/core", async (original) => {
-    const actual = (await original()) as any;
-    return {
-        ...actual,
-        coreActions: {
-            ...actual.coreActions,
-            dispatchAction: (action: unknown) => ({
-                type: "test/dispatchAction",
-                payload: action,
-            }),
-        },
-    };
-});
+import { coreActions } from "../src/state/redux-slices/core";
+import { browserStore, openWithCells } from "./utils/cells-viewer";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-
-const packages = resolve(__dirname, "../..");
-
-beforeAll(async () => {
-    await initCellsCore(
-        readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
-    );
-});
 
 let container: HTMLDivElement;
 let root: Root;
@@ -69,65 +30,28 @@ afterEach(() => {
     container.remove();
 });
 
-type Flat = {
-    children: { id: number }[];
-    elements: ({ name: string; data: { id: number } } | null)[];
-};
-
-/** Draw `source` through the cells core, its actions sent to the bridge. */
+/** Draw `source` through the core API, as the prototype draws it. */
 async function open(source: string) {
-    const bridge = await loadCellsDocument(
-        normalizeDocumentDast(lezerToDast(source)),
-    );
-    const flat = bridge.flatDast() as unknown as Flat;
-    store.dispatch(_dastReducerActions._setFlatDastRoot(flat as any));
-    const send = (action: any) => {
-        const response = bridge.dispatch(action);
-        store.dispatch(
-            _dastReducerActions.processElementUpdates(response.payload as any),
-        );
-    };
-    const testStore = {
-        ...store,
-        // A page in a browser.
-        getState: () => {
-            const state = store.getState();
-            return {
-                ...state,
-                global: { ...state.global, renderingOnServer: false },
-            };
-        },
-        dispatch: (a: any) => {
-            if (a?.type === "test/dispatchAction") {
-                send(a.payload);
-                return Promise.resolve();
-            }
-            return store.dispatch(a);
-        },
-    };
+    const doc = await openWithCells(source);
     act(() =>
         root.render(
-            <Provider store={testStore as any}>
+            <Provider store={browserStore}>
                 <Element
-                    id={flat.children[0].id}
+                    id={doc.flat().children[0].id}
                     ancestors=""
                     annotation="original"
                 />
             </Provider>,
         ),
     );
-    const idOf = (name: string) =>
-        flat.elements.find((e) => e?.name === name)!.data.id;
     return {
+        /** Submit the answer, as its button does. */
         submit: () =>
-            act(() =>
-                send({
-                    component: "answer",
-                    componentIdx: idOf("answer"),
-                    actionName: "submitAnswer",
-                    args: {},
-                }),
-            ),
+            act(async () => {
+                await browserStore.dispatch(
+                    coreActions.submit(doc.idOf("answer")),
+                );
+            }),
     };
 }
 
@@ -218,7 +142,7 @@ describe("an inline choice input", () => {
             `<answer><choiceInput inline name="ci" shortDescription="color"><choice credit="1">blue</choice><choice>green</choice></choiceInput></answer>`,
         );
         await choose("ci", "green");
-        doc.submit();
+        await doc.submit();
         expect(select("ci").classList).toContain("input-credit-incorrect");
         expect(input("ci").getAttribute("aria-label")).toBe(
             "color (Incorrect)",
@@ -226,7 +150,7 @@ describe("an inline choice input", () => {
         await choose("ci", "blue");
         // A changed response is not the one checked.
         expect(select("ci").classList).not.toContain("input-credit-incorrect");
-        doc.submit();
+        await doc.submit();
         expect(select("ci").classList).toContain("input-credit-correct");
         expect(input("ci").getAttribute("aria-label")).toBe("color (Correct)");
     });

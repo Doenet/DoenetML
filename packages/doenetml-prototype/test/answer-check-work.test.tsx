@@ -10,44 +10,12 @@
 import "../src/index";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { Provider } from "react-redux";
-import {
-    afterEach,
-    beforeAll,
-    beforeEach,
-    describe,
-    expect,
-    test,
-    vi,
-} from "vitest";
-import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { store } from "../src/state/store";
-import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Element } from "../src/renderers";
-import { Answer } from "../src/renderers/doenet/answer";
 import { PENDING_DELAY_MS } from "../src/renderers/doenet/_check-work";
-import {
-    initCellsCore,
-    loadCellsDocument,
-} from "../../doenetml-worker/src/cells/loadCellsCore";
-
-// The thunk sending an action to the worker becomes a plain action the
-// test store hands to the bridge.
-vi.mock("../src/state/redux-slices/core", async (original) => {
-    const actual = (await original()) as any;
-    return {
-        ...actual,
-        coreActions: {
-            ...actual.coreActions,
-            dispatchAction: (action: unknown) => ({
-                type: "test/dispatchAction",
-                payload: action,
-            }),
-        },
-    };
-});
+import { Answer } from "../src/renderers/doenet/answer";
+import { browserStore, openWithCells } from "./utils/cells-viewer";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has none; a section watches whether it is seen.
@@ -56,14 +24,6 @@ vi.mock("../src/state/redux-slices/core", async (original) => {
     unobserve() {}
     disconnect() {}
 };
-
-const packages = resolve(__dirname, "../..");
-
-beforeAll(async () => {
-    await initCellsCore(
-        readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
-    );
-});
 
 let container: HTMLDivElement;
 let root: Root;
@@ -79,78 +39,42 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-type Flat = {
-    children: { id: number }[];
-    elements: ({
-        name: string;
-        data: { id: number; htmlId?: string };
-    } | null)[];
-};
-
-/** Draw `source` through the cells core, its actions sent to the bridge. */
+/** Draw `source` through the core API, as the prototype draws it. */
 async function open(source: string) {
-    const bridge = await loadCellsDocument(
-        normalizeDocumentDast(lezerToDast(source)),
-    );
-    const flat = bridge.flatDast() as unknown as Flat;
-    store.dispatch(_dastReducerActions._setFlatDastRoot(flat as any));
-    const send = (action: any) => {
-        const response = bridge.dispatch(action);
-        store.dispatch(
-            _dastReducerActions.processElementUpdates(response.payload as any),
-        );
-    };
-    const testStore = {
-        ...store,
-        // A page in a browser.
-        getState: () => {
-            const state = store.getState();
-            return {
-                ...state,
-                global: { ...state.global, renderingOnServer: false },
-            };
-        },
-        dispatch: (a: any) => {
-            if (a?.type === "test/dispatchAction") {
-                send(a.payload);
-                return Promise.resolve();
-            }
-            return store.dispatch(a);
-        },
-    };
+    const doc = await openWithCells(source);
     act(() =>
         root.render(
-            <Provider store={testStore as any}>
+            <Provider store={browserStore}>
                 <Element
-                    id={flat.children[0].id}
+                    id={doc.flat().children[0].id}
                     ancestors=""
                     annotation="original"
                 />
             </Provider>,
         ),
     );
-    const idOf = (name: string, nth = 0) =>
-        flat.elements.filter((e) => e?.name === name)[nth]!.data.id;
     return {
-        /** Type `text` into the `nth` math input, as a commit sends it. */
+        /** Type `text` into the `nth` math input, as a commit asks. */
         type: (text: string, nth = 0) =>
-            act(() =>
-                send({
-                    component: "mathInput",
-                    componentIdx: idOf("mathInput", nth),
-                    actionName: "updateValue",
-                    args: { text },
-                }),
-            ),
+            act(async () => {
+                await doc.request([
+                    {
+                        component: doc.idOf("mathInput", nth),
+                        prop: "value",
+                        value: text,
+                    },
+                ]);
+            }),
         choose: (index: number) =>
-            act(() =>
-                send({
-                    component: "choiceInput",
-                    componentIdx: idOf("choiceInput"),
-                    actionName: "updateSelectedIndices",
-                    args: { selectedIndices: [index] },
-                }),
-            ),
+            act(async () => {
+                await doc.request([
+                    {
+                        component: doc.idOf("choiceInput"),
+                        prop: "selectedIndices",
+                        value: [index],
+                    },
+                ]);
+            }),
     };
 }
 
@@ -190,12 +114,12 @@ describe("an answer's check-work button", () => {
             "Check Work",
         );
 
-        doc.type("y");
+        await doc.type("y");
         await click(b);
         expect(b.className).toBe("check-work check-work-incorrect");
         expect(announced(b)).toBe("Incorrect");
 
-        doc.type("x");
+        await doc.type("x");
         // A changed response is not the one checked.
         expect(b.className).toBe("check-work check-work-unvalidated");
         await click(b);
@@ -213,12 +137,12 @@ describe("an answer's check-work button", () => {
         expect(container.querySelector("#a_button")).toBeNull();
         const b = button("ans_button");
         expect(shown(b)).toBe("Check Work");
-        doc.type("x", 0);
+        await doc.type("x", 0);
         await click(b);
         expect(b.className).toBe("check-work check-work-partialcorrect");
         expect(shown(b)).toBe("50% Correct");
         expect(announced(b)).toBe("50% Correct");
-        doc.type("y", 1);
+        await doc.type("y", 1);
         await click(b);
         expect(shown(b)).toBe("Correct");
     });
@@ -232,16 +156,16 @@ describe("an answer's check-work button", () => {
             container.querySelector('[data-test="attempts-remaining"]')
                 ?.textContent;
         expect(attempts()).toBe("(2 attempts remaining)");
-        doc.type("y");
+        await doc.type("y");
         await click(b);
         expect(attempts()).toBe("(1 attempt remaining)");
         expect(b.disabled).toBe(false);
-        doc.type("z");
+        await doc.type("z");
         await click(b);
         expect(attempts()).toBe("(no attempts remaining)");
         expect(b.disabled).toBe(true);
         // Its last verdict stays, though the response changes.
-        doc.type("x");
+        await doc.type("x");
         expect(b.className).toBe("check-work check-work-incorrect");
     });
 
@@ -253,7 +177,7 @@ describe("an answer's check-work button", () => {
         const b = button("ci_button");
         expect(shown(b)).toBe("Check Work");
         expect(shown(button("ci2_button"))).toBe("");
-        doc.choose(1);
+        await doc.choose(1);
         await click(b);
         expect(shown(b)).toBe("Correct");
     });
