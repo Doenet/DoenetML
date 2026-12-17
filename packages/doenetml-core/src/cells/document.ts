@@ -111,7 +111,8 @@ const CLICKED = new Set(["point", "text", "number", "label", "image"]);
  * them, never open them. */
 const SOLUTIONS = new Set(["solution", "givenAnswer"]);
 
-/** An element as the cells bridge sends it. */
+/** An element as the cells bridge sends it: what `showReference` builds
+ * of a reference site (#3409), compiled apart from the document. */
 type BridgeElement =
     | {
           type: "element";
@@ -188,6 +189,9 @@ export class CellsDocument implements DoenetDocument {
     _tickWarnings: Parameters<typeof cellsDiagnosticRecords>[0] = [];
     /** The time the host last told it, in ms (`setTime`). */
     _now: number | undefined;
+    /** The entropy the core's view keys its opaque html ids with: one per
+     * document, so a reload keeps the ids the viewer holds. */
+    readonly _salt = Math.random();
 
     constructor(core: CellsCoreHandle, render: boolean) {
         this._core = core;
@@ -548,18 +552,12 @@ export class CellsDocument implements DoenetDocument {
 
     getFlatDast(): FlatDastRoot {
         const bridge = this._loaded();
-        const flat = bridge.flatDast();
+        const flat = this._coreFlatDast(bridge);
         const elements: Record<ComponentIdx, FlatDastElement> = {};
-        for (const element of flat.elements) {
-            if (element) {
-                const e = this._apiElement(
-                    bridge,
-                    element as unknown as BridgeElement,
-                );
-                elements[e.data.id] = e;
-            }
+        for (const e of Object.values(flat.elements)) {
+            elements[e.data.id] = this._withWritable(bridge, e);
         }
-        return { children: flat.children as FlatDastContent[], elements };
+        return { children: flat.children, elements };
     }
 
     resolvePath(
@@ -924,8 +922,23 @@ export class CellsDocument implements DoenetDocument {
     }
 
     /** An element as the API returns it, with its `writable` props. */
-    _apiElement(bridge: CellsBridge, element: BridgeElement): FlatDastElement {
-        const e = toApiElement(element);
+    /** The flat DAST the core's view holds (ADR 0120, step 5), as the API
+     * sends it. */
+    _coreFlatDast(bridge: CellsBridge): FlatDastRoot {
+        let json = bridge.core.view_flat_dast_json();
+        if (!json) {
+            // A document that does not render keeps no view until one is
+            // asked for; from then on each tick keeps it.
+            this._enableView(bridge);
+            json = bridge.core.view_flat_dast_json();
+        }
+        return JSON.parse(json!) as FlatDastRoot;
+    }
+
+    /** `e` with the props a request may change, which the core's view
+     * leaves to the document. Its id is its component's, as the bridge
+     * numbers them (the parity check holds the two equal). */
+    _withWritable(bridge: CellsBridge, e: FlatDastElement): FlatDastElement {
         if (e.type === "element") {
             const c = bridge._componentById.get(e.data.id);
             if (c !== undefined && c !== NONE) {
@@ -1056,6 +1069,19 @@ export class CellsDocument implements DoenetDocument {
         this._generation = this._core.generation();
         bridge.words = words.bridge;
         this._applyFlags(bridge);
+        // The flat DAST is the core's own (ADR 0120, step 5): it withholds
+        // what the display flags hide, so a change of them reloads.
+        if (this._render) this._enableView(bridge);
+    }
+
+    /** Keep the core's view (ADR 0120, step 5) under the display flags,
+     * in the document's words. */
+    _enableView(bridge: CellsBridge) {
+        bridge.core.view_enable(
+            JSON.stringify(this._display()),
+            JSON.stringify(bridge.words),
+            this._salt,
+        );
     }
 
     /** A new load of the same source, at `state`, diffed against what the
@@ -1183,19 +1209,18 @@ export class CellsDocument implements DoenetDocument {
     /** The flat DAST's elements that differ from what was last returned,
      * whole, and the root's children when they changed. */
     _diff(bridge: CellsBridge): FlatDastDiff {
-        const flat = bridge.flatDast();
+        const flat = this._coreFlatDast(bridge);
+        // The document compares whole elements with what it last returned,
+        // so the core's own diff, kept since the last call, is let go.
+        bridge.core.view_take_diff_json();
         const diff: FlatDastDiff = { elements: {} };
         const root = JSON.stringify(flat.children);
         if (root !== this._sentRoot) {
-            diff.root = flat.children as FlatDastContent[];
+            diff.root = flat.children;
             this._sentRoot = root;
         }
-        for (const element of flat.elements) {
-            if (!element) continue;
-            const e = this._apiElement(
-                bridge,
-                element as unknown as BridgeElement,
-            );
+        for (const element of Object.values(flat.elements)) {
+            const e = this._withWritable(bridge, element);
             const json = JSON.stringify(e);
             if (this._sent.get(e.data.id) !== json) {
                 diff.elements[e.data.id] = { newFlatDastElement: e };
