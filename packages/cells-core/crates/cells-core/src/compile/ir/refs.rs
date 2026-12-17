@@ -46,6 +46,19 @@ pub(crate) enum RefChildPlan {
     Boxed,
 }
 
+/// A reference site (a core API `showReference`, ADR 0120): the site, by
+/// its place in the DAST's sites; the element it stands in as if its last
+/// child (`None`: the template's own, a repeat's iteration); and what it
+/// is, a `$ref` child or, for a reference to a container, the container
+/// copy made in its place. It is in no element's children, so the
+/// document is as it would be without it.
+#[derive(Debug, Clone)]
+pub(crate) struct SiteEntry {
+    pub(crate) site: u32,
+    pub(crate) owner: Option<ElemId>,
+    pub(crate) child: Child,
+}
+
 /// One step of a reference path.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Step {

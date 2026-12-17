@@ -10,7 +10,7 @@ export const Ul: BasicComponentWithPassthroughChildren<{
     return (
         <>
             <ul id={htmlId}>{children}</ul>
-            <SubmitAllButton node={node as any} />
+            <SubmitAllButton node={node as any} htmlId={htmlId} />
         </>
     );
 };

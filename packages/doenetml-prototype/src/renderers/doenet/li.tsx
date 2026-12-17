@@ -13,7 +13,7 @@ export const Li: BasicComponentWithPassthroughChildren<{
         <li id={htmlId}>
             <span className="list-label">{label}</span>
             {children}
-            <SubmitAllButton node={node as any} />
+            <SubmitAllButton node={node as any} htmlId={htmlId} />
         </li>
     );
 };

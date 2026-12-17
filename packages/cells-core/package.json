@@ -26,7 +26,8 @@
         "golden-diff": "wireit",
         "coverage": "wireit",
         "coverage:report": "node scripts/coverage-report.mjs",
-        "parse": "node scripts/parse-dast.mjs"
+        "parse": "node scripts/parse-dast.mjs",
+        "schema:cells": "cargo run -q --release -p cells-core --bin cells-schema -- schema/cells-schema.json"
     },
     "homepage": "https://github.com/Doenet/DoenetML#readme",
     "repository": "github:Doenet/DoenetML",

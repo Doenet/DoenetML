@@ -166,6 +166,56 @@ expectedFailures:
             - "after step 2 (click): shows"
 ```
 
+```yaml case
+name: a fixed vector can't be dragged by its arrow, its head or its tail, and is drawn with no part movable
+doenetML: |
+    <graph>
+      <vector name="v" fixed tail="(1,2)" head="(3,4)"/>
+      <vector name="free" tail="(1,2)" head="(3,4)"/>
+    </graph>
+expect:
+    renders:
+        v: { tail: [1, 2], head: [3, 4], movable: false, headMovable: false, tailMovable: false }
+        free: { movable: true, headMovable: true, tailMovable: true }
+steps:
+    - do: drag
+      name: v
+      part: whole
+      to: [[2, 2], [4, 4]]
+      expect:
+          renders:
+              v: { tail: [1, 2], head: [3, 4] }
+    - do: drag
+      name: v
+      part: head
+      to: [5, 5]
+      expect:
+          renders:
+              v: { tail: [1, 2], head: [3, 4] }
+    - do: drag
+      name: v
+      part: tail
+      to: [0, 0]
+      expect:
+          renders:
+              v: { tail: [1, 2], head: [3, 4] }
+    - do: drag
+      name: free
+      part: whole
+      to: [[2, 2], [4, 4]]
+      expect:
+          renders:
+              free: { tail: [2, 2], head: [4, 4] }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "fixed isn't sent to the renderer, so the vector is drawn movable; the drags are refused"
+        fails:
+            - 'after the load: renders v: movable is'
+            - 'after the load: renders v: headMovable is'
+            - 'after the load: renders v: tailMovable is'
+```
+
 ### INHERITANCE-1.2: `fixLocation`: it can't move, by a drag or by any other change
 
 **Rule.** `fixLocation` is `fixed` for an object's location only (INHERITANCE-2.1): no drag and no
@@ -208,20 +258,52 @@ steps:
 ```
 
 ```yaml case
-name: a vector with fixLocation can't be dragged
-doenetML: <graph><vector name="v" fixLocation>(1,2)</vector></graph><p>$v</p><graph><point name="free">(0,0)</point></graph>
-expect: { shows: "[graph] (1,2) [graph]" }
+name: a vector with fixLocation can't be dragged by any part, and is drawn with no part movable
+doenetML: |
+    <graph>
+      <vector name="v" fixLocation tail="(1,2)" head="(3,4)"/>
+      <vector name="free" tail="(1,2)" head="(3,4)"/>
+    </graph>
+expect:
+    renders:
+        v: { tail: [1, 2], head: [3, 4], movable: false, headMovable: false, tailMovable: false }
 steps:
     - do: drag
       name: v
-      to: [3, 4]
-      expect: { shows: "[graph] (1,2) [graph]" }
-    - do: drag
-      name: free
-      to: [1, 1]
+      part: whole
+      to: [[2, 2], [4, 4]]
       expect:
           renders:
-              free: { coords: [1, 1] }
+              v: { tail: [1, 2], head: [3, 4] }
+    - do: drag
+      name: v
+      part: head
+      to: [5, 5]
+      expect:
+          renders:
+              v: { tail: [1, 2], head: [3, 4] }
+    - do: drag
+      name: v
+      part: tail
+      to: [0, 0]
+      expect:
+          renders:
+              v: { tail: [1, 2], head: [3, 4] }
+    - do: drag
+      name: free
+      part: head
+      to: [5, 5]
+      expect:
+          renders:
+              free: { tail: [1, 2], head: [5, 5] }
+expectedFailures:
+    cells:
+        ref: "#3292"
+        reason: "fixLocation isn't sent to the renderer, so the vector is drawn movable; the drags are refused"
+        fails:
+            - 'after the load: renders v: movable is'
+            - 'after the load: renders v: headMovable is'
+            - 'after the load: renders v: tailMovable is'
 ```
 
 ### INHERITANCE-2.1: what counts as a component's location
@@ -311,8 +393,8 @@ steps:
 change still moves it (INHERITANCE-2.2). It passes down from a container as every attribute here
 does (INHERITANCE-1.5): `<graph draggable="false">`, or a `<group>` in a graph, makes the objects
 inside it not draggable, and an object that writes `draggable="true"` is draggable. The parts of an
-object that have a `draggable` of their own (`verticesDraggable`, `endpointsDraggable`) default to
-the object's.
+object that have a `draggable` of their own (`verticesDraggable`, `endpointsDraggable`, a
+vector's `headDraggable` and `tailDraggable`) default to the object's.
 
 **Examples.**
 | Written | Result |
@@ -1559,7 +1641,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a point with a list entry as a coordinate shows (0, 0), and the drag does nothing"
+        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4)"
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
@@ -2196,6 +2278,32 @@ expectedFailures:
         reason: "displayDigits on a <section> is an invalid attribute"
         fails:
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
+```
+
+```yaml case
+name: a vector's display settings travel to its extends, its displacement and its ends
+doenetML: |
+    <p name="p1"><vector tail="(2.58106823,510.523950183)" head="(5.2164162,623.5234601)" name="v1"/></p>
+    <p name="p2"><vector extend="$v1" name="v2" displayDigits="6"/></p>
+    <p name="p2d"><vector extend="$v2.displacement"/></p>
+    <p name="p2t"><point extend="$v2.tail"/></p>
+    <p name="p3"><vector extend="$v1" name="v3" displayDecimals="0"/></p>
+    <p name="p3h"><point extend="$v3.head"/></p>
+expect:
+    showsOf:
+        - { name: p1, shows: "(2.64, 113)" }
+        - { name: p2, shows: "(2.63535, 113)" }
+        - { name: p2d, shows: "(2.63535, 113)" }
+        - { name: p2t, shows: "(2.58107, 510.524)" }
+        - { name: p3, shows: "(3, 113)" }
+        - { name: p3h, shows: "(5, 624)" }
+expectedFailures:
+    cells:
+        ref: "#3435"
+        reason: "a vector shows its displacement without its display settings"
+        fails:
+            - 'after the load: p1 shows'
+            - 'after the load: p3 shows'
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it

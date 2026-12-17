@@ -1603,6 +1603,9 @@ impl<'a> Planning<'a> {
         responses: &[((u32, ElemId), ElemId)],
     ) -> Result<()> {
         let d = self.rd.dast;
+        // A list (a cobweb's vertices) would be a varying number of
+        // responses, which saved state and the response API do not hold
+        // (#3412).
         let refused = || {
             Error::Unsupported(
                 "a <considerAsResponses> naming other than an input or a point, number, boolean or math"
@@ -1807,22 +1810,15 @@ impl<'a> Planning<'a> {
                 el.node == NodeId::NONE && el.component_type.plays(Role::ImplicitInput)
             })
             .ok_or_else(|| Error::Internal("an implicit input outlining did not make".into()))?;
-        self.tables[t.index()].plans[mi.index()].props = math_input::Props {
-            // Not written: shown (`plan_display`).
-            hide: Source::absent(),
-            value: Source::computed(
-                OpSpec::Sym(SymKind::Evaluate),
-                vec![math_input::Props::PORTS.expr],
-            ),
-            expr: Source::Leaf(Leaf::given_math(None)),
-            numDimensions: Source::computed(
-                OpSpec::Sym(SymKind::Count),
-                vec![math_input::Props::PORTS.expr],
-            ),
-            valueChanged: Source::given(0.0),
-            labelPosition: Source::absent(),
-        }
-        .into_vec();
+        let value = Source::computed(
+            OpSpec::Sym(SymKind::Evaluate),
+            vec![math_input::Props::PORTS.expr],
+        );
+        let expr = Source::Leaf(Leaf::given_math(None));
+        self.tables[t.index()].plans[mi.index()].props =
+            crate::components::inputs::math_input::wiring_of(value.into(), expr.into())
+                .finish()
+                .0;
         Ok(mi)
     }
 
@@ -1941,14 +1937,11 @@ impl<'a> Planning<'a> {
             })
             .ok_or_else(|| Error::Internal("an implicit input outlining did not make".into()))?;
         let empty = self.ar.intern_literal(self.rd.dast, "");
-        self.tables[t.index()].plans[ti.index()].props = text_input::Props {
-            // Not written: shown (`plan_display`).
-            hide: Source::absent(),
-            value: Source::Leaf(Leaf::GivenText(Some(empty))),
-            valueChanged: Source::given(0.0),
-            labelPosition: Source::absent(),
-        }
-        .into_vec();
+        let value = Source::Leaf(Leaf::GivenText(Some(empty)));
+        self.tables[t.index()].plans[ti.index()].props =
+            crate::components::inputs::text_input::wiring_of(value.into(), empty)
+                .finish()
+                .0;
         Ok(ti)
     }
 

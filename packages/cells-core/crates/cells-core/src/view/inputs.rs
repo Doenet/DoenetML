@@ -32,6 +32,35 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("numAttemptsLeft", r.num(c, "numAttemptsLeft").into()),
         ("disabled", r.bool(c, "disabled").into()),
         ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+        // Its button then sits with its one input, compact unless the
+        // input takes a block of its own.
+        (
+            "delegateCheckWorkToInput",
+            r.bool(c, "delegateCheckWorkToInput").into(),
+        ),
+        // Its button's labels and size, as written.
+        (
+            "submitLabel",
+            r.doc
+                .attr_text(c, "submitLabel")
+                .unwrap_or_else(|| "Check Work".into())
+                .into(),
+        ),
+        (
+            "submitLabelNoCorrectness",
+            r.doc
+                .attr_text(c, "submitLabelNoCorrectness")
+                .unwrap_or_else(|| "Submit Response".into())
+                .into(),
+        ),
+        (
+            "forceFullCheckWorkButton",
+            flag(r.doc, c, "forceFullCheckWorkButton").into(),
+        ),
+        (
+            "forceSmallCheckWorkButton",
+            flag(r.doc, c, "forceSmallCheckWorkButton").into(),
+        ),
     ])
 }
 
@@ -72,7 +101,8 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let mut out = props([("immediateValue", r.text(c, "value").into())]);
+    // The edit being typed, else the value (ADR 0118), as the bridge sends.
+    let mut out = props([("immediateValue", r.text(c, "immediateValue").into())]);
     presentation(r, c, &mut out);
     out.insert("expanded".into(), flag(r.doc, c, "expanded").into());
     out.insert("validationState".into(), "unvalidated".into());

@@ -36,6 +36,24 @@ pub struct Repeat {
     pub iterations: u32,
 }
 
+/// A reference site as built (a core API `showReference`, ADR 0120): the
+/// site, by its place in the DAST's sites, the component it stands in as
+/// if its last child (in the iteration it is in), and the component the
+/// reference makes, which no component lists among its children.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SiteComp {
+    /// The site.
+    pub site: u32,
+    /// The component it stands in; `NONE` for a repeat's iteration, which
+    /// is no component.
+    pub at: CompIdx,
+    /// The scope it is built in: the iteration's, for one that stands in
+    /// an iteration.
+    pub scope: ScopeId,
+    /// What it makes.
+    pub comp: CompIdx,
+}
+
 /// Every scope a build has made: (parent scope, repeat or choice element,
 /// 1-based position) per scope, indexed by [`ScopeId`]; entry 0 is the
 /// document. Ids are stable across rebuilds: the table only grows.
@@ -106,6 +124,8 @@ pub struct Structure {
     pub essential_defaults: Vec<f64>,
     /// Every repeat it expanded.
     pub repeats: Vec<Repeat>,
+    /// Every reference site it built.
+    pub sites: Vec<SiteComp>,
     /// Each seeded cell of a copy with state (ADR 0056), in component
     /// order: its component, the cell and the cell it takes its value
     /// from, which a copy first shown after it was built takes again.

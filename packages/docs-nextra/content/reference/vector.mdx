@@ -36,6 +36,13 @@ A vector is one value, so its displacement is written in brackets, as a tuple: `
 <p><m>v = $v</m></p>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: vector] v = (1,0)"
+    renders:
+        v: { tail: [0, 0], head: [1, 0] }
+```
+
 
 
 A default `<vector>{:dn}` without any additional attributes has `tail` at the origin and `head` at $(1,0)$.
@@ -64,6 +71,11 @@ A default `<vector>{:dn}` without any additional attributes has `tail` at the or
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: 'a = (1,2) b = (3,4) a + b = (4,6) a - b = (-2,-2) c \bf{a} = (c,2c)'
+```
+
 
 
 A `<vector>{:dn}` within a `<math>{:dn}` follows vector operations.
@@ -85,6 +97,13 @@ A `<vector>{:dn}` within a `<math>{:dn}` follows vector operations.
 
 <p><c>x</c> = $v1.x</p>
 <p><c>y</c> = $v1.y</p>      
+```
+
+```yaml expect
+expect:
+    shows: "Drag the head and the tail of the vector, or the vector itself. [graph: vector] x = 3 y = 4"
+    renders:
+        v1: { tail: [0, 0], head: [3, 4] }
 ```
 
 
@@ -135,6 +154,13 @@ axis when dragged.
 <p><c>v[2]</c> = $v[2]</p>   
 ```
 
+```yaml expect
+expect:
+    shows: "Drag the head and the tail of the vector, or the vector itself. [graph: vector] xs = 3, 4 v[1] = 3 v[2] = 4"
+    renders:
+        v: { tail: [1, 1], head: [4, 5] }
+```
+
 
 
 The `xs` attribute allows the vector to be specified by its displacements in list format.
@@ -171,6 +197,13 @@ isn't used where `xs` is written, and gives a warning.
 <p><c>displacement[2]</c> = $v.displacement[2]</p>
 ```
 
+```yaml expect
+expect:
+    shows: "Drag the head and the tail of the vector, or the vector itself. [graph: vector] displacement = (3,4) displacement[2] = 4"
+    renders:
+        v: { tail: [1, 1], head: [4, 5] }
+```
+
 
 
 Use the `displacement` property to specify the displacement of the vector in each direction from its tail position.
@@ -199,6 +232,13 @@ it is used and the content isn't, with a warning:
 <p><c>tail[2]</c> = $v.tail[2]</p>   
 ```
 
+```yaml expect
+expect:
+    shows: "Drag the head and the tail of the vector, or the vector itself. [graph: vector] head = (4,5) head[2] = 5 tail = (1,1) tail[2] = 1"
+    renders:
+        v: { tail: [1, 1], head: [4, 5] }
+```
+
 
 
 Use `head` and `tail` to specify the head and tail coordinates of the vector directly.
@@ -212,6 +252,11 @@ Use `head` and `tail` to specify the head and tail coordinates of the vector dir
 
 ```doenet-example
 <vector name="v" displayWithAngleBrackets>(1,2)</vector>      
+```
+
+```yaml expect
+expect:
+    shows: '\langle 1,2 \rangle'
 ```
 
 
@@ -241,6 +286,31 @@ If this is the desired rendering format, use the attribute `displayWithAngleBrac
 <p><c>v2.draggable</c> = $v2.draggable</p>
 ```
 
+```yaml expect
+expect:
+    renders:
+        v1: { movable: true, label: Draggable }
+        v2: { movable: false, label: Not draggable }
+    references:
+        - { ref: $v1.draggable, value: true }
+        - { ref: $v2.draggable, value: false }
+steps:
+    - do: drag
+      name: v2
+      part: whole
+      to: [[0, 0], [3, 4]]
+      expect:
+          renders:
+              v2: { tail: [-2, -3], head: [1, 1] }
+    - do: drag
+      name: v1
+      part: whole
+      to: [[0, 0], [3, 4]]
+      expect:
+          renders:
+              v1: { tail: [0, 0], head: [3, 4] }
+```
+
 
 
 The `draggable` attribute determines whether the `<vector>{:dn}` can be dragged around the `<graph>{:dn}`. All graphical objects are draggable by default.
@@ -267,6 +337,25 @@ The `draggable` attribute determines whether the `<vector>{:dn}` can be dragged 
 
 <p><c>headDraggable</c> = $v1.headDraggable</p>
 <p><c>tailDraggable</c> = $v1.tailDraggable</p>
+```
+
+```yaml expect
+expect:
+    renders:
+        v1: { movable: true, headMovable: false, tailMovable: false }
+steps:
+    - do: setBoolean
+      name: hD
+      value: true
+      expect:
+          renders:
+              v1: { movable: true, headMovable: true, tailMovable: false }
+    - do: setBoolean
+      name: tD
+      value: true
+      expect:
+          renders:
+              v1: { movable: true, headMovable: true, tailMovable: true }
 ```
 
 
@@ -315,6 +404,22 @@ The head and tail of a `<vector>{:dn}` are draggable by default. Use the `headDr
     </ul>
 ```
 
+```yaml expect
+expect:
+    renders:
+        vectorA: { movable: false }
+        vectorB: { movable: true }
+steps:
+    - do: setBoolean
+      name: hideVectorA
+      value: true
+      expect:
+          renders:
+              vectorB: { movable: true }
+          showsOf:
+              - { name: hideVectorA, shows: "[true]" }
+```
+
 
 
 The uses of the following standard graphical attributes are illustrated: `hide`, `fixLocation`, `layer`, `styleNumber`, `applyStyleToLabel` and `labelIsName`.
@@ -330,6 +435,11 @@ The uses of the following standard graphical attributes are illustrated: `hide`,
 <vector name="v1" head="(5,7)" tail="(1,2)"/>
 <p><c>xs</c> = $v1.xs</p>
 <p><c>xs[2]</c> = $v1.xs[2]</p>
+```
+
+```yaml expect
+expect:
+    shows: "(4,5) xs = 4, 5 xs[2] = 5"
 ```
 
 
@@ -348,6 +458,11 @@ as many variables takes them as its arguments, as in `$$f($v1.xs)`.
 ```doenet-example
 <vector name="v1">(3,4)</vector>
 <p><c>numDimensions</c> = $v1.numDimensions</p>
+```
+
+```yaml expect
+expect:
+    shows: "(3,4) numDimensions = 2"
 ```
 
 
@@ -374,6 +489,11 @@ An edit doesn't change it: typing a value with another number of coordinates int
 <p><c>magnitude</c> = $v1.magnitude</p>
 ```
 
+```yaml expect
+expect:
+    shows: "(3,4) magnitude = 5"
+```
+
 
 
 The `magnitude` property renders the magnitude of the named `<vector>{:dn}`.
@@ -388,6 +508,11 @@ The `magnitude` property renders the magnitude of the named `<vector>{:dn}`.
 ```doenet-example
 <vector name="v1" displayWithAngleBrackets>(3,4)</vector>
 <p><c>latex</c> = $v1.latex</p>
+```
+
+```yaml expect
+expect:
+    shows: '\langle 3, 4 \rangle latex = \left\langle 3, 4 \right\rangle'
 ```
 
 

@@ -900,7 +900,7 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
     cells:
-        ref: "#3163"
+        ref: "#3444"
         reason: "a point's content of unknown size beside x is an error (arity mismatch)"
         fails:
             - "after the load: shows"
@@ -916,13 +916,50 @@ doenetML: <vector x="3">(5,6)</vector><vector x="3"/>
 expect: { shows: "(3, 6) (3, 0)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3432"
         reason: "a vector's content comes before its x: (5, 6)"
         fails:
             - "after the load: shows"
 ```
 
 ---
+
+```yaml case
+name: a vector's displacement or xs comes before its content, and x, y and z before both
+doenetML: |
+    <vector name="a" displacement="(9,10)"><point>(-4,2)</point></vector>
+    <vector name="b" xs="9 10"><vector>(-4,2)</vector></vector>
+    <vector name="c" displacement="(9,10)" xs="-4 2"/>
+    <vector name="d" x="9" y="10">(-4,2)</vector>
+    <vector name="e" x="9">(-4,10)</vector>
+    <vector name="f" y="10" displacement="(-4,2)"/>
+    <vector name="g" z="7" xs="-4 2"/>
+expect:
+    references:
+        - { ref: $a.displacement, value: "(9,10)" }
+        - { ref: $b.displacement, value: "(9,10)" }
+        - { ref: $c.displacement, value: "(9,10)" }
+        - { ref: $d.displacement, value: "(9,10)" }
+        - { ref: $e.displacement, value: "(9,10)" }
+        - { ref: $f.displacement, value: "(-4,10)" }
+        - { ref: $g.displacement, value: "(-4,2,7)" }
+    diagnostics:
+        - { level: warning, marks: '<vector name="a" displacement="(9,10)"><point>(-4,2)</point></vector>', code: doenet-w0202 }
+        - { level: warning, marks: '<vector name="b" xs="9 10"><vector>(-4,2)</vector></vector>', code: doenet-w0202 }
+        - { level: warning, marks: '<vector name="d" x="9" y="10">(-4,2)</vector>', code: doenet-w0202 }
+expectedFailures:
+    cells:
+        ref: "#3432, #2989"
+        reason: "the content comes before xs, x and y, with no warning, and z is refused"
+        fails:
+            - 'after the load: $b.displacement is'
+            - 'after the load: $d.displacement is'
+            - 'after the load: $e.displacement is'
+            - 'after the load: $f.displacement is'
+            - 'after the load: $g.displacement is'
+            - 'after the load: no warning at'
+            - 'after the load: unexpected error cells-unsupported-attribute at'
+```
 
 ## Values of different types
 

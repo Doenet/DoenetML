@@ -8,8 +8,7 @@
  * cut-over moves them here (ADR 0120, "While both exist").
  *
  * It has the load, the reads, the state, the host's calls, property
- * requests with `writable`, the verbs and credit. Time (`setTime`) comes in
- * a later part of step 3.
+ * requests with `writable`, the verbs, credit and time (`setTime`).
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import {
@@ -37,6 +36,11 @@ import {
     submissionCounts,
     submittedEvents,
 } from "../../../doenetml-worker/src/cells/events";
+import {
+    referenceSites,
+    showReference as showSite,
+    type ReferenceSites,
+} from "../../../doenetml-worker/src/cells/showReference";
 import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
 import { NONE } from "../../../doenetml-worker/src/cells/table";
 import { cellsWords } from "../../../doenetml-worker/src/cells/words";
@@ -62,6 +66,7 @@ import type {
     LocaleData,
     PathResolution,
     PropChange,
+    ReferenceShown,
     RefusalReason,
     RefusedChange,
     SavedState,
@@ -162,6 +167,8 @@ export class CellsDocument implements DoenetDocument {
     _fatal: CallResult | undefined;
     /** Why the last load could not restore the state it was given. */
     _unrestorable: string | undefined;
+    /** The references the load declared, to show (`showReference`). */
+    _references: ReferenceSites = referenceSites([]);
     /** Each answer's number among those written in the source, by DAST
      * node. */
     _answerNumbers = new Map<number, number>();
@@ -178,6 +185,8 @@ export class CellsDocument implements DoenetDocument {
     /** The warnings the ticks since the load reported, as the core
      * reports them (`last_warnings`). */
     _tickWarnings: Parameters<typeof cellsDiagnosticRecords>[0] = [];
+    /** The time the host last told it, in ms (`setTime`). */
+    _now: number | undefined;
 
     constructor(core: CellsCoreHandle, render: boolean) {
         this._core = core;
@@ -195,6 +204,12 @@ export class CellsDocument implements DoenetDocument {
         this._flags = { ...(input.flags ?? {}) };
         this._attempt = { ...(input.attempt ?? {}) };
         this._locale = input.locale;
+        this._references = referenceSites(
+            (input.references ?? []).map(({ ref, at }) => ({
+                ref,
+                ...(at !== undefined ? { at } : {}),
+            })),
+        );
         this._variantIndex = input.variantIndex ?? DEFAULT_VARIANT;
         // The source, parsed and normalized as the viewer does, with each
         // external reference the caller supplied expanded.
@@ -459,8 +474,34 @@ export class CellsDocument implements DoenetDocument {
         });
     }
 
-    setTime(_now: number): CallResult {
-        return notYet("setTime", "3f");
+    setTime(now: number): CallResult {
+        if (this._fatal) return this._fatal;
+        if (!Number.isFinite(now)) {
+            return refused(`The time is a number of ms, not ${now}.`);
+        }
+        const bridge = this._loaded();
+        this._now = now;
+        // A read-only document drops every tick, so nothing on it is due.
+        let stepped = false;
+        const failed = this._run(() => {
+            bridge.table.sync();
+            // Each animation the time steps, one step a tick, until none is
+            // due: each step moves its last step on by its interval, and
+            // the core catches up at most a bounded number of steps, so
+            // this ends; the bound here only guards against a core that
+            // would not.
+            for (let n = 0; n < MAX_TIME_STEPS; n++) {
+                const c = bridge.core.animation_due(now);
+                if (c === NONE) break;
+                this._tick(
+                    bridge,
+                    bridge.core.act_with(c, "animateTo", Float64Array.of(now)),
+                );
+                stepped = true;
+            }
+        });
+        if (failed) return failed;
+        return this._result({ stateChanged: stepped });
     }
 
     // --- Reads ----------------------------------------------------------
@@ -600,6 +641,31 @@ export class CellsDocument implements DoenetDocument {
     getDocumentCredit(): DocumentCredit {
         const bridge = this._loaded();
         return { creditAchieved: bridge.credits().score };
+    }
+
+    showReference(ref: string, at?: string): ReferenceShown {
+        const bridge = this._loaded();
+        const shown = showSite(bridge, this._references, ref, at, (path) => {
+            const c = bridge.core.resolve_path(path);
+            return c === NONE ? undefined : c;
+        });
+        const elements: Record<ComponentIdx, FlatDastElement> = {};
+        shown.flatDast.elements.forEach((element, id) => {
+            if (element) {
+                elements[id] = toApiElement(
+                    element as unknown as BridgeElement,
+                );
+            }
+        });
+        return {
+            flatDast: {
+                children: shown.flatDast.children as FlatDastContent[],
+                elements,
+            },
+            value: shown.value,
+            diagnostics:
+                shown.diagnostics as unknown as ReferenceShown["diagnostics"],
+        };
     }
 
     getDiagnostics(): DiagnosticRecord[] {
@@ -882,8 +948,11 @@ export class CellsDocument implements DoenetDocument {
             // A document that renders computes what its renderers and
             // graders read; one that does not is read by property, so it
             // computes every prop.
-            prune: this._render,
+            // and so does one with references to show, which read cells
+            // nothing of the document reads.
+            prune: this._render && this._references.sites.length === 0,
             words: words.core,
+            sites: this._references.sites,
         };
         this._unrestorable = undefined;
         const memory = this._core.memory();
@@ -1021,6 +1090,13 @@ export class CellsDocument implements DoenetDocument {
         const failed = this._run(() => {
             if (stateChanged) this._reportCredit(bridge, result);
             if (this._render) result.diff = this._diff(bridge);
+            // When the host next calls `setTime`: at once (the last time it
+            // said, which has passed) while an animation waits to learn it.
+            const wake = bridge.core.next_wake_at();
+            if (!Number.isNaN(wake)) {
+                result.nextWakeAt =
+                    wake === -Infinity ? (this._now ?? 0) : wake;
+            }
             const diagnostics = this._diagnostics(bridge);
             const json = JSON.stringify(diagnostics);
             if (alwaysDiagnostics || json !== this._sentDiagnostics) {
@@ -1230,12 +1306,5 @@ function hasAny(o: object): boolean {
     return Object.values(o).some((v) => v !== undefined);
 }
 
-function notYetError(call: string, part: string): Error {
-    return Error(
-        `\`${call}\` is not implemented yet: it comes in migration step ${part} (ADR 0120).`,
-    );
-}
-
-function notYet(call: string, part: string): CallResult {
-    return refused(notYetError(call, part).message);
-}
+/** The most animation steps one `setTime` takes. */
+const MAX_TIME_STEPS = 1_000_000;
