@@ -50,12 +50,12 @@ function fakeWorker() {
         setStateReporter: vi.fn(),
         setEventSender: vi.fn(),
         setSolutionViewRequester: vi.fn(),
-        returnDast: vi.fn(async () => ({
-            type: "root",
-            children: [],
-            elements: [],
-            warnings: [],
-            errors: [],
+        setDiffListener: vi.fn(async () => {}),
+        // The whole flat DAST as a diff, here an empty one.
+        loadDocument: vi.fn(async () => ({
+            ok: true,
+            diff: { root: [], elements: {} },
+            requests: [],
         })),
         generatedVariant: vi.fn(async () => null),
         documentStructure: vi.fn(async () => null),
@@ -98,15 +98,15 @@ describe("the prototype's reloads", () => {
         try {
             await show({ attemptNumber: 1, initialState: { s: 1 } });
             await vi.waitFor(() =>
-                expect(worker.returnDast).toHaveBeenCalledTimes(1),
+                expect(worker.loadDocument).toHaveBeenCalledTimes(1),
             );
             await show({ attemptNumber: 1, initialState: { s: 2 } });
             await settle();
             expect(worker.initialize).toHaveBeenCalledTimes(1);
-            expect(worker.returnDast).toHaveBeenCalledTimes(1);
+            expect(worker.loadDocument).toHaveBeenCalledTimes(1);
             await show({ attemptNumber: 2, initialState: { s: 2 } });
             await vi.waitFor(() =>
-                expect(worker.returnDast).toHaveBeenCalledTimes(2),
+                expect(worker.loadDocument).toHaveBeenCalledTimes(2),
             );
             expect(worker.initialize).toHaveBeenLastCalledWith({
                 flags: defaultFlags,
@@ -121,7 +121,7 @@ describe("the prototype's reloads", () => {
                 localeData,
             });
             await vi.waitFor(() =>
-                expect(worker.returnDast).toHaveBeenCalledTimes(3),
+                expect(worker.loadDocument).toHaveBeenCalledTimes(3),
             );
             expect(worker.initialize).toHaveBeenLastCalledWith(
                 expect.objectContaining({ localeData }),
