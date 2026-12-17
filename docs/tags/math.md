@@ -752,7 +752,7 @@ expectedFailures:
 **Statement.** `$m.number` is the math's value as a number: `7` for `3+4`, a complex number when
 it is one (`2 i` for `sqrt(-4)`), and `NaN` when it has none (`x+y`). `$m.isNumeric` is `true` when
 the value evaluates to a real number (`3+4`) and `false` when it has no number (`x+y`); for a
-complex number or an infinity it isn't stated. `$m.isNumber` is whether the value is a number as it stands, not yet evaluated, so `3+4`
+complex number or an infinity it isn't stated, since what counts as a number is open (#3501). `$m.isNumber` is whether the value is a number as it stands, not yet evaluated, so `3+4`
 isn't one and `5` is.
 
 ```yaml case
