@@ -844,8 +844,9 @@ moves and the head stays, whatever the vector is written with. Where the change 
 every change does (INTERACTION-1.2): a tail or a head written from a point moves that point, and a
 displacement written as content passes the change back to it. A whole vector moves rigidly, or
 not at all (INTERACTION-1.4). A whole vector one of whose ends is constrained (written from a
-point constrained to a grid, say) moves by where that end lands: the other end moves by the same
-amount, so the vector keeps its displacement. Which parts a reader may drag: vector.drag-parts.
+point constrained to a grid, say) moves rigidly by where that end lands: both ends move by the
+amount the constrained end moved, so the vector keeps its displacement. Which parts a reader may
+drag: vector.drag-parts.
 
 ```yaml case
 name: by the arrow, by the head and by the tail
@@ -1068,7 +1069,9 @@ expectedFailures:
 drawn as a part the reader can't drag. An end's own attribute is the vector's `draggable` unless
 written (INHERITANCE-1.3), so `draggable="false"` holds the ends too, and
 `draggable="false" headDraggable` lets the reader drag the head alone and not the whole vector.
-Each is a property of the vector too (PROPERTIES-2.1).
+Each is a property of the vector too (PROPERTIES-2.1). An end that is constrained, not held, still
+lets the whole vector be dragged: both ends move rigidly by where the constrained end lands
+(vector.drag).
 
 ```yaml case
 name: each part's drag, as each attribute allows it
