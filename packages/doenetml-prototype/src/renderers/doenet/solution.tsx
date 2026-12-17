@@ -1,9 +1,8 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 
 type SolutionData = {
     props: {
@@ -26,7 +25,7 @@ export const Solution: BasicComponentWithPassthroughChildren<SolutionData> = ({
     htmlId,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
     const { open, canBeClosed, sectionName, hide } = node.data.props;
 
@@ -35,13 +34,13 @@ export const Solution: BasicComponentWithPassthroughChildren<SolutionData> = ({
         if (nowOpen === open || (!nowOpen && !canBeClosed)) {
             return;
         }
-        const action: Action = {
-            component: "solution",
-            componentIdx: id,
-            actionName: nowOpen ? "revealSolution" : "closeSolution",
-            args: {},
-        };
-        dispatch(coreActions.dispatchAction(action));
+        // Opening asks the host first when the flags say so; closing is
+        // a request for `open`.
+        if (nowOpen) {
+            core.revealSolution(id);
+        } else {
+            core.requestProp(id, "open", false);
+        }
     };
 
     if (hide) {

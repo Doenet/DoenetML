@@ -1,8 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { useInputCreditClass } from "./_input-credit";
 import "./matrix-input.css";
@@ -24,7 +22,7 @@ type MatrixInputData = {
 export const MatrixInput: BasicComponentWithPassthroughChildren<
     MatrixInputData
 > = ({ node, children, htmlId }) => {
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const {
         label,
         labelHasLatex,
@@ -44,23 +42,13 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         </span>
     ) : null;
 
-    const resize = (
-        actionName: "updateNumRows" | "updateNumColumns",
-        args: Record<string, number>,
-    ) => {
-        const action: Action = {
-            component: "matrixInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
+    const resize = (prop: "numRows" | "numColumns", n: number) => {
+        core.requestProp(node.data.id, prop, n);
     };
     const sizeControl = (
         name: string,
         n: number,
-        actionName: "updateNumRows" | "updateNumColumns",
-        arg: string,
+        prop: "numRows" | "numColumns",
     ) => (
         <span className="matrix-size-control">
             <button
@@ -68,7 +56,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
                 className="matrix-size-button"
                 aria-label={`Remove a ${name}`}
                 disabled={!(n > 1)}
-                onClick={() => resize(actionName, { [arg]: n - 1 })}
+                onClick={() => resize(prop, n - 1)}
             >
                 −
             </button>
@@ -79,7 +67,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
                 type="button"
                 className="matrix-size-button"
                 aria-label={`Add a ${name}`}
-                onClick={() => resize(actionName, { [arg]: n + 1 })}
+                onClick={() => resize(prop, n + 1)}
             >
                 +
             </button>
@@ -107,13 +95,8 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
             {labelPosition === "end" ? labelElement : null}
             {showSizeControls ? (
                 <span className="matrix-size-controls">
-                    {sizeControl("row", numRows, "updateNumRows", "numRows")}
-                    {sizeControl(
-                        "column",
-                        numColumns,
-                        "updateNumColumns",
-                        "numColumns",
-                    )}
+                    {sizeControl("row", numRows, "numRows")}
+                    {sizeControl("column", numColumns, "numColumns")}
                 </span>
             ) : null}
         </span>

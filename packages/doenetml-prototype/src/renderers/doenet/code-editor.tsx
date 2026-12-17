@@ -1,8 +1,7 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useAppSelector } from "../../state/hooks";
+import { useCore } from "./_core";
 import {
     darkModeSelector,
     renderingOnServerSelector,
@@ -49,7 +48,7 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const onServer = useAppSelector(renderingOnServerSelector);
     const darkMode = useAppSelector(darkModeSelector);
     const {
@@ -87,14 +86,9 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
         }
         if (!pending.current) return;
         pending.current = false;
-        const action: Action = {
-            component: "codeEditor",
-            componentIdx: id,
-            actionName: "updateValue",
-            args: {},
-        };
-        dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, id]);
+        // The edit typed, entered (ADR 0118).
+        core.requestProp(id, "value", sent.current);
+    }, [core, id]);
     React.useEffect(() => commit, [commit]);
 
     const onChange = React.useCallback(
@@ -104,17 +98,11 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
             typed.current.add(source);
             setText(source);
             pending.current = true;
-            const action: Action = {
-                component: "codeEditor",
-                componentIdx: id,
-                actionName: "updateImmediateValue",
-                args: { text: source },
-            };
-            dispatch(coreActions.dispatchAction(action));
+            core.requestProp(id, "immediateValue", source);
             if (timer.current !== null) window.clearTimeout(timer.current);
             timer.current = window.setTimeout(commit, COMMIT_DELAY_MS);
         },
-        [dispatch, id, commit],
+        [core, id, commit],
     );
 
     const plain = (

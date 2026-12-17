@@ -1,8 +1,12 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
+import {
+    type OrbitalEdit,
+    type OrbitalState,
+    orbitalEdit,
+    orbitalRename,
+} from "./_orbital-edits";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { OrbitalBox, OrbitalRow, describeOrbitalBox } from "./orbital-diagram";
 import "./orbital-diagram.css";
@@ -19,10 +23,10 @@ type OrbitalDiagramInputData = {
     };
 };
 
-/** The buttons, each the action of its name, on the selected row (else the
+/** The buttons, each the edit of its name, on the selected row (else the
  * top one) and the selected box (else the last one), as the current
  * viewer's. */
-const CONTROLS: [action: string, label: string][] = [
+const CONTROLS: [edit: OrbitalEdit, label: string][] = [
     ["addRow", "Add Row"],
     ["removeRow", "Remove Row"],
     ["addBox", "Add Box"],
@@ -42,7 +46,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const {
         label,
         labelHasLatex,
@@ -51,17 +55,43 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
         selectedRowIndex,
         selectedBoxIndex,
     } = node.data.props;
-    const act = (actionName: string, args: Record<string, unknown> = {}) => {
-        const action: Action = {
-            component: "orbitalDiagramInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
+    const id = node.data.id;
+    // Its value is its rows the bottom one first; they are drawn the top
+    // one first.
+    const state: OrbitalState = {
+        rows: [...rows].reverse(),
+        selectedRowIndex,
+        selectedBoxIndex,
     };
+    /** Ask for the diagram `next`, and the selection it has where that
+     * changed (ADR 0120's table: the whole value). */
+    const ask = (next: OrbitalState) => {
+        core.request([
+            { component: id, prop: "value", value: next.rows },
+            ...(next.selectedRowIndex !== selectedRowIndex
+                ? [
+                      {
+                          component: id,
+                          prop: "selectedRowIndex",
+                          value: next.selectedRowIndex,
+                      },
+                  ]
+                : []),
+            ...(next.selectedBoxIndex !== selectedBoxIndex
+                ? [
+                      {
+                          component: id,
+                          prop: "selectedBoxIndex",
+                          value: next.selectedBoxIndex,
+                      },
+                  ]
+                : []),
+        ]);
+    };
+    const select = (prop: string, index: number) =>
+        core.requestProp(id, prop, index);
     const selectRow = (index: number) => {
-        if (index !== selectedRowIndex) act("selectRow", { index });
+        if (index !== selectedRowIndex) select("selectedRowIndex", index);
     };
 
     const labelId = htmlId ? `${htmlId}-label` : undefined;
@@ -76,8 +106,8 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
             aria-description={hasLabel ? shortDescription : undefined}
             onBlur={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                    if (selectedRowIndex) act("selectRow", { index: 0 });
-                    if (selectedBoxIndex) act("selectBox", { index: 0 });
+                    if (selectedRowIndex) select("selectedRowIndex", 0);
+                    if (selectedBoxIndex) select("selectedBoxIndex", 0);
                 }
             }}
         >
@@ -87,12 +117,12 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
                 </div>
             ) : null}
             <div className="orbital-controls">
-                {CONTROLS.map(([action, text]) => (
+                {CONTROLS.map(([edit, text]) => (
                     <button
-                        key={action}
+                        key={edit}
                         type="button"
                         className="orbital-control"
-                        onClick={() => act(action)}
+                        onClick={() => ask(orbitalEdit(state, edit))}
                     >
                         {text}
                     </button>
@@ -113,12 +143,16 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
                         select={() => selectRow(index)}
                         selectBox={(box) => {
                             selectRow(index);
-                            act("selectBox", { index: box });
+                            select("selectedBoxIndex", box);
                         }}
-                        rename={(newValue) => {
-                            selectRow(index);
-                            act("updateRowText", { newValue });
-                        }}
+                        rename={(newValue) =>
+                            ask(
+                                orbitalRename(
+                                    { ...state, selectedRowIndex: index },
+                                    newValue,
+                                ),
+                            )
+                        }
                     />
                 );
             })}

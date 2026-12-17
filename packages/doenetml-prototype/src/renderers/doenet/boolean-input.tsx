@@ -1,9 +1,7 @@
 import React from "react";
 import classNames from "classnames";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
 import "./boolean-input.css";
 import { suffixedId } from "../utils";
@@ -31,7 +29,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const {
         immediateValue,
         asToggleButton,
@@ -55,13 +53,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
                 disabled={disabled}
                 {...ariaProps(labelProps)}
                 onChange={() => {
-                    const action: Action = {
-                        component: "booleanInput",
-                        componentIdx: node.data.id,
-                        actionName: "updateBoolean",
-                        args: { boolean: !immediateValue },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    core.requestProp(node.data.id, "value", !immediateValue);
                 }}
             />
         </LabeledInput>

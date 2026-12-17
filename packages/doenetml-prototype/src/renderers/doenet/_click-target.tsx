@@ -1,33 +1,22 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import "./_click-target.css";
 
 /**
  * What makes a text, a number or an image a click target (ADR 0092): when
  * the core says something waits on a click of it (a button's
- * `triggerWhenObjectsClicked`), a click, Enter or Space sends the core
- * `<type>Clicked`, and a focus `<type>Focused`. Otherwise nothing.
+ * `triggerWhenObjectsClicked`), a click, Enter or Space is the core API's
+ * `trigger` of it (ADR 0120, Decision 4). Otherwise nothing.
  */
 export function useClickTarget(
     type: "text" | "number" | "image",
     id: number,
     clickTarget: boolean | undefined,
 ): React.HTMLAttributes<HTMLElement> {
-    const dispatch = useAppDispatch();
-    const send = React.useCallback(
-        (actionName: string) => {
-            const action: Action = {
-                component: type,
-                actionName,
-                componentIdx: id,
-                args: {},
-            };
-            dispatch(coreActions.dispatchAction(action));
-        },
-        [dispatch, type, id],
-    );
+    const core = useCore();
+    const send = React.useCallback(() => {
+        core.trigger(id);
+    }, [core, id]);
     if (!clickTarget) {
         return {};
     }
@@ -35,13 +24,12 @@ export function useClickTarget(
         role: "button",
         tabIndex: 0,
         className: "click-target",
-        onClick: () => send(`${type}Clicked`),
+        onClick: send,
         onKeyDown: (e) => {
             if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                send(`${type}Clicked`);
+                send();
             }
         },
-        onFocus: () => send(`${type}Focused`),
     };
 }

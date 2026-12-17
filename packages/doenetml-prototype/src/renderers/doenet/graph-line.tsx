@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { switchRequest, useCore, writableOf } from "./_core";
 import {
     finite,
     isPoints,
@@ -32,11 +30,14 @@ type LineData = {
  * one switches whether it is `dashed`. */
 export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
     // Read when the line is clicked, after the props it was made with.
     const latest = React.useRef(node.data.props);
     latest.current = node.data.props;
+    // What it may request now, for a switch.
+    const writableRef = React.useRef(writableOf(node));
+    writableRef.current = writableOf(node);
 
     useGraphObjects(board, node.data.props, {
         ready: ({ numericalPoints }) => isPoints(numericalPoints, 2),
@@ -50,29 +51,21 @@ export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
                 look.line(),
             );
             line.on("drag", () => {
-                const action: Action = {
-                    component: "line",
-                    actionName: "moveLine",
-                    componentIdx: id,
-                    args: {
-                        point1coords: xy(line.point1),
-                        point2coords: xy(line.point2),
-                    },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                core.requestProp(id, "points", [
+                    xy(line.point1),
+                    xy(line.point2),
+                ]);
             });
             line.on("up", resync);
             onClick(line, () => {
                 if (!latest.current.switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: "line",
-                    actionName: "switchLine",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                const flip = switchRequest(
+                    writableRef.current,
+                    Boolean(latest.current.dashed),
+                );
+                if (flip) core.requestProp(id, flip.prop, flip.value);
             });
             return { objects: [line], line };
         },

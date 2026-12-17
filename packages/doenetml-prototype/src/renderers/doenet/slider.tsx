@@ -1,8 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
 import "./slider.css";
 import { suffixedId } from "../utils";
@@ -28,7 +26,7 @@ type SliderData = {
   ```
  */
 export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const { from, to, step, value, ...labelProps } = node.data.props;
     if (value === undefined) {
         return null;
@@ -54,13 +52,11 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                 value={shown}
                 {...ariaProps(labelProps)}
                 onChange={(e) => {
-                    const action: Action = {
-                        component: "slider",
-                        componentIdx: node.data.id,
-                        actionName: "changeValue",
-                        args: { value: Number(e.target.value) },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    core.requestProp(
+                        node.data.id,
+                        "value",
+                        Number(e.target.value),
+                    );
                 }}
             />
             <span className="slider-value">{shownText}</span>
