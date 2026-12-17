@@ -393,6 +393,177 @@ describe("property requests", () => {
     });
 });
 
+describe("widget edits (ADR 0120, Decision 4)", () => {
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    function writable(doc: DoenetDocument, id: number): string[] {
+        const e = doc.getFlatDast().elements[id];
+        if (e?.type !== "element") throw Error(`${id} is no element`);
+        return e.data.writable ?? [];
+    }
+
+    it("types into a text input, then enters it", () => {
+        const doc = core.createDocument();
+        doc.load({ source: `<textInput name="ti"/><text name="t">$ti</text>` });
+        const [ti, t] = ["ti", "t"].map((n) => idOf(doc, n));
+        expect(writable(doc, ti)).toEqual(
+            expect.arrayContaining(["value", "immediateValue"]),
+        );
+        const typed = doc.request([
+            { component: ti, prop: "immediateValue", value: "hel" },
+        ]);
+        expect(typed.refusedChanges).toEqual([]);
+        expect(typed.stateChanged).toBe(true);
+        expect(doc.readProperties(ti, ["immediateValue", "value"])).toEqual({
+            immediateValue: "hel",
+            value: "",
+        });
+        doc.request([{ component: ti, prop: "value", value: "hel" }]);
+        expect(doc.readProperties(t, ["value"])).toEqual({ value: "hel" });
+        doc.dispose();
+    });
+
+    it("refuses typing into a fixed text input, and a value that is no text", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<textInput name="f" fixed/><textInput name="ti"/>`,
+        });
+        const [f, ti] = ["f", "ti"].map((n) => idOf(doc, n));
+        expect(writable(doc, f)).not.toContain("immediateValue");
+        expect(
+            doc.request([
+                { component: f, prop: "immediateValue", value: "a" },
+                { component: ti, prop: "immediateValue", value: 3 },
+                { component: ti, prop: "immediateValue", index: 1, value: "a" },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: f, prop: "immediateValue", reason: "fixed" },
+            { component: ti, prop: "immediateValue", reason: "invalidValue" },
+            {
+                component: ti,
+                prop: "immediateValue",
+                index: 1,
+                reason: "notWritable",
+            },
+        ]);
+        doc.dispose();
+    });
+
+    it("chooses one place, or several in the order chosen", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<choiceInput name="one"><choice>a</choice><choice>b</choice></choiceInput>
+<choiceInput name="many" selectMultiple><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>`,
+        });
+        const [one, many] = ["one", "many"].map((n) => idOf(doc, n));
+        expect(writable(doc, many)).toContain("selectedIndices");
+        doc.request([
+            { component: one, prop: "selectedIndices", value: [2] },
+            { component: many, prop: "selectedIndices", value: [3, 1] },
+        ]);
+        expect(doc.readProperties(one, ["selectedIndex"])).toEqual({
+            selectedIndex: 2,
+        });
+        // The read has a cell per choice, the ones not chosen missing
+        // (`null`), so only the places chosen are compared.
+        const chosen = doc.readProperties(many, ["selectedIndices"])
+            .selectedIndices as (number | null)[];
+        expect(chosen.filter((k) => k !== null)).toEqual([3, 1]);
+        expect(
+            doc.request([
+                { component: one, prop: "selectedIndices", value: [0] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: one, prop: "selectedIndices", reason: "invalidValue" },
+        ]);
+        doc.dispose();
+    });
+
+    it("enters a number, and empties it", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<numberInput name="ni"/><number name="n">$ni</number>`,
+        });
+        const [ni, n] = ["ni", "n"].map((p) => idOf(doc, p));
+        expect(writable(doc, ni)).toContain("value");
+        doc.request([{ component: ni, prop: "value", value: 7 }]);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 7 });
+        doc.request([{ component: ni, prop: "value", value: null }]);
+        expect(Number.isNaN(doc.readProperties(n, ["value"]).value)).toBe(true);
+        doc.dispose();
+    });
+
+    it("opens and closes a collapsible section", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<section name="s" collapsible><p>z</p></section>`,
+        });
+        const s = idOf(doc, "s");
+        expect(writable(doc, s)).toContain("open");
+        doc.request([{ component: s, prop: "open", value: false }]);
+        expect(doc.readProperties(s, ["open"])).toEqual({ open: false });
+        doc.request([{ component: s, prop: "open", value: true }]);
+        expect(doc.readProperties(s, ["open"])).toEqual({ open: true });
+        doc.dispose();
+    });
+
+    it("turns a page, held to the pages there are", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<paginator name="pg"><page>a</page><page>b</page></paginator>`,
+        });
+        const pg = idOf(doc, "pg");
+        expect(writable(doc, pg)).toContain("currentPage");
+        doc.request([{ component: pg, prop: "currentPage", value: 2 }]);
+        expect(doc.readProperties(pg, ["currentPage"])).toEqual({
+            currentPage: 2,
+        });
+        doc.request([{ component: pg, prop: "currentPage", value: 5 }]);
+        expect(doc.readProperties(pg, ["currentPage"])).toEqual({
+            currentPage: 2,
+        });
+        doc.dispose();
+    });
+
+    it("turns an animation on and off", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<animateFromSequence name="an" from="1" to="5"/>`,
+        });
+        const an = idOf(doc, "an");
+        expect(writable(doc, an)).toContain("animationOn");
+        doc.request([{ component: an, prop: "animationOn", value: true }]);
+        expect(doc.readProperties(an, ["animationOn"])).toEqual({
+            animationOn: true,
+        });
+        doc.request([{ component: an, prop: "animationOn", value: false }]);
+        expect(doc.readProperties(an, ["animationOn"])).toEqual({
+            animationOn: false,
+        });
+        doc.dispose();
+    });
+
+    it("lists no widget edit on a read-only document", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<textInput name="ti"/><paginator name="pg"><page>a</page></paginator>`,
+            flags: { readOnly: true },
+        });
+        const [ti, pg] = ["ti", "pg"].map((n) => idOf(doc, n));
+        expect(writable(doc, ti)).toEqual([]);
+        expect(writable(doc, pg)).toEqual([]);
+        expect(
+            doc.request([{ component: pg, prop: "currentPage", value: 1 }])
+                .refusedChanges,
+        ).toEqual([{ component: pg, prop: "currentPage", reason: "readOnly" }]);
+        doc.dispose();
+    });
+});
+
 describe("points and items", () => {
     function idOf(doc: DoenetDocument, path: string): number {
         const r = doc.resolvePath(path);
