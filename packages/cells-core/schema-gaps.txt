@@ -401,13 +401,11 @@
 *.widths                           #2866
 *.words                            #2866
 *.xCriticalPoints                  #2866
-*.xIntercept                       #2866
 *.xLabel                           #2866
 *.xs                               #2866
 *.xThreshold                       #2866
 *.xTickScaleFactor                 #2866
 *.yCriticalPoints                  #2866
-*.yIntercept                       #2866
 *.yLabel                           #2866
 *.yThreshold                       #2866
 *.yTickScaleFactor                 #2866

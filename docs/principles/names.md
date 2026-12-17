@@ -157,13 +157,6 @@ name follows.
 name: a compound property name is camelCase
 doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yIntercept</p>
 expect: { shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a line has no `yIntercept` property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.yIntercept"'
 ```
 
 ```yaml case
@@ -172,12 +165,6 @@ doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yintercept</p>
 expect:
     diagnostics:
         - { level: error, marks: $l.yintercept, code: doenet-e0106 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a line has no `yIntercept` property, and the other case is silent"
-        fails:
-            - 'after the load: no error at "$l.yintercept"'
 ```
 
 ---

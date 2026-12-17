@@ -604,6 +604,11 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
+    /// How many characters the text of input 0 (a string id) holds as a
+    /// reader sees it, trimmed and each run of spaces and line breaks one
+    /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
+    /// text. Reads the strings and makes none.
+    TextLength,
 }
 
 /// How many inputs an ODE system's operators read before its equations'
@@ -1042,6 +1047,7 @@ impl SymKind {
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
                 | SymKind::OdeLatex { .. }
+                | SymKind::TextLength
         )
     }
 
@@ -1304,6 +1310,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
+            OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
@@ -1643,6 +1650,7 @@ mod arity {
                 kinds: 0,
             }),
             OpSpec::Sym(SymKind::OdeLatex { n: 1, kinds: 0 }),
+            OpSpec::Sym(SymKind::TextLength),
         ]);
         ops
     }
@@ -1790,12 +1798,13 @@ mod arity {
                     SymKind::OdeLatex { .. } => 87,
                     SymKind::PeriodicSet { .. } => 88,
                     SymKind::ListOfMath => 89,
+                    SymKind::TextLength => 90,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 118;
+    const N_TAGS: usize = 119;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

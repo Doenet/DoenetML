@@ -874,7 +874,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = inputs.solution(engine, k as usize);
         }
-        SymKind::OdeLatex { .. } => unreachable!("text runs in step_sym"),
+        SymKind::OdeLatex { .. } | SymKind::TextLength => {
+            unreachable!("text runs in step_sym")
+        }
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -1288,6 +1290,19 @@ fn run_text(
             out[0] = match (piece, texts) {
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
+            };
+        }
+        SymKind::TextLength => {
+            out[0] = if is_missing(v(0)) {
+                f64::NAN
+            } else {
+                // Of the value a reader sees: trimmed, each run of spaces
+                // and line breaks one space (VALUES-2.10).
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let words = text.split_whitespace();
+                let (n, chars) =
+                    words.fold((0usize, 0usize), |(n, c), w| (n + 1, c + w.chars().count()));
+                (chars + n.saturating_sub(1)) as f64
             };
         }
         SymKind::OdeLatex { n, kinds } => {

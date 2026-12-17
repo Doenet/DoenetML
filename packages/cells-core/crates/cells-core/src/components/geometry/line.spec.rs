@@ -23,12 +23,12 @@ spec! {
         doenet r#"<graph><line name="l" through="(1, 3) (3, 7)"/></graph>"#;
         expect {
             "l.points" = [1, 3, 3, 7], "l.slope" = 2,
-            "l.xintercept" = -0.5, "l.yintercept" = 1,
+            "l.xIntercept" = -0.5, "l.yIntercept" = 1,
             "l.coeffvar1" = 4, "l.coeffvar2" = -2, "l.coeff0" = 2,
         }
         // The whole line dragged: both points by the same shift.
         request { "l.point1" = (2, 3), "l.point2" = (4, 7) }
-        expect { "l.points" = [2, 3, 4, 7], "l.yintercept" = -1 }
+        expect { "l.points" = [2, 3, 4, 7], "l.yIntercept" = -1 }
     }
 
     case "one point: the other at the origin" {
@@ -74,13 +74,13 @@ spec! {
 
     case "a slope alone: through the origin" {
         doenet r#"<graph><line name="l" slope="1"/></graph>"#;
-        expect { "l.point1" = (0, 0), "l.slope" = 1, "l.yintercept" = 0 }
+        expect { "l.point1" = (0, 0), "l.slope" = 1, "l.yIntercept" = 0 }
     }
 
     case "a slope from a number" {
         doenet r#"<number name="m">-2</number>
                   <graph><line name="l" through="(0, 1)" slope="$m"/></graph>"#;
-        expect { "l.slope" = -2, "l.yintercept" = 1 }
+        expect { "l.slope" = -2, "l.yIntercept" = 1 }
     }
 
     case "parallel to another line, following it" {
@@ -98,7 +98,7 @@ spec! {
                     <lineSegment name="s" endpoints="(0, 0) (2, -2)"/>
                     <line name="l" through="(0, 5)" parallelTo="$s"/>
                   </graph>"#;
-        expect { "l.slope" = -1, "l.yintercept" = 5 }
+        expect { "l.slope" = -1, "l.yIntercept" = 5 }
     }
 
     case "perpendicular to a vector" {
@@ -111,7 +111,7 @@ spec! {
                     <point name="v">(0, 1)</point>
                     <line name="l" through="(0, 3)" perpendicularTo="$v"/>
                   </graph>"#;
-        expect { "l.slope" = 0, "l.yintercept" = 3 }
+        expect { "l.slope" = 0, "l.yIntercept" = 3 }
         request { "v.coords" = (1, 1) }
         expect { "l.slope" = -1 }
     }
@@ -120,22 +120,22 @@ spec! {
         doenet r#"<graph><line name="l" equation="y = 2x + 1"/></graph>
                   <mathInput name="c0" bindValueTo="$l.coeff0"/>"#;
         expect {
-            "l.slope" = 2, "l.yintercept" = 1, "l.xintercept" = -0.5,
+            "l.slope" = 2, "l.yIntercept" = 1, "l.xIntercept" = -0.5,
             "l.coeffvar1" = -2, "l.coeffvar2" = 1, "l.coeff0" = -1,
             "l.basedOnDirection" = 0,
         }
         request { "c0.value" = -3 }
-        expect { "l.yintercept" = 3, "l.slope" = 2 }
+        expect { "l.yIntercept" = 3, "l.slope" = 2 }
     }
 
     case "an equation as the line's text" {
         doenet r#"<graph><line name="l">y = 2x + 1</line></graph>"#;
-        expect { "l.slope" = 2, "l.yintercept" = 1 }
+        expect { "l.slope" = 2, "l.yIntercept" = 1 }
     }
 
     case "an equation in other variables" {
         doenet r#"<graph><line name="l" variables="s t">t = 3s - 6</line></graph>"#;
-        expect { "l.slope" = 3, "l.xintercept" = 2, "l.yintercept" = -6 }
+        expect { "l.slope" = 3, "l.xIntercept" = 2, "l.yIntercept" = -6 }
     }
 
     case "variables that are not two are x and y" {
@@ -146,7 +146,7 @@ spec! {
     case "an equation over a number" {
         doenet r#"<number name="k">4</number>
                   <graph><line name="l">y = $k x</line></graph>"#;
-        expect { "l.slope" = 4, "l.yintercept" = 0 }
+        expect { "l.slope" = 4, "l.yIntercept" = 0 }
     }
 
     case "a nonlinear equation is not a line" {
@@ -183,7 +183,7 @@ spec! {
                     <line name="l">y = 2x + 1</line>
                     <line name="c" extend="$l" fixed="false"/>
                   </graph>"#;
-        expect { "c.slope" = 2, "c.yintercept" = 1 }
+        expect { "c.slope" = 2, "c.yIntercept" = 1 }
     }
 
     case "a copy given points is a two-point line" {
@@ -228,7 +228,7 @@ spec! {
                     <line name="l" through="$a $b"/>
                     <list type="point" extend="$l.points" name="Ps"/>
                   </graph>"#;
-        expect { "l.slope" = 5.0 / 3.0, "l.yintercept" = 1.0 / 3.0, "l.xintercept" = -0.2 }
+        expect { "l.slope" = 5.0 / 3.0, "l.yIntercept" = 1.0 / 3.0, "l.xIntercept" = -0.2 }
         // A drag of one of the line's own points moves that point only.
         request { "g.Ps[2].x" = 0, "g.Ps[2].y" = 0 }
         expect { "b.coords" = (0, 0), "a.coords" = (1, 2) }
@@ -296,7 +296,7 @@ spec! {
         doenet r#"<graph><line name="l">5x-2y=3</line></graph>"#;
         expect {
             "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -3,
-            "l.slope" = 2.5, "l.xintercept" = 0.6, "l.yintercept" = -1.5,
+            "l.slope" = 2.5, "l.xIntercept" = 0.6, "l.yIntercept" = -1.5,
             "l.point1" = (11.0 / 29.0, -16.0 / 29.0), "l.point2" = (13.0 / 29.0, -11.0 / 29.0),
         }
         request {
@@ -310,7 +310,7 @@ spec! {
         // Its points are (-0.8, -0.6) and (-0.6, -0.2).
         doenet r#"<mathInput name="m" prefill="2"/><mathInput name="b" prefill="1"/>
                   <graph><line name="l">y = $m x + $b</line></graph>"#;
-        expect { "l.slope" = 2, "l.yintercept" = 1 }
+        expect { "l.slope" = 2, "l.yIntercept" = 1 }
         request { "l.point1" = (-0.8, 2.4), "l.point2" = (-0.6, 2.8) }
         expect { "b.value" = 4, "m.value" = 2 }
     }
@@ -319,22 +319,22 @@ spec! {
         doenet r#"<number name="k">1</number><math name="a">x</math>
                   <math name="b">2$a + x - x + $k</math>
                   <graph><line name="l">y = $b</line></graph>"#;
-        expect { "l.slope" = 2, "l.yintercept" = 1 }
+        expect { "l.slope" = 2, "l.yIntercept" = 1 }
     }
 
     case "an equation from a math" {
         doenet r#"<math name="eq">y = 3x - 2</math>
                   <graph><line name="l">$eq</line></graph>"#;
-        expect { "l.slope" = 3, "l.yintercept" = -2 }
+        expect { "l.slope" = 3, "l.yIntercept" = -2 }
     }
 
     // A math value's equation (ADR 0083): its coefficients read in the tick.
     case "an equation typed into a math input" {
         doenet r#"<mathInput name="equation" prefill="y=2x+1"/>
                   <graph><line name="l">$equation</line></graph>"#;
-        expect { "l.slope" = 2, "l.yintercept" = 1 }
+        expect { "l.slope" = 2, "l.yIntercept" = 1 }
         request { "equation.expr" = "y=-1/2x+3" }
-        expect { "l.slope" = -0.5, "l.yintercept" = 3 }
+        expect { "l.slope" = -0.5, "l.yIntercept" = 3 }
         // Not linear: no line.
         request { "equation.expr" = "y=x^2" }
         expect { "l.slope" = f64::NAN }

@@ -958,10 +958,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
     // error cells-unknown-prop: component '…' has no prop '…' (138)
-    "concepts/essentialConcepts.mdx#97d533b67f": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
-    },
     "concepts/references.mdx#ecf0fdf564": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'myMath' has no prop 'splitSymbols'",
@@ -1037,10 +1033,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/bestFitLine.mdx#8dda2a8c01": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'data'",
-    },
-    "reference/bestFitLine.mdx#c744023328": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'line1' has no prop 'xIntercept'",
     },
     "reference/bestFitLine.mdx#e0a0e0ef4e": {
         ref: "#3163",
@@ -1241,10 +1233,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/line.mdx#b95abfd9f0": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'points'",
-    },
-    "reference/line.mdx#dafb9ea610": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'line1' has no prop 'xIntercept'",
     },
     "reference/lineSegment.mdx#1c0d149906": {
         ref: "#3163",
