@@ -243,7 +243,7 @@ doenetML: <section name="s"><list><number>1</number><number>2</number></list></s
 expect: { shows: "1, 2 1, 2" }
 ```
 
-### VALUES-2.1: display settings follow a reference that is the whole content, not one inside an expression
+### VALUES-2.1: display settings follow a reference or a value component that is the whole content, not one inside an expression
 
 **Rule.** A reference, or a value component written there, that is the whole content of a
 `<math>`, `<number>` or `<text>`, or that stands alone in a `<p>`, shows the referent's display
@@ -259,11 +259,12 @@ the component that holds the expression.
 | `<number name="n" displayDigits="5">5.123456</number><number>$n</number><text>$n</text><p>$n</p><math>$n + x</math>` | shows `5.1235 5.1235 5.1235 5.1235 5.12 + x` |
 | `<math><math displayDigits="5">8.5203845251</math></math><math><number displayDigits="5">8.5203845251</number></math><math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>` | shows `8.5204 8.5204 8.5` |
 | `<math name="u"><math unordered>(2,3)</math></math><math name="o" unordered="false"><math unordered>(2,3)</math></math><p><boolean>$u = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) true false` |
+| `<math name="u" unordered>(2,3)</math><math name="r">$u</math><math name="o" unordered="false">$u</math><p><boolean>$r = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) (2, 3) true false` |
 
 **Exceptions.** A property keeps its source's display settings: PROPERTIES-1.1.
 
-**Why.** A reference that is the whole content is the value shown again, so it is shown as its
-source shows it; an operand is part of a new value, which has its own settings.
+**Why.** A reference, or a value component written there, that is the whole content is that value
+shown again, so it is shown as its source shows it; an operand is part of a new value, which has its own settings.
 
 **Related.** PROPERTIES-1.1, INHERITANCE-1.8.
 

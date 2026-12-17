@@ -122,9 +122,9 @@ doenetML: |
     <p><math>not a</math>|<math>!a</math>|<math>a implies b</math>|<math>a impliedby b</math>|<math>a iff b</math></p>
     <p><math>4!</math>|<math>⟨1,2⟩</math>|<math>x = y</math>|<math>x > y</math>|<math>x >= y</math>|<math>int f(x) dx</math>|<math>x <
     y</math></p>
-    <p><math>a ⇒ b</math>|<math>a ⟹ b</math>|<math>a ⇐ b</math>|<math>a ⟺ b</math>|<math>a rightarrow b</math>|<math>a → b</math>|<math>a leftarrow b</math>|<math>a ← b</math>|<math>a leftrightarrow b</math>|<math>a ↔ b</math></p>
+    <p><math>a ⇒ b</math>|<math>a ⟹ b</math>|<math>a ⇐ b</math>|<math>a ⟸ b</math>|<math>a ⇔ b</math>|<math>a ⟺ b</math>|<math>a rightarrow b</math>|<math>a → b</math>|<math>a leftarrow b</math>|<math>a ← b</math>|<math>a leftrightarrow b</math>|<math>a ↔ b</math></p>
 expect:
-    shows: '\pm \sqrt{x}|a \pm b|x < y|x < y|x \le y \$ 5|25 \%|60^{\circ}|\sin(90^{\circ}) \vec{a}|\overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int_{a}^{b} f(x) dx \lnot a|\lnot a|a \implies b|a \impliedby b|a \iff b 4!|\langle 1, 2 \rangle|x = y|x > y|x \ge y|\int f(x) dx|x < y a \implies b|a \implies b|a \impliedby b|a \iff b|a \rightarrow b|a \rightarrow b|a \leftarrow b|a \leftarrow b|a \leftrightarrow b|a \leftrightarrow b'
+    shows: '\pm \sqrt{x}|a \pm b|x < y|x < y|x \le y \$ 5|25 \%|60^{\circ}|\sin(90^{\circ}) \vec{a}|\overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int_{a}^{b} f(x) dx \lnot a|\lnot a|a \implies b|a \impliedby b|a \iff b 4!|\langle 1, 2 \rangle|x = y|x > y|x \ge y|\int f(x) dx|x < y a \implies b|a \implies b|a \impliedby b|a \impliedby b|a \iff b|a \iff b|a \rightarrow b|a \rightarrow b|a \leftarrow b|a \leftarrow b|a \leftrightarrow b|a \leftrightarrow b'
 ```
 
 ### math.format: `format="latex"` reads the content as LaTeX
@@ -292,7 +292,8 @@ order, and numbers evaluated where the result is exact (`sqrt(40)` is `2 \sqrt{1
 multiplied by a negative number counting as negative: `-1/0` and `1/(-0)` are -∞, and `-1/(-0)` is
 ∞. A zero written `-0` is shown as written, `-0`, and simplified it is `0`. Products of sums aren't multiplied out (math.expand). `numbers` combines numbers,
 drops a factor 1 and a term 0, and puts terms in the standard order, but doesn't combine like
-terms; `numbersPreserveOrder` does the same and keeps the order written; `normalizeOrder` only
+terms; `numbersPreserveOrder` does the same but keeps the order written, so it combines only
+numbers written next to each other (`1x^2-3+0x^2+4-2x^2-3+5x^2` is `x^2 + 1 - 2x^2 - 3 + 5x^2`); `normalizeOrder` only
 reorders. The keyword is read in any
 case. Tuples, vectors and matrices are added, subtracted and multiplied by a number entry by entry
 (math.expand for products of matrices); a matrix and a tuple, or matrices of different sizes, are
@@ -395,10 +396,10 @@ expect:
 ```yaml case
 name: expand multiplies matrices
 doenetML: |
-    <math name="M" format="latex">\begin{bmatrix}a&amp;b\\c&amp;d\end{bmatrix}</math><math name="t">(e,f)</math>
-    <p><math>$M$t</math>|<math expand>$M$t</math>|<math expand>$M^2</math>|<math expand>$t$M</math></p>
+    <math name="M" format="latex">\begin{bmatrix}a&amp;b\\c&amp;d\end{bmatrix}</math><math name="t">(e,f)</math><math name="v">⟨e,f⟩</math>
+    <p><math>$M$t</math>|<math expand>$M$t</math>|<math expand>$M^2</math>|<math expand>$t$M</math>|<math expand>$M$v</math>|<math expand>$v$M</math></p>
 expect:
-    shows: '\begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f ) \begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f )|( a e + b f, c e + d f )|\begin{bmatrix} a^{2} + b c & a b + b d \ a c + c d & b c + d^{2} \end{bmatrix}|( a e + c f, b e + d f )'
+    shows: '\begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f ) \langle e, f \rangle \begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f )|( a e + b f, c e + d f )|\begin{bmatrix} a^{2} + b c & a b + b d \ a c + c d & b c + d^{2} \end{bmatrix}|( a e + c f, b e + d f )|\langle a e + b f, c e + d f \rangle|\langle a e + c f, b e + d f \rangle'
 ```
 
 ### math.assumptions: what a full simplify may assume
@@ -413,10 +414,10 @@ under an assumption too.
 name: a square root of a square, under assumptions
 doenetML: |
     <math name="m1">sqrt(x^2)</math>
-    <p><math simplify extend="$m1"/>|<math simplify extend="$m1" assumptions="x > 0"/>|<math simplify extend="$m1" assumptions="x elementof R"/></p>
+    <p><math simplify extend="$m1"/>|<math simplify extend="$m1" assumptions="x > 0"/>|<math simplify extend="$m1" assumptions="x elementof R"/>|<math simplify extend="$m1" assumptions="x ∈ R"/>|<math simplify assumptions="x > 0 and y > 0">sqrt(x^2 y^2)</math></p>
     <p><math simplify>cbrt(x^3)</math>|<math simplify assumptions="x elementof R">cbrt(x^3)</math>|<math simplify>nthroot(x^5, 5)</math>|<math simplify assumptions="x > 0">nthroot(x^5, 5)</math></p>
 expect:
-    shows: '\sqrt{x^{2}} \sqrt{x^{2}}|x||x| \sqrt[3]{x^{3}}|x|\sqrt[5]{x^{5}}|x'
+    shows: '\sqrt{x^{2}} \sqrt{x^{2}}|x||x|||x||x y \sqrt[3]{x^{3}}|x|\sqrt[5]{x^{5}}|x'
 ```
 
 ## How it is shown
@@ -696,6 +697,7 @@ expect:
         - { ref: $m.text, value: x/y }
         - { ref: $f.text, value: 2/3 - 3 x/4 }
         - { ref: $r.text, value: "62.100" }
+        - { ref: $r.latex, value: "62.100" }
 expectedFailures:
     cells:
         ref: "#2987"
@@ -705,6 +707,7 @@ expectedFailures:
             - "after the load: $m.text is"
             - "after the load: $f.text is"
             - "after the load: $r.text is"
+            - "after the load: $r.latex is"
             - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
 ```
 
@@ -744,8 +747,9 @@ expectedFailures:
 ### math.number: `number`, `isNumber` and `isNumeric`
 
 **Statement.** `$m.number` is the math's value as a number: `7` for `3+4`, a complex number when
-it is one (`2 i` for `sqrt(-4)`), and `NaN` when it has none (`x+y`). `$m.isNumeric` is whether it
-has one; `$m.isNumber` is whether the value is a number as it stands, not yet evaluated, so `3+4`
+it is one (`2 i` for `sqrt(-4)`), and `NaN` when it has none (`x+y`). `$m.isNumeric` is `true` when
+the value evaluates to a real number (`3+4`) and `false` when it has no number (`x+y`); for a
+complex number or an infinity it isn't stated. `$m.isNumber` is whether the value is a number as it stands, not yet evaluated, so `3+4`
 isn't one and `5` is.
 
 ```yaml case
@@ -794,17 +798,19 @@ error (NAMES-1.3). `$M.rows[i]` and `$M.columns[j]` are vectors too, and `$M.row
 `$M.columns` lists of them (#3495; checked in the `<matrix>` spec).
 
 ```yaml case
-name: the entries of a tuple
+name: the entries of a tuple and a vector
 doenetML: |
-    <math name="m">(a,b,c)</math>
+    <math name="m">(a,b,c)</math><math name="v">⟨p,q⟩</math>
     <p>$m[2] $m.y</p>
 expect:
-    shows: "( a, b, c ) b b"
+    shows: '( a, b, c ) \langle p, q \rangle b b'
     references:
         - { ref: $m.numDimensions, value: 3 }
         - { ref: "$m[2]", value: b }
         - { ref: $m.x, value: a }
         - { ref: $m.z, value: c }
+        - { ref: $v.numDimensions, value: 2 }
+        - { ref: "$v[2]", value: q }
 expectedFailures:
     cells:
         ref: "#3474"
@@ -813,6 +819,7 @@ expectedFailures:
             - "after the load: $m[2] is"
             - "after the load: $m.x is"
             - "after the load: $m.z is"
+            - "after the load: $v[2] is"
 ```
 
 ```yaml case

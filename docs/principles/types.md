@@ -375,7 +375,7 @@ the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched ex
 | `<text name="p">x</text><sort sortByProp="$p"><point>(2,1)</point><point>(1,2)</point></sort>` | error at `sortByProp="$p"` |
 | `<group name="g"><math>x</math></group><text name="t">math</text><collect componentType="$t" from="$g"/>` | error at `componentType="$t"` |
 | `<boolean name="b">true</boolean><choiceInput selectMultiple="$b"><choice>a</choice><choice>b</choice></choiceInput>` | error at `selectMultiple="$b"` |
-| `<text name="t">latex</text><math format="$t">x/y</math>` | shows `latex x/y`, an error at `format="$t"`: the math reads its content as text |
+| `<text name="t">latex</text><math format="$t">pi x</math>` | shows `latex πx`, an error at `format="$t"`: the math reads its content as text, where `pi` is π (as LaTeX it would be `p i x`) |
 | `<boolean name="b">false</boolean><math splitSymbols="$b">xyz</math>` | shows `false x y z`, an error at `splitSymbols="$b"` |
 | `<select name="s" type="Text">a b</select><point extend="$s"/>` | warning at `type="Text"`; the values are texts, so error at `<point extend="$s"/>` |
 
@@ -468,9 +468,9 @@ expectedFailures:
 name: how a math reads its content, written with a reference, is an error at the attribute
 doenetML: |
     <text name="t">latex</text><boolean name="b">false</boolean><text name="f">h</text>
-    <p><math format="$t">x/y</math>|<math splitSymbols="$b">xyz</math>|<math functionSymbols="$f">h(x)</math></p>
+    <p><math format="$t">pi x</math>|<math splitSymbols="$b">xyz</math>|<math functionSymbols="$f">h(x)</math></p>
 expect:
-    shows: 'latex false h \frac{x}{y} ⟦⟧|x y z ⟦⟧|h x ⟦⟧'
+    shows: 'latex false h \pi x ⟦⟧|x y z ⟦⟧|h x ⟦⟧'
     diagnostics:
         - { level: error, marks: format="$t" }
         - { level: error, marks: splitSymbols="$b" }
