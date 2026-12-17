@@ -543,8 +543,10 @@ are one point group, and the others plain requests, in the same tick.
 other than the property it names, the core says so, and the API follows
 it: a circle's `center` (the center as a reference) is written as its
 numerical center, which is what a drag of the circle moves; one point of a
-ray moved alone asks for the other where it is. No consumer, adapter or
-renderer keeps such a rule (#3369).
+ray moved alone asks for the other where it is; a whole drag of a line
+given by a point and a slope writes its first point. Each type declares
+these beside its props (`drag { renames, anchors, rule }`, ADR 0125). No
+consumer, adapter or renderer keeps such a rule (#3369).
 
 **One item of a list.** A change with `index` writes that item of a list
 property alone (`{ prop: "vertices", index: 2, value: [x, y] }`, one vertex

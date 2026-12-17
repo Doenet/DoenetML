@@ -308,10 +308,11 @@ export class CellsDocument implements DoenetDocument {
         return this._reload(savedState.state, { refuseUnrestorable: true });
     }
 
-    request(changes: PropChange[]): CallResult {
+    request(asked: PropChange[]): CallResult {
         if (this._fatal) return this._fatal;
         const bridge = this._loaded();
         bridge.table.sync();
+        const changes = dragRules(bridge, asked);
         const refusedChanges: RefusedChange[] = [];
         // The changes on points (a point's coordinates, a list of points or
         // one of them) are one point group, so a constrained point carries
@@ -1258,6 +1259,60 @@ function targetProp(
         }
     }
     return name;
+}
+
+/** `changes` as they write: the changes on a component whose type has a
+ * drag rule (ADR 0125; a whole drag of a line given by a slope writes its
+ * first point) replaced by what the core says they write. */
+function dragRules(bridge: CellsBridge, changes: PropChange[]): PropChange[] {
+    const core = bridge.core;
+    const ruled = new Map<number, PropChange[]>();
+    for (const change of changes) {
+        const c = bridge._componentById.get(change.component);
+        if (c === undefined || c === NONE || !core.has_drag_rule(c)) continue;
+        ruled.set(c, [...(ruled.get(c) ?? []), change]);
+    }
+    if (ruled.size === 0) return changes;
+    const out: PropChange[] = changes.filter(
+        (change) => !ruled.has(bridge._componentById.get(change.component)!),
+    );
+    for (const [c, own] of ruled) {
+        const numbers = own.map(({ value }) =>
+            [value].flat(2).filter((v) => typeof v === "number"),
+        );
+        const written = own.every(
+            ({ value }, i) => numbers[i].length === [value].flat(2).length,
+        )
+            ? core.drag_rule(
+                  c,
+                  JSON.stringify(
+                      own.map(({ prop, index }, i) => ({
+                          prop,
+                          ...(index !== undefined ? { index } : {}),
+                          value: numbers[i],
+                      })),
+                  ),
+              )
+            : undefined;
+        if (written === undefined) {
+            out.push(...own);
+            continue;
+        }
+        const component = own[0].component;
+        for (const { prop, index, value } of JSON.parse(written) as {
+            prop: string;
+            index?: number;
+            value: number[];
+        }[]) {
+            out.push({
+                component,
+                prop,
+                ...(index !== undefined ? { index } : {}),
+                value,
+            });
+        }
+    }
+    return out;
 }
 
 /** Whether a property's value is an array, as `readProperty` reads it. */

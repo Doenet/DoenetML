@@ -598,6 +598,29 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("moves a line given by a slope by its first point, as a drag of it does", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><line name="l" through="(1,1)" slope="2"/></graph>`,
+        });
+        const l = idOf(doc, "l");
+        const result = doc.request([
+            {
+                component: l,
+                prop: "points",
+                value: [
+                    [2, 2],
+                    [6, 7],
+                ],
+            },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        const { points, slope } = doc.readProperties(l, ["points", "slope"]);
+        expect((points as number[]).slice(0, 2)).toEqual([2, 2]);
+        expect(slope).toBe(2);
+        doc.dispose();
+    });
+
     it("moves points and plain values in one tick", () => {
         const doc = core.createDocument({ render: false });
         doc.load({

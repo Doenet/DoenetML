@@ -783,6 +783,32 @@ impl Core {
         self.doc.write_prop(CompIdx::new(comp), prop).to_string()
     }
 
+    /// Whether component `comp`'s type has a drag rule (ADR 0125), which
+    /// `drag_rule` applies.
+    pub fn has_drag_rule(&self, comp: u32) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self
+                .doc
+                .component_type(CompIdx::new(comp))
+                .def()
+                .drag
+                .rule
+                .is_some()
+    }
+
+    /// What a core API request's changes on component `comp` write
+    /// instead, by its type's drag rule (ADR 0125), or `undefined` to
+    /// write them as asked. `asked` and the result are JSON lists of
+    /// `{ prop, index?, value }`, each value its numbers.
+    pub fn drag_rule(&self, comp: u32, asked: &str) -> Option<String> {
+        if (comp as usize) >= self.doc.n_components() {
+            return None;
+        }
+        let asked: Vec<cells_core::components::Asked> = serde_json::from_str(asked).ok()?;
+        let written = self.doc.drag_rule(CompIdx::new(comp), &asked)?;
+        serde_json::to_string(&written).ok()
+    }
+
     /// The props of component `comp` a core API request on its prop `prop`
     /// asks for where they are, unless it writes them (a ray's other
     /// point, ADR 0120).

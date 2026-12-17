@@ -367,30 +367,34 @@ impl Built {
     }
 
     /// The prop a consumer's request on prop `prop` of `comp` writes: the
-    /// prop itself, except where what a reader moves is another prop of
-    /// the same meaning (a circle's `center`, the center as a reference
-    /// that a point extending `$c.center` drags alone, moves as a drag of
-    /// the circle does: its numerical center). How the core API maps a
-    /// request (ADR 0120), so no consumer keeps the rule.
+    /// prop itself, or the one its type's drag declaration renames it to
+    /// (a circle's `center`, its `numericalCenter`; ADR 0125).
     pub fn write_prop<'p>(&self, comp: CompIdx, prop: &'p str) -> &'p str {
-        match (self.component_type(comp).tag(), prop) {
-            ("circle", "center") => "numericalCenter",
-            _ => prop,
-        }
+        self.component_type(comp).def().drag.rename(prop)
     }
 
     /// The props a consumer's request on prop `prop` of `comp` asks for
-    /// where they are, unless the same request writes them: one point of a
-    /// ray moved alone holds the other, as the current core's `moveRay`
-    /// does, so a ray given by a direction turns about the point not
-    /// moved. The core API adds them to the request's point group
-    /// (ADR 0120).
+    /// where they are, unless the same request writes them: its type's
+    /// drag anchors (one point of a ray, its other; ADR 0125). The core
+    /// API adds them to the request's point group.
     pub fn held_with(&self, comp: CompIdx, prop: &str) -> &'static [&'static str] {
-        match (self.component_type(comp).tag(), prop) {
-            ("ray", "endpoint") => &["through"],
-            ("ray", "through") => &["endpoint"],
-            _ => &[],
-        }
+        self.component_type(comp).def().drag.anchors_of(prop)
+    }
+
+    /// What the changes `asked` on `comp` write instead, by its type's drag
+    /// rule (a whole drag of a line given by a slope, its first point; ADR
+    /// 0125), or `None` to write them as asked.
+    pub fn drag_rule(
+        &self,
+        comp: CompIdx,
+        asked: &[crate::components::Asked],
+    ) -> Option<Vec<crate::components::Asked>> {
+        let rule = self.component_type(comp).def().drag.rule?;
+        let prop = |name: &str| {
+            self.prop_cells(comp, name)
+                .map(|cells| cells.iter().map(|c| self.cells[c.index()]).collect())
+        };
+        rule(&prop, asked)
     }
 
     /// The actions a consumer's request on prop `prop` of `comp` runs in
