@@ -465,3 +465,10 @@ reads it, as it was in the abstract build's walk
 (`Builder::live_by_record`); a class the record names and does not mark
 stays dead whatever reads it, so `tests/live.rs` still checks the record
 against the walk. `Classes` is gone: `Compiled::live` is the record.
+
+## Amendment: an unread port takes no slot, 2026-12-16
+
+A port that is neither live nor writable, and whose plan is a value of its
+own, gets no slot in a pruned build (ADR 0123). What reads it reads the
+build's one elided slot, whose cell is the dead cell, as its own slot's
+cell was when pruning made it dead.

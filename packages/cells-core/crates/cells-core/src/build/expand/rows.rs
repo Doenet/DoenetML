@@ -70,14 +70,14 @@ impl<'c> Builder<'c> {
                 let entry = self.slot(comp, shape.list_slot(n, k, j).expect("an entry's slot"));
 
                 let s = self.slot(m, pi);
-                self.sources[s.index()] = BuiltSource::Alias(entry);
+                self.set_source(s, BuiltSource::Alias(entry));
             }
             // Not state: a made row has no essential key; what else its
             // type has, it has not.
             for pi in 0..row.prop_defs().len() {
                 let s = self.slot(m, pi);
                 if matches!(self.sources[s.index()], BuiltSource::Unset) {
-                    self.sources[s.index()] = if Some(pi) == row.prop_index("hide") {
+                    let source = if Some(pi) == row.prop_index("hide") {
                         match shape.row_hide_slot(n, k) {
                             Some(h) => BuiltSource::Alias(self.slot(comp, h)),
                             None => BuiltSource::Const(0.0),
@@ -85,6 +85,7 @@ impl<'c> Builder<'c> {
                     } else {
                         BuiltSource::Alias(self.missing_slot())
                     };
+                    self.set_source(s, source);
                 }
             }
             kids.push(ChildEntry::comp(m));
