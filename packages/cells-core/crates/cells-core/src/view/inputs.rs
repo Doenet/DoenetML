@@ -32,6 +32,35 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("numAttemptsLeft", r.num(c, "numAttemptsLeft").into()),
         ("disabled", r.bool(c, "disabled").into()),
         ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+        // Its button then sits with its one input, compact unless the
+        // input takes a block of its own.
+        (
+            "delegateCheckWorkToInput",
+            r.bool(c, "delegateCheckWorkToInput").into(),
+        ),
+        // Its button's labels and size, as written.
+        (
+            "submitLabel",
+            r.doc
+                .attr_text(c, "submitLabel")
+                .unwrap_or_else(|| "Check Work".into())
+                .into(),
+        ),
+        (
+            "submitLabelNoCorrectness",
+            r.doc
+                .attr_text(c, "submitLabelNoCorrectness")
+                .unwrap_or_else(|| "Submit Response".into())
+                .into(),
+        ),
+        (
+            "forceFullCheckWorkButton",
+            flag(r.doc, c, "forceFullCheckWorkButton").into(),
+        ),
+        (
+            "forceSmallCheckWorkButton",
+            flag(r.doc, c, "forceSmallCheckWorkButton").into(),
+        ),
     ])
 }
 
@@ -72,7 +101,8 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let mut out = props([("immediateValue", r.text(c, "value").into())]);
+    // The edit being typed, else the value (ADR 0118), as the bridge sends.
+    let mut out = props([("immediateValue", r.text(c, "immediateValue").into())]);
     presentation(r, c, &mut out);
     out.insert("expanded".into(), flag(r.doc, c, "expanded").into());
     out.insert("validationState".into(), "unvalidated".into());
@@ -91,7 +121,8 @@ pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let n = children_of_type(r.doc, c, "choice").len();
+    let choices = children_of_type(r.doc, c, "choice");
+    let n = choices.len();
     let mut out = Props::new();
     presentation(r, c, &mut out);
     let selected = selected_places(r, c, n);
@@ -101,6 +132,19 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         (r.num(c, "selectMultiple") == 1.0).into(),
     );
     out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    // An inline one is a dropdown: its choices' text names them (a
+    // screen reader's announcements, typing to find one), and its
+    // placeholder shows while none is chosen. The core's text of each,
+    // as the bridge reads it, until a choice's `text` is rendered.
+    let texts: Vec<String> = choices
+        .iter()
+        .map(|&k| r.doc.rendered_text(k).trim().to_string())
+        .collect();
+    out.insert("choiceTexts".into(), texts.into());
+    out.insert(
+        "placeHolder".into(),
+        r.doc.attr_text(c, "placeHolder").unwrap_or_default().into(),
+    );
     // Its choices are sent as shown (`shown_items`, #3307), so the order
     // drawn is theirs; `selectedIndices` are places as shown.
     out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());

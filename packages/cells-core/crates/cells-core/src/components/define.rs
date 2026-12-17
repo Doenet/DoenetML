@@ -64,6 +64,7 @@ const BLANK: PropDef = PropDef {
     span: 1,
     span_when: None,
     infinite: false,
+    private: false,
     expr: None,
     choices: None,
     echo: None,
@@ -289,6 +290,12 @@ impl Prop {
     /// though no renderer requests it.
     pub(super) const fn written_by_action(mut self) -> Self {
         self.def.written_by_action = true;
+        self
+    }
+    /// The core's own bookkeeping, which no reference names
+    /// ([`PropDef::private`]).
+    pub(super) const fn private(mut self) -> Self {
+        self.def.private = true;
         self
     }
     /// A renderer reads this prop: an output when its component is

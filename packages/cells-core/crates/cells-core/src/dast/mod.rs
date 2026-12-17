@@ -208,6 +208,34 @@ pub struct Dast {
     idx_c_count: Vec<u32>,
     /// The parser's error nodes, by node ([`ParseError`]).
     parse_errors: Vec<ParseError>,
+    /// The references declared to be shown apart from the document
+    /// ([`Dast::append_sites`]), their nodes written after every node of
+    /// the document.
+    sites: Vec<DastSite>,
+    /// What of the tree is the document's, once sites are appended.
+    document: Option<DocumentPart>,
+}
+
+/// The document's part of a tree with sites: how many nodes and macro path
+/// parts it has, and its hash.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DocumentPart {
+    nodes: usize,
+    path: usize,
+    hash: u64,
+}
+
+/// A reference declared at load to be shown where it would stand, apart
+/// from the document (a core API `showReference`, ADR 0120): its macro,
+/// and the macro of the path to the component it is written in, as if
+/// its last child, or none for the document's root. Neither is a child of
+/// any node, so the document is as it would be without it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DastSite {
+    /// The reference: a macro node.
+    pub reference: NodeId,
+    /// The path to where it stands, as a macro node; `None` for the root.
+    pub at: Option<NodeId>,
 }
 
 crate::index::index_type! {
@@ -221,8 +249,83 @@ impl Dast {
     pub const ROOT: NodeId = NodeId::new(0);
 
     /// A hash of the whole tree, equal for equal trees. Not a cryptographic
-    /// hash.
+    /// hash. A tree with sites ([`Dast::append_sites`]) has the hash of the
+    /// document alone, so a saved state is the document's either way.
     pub fn version_hash(&self) -> u64 {
+        match self.document {
+            Some(part) => part.hash,
+            None => self.hash_all(),
+        }
+    }
+
+    /// The references declared to be shown apart from the document.
+    pub fn sites(&self) -> &[DastSite] {
+        &self.sites
+    }
+
+    /// The site node `n` is of, by its place in [`Dast::sites`]: each
+    /// site's nodes follow the one before's.
+    pub fn site_of_node(&self, n: NodeId) -> Option<usize> {
+        if !self.is_site_node(n) {
+            return None;
+        }
+        self.sites
+            .iter()
+            .position(|s| n.index() <= s.at.map_or(s.reference, |a| a.max(s.reference)).index())
+    }
+
+    /// Whether `n` is a node of a site, not of the document.
+    pub fn is_site_node(&self, n: NodeId) -> bool {
+        self.document.is_some_and(|part| n.index() >= part.nodes)
+    }
+
+    /// Append `sites`, each its reference and the path to where it stands
+    /// (`None` for the root), each a DAST macro node as `@doenet/parser`
+    /// writes one in JSON. Their nodes and strings come after the
+    /// document's, so no node of the document moves, and the version hash
+    /// stays the document's.
+    pub fn append_sites(&mut self, sites: &[(String, Option<String>)]) -> crate::Result<()> {
+        if sites.is_empty() {
+            return Ok(());
+        }
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+        let mut b = DastWriter::resume(std::mem::take(self));
+        let mut out = Vec::with_capacity(sites.len());
+        let mut failed = None;
+        for (reference, at) in sites {
+            let one = |b: &mut DastWriter, json: &str| -> crate::Result<NodeId> {
+                let kids = json::parse_node(b, json)?;
+                match kids.as_slice() {
+                    [n] if b.dast.kind(*n) == NodeKind::Macro => Ok(*n),
+                    _ => Err(crate::Error::Unsupported(
+                        "a reference site that is not one reference".into(),
+                    )),
+                }
+            };
+            let r = one(&mut b, reference).and_then(|reference| {
+                let at = at.as_deref().map(|a| one(&mut b, a)).transpose()?;
+                Ok(DastSite { reference, at })
+            });
+            match r {
+                Ok(site) => out.push(site),
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            }
+        }
+        *self = b.dast;
+        self.sites.extend(out);
+        failed.map_or(Ok(()), Err)
+    }
+
+    fn hash_all(&self) -> u64 {
         fn words(h: u64, xs: &[u32]) -> u64 {
             let h = xs.iter().fold(h, |h, &x| {
                 (h ^ x as u64)
@@ -355,12 +458,22 @@ impl Dast {
     }
 
     /// `attr` that records no read: for what looks at the source without
-    /// giving the attribute a meaning. `extend` finds the attribute an
+    /// giving the attribute a meaning. A renamed attribute is found by
+    /// its old name too, the new one first ([`RENAMED_ATTRS`]). `extend` finds the attribute an
     /// element is made from by any of its spellings ([`EXTEND_ATTRS`]):
     /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
     pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
         if name.eq_ignore_ascii_case("extend") {
             return self.attrs(n).find(|&a| is_extend_attr(self.attr_name(a)));
+        }
+        if let Some(&(new, old)) = renamed(name) {
+            return self
+                .attrs(n)
+                .find(|&a| self.attr_name(a).eq_ignore_ascii_case(new))
+                .or_else(|| {
+                    self.attrs(n)
+                        .find(|&a| self.attr_name(a).eq_ignore_ascii_case(old))
+                });
         }
         self.attrs(n)
             .find(|&a| self.attr_name(a).eq_ignore_ascii_case(name))
@@ -455,9 +568,11 @@ impl Dast {
 
     /// Whether a part of any macro's path is `name`, ignoring case
     /// (`$P.fixed` has the part `fixed`): what the source may reference,
-    /// told coarsely.
+    /// told coarsely. A site's reference is not the source's, so it plans
+    /// nothing of the document.
     pub fn mentions_part(&self, name: &str) -> bool {
-        self.path
+        let end = self.document.map_or(self.path.len(), |part| part.path);
+        self.path[..end]
             .iter()
             .any(|&p| self.strings.get(p).eq_ignore_ascii_case(name))
     }
@@ -722,6 +837,18 @@ impl DastWriter {
         id
     }
 
+    /// A writer that goes on writing `dast`: its nodes and strings after
+    /// those it has.
+    pub(crate) fn resume(dast: Dast) -> Self {
+        let intern = (0..dast.strings.len())
+            .map(|i| {
+                let id = StrId::from_index(i);
+                (dast.strings.get(id).to_string(), id)
+            })
+            .collect();
+        DastWriter { dast, intern }
+    }
+
     /// The DAST, with `kids` as the root's children.
     pub(crate) fn finish(mut self, kids: &[NodeId]) -> Dast {
         self.set_children(Dast::ROOT, kids);
@@ -761,4 +888,25 @@ pub fn load(bytes: &[u8]) -> crate::Result<Dast> {
             .map_err(|_| crate::Error::WireFormat("not UTF-8 JSON".into()))?;
         Dast::from_json(s)
     }
+}
+
+/// Attributes the current core renamed, as (new name, old name): an
+/// element writing the old name reads as writing the new one, with a
+/// deprecation warning (`doenet-w0108`), and the old is ignored where
+/// both are written (`doenet-w0109`). `displayWithCommas` was `asList`
+/// (LISTS-1.1). The `<asList>` tag, and the `asList` prop a renderer
+/// reads, change with the current core's rename (#2845).
+pub const RENAMED_ATTRS: &[(&str, &str)] = &[("displayWithCommas", "asList")];
+
+/// The rename attribute name `name` is either spelling of, if any.
+pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {
+    RENAMED_ATTRS
+        .iter()
+        .find(|(new, old)| name.eq_ignore_ascii_case(new) || name.eq_ignore_ascii_case(old))
+}
+
+/// Whether attribute names `a` and `b` name the same attribute: equal,
+/// ignoring case, or the two spellings of a rename.
+pub fn same_attr(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || renamed(a).is_some_and(|r| renamed(b) == Some(r))
 }

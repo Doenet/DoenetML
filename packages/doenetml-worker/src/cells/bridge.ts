@@ -240,12 +240,13 @@ export class CellsBridge {
 
     /** An element's props under the display flags: with `showCorrectness`
      * false, no credit (an answer's, an input's or a check work's), and
-     * nothing just submitted to color; a solution (or a given answer drawn
+     * `justSubmitted` kept, so a submission shows as saved; a solution (or a given answer drawn
      * as one) open for good under `"displayed"`. */
     _displayProps(type: string, c: number, props: Record<string, unknown>) {
+        // With showCorrectness false, no credit; `justSubmitted` stays, so
+        // a submission still shows as saved, as on the current core.
         if (!this.display.showCorrectness && "creditAchieved" in props) {
             delete props.creditAchieved;
-            if ("justSubmitted" in props) props.justSubmitted = false;
             props.showCorrectness = false;
         }
         if (
@@ -724,8 +725,11 @@ export class CellsBridge {
     }
 
     /** Give every component reachable from the root an element id, by its
-     * stable key: a new key gets a new id, a known one keeps its own. */
-    _assignIds() {
+     * stable key: a new key gets a new id, a known one keeps its own. With
+     * `from`, the components reachable from it instead, keyed under
+     * `fromKey`: a reference site's (`./showReference.ts`), which no
+     * component of the document reaches. */
+    _assignIds(from?: number, fromKey?: string) {
         this._shownIn = new Int32Array(this.table.length).fill(-1);
         const visit = (c: number, key: string) => {
             let id = this._idByKey.get(key);
@@ -763,6 +767,10 @@ export class CellsBridge {
                 visit(k, childKey);
             }
         };
+        if (from !== undefined) {
+            visit(from, fromKey ?? `site:${from}`);
+            return;
+        }
         const root = this.table.root();
         visit(root, `${this.table.node(root)}:${this.table.scope(root)}`);
     }

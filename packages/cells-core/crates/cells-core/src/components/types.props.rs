@@ -581,8 +581,6 @@ impl ComponentType {
             CodeEditor => &[
                 ("value", Is(Text)),
                 ("immediateValue", Is(Text)),
-                ("immediateEdit", Is(Text)),
-                ("immediateBase", Code),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
                 ("resultsLocation", Is(Text)),
@@ -743,8 +741,18 @@ impl ComponentType {
             ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
-            TextInput => &[("value", Is(Text)), ("valueChanged", Is(Boolean))],
-            MathInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
+            TextInput => &[
+                ("value", Is(Text)),
+                ("immediateValue", Is(Text)),
+                ("valueChanged", Is(Boolean)),
+                ("immediateValueChanged", Is(Boolean)),
+            ],
+            MathInput => &[
+                ("value", Is(Math)),
+                ("immediateValue", Is(Math)),
+                ("valueChanged", Is(Boolean)),
+                ("immediateValueChanged", Is(Boolean)),
+            ],
             MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
             FractionInput => &[
                 ("value", Is(Math)),
@@ -1200,6 +1208,7 @@ impl ComponentType {
                 ("minIndex", Is(Number)),
                 ("maxIndex", Is(Number)),
                 ("redundantOffsets", Is(Boolean)),
+                ("asList", Is(Math)),
             ],
             Chart => &[
                 ("values", ListOf(Number)),

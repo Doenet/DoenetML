@@ -103,16 +103,22 @@ fn census() {
     // each here. A `<cell>`'s `text`, `math`, `number` and `inHeader`
     // (#2970) are read from its content and its row: where those are
     // literal they are given values no student's action writes, eleven
-    // in `sir.doenet`'s twelve cells, here.
+    // in `sir.doenet`'s twelve cells, here. A text or math input's typed
+    // edit (#3277, SAVING-2.4) is three essentials its actions write,
+    // `immediateEdit`, `immediateBase` and `immediateValueChanged`: the
+    // golden set's nine math inputs and `sir.doenet`'s ten typed inputs
+    // count three each here.
     // An attribute echoed as a prop (ADR 0124) is an author's value, a
     // given value no student's action writes: the golden set's 203 and
     // `sir.doenet`'s 3115 count here and never below. An extend's echo it
     // does not write aliases its referent's, so it counts once, there.
-    assert_eq!(golden.0, 677, "the golden set as Context counted it");
-    assert_eq!(sir.0, 5027, "sir.doenet as Context counted it");
+    assert_eq!(golden.0, 704, "the golden set as Context counted it");
+    assert_eq!(sir.0, 5057, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
-    // answer's `justSubmitted` (ADR 0097, amended): one each.
-    assert!(golden.1 > 0 && golden.1 <= 185, "golden set: {golden:?}");
-    assert!(sir.1 > 0 && sir.1 <= 28, "sir.doenet: {sir:?}");
+    // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
+    // input's edit, its base and `immediateValueChanged` (#3277): three
+    // each, the golden set's nine and `sir.doenet`'s ten.
+    assert!(golden.1 > 0 && golden.1 <= 212, "golden set: {golden:?}");
+    assert!(sir.1 > 0 && sir.1 <= 58, "sir.doenet: {sir:?}");
 }

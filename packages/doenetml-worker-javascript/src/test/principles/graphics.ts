@@ -14,8 +14,8 @@
  * `movable`). A style a core doesn't send is `undefined` in the
  * description, so a check of a style field fails, saying it isn't sent.
  *
- * Only a point has a description so far. Every other element drawn in a
- * graph is described by its kind alone (`kindOf`).
+ * A point and a vector have descriptions so far. Every other element drawn
+ * in a graph is described by its kind alone (`kindOf`).
  */
 import type {
     HeadlessFlatDast,
@@ -56,10 +56,49 @@ export type PointDescription = {
     style: PointStyle;
 };
 
+/** The style of a vector as a reader sees it, in the light theme and the
+ * dark one: its arrow's stroke and its label's text. */
+export type VectorStyle = {
+    lineColor?: string;
+    lineColorDarkMode?: string;
+    lineWidth?: number;
+    /** How the stroke is drawn: `solid`, `dashed` or `dotted` (the
+     * renderer's `styleToDash`; any other line style is drawn solid). */
+    lineStyle?: string;
+    lineOpacity?: number;
+    /** The color of its label's text, when it has a label: the line's
+     * color with `applyStyleToLabel`, else its label's style's text
+     * color. */
+    labelColor?: string;
+    labelColorDarkMode?: string;
+};
+
+export type VectorDescription = {
+    kind: "vector";
+    /** Its tail and its head, numbers, `null` for a coordinate that is not
+     * a number. The arrow is drawn only when each has two coordinates,
+     * every one a number. */
+    tail: (number | null)[];
+    head: (number | null)[];
+    /** Its label as typeset, math in `\(…\)`; `""` when it has none. */
+    label: string;
+    labelHasLatex: boolean;
+    /** Where the label sits along the arrow, `center` by default. */
+    labelPosition: string;
+    /** Whether a reader can drag the whole vector, its arrow. */
+    movable: boolean;
+    /** Whether a reader can drag its head, and its tail, alone: each is
+     * drawn with a handle a reader drags. */
+    headMovable: boolean;
+    tailMovable: boolean;
+    style: VectorStyle;
+};
+
 /** A component drawn in a graph that has no description yet: its kind. */
 export type KindOnly = { kind: string };
 
-export type GraphicalDescription = PointDescription | KindOnly;
+export type GraphicalDescription =
+    PointDescription | VectorDescription | KindOnly;
 
 /** The fields a `renders` check may name for a point, and in its
  * `style`. */
@@ -82,6 +121,41 @@ export const POINT_STYLE_FIELDS = new Set([
     "labelColor",
     "labelColorDarkMode",
 ]);
+
+/** The fields a `renders` check may name for a vector, and in its
+ * `style`. */
+export const VECTOR_FIELDS = new Set([
+    "kind",
+    "tail",
+    "head",
+    "label",
+    "labelHasLatex",
+    "labelPosition",
+    "movable",
+    "headMovable",
+    "tailMovable",
+    "style",
+]);
+export const VECTOR_STYLE_FIELDS = new Set([
+    "lineColor",
+    "lineColorDarkMode",
+    "lineWidth",
+    "lineStyle",
+    "lineOpacity",
+    "labelColor",
+    "labelColorDarkMode",
+]);
+
+/** The fields a `renders` check may name, of any description, and in a
+ * `style`: what a check names is compared with the description of what is
+ * drawn, which says which of them it has. */
+export const RENDERS_FIELDS = new Set([...POINT_FIELDS, ...VECTOR_FIELDS]);
+export const RENDERS_STYLE_FIELDS = new Set([
+    ...POINT_STYLE_FIELDS,
+    ...VECTOR_STYLE_FIELDS,
+]);
+/** The fields that are lists of coordinates. */
+export const COORDINATE_FIELDS = new Set(["coords", "tail", "head"]);
 
 type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 
@@ -116,7 +190,12 @@ export function describePoint(props: Record<string, any>): PointDescription {
     if (selected) {
         style.markerColor = selected.markerColor;
         style.markerColorDarkMode = selected.markerColorDarkMode;
-        style.markerStyle = selected.markerStyle;
+        // `triangleup` is the renderer's own name for `triangle`, the same
+        // shape (`normalizePointStyle`), so a reader sees one marker.
+        style.markerStyle =
+            selected.markerStyle === "triangleup"
+                ? "triangle"
+                : selected.markerStyle;
         style.markerSize = selected.markerSize;
         style.markerOpacity = selected.markerOpacity;
         // As the renderer draws it (`point.tsx`): an `open` of its own
@@ -156,6 +235,81 @@ export function describePoint(props: Record<string, any>): PointDescription {
     };
 }
 
+/** One end of a vector as a core sends it in `numericalEndpoints`: a list
+ * of numbers, or a number for a vector of one dimension; `NaN` (or
+ * anything not a finite number) is `null`. */
+function endpoint(sent: unknown): (number | null)[] {
+    const list = Array.isArray(sent) ? sent : sent === undefined ? [] : [sent];
+    return list.map((c) =>
+        typeof c === "number" && Number.isFinite(c) ? c : null,
+    );
+}
+
+/** The label of a line-like object's element, and whether it has math. */
+function labelOf(props: Record<string, any>): {
+    label: string;
+    labelHasLatex: boolean;
+} {
+    return {
+        label:
+            typeof props.labelForGraph === "string" ? props.labelForGraph : "",
+        labelHasLatex: props.labelHasLatex === true,
+    };
+}
+
+/** What a vector's element draws, as its renderer (`vector.tsx`) draws it:
+ * an arrow from its tail to its head, stroked in its style, its label
+ * along it, and a handle at each end a reader can drag alone. The whole
+ * arrow is dragged only when `draggable` holds and neither `fixed` nor
+ * `fixLocation` does; an end, when its own `headDraggable` or
+ * `tailDraggable` holds and neither `fixed` nor `fixLocation` does. A
+ * core that sends neither `fixed` nor `fixLocation` is read as holding
+ * neither, as its renderer reads it. */
+export function describeVector(props: Record<string, any>): VectorDescription {
+    const [tail, head] = Array.isArray(props.numericalEndpoints)
+        ? props.numericalEndpoints
+        : [];
+    const { label, labelHasLatex } = labelOf(props);
+    const held = props.fixed === true || props.fixLocation === true;
+    const selected = props.selectedStyle as Record<string, any> | undefined;
+    const style: VectorStyle = {};
+    if (selected) {
+        style.lineColor = selected.lineColor;
+        style.lineColorDarkMode = selected.lineColorDarkMode;
+        style.lineWidth = selected.lineWidth;
+        // As `styleToDash` draws it: dashed, dotted, or else solid.
+        style.lineStyle =
+            selected.lineStyle === "dashed" || selected.lineStyle === "dotted"
+                ? selected.lineStyle
+                : selected.lineStyle === undefined
+                  ? undefined
+                  : "solid";
+        style.lineOpacity = selected.lineOpacity;
+        if (label !== "") {
+            const textStyle = props.applyStyleToLabel
+                ? {
+                      textColor: selected.lineColor,
+                      textColorDarkMode: selected.lineColorDarkMode,
+                  }
+                : (props.labelTextStyle as Record<string, any> | undefined);
+            style.labelColor = textStyle?.textColor;
+            style.labelColorDarkMode = textStyle?.textColorDarkMode;
+        }
+    }
+    return {
+        kind: "vector",
+        tail: endpoint(tail),
+        head: endpoint(head),
+        label,
+        labelHasLatex,
+        labelPosition: String(props.labelPosition ?? "center").toLowerCase(),
+        movable: props.draggable === true && !held,
+        headMovable: props.headDraggable === true && !held,
+        tailMovable: props.tailDraggable === true && !held,
+        style,
+    };
+}
+
 /** Elements a core names after what they are written as but draws as
  * another kind, by their kind: the JavaScript core's `<endpoint>` and
  * `<equilibriumPoint>`, drawn by the point's renderer, which the cells core
@@ -177,6 +331,7 @@ export function describe(
 ): GraphicalDescription {
     const kind = kindOf(element);
     if (kind === "point") return describePoint(propsOf(element));
+    if (kind === "vector") return describeVector(propsOf(element));
     return { kind };
 }
 
@@ -240,6 +395,12 @@ export function elementInGraph(
     return search(flatDast.children);
 }
 
+/** The kinds that have a description, with the fields of their style. */
+const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
+    point: { style: POINT_STYLE_FIELDS },
+    vector: { style: VECTOR_STYLE_FIELDS },
+};
+
 /** How a value of a description is written in a message. */
 function written(value: unknown): string {
     return value === undefined ? "not sent" : JSON.stringify(value);
@@ -289,7 +450,9 @@ export function rendersDifferences(
         }
         if (!(field in gotFields)) {
             differences.push(
-                `it is drawn as a ${got.kind}, which has no description yet: no ${field} to check`,
+                DESCRIBED[got.kind]
+                    ? `it is drawn as a ${got.kind}, which has no ${field}`
+                    : `it is drawn as a ${got.kind}, which has no description yet: no ${field} to check`,
             );
             continue;
         }
@@ -301,6 +464,12 @@ export function rendersDifferences(
         ) {
             const style = (gotFields.style ?? {}) as Record<string, unknown>;
             for (const [key, v] of Object.entries(value)) {
+                if (!DESCRIBED[got.kind]?.style.has(key)) {
+                    differences.push(
+                        `it is drawn as a ${got.kind}, whose style has no ${key}`,
+                    );
+                    continue;
+                }
                 if (!sameValue(key, v, style[key])) {
                     differences.push(
                         `style.${key} is ${written(style[key])}, expected ${written(v)}`,

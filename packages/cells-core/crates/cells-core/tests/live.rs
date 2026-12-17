@@ -256,10 +256,14 @@ fn census() {
     // since it reads its members whole. A value list's `maxNumber` and a
     // repeat's `numItems` are props (#2866): 1 more, dead.
     // An input's `hide`, a display setting (ADR 0071), which a choice's
-    // interface stand-in chooses among the cases' too: 1 more, dead. An
-    // attribute echoed as a prop (ADR 0124) that a choice's interface
-    // stand-in chooses among its cases': 4 more, dead.
-    assert!(golden[0] <= 200 && golden[1] == 352, "{golden:?}");
+    // interface stand-in chooses among the cases' too: 1 more, dead. A
+    // text input and a math input keep the edit being typed apart from
+    // their value (#3277): the edit, the value it was typed over, whether
+    // they typed, and `immediateValue` with its two operators, 27 more in
+    // all, a text input's live since its renderer draws it. An attribute
+    // echoed as a prop (ADR 0124) that a choice's interface stand-in
+    // chooses among its cases': 4 more, dead.
+    assert!(golden[0] <= 200 && golden[1] == 379, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

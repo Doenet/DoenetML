@@ -36,8 +36,8 @@ component! {
         immediateValue: by_planner { text, rendered },
         // The edit in progress and the value it was written over (a
         // string id), which `updateImmediateValue` writes.
-        immediateEdit: by_planner { text, written_by_action },
-        immediateBase: by_planner { written_by_action },
+        immediateEdit: by_planner { private, text, written_by_action },
+        immediateBase: by_planner { private, written_by_action },
         valueChanged: by_planner { interactive },
         immediateValueChanged: by_planner { interactive },
         // Where the results panel sits, and which tab opens first, as the
@@ -130,12 +130,21 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 /// `updateValue`: the edit committed, `value` set to `immediateValue`.
 fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
-    let edit = view.value(at.immediateValue);
-    if edit.to_bits() == view.value(at.value).to_bits() {
+    let edit = view.value(at.immediateEdit);
+    // Read from the edit and its base, which are state; by content, since
+    // a typed text has an id of its own (ADR 0121).
+    if view.value(at.immediateBase).to_bits() != view.value(at.value).to_bits()
+        || view.text(at.immediateEdit) == view.text(at.value)
+    {
         return Vec::new();
     }
+    // The edit is done with: its base is -1, which no value is (as at
+    // load), so `immediateValue` is `value` again: the edit where the
+    // request lands, what was there where it is refused (a value that
+    // does not run backward snaps back, as on the current core).
     vec![
         view.request(at.value, edit),
+        view.request(at.immediateBase, -1.0),
         view.request(at.valueChanged, 1.0),
         view.request(at.immediateValueChanged, 1.0),
     ]

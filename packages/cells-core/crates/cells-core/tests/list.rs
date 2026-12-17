@@ -183,3 +183,16 @@ fn a_point_list_over_a_lines_points_defines_every_prop_of_its_points() {
     )
     .unwrap();
 }
+
+#[test]
+fn a_list_emptied_as_a_whole_loads_and_empties() {
+    // An `<updateValue>` whose new value is nothing makes an operation that
+    // reads nothing: the build reads no first input for it (#3163).
+    let mut doc =
+        load(r#"<list name="l">1 2 3</list><updateValue name="uv" target="$l" newValue=""/>"#)
+            .unwrap();
+    assert_eq!(text(&doc, "l"), "1, 2, 3");
+    let uv = doc.resolve_path("uv").unwrap();
+    doc.act(uv, "trigger", &[]);
+    assert_eq!(text(&doc, "l"), "");
+}
