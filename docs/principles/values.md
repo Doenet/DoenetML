@@ -556,6 +556,26 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "$cc"'
 ```
 
+```yaml case
+name: an empty math input makes a point written from it a blank
+doenetML: <mathInput name="mi"/><point name="P">$mi</point>
+expect: { shows: "[] ＿" }
+steps:
+    - do: typeMath
+      name: mi
+      value: (1,2)
+      expect: { shows: "[(1,2)] (1,2)" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point's dimension is set at the load: content from a math input is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
+```
+
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
 
 **Rule.** A blank never equals anything: a value, another blank, or itself. A comparison with a

@@ -378,6 +378,13 @@ Quote what YAML would read as something other than text: `shows: [graph]` is a Y
 `shows: true` a boolean, so write `shows: "[graph]"`; and quote a value with `: ` or ` #` in it.
 The runner refuses a `shows` that isn't text, and any key it doesn't know.
 
+A case that checks that a change was refused (a drag that leaves a fixed point where it is, a
+typed value that snaps back, a click that does nothing) also changes something movable in the same
+document, in a step of its own, of the same kind where it can be (a point dragged, a value typed,
+a button clicked), and checks that it changed: a **control**. Without it, the case would pass just
+as well if the refused step were never sent. A case whose other steps already change something
+has its control; one added for no other reason is named `free`.
+
 #### What fails: `fails`
 
 An expected failure names what fails, so a listed case still guards every check it doesn't name.
@@ -497,7 +504,8 @@ An `expect` has any of:
     - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
       `fixed` holds it.
     - `style`: its style as resolved, not its `styleNumber`: `markerColor` and
-      `markerColorDarkMode` (the light and dark themes), `markerStyle` (`circle`, `square`, …),
+      `markerColorDarkMode` (the light and dark themes), `markerStyle` (`circle`, `square`, …;
+      `triangleUp`, the same shape as `triangle`, is `triangle`),
       `markerSize` (as written, before a renderer scales it by shape), `filled` (whether the
       marker is drawn filled: not when `markerFilled="false"` or it is open, nor for a `cross` or
       a `plus`), `markerOpacity`, and, when it has a label, `labelColor` and
