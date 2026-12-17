@@ -92,6 +92,8 @@ pub(crate) mod number_input {
         extend_value: Scalar(value),
         default_prop: value,
         props {
+            // Shown or not, a display setting (ADR 0071).
+            hide: display,
             value: attr(NO_VALUE) { interactive, rendered },
         }
         planner: Props,
@@ -118,6 +120,8 @@ pub mod boolean_input {
         extend_value: Scalar(value),
         default_prop: value,
         props {
+            // Shown or not, a display setting (ADR 0071).
+            hide: display,
             value: children { attribute: prefill, bind: bindValueTo, interactive, rendered },
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
@@ -191,7 +195,7 @@ pub mod choice {
         roles: [Choice],
         props {
             credit: attr(0.0),
-            text: by_planner { text },
+            text: by_planner { text, rendered },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
@@ -296,6 +300,8 @@ pub(crate) mod slider {
         needs: Label,
         default_prop: value,
         props {
+            // Shown or not, a display setting (ADR 0071).
+            hide: display,
             from: attr(0.0) { rendered },
             to: attr(10.0) { rendered },
             step: attr(1.0) { rendered },

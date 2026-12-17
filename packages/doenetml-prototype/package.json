@@ -81,7 +81,8 @@
                 "../doenetml-to-pretext:build",
                 "../parser:build",
                 "../codemirror:build",
-                "../math:build"
+                "../math:build",
+                "../ui-components:build"
             ]
         }
     },

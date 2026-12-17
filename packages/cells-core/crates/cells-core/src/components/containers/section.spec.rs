@@ -116,7 +116,7 @@ spec! {
     case "a part is a list item, and a problems' problems are its list's" {
         doenet r#"<problem name="p"><part name="a"/><proof><p>Clear.</p></proof><part name="b"/></problem>
                   <problems name="ps"><problem name="q"/></problems>
-                  <exercises name="es" asList="false"/>"#;
+                  <exercises name="es" displayWithCommas="false"/>"#;
         expect {
             "a.listItem" = 1, "p.listItem" = 0, "q.listItem" = 0,
             "ps.asList" = 1, "es.asList" = 0, "p.asList" = 0,
@@ -277,7 +277,7 @@ spec! {
     }
 
     case "a problems not as a list numbers its problems as divisions" {
-        doenet r#"<problems name="ps" asList="false">
+        doenet r#"<problems name="ps" displayWithCommas="false">
                     <problem name="p1"/>
                     <proof><p>Clear.</p></proof>
                     <problem name="p2"/>

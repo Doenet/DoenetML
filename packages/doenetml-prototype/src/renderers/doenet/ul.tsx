@@ -6,11 +6,11 @@ import "./ul.css";
 
 export const Ul: BasicComponentWithPassthroughChildren<{
     props: UlPropsInText;
-}> = ({ children, node }) => {
+}> = ({ children, node, htmlId }) => {
     return (
         <>
-            <ul>{children}</ul>
-            <SubmitAllButton node={node as any} />
+            <ul id={htmlId}>{children}</ul>
+            <SubmitAllButton node={node as any} htmlId={htmlId} />
         </>
     );
 };

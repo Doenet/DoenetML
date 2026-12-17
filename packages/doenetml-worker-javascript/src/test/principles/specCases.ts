@@ -39,7 +39,12 @@ import {
     tagsDocsDir,
 } from "./docHeadings";
 import type { PrincipleId } from "./registry";
-import { POINT_FIELDS, POINT_STYLE_FIELDS } from "./graphics";
+import {
+    COORDINATE_FIELDS,
+    RENDERS_FIELDS,
+    RENDERS_STYLE_FIELDS,
+} from "./graphics";
+import { failsProblem, type NamedFailure } from "./namedFailures";
 
 type Level = "error" | "warning" | "info";
 
@@ -96,12 +101,28 @@ export type Step = (
     | { do: "setBoolean"; name: string; value: boolean }
     | { do: "click"; name: string }
     | { do: "submit"; name: string }
-    | { do: "drag"; name: string; to: number[] | number[][] }
+    | {
+          do: "drag";
+          name: string;
+          to: number[] | number[][];
+          /** For a vector, the part dragged: its `head` (the default) or
+           * its `tail` alone, to `to`, `[x, y]`, or the `whole` vector,
+           * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. */
+          part?: DragPart;
+      }
     | { do: "reload" }
     | { do: "load"; doenetML?: string; variant?: number }
 ) & { expect: Expectation };
 
-export type ExpectedFailure = { ref: string; reason: string };
+/** The parts of a vector a reader drags: a handle at its head or its tail,
+ * or the arrow, which drags the whole vector. */
+export const DRAG_PARTS = ["head", "tail", "whole"] as const;
+export type DragPart = (typeof DRAG_PARTS)[number];
+
+/** A core's known failure of a case: `ref` the issue that tracks it,
+ * `reason` one line on how it fails, and `fails` what fails, as substrings
+ * of the failure lines (`./namedFailures.ts`). */
+export type ExpectedFailure = NamedFailure;
 
 export type Case = {
     /** The ids it checks: its statement's first, then those its
@@ -139,6 +160,8 @@ const EXPECT_KEYS = new Set([
     "references",
 ]);
 const REFERENCE_KEYS = new Set(["ref", "at", "value"]);
+const CORE_NAMES = new Set(["js", "cells"]);
+const EXPECTED_FAILURE_KEYS = new Set(["ref", "reason", "fails"]);
 const SHOWS_OF_KEYS = new Set(["name", "shows"]);
 
 /** What is wrong with a case's form, as sentences; none when it is
@@ -165,6 +188,9 @@ export function caseProblems(c: any): string[] {
     ) {
         problems.push("principle is not an id or a list of ids");
     }
+    if (c.expectedFailures !== undefined) {
+        problems.push(...expectedFailuresProblems(c.expectedFailures));
+    }
     const expectations: [string, any][] = [["expect", c.expect]];
     if (c.steps !== undefined && !Array.isArray(c.steps)) {
         problems.push("steps is not a list");
@@ -172,6 +198,17 @@ export function caseProblems(c: any): string[] {
     for (const [i, step] of (Array.isArray(c.steps) ? c.steps : []).entries()) {
         if (typeof step?.do !== "string") {
             problems.push(`step ${i + 1} has no "do"`);
+        }
+        if (step?.part !== undefined) {
+            if (step.do !== "drag") {
+                problems.push(`step ${i + 1}: only a drag has a part`);
+            } else if (
+                !(DRAG_PARTS as readonly unknown[]).includes(step.part)
+            ) {
+                problems.push(
+                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")}`,
+                );
+            }
         }
         expectations.push([`step ${i + 1}'s expect`, step?.expect]);
     }
@@ -286,6 +323,40 @@ export function docsExpectationProblems(e: any): string[] {
     return problems;
 }
 
+/** What is wrong with a case's `expectedFailures`, as sentences: each is
+ * under a core's name, with `ref` and `reason` text and `fails` a non-empty
+ * list of non-empty strings. */
+function expectedFailuresProblems(expectedFailures: unknown): string[] {
+    if (!isMapping(expectedFailures)) {
+        return ["expectedFailures is not a mapping from cores to failures"];
+    }
+    const problems: string[] = [];
+    for (const [core, failure] of Object.entries(expectedFailures)) {
+        const where = `expectedFailures.${core}`;
+        if (!CORE_NAMES.has(core)) {
+            problems.push(`${where}: unknown core "${core}"`);
+            continue;
+        }
+        if (!isMapping(failure)) {
+            problems.push(`${where} is not a mapping`);
+            continue;
+        }
+        for (const key of Object.keys(failure)) {
+            if (!EXPECTED_FAILURE_KEYS.has(key)) {
+                problems.push(`${where}: unknown key "${key}"`);
+            }
+        }
+        for (const key of ["ref", "reason"]) {
+            if (typeof failure[key] !== "string" || failure[key] === "") {
+                problems.push(`${where}: no ${key}`);
+            }
+        }
+        const form = failsProblem(failure.fails);
+        if (form) problems.push(`${where}: ${form}`);
+    }
+    return problems;
+}
+
 function isMapping(x: unknown): x is Record<string, unknown> {
     return typeof x === "object" && x !== null && !Array.isArray(x);
 }
@@ -302,7 +373,7 @@ function rendersProblems(renders: unknown, where: string): string[] {
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {
-            if (!POINT_FIELDS.has(field)) {
+            if (!RENDERS_FIELDS.has(field)) {
                 problems.push(
                     `${where}: renders ${name}: unknown field "${field}"`,
                 );
@@ -314,21 +385,21 @@ function rendersProblems(renders: unknown, where: string): string[] {
                     continue;
                 }
                 for (const key of Object.keys(value)) {
-                    if (!POINT_STYLE_FIELDS.has(key)) {
+                    if (!RENDERS_STYLE_FIELDS.has(key)) {
                         problems.push(
                             `${where}: renders ${name}: unknown style field "${key}"`,
                         );
                     }
                 }
             } else if (
-                field === "coords" &&
+                COORDINATE_FIELDS.has(field) &&
                 !(
                     Array.isArray(value) &&
                     value.every((c) => typeof c === "number" || c === null)
                 )
             ) {
                 problems.push(
-                    `${where}: renders ${name}: coords is not a list of numbers`,
+                    `${where}: renders ${name}: ${field} is not a list of numbers`,
                 );
             }
         }

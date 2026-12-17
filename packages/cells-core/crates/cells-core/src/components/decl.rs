@@ -103,6 +103,11 @@ pub struct ComponentDef {
     /// ADR 0078): the pieces of its record it counts, each reference to a
     /// static sequence among them its entries, and its count from theirs.
     pub(crate) counted_entries: Option<CountedEntries>,
+    /// When a component of the type next wants to hear the host's time,
+    /// in ms (ADR 0120, Decision 1): missing for never, `-inf` for at once.
+    /// `Some` for a type the host's clock drives, whose `animateTo` takes
+    /// the time.
+    pub(crate) clock: Option<fn(&crate::document::Document, crate::index::CompIdx) -> f64>,
     /// What an answer's response is, for what reads an answer's responses
     /// (not for its submit, which is an action).
     pub submit: Option<Submit>,
@@ -143,6 +148,11 @@ pub struct ComponentDef {
     pub params: &'static [&'static str],
     /// Attributes of this type a renderer reads and the core does not.
     pub presentation: &'static [&'static str],
+    /// The attributes that give the element's value besides its content
+    /// (a point's `coords`, `xs`, `x` and `y`): what a `<module>`'s
+    /// attribute, which gives the content, replaces, so that the value
+    /// supplied is the whole value (PLACEMENT-1.3, ADR 0117).
+    pub value_attributes: &'static [&'static str],
     /// The argument its `tags { .. }` table's row hands the planner the
     /// types of the table share ([`ComponentType::planner_argument`]).
     /// `None` for a type of a block without one.
@@ -1118,6 +1128,11 @@ pub struct ListProp {
     /// `written_by_action` is: an answer's `submittedIndices`, the list
     /// its submit records (ADR 0077, amended).
     pub written: &'static [&'static str],
+    /// A named sequence with a live length of its own, shorter than the
+    /// list's: (the sequence, the table prop holding its length). A
+    /// cobweb's `iterateValues` counts `numIterateValues`, not its
+    /// vertices; a `<repeat for>` over it iterates that many times.
+    pub sequence_lives: &'static [(&'static str, &'static str)],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer
@@ -1345,6 +1360,11 @@ pub struct Flags {
     /// Its content is another document's source, read as text and never
     /// checked as this document's (a `<codeEditor>`'s, ADR 0118).
     pub source_content: bool,
+    /// What it and its descendants are would tell the order the author
+    /// wrote them in (a matching's items): the viewer gets opaque element
+    /// html ids for them, not names or places (ADR 0120, step 5). No type
+    /// sets it yet: `<matching>` will (the JavaScript core's `MatchingItem`).
+    pub hides_authored_order: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
@@ -1585,6 +1605,11 @@ pub struct PropDef {
     /// The prop takes any math value, infinity included, where every other
     /// request rejects an infinite ask (a `<mathInput>`'s `value`).
     pub infinite: bool,
+    /// The core's own bookkeeping, no prop an author names: a reference
+    /// to it is an unknown prop, as on the current core, while actions,
+    /// saved state and the core itself read and write it by position (a
+    /// typed input's `immediateEdit` and `immediateBase`, #3277).
+    pub private: bool,
     /// Whether the prop stands for an expression, read in math as the
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.

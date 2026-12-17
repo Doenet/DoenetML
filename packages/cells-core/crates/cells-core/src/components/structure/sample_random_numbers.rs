@@ -17,7 +17,9 @@ component! {
     flags: [copyable],
     default_prop: numbers,
     props {
-        numComponents: list_len { rendered },
+        // How many it picks: `numItems`, the one name a collection's count
+        // has (LISTS-2.3).
+        numItems: list_len { rendered },
         // The distribution's, from its parameters.
         mean: by_planner,
         variance: by_planner,
@@ -37,9 +39,6 @@ component! {
         item: number,
         values: number of Number,
         rendered: true,
-    }
-    alternate_names {
-        numValues: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }

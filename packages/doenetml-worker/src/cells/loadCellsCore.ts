@@ -100,10 +100,29 @@ export type CellsLoadOptions = {
     /** The words of the document's language, by `@doenet/i18n` message
      * id (`CellsWords.core`); the core shows English without them. */
     words?: Record<string, string>;
+    /** References to show apart from the document (a core API
+     * `showReference`, ADR 0120): each its reference and the path to where
+     * it stands, as DAST macro nodes (`./showReference.ts`), the path none
+     * for the document's root. They change nothing the document shows,
+     * saves or reports. */
+    sites?: [reference: unknown, at: unknown | null][];
 };
 
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
 export async function loadCellsDocument(
+    dast: DastRoot,
+    options: CellsLoadOptions = {},
+): Promise<CellsBridge> {
+    const memory = await initCellsCore();
+    return loadCellsDocumentNow(memory, dast, options);
+}
+
+/**
+ * `loadCellsDocument` once the wasm is instantiated (`initCellsCore`'s
+ * `memory`): synchronous, as the core API's document loads (ADR 0120).
+ */
+export function loadCellsDocumentNow(
+    memory: WebAssembly.Memory,
     dast: DastRoot,
     {
         seed = 0,
@@ -113,9 +132,9 @@ export async function loadCellsDocument(
         autoSubmit,
         prune,
         words,
+        sites,
     }: CellsLoadOptions = {},
-): Promise<CellsBridge> {
-    const memory = await initCellsCore();
+): CellsBridge {
     const start = performance.now();
     // The binary wire format (ADR 0002), which the core reads faster than
     // JSON and which takes a fraction of `JSON.stringify`'s time to write
@@ -137,6 +156,7 @@ export async function loadCellsDocument(
         words && Object.keys(words).length > 0
             ? JSON.stringify(words)
             : undefined,
+        sites && sites.length > 0 ? JSON.stringify(sites) : undefined,
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);

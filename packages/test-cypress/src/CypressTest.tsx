@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { DoenetEditor, DoenetViewer } from "@doenet/doenetml";
 import { Button } from "@doenet/ui-components";
+import type { CoreType } from "@doenet/doenetml-prototype";
 
 // Lazy-load the prototype renderer so its stylesheet (which starts with a
 // Tailwind preflight reset) is only applied when a spec actually renders the
@@ -77,7 +78,7 @@ export function CypressTest() {
         answerResponseCounts?: Record<string, number>;
         doenetImagesUrl?: string;
         usePrototype?: boolean;
-        prototypeCoreType?: "rust" | "javascript";
+        prototypeCoreType?: CoreType;
     }>({
         doenetMLstring: null,
         attemptNumber: testSettings.attemptNumber,
@@ -185,8 +186,7 @@ export function CypressTest() {
         // `doenetML`): default to the current values and only override when the
         // message explicitly includes these fields.
         let newUsePrototype: boolean | undefined = usePrototype;
-        let newPrototypeCoreType: "rust" | "javascript" | undefined =
-            prototypeCoreType;
+        let newPrototypeCoreType: CoreType | undefined = prototypeCoreType;
 
         if (e.data.doenetML !== undefined) {
             newDoenetMLstring = e.data.doenetML;
@@ -744,8 +744,9 @@ export function CypressTest() {
 
         if (usePrototype) {
             // The prototype renderers are driven by the FlatDast format and can
-            // be backed by either the rust core (default) or the JavaScript core
-            // (`prototypeCoreType="javascript"`). Gated behind `usePrototype` so
+            // be backed by the rust core (default), the JavaScript core
+            // (`prototypeCoreType="javascript"`) or the cells core
+            // (`prototypeCoreType="cells"`, in its own `cells-worker.js`). Gated behind `usePrototype` so
             // existing `@doenet/doenetml` specs are unaffected.
             editorOrViewer = (
                 <React.Suspense fallback={null}>

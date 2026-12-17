@@ -124,9 +124,21 @@ describe("flat DAST", () => {
             .filter((c: any) => typeof c !== "string")
             .map((c: any) => (root.elements[c.id] as any).data.props);
         expect(drawn).toEqual([
-            { x: { math_object: "1" }, y: { math_object: "2" } },
-            { x: { math_object: "3" }, y: { math_object: "4" } },
-            { x: { math_object: "9" }, y: { math_object: "10" } },
+            {
+                x: { math_object: "1" },
+                y: { math_object: "2" },
+                selectedStyle: expect.any(Object),
+            },
+            {
+                x: { math_object: "3" },
+                y: { math_object: "4" },
+                selectedStyle: expect.any(Object),
+            },
+            {
+                x: { math_object: "9" },
+                y: { math_object: "10" },
+                selectedStyle: expect.any(Object),
+            },
         ]);
         expect(paragraphs(root).slice(-1)[0]).toEqual([
             "<point>\\left( 1, 2 \\right)",
@@ -204,7 +216,11 @@ describe("flat DAST", () => {
         // coordinates as `Math`.
         expect(props("point")).toEqual([
             { coordsLatex: "\\left( 1, 2 \\right)" },
-            { x: { math_object: "3" }, y: { math_object: "4" } },
+            {
+                x: { math_object: "3" },
+                y: { math_object: "4" },
+                selectedStyle: expect.any(Object),
+            },
         ]);
         expect(props("graph")[0]).toMatchObject({ xMin: -5 });
         expect(props("textInput")[0]).toMatchObject({ immediateValue: "hi" });
@@ -549,21 +565,36 @@ describe("renderer actions", () => {
                 componentIdx: input.data.id,
                 args: { text },
             });
+        // The echo's text before typing, read (and cached) first: what
+        // follows counts only what is typed.
+        expect(echo()).toBe("");
         const cached = bridge.table._strings.size;
         const interned = bridge.table.core.n_strings();
-        // Typing, deleting and typing again.
+        // Typing, deleting and typing again: the input shows each
+        // keystroke, its value moves when the edit is entered (#3277).
         for (const typed of ["a", "ab", "abc", "ab", "a", "ad", "ade"]) {
             const { payload } = type(typed);
             expect(Object.keys(payload).length).toBeGreaterThan(0);
-            expect(echo()).toBe(typed);
+            expect(echo()).toBe("");
             expect(
                 (byName(bridge.flatDast(), "textInput")[0].data as any).props
                     .immediateValue,
             ).toBe(typed);
         }
-        // Nothing typed was interned in the core or cached here.
+        // No keystroke was interned in the core or cached here.
         expect(bridge.table.core.n_strings()).toBe(interned);
         expect(bridge.table._strings.size).toBe(cached);
+        bridge.dispatch({
+            component: "textInput",
+            actionName: "updateValue",
+            componentIdx: input.data.id,
+            args: {},
+        });
+        expect(echo()).toBe("ade");
+        // Entering copies the edit into the input's value, a second
+        // essential cell, which interns it (`Document::settle_typed`):
+        // once per edit entered, never per keystroke.
+        expect(bridge.table.core.n_strings()).toBe(interned + 1);
         expect(bridge.table.core.typed_bytes()).toBe(
             "ade".length + "ad".length,
         );
@@ -613,8 +644,16 @@ describe("renderer actions", () => {
         const drawn = points();
         expect(drawn).toHaveLength(6);
         expect(drawn.slice(2, 4)).toEqual([
-            { x: { math_object: "-3" }, y: { math_object: "4" } },
-            { x: { math_object: "1" }, y: { math_object: "2" } },
+            {
+                x: { math_object: "-3" },
+                y: { math_object: "4" },
+                selectedStyle: expect.any(Object),
+            },
+            {
+                x: { math_object: "1" },
+                y: { math_object: "2" },
+                selectedStyle: expect.any(Object),
+            },
         ]);
         const ids = byName(root, "point").map((e) => e.data.id);
         const move = (id: number, x: number, y: number) =>
@@ -632,19 +671,77 @@ describe("renderer actions", () => {
         expect(xs()).toEqual(shuffled[0] === "1" ? ["8", "-3"] : ["1", "8"]);
     });
 
-    it("draws a shuffled choice input's choices in the order drawn, the same on every load (ADR 0053)", async () => {
-        const source = `<choiceInput shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice></choiceInput>
+    // A shuffled choice input's choices are sent in the order drawn, with
+    // their ids assigned in that order (#3307): what is sent does not tell
+    // the order the author wrote them in, and `choiceOrder` draws them as
+    // sent.
+    it("sends a shuffled choice input's choices in the order drawn, the same on every load (ADR 0053, #3307)", async () => {
+        const source = `<choiceInput name="ci" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice></choiceInput>
 <choiceInput shuffleOrder preserveLastChoice><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
-<choiceInput><choice>a</choice><choice>b</choice></choiceInput>`;
-        const orders = async () =>
-            byName((await load(source)).flatDast(), "choiceInput").map(
-                (e) => (e.data as any).props.choiceOrder,
-            );
-        const [shuffled, last, plain] = await orders();
-        expect([...shuffled].sort()).toEqual([1, 2, 3, 4]);
-        expect(last[2]).toBe(3);
-        expect(plain).toEqual([1, 2]);
-        expect(await orders()).toEqual([shuffled, last, plain]);
+<choiceInput><choice>a</choice><choice>b</choice></choiceInput>
+<p><text>$ci</text></p>`;
+        const sent = async () => {
+            const bridge = await load(source);
+            const root = bridge.flatDast();
+            const inputs = byName(root, "choiceInput").map((e: any) => {
+                const ids = e.children
+                    .filter((c: any) => typeof c !== "string")
+                    .map((c: any) => c.id);
+                return {
+                    id: e.data.id,
+                    order: e.data.props.choiceOrder,
+                    ids,
+                    texts: ids.map(
+                        (id: number) => (root.elements[id] as any).children[0],
+                    ),
+                };
+            });
+            return { bridge, inputs };
+        };
+        const { bridge, inputs } = await sent();
+        const [shuffled, last, plain] = inputs;
+        expect(shuffled.order).toEqual([1, 2, 3, 4]);
+        expect([...shuffled.texts].sort()).toEqual(["a", "b", "c", "d"]);
+        expect(shuffled.ids).toEqual([...shuffled.ids].sort((a, b) => a - b));
+        expect(last.texts[2]).toBe("c");
+        expect(plain.texts).toEqual(["a", "b"]);
+        expect((await sent()).inputs.map((i) => i.texts)).toEqual(
+            inputs.map((i) => i.texts),
+        );
+        // Place 1 is the choice sent first.
+        bridge.dispatch({
+            component: "choiceInput",
+            actionName: "updateSelectedIndices",
+            componentIdx: shuffled.id,
+            args: { selectedIndices: [1] },
+        });
+        const [text] = byName(bridge.flatDast(), "text") as any[];
+        expect(text.data.props.value).toBe(shuffled.texts[0]);
+    });
+
+    // A Parsons problem's blocks too: sent as its source column shows them,
+    // and a block named by its place there (#3307).
+    it("sends a Parsons problem's blocks in the order drawn, and places the block the renderer names (#3307)", async () => {
+        const bridge = await load(
+            `<parsons name="pz"><block>one</block><block>two</block><block>three</block><block>four</block></parsons>`,
+        );
+        const [parsons] = byName(bridge.flatDast(), "parsons") as any[];
+        const { blocks, initialOrder } = parsons.data.props;
+        expect(initialOrder).toEqual([1, 2, 3, 4]);
+        expect(blocks).toEqual([...blocks].sort((a, b) => a - b));
+        bridge.dispatch({
+            component: "parsons",
+            actionName: "updateArrangement",
+            componentIdx: parsons.data.id,
+            args: { order: [1], indents: [0] },
+        });
+        const [after] = byName(bridge.flatDast(), "parsons") as any[];
+        expect(after.data.props.allSolutionOrder).toEqual([1]);
+        // The block placed is the one shown first.
+        const first = bridge._componentById.get(blocks[0])!;
+        expect(
+            bridge.table.value(bridge.table.cell(first, "solutionRow")!),
+        ).toBe(1);
     });
 
     it("moves an entry of a point list to its source, and a click on it presses what names it (ADR 0041)", async () => {
@@ -704,11 +801,13 @@ describe("renderer actions", () => {
         let payload = send("textInput", "updateImmediateValue", {
             text: "abc",
         });
-        expect(payload[id("text")].changedState).toEqual({ value: "abc" });
+        // Typing shows in the input; entering moves its value (#3277).
+        expect(payload[id("text")]).toBeUndefined();
         expect(payload[id("textInput")].changedState).toEqual({
             immediateValue: "abc",
         });
-        expect(send("textInput", "updateValue", {})).toEqual({});
+        payload = send("textInput", "updateValue", {});
+        expect(payload[id("text")].changedState).toEqual({ value: "abc" });
 
         payload = send("booleanInput", "updateBoolean", { boolean: true });
         expect(payload[id("boolean")].changedState).toEqual({ value: true });
@@ -1957,7 +2056,7 @@ describe("the layout containers and the formatted values", () => {
     it("hands a tabular's alignment and borders to its rows and cells, inherited (ADR 0089)", async () => {
         const { props } =
             await open(`<tabular width="80%" halign="end" topBorder="minor" bottomBorder="medium">
-<col width="25%"/><col halign="center" endBorder="major"/>
+<column width="25%"/><column halign="center" endBorder="major"/>
 <row header valign="top" startBorder="minor">
   <cell>A</cell><cell>B</cell>
 </row>
@@ -2372,6 +2471,7 @@ describe("derived geometry", () => {
         expect(props(crossing)).toEqual({
             x: { math_object: "1" },
             y: { math_object: "1" },
+            selectedStyle: expect.any(Object),
         });
         expect(childIds(graph.children)).toContain(crossing.data.id);
         // The same line: no crossing.
@@ -2403,6 +2503,7 @@ describe("derived geometry", () => {
         expect(props(first)).toEqual({
             x: { math_object: "4" },
             y: { math_object: "4" },
+            selectedStyle: expect.any(Object),
         });
         const before = childIds(graph.children);
         expect(before).toContain(first.data.id);
@@ -2475,6 +2576,7 @@ describe("derived geometry", () => {
         expect(props(stable)).toEqual({
             x: { math_object: "4" },
             y: { math_object: "0" },
+            selectedStyle: expect.any(Object),
             open: false,
             switchable: true,
         });
@@ -3355,7 +3457,9 @@ describe("values, chemistry, markup and math operators", () => {
             ["<insert>", "added"],
             ".",
         ]);
-        expect(answer).toEqual(["<solution>", ["<p>", "3"]]);
+        // Closed, it holds nothing yet: what it holds is sent once it is
+        // opened, as a solution's is (#3307).
+        expect(answer).toBe("<solution>");
         expect((byName(root, "solution")[0] as any).data.props).toMatchObject({
             sectionName: "Answer",
             open: false,

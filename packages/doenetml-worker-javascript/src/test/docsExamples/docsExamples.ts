@@ -11,7 +11,7 @@ import {
 import { doenetSchema } from "@doenet/static-assets/schema";
 import { isTypedListTag } from "@doenet/parser";
 import { createTestCore } from "../utils/test-core";
-import { headlessFactory, type CoreName } from "../utils/headless-cores";
+import { CORES, headlessFactory, type CoreName } from "../utils/headless-cores";
 import type { KnownFailure } from "./knownFailures/knownFailure";
 import { JS_KNOWN_FAILURES } from "./knownFailures/js";
 import { CELLS_KNOWN_FAILURES } from "./knownFailures/cells";
@@ -23,6 +23,10 @@ import {
     type DocsExpectation,
 } from "../principles/specCases";
 import { runCase } from "../principles/runCase";
+import {
+    namedFailuresProblem,
+    type NamedFailure,
+} from "../principles/namedFailures";
 
 /**
  * Every DoenetML example in the docs loads, on the JavaScript core and on the
@@ -41,8 +45,8 @@ import { runCase } from "../principles/runCase";
  * - On the JavaScript core, the example is loaded with `createTestCore`, and
  *   all its state variables are worked out (`returnAllStateVariables`).
  * - On the cells core, it is loaded through the core-neutral `HeadlessCore`
- *   interface (`createCellsHeadlessCoreFactory`, as the principle cases reach
- *   it), its flat DAST, what the renderers would draw, is read
+ *   interface, run through the core API (`createCellsApiHeadlessCoreFactory`,
+ *   as the principle cases reach it), its flat DAST, what the renderers would draw, is read
  *   (`getFlatDast`), and then every public property of every component
  *   (`readAllProperties`): the walk goes from the document down
  *   `getChildren`, so it reaches hidden components and a `<setup>`'s content,
@@ -687,13 +691,14 @@ function report(
  * Checks `example`'s expectation on `core`: runs it as a case, on the
  * example's source, by the case runner's code (`runCase`). `expected` is the
  * core's known failure of it, from `knownFailures/expectations.ts`: an
- * expectation listed there must fail, and one not listed must pass. Throws
- * (through `expect`) otherwise.
+ * expectation listed there must fail as its `fails` names
+ * (`../principles/namedFailures.ts`), and one not listed must pass. Throws
+ * otherwise.
  */
 export async function checkExpectation(
     core: CoreName,
     example: DocsExample,
-    expected: KnownFailure | undefined = EXPECTATION_KNOWN_FAILURES[core][
+    expected: NamedFailure | undefined = EXPECTATION_KNOWN_FAILURES[core][
         exampleKey(example)
     ],
 ) {
@@ -703,10 +708,19 @@ export async function checkExpectation(
         core,
     );
     if (expected) {
-        expect(
-            failures.length,
-            `the expectation of ${exampleName(example)} is expected to fail on the ${CORE_TITLES[core]} (${expected.ref}: ${expected.reason}), but it passes: remove "${exampleKey(example)}" from EXPECTATION_KNOWN_FAILURES.${core} in knownFailures/expectations.ts`,
-        ).toBeGreaterThan(0);
+        const where = `"${exampleKey(example)}" in EXPECTATION_KNOWN_FAILURES.${core} (knownFailures/expectations.ts)`;
+        const problem = namedFailuresProblem(
+            failures,
+            expected,
+            where,
+            `remove ${where}`,
+        );
+        if (problem) {
+            // Thrown whole: an assertion's message would be cut short.
+            throw Error(
+                `the expectation of ${exampleName(example)} (line ${line}) on the ${CORE_TITLES[core]}: ${problem}`,
+            );
+        }
     } else {
         expect(
             failures.join("\n"),
@@ -734,13 +748,13 @@ export function describeDocsExamples(title: string, examples: DocsExample[]) {
         it("finds examples", () => {
             expect(examples.length).toBeGreaterThan(0);
         });
-        for (const core of ["js", "cells"] as CoreName[]) {
+        for (const core of CORES) {
             // The older Rust core (`DOENET_TEST_CORE=rust`) stands in for the
             // JavaScript core of `createTestCore`; the cells core's tests
             // don't use it, and are left out of that run, as the principle
             // cases are.
             describe.skipIf(
-                core === "cells" && process.env.DOENET_TEST_CORE === "rust",
+                core !== "js" && process.env.DOENET_TEST_CORE === "rust",
             )(CORE_TITLES[core], () => {
                 for (const example of examples) {
                     const key = exampleKey(example);

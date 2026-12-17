@@ -1,0 +1,696 @@
+/**
+ * The cells document through the core API alone (ADR 0120, migration step
+ * 3): load, the reads, state, the host's calls, requests, verbs and credit.
+ */
+import { beforeAll, describe, expect, it } from "vitest";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import {
+    loadCore,
+    type CallResult,
+    type DoenetCore,
+    type DoenetDocument,
+    type FlatDastElement,
+} from "../src";
+
+const WASM = fileURLToPath(
+    new URL("../../cells-core/pkg-test/cells_wasm_bg.wasm", import.meta.url),
+);
+
+let core: DoenetCore;
+beforeAll(async () => {
+    core = await loadCore({ wasm: fs.readFileSync(WASM) });
+});
+
+/** The elements of a result's diff, by name. */
+function named(result: CallResult, name: string): FlatDastElement[] {
+    return Object.values(result.diff?.elements ?? {}).flatMap((u) =>
+        u.newFlatDastElement?.type === "element" &&
+        u.newFlatDastElement.name === name
+            ? [u.newFlatDastElement]
+            : [],
+    );
+}
+
+describe("load", () => {
+    it("returns the whole flat DAST as a diff from an empty document", () => {
+        const doc = core.createDocument();
+        const result = doc.load({
+            source: `<p name="p">Hello <math name="m">x+1</math></p>`,
+        });
+        expect(result.ok).toBe(true);
+        expect(result.diff?.root).toHaveLength(1);
+        expect(named(result, "p")).toHaveLength(1);
+        const [math] = named(result, "math");
+        expect(math.type === "element" && math.data.props).toHaveProperty(
+            "latex",
+        );
+        // The whole of it is what `getFlatDast` holds.
+        const flat = doc.getFlatDast();
+        expect(Object.keys(flat.elements).sort()).toEqual(
+            Object.keys(result.diff!.elements).sort(),
+        );
+        expect(result.diagnostics).toEqual([]);
+        expect(result.stateChanged).toBe(false);
+        doc.dispose();
+    });
+
+    it("returns no diff from a document that does not render", () => {
+        const doc = core.createDocument({ render: false });
+        const result = doc.load({ source: `<number name="n">3</number>` });
+        expect(result.ok).toBe(true);
+        expect(result.diff).toBeUndefined();
+        doc.dispose();
+    });
+
+    it("lists the external references it was not given, and expands those it was", () => {
+        const doc = core.createDocument();
+        const source = `<p copy="doenet:abc" />`;
+        const missing = doc.load({ source });
+        expect(missing.unresolvedExternals).toEqual([
+            expect.objectContaining({ uri: "doenet:abc" }),
+        ]);
+        const given = doc.load({
+            source,
+            externals: { "doenet:abc": `<p>Fetched</p>` },
+        });
+        expect(given.unresolvedExternals).toBeUndefined();
+        expect(JSON.stringify(given.diff)).toContain("Fetched");
+        doc.dispose();
+    });
+
+    it("reports the document's diagnostics", () => {
+        const doc = core.createDocument();
+        const result = doc.load({ source: `<p>$nowhere</p>` });
+        expect(result.diagnostics?.length).toBeGreaterThan(0);
+        expect(doc.getDiagnostics()).toEqual(result.diagnostics);
+        doc.dispose();
+    });
+});
+
+describe("reads", () => {
+    const source = `<section name="s"><title>T</title><number name="n">5</number><boolean name="b">true</boolean></section>`;
+
+    it("resolves a path to a component, and says when nothing answers", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source });
+        const found = doc.resolvePath("$s.n");
+        expect(found).toEqual({
+            status: "resolved",
+            component: expect.objectContaining({ componentType: "number" }),
+        });
+        expect(doc.resolvePath([{ name: "s", index: [] }])).toMatchObject({
+            status: "resolved",
+        });
+        expect(doc.resolvePath("nowhere")).toEqual({ status: "notFound" });
+        doc.dispose();
+    });
+
+    it("reads children and public properties, by the schema's types", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source });
+        const s = doc.resolvePath("s");
+        if (s.status !== "resolved") throw Error("no s");
+        const types = doc
+            .getChildren(s.component.component)
+            .map((c) => c.componentType);
+        expect(types).toEqual(
+            expect.arrayContaining(["title", "number", "boolean"]),
+        );
+        const n = doc.resolvePath("n");
+        const b = doc.resolvePath("b");
+        if (n.status !== "resolved" || b.status !== "resolved") {
+            throw Error("no n or b");
+        }
+        expect(
+            doc.readProperties(n.component.component, ["value", "notAProp"]),
+        ).toEqual({ value: 5 });
+        expect(doc.readProperties(b.component.component, ["value"])).toEqual({
+            value: true,
+        });
+        doc.dispose();
+    });
+
+    it("refuses a property a pruned document does not compute, and reads it unpruned", () => {
+        const source = `<number name="n">5</number>`;
+        const rendering = core.createDocument();
+        rendering.load({ source });
+        const n = rendering.resolvePath("n");
+        if (n.status !== "resolved") throw Error("no n");
+        const idx = n.component.component;
+        // What a renderer reads is computed.
+        expect(rendering.readProperties(idx, ["value"])).toEqual({ value: 5 });
+        // Some property no renderer reads is not, and is refused by name.
+        // A `<number>`'s `fixed` and `fixLocation` are, outside a graph.
+        const names = ["fixed", "fixLocation"];
+        expect(() => rendering.readProperties(idx, names)).toThrow(
+            /pruned[^]*render: false/,
+        );
+        const reading = core.createDocument({ render: false });
+        reading.load({ source });
+        expect(reading.readProperties(idx, names)).toEqual({
+            fixed: false,
+            fixLocation: false,
+        });
+        rendering.dispose();
+        reading.dispose();
+    });
+
+    it("tells its variant and structure", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<variantControl numVariants="3"/><selectFromSequence name="n" length="100"/>`,
+            variantIndex: 2,
+        });
+        expect(doc.variant).toMatchObject({ index: 2, count: 3 });
+        expect(doc.getDocumentStructure().allPossibleVariants).toHaveLength(3);
+        doc.dispose();
+    });
+});
+
+describe("state and the host's calls", () => {
+    const source = `<textInput name="t" prefill="start"/><p name="p">$t</p>`;
+
+    it("saves its state in the envelope, which a load restores", () => {
+        const doc = core.createDocument();
+        doc.load({ source, attempt: { attemptNumber: 2 } });
+        const saved = doc.saveState();
+        expect(saved).toMatchObject({
+            coreKind: "cells",
+            variantIndex: 1,
+            attempt: { attemptNumber: 2 },
+        });
+        expect(saved.data_format_version).toMatch(/^cells-/);
+        const again = core.createDocument();
+        expect(again.load({ source, savedState: saved }).ok).toBe(true);
+        expect(again.saveState().state).toEqual(saved.state);
+        doc.dispose();
+        again.dispose();
+    });
+
+    it("refuses another core's state, and loads fresh with why", () => {
+        const doc = core.createDocument();
+        const result = doc.load({
+            source,
+            // The JavaScript core's state, which names no core.
+            savedState: {
+                data_format_version: "0.8.0",
+                coreState: "{}",
+            } as any,
+        });
+        expect(result.ok).toBe(true);
+        expect(result.diagnostics?.[0]).toMatchObject({
+            type: "warning",
+            message: expect.stringContaining("another core"),
+        });
+        const refused = doc.loadState({
+            ...doc.saveState(),
+            release: "another",
+        });
+        expect(refused.ok).toBe(false);
+        doc.dispose();
+    });
+
+    it("returns what a flag hides as a diff, and only that", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<p>Before</p><hint name="h"><p>A hint</p></hint>`,
+        });
+        const hidden = doc.setFlags({ showHints: false });
+        expect(hidden.ok).toBe(true);
+        expect(Object.keys(hidden.diff!.elements).length).toBeGreaterThan(0);
+        expect(JSON.stringify(doc.getFlatDast())).not.toContain("A hint");
+        // Setting it again changes nothing.
+        expect(doc.setFlags({ showHints: false }).diff).toEqual({
+            elements: {},
+        });
+        doc.dispose();
+    });
+
+    it("refuses the flags that come with the flat DAST in Rust", () => {
+        const doc = core.createDocument();
+        const result = doc.load({
+            source: `<graph/>`,
+            flags: { graphRenderer: "prefigure" },
+        });
+        expect(result.ok).toBe(false);
+        expect(result.diagnostics?.[0].message).toContain("graphRenderer");
+    });
+
+    it("loads another variant, and a new locale at the same state", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<variantControl numVariants="2"/><selectFromSequence name="n" length="100"/>`,
+        });
+        expect(doc.variant.index).toBe(1);
+        expect(doc.setVariant(2).ok).toBe(true);
+        expect(doc.variant.index).toBe(2);
+        const relocated = doc.setLocale({ locale: "en", resources: {} });
+        expect(relocated.ok).toBe(true);
+        // The same document in the same language sends nothing new.
+        expect(relocated.diff).toEqual({ elements: {} });
+        doc.dispose();
+    });
+});
+
+describe("a panic", () => {
+    it("is the fatal result of the call that met it, until a reload", () => {
+        const doc = core.createDocument();
+        const source = `<p name="p">hi</p>`;
+        doc.load({ source });
+        const saved = doc.saveState();
+        // The test build's deliberate panic, reached through the document's
+        // core: no call of the API panics on purpose.
+        const bridge = (doc as any)._bridge;
+        const result = (doc as any)._run(() =>
+            bridge.core.panic_for_test("on purpose"),
+        );
+        expect(result.ok).toBe(false);
+        expect(result.diagnostics[0].message).toContain("stopped");
+        expect(doc.setFlags({ showHints: false })).toBe(result);
+        expect(() => doc.getFlatDast()).toThrow(/load the document again/);
+        doc.dispose();
+    });
+
+    it("leaves a new document to load from the saved state once the core restarted", async () => {
+        // The restart's new instance is ready after a turn of the event loop.
+        await new Promise((r) => setTimeout(r, 0));
+        const doc = core.createDocument();
+        expect(doc.load({ source: `<p name="p">again</p>` }).ok).toBe(true);
+        doc.dispose();
+    });
+});
+
+describe("property requests", () => {
+    /** The component a path names. */
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    /** The element `id` as the flat DAST has it. */
+    function element(doc: DoenetDocument, id: number) {
+        const e = doc.getFlatDast().elements[id];
+        if (e?.type !== "element") throw Error(`${id} is no element`);
+        return e;
+    }
+
+    it("writes an input's value in the encoding it is read in, and lists what is writable", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<mathInput name="mi"/><textInput name="ti"/><booleanInput name="bi"/><math name="m">x</math>`,
+        });
+        const [mi, ti, bi, m] = ["mi", "ti", "bi", "m"].map((p) =>
+            idOf(doc, p),
+        );
+        expect(element(doc, mi).data.writable).toContain("value");
+        expect(element(doc, m).data.writable).toEqual([]);
+        const result = doc.request([
+            { component: mi, prop: "value", value: "x+1" },
+            { component: ti, prop: "value", value: "hello" },
+            { component: bi, prop: "value", value: true },
+        ]);
+        expect(result.ok).toBe(true);
+        expect(result.stateChanged).toBe(true);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(mi, ["value"])).toEqual({ value: "x + 1" });
+        expect(doc.readProperties(ti, ["value"])).toEqual({ value: "hello" });
+        expect(doc.readProperties(bi, ["value"])).toEqual({ value: true });
+        doc.dispose();
+    });
+
+    it("refuses what may not be written, with why", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<math name="m">x</math><mathInput name="mi"/><graph><point name="p" fixed>(1,2)</point><point name="q">(3,4)</point></graph>`,
+        });
+        const [m, mi, p, q] = ["m", "mi", "p", "q"].map((n) => idOf(doc, n));
+        expect(element(doc, q).data.writable).toEqual(
+            expect.arrayContaining(["x", "y"]),
+        );
+        expect(element(doc, p).data.writable).not.toContain("x");
+        const result = doc.request([
+            { component: m, prop: "value", value: "y" },
+            { component: mi, prop: "nonsense", value: 1 },
+            { component: mi, prop: "value", value: { x: 1 } },
+            { component: p, prop: "x", value: 5 },
+        ]);
+        expect(result.ok).toBe(true);
+        expect(result.stateChanged).toBe(false);
+        expect(result.refusedChanges).toEqual([
+            { component: m, prop: "value", reason: "notWritable" },
+            { component: mi, prop: "nonsense", reason: "notWritable" },
+            { component: mi, prop: "value", reason: "invalidValue" },
+            { component: p, prop: "x", reason: "fixed" },
+        ]);
+        doc.dispose();
+    });
+
+    it("moves a point", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: `<graph><point name="q">(3,4)</point></graph>` });
+        const q = idOf(doc, "q");
+        doc.request([
+            { component: q, prop: "x", value: 5 },
+            { component: q, prop: "y", value: -1 },
+        ]);
+        expect(doc.readProperties(q, ["x", "y"])).toEqual({ x: 5, y: -1 });
+        doc.dispose();
+    });
+
+    it("refuses every change, and writes nothing, on a read-only document", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<mathInput name="mi"/><answer name="a">x</answer>`,
+            flags: { readOnly: true },
+        });
+        const mi = idOf(doc, "mi");
+        expect(element(doc, mi).data.writable).toEqual([]);
+        expect(
+            doc.request([{ component: mi, prop: "value", value: "x" }])
+                .refusedChanges,
+        ).toEqual([{ component: mi, prop: "value", reason: "readOnly" }]);
+        expect(doc.submit().ok).toBe(false);
+        doc.dispose();
+    });
+
+    it("sends what became writable in the diff", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<booleanInput name="b"/><graph><point name="q" fixed="$b">(3,4)</point></graph>`,
+        });
+        const [b, q] = ["b", "q"].map((n) => idOf(doc, n));
+        expect(element(doc, q).data.writable).toContain("x");
+        const result = doc.request([
+            { component: b, prop: "value", value: true },
+        ]);
+        const update = result.diff?.elements[q]?.newFlatDastElement;
+        expect(update?.type === "element" && update.data.writable).toEqual(
+            expect.not.arrayContaining(["x"]),
+        );
+        doc.dispose();
+    });
+});
+
+describe("points and items", () => {
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    it("writes one item of a list with an index, and leaves the others", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><triangle name="t" vertices="(0,0) (2,0) (0,2)"/></graph>`,
+        });
+        const t = idOf(doc, "t");
+        const result = doc.request([
+            { component: t, prop: "vertices", index: 3, value: [1, 3] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(t, ["vertices"])).toEqual({
+            vertices: [0, 0, 2, 0, 1, 3],
+        });
+        expect(
+            doc.request([
+                { component: t, prop: "vertices", index: 9, value: [1, 3] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: t, prop: "vertices", index: 9, reason: "notWritable" },
+        ]);
+        doc.dispose();
+    });
+
+    it("moves a circle by its center, as a drag of it does", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><circle name="c" center="(0,0)" radius="1"/></graph>`,
+        });
+        const c = idOf(doc, "c");
+        const result = doc.request([
+            { component: c, prop: "center", value: [2, 2] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(c, ["center"])).toEqual({ center: [2, 2] });
+        doc.dispose();
+    });
+
+    it("holds a ray's other point where it is when one point moves", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><ray name="r" endpoint="(0,0)" direction="(1,1)"/></graph>`,
+        });
+        const r = idOf(doc, "r");
+        doc.request([{ component: r, prop: "endpoint", value: [2, 0] }]);
+        expect(doc.readProperties(r, ["endpoint", "through"])).toEqual({
+            endpoint: [2, 0],
+            through: [1, 1],
+        });
+        doc.dispose();
+    });
+
+    it("moves points and plain values in one tick", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><point name="p">(1,2)</point></graph><mathInput name="mi"/>`,
+        });
+        const [p, mi] = ["p", "mi"].map((n) => idOf(doc, n));
+        const result = doc.request([
+            { component: p, prop: "coords", value: [3, 4] },
+            { component: mi, prop: "value", value: "y" },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(p, ["x", "y"])).toEqual({ x: 3, y: 4 });
+        expect(doc.readProperties(mi, ["value"])).toEqual({ value: "y" });
+        doc.dispose();
+    });
+});
+
+describe("verbs and credit", () => {
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    it("submits an answer, reporting what it submitted and its credit", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<answer name="a"><mathInput name="mi"/><award>x+1</award></answer><answer name="b">2</answer>`,
+        });
+        const [a, mi] = ["a", "mi"].map((n) => idOf(doc, n));
+        const typed = doc.request([
+            { component: mi, prop: "value", value: "x+1" },
+        ]);
+        // Typing is not submitting: no credit yet.
+        expect(typed.score).toBeUndefined();
+        expect(typed.answers?.some((x) => x.submitted)).toBeFalsy();
+        const result = doc.submit(a);
+        expect(result.ok).toBe(true);
+        expect(result.stateChanged).toBe(true);
+        expect(result.score).toBe(0.5);
+        expect(result.answers).toEqual([
+            {
+                component: a,
+                answerNumber: 1,
+                name: "a",
+                creditAchieved: 1,
+                numSubmissions: 1,
+                submitted: {
+                    response: [["+", "x", 1]],
+                    responseText: ["x + 1"],
+                    componentTypes: ["math"],
+                },
+            },
+        ]);
+        expect(doc.getAnswers()).toEqual([
+            {
+                component: a,
+                answerNumber: 1,
+                name: "a",
+                creditAchieved: 1,
+                numSubmissions: 1,
+            },
+            expect.objectContaining({ answerNumber: 2, creditAchieved: 0 }),
+        ]);
+        expect(doc.getDocumentCredit()).toEqual({ creditAchieved: 0.5 });
+        // Submitting all submits the other too.
+        const all = doc.submit();
+        expect(all.answers?.map((x) => x.name)).toEqual(["a", "b"]);
+        expect(doc.submit(mi).ok).toBe(false);
+        doc.dispose();
+    });
+
+    it("triggers a button", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<number name="n">1</number><updateValue name="u" target="$n" newValue="$n+1" type="number"/>`,
+        });
+        const [n, u] = ["n", "u"].map((p) => idOf(doc, p));
+        expect(doc.trigger(u).stateChanged).toBe(true);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 2 });
+        expect(doc.trigger(idOf(doc, "n")).ok).toBe(true);
+        doc.dispose();
+    });
+
+    it("opens a solution, asking the host first when it must", () => {
+        const source = `<solution name="s">It is 2.</solution>`;
+        const open = core.createDocument({ render: false });
+        open.load({ source });
+        const s = idOf(open, "s");
+        expect(open.revealSolution(s).stateChanged).toBe(true);
+        expect(open.readProperties(s, ["open"])).toEqual({ open: true });
+        // Closing is a request; opening is not.
+        expect(
+            open.request([{ component: s, prop: "open", value: false }])
+                .refusedChanges,
+        ).toEqual([]);
+        expect(
+            open.request([{ component: s, prop: "open", value: true }])
+                .refusedChanges,
+        ).toEqual([{ component: s, prop: "open", reason: "notWritable" }]);
+        open.dispose();
+
+        const asks = core.createDocument({ render: false });
+        asks.load({
+            source,
+            flags: { solutionDisplayMode: "buttonRequirePermission" },
+        });
+        const result = asks.revealSolution(s);
+        expect(result.requests).toEqual([
+            { type: "solutionView", component: s },
+        ]);
+        expect(result.stateChanged).toBe(false);
+        expect(asks.readProperties(s, ["open"])).toEqual({ open: false });
+        asks.grantSolutionView(s);
+        expect(asks.readProperties(s, ["open"])).toEqual({ open: true });
+        asks.dispose();
+    });
+});
+
+describe("time", () => {
+    const animated = `<number name="n">1</number>
+<animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="250" animationOn/>`;
+
+    function valueOf(doc: DoenetDocument, path: string): unknown {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return doc.readProperties(r.component.component, ["value"]).value;
+    }
+
+    it("asks to hear the time at once when an animation is on, then at each step", () => {
+        const doc = core.createDocument();
+        expect(doc.load({ source: animated }).nextWakeAt).toBe(0);
+        const learned = doc.setTime(1000);
+        expect(learned.ok).toBe(true);
+        expect(learned.stateChanged).toBe(true);
+        expect(learned.nextWakeAt).toBe(1250);
+        expect(valueOf(doc, "n")).toBe(1);
+        // Not yet due: nothing changes.
+        const early = doc.setTime(1200);
+        expect(early.stateChanged).toBe(false);
+        expect(early.nextWakeAt).toBe(1250);
+        // Two intervals passed: two steps, counted from when each was due.
+        const late = doc.setTime(1600);
+        expect(late.stateChanged).toBe(true);
+        expect(late.diff).toBeDefined();
+        expect(valueOf(doc, "n")).toBe(3);
+        expect(late.nextWakeAt).toBe(1750);
+        doc.dispose();
+    });
+
+    it("does not ask for the time when nothing animates", () => {
+        const doc = core.createDocument({ render: false });
+        const result = doc.load({
+            source: `<number name="n">1</number>
+<animateFromSequence name="a" target="$n" from="1" to="9"/>`,
+        });
+        expect(result.nextWakeAt).toBeUndefined();
+        const told = doc.setTime(5000);
+        expect(told.ok).toBe(true);
+        expect(told.stateChanged).toBe(false);
+        expect(told.nextWakeAt).toBeUndefined();
+        expect(valueOf(doc, "n")).toBe(1);
+        doc.dispose();
+    });
+
+    it("refuses a time that is not a number", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: animated });
+        expect(doc.setTime(NaN).ok).toBe(false);
+        expect(doc.setTime(Infinity).ok).toBe(false);
+        doc.dispose();
+    });
+
+    it("keeps the time across a saved state", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: animated });
+        doc.setTime(0);
+        doc.setTime(600);
+        const saved = doc.saveState();
+        const again = core.createDocument({ render: false });
+        again.load({ source: animated });
+        const restored = again.loadState(saved);
+        expect(valueOf(again, "n")).toBe(3);
+        expect(restored.nextWakeAt).toBe(750);
+        doc.dispose();
+        again.dispose();
+    });
+
+    it("does not ask a read-only document's host for the time", () => {
+        const doc = core.createDocument({ render: false });
+        const result = doc.load({
+            source: animated,
+            flags: { readOnly: true },
+        });
+        expect(result.nextWakeAt).toBeUndefined();
+        expect(doc.setTime(250).stateChanged).toBe(false);
+        expect(valueOf(doc, "n")).toBe(1);
+        doc.dispose();
+    });
+});
+
+describe("showReference", () => {
+    const source = `<number name="n">5</number>
+        <repeatForSequence name="r" length="3" valueName="v"><p name="q">$v</p></repeatForSequence>
+        <select name="s"><option><p>a</p></option><option><p>b</p></option></select>`;
+    const references = [
+        { ref: "$n" },
+        { ref: "$v", at: "$r[2]" },
+        { ref: "$nope" },
+    ];
+
+    it("shows a declared reference, live, apart from the document", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source, references });
+        expect(doc.showReference("$n").value).toEqual([
+            { componentType: "number", value: 5 },
+        ]);
+        expect(doc.showReference("$v", "$r[2]").value).toEqual([
+            expect.objectContaining({ value: 2 }),
+        ]);
+        expect(doc.showReference("$nope").diagnostics).toEqual([
+            expect.objectContaining({ type: "error", inReference: true }),
+        ]);
+        expect(() => doc.showReference("$n", "$r[2]")).toThrow(/declared/);
+        expect(() => doc.showReference("$n $n")).toThrow(/not one reference/);
+        doc.dispose();
+    });
+
+    it("changes nothing the document shows, saves or reports", () => {
+        for (const variantIndex of [1, 2]) {
+            const plain = core.createDocument();
+            const declared = core.createDocument();
+            const a = plain.load({ source, variantIndex });
+            const b = declared.load({ source, variantIndex, references });
+            expect(b.diff).toEqual(a.diff);
+            expect(declared.getDiagnostics()).toEqual(plain.getDiagnostics());
+            expect(declared.saveState()).toEqual(plain.saveState());
+            expect(declared.getFlatDast()).toEqual(plain.getFlatDast());
+            plain.dispose();
+            declared.dispose();
+        }
+    });
+});

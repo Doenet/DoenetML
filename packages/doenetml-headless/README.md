@@ -241,7 +241,11 @@ read the answers, the document credit and the diagnostics; read the variant
 count; serialize the state; optionally load a state into a running core
 (`loadState`, when `capabilities.loadState` is true); terminate. A core that
 cannot grade says so with `capabilities.grading` false, and its `getAnswers`
-and `getDocumentCredit` reject. A `HeadlessCoreFactory` makes cores and says
+and `getDocumentCredit` reject. A core can also say what a reference shows and
+is, written where the document doesn't have it (`showReference(ref, at)`),
+without changing the document; one that cannot says so with
+`capabilities.showReference` false, and its `showReference` rejects. A
+`HeadlessCoreFactory` makes cores and says
 which `data_format_version` they read, so a state is checked before a core is
 made from it.
 
@@ -252,8 +256,10 @@ with the `DOENET_HEADLESS_RESOLVER_WASM` environment variable. Another core
 plugs in by passing its factory as the `coreFactory` option of `createHeadlessCore`,
 `gradeState` or `check`; making it the default is a change to one file,
 `src/defaultCore.ts`. The cells core has one, `createCellsHeadlessCoreFactory`
-in `@doenet/doenetml-worker`'s `src/cells/headless.ts`, which the principle
-cases run on, and no package entry exports it. It does not grade, so
+in `@doenet/doenetml-worker`'s `src/cells/headless.ts`, and no package entry
+exports it. (The principle cases run the cells core through the core API's
+adapter instead, `createCellsApiHeadlessCoreFactory` in
+`packages/doenetml-core/src/headless.ts`.) It does not grade, so
 `check` and `setValue` with an `{ answer, position }` target reject when they
 read the answers. `gradeState` rejects a state the cells core saved even
 before that: its saved-state check reads the variant the JavaScript core

@@ -64,7 +64,12 @@ name: a group in a math is read as part of its expression
 doenetML: <math>1 + <group>2 3</group></math>
 expect: { shows: 1 + 2 3 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a <group> inside a math is cells-unsupported: an error box" }
+    cells:
+        ref: "#3163"
+        reason: "a <group> inside a math is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>1 + <group>2 3</group></math>"'
 ```
 
 ```yaml case
@@ -72,7 +77,12 @@ name: a pick in a math is read as part of its expression
 doenetML: <math>1 + <select><option><math>2</math></option></select></math>
 expect: { shows: 1 + 2 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a <select> inside a math is cells-unsupported: an error box" }
+    cells:
+        ref: "#3163"
+        reason: "a <select> inside a math is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>1 + <select><option><math>2</math'
 ```
 
 ```yaml case
@@ -80,7 +90,12 @@ name: a repeat in brackets in a math is its items
 doenetML: <math>(<repeat for="1 2 3" valueName="v">$v</repeat>)</math>
 expect: { shows: "(1, 2, 3)" }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a <repeat> inside a math is cells-unsupported: an error box" }
+    cells:
+        ref: "#3163"
+        reason: "a <repeat> inside a math is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>(<repeat for=\"1 2 3\"'
 ```
 
 ```yaml case
@@ -91,6 +106,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a <repeat> in a typed <list> is cells-no-default-prop: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"number\"><repeat for=\"1'
 ```
 
 ```yaml case
@@ -109,8 +127,17 @@ name: asList does not change a group's value in a math
 doenetML: <math>(<group asList><math>x</math><math>t</math></group>)</math>
 expect: { shows: x t }
 expectedFailures:
-    js: { ref: "#2747", reason: "the group is the list x, t: shows (x, t)" }
-    cells: { ref: "#3163", reason: "a <group> inside a math is cells-unsupported: an error box" }
+    js:
+        ref: "#2747"
+        reason: "the group is the list x, t: shows (x, t)"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "a <group> inside a math is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>(<group asList><math>x</math><'
 ```
 
 ```yaml case
@@ -119,7 +146,12 @@ name: a setup in a math adds nothing to it
 doenetML: <math>1+<setup><number name="n">5</number></setup>2</math>
 expect: { shows: 1 + 2 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "a <setup> inside a math is cells-unsupported: an error box" }
+    cells:
+        ref: "#3163"
+        reason: "a <setup> inside a math is cells-unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math>1+<setup><number name=\"n\">5</'
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children
@@ -238,8 +270,6 @@ expect: { shows: apple pear pear }
 name: a supplied value replaces the default's whole value, keeping its other attributes
 doenetML: <module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>
 expect: { shows: "(1, 2) (3.1, 4)" }
-expectedFailures:
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
 ```
 
 ```yaml case
@@ -247,8 +277,11 @@ name: a declared boolean written with no value is true
 doenetML: <module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b/>
 expect: { shows: false true }
 expectedFailures:
-    js: { ref: "#2013", reason: the bare boolean is false }
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+    js:
+        ref: "#2013"
+        reason: "the bare boolean is false"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -260,8 +293,18 @@ expect:
     diagnostics:
         - { level: error, marks: n="", code: doenet-e0072 }
 expectedFailures:
-    js: { ref: "#2013", reason: "the empty number is NaN, with no diagnostic" }
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
+    js:
+        ref: "#2013"
+        reason: "the empty number is NaN, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "n=\"\""'
+    cells:
+        ref: "ADR 0021, #3075"
+        reason: "the attribute's error is marked at the whole tag"
+        fails:
+            - 'after the load: no error at "n=\"\""'
+            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n=\"\"/>"'
 ```
 
 ```yaml case
@@ -272,8 +315,6 @@ expect:
     shows: I like apple. ⟦e0060⟧
     diagnostics:
         - { level: error, marks: <module extend="$m" item="banana"/>, code: doenet-e0060 }
-expectedFailures:
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
 ```
 
 ```yaml case
@@ -294,8 +335,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$k" numToSelect="$k" sort/>
           code: doenet-i0023
-expectedFailures:
-    cells: { ref: "#2978", reason: <module> is an unsupported tag (e0002) }
 ```
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown

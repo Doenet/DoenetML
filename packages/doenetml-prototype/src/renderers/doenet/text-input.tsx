@@ -4,6 +4,8 @@ import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
+import { suffixedId } from "../utils";
+import { useTypedText } from "./_typed-text";
 
 /** Validation state for answer submissions */
 export type ValidationState =
@@ -26,6 +28,21 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     const id = node.data.id;
     const { immediateValue: value, expanded, ...labelProps } = node.data.props;
 
+    const sendTyped = React.useCallback(
+        (text: string) => {
+            const action: Action = {
+                component: "textInput",
+                componentIdx: id,
+                actionName: "updateImmediateValue",
+                args: { text },
+            };
+            // Settles once the core's answer is in the store.
+            return dispatch(coreActions.dispatchAction(action));
+        },
+        [dispatch, id],
+    );
+    const [text, type] = useTypedText(value, sendTyped);
+
     const updateValue = () => {
         const action: Action = {
             component: "textInput",
@@ -37,19 +54,12 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
 
     // TODO: change style to gray out when disabled
     const control = {
-        value,
+        id: suffixedId(htmlId, "_input"),
+        value: text,
         ...ariaProps(labelProps),
         onChange: (
             e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-        ) => {
-            const action: Action = {
-                component: "textInput",
-                componentIdx: id,
-                actionName: "updateImmediateValue",
-                args: { text: e.target.value },
-            };
-            dispatch(coreActions.dispatchAction(action));
-        },
+        ) => type(e.target.value),
         onBlur: updateValue,
         onKeyUp: (e: React.KeyboardEvent) => {
             if (e.key === "Enter") {

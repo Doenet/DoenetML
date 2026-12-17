@@ -526,6 +526,17 @@ or with a value the cell cannot hold is dropped before inversion
 ticks run: a button pressed by the document, such as a `triggerWhen`
 (`Document::tick_and_follow`, ADR 0042).
 
+### View (`view/`, ADR 0120 step 5)
+
+A `View` is what a viewer was sent of a `Document`: the flat DAST, with
+element ids by stable component identity (DAST node and scope), what the
+host's flags withhold, and, after each tick, the diff of the elements
+that read a changed cell (every element after a rebuild). It produces the
+API's types (`api::FlatDastRoot`, `api::FlatDastDiff`). It is being
+ported from the bridge type by type; until the switch the bridge still
+serves the renderer, and the principle cases check that the two send
+the same (`viewParity.test.ts` in `doenetml-worker-javascript`).
+
 ### The worker and the bridge
 
 The core runs in a web worker of its own (`cells-worker.js`, ADR 0020).

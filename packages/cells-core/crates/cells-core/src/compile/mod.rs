@@ -163,13 +163,24 @@ pub(crate) fn compile(
             let (t, e) = plans.choices[cid.index()].at;
             picks[t.index()].push((e, n));
         }
+        let prune = plans.prune;
         for ((tpl, mut attrs), picks) in plans.templates.iter_mut().zip(found.attrs).zip(picks) {
             if !classify {
                 for a in &mut attrs {
                     *a |= PortAttrs::WRITABLE;
                 }
             }
-            tpl.checked = Checked { attrs, picks };
+            // A pruned build gives a port that is neither live nor
+            // writable no slot (ADR 0123); an unpruned one keeps them all.
+            let kept = if prune {
+                Kept::lay_out(&attrs, &tpl.sealed, |e, pi| {
+                    let plan = tpl.plan(ElemId::from_index(e));
+                    Kept::is_own_value(plan.props.get(pi))
+                })
+            } else {
+                Kept::default()
+            };
+            tpl.checked = Checked { attrs, picks, kept };
         }
         Ok(found.warnings)
     })?;
@@ -179,11 +190,26 @@ pub(crate) fn compile(
     let _s = crate::trace::span("diagnostics");
     list.extend(warnings);
     crate::diagnostics::sort(&mut list);
+    // What a reference site causes is the site's, not the document's.
+    let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
+    let list: Vec<Diagnostic> = list
+        .into_iter()
+        .filter_map(|d| match d.node.and_then(|n| dast.site_of_node(n)) {
+            Some(i) => {
+                if let Some(site) = sites.get_mut(i) {
+                    site.push(d);
+                }
+                None
+            }
+            None => Some(d),
+        })
+        .collect();
     Ok(CompileOutput {
         compiled: Arc::new(Compiled {
             dast,
             plans,
             diagnostics: Arc::new(list),
+            site_diagnostics: Arc::new(sites),
             styles: Arc::new(styles),
         }),
     })

@@ -103,10 +103,6 @@ steps:
       name: b
       value: false
       expect: { shows: "[false] [x] x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "hide on a <mathInput> is an unsupported attribute: an error box, and the input stays shown"
 ```
 
 ```yaml case
@@ -217,6 +213,32 @@ steps:
       expect: { shows: "[3] 3 + 1 = 4" }
     - do: reload
       expect: { shows: "[3] 3 + 1 = 4" }
+```
+
+```yaml case
+name: a point constrained to a function, dragged, then reloaded
+doenetML: |
+    <graph>
+      <function name="f">-0.25*x^3+1.5*x+1</function>
+      <point name="P"><constrainTo>$f</constrainTo></point>
+    </graph>
+expect:
+    references:
+        - { ref: $P.x, value: 0 }
+        - { ref: $P.y, value: 1 }
+steps:
+    - do: drag
+      name: P
+      to: [1.7, 0.4]
+      expect:
+          references:
+              - { ref: $P.x, value: 1.7 }
+              - { ref: $P.y, value: 2.32175 }
+    - do: reload
+      expect:
+          references:
+              - { ref: $P.x, value: 1.7 }
+              - { ref: $P.y, value: 2.32175 }
 ```
 
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
@@ -332,9 +354,15 @@ steps:
     - do: editText
       name: ti
       value: hello
-      expect: {}
+      expect: { shows: "[hello]" }
     - do: reload
       expect: { shows: "[hello] hello" }
+expectedFailures:
+    cells:
+        ref: "#3456"
+        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
+        fails:
+            - "after step 1 (editText): shows"
 ```
 
 ```yaml case
@@ -345,7 +373,7 @@ steps:
     - do: editText
       name: cc.ti
       value: hello
-      expect: {}
+      expect: { shows: "[true] [hello]" }
     - do: setBoolean
       name: b
       value: false
@@ -354,6 +382,12 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [hello] hello" }
+expectedFailures:
+    cells:
+        ref: "#3456"
+        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
+        fails:
+            - "after step 1 (editText): shows"
 ```
 
 ```yaml case
@@ -373,6 +407,12 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "disabled on a <textInput> is an unsupported attribute: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
+            - 'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
 ```
 
 ```yaml case
@@ -383,7 +423,7 @@ steps:
     - do: editText
       name: ti
       value: hello
-      expect: {}
+      expect: { shows: "[false] [hello]" }
     - do: setBoolean
       name: b
       value: true
@@ -393,8 +433,17 @@ steps:
       value: false
       expect: { shows: "[false] [hello] hello" }
 expectedFailures:
-    js: { ref: "#3196", reason: "a hidden input keeps its edit unentered: $ti stays blank" }
-    cells: { ref: "#3163", reason: "hide on a <textInput> is an unsupported attribute: an error box" }
+    js:
+        ref: "#3196"
+        reason: "a hidden input keeps its edit unentered: $ti stays blank"
+        fails:
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (setBoolean): shows"
+    cells:
+        ref: "#3456"
+        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
+        fails:
+            - "after step 1 (editText): shows"
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load

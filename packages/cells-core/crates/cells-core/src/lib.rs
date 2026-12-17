@@ -59,6 +59,8 @@
 //! # Modules, in pipeline order
 //!
 //! - [`_guide`]: reading paths through the crate, by what you came to do.
+//! - [`api`] (API): the consumer API's data (ADR 0120), every value a
+//!   consumer passes to a document or gets back, as serde types.
 //! - [`dast`] (API): the input, the parser's DAST in flat, columnar form.
 //! - [`components`] (API): the tag vocabulary: each type's props and where
 //!   their values come from.
@@ -75,6 +77,8 @@
 //!   re-exported here.
 //! - [`tick`] (API): run time: a request is inverted to essential cells and
 //!   recomputed.
+//! - [`view`] (API): what a viewer is sent of a document: the flat DAST,
+//!   what the host's flags withhold, and each tick's diff (ADR 0120).
 //! - [`testing`] (API, `testing` feature): the reference oracle and test
 //!   helpers.
 //! - [`trace`] (API): named spans over a load.
@@ -104,6 +108,7 @@
 mod index;
 
 mod aggregate;
+pub mod api;
 pub mod build;
 mod compile;
 pub mod components;
@@ -122,6 +127,7 @@ pub mod sym;
 pub mod testing;
 pub mod tick;
 pub mod trace;
+pub mod view;
 pub mod words;
 
 /// Reading paths through the crate, by what you came to do. The text of

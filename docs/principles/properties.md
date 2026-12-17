@@ -58,8 +58,6 @@ expect: { shows: a }
 name: a tag made from a property of a hidden component is not hidden
 doenetML: <text name="t" hide>a</text><p><text extend="$t.value" name="v"/> $v.hide</p>
 expect: { shows: a false }
-expectedFailures:
-    cells: { ref: "#3163", reason: $v.hide shows NaN }
 ```
 
 ```yaml case
@@ -73,7 +71,11 @@ name: a point made from a property keeps the display settings
 doenetML: <point name="P" displayDigits="2">(1.2345, 2)</point><point extend="$P.coords"/>
 expect: { shows: "(1.2, 2) (1.2, 2)" }
 expectedFailures:
-    js: { ref: "#3180", reason: "the point has the default digits: shows (1.23, 2)" }
+    js:
+        ref: "#3180"
+        reason: "the point has the default digits: shows (1.23, 2)"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -81,7 +83,13 @@ name: a property of several values is one list
 doenetML: <point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>
 expect: { shows: "(1, 2) 1, 2 2" }
 expectedFailures:
-    cells: { ref: principles-alignment.md §6.3, reason: $P.xs names nothing (cells-unknown-prop) }
+    cells:
+        ref: "principles-alignment.md §6.3"
+        reason: "$P.xs names nothing (cells-unknown-prop)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs"'
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
 ```
 
 ```yaml case
@@ -90,8 +98,12 @@ doenetML: <graph><vector name="v" styleNumber="2" head="(3,4)"><label>V</label><
 expect: { shows: '[graph] label "", style 1' }
 expectedFailures:
     cells:
-        ref: principles-alignment.md §6.2
-        reason: a point has no label or styleNumber prop (cells-unknown-prop)
+        ref: "principles-alignment.md §6.2"
+        reason: "a point has no label or styleNumber prop (cells-unknown-prop)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$H.label"'
+            - 'after the load: unexpected error cells-unknown-prop at "$H.styleNumber"'
 ```
 
 ```yaml case
@@ -99,7 +111,13 @@ name: a slider's items are a list, which an index reads
 doenetML: <slider name="s"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>
 expect: { shows: "1, 5 5" }
 expectedFailures:
-    cells: { ref: "#3163", reason: a slider has no items property }
+    cells:
+        ref: "#3163"
+        reason: "a slider has no items property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
 ```
 
 ```yaml case
@@ -107,8 +125,19 @@ name: a from/to/step slider's items are the values it steps through
 doenetML: <slider name="s" from="1" to="3" step="1"/><p>$s.items</p><p>$s.items[2] $s.numItems</p>
 expect: { shows: "1, 2, 3 2 3" }
 expectedFailures:
-    js: { ref: "#2581", reason: "$s.items is empty and $s.items[2] a blank" }
-    cells: { ref: "#3163", reason: a slider has no items or numItems property }
+    js:
+        ref: "#2581"
+        reason: "$s.items is empty and $s.items[2] a blank"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "a slider has no items or numItems property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s.numItems"'
 ```
 
 ### PROPERTIES-1.2: a change to `$x.prop` changes x
@@ -172,24 +201,36 @@ steps:
 
 ```yaml case
 name: a fixed component refuses a change through its property
-doenetML: <point name="P" fixed>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>
-expect: { shows: "(1, 2) [1]" }
+doenetML: <point name="P" fixed>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/><mathInput name="free"/>
+expect: { shows: "(1, 2) [1] []" }
 steps:
     - do: typeMath
       name: mi
       value: "5"
-      expect: { shows: "(1, 2) [1]" }
+      expect: { shows: "(1, 2) [1] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
 ```
 
 ```yaml case
 name: fixLocation refuses a change through a location property
-doenetML: <point name="P" fixLocation>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>
-expect: { shows: "(1, 2) [1]" }
+doenetML: <point name="P" fixLocation>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/><mathInput name="free"/>
+expect: { shows: "(1, 2) [1] []" }
 steps:
     - do: typeMath
       name: mi
       value: "5"
-      expect: { shows: "(1, 2) [1]" }
+      expect: { shows: "(1, 2) [1] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
 ```
 
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
@@ -230,6 +271,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a property after a property is cells-path-too-deep: an error with a box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
 ```
 
 ```yaml case
@@ -240,6 +284,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a property after a property is cells-path-too-deep: an error with a box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case
@@ -250,6 +297,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a property after a property is cells-path-too-deep: an error with a box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$v.head.xs"'
 ```
 
 ```yaml case
@@ -265,6 +315,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a property after a property is cells-path-too-deep: an error with a box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$Q.x.latex"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$Q.x.latex"'
 ```
 
 ```yaml case
@@ -280,6 +335,13 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a property after a property is cells-path-too-deep: an error with a box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].xs[1]"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1].coords"'
 ```
 
 ```yaml case
@@ -291,7 +353,115 @@ expect:
     diagnostics:
         - { level: error, marks: $Q.x.bogus, code: doenet-e0106 }
 expectedFailures:
-    js: { ref: "#2852", reason: "a warning (w0104) with a blank, no box" }
+    js:
+        ref: "#2852"
+        reason: "a warning (w0104) with a blank, no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$Q.x.bogus"'
+            - 'after the load: unexpected warning doenet-w0104 at "$Q.x.bogus"'
+```
+
+### PROPERTIES-1.5: an entry of a property is reached by an index, not by a name of its own
+
+**Rule.** A property that holds several values has its entries read by an index: `$P.xs[2]` is a
+point's second coordinate, `$g.vertices[2]` a polygon's second vertex, and `$f.maxima[1]` a
+function's first maximum. A point's coordinates are also `$P[2]` and `$P.x`, `$P.y`, `$P.z`. The
+names made for each entry by rule, a word and the entry's number (`$P.x2`, `$g.vertex2`,
+`$f.maximum1`), are deprecated: the JavaScript core still reads them, for existing documents, as
+the entry the index names, with a warning that suggests the index form; the cells core may drop
+them, or read them the same way, with the same warning. A tag may still define a name with a
+number in it on purpose; it is then a deliberate exception, stated in that tag's spec and listed
+with its properties in the schema, not an entry name.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point name="P">(2,3)</point><p>$P.xs[2] $P[2] $P.y</p>` | shows `(2, 3) 3 3 3` |
+| `<graph><polygon name="g" vertices="(1,2) (3,4) (5,0)"/></graph><p>$g.vertices[2]</p>` | shows `[graph] (3, 4)` |
+| `<function name="f">x^2-2x</function><p>$f.minima[1]</p>` | shows `(1, -1)` |
+| `<point name="P">(2,3)</point><p>$P.x1 $P.x2</p>` | on the JavaScript core, shows `(2, 3) 2 3`, with a warning at `$P.x1` and one at `$P.x2`, each suggesting the index form |
+
+**Exceptions.**
+- What an index selects, and what it gives when it names nothing: NAMES-1.3.
+- A property of several values is one list of them: PROPERTIES-1.1.
+
+**Why.** An index says the same thing on every property that holds several values, and needs no
+name made for each entry, which no list of a tag's properties shows.
+
+**Related.** PROPERTIES-1.1, PROPERTIES-1.3, NAMES-1.3.
+
+**Status.** Known violation: #3446 (an entry name is read with no warning). Open: whether entry
+names become errors (#3284).
+
+**Cases.**
+
+```yaml case
+principle: NAMES-1.3
+name: an index reaches a point's coordinates
+doenetML: <point name="P">(2,3)</point><p>$P.xs[2] $P[2] $P.y</p>
+expect:
+    shows: "(2, 3) 3 3 3"
+    references:
+        - { ref: "$P.xs[1]", value: 2 }
+        - { ref: "$P[1]", value: 2 }
+        - { ref: $P.x, value: 2 }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs property: an error box"
+        fails:
+            - "after the load: shows"
+            - "after the load: $P.xs[1] is"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
+```
+
+```yaml case
+principle: NAMES-1.3
+name: an index reaches a polygon's vertices
+doenetML: <graph><polygon name="g" vertices="(1,2) (3,4) (5,0)"/></graph><p>$g.vertices[2]</p>
+expect:
+    shows: "[graph] (3, 4)"
+    references:
+        - { ref: "$g.vertices[3]", value: "(5,0)" }
+expectedFailures:
+    cells:
+        ref: "#3447"
+        reason: "an indexed vertex is its first coordinate: 3, and 5"
+        fails:
+            - "after the load: shows"
+            - 'after the load: $g.vertices[3] is'
+```
+
+```yaml case
+principle: NAMES-1.3
+name: an index reaches a function's minima
+doenetML: <function name="f">x^2-2x</function><p>$f.minima[1]</p>
+expect:
+    shows: "(1, -1)"
+```
+
+```yaml case
+name: a point's entry name is still read, with a warning
+doenetML: <point name="P">(2,3)</point><p>$P.x1 $P.x2</p>
+expect:
+    shows: "(2, 3) 2 3"
+    diagnostics:
+        - { level: warning, marks: $P.x1 }
+        - { level: warning, marks: $P.x2 }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$P.x1"'
+            - 'after the load: no warning at "$P.x2"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$P.x1"'
+            - 'after the load: no warning at "$P.x2"'
 ```
 
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
@@ -339,15 +509,45 @@ name: a keyword attribute read as a property
 doenetML: <math name="m" simplify>x+x</math><p>$m.simplify</p>
 expect: { shows: 2 x full }
 expectedFailures:
-    cells: { ref: "#3163", reason: a math has no simplify prop (cells-unknown-prop) }
+    cells:
+        ref: "#3163"
+        reason: "a math has no simplify prop (cells-unknown-prop)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.simplify"'
 ```
 
 ```yaml case
 name: hide read as a property
 doenetML: <text name="t" hide>a</text><p>$t.hide</p>
 expect: { shows: "true" }
+```
+
+```yaml case
+name: fixed, fixLocation and draggable are properties of a point
+principle: [INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3]
+doenetML: |
+    <graph>
+      <point name="P">(1,2)</point>
+      <point name="Q" draggable="false">(1,2)</point>
+      <point name="R" fixed>(1,2)</point>
+      <point name="S" fixLocation>(1,2)</point>
+    </graph>
+expect:
+    references:
+        - { ref: $P.draggable, value: true }
+        - { ref: $Q.draggable, value: false }
+        - { ref: $R.fixed, value: true }
+        - { ref: $P.fixed, value: false }
+        - { ref: $S.fixLocation, value: true }
+        - { ref: $P.fixLocation, value: false }
 expectedFailures:
-    cells: { ref: "#3163", reason: "$t.hide shows 1, not true" }
+    cells:
+        ref: "#3320"
+        reason: "draggable reads as a number, 1 or 0"
+        fails:
+            - "after the load: $P.draggable is"
+            - "after the load: $Q.draggable is"
 ```
 
 ### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number
@@ -386,8 +586,6 @@ section 2.10 follows 2.9, but the number 2.10 is less than 2.9.
 name: sectionNumber is the number shown; ownNumber is the section's own place
 doenetML: <section name="a"/><section name="b"><section name="b1"/><section name="b2"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>
 expect: { shows: 2.2 2 2 }
-expectedFailures:
-    cells: { ref: "#2994", reason: a section has no ownNumber property }
 ```
 
 ```yaml case
@@ -395,23 +593,25 @@ name: a component that shows no number has neither number
 doenetML: <section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>
 expect: { shows: "x [＿] [＿]" }
 expectedFailures:
-    cells: { ref: "#2994", reason: a proof has no ownNumber or sectionNumber property }
+    cells:
+        ref: "#2994"
+        reason: "a proof has no ownNumber or sectionNumber property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$pr.ownNumber"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pr.sectionNumber"'
 ```
 
 ```yaml case
 name: ownNumber compares as a number
 doenetML: <section name="s1"/><section name="s2"/><section name="s3"><section name="t1"/><section name="t2"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>
 expect: { shows: true true }
-expectedFailures:
-    cells: { ref: "#2994", reason: a section has no ownNumber property }
 ```
 
 ```yaml case
 name: ownNumber computes as a number
 doenetML: <section name="s"/><section name="t"/><p><number>$t.ownNumber + 1</number></p>
 expect: { shows: "3" }
-expectedFailures:
-    cells: { ref: "#2994", reason: a section has no ownNumber property }
 ```
 
 ```yaml case
@@ -422,7 +622,12 @@ expect:
     diagnostics:
         - { level: warning, marks: $t.sectionNumber, code: doenet-w0204 }
 expectedFailures:
-    js: { ref: "#3210", reason: the warning marks the whole <boolean> }
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$t.sectionNumber"'
+            - 'after the load: unexpected warning doenet-w0204 at "<boolean>$t.sectionNumber >'
 ```
 
 ### PROPERTIES-2.2: sections are numbered among themselves, and titled blocks share a counter within their section
@@ -455,7 +660,11 @@ name: sections and titled blocks are numbered on two counters
 doenetML: <section><definition name="d">x</definition><section name="t"/><example name="e">y</example><section name="u"/></section><p>$d.sectionNumber $t.sectionNumber $e.sectionNumber $u.sectionNumber</p>
 expect: { shows: x y 1 1.1 2 1.2 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "sections and titled blocks share one counter: 1 1.2 3 1.4" }
+    cells:
+        ref: "#3163"
+        reason: "sections and titled blocks share one counter: 1 1.2 3 1.4"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

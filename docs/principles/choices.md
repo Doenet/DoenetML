@@ -158,7 +158,12 @@ expect:
     diagnostics:
         - { level: error, marks: to="$n", code: doenet-e0070 }
 expectedFailures:
-    cells: { ref: "#3163", reason: 'the error marks the whole <selectFromSequence>, not to="$n"' }
+    cells:
+        ref: "#3163"
+        reason: 'the error marks the whole <selectFromSequence>, not to="$n"'
+        fails:
+            - 'after the load: no error at "to=\"$n\""'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -237,7 +242,13 @@ expect:
           marks: <selectFromSequence name="b" from="1" to="2" exclude="$a" hide/>
           code: doenet-i0034
 expectedFailures:
-    cells: { ref: "#3222", reason: no info that some variants may repeat }
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence name=\"b\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence name=\"b\"'
+            - 'after the load (variant 3): no info at "<selectFromSequence name=\"b\"'
 ```
 
 ```yaml case
@@ -253,6 +264,10 @@ expectedFailures:
     cells:
         ref: "#3012"
         reason: 'an index in from and to: "its sequence can be empty", an error in each iteration'
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<selectFromSequence from=\"$i\"'
+            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence from=\"$i\"'
 ```
 
 ```yaml case
@@ -263,7 +278,12 @@ expect:
     diagnostics:
         - { level: error, marks: to="$P.x", code: doenet-e0070 }
 expectedFailures:
-    cells: { ref: "#3163", reason: 'the error marks the whole <selectFromSequence>, not to="$P.x"' }
+    cells:
+        ref: "#3163"
+        reason: 'the error marks the whole <selectFromSequence>, not to="$P.x"'
+        fails:
+            - 'after the load: no error at "to=\"$P.x\""'
+            - 'after the load: unexpected error cells-choice-not-constant at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -277,7 +297,12 @@ expect:
           quotes: [$r]
           code: doenet-e0070
 expectedFailures:
-    cells: { ref: "#3011", reason: "no error: the selection reads the sampler's draw" }
+    cells:
+        ref: "#3011"
+        reason: "no error: the selection reads the sampler's draw"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "to=\"$r\""'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
@@ -351,8 +376,6 @@ steps:
     - do: load
       doenetML: <mathInput name="n" prefill="3"/><repeatForSequence to="$n">|<selectFromSequence from="1" to="1000"/></repeatForSequence>
       expect: { shows: "[3] |«a», |«b», |«c»" }
-expectedFailures:
-    cells: { ref: "#3298", reason: "an iteration with plain text beside another child is split into items: `|, 323`" }
 ```
 
 ### CHOICES-2.4: a selection never fails by chance
@@ -385,7 +408,14 @@ expect:
           marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
           code: doenet-i0032
 expectedFailures:
-    cells: { ref: "#3222", reason: no info that some variants may repeat }
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
+            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
+            - 'after the load (variant 4): no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -403,7 +433,12 @@ expect:
           marks: <selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>
           code: doenet-i0026
 expectedFailures:
-    cells: { ref: "#3222", reason: no info that some variants may repeat }
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence from=\"2\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence from=\"2\"'
 ```
 
 ### CHOICES-2.5: that a selection can be made is proven at load, over every value its parameters can take
@@ -446,7 +481,13 @@ expect:
           marks: <selectFromSequence from="1" to="$a" numToSelect="3"/>
           code: doenet-i0027
 expectedFailures:
-    cells: { ref: "#3222", reason: no info that some variants may repeat }
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
+            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
+            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -468,7 +509,11 @@ expect:
           marks: <selectFromSequence from="1" to="$i"/>
           code: doenet-i0027
 expectedFailures:
-    cells: { ref: "#3222", reason: no info that some variants may repeat }
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check
@@ -516,7 +561,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: the error marks the whole <selectFromSequence>, and doesn't quote $a^2
+        reason: "the error marks the whole <selectFromSequence>, and doesn't quote $a^2"
+        fails:
+            - 'after the load: no error at "to=\"$a^2+5\""'
+            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -529,7 +577,11 @@ expect:
           marks: <selectFromSequence from="1" to="$m" numToSelect="5" sort/>
           code: doenet-i0027
 expectedFailures:
-    cells: { ref: "#3222", reason: no info that some variants may repeat }
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
@@ -560,7 +612,11 @@ expect:
           marks: <selectFromSequence from="1" to="$a" numToSelect="3" sort/>
           code: doenet-i0027
 expectedFailures:
-    cells: { ref: "#3222", reason: no info that some variants may repeat }
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -577,7 +633,13 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: e0005 marks the first tag, and the second is a separate cells-choice-domain error
+        reason: "e0005 marks the first tag, and the second is a separate cells-choice-domain error"
+        fails:
+            - 'after the load: no error at "$b"'
+            - 'after the load: no error at "$a"'
+            - 'after the load: no info at "<selectFromSequence name=\"a\"'
+            - 'after the load: unexpected error doenet-e0005 at "<selectFromSequence name=\"a\"'
+            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence name=\"b\"'
 ```
 
 ### CHOICES-2.8: every option, case and template is checked, picked or not
@@ -783,6 +845,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -807,6 +874,10 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "names inside a choice are private there: both are an unknown reference, the tag's marked at $x"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<math extend=\"$x\"/>"'
+            - 'after the load: unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -822,6 +893,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -837,6 +913,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -852,6 +933,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -867,6 +953,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$x[2]"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x[2]"'
 ```
 
 ```yaml case
@@ -890,6 +981,9 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "names inside a choice are private there: $x is the x beside it, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$x"'
 ```
 
 ```yaml case
@@ -901,6 +995,11 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error doenet-w0104 at "$x"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -957,7 +1056,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: an index after a <conditionalContent> is an error (cells-not-indexable)
+        reason: "an index after a <conditionalContent> is an error (cells-not-indexable)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -975,7 +1079,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: an index after a <conditionalContent> is an error (cells-not-indexable)
+        reason: "an index after a <conditionalContent> is an error (cells-not-indexable)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "$cc[2]"'
+            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -984,7 +1094,12 @@ doenetML: <select name="s"><option><point>(1,2)</point></option><option><point>(
 variants: [1, 2]
 expect: { shows: "(«a», «b») |«b»|" }
 expectedFailures:
-    cells: { ref: "#3163", reason: an index after a one-pick select is a blank }
+    cells:
+        ref: "#3163"
+        reason: "an index after a one-pick select is a blank"
+        fails:
+            - "after the load (variant 1): shows"
+            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -998,7 +1113,13 @@ name: an extend of a select that picks one picks one
 doenetML: <select name="s"><option><point>(1,2)</point></option><option><point>(1,2)</point></option></select><select name="t" extend="$s"/><p>|$t[2]|</p>
 expect: { shows: "(1, 2) (1, 2) |2|" }
 expectedFailures:
-    cells: { ref: "#3163", reason: an extend of a <select> is refused (cells-banned) }
+    cells:
+        ref: "#3163"
+        reason: "an extend of a <select> is refused (cells-banned)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<select name=\"t\" extend=\"$s\"/>"'
+            - 'after the load: unexpected error cells-not-indexable at "$t[2]"'
 ```
 
 ```yaml case
@@ -1010,7 +1131,13 @@ expect:
     diagnostics:
         - { level: error, marks: $cc.numItems, code: doenet-e0106 }
 expectedFailures:
-    js: { ref: "#2674", reason: a warning w0104 and a blank }
+    js:
+        ref: "#2674"
+        reason: "a warning w0104 and a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$cc.numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$cc.numItems"'
 ```
 
 ```yaml case
@@ -1129,7 +1256,11 @@ expect:
     diagnostics:
         - { level: error, marks: variantsToInclude="", code: doenet-e0072 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the cells core ignores <variantControl>: no error" }
+    cells:
+        ref: "#3163"
+        reason: "the cells core ignores <variantControl>: no error"
+        fails:
+            - 'after the load: no error at "variantsToInclude=\"\""'
 ```
 
 ```yaml case
@@ -1140,7 +1271,11 @@ expect:
     diagnostics:
         - { level: error, marks: variantNames="a b a", code: doenet-e0086 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the cells core ignores <variantControl>: no error" }
+    cells:
+        ref: "#3163"
+        reason: "the cells core ignores <variantControl>: no error"
+        fails:
+            - 'after the load: no error at "variantNames=\"a b a\""'
 ```
 
 ```yaml case
@@ -1151,7 +1286,11 @@ expect:
     diagnostics:
         - { level: error, marks: numVariants="$n", code: doenet-e0085 }
 expectedFailures:
-    cells: { ref: "#3163", reason: "the cells core ignores <variantControl>: no error" }
+    cells:
+        ref: "#3163"
+        reason: "the cells core ignores <variantControl>: no error"
+        fails:
+            - 'after the load: no error at "numVariants=\"$n\""'
 ```
 
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
@@ -1192,8 +1331,23 @@ expect:
           marks: <select><option selectForVariants="apple">a</option><option selectForVariants="banana">b</option><option selectForVariants="cherry">c</option></select>
           code: doenet-i0025
 expectedFailures:
-    js: { ref: "#2653", reason: error e0033 (no options for a fourth variant name) }
-    cells: { ref: "#3222", reason: no info that some variants may repeat }
+    js:
+        ref: "#2653"
+        reason: "error e0033 (no options for a fourth variant name)"
+        fails:
+            - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+            - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+            - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+    cells:
+        ref: "#3222"
+        reason: "no info that some variants may repeat"
+        fails:
+            - 'after the load (variant 1): no info at "<select><option selectForVariants=\"'
+            - 'after the load (variant 1): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+            - 'after the load (variant 2): no info at "<select><option selectForVariants=\"'
+            - 'after the load (variant 2): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
+            - 'after the load (variant 3): no info at "<select><option selectForVariants=\"'
+            - 'after the load (variant 3): unexpected error doenet-e0033 at "<select><option selectForVariants=\"'
 ```
 
 ### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them

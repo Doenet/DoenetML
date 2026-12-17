@@ -226,6 +226,9 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 
 8. `$x.prop` is a new value. It is not the component, so it has no label, no `hide` and no
    style of its own. It is still two-way: typing into it changes x. (PROPERTIES-1.1, PROPERTIES-1.2)
+   An entry of a property that holds several values is reached by an index, `$P.xs[2]` or
+   `$g.vertices[2]`; the names made for each entry, `$P.x2` or `$g.vertex2`, are deprecated: the
+   JavaScript core reads them with a warning, and the cells core may drop them. (PROPERTIES-1.5)
 9. A reference written where a value is read (`<math>$n+1</math>`, `xMin="$n"`) acts like
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
@@ -308,8 +311,9 @@ what either core does. Both cores run every case, through one runner:
 `packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`
 (`npx vitest run src/test/principles/` in that package). It reaches each core only through the
 core-neutral `HeadlessCore` interface of `@doenet/utils`, the JavaScript core's
-(`doenetml-worker-javascript/src/headless`) and the cells core's
-(`doenetml-worker/src/cells/headless.ts`), and runs every case on each as one Vitest test, under
+(`doenetml-worker-javascript/src/headless`) and the cells core's, which is run through the core
+API (`doenetml-core/src/headless.ts`, ADR 0120 of the cells core): the cells worker's own
+`HeadlessCore` is not run. It runs every case on each as one Vitest test, under
 `Principle cases > <core> core > principles/<family>.md`, tagged with its principles, not
 `internal`: a case states only public behavior. Every family but EDITOR has cases; EDITOR's
 examples are tests of the editor (see [editor.md](editor.md)). The tag specs in
@@ -319,8 +323,9 @@ without `doenetML` and `name`, run by the docs-example runner with the same code
 (`runCase.ts`; see [spec-files.md](spec-files.md#docs-expectations)).
 
 A case passes when every check holds. A case that a core is known to fail is listed under that
-core in `expectedFailures`, with the issue or ADR that explains it. The runner fails on a case
-that fails unlisted, **and on a listed case that passes**, so the lists stay true. A core that
+core in `expectedFailures`, with the issue or ADR that explains it and what fails. The runner
+fails on a case that fails unlisted, **on a listed case that passes**, and on a listed case that
+fails other than as listed, so the lists stay true. A core that
 throws while the case loads it, reads it or takes a step fails the case, as a check that doesn't
 hold does. Set `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's
 result, per core, to it.
@@ -346,7 +351,11 @@ steps:
       value: "2"
       expect: { shows: "1, 2, 3 [2] 2" }
 expectedFailures:
-    cells: { ref: "principles-alignment.md §4.3", reason: "no value-driven diagnostic" }
+    cells:
+        ref: "principles-alignment.md §4.3"
+        reason: "no value-driven diagnostic"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
 ```
 
 (The fence above is `yaml`, not `yaml case`, so the runner doesn't read it.)
@@ -363,13 +372,60 @@ expectedFailures:
   core loads its default variant.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
-- `expectedFailures` (optional): `{ js: { ref, reason }, cells: { ref, reason } }`, a core's
-  known failure of the case: `ref` the issue (`#2825`), ADR (`ADR 0021`) or document section that
-  explains it, `reason` one line on how it fails.
+- `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
+  a core's known failure of the case: `ref` the issue (`#2825`), ADR (`ADR 0021`) or document
+  section that explains it, `reason` one line on how it fails, and `fails` what fails (below). `node scripts/cells-markers.mjs` counts the
+  `cells` markers by kind (to do, or an accepted divergence that cites an ADR or a decision) and
+  by cause; a nightly workflow ("Cells markers") records the count and its change each day.
 
 Quote what YAML would read as something other than text: `shows: [graph]` is a YAML list and
 `shows: true` a boolean, so write `shows: "[graph]"`; and quote a value with `: ` or ` #` in it.
 The runner refuses a `shows` that isn't text, and any key it doesn't know.
+
+A case that checks that a change was refused (a drag that leaves a fixed point where it is, a
+typed value that snaps back, a click that does nothing) also changes something movable in the same
+document, in a step of its own, of the same kind where it can be (a point dragged, a value typed,
+a button clicked), and checks that it changed: a **control**. Without it, the case would pass just
+as well if the refused step were never sent. A case whose other steps already change something
+has its control; one added for no other reason is named `free`.
+
+#### What fails: `fails`
+
+An expected failure names what fails, so a listed case still guards every check it doesn't name.
+`fails` is a list of text, each a piece of a failure line as the runner reports it (`runCase.ts`):
+the moment (`after the load`, `after step 2 (drag)`, with ` (variant 3)` in a case of several
+variants), then the check:
+
+| The check | Its failure line starts |
+|---|---|
+| `shows` | `after the load: shows` |
+| `showsOf` | `after the load: p shows`, or `after the load: showsOf p:` when nothing is drawn for it |
+| `renders` | `after the load: renders P: movable`, the field after the name (`style.markerColor`) |
+| a reference | `after step 1 (drag): $P.x is` (`$P.x at $sec is` for one written elsewhere) |
+| a diagnostic missing | `after the load: no warning at "<point name=\"P\">[5,6]</point>"`, its marks as JSON |
+| a diagnostic not expected | `after the load: unexpected error cells-bad-math at "<point name=\"P\">1</point>"` |
+| a core that throws | `after step 1 (click): Error: …`, or `does not load: …` |
+
+An entry names a failure line that contains it, unless it ends there mid-name, where the line
+goes on with a letter, digit, `_` or `-`, or with `.` and one of them, or `[`: `after the load:
+shows` names `after the load: shows "…"` but not `after the load: showsOf p: …`; `renders P:
+style.markerColor` names neither `renders P2: …`, `renders P-2: …` nor `renders P:
+style.markerColorDarkMode …`; and `renders g` doesn't name `renders g.P: …`, nor `$P` `$P.x is`.
+The test of a listed case fails when no entry of `fails` names a failure line (a check that passed
+and now fails, or a new reason to fail: the message prints those lines), and when an entry names
+no failure line (fixed: remove the entry, or the whole expected failure when nothing fails; or,
+when a line no other entry names contains it but goes on with a name or path there, cut too
+short: the message says which). Keep
+each entry short, but name the moment, the check and the component, so that another failure of
+the same kind doesn't match it: `after the load: renders P: movable`, not `renders`. A
+diagnostic's marks may be cut short once they name the tag, at the end of a name or path or after a
+character that isn't a letter or digit (`at "<point name=\"P\" x=\"3\"`, not `at "<point na`;
+`at "$cc.numItems`, not `at "$cc`).
+Write `fails` from the report: `PRINCIPLE_CASES_REPORT=/tmp/cases.txt npx vitest run
+src/test/principles/cases.test.ts` in `packages/doenetml-worker-javascript` lists each case's
+failure lines under it. An entry with `"` in it, as a diagnostic's marks have, is written in
+single quotes, where a backslash is only itself. The runner refuses an expected failure with no
+`fails`, or one that isn't a list of non-empty text.
 
 ### Steps
 
@@ -381,7 +437,7 @@ The runner refuses a `shows` that isn't text, and any key it doesn't know.
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` |
-| `drag` | `name`, `to` | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its head to `to`; a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
+| `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
 
@@ -393,9 +449,10 @@ both; for `editText`, `updateImmediateValue` with the text alone on both; for `s
 `updateBoolean` on both; for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
 both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
-`moveVector` with `headcoords`, `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
+`moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
-end of a drag. `reload` is `serializeState`, then a new core created with that as its
+end of a drag. On the cells core, the core API's `HeadlessCore` turns each action into the
+request or the call it means. `reload` is `serializeState`, then a new core created with that as its
 `savedState`; `load` is a new core created with no `savedState`.
 
 ### Checks
@@ -452,17 +509,36 @@ An `expect` has any of:
     - `movable`: whether a reader can drag it: not when `draggable="false"`, `fixLocation` or
       `fixed` holds it.
     - `style`: its style as resolved, not its `styleNumber`: `markerColor` and
-      `markerColorDarkMode` (the light and dark themes), `markerStyle` (`circle`, `square`, …),
+      `markerColorDarkMode` (the light and dark themes), `markerStyle` (`circle`, `square`, …;
+      `triangleUp`, the same shape as `triangle`, is `triangle`),
       `markerSize` (as written, before a renderer scales it by shape), `filled` (whether the
       marker is drawn filled: not when `markerFilled="false"` or it is open, nor for a `cross` or
       a `plus`), `markerOpacity`, and, when it has a label, `labelColor` and
       `labelColorDarkMode`, the label's text color. A color is compared without case.
 
+  A `<vector>`'s fields:
+    - `kind`: `vector`.
+    - `tail` and `head`: the coordinates of its ends, numbers, as a point's `coords` are.
+    - `label`, `labelHasLatex`: as a point's.
+    - `labelPosition`: where the label is drawn along the arrow, in lowercase (`center`, the
+      default, `upperright`, `upperleft`, `lowerright`, `lowerleft`, `top`, `bottom`, `left`,
+      `right`).
+    - `movable`: whether a reader can drag the whole vector, by the arrow: not when
+      `draggable="false"`, `fixLocation` or `fixed` holds it. `headMovable` and `tailMovable`:
+      whether a reader can drag the head or the tail alone: not when `headDraggable="false"`
+      (`tailDraggable="false"`), `fixLocation` or `fixed` holds it.
+    - `style`: its line's style as resolved: `lineColor` and `lineColorDarkMode`, `lineWidth`,
+      `lineStyle` (`solid`, `dashed` or `dotted`; any other is drawn `solid`), `lineOpacity`, and,
+      when it has a label, `labelColor` and `labelColorDarkMode`, the label's text color (the
+      line's color with `applyStyleToLabel`).
+
   A component not drawn in a graph (hidden, or outside one) fails the check, and so does a style a
-  core doesn't send (`style.markerColor is not sent, expected "#D4042D"`): a mismatch names the
-  field that differs. What else a core doesn't send is read as its renderer draws it without it:
-  no label (`label: ""`), `labelPosition` `upperright`, and `movable` from `draggable`. Every other kind (a `circle`, a `line`) has no description yet: `renders`
-  can check only its `kind`.
+  core doesn't send (`style.markerColor is not sent, expected "#D4042D"`), and a field its kind
+  doesn't have (`coords` of a vector): a mismatch names the field that differs. What else a core
+  doesn't send is read as its renderer draws it without it: no label (`label: ""`), the default
+  `labelPosition` (a point's `upperright`, a vector's `center`), and `movable`, `headMovable` and
+  `tailMovable` from `draggable`, `headDraggable` and `tailDraggable`. Every other kind (a
+  `circle`, a `line`) has no description yet: `renders` can check only its `kind`.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:

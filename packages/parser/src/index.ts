@@ -19,7 +19,11 @@ export { toXml } from "./dast-to-xml/dast-util-to-xml";
 export { lezerToDast, stringToLezer } from "./lezer-to-dast/lezer-to-dast";
 export { filterPositionInfo } from "./dast-to-xml/utils";
 export { normalizeDocumentDast } from "./dast-normalize/normalize-dast";
-export { expandExternalReferences } from "./expand-external-references";
+export {
+    expandExternalReferences,
+    expandExternalReferencesSync,
+    type MissingExternalReference,
+} from "./expand-external-references";
 // `findBareAttributeValuePairs` is intentionally not re-exported: the
 // parser layer now strips bare-value pairs from `node.attributes` itself
 // (#1197), so no outside consumer needs to re-detect them.  The shared

@@ -64,6 +64,7 @@ const BLANK: PropDef = PropDef {
     span: 1,
     span_when: None,
     infinite: false,
+    private: false,
     expr: None,
     choices: None,
 };
@@ -164,6 +165,8 @@ pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
 pub(super) const fn display(name: &'static str) -> Prop {
     let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
     p.def.rendered = true;
+    // `hide` is true or false (`$t.hide` shows `true`).
+    p.def.boolean = matches!(name.as_bytes(), b"hide");
     p
 }
 
@@ -231,6 +234,12 @@ impl Prop {
     /// though no renderer requests it.
     pub(super) const fn written_by_action(mut self) -> Self {
         self.def.written_by_action = true;
+        self
+    }
+    /// The core's own bookkeeping, which no reference names
+    /// ([`PropDef::private`]).
+    pub(super) const fn private(mut self) -> Self {
+        self.def.private = true;
         self
     }
     /// A renderer reads this prop: an output when its component is
@@ -369,11 +378,13 @@ pub(super) const fn definition(
             joins_elements: false,
             shows_source: false,
             source_content: false,
+            hides_authored_order: false,
         },
         renders: super::Renders::Always,
         sticky: None,
         planner: crate::compile::api::Planner::Props,
         presentation: &[],
+        value_attributes: &[],
         reads_as: None,
         attributes: &[],
         children: super::ChildrenDecl::RENDERED,
@@ -396,6 +407,7 @@ pub(super) const fn definition(
         item: None,
         static_count: None,
         counted_entries: None,
+        clock: None,
         submit: None,
         roles: &[],
         structure_kind: None,
@@ -600,6 +612,15 @@ impl ComponentDef {
         self.static_count = Some(count);
         self
     }
+    /// When it next wants to hear the host's time
+    /// ([`super::ComponentDef::clock`]).
+    pub(super) const fn clock(
+        mut self,
+        clock: fn(&crate::document::Document, crate::index::CompIdx) -> f64,
+    ) -> Self {
+        self.clock = Some(clock);
+        self
+    }
     /// The gate it sets on each of its children ([`super::StepGate`], ADR
     /// 0062).
     pub(super) const fn gate(mut self, gate: super::StepGate) -> Self {
@@ -744,6 +765,10 @@ impl ComponentDef {
         self.presentation = presentation;
         self
     }
+    pub(super) const fn value_attributes(mut self, names: &'static [&'static str]) -> Self {
+        self.value_attributes = names;
+        self
+    }
     pub(super) const fn reads_as(mut self, component_type: super::ComponentType) -> Self {
         self.reads_as = Some(component_type);
         self
@@ -874,6 +899,7 @@ pub(crate) const fn sequence_only(
         live: None,
         quiet,
         written,
+        sequence_lives: &[],
     }
 }
 
@@ -1164,6 +1190,7 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(presentation { $($prname:ident),* $(,)? })?
+        $(value_attributes { $($vaname:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
@@ -1197,6 +1224,7 @@ macro_rules! component {
                 $(.counted($crate::components::define::component!(@counted $cokind [] $([$cowhen])?)))?
                 $(.submit($crate::components::define::component!(@submit $sbkind($($sbarg)+))))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
+                $(.value_attributes(&[$(stringify!($vaname)),*]))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
                     name: stringify!($actname),
@@ -1273,7 +1301,8 @@ macro_rules! component {
             $(capped: [$qx:ident, $qy:ident], live: $qlive:ident
                 $(, interactive: $qinteractive:literal)?
                 $(, rendered: $qrendered:literal)?
-                $(, sequences: [$($qseq:ident),+ $(,)?])? $(,)?)?
+                $(, sequences: [$($qseq:ident),+ $(,)?])?
+                $(, sequence_live: [$($qslseq:ident : $qsllive:ident),+ $(,)?])? $(,)?)?
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
@@ -1284,6 +1313,7 @@ macro_rules! component {
         })?
         $(alternate_names { $($afrom:ident : $ato:ident),* $(,)? })?
         $(presentation { $($prname:ident),* $(,)? })?
+        $(value_attributes { $($vaname:ident),* $(,)? })?
         $(sticky: $sticky:expr,)?
         $(constrain_target {
             $(ports: [$($ctport:ident),+ $(,)?], shape: $ctop:ident)?
@@ -1298,6 +1328,7 @@ macro_rules! component {
         $(inner { $($iname:ident : $ity:ident),* $(,)? })?
         $(static_count: $scfn:path,)?
         $(counted_entries { pieces: $cepieces:path, count: $cecount:path $(,)? })?
+        $(clock: $clockfn:path,)?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
         $(machinery: $mach:ident,)?
         $(owner: $owner:ident,)?
@@ -1407,9 +1438,13 @@ macro_rules! component {
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                     quiet: &[],
                     written: &[],
+                    sequence_lives: &[
+                        $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
+                    ],
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
+                $(.value_attributes(&[$(stringify!($vaname)),*]))?
                 $(.sticky($sticky))?
                 $(.constrain_target($crate::components::define::component!(@constrain_target
                     $([$($ctport),+] $ctop)?
@@ -1431,6 +1466,7 @@ macro_rules! component {
                     ty: $crate::components::ComponentType::$ity,
                 }),*]))?
                 $(.static_count($scfn))?
+                $(.clock($clockfn))?
                 $(.counted_entries($crate::components::CountedEntries {
                     pieces: $cepieces,
                     count: $cecount,

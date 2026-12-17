@@ -103,6 +103,9 @@ macro_rules! value_list {
                 props {
                     numComponents: list_len { rendered },
                     text: by_planner { text },
+                    // The most entries it keeps, as written (infinity
+                    // unless given).
+                    maxNumber: by_planner,
                     // Shown neither drawn nor in its parent's text; planned
                     // as a display setting is (ADR 0071).
                     hide: display,
@@ -132,10 +135,12 @@ macro_rules! value_list {
             /// text from its entries ([`joined_entries`]).
             fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
                 let attrs = Attrs::of(ctx.record());
-                let (mut wiring, n) = plan_list(ctx, attrs.children, attrs.maxNumber?)?;
+                let max_number = attrs.maxNumber?;
+                let (mut wiring, n) = plan_list(ctx, attrs.children, max_number)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
                 wiring.set_planned(Planned {
                     text: joined_entries(&wiring, n, booleans).into(),
+                    maxNumber: Wire::constant(max_number),
                 });
                 Ok(wiring)
             }
@@ -840,12 +845,14 @@ pub mod tuple {
         /// more entries (two make a point), and the iterates of a
         /// `<functionIterates>`. `n` is how many entries it has; `x1`, ... the
         /// entries, unused ones NaN. `coords` combines the entries, so `$t[2]`
-        /// is `x2`.
+        /// is `x2`. Its `value`, what a reference to it reads, is its `n`
+        /// entries: the one number of a tuple of one, else the tuple of
+        /// them (#3417), as the current core's iterates are.
         tags: ["tuple"],
         flags: [copyable, internal, owned],
         roles: [Item],
-        text: Tuple(n, x1),
-        default_prop: coords,
+        text: Math(value, x1),
+        default_prop: value,
         props {
             n: by_planner { rendered },
             x1: by_planner { rendered },
@@ -856,15 +863,17 @@ pub mod tuple {
             x6: by_planner { rendered },
             x7: by_planner { rendered },
             x8: by_planner { rendered },
+            value: by_planner { rendered },
         }
         combined_props {
             coords: [x1, x2, x3, x4, x5, x6, x7, x8],
         }
     }
 
-    // One entry for each of the `MAX_TUPLE` a tuple holds.
+    // `n`, one entry for each of the `MAX_TUPLE` a tuple holds, and its
+    // value.
     const _: () = assert!(
-        PROPS_LEN == 1 + MAX_TUPLE,
+        PROPS_LEN == 2 + MAX_TUPLE,
         "a tuple holds MAX_TUPLE entries"
     );
 
@@ -882,7 +891,21 @@ pub mod tuple {
     /// A tuple's wiring (`props_of`).
     fn wiring_of(entries: Vec<Source>) -> ElemWiring {
         debug_assert!(entries.len() <= MAX_TUPLE, "checked against MAX_TUPLE");
-        let n = Wire::constant(entries.len() as f64);
+        let k = entries.len();
+        let n = Wire::constant(k as f64);
+        let at = Props::PORTS;
+        let xs = [at.x1, at.x2, at.x3, at.x4, at.x5, at.x6, at.x7, at.x8];
+        let value = match k {
+            0 => Wire::absent(),
+            1 => Wire::computed(OpSpec::Sym(SymKind::NumberAsMath), vec![xs[0]]),
+            _ => Wire::computed(
+                OpSpec::Sym(SymKind::Tuple {
+                    n: crate::limits::byte(k),
+                    kinds: 0,
+                }),
+                xs[..k].to_vec(),
+            ),
+        };
         let mut entries = entries
             .into_iter()
             .map(Wire::from)
@@ -899,6 +922,7 @@ pub mod tuple {
             x6: next(),
             x7: next(),
             x8: next(),
+            value,
         });
         wiring
     }

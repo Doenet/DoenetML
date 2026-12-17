@@ -1,0 +1,133 @@
+//! Each element's html id (ADR 0120, step 5): the component's root name,
+//! the shortest reference to it from the document, from the core's own
+//! name resolution, as the JavaScript core's `getRendererId` gives it;
+//! `_id_<n>` without one, kept across a rebuild; none for a withheld
+//! element, which does not count when a name is unique. (An opaque id for
+//! a component that hides its authored order is checked in `view/ids.rs`:
+//! no type hides it yet.)
+
+use std::collections::HashMap;
+
+use cells_core::api::{FlatDastElement, FlatDastRoot};
+use cells_core::testing::test_utils::load;
+use cells_core::view::{DisplayFlags, View};
+use cells_core::{Document, Request};
+
+fn view(doc: &Document, flags: DisplayFlags) -> (View, FlatDastRoot) {
+    let mut view = View::new(doc, flags, HashMap::new());
+    let root = view.flat_dast(doc);
+    (view, root)
+}
+
+/// The html id sent for the component `path` names.
+fn html_id(doc: &Document, view: &View, root: &FlatDastRoot, path: &str) -> Option<String> {
+    let c = doc
+        .resolve_path(path)
+        .unwrap_or_else(|| panic!("no {path}"));
+    let id = view.id_of(c)?;
+    match root.elements.get(&id)? {
+        FlatDastElement::Element { data, .. } => data.html_id.clone(),
+        FlatDastElement::Error { .. } => None,
+    }
+}
+
+/// Every html id sent, of the elements of `name`.
+fn html_ids_of(root: &FlatDastRoot, name: &str) -> Vec<String> {
+    root.elements
+        .values()
+        .filter_map(|e| match e {
+            FlatDastElement::Element { name: n, data, .. } if n == name => data.html_id.clone(),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_name_in_two_scopes_is_reached_through_each() {
+    let doc = load(
+        r#"<section name="s"><p name="P">a</p></section>
+<section name="t"><p name="P">b</p></section>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(html_id(&doc, &v, &root, "s.P").as_deref(), Some("s.P"));
+    assert_eq!(html_id(&doc, &v, &root, "t.P").as_deref(), Some("t.P"));
+    assert_eq!(html_id(&doc, &v, &root, "s").as_deref(), Some("s"));
+}
+
+#[test]
+fn a_repeat_item_is_named_by_its_iteration_and_place() {
+    let doc =
+        load(r#"<repeatForSequence name="r" length="2"><p>x</p><p>y</p></repeatForSequence>"#)
+            .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut ids = html_ids_of(&root, "p");
+    ids.sort();
+    assert_eq!(ids, ["r:1:1", "r:1:2", "r:2:1", "r:2:2"]);
+}
+
+#[test]
+fn a_copy_does_not_take_its_originals_name() {
+    let doc = load(
+        r#"<group name="g"><p name="P">a</p></group><group name="h" extend="$g"/>
+<p name="Q">b</p><p name="R">$Q</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    // The original is reached bare; the clone in the container copy only
+    // through the copy's name.
+    assert_eq!(html_id(&doc, &v, &root, "g.P").as_deref(), Some("P"));
+    assert_eq!(html_id(&doc, &v, &root, "h.P").as_deref(), Some("h.P"));
+    assert_eq!(html_id(&doc, &v, &root, "Q").as_deref(), Some("Q"));
+    // `$Q`'s copy has no name of its own.
+    let ids = html_ids_of(&root, "p");
+    assert_eq!(ids.iter().filter(|id| id.as_str() == "Q").count(), 1);
+}
+
+#[test]
+fn an_unnamed_element_keeps_its_id_across_a_rebuild() {
+    let mut doc = load(
+        r#"<numberInput name="n" prefill="2"/>
+<repeatForSequence length="$n"><p>x</p></repeatForSequence>
+<p>after</p>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    // The ids of the unnamed paragraphs: the repeat's and `after`.
+    let unnamed = |root: &FlatDastRoot| -> Vec<String> {
+        html_ids_of(root, "p")
+            .into_iter()
+            .filter(|id| id.starts_with("_id_"))
+            .collect()
+    };
+    let before = unnamed(&root);
+    assert!(!before.is_empty());
+    let n = doc.resolve_path("n").unwrap();
+    let cell = doc.prop_cells(n, "value").unwrap()[0];
+    let tick = doc.request(&[Request { cell, value: 3.0 }]);
+    assert!(tick.rebuilt, "a repeat's count rebuilds");
+    v.after_tick(&doc, &tick);
+    let root = v.flat_dast(&doc);
+    let now = unnamed(&root);
+    // Every id from before is still sent, and the new iterations have ids.
+    for id in &before {
+        assert!(now.contains(id), "{id} kept, among {now:?}");
+    }
+    assert!(now.len() > before.len(), "{before:?} then {now:?}");
+}
+
+#[test]
+fn a_withheld_element_has_no_id_and_does_not_take_a_name() {
+    let doc = load(r#"<hint><p name="P">inside</p></hint><p name="P">outside</p>"#).unwrap();
+    // Both shown: `P` names neither.
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let ids = html_ids_of(&root, "p");
+    assert!(!ids.contains(&"P".to_string()), "{ids:?}");
+    // The hint withheld: the shown `P` is the only one.
+    let exam = DisplayFlags {
+        show_hints: false,
+        ..DisplayFlags::default()
+    };
+    let (_, root) = view(&doc, exam);
+    assert_eq!(html_ids_of(&root, "p"), ["P"]);
+}

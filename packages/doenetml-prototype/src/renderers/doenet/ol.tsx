@@ -6,11 +6,11 @@ import "./ol.css";
 
 export const Ol: BasicComponentWithPassthroughChildren<{
     props: OlPropsInText;
-}> = ({ children, node }) => {
+}> = ({ children, node, htmlId }) => {
     return (
         <>
-            <ol>{children}</ol>
-            <SubmitAllButton node={node as any} />
+            <ol id={htmlId}>{children}</ol>
+            <SubmitAllButton node={node as any} htmlId={htmlId} />
         </>
     );
 };

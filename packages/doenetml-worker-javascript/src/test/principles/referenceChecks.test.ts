@@ -363,9 +363,9 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 });
 
                 // `$ti` is the input's value, not its immediate value, so an
-                // edit typed and not entered isn't in it. The cells core keeps
-                // no separate immediate value, so there the edit reads as
-                // entered: a known gap, #3277.
+                // edit typed and not entered isn't in it. Through the core
+                // API, the cells core's run path, the edit is written as the
+                // value: a known gap, #3456.
                 (coreName === "cells" ? it.fails : it)(
                     "doesn't read an edit typed and not entered as entered",
                     async () => {

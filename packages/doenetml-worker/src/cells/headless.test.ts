@@ -1,7 +1,8 @@
 /**
  * The cells core behind the `HeadlessCore` interface (`./headless.ts`): what
- * the principle cases rely on beyond the cases themselves, which run it on
- * every case (`doenetml-worker-javascript/src/test/principles`).
+ * a headless caller relies on beyond what a document shows. The principle
+ * cases don't run this `HeadlessCore`: they run the cells core through the
+ * core API (`doenetml-core/src/headless.ts`).
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -32,11 +33,21 @@ async function componentIdx(
 
 describe("cells headless core", () => {
     it("says what it supports", async () => {
-        const core = await factory.create({ doenetML: `<p>hi</p>` });
+        // It shows the references declared when it is made, and only
+        // those (`./showReference.ts`).
+        const core = await factory.create({
+            doenetML: `<p name="p">hi</p><number name="n">3</number>`,
+            references: [{ ref: "$n", at: "$p" }],
+        });
         expect(core.capabilities).toEqual({
             loadState: false,
             grading: false,
+            showReference: true,
         });
+        expect((await core.showReference("$n", "$p")).value).toEqual([
+            { componentType: "number", value: 3 },
+        ]);
+        await expect(core.showReference("$n")).rejects.toThrow(/declared/);
         expect(factory.dataFormatVersion).toMatch(/^cells-/);
         await expect(core.getAnswers()).rejects.toThrow(
             /not supported by the cells core/,

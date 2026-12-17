@@ -1013,6 +1013,57 @@ impl Engine {
         (self.push(set), f64::from(redundant))
     }
 
+    /// A `<periodicSet>`'s `asList` (the current core's `PeriodicSet.js`):
+    /// each distinct offset shifted into `[0, period)`, in order, then
+    /// shifted by `k period` for each index `k` from `min` to `max` (-1 and
+    /// 1 when not finite), between two `…`. The empty list when the period
+    /// or an offset is no number.
+    pub fn periodic_list(&mut self, offsets: Handle, period: Handle, min: f64, max: f64) -> Handle {
+        let empty = Expr::Seq(me::expr::SeqKind::List, Vec::new());
+        let offsets: Vec<Expr> = match &self.exprs[offsets.index()] {
+            Expr::Seq(me::expr::SeqKind::List, xs) => xs.clone(),
+            e => vec![e.clone()],
+        };
+        let p = self.evaluate(period, None);
+        if !p.is_finite() || p == 0.0 {
+            return self.push(empty);
+        }
+        let period_e = me::simplify(&self.exprs[period.index()]);
+        let mut shifted: Vec<(f64, Expr)> = Vec::new();
+        for o in offsets {
+            let h = self.push(o.clone());
+            let v = self.evaluate(h, None);
+            if !v.is_finite() {
+                return self.push(empty);
+            }
+            let k = (v / p).floor();
+            let at = v - k * p;
+            // An offset a multiple of the period from another is the same.
+            if shifted
+                .iter()
+                .any(|(w, _)| (w - at).abs() < 1e-10 * p.abs().max(1.0))
+            {
+                continue;
+            }
+            let s = me::simplify(&minus(o, Expr::Mul(vec![number(k), period_e.clone()])));
+            shifted.push((at, s));
+        }
+        shifted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let lo = if min.is_finite() { min.ceil() } else { -1.0 };
+        let hi = if max.is_finite() { max.floor() } else { 1.0 };
+        let mut items = vec![Expr::Ldots];
+        let mut i = lo;
+        while i <= hi && items.len() <= crate::limits::MAX_PERIODIC_LIST {
+            for (_, s) in &shifted {
+                let shift = Expr::Mul(vec![number(i), period_e.clone()]);
+                items.push(me::simplify(&Expr::Add(vec![s.clone(), shift])));
+            }
+            i += 1.0;
+        }
+        items.push(Expr::Ldots);
+        self.push(Expr::Seq(me::expr::SeqKind::List, items))
+    }
+
     /// The tuple of `hs`.
     pub fn tuple(&mut self, hs: &[Handle]) -> Handle {
         let e = Expr::Seq(

@@ -35,9 +35,12 @@ describe("Prototype textInput Tests", { tags: ["@group1"] }, function () {
         cy.visit("/");
     });
 
-    // Run the same interaction against both cores. The rust core is the
-    // existing default; the javascript core validates the FlatDast update
-    // round-trip (`dispatchActionJavascriptFlat`) from issue #1310.
+    // Run the same interaction against the rust and JavaScript cores. The rust
+    // core is the existing default; the javascript core validates the FlatDast
+    // update round-trip (`dispatchActionJavascriptFlat`) from issue #1310. The
+    // cells core joins once its inputs keep an immediate value apart from
+    // `value` (#3277): it has no `immediateValue` prop, and enters every
+    // keystroke.
     for (const coreType of ["rust", "javascript"]) {
         it(`typing into a textInput updates bound echoes (${coreType} core)`, () => {
             loadPrototype(
@@ -91,6 +94,38 @@ describe("Prototype textInput Tests", { tags: ["@group1"] }, function () {
                 "have.text",
                 "Immediate: world",
             );
+            cy.contains(".doenet-document .para", "Value:").should(
+                "have.text",
+                "Value: world",
+            );
+        });
+    }
+
+    // Entering an edit reaches every core, the cells core included: a
+    // reference to the input shows the text once Enter is pressed.
+    for (const coreType of ["rust", "javascript", "cells"]) {
+        it(`entering text updates a reference to the input (${coreType} core)`, () => {
+            loadPrototype(
+                `
+    <textInput name="ti" />
+    <p>Value: $ti</p>
+    `,
+                coreType,
+            );
+
+            cy.get(inputSelector).should("exist");
+            cy.contains(".doenet-document .para", "Value:").should(
+                "have.text",
+                "Value: ",
+            );
+
+            cy.get(inputSelector).type("hello{enter}");
+            cy.contains(".doenet-document .para", "Value:").should(
+                "have.text",
+                "Value: hello",
+            );
+
+            cy.get(inputSelector).type("{selectAll}world").blur();
             cy.contains(".doenet-document .para", "Value:").should(
                 "have.text",
                 "Value: world",

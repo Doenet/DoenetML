@@ -9,7 +9,7 @@ description = "wasm-bindgen binding exposing the cells core to a browser rendere
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-cells-core = { path = "../cells-core" }
+cells-core = { path = "../cells-core", features = ["tsify"] }
 wasm-bindgen = "0.2"
 serde_json.workspace = true
 console_error_panic_hook = "0.1"
