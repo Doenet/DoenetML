@@ -19,6 +19,7 @@ use crate::tick::{Request, TickOutcome};
 
 mod act;
 mod cascade;
+mod clock;
 mod copies;
 mod counters;
 mod display;
@@ -165,6 +166,9 @@ pub struct Loaded {
     pub(crate) version: u64,
     /// The compile's diagnostics.
     pub(crate) diagnostics: Arc<Vec<crate::diagnostics::Diagnostic>>,
+    /// What the reference sites cause where they stand, in node order
+    /// (a core API `showReference`, ADR 0120).
+    pub(crate) site_diagnostics: Arc<Vec<Vec<crate::diagnostics::Diagnostic>>>,
     /// The document's variant components and variants (ADR 0085).
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
     /// The style table of each scope (ADR 0084).
@@ -310,6 +314,7 @@ impl Loaded {
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
             diagnostics: compiled.diagnostics.clone(),
+            site_diagnostics: compiled.site_diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
             styles: compiled.styles.clone(),
             error_chains: Arc::new(error_boxes::error_chains(
