@@ -523,6 +523,9 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     angle: { component: AngleInGraph },
     slopeField: { component: FieldInGraph },
     vectorField: { component: FieldInGraph },
+    // A `<label>` placed in a graph (#3344): its text at its anchor, as
+    // a text is. Elsewhere a label is drawn as its owner's, never sent.
+    label: { component: ValueInGraph },
     // A value placed in a graph is a label at its anchor. One whose core
     // sends no anchor is not drawn (`ValueInGraph`).
     ...Object.fromEntries(
