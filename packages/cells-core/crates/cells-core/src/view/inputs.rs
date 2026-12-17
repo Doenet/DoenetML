@@ -72,7 +72,8 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let mut out = props([("immediateValue", r.text(c, "value").into())]);
+    // The edit being typed, else the value (ADR 0118), as the bridge sends.
+    let mut out = props([("immediateValue", r.text(c, "immediateValue").into())]);
     presentation(r, c, &mut out);
     out.insert("expanded".into(), flag(r.doc, c, "expanded").into());
     out.insert("validationState".into(), "unvalidated".into());
