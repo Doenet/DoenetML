@@ -1,5 +1,7 @@
 //! `<animateFromSequence>`: a value stepped through a sequence, one step
-//! an action, which the host calls on its clock (ADR 0116).
+//! an action, which the host's clock calls: `animateTo` from the one core
+//! API's `setTime` (ADR 0120, Decision 1), or `advanceAnimation` from the
+//! cells worker's renderer (ADR 0116).
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
@@ -24,9 +26,13 @@ component! {
     /// `<animateFromSequence target="$n" from="1" to="10">`: `value` is
     /// the `selectedIndex`-th value of its sequence (a `<sequence>`'s:
     /// numbers, or letters from literal parameters), and each step of the
-    /// animation sets it and its `target`. The core keeps no clock (ADR
-    /// 0116): while `animationOn` holds, the host calls `advanceAnimation`
-    /// every `animationInterval` milliseconds, and each call is one tick.
+    /// animation sets it and its `target`. The core keeps no clock: the
+    /// host tells it the time with `animateTo`, which steps it once each
+    /// `animationInterval` milliseconds have passed since `lastStepAt`
+    /// (ADR 0120, Decision 1: the time is saved, so a reload keeps it).
+    /// The cells worker's renderer still calls `advanceAnimation` every
+    /// `animationInterval` milliseconds while `animationOn` holds (ADR
+    /// 0116), one step each call.
     /// `startAnimation`, `stopAnimation` and `toggleAnimation` turn it on
     /// and off; starting begins at the value of the sequence nearest the
     /// target's, as the current core's `changedAnimationOn` does.
@@ -68,7 +74,12 @@ component! {
         letters: by_planner { read_by_action },
         lowercase: by_planner { read_by_action },
         animationOn: by_planner { written_by_action, read_by_action, rendered, boolean },
-        animationInterval: by_planner { rendered },
+        animationInterval: by_planner { rendered, read_by_action },
+        // When it last stepped, or was first seen on, by the host's clock
+        // (`setTime`, ADR 0120 Decision 1), in ms; missing while it waits
+        // for the next `setTime` to say when it started. Each step is due
+        // `animationInterval` after it.
+        lastStepAt: by_planner { written_by_action, read_by_action },
         // Its mode, by its place in `MODES`.
         mode: by_planner { read_by_action },
         direction: by_planner { written_by_action, read_by_action },
@@ -77,6 +88,10 @@ component! {
         // when it has one.
         target: by_planner { written_by_action, read_by_action },
         hasTarget: by_planner { read_by_action },
+        // 1 when the author hides it. It draws nothing, so hiding it
+        // changes nothing shown, and it keeps animating: the host's clock
+        // steps it whatever `hide` says, as the current core's runs.
+        hide: by_planner { rendered },
     }
     attributes {
         target: Value,
@@ -90,13 +105,16 @@ component! {
         animationMode: Choice(MODES),
         animationInterval: Scalar,
         allowAdjustmentsWhileRunning: Bool(false),
+        hide: Flag(false),
     }
     actions {
         startAnimation: start,
         stopAnimation: stop,
         toggleAnimation: toggle,
         advanceAnimation: advance,
+        animateTo: animate_to,
     }
+    clock: next_step_of,
     children: None,
     planner: Plan(plan),
 }
@@ -305,8 +323,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         letters: Wire::constant(f64::from(u8::from(letters))),
         lowercase: Wire::constant(lowercase),
         animationOn: Wire::scalar(attrs.animationOn, GivenId::Attr(attr::animationOn, 0)),
+        hide: Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0)),
         animationInterval: Wire::attr(attr::animationInterval, attrs.animationInterval)
             .unwrap_or(Wire::constant(1000.0)),
+        lastStepAt: Wire::from(Source::given(NO_VALUE)),
         mode: Wire::constant(mode as f64),
         // Decreasing in a decreasing mode, else increasing.
         direction: Wire::from(Source::given(if matches!(mode, 1 | 3) { 0.0 } else { 1.0 })),
@@ -430,6 +450,8 @@ fn start(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     }
     out.extend(set_target(view, &values, index));
     out.push(view.request(at.animationOn, 1.0));
+    // Its steps count from the next `setTime`, not from when it last ran.
+    out.push(view.request(at.lastStepAt, NO_VALUE));
     out
 }
 
@@ -492,6 +514,71 @@ fn advance(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     if !go_on {
         out.push(view.request(at.animationOn, 0.0));
     }
+    out
+}
+
+/// The most steps behind the clock it catches up, after a sleeping
+/// laptop, say; further behind, it takes one step and goes on from `now`.
+const MAX_CATCH_UP: f64 = 1000.0;
+
+/// When its next step is due, by the host's clock, in ms: missing when it is
+/// off or its interval is not a positive number, and `-inf` while it waits
+/// to learn the time (it is on and `lastStepAt` is missing), so the host
+/// says it at once.
+pub(crate) fn next_step_at(on: f64, interval: f64, last_step_at: f64) -> f64 {
+    if on != 1.0 || interval.is_nan() || interval <= 0.0 {
+        NO_VALUE
+    } else if last_step_at.is_nan() {
+        f64::NEG_INFINITY
+    } else {
+        last_step_at + interval
+    }
+}
+
+/// When component `comp`, an `<animateFromSequence>`, next wants to hear
+/// the time, as [`next_step_at`] (its type's `clock`).
+fn next_step_of(doc: &crate::document::Document, comp: crate::index::CompIdx) -> f64 {
+    let at = Props::AT;
+    let cells = doc.comp_cells(comp);
+    let value = |prop: usize| cells.get(prop).map_or(NO_VALUE, |&c| doc.cells[c.index()]);
+    next_step_at(
+        value(at.animationOn),
+        value(at.animationInterval),
+        value(at.lastStepAt),
+    )
+}
+
+/// `animateTo` (`now`, in ms): the host's clock says the time (ADR 0120,
+/// Decision 1). While on, it learns when it started from the first, and
+/// takes a step when one is due, its last step then the time that step was
+/// due; the host repeats it until no step is due. Nothing when off.
+fn animate_to(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
+    let at = Props::AT;
+    let Some(&now) = args.first() else {
+        return Vec::new();
+    };
+    let interval = view.value(at.animationInterval);
+    let due = next_step_at(
+        view.value(at.animationOn),
+        interval,
+        view.value(at.lastStepAt),
+    );
+    if due.is_nan() || !now.is_finite() {
+        return Vec::new();
+    }
+    if due == f64::NEG_INFINITY {
+        return vec![view.request(at.lastStepAt, now)];
+    }
+    if now < due {
+        return Vec::new();
+    }
+    let stepped = if now - due >= MAX_CATCH_UP * interval {
+        now
+    } else {
+        due
+    };
+    let mut out = advance(view, &[]);
+    out.push(view.request(at.lastStepAt, stepped));
     out
 }
 

@@ -67,6 +67,70 @@ pub struct LoadInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
     pub saved_state: Option<SavedState>,
+    /// The references `showReference` will be asked about, each with its
+    /// place: compiled with the document and apart from it, so they change
+    /// nothing it shows, saves or reports (Decision 5).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub references: Vec<ReferenceSite>,
+}
+
+/// A reference and its place, as `showReference` takes them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceSite {
+    /// The reference, as an author writes it: `$P.x`, `$l[2]`.
+    #[serde(rename = "ref")]
+    pub reference: String,
+    /// A path from the root to the component it is written in, as if its
+    /// last child; the document's root when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub at: Option<String>,
+}
+
+/// What a declared reference shows and is where it stands
+/// (`showReference`): read live, apart from the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceShown {
+    /// What it draws, its own element ids, which the document's flat DAST
+    /// does not use.
+    pub flat_dast: FlatDastRoot,
+    /// What it makes, in order: each component with its `value`, or its
+    /// `coords` where it has no `value`; one that holds others stands for
+    /// what it holds.
+    pub value: Vec<ReferenceValue>,
+    /// What it causes where it stands, none of them the document's.
+    pub diagnostics: Vec<ReferenceDiagnostic>,
+}
+
+/// One component a reference makes ([`ReferenceShown::value`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceValue {
+    /// Its type, as an author knows it.
+    pub component_type: String,
+    /// Its `value`, or its `coords`; absent with neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional, type = "unknown"))]
+    pub value: Option<Value>,
+}
+
+/// A diagnostic a reference causes ([`ReferenceShown::diagnostics`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceDiagnostic {
+    /// The diagnostic.
+    #[serde(flatten)]
+    pub record: DiagnosticRecord,
+    /// Whether it is marked in the reference: its position is then in the
+    /// reference, not the document's source.
+    pub in_reference: bool,
 }
 
 /// The flags a document takes: each changes only how the document is

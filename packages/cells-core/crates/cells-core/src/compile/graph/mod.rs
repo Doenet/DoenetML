@@ -968,6 +968,11 @@ impl<'c> Stamp<'c> {
             }
         }
         self.ref_children_of(t, &tpl.children);
+        // The reference sites that stand in the template, in no element's
+        // children: placed as its `$ref` children are, so one that cannot
+        // be built is boxed as one written there would be (ADR 0120).
+        let sites: Vec<Child> = tpl.sites.iter().map(|s| s.child.clone()).collect();
+        self.ref_children_of(t, &sites);
     }
 
     /// The `$ref` children among `children` of template `t`: each a

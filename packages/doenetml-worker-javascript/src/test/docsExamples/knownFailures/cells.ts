@@ -1794,10 +1794,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2678",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
-    "reference/odeSystem.mdx#7d79b86cbd": {
-        ref: "#3394",
-        reason: "cells-unsupported: unsupported: a <evaluate> inside an <answer>",
-    },
     "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
         ref: "#2678",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
@@ -1876,20 +1872,16 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, a function with '…': name an <…> and write its value as a reference (4)
     "reference/odeSystem.mdx#9255265986": {
-        ref: "#3394",
-        reason: "cells-unsupported: an evaluation inside math of $thetaFn, a function with 'extend'",
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/odeSystem.mdx#980a2e4ad1": {
-        ref: "#3394",
-        reason: "cells-unsupported: an evaluation inside math of $thetaFn, a function with 'extend'",
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/odeSystem.mdx#9f76e23ff5": {
-        ref: "#3394",
-        reason: "cells-unsupported: an evaluation inside math of $thetaFn, a function with 'extend'",
-    },
-    "reference/odeSystem.mdx#d0c6f03386": {
-        ref: "#3394",
-        reason: "cells-unsupported: an evaluation inside math of $thetaFn, a function with 'extend'",
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)
     "reference/case.mdx#b7c3ecbf9d": {
@@ -2059,15 +2051,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <answer caseInsensitiveMatch>",
     },
-    // error cells-unsupported: unsupported: <repeat for> takes a list, a sequence, a sampler or a <…>' allIteratesWithInitial or iterates (1)
-    "reference/cobwebPolyline.mdx#7e577296fd": {
-        ref: "#3394",
-        reason: "cells-unsupported: <repeat for> over a cobweb's iterateValues",
-    },
     // error cells-unsupported: unsupported: a <…> naming other than an input or a point, number, boolean or math (1)
     "reference/cobwebPolyline.mdx#5c36382bf6": {
-        ref: "#3394",
-        reason: "cells-unsupported: a <considerAsResponses> naming a cobweb's vertices",
+        ref: "#3412",
+        reason: "cells-unsupported: unsupported: a <considerAsResponses> naming other than an input or a point, number, boolean or math",
     },
     // error cells-unsupported: unsupported: a list's new value of text and references: write the list it is and reference it (1)
     "reference/updateValue.mdx#14b019e0c6": {
@@ -2090,10 +2077,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: an <answer> with nothing to check",
     },
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, which is no <…> written with a formula: name an <…> and write its value as a reference (1)
-    "tutorials/introdTutorial/iT1-8-domains.mdx#f30bfbc77f": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: an evaluation inside math (`$$f(x)`, an <evaluate>) of $fPrime, which is no <function> written with a formula: name an <evaluate> and write its value as a reference",
-    },
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, whose formula reads <…>, which is no number: name an <…> and write its value as a reference (1)
     "reference/constrainTo.mdx#77ff239bc9": {
         ref: "#3163",

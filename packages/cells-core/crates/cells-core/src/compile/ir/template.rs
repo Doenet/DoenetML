@@ -307,6 +307,9 @@ pub(crate) struct Outlined {
     pub(crate) children: Vec<Child>,
     /// The `$ref` children, by [`RefChildId`].
     pub(crate) ref_children: Vec<RefChild>,
+    /// The reference sites that stand in this template (a core API
+    /// `showReference`, ADR 0120).
+    pub(crate) sites: Vec<SiteEntry>,
 }
 
 /// What boxing and planning make of a template's elements, parallel to

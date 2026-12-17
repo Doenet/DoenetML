@@ -413,6 +413,7 @@ pub(super) const fn definition(
         item: None,
         static_count: None,
         counted_entries: None,
+        clock: None,
         submit: None,
         roles: &[],
         structure_kind: None,
@@ -626,6 +627,15 @@ impl ComponentDef {
         count: fn(&crate::compile::api::Record) -> Option<usize>,
     ) -> Self {
         self.static_count = Some(count);
+        self
+    }
+    /// When it next wants to hear the host's time
+    /// ([`super::ComponentDef::clock`]).
+    pub(super) const fn clock(
+        mut self,
+        clock: fn(&crate::document::Document, crate::index::CompIdx) -> f64,
+    ) -> Self {
+        self.clock = Some(clock);
         self
     }
     /// The gate it sets on each of its children ([`super::StepGate`], ADR
@@ -906,6 +916,7 @@ pub(crate) const fn sequence_only(
         live: None,
         quiet,
         written,
+        sequence_lives: &[],
     }
 }
 
@@ -1314,7 +1325,8 @@ macro_rules! component {
             $(capped: [$qx:ident, $qy:ident], live: $qlive:ident
                 $(, interactive: $qinteractive:literal)?
                 $(, rendered: $qrendered:literal)?
-                $(, sequences: [$($qseq:ident),+ $(,)?])? $(,)?)?
+                $(, sequences: [$($qseq:ident),+ $(,)?])?
+                $(, sequence_live: [$($qslseq:ident : $qsllive:ident),+ $(,)?])? $(,)?)?
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
@@ -1340,6 +1352,7 @@ macro_rules! component {
         $(inner { $($iname:ident : $ity:ident),* $(,)? })?
         $(static_count: $scfn:path,)?
         $(counted_entries { pieces: $cepieces:path, count: $cecount:path $(,)? })?
+        $(clock: $clockfn:path,)?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
         $(machinery: $mach:ident,)?
         $(owner: $owner:ident,)?
@@ -1449,6 +1462,9 @@ macro_rules! component {
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                     quiet: &[],
                     written: &[],
+                    sequence_lives: &[
+                        $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
+                    ],
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
@@ -1474,6 +1490,7 @@ macro_rules! component {
                     ty: $crate::components::ComponentType::$ity,
                 }),*]))?
                 $(.static_count($scfn))?
+                $(.clock($clockfn))?
                 $(.counted_entries($crate::components::CountedEntries {
                     pieces: $cepieces,
                     count: $cecount,

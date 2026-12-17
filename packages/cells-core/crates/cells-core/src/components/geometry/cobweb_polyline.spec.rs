@@ -119,6 +119,17 @@ spec! {
                  "cw.iterateValues" = [2.0, 1.0, f64::NAN], "cw.correctVertices" = [1, 1, 0] }
     }
 
+    case "a repeat over its iterate values counts their live length" {
+        doenet r#"<function name="f">x/2</function>
+                  <graph><cobwebPolyline name="cw" function="$f" numPoints="3" initialPoint="(2,0)"/></graph>
+                  <repeat name="r" for="$cw.iterateValues" valueName="x" indexName="i">
+                    <number name="k">$x</number>
+                  </repeat>"#;
+        expect { "cw.numIterateValues" = 2, "r.count" = 2, "r[1].k.value" = 2 }
+        request { "cw.vertex2" = (2, 1) }
+        expect { "r[2].k.value" = 1 }
+    }
+
     // `variable` names the iterates for a renderer, the function's
     // variable without it; what is iterated is the same.
     case "the variable the iterates are named by" {
