@@ -67,22 +67,32 @@ steps:
 
 ```yaml case
 name: a disabled action doesn't act
-doenetML: <number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1" disabled/>
-expect: { shows: "1" }
+doenetML: <number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1" disabled/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect: { shows: "1 0" }
 steps:
     - do: click
       name: uv
-      expect: { shows: "1" }
+      expect: { shows: "1 0" }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
 ```
 
 ```yaml case
 name: an inherited disabled stops it too
-doenetML: <section disabled><number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1"/></section>
-expect: { shows: "1" }
+doenetML: <section disabled><number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1"/></section><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect: { shows: "1 0" }
 steps:
     - do: click
       name: uv
-      expect: { shows: "1" }
+      expect: { shows: "1 0" }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
 ```
 
 ```yaml case
@@ -122,12 +132,17 @@ steps:
 
 ```yaml case
 name: disabled stops what is chained to the action
-doenetML: <number name="n">1</number><number name="m">1</number><updateValue name="a" target="$n" newValue="$n+1" disabled/><updateValue triggerWith="$a" target="$m" newValue="$m+10"/>
-expect: { shows: 1 1 }
+doenetML: <number name="n">1</number><number name="m">1</number><updateValue name="a" target="$n" newValue="$n+1" disabled/><updateValue triggerWith="$a" target="$m" newValue="$m+10"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect: { shows: "1 1 0" }
 steps:
     - do: click
       name: a
-      expect: { shows: 1 1 }
+      expect: { shows: "1 1 0" }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
 ```
 
 ```yaml case
@@ -278,55 +293,72 @@ steps:
 
 ```yaml case
 name: a target that can never take a change is a warning at load
-doenetML: <number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/>
+doenetML: <number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><updateValue name="uv" target="$m" newValue="10"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: 1 2 3
+    shows: "1 2 3 0"
     diagnostics:
         - { level: warning, marks: <updateValue name="uv" target="$m" newValue="10"/> }
 steps:
     - do: click
       name: uv
       expect:
-          shows: 1 2 3
+          shows: "1 2 3 0"
           diagnostics:
               - { level: warning, marks: <updateValue name="uv" target="$m" newValue="10"/> }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$m" newValue="10"/>' }
 expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning: the click silently changes nothing"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$m\"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$m\"'
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
     cells:
         ref: "#3178"
         reason: "no warning, and the click writes a: shows 8 2 10"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$m\"'
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$m\"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$m\" newValue=\"10\"/>"'
 ```
 
 ```yaml case
 name: a fixed target is a warning at load
-doenetML: <number name="n" fixed>1</number><updateValue name="uv" target="$n" newValue="5"/>
+doenetML: <number name="n" fixed>1</number><updateValue name="uv" target="$n" newValue="5"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: "1"
+    shows: "1 0"
     diagnostics:
         - { level: warning, marks: <updateValue name="uv" target="$n" newValue="5"/> }
 steps:
     - do: click
       name: uv
       expect:
-          shows: "1"
+          shows: "1 0"
           diagnostics:
               - { level: warning, marks: <updateValue name="uv" target="$n" newValue="5"/> }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$n" newValue="5"/>' }
 expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning: the click silently changes nothing"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\"'
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
     cells:
         ref: "#3178"
         reason: "the warning comes only on the click"
@@ -427,9 +459,9 @@ expectedFailures:
 
 ```yaml case
 name: "true for a number target is refused: a warning, and nothing changes"
-doenetML: <number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>
+doenetML: <number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: "1"
+    shows: "1 0"
     diagnostics:
         - level: warning
           marks: <updateValue name="uv" target="$n" newValue="true"/>
@@ -438,11 +470,18 @@ steps:
     - do: click
       name: uv
       expect:
-          shows: "1"
+          shows: "1 0"
           diagnostics:
               - level: warning
                 marks: <updateValue name="uv" target="$n" newValue="true"/>
                 code: doenet-w0203
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$n" newValue="true"/>', code: doenet-w0203 }
 expectedFailures:
     js:
         ref: "#3190"
@@ -453,15 +492,16 @@ expectedFailures:
         ref: "#3163"
         reason: "no warning, and the click changes nothing"
         fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\"'
+            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
+            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
 ```
 
 ```yaml case
 name: targets of more than one type are an error at load, and nothing changes
-doenetML: <booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>
+doenetML: <booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: "[false] false ⟦e0097⟧"
+    shows: "[false] false ⟦e0097⟧ 0"
     diagnostics:
         - level: error
           marks: <updateValue name="uv" target="$cc" newValue="true"/>
@@ -470,11 +510,18 @@ steps:
     - do: click
       name: uv
       expect:
-          shows: "[false] false ⟦e0097⟧"
+          shows: "[false] false ⟦e0097⟧ 0"
           diagnostics:
               - level: error
                 marks: <updateValue name="uv" target="$cc" newValue="true"/>
                 code: doenet-e0097
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: error, marks: '<updateValue name="uv" target="$cc" newValue="true"/>', code: doenet-e0097 }
 expectedFailures:
     js:
         ref: "#2825"
@@ -791,17 +838,24 @@ expectedFailures:
 
 ```yaml case
 name: past maxNumber the write is refused, with an info since a value decides it
-doenetML: <list name="l" maxNumber="3">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/>
-expect: { shows: "1, 2, 3" }
+doenetML: <list name="l" maxNumber="3">1 2 3</list><updateValue name="uv" target="$l" newValue="$l 4"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect: { shows: "1, 2, 3 0" }
 steps:
     - do: click
       name: uv
       expect:
-          shows: 1, 2, 3
+          shows: "1, 2, 3 0"
           diagnostics:
               - level: info
                 marks: <updateValue name="uv" target="$l" newValue="$l 4"/>
                 code: doenet-w0223
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: info, marks: '<updateValue name="uv" target="$l" newValue="$l 4"/>', code: doenet-w0223 }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -814,9 +868,9 @@ expectedFailures:
 
 ```yaml case
 name: "a sort takes no write: a warning at load"
-doenetML: <sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/>
+doenetML: <sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: 1, 2, 3
+    shows: "1, 2, 3 0"
     diagnostics:
         - level: warning
           marks: <updateValue name="uv" target="$s" newValue="5 6 7"/>
@@ -825,11 +879,18 @@ steps:
     - do: click
       name: uv
       expect:
-          shows: 1, 2, 3
+          shows: "1, 2, 3 0"
           diagnostics:
               - level: warning
                 marks: <updateValue name="uv" target="$s" newValue="5 6 7"/>
                 code: doenet-w0223
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$s" newValue="5 6 7"/>', code: doenet-w0223 }
 expectedFailures:
     js:
         ref: "#3178"
@@ -949,9 +1010,9 @@ or several).
 
 ```yaml case
 name: a target that is a group of several is a warning at load, and changes nothing
-doenetML: <group name="g"><number name="a">1</number><number name="b">2</number></group><updateValue name="uv" target="$g" newValue="7"/>
+doenetML: <group name="g"><number name="a">1</number><number name="b">2</number></group><updateValue name="uv" target="$g" newValue="7"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
 expect:
-    shows: 1 2
+    shows: "1 2 0"
     diagnostics:
         - level: warning
           marks: <updateValue name="uv" target="$g" newValue="7"/>
@@ -960,11 +1021,18 @@ steps:
     - do: click
       name: uv
       expect:
-          shows: 1 2
+          shows: "1 2 0"
           diagnostics:
               - level: warning
                 marks: <updateValue name="uv" target="$g" newValue="7"/>
                 code: doenet-w0195
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$g" newValue="7"/>', code: doenet-w0195 }
 expectedFailures:
     cells:
         ref: "#3163"

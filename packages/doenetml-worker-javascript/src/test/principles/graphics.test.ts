@@ -92,6 +92,14 @@ describe("describePoint", () => {
         ).toBe(true);
     });
 
+    it("describes triangleup, the renderer's name for a triangle, as triangle", () => {
+        expect(
+            describePoint({
+                selectedStyle: { ...style1, markerStyle: "triangleup" },
+            }).style.markerStyle,
+        ).toBe("triangle");
+    });
+
     it("describes a point from the cells core's props: defaults where it sends one only when it differs, nothing it doesn't send", () => {
         expect(
             describePoint({

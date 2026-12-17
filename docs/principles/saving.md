@@ -215,6 +215,32 @@ steps:
       expect: { shows: "[3] 3 + 1 = 4" }
 ```
 
+```yaml case
+name: a point constrained to a function, dragged, then reloaded
+doenetML: |
+    <graph>
+      <function name="f">-0.25*x^3+1.5*x+1</function>
+      <point name="P"><constrainTo>$f</constrainTo></point>
+    </graph>
+expect:
+    references:
+        - { ref: $P.x, value: 0 }
+        - { ref: $P.y, value: 1 }
+steps:
+    - do: drag
+      name: P
+      to: [1.7, 0.4]
+      expect:
+          references:
+              - { ref: $P.x, value: 1.7 }
+              - { ref: $P.y, value: 2.32175 }
+    - do: reload
+      expect:
+          references:
+              - { ref: $P.x, value: 1.7 }
+              - { ref: $P.y, value: 2.32175 }
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares

@@ -45,6 +45,18 @@ with it fails it.
 - **Check what a reader can see.** `shows` for the document's text, `showsOf` for one component,
   `renders` for what a graph draws (style included), `references` for an exact value, steps for
   what a reader does. Name a component (`name="P"`) only where a check or a step needs it.
+- **One idiom for where a point is.** `renders` (`coords`) for where a graph draws it, a
+  reference check for its exact value. Don't add a `<p>$P</p>` only to read its coordinates
+  through `shows`: the case's document is then not the one it means to test. Keep such a readout
+  where the case is about what the reference shows.
+- **A refused change has a control.** A case that checks that a change was refused (a drag that
+  leaves a fixed point where it is, a typed value that snaps back, a click that does nothing) also
+  changes something movable in the same document, in a step of its own, of the same kind where it
+  can be, and checks that it changed; otherwise it would pass if the refused step were never sent.
+  A case whose other steps already change something has its control.
+- **A statement says what its cases check.** A case that checks more than its statement says
+  (a label's color under a statement about the label's text) belongs under the statement that
+  says it, or the statement says it too.
 - **A core that fails a case** is listed under the case's `expectedFailures`, with the issue that
   tracks the gap and one line on how it fails. What a core doesn't send its renderers is a gap in
   the core, not something to work around in the case: list it.

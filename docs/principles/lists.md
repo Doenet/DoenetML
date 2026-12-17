@@ -2115,6 +2115,23 @@ expectedFailures:
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\" type=\"interval\"'
 ```
 
+```yaml case
+name: each entry of a point list is drawn as a point
+doenetML: <graph><list type="point" name="Ps">(1,2) (3,4)</list></graph>
+expect:
+    shows: "[graph: point, point]"
+    renders:
+        Ps[1]: { kind: point, coords: [1, 2], movable: true }
+        Ps[2]: { kind: point, coords: [3, 4], movable: true }
+expectedFailures:
+    js:
+        ref: "#3316"
+        reason: "Ps[1] does not resolve: a list's entry is not a component"
+        fails:
+            - "after the load: renders Ps[1]: it does not resolve"
+            - "after the load: renders Ps[2]: it does not resolve"
+```
+
 ### LISTS-2.9: a list in brackets is its items written there
 
 **Rule.** In a math, `($l)` is a tuple of the list's items, `[$l]` an array, `{$l}` a set and
