@@ -9,10 +9,13 @@
 //! the document is the state, the view what was sent of it.
 
 mod elements;
+mod ids;
+mod inputs;
 mod kinds;
 mod permission;
 mod read;
 mod tree;
+mod values;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
@@ -113,15 +116,31 @@ pub struct View {
     /// What each element described again this tick was before it, kept
     /// while a tick describes them.
     before: Option<BTreeMap<u32, Option<FlatDastElement>>>,
+    /// Each component's html id in this build, by component index.
+    html_id_of: Vec<Option<String>>,
+    /// The opaque html ids handed out, for the life of the view.
+    opaque: ids::Opaque,
 }
 
 impl View {
     /// A view of `doc` under the host's `flags`, with `words`, the
     /// document's language's words by tag (`CellsWords.bridge`).
     pub fn new(doc: &Document, flags: DisplayFlags, words: HashMap<String, String>) -> View {
+        View::with_salt(doc, flags, words, 0)
+    }
+
+    /// [`View::new`], with `salt`, the host's entropy, keying the opaque
+    /// html ids so that they differ from one run to the next.
+    pub fn with_salt(
+        doc: &Document,
+        flags: DisplayFlags,
+        words: HashMap<String, String>,
+        salt: u64,
+    ) -> View {
         let mut view = View {
             flags,
             words: Rc::new(words),
+            opaque: ids::Opaque::new(salt),
             ..View::default()
         };
         view.read_diagnostics(doc);
@@ -253,6 +272,7 @@ impl View {
         let n = doc.n_components();
         self.shown_in = vec![None; n];
         let mut ids = vec![NO_ID; n];
+        let mut keys = vec![String::new(); n];
         let root = doc.root;
         let mut stack = vec![(root, stable_key(doc, root))];
         while let Some((c, key)) = stack.pop() {
@@ -260,6 +280,9 @@ impl View {
             self.comp_by_id.insert(id, c);
             if let Some(slot) = ids.get_mut(c.index()) {
                 *slot = id;
+            }
+            if let Some(slot) = keys.get_mut(c.index()) {
+                slot.clone_from(&key);
             }
             let mut made: HashMap<&str, usize> = HashMap::new();
             let mut children = Vec::new();
@@ -280,8 +303,21 @@ impl View {
                 children.push((k, child_key));
             }
             stack.extend(children.into_iter().rev());
+            // The items whose order the display shuffles take their ids in
+            // the order shown, so the ids do not tell the order they were
+            // written in (#3307): visited before the rest.
+            if let Some(shown) = inputs::shown_items(doc, c, |cell| {
+                doc.cells.get(cell.index()).copied().unwrap_or(f64::NAN)
+            }) {
+                for k in shown.into_iter().rev() {
+                    if doc.components.dast_node[k.index()] != crate::dast::NodeId::NONE {
+                        stack.push((k, stable_key(doc, k)));
+                    }
+                }
+            }
         }
         self.ids = ids.into();
+        self.html_id_of = self.html_ids(doc, &keys);
     }
 
     /// Record the tick's failed rebuild and return the elements whose
@@ -362,7 +398,7 @@ impl View {
                 elements.insert(id, whole);
                 continue;
             };
-            if old_name != name {
+            if old_name != name || old_data.html_id != data.html_id {
                 elements.insert(id, whole);
                 continue;
             }

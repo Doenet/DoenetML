@@ -1120,6 +1120,31 @@ export class CellsBridge {
         return shown.length === n ? shown : children;
     }
 
+    /** The length of each iteration's run of children, when every
+     * iteration's children (text and components) are one run of the same
+     * length, in order: the core's `iteration_chunks`. Null otherwise. */
+    _iterationChunks(
+        children: ({ component: number } | { text: string })[],
+    ): number | null {
+        const scopeOf = (ch: { component: number } | { text: string }) =>
+            "component" in ch ? this.table.scope(ch.component) : null;
+        const scopes: number[] = [];
+        for (const ch of children) {
+            const s = scopeOf(ch);
+            if (s !== null && scopes[scopes.length - 1] !== s) scopes.push(s);
+        }
+        const n = scopes.length;
+        if (n === 0 || children.length % n !== 0) return null;
+        const m = children.length / n;
+        for (let j = 0; j < n; j++) {
+            for (const ch of children.slice(j * m, (j + 1) * m)) {
+                const s = scopeOf(ch);
+                if (s !== null && s !== scopes[j]) return null;
+            }
+        }
+        return m;
+    }
+
     /** Whether `k`, which stands as its children, shows them as a list:
      * a repeat, a select or a collect unless `asList="false"`, a group
      * only with `asList`, and never inside a graph. */
@@ -1142,15 +1167,29 @@ export class CellsBridge {
     ) {
         const items: FlatDastElementContent[][] = [];
         const byScope = PER_SCOPE.has(this.table.componentType(k));
+        const children = this._inOrder(reads, k);
+        // Where each iteration's children are a run of the same length,
+        // text included, each run is one item, as the core's text has it
+        // (`iteration_chunks`): text has no scope of its own.
+        const chunk = byScope ? this._iterationChunks(children) : null;
         let lastScope: number | null = null;
-        for (const child of this._inOrder(reads, k)) {
+        for (const [i, child] of children.entries()) {
             const scope =
-                byScope && "component" in child
-                    ? this.table.scope(child.component)
-                    : null;
+                chunk !== null
+                    ? Math.floor(i / chunk)
+                    : byScope && "component" in child
+                      ? this.table.scope(child.component)
+                      : null;
             const part: FlatDastElementContent[] = [];
             this._child(reads, child, part, owner);
-            if (part.length === 0) continue;
+            if (part.length === 0) {
+                // An empty part still begins its iteration's item.
+                if (chunk !== null && scope !== lastScope) {
+                    items.push([]);
+                    lastScope = scope;
+                }
+                continue;
+            }
             // The space between two gathered or grouped children (an
             // `<asList>`'s) is no item.
             if (

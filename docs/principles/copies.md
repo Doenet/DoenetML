@@ -386,12 +386,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="100" numToSelect="$k"/>
           code: doenet-i0023
-expectedFailures:
-    cells:
-        ref: "#2978"
-        reason: "copyWithState passing an attribute that reaches a carried choice gives no w0186"
-        fails:
-            - 'after the load: no warning at "<module copyWithState=\"$m\" k=\"4\"/>"'
 ```
 
 ## References in a copy

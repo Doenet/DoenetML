@@ -42,6 +42,7 @@ pub(crate) mod video;
 
 pub(crate) mod blocks;
 pub(crate) mod cascade;
+pub(crate) mod cell;
 pub mod graph;
 pub(crate) mod label;
 pub(crate) mod style;
@@ -98,10 +99,6 @@ mod spreadsheet_spec;
 #[cfg(all(test, feature = "testing"))]
 #[path = "row.spec.rs"]
 mod row_spec;
-
-#[cfg(all(test, feature = "testing"))]
-#[path = "cell.spec.rs"]
-mod cell_spec;
 
 /// `<document>`: the root, and the credit of everything scored in it.
 pub mod document {
@@ -186,12 +183,25 @@ pub mod document {
     pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
 }
 
-containers! {
-    /// `<shortDescription>`: the accessible description of its parent (a
-    /// graph, an input); text, not rendered in place.
-    short_description: ["shortDescription"] {
+pub(crate) mod short_description {
+    use crate::components::define::*;
+
+    component! {
+        /// `<shortDescription>`: the accessible description of its parent
+        /// (a graph, an input), not rendered in place; its text a value a
+        /// reference reads, as a label's is (ADR 0075):
+        /// `$g.shortDescription` is that text.
+        tags: ["shortDescription"],
+        flags: [container, copyable],
         renders: Never,
-    };
+        reads_as: Text,
+        structure: Transparent,
+        default_prop: value,
+        props {
+            value: by_planner { text },
+        }
+        planner: Plan(crate::components::containers::label::plan),
+    }
 }
 
 pub(crate) mod error {
@@ -330,7 +340,7 @@ containers! {
     /// `<stack>`: its children one above the other.
     stack: ["stack"];
 
-    /// `<tabular>`: a table of `<row>`s, after its `<col>`s. Its size,
+    /// `<tabular>`: a table of `<row>`s, after its `<column>`s. Its size,
     /// alignment and borders are presentation, as written (ADR 0089); a
     /// cell's alignment and borders fall back on its row's, its column's
     /// and the tabular's.
@@ -339,23 +349,31 @@ containers! {
         presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
     };
 
-    /// `<spreadsheet>`: a grid of `<row>`s. The prototype shows the cells'
-    /// values and does not edit them.
+    /// `<spreadsheet>`: a grid of `<row>`s and `<column>`s. The prototype
+    /// shows the cells' values and does not edit them. Its size, the
+    /// least rows and columns it shows, its headers, what stays in view
+    /// and what is hidden are presentation, as written (ADR 0089).
     spreadsheet: ["spreadsheet"] {
         list_item: Top,
-        presentation { height }
+        presentation {
+            width,
+            height,
+            minNumRows,
+            minNumColumns,
+            columnHeaders,
+            rowHeaders,
+            fixedRowsTop,
+            fixedColumnsLeft,
+            hiddenColumns,
+            hiddenRows,
+        }
     };
 
-    /// `<row>` of a tabular or spreadsheet: its alignment and borders, and
-    /// whether it is a header, are presentation, as written (ADR 0089).
-    row: ["row"] {
-        presentation { header, halign, valign, startBorder, bottomBorder }
-    };
-
-    /// `<cell>` of a row: its alignment, borders and span are
+    /// `<row>` of a tabular or spreadsheet: where it lands (`rowNum`), its
+    /// alignment and borders, and whether it is a header, are
     /// presentation, as written (ADR 0089).
-    cell: ["cell"] {
-        presentation { halign, bottomBorder, endBorder, colSpan }
+    row: ["row"] {
+        presentation { rowNum, header, halign, valign, startBorder, bottomBorder }
     };
 
     /// `<legend>` of a graph: one `<label>` per curve, in the order the

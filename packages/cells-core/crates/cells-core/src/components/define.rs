@@ -377,6 +377,7 @@ pub(super) const fn definition(
             joins_elements: false,
             shows_source: false,
             source_content: false,
+            hides_authored_order: false,
         },
         renders: super::Renders::Always,
         sticky: None,

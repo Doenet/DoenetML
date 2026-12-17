@@ -256,9 +256,11 @@ fn census() {
     // since it reads its members whole. `disabled` (ADR 0122), which a
     // choice's interface stand-in of a type that has it chooses among the
     // cases' as it does `fixed`: `choices.doenet`'s one has 1 more, dead.
+    // A value list's `maxNumber` and a repeat's `numItems` are props
+    // (#2866): 1 more, dead.
     // An input's `hide`, a display setting (ADR 0071), which a choice's
     // interface stand-in chooses among the cases' too: 1 more, dead.
-    assert!(golden[0] <= 200 && golden[1] == 348, "{golden:?}");
+    assert!(golden[0] <= 200 && golden[1] == 349, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

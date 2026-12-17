@@ -53,7 +53,7 @@ const EXAM: DisplayFlags = {
 };
 
 /** The number of sources compared, which porting may only raise. */
-const COMPARED_AT_LEAST = 290;
+const COMPARED_AT_LEAST = 590;
 
 /**
  * Sources whose difference from the bridge is known, by source name: each
@@ -64,23 +64,31 @@ const COMPARED_AT_LEAST = 290;
 const ALLOWED: Map<string, NamedFailure> = new Map();
 
 /**
- * Props the view does not compare, each with why. `htmlId`: the bridge's
- * is an interim rule (#3354, a bare `name` when it is unique in the
- * table); the view's comes from the core's own name resolution, as the
- * JavaScript core's `getRendererId`, so the two differ by design until the
- * bridge is retired.
+ * Fields of an element's `data` (and props of its `props`) the view does
+ * not compare, each with why. `htmlId`: the bridge's is an interim rule
+ * (#3354, a bare `name` when it is unique in the table); the view's comes
+ * from the core's own name resolution, as the JavaScript core's
+ * `getRendererId` (`tests/html_ids.rs`), so the two differ by design until
+ * the bridge is retired.
  */
 const NOT_COMPARED: Map<string, string> = new Map([
     ["htmlId", "the bridge's rule is interim (#3354); the view resolves names"],
 ]);
 
-/** `value` without the props of `NOT_COMPARED`, wherever props appear. */
+/** `value` without the fields of `NOT_COMPARED`, wherever an element's
+ * data or props appear. */
 function withoutUncompared(value: any): any {
     if (Array.isArray(value)) return value.map(withoutUncompared);
     if (typeof value !== "object" || value === null) return value;
     const out: any = {};
     for (const [k, v] of Object.entries(value)) {
-        if (
+        if (k === "data" && v && typeof v === "object") {
+            out[k] = withoutUncompared(
+                Object.fromEntries(
+                    Object.entries(v).filter(([f]) => !NOT_COMPARED.has(f)),
+                ),
+            );
+        } else if (
             (k === "props" || k === "changedState") &&
             v &&
             typeof v === "object"
@@ -208,6 +216,19 @@ function danglingIds(root: any): string[] {
     return out;
 }
 
+/** The html ids `root` gives more than one element. */
+function sharedHtmlIds(root: any): string[] {
+    const seen = new Set<string>();
+    const shared = new Set<string>();
+    for (const e of Object.values<any>(root.elements)) {
+        const id = e.data?.htmlId;
+        if (typeof id !== "string") continue;
+        if (seen.has(id)) shared.add(id);
+        seen.add(id);
+    }
+    return [...shared];
+}
+
 let ported: Set<string>;
 
 /** How many diffs were compared, and how many of them changed something. */
@@ -250,6 +271,7 @@ async function compare(
         core.view_enable(
             JSON.stringify(apiFlags(display)),
             JSON.stringify(bridge.words),
+            Math.random(),
         );
         const differences: string[] = [];
         const compareRoots = (when: string) => {
@@ -259,6 +281,9 @@ async function compare(
             if (d) differences.push(`${when}: ${d}`);
             for (const id of danglingIds(rs)) {
                 differences.push(`${when}: dangling id, ${id}`);
+            }
+            for (const id of sharedHtmlIds(rs)) {
+                differences.push(`${when}: html id ${id} on two elements`);
             }
         };
         compareRoots("after the load");

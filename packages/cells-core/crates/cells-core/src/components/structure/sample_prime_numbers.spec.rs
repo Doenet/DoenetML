@@ -8,12 +8,12 @@ spec! {
 
     case "samples may repeat a prime" {
         doenet r#"<samplePrimeNumbers name="s" from="2" to="5" numSamples="6"/>"#;
-        expect { "s.numComponents" = 6, "s.numbers" = [5, 5, 3, 5, 5, 3] }
+        expect { "s.numItems" = 6, "s.numbers" = [5, 5, 3, 5, 5, 3] }
     }
 
     case "one sample from 2 to 100 by default" {
         doenet r#"<samplePrimeNumbers name="s"/>"#;
-        expect { "s.numComponents" = 1, "s.number1" = 83 }
+        expect { "s.numItems" = 1, "s.number1" = 83 }
     }
 
     case "an empty range is refused" {
