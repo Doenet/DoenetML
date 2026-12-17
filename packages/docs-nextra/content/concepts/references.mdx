@@ -313,21 +313,23 @@ Here `$P[2]` is `4`, `$m[1]` is `8`, `$A[2]` is the second row of `A` (as a
 1×2 matrix), `$A[2][1]` is `3`, and `$l[3]` is `30`. What an index selects
 depends on the value, not the tag: a `<math>` holding a matrix is indexed by
 row, like a `<matrix>`. A value that is a single expression, such as
-`<number name="n">5</number>`, has no entries, so `$n[1]` references nothing
-and DoenetML reports a warning. An index after an entry indexes that entry the
-same way, as long as it has entries: `$t[1][2]` of
+`<number name="n">5</number>`, has no entries, so `$n[1]` references nothing,
+and since the DoenetML proves it never can, it is an error. An index after an
+entry indexes that entry the same way, as long as it has entries: `$t[1][2]` of
 `<math name="t">((1,2),(3,4))</math>` is `2`, and `$l[1][2]` of a list whose
 first entry is a tuple is that tuple's second entry. An index past them, such
 as `$P[1][1]` of a point, whose coordinates have no entries, or `$A[1][2][3]`,
-references nothing with the same warning. When the value can change, as for
+is the same error. When the value can change, as for
 `$m[2]` of a `<math>` whose value comes from an input, or that an input's
-`bindValueTo` names, it is an info rather than a warning, since nothing in the
+`bindValueTo` names, it is an info rather than an error, since nothing in the
 DoenetML needs to change. It follows the
 value: it is there while the value is a single expression and goes away once it
 is a tuple. A `copy`, such as `<math copy="$m[2]"/>{:dn}`, doesn't follow its
-source, so it keeps the info it was made with, as it keeps what it shows. An index past the last
-entry also references nothing, without a warning, since the number of entries
-can change.
+source, so it keeps the info it was made with, as it keeps what it shows. An
+index past the last entry also references nothing. Where the DoenetML fixes the
+number of entries, as for `$l[4]` of the list above, that is an error too;
+where the number can change, as for a list from an input, it is an info while
+the index is past the end.
 
 ### Marking where a name ends with `$(...)`
 
