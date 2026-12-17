@@ -393,6 +393,81 @@ describe("property requests", () => {
     });
 });
 
+describe("points and items", () => {
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    it("writes one item of a list with an index, and leaves the others", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><triangle name="t" vertices="(0,0) (2,0) (0,2)"/></graph>`,
+        });
+        const t = idOf(doc, "t");
+        const result = doc.request([
+            { component: t, prop: "vertices", index: 3, value: [1, 3] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(t, ["vertices"])).toEqual({
+            vertices: [0, 0, 2, 0, 1, 3],
+        });
+        expect(
+            doc.request([
+                { component: t, prop: "vertices", index: 9, value: [1, 3] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: t, prop: "vertices", index: 9, reason: "notWritable" },
+        ]);
+        doc.dispose();
+    });
+
+    it("moves a circle by its center, as a drag of it does", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><circle name="c" center="(0,0)" radius="1"/></graph>`,
+        });
+        const c = idOf(doc, "c");
+        const result = doc.request([
+            { component: c, prop: "center", value: [2, 2] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(c, ["center"])).toEqual({ center: [2, 2] });
+        doc.dispose();
+    });
+
+    it("holds a ray's other point where it is when one point moves", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><ray name="r" endpoint="(0,0)" direction="(1,1)"/></graph>`,
+        });
+        const r = idOf(doc, "r");
+        doc.request([{ component: r, prop: "endpoint", value: [2, 0] }]);
+        expect(doc.readProperties(r, ["endpoint", "through"])).toEqual({
+            endpoint: [2, 0],
+            through: [1, 1],
+        });
+        doc.dispose();
+    });
+
+    it("moves points and plain values in one tick", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><point name="p">(1,2)</point></graph><mathInput name="mi"/>`,
+        });
+        const [p, mi] = ["p", "mi"].map((n) => idOf(doc, n));
+        const result = doc.request([
+            { component: p, prop: "coords", value: [3, 4] },
+            { component: mi, prop: "value", value: "y" },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(p, ["x", "y"])).toEqual({ x: 3, y: 4 });
+        expect(doc.readProperties(mi, ["value"])).toEqual({ value: "y" });
+        doc.dispose();
+    });
+});
+
 describe("verbs and credit", () => {
     function idOf(doc: DoenetDocument, path: string): number {
         const r = doc.resolvePath(path);

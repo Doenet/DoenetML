@@ -1,0 +1,429 @@
+/**
+ * The cells core's `HeadlessCore` (`@doenet/utils`) as a thin adapter over
+ * the core API (ADR 0120, migration step 4): the principle cases and the
+ * docs examples run through it beside the JavaScript core and the cells
+ * worker's `HeadlessCore` (`doenetml-worker/src/cells/headless.ts`), which
+ * it replaces in step 7.
+ *
+ * Every call goes through a `DoenetDocument` made with `render: false`, so
+ * every property is computed and read. A renderer action becomes the
+ * request or the verb it means; the translation is the adapter's, not the
+ * API's, which has no renderer actions (ADR 0120, Decision 4).
+ *
+ * As the cells worker's `HeadlessCore`, it has no grading
+ * (`getAnswers` and `getDocumentCredit` reject: the API keeps credit as
+ * last submitted, not if submitted now, Decision 5), no `loadState` (a
+ * saved state is restored when a core is created) and no `notUnique`.
+ */
+import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import {
+    cidFromText,
+    type HeadlessAction,
+    type HeadlessComponent,
+    type HeadlessCore,
+    type HeadlessCoreFactory,
+    type HeadlessCoreOptions,
+    type HeadlessFlatDast,
+    type HeadlessFlatDastElement,
+    type HeadlessFlatDastError,
+} from "@doenet/utils";
+import { loadCore, type LoadCoreOptions } from "./cells/core";
+import { FATAL_PREFIX } from "./cells/document";
+import type {
+    CallResult,
+    DoenetDocument,
+    Flags,
+    PropChange,
+    SavedState,
+} from "./index";
+
+export type CellsApiHeadlessCoreFactoryOptions = {
+    /** The cells core's wasm (`cells_wasm_bg.wasm`); see `loadCore`. */
+    wasm?: LoadCoreOptions["wasm"] | (() => Promise<LoadCoreOptions["wasm"]>);
+};
+
+/** What `serializeState` writes into `coreInfo`, and creation reads back. */
+type CellsCoreInfo = { variantIndex?: number };
+
+/** The viewer flags the API takes; the others change nothing here. */
+const API_FLAGS = [
+    "showCorrectness",
+    "showFeedback",
+    "showHints",
+    "solutionDisplayMode",
+    "readOnly",
+] as const;
+
+/**
+ * The cells core's `HeadlessCoreFactory` over the core API. Its
+ * `dataFormatVersion` names the core's release, as the cells worker's
+ * does: the core restores only a state a core of the same release saved.
+ */
+export async function createCellsApiHeadlessCoreFactory({
+    wasm,
+}: CellsApiHeadlessCoreFactoryOptions = {}): Promise<HeadlessCoreFactory> {
+    const core = await loadCore({
+        wasm: typeof wasm === "function" ? await wasm() : wasm,
+    });
+    const dataFormatVersion = `cells-${Core.release_id()}`;
+    return {
+        dataFormatVersion,
+        async create(options) {
+            const doc = core.createDocument({ render: false });
+            try {
+                return await createCore(doc, options, dataFormatVersion);
+            } catch (e) {
+                doc.dispose();
+                throw e;
+            }
+        },
+    };
+}
+
+/** A call's failure as an error: its diagnostics' messages. A fatal
+ * result, a panic in the core, is the trap the cells worker's
+ * `HeadlessCore` throws for one, a `RuntimeError`, with the panic's
+ * message. */
+function failed(result: CallResult): Error {
+    const message =
+        (result.diagnostics ?? []).map((d) => d.message).join("\n") ||
+        "The call failed.";
+    return message.startsWith(FATAL_PREFIX)
+        ? new WebAssembly.RuntimeError(`unreachable: ${message}`)
+        : Error(message);
+}
+
+async function createCore(
+    doc: DoenetDocument,
+    { doenetML, variantIndex = 1, flags = {}, savedState }: HeadlessCoreOptions,
+    dataFormatVersion: string,
+): Promise<HeadlessCore> {
+    const apiFlags: Flags = {};
+    for (const name of API_FLAGS) {
+        if (flags[name] !== undefined) {
+            (apiFlags as Record<string, unknown>)[name] = flags[name];
+        }
+    }
+    let saved: SavedState | undefined;
+    if (savedState) {
+        if (typeof savedState.coreState !== "string") {
+            throw Error("The saved state has no `coreState` string.");
+        }
+        saved = JSON.parse(savedState.coreState) as SavedState;
+        const info = readCoreInfo(savedState.coreInfo);
+        if (typeof info.variantIndex === "number") {
+            variantIndex = info.variantIndex;
+        }
+    }
+    const loaded = doc.load({
+        source: doenetML,
+        flags: apiFlags,
+        variantIndex,
+    });
+    if (!loaded.ok) throw failed(loaded);
+    if (saved) {
+        // A state is restored as the core saved it, or not at all.
+        const restored = doc.loadState(saved);
+        if (!restored.ok) throw failed(restored);
+    }
+    const cid = await cidFromText(doenetML);
+    const attemptNumber =
+        typeof savedState?.attemptNumber === "number"
+            ? savedState.attemptNumber
+            : 1;
+    let terminated = false;
+    /** Each component's type, by index, as a path or a children read named
+     * it: the API names a component's type where it names the component,
+     * and an action is on a component the caller found that way. */
+    const types = new Map<number, string>();
+
+    function live() {
+        if (terminated) {
+            throw Error("This headless core has been terminated.");
+        }
+    }
+
+    function toComponent({
+        component,
+        componentType,
+    }: {
+        component: number;
+        componentType: string;
+    }): HeadlessComponent {
+        types.set(component, componentType);
+        return { componentIdx: component, componentType };
+    }
+
+    return {
+        // `showReference` (#3363) is not implemented on the cells core yet.
+        capabilities: {
+            loadState: false,
+            grading: false,
+            showReference: false,
+        },
+        variantIndex: doc.variant.index,
+        numVariants: doc.variant.count,
+
+        async dispatchAction(action) {
+            live();
+            const type = types.get(action.componentIdx);
+            if (type === undefined) {
+                throw Error(
+                    `No component with index ${action.componentIdx} was found by a path or as a child.`,
+                );
+            }
+            const result = runAction(doc, type, action);
+            if (result && !result.ok) throw failed(result);
+            return {
+                refusedChanges: (result?.refusedChanges ?? []).flatMap(
+                    ({ component, prop, reason }) =>
+                        reason === "fixed" || reason === "fixLocation"
+                            ? [
+                                  {
+                                      componentIdx: component,
+                                      stateVariable: prop,
+                                      reason,
+                                  },
+                              ]
+                            : [],
+                ),
+            };
+        },
+
+        async resolvePath(path) {
+            live();
+            const written = path.startsWith("$") ? path.slice(1) : path;
+            if (
+                !/^[A-Za-z_][\w-]*(\[\d+\])*(\.[A-Za-z_][\w-]*(\[\d+\])*)*$/.test(
+                    written,
+                )
+            ) {
+                throw Error(
+                    `"${path}" is not a path of names joined by "." with literal indices.`,
+                );
+            }
+            const resolved = doc.resolvePath(written);
+            if (resolved.status !== "resolved") return { status: "notFound" };
+            return {
+                status: "resolved",
+                component: toComponent(resolved.component),
+            };
+        },
+
+        async getChildren(componentIdx) {
+            live();
+            return doc.getChildren(componentIdx).map(toComponent);
+        },
+
+        async readProperties(componentIdx, propertyNames) {
+            live();
+            return doc.readProperties(componentIdx, propertyNames);
+        },
+
+        async getFlatDast() {
+            live();
+            return toHeadlessFlatDast(doc);
+        },
+
+        async getAnswers() {
+            throw Error(
+                "getAnswers is not supported by the cells core (capabilities.grading is false): it keeps an answer's credit as last submitted, not the credit it would get if submitted now.",
+            );
+        },
+
+        async getDocumentCredit() {
+            throw Error(
+                "getDocumentCredit is not supported by the cells core (capabilities.grading is false).",
+            );
+        },
+
+        async showReference() {
+            throw Error(
+                "showReference is not supported by the cells core (capabilities.showReference is false).",
+            );
+        },
+
+        async getDiagnostics() {
+            live();
+            return doc.getDiagnostics() as unknown as Awaited<
+                ReturnType<HeadlessCore["getDiagnostics"]>
+            >;
+        },
+
+        async serializeState() {
+            live();
+            const state = doc.saveState();
+            const coreInfo: CellsCoreInfo = {
+                variantIndex: state.variantIndex,
+            };
+            return {
+                data_format_version: dataFormatVersion,
+                cid,
+                coreInfo: JSON.stringify(coreInfo),
+                coreState: JSON.stringify(state),
+                attemptNumber,
+            };
+        },
+
+        async terminate() {
+            if (terminated) return;
+            terminated = true;
+            doc.dispose();
+        },
+    };
+}
+
+/**
+ * What a renderer action means through the API, as the cells bridge's
+ * table resolves it (`doenetml-worker/src/cells/actions.ts`), for the
+ * actions the cases and the headless consumers send: a request, a verb,
+ * or nothing. Undefined is an action that changes nothing.
+ */
+function runAction(
+    doc: DoenetDocument,
+    type: string,
+    { componentIdx: c, actionName, args = {} }: HeadlessAction,
+): CallResult | undefined {
+    const request = (...changes: Omit<PropChange, "component">[]) =>
+        doc.request(changes.map((change) => ({ component: c, ...change })));
+    /** Whether `c`'s flag `prop` lets a drag move it; a type without it is
+     * draggable (ADR 0070). The API does not hold by these flags yet
+     * (#3369): until it does, the adapter asks as a renderer would. */
+    const allows = (prop: string) =>
+        doc.readProperties(c, [prop])[prop] !== false;
+    switch (`${type}.${actionName}`) {
+        case "textInput.updateImmediateValue":
+        case "_pretzelResponse.updateImmediateValue":
+            return request({ prop: "value", value: String(args.text) });
+        case "textInput.updateValue":
+        case "_pretzelResponse.updateValue":
+            // Every keystroke was already the value (#3277).
+            return undefined;
+        case "mathInput.updateValue":
+            return request({ prop: "value", value: String(args.text) });
+        case "booleanInput.updateBoolean":
+            return request({ prop: "value", value: Boolean(args.boolean) });
+        case "answer.submitAnswer":
+        case "pretzel.submitAnswer":
+            return doc.submit(c);
+        case "updateValue.updateValue":
+        case "callAction.callAction":
+        case "triggerSet.triggerActions":
+        case "point.pointClicked":
+        case "text.textClicked":
+        case "number.numberClicked":
+        case "label.labelClicked":
+        case "image.imageClicked":
+            return doc.trigger(c);
+        // A drag writes what was dragged, and nothing else: what the rest
+        // of the shape does is the core's (#3369).
+        case "point.move":
+            return allows("draggable")
+                ? request({ prop: "coords", value: [args.x, args.y] })
+                : undefined;
+        case "line.moveLine":
+            return request({
+                prop: "points",
+                value: [args.point1coords, args.point2coords],
+            });
+        case "lineSegment.moveLineSegment": {
+            const ends = [args.point1coords, args.point2coords];
+            const moved = ends.filter(Boolean).length;
+            if (!allows(moved === 1 ? "endpointsDraggable" : "draggable")) {
+                return undefined;
+            }
+            return moved === 2
+                ? request({ prop: "endpoints", value: ends })
+                : request(
+                      ...ends.flatMap((value, i) =>
+                          value
+                              ? [{ prop: "endpoints", index: i + 1, value }]
+                              : [],
+                      ),
+                  );
+        }
+        case "vector.moveVector": {
+            const { tailcoords, headcoords } = args;
+            const flag =
+                tailcoords && headcoords
+                    ? "draggable"
+                    : headcoords
+                      ? "headDraggable"
+                      : "tailDraggable";
+            if (!allows(flag)) return undefined;
+            return request(
+                ...(tailcoords ? [{ prop: "tail", value: tailcoords }] : []),
+                ...(headcoords ? [{ prop: "head", value: headcoords }] : []),
+            );
+        }
+        case "ray.moveRay": {
+            const { endpointcoords, throughcoords } = args;
+            return request(
+                ...(endpointcoords
+                    ? [{ prop: "endpoint", value: endpointcoords }]
+                    : []),
+                ...(throughcoords
+                    ? [{ prop: "through", value: throughcoords }]
+                    : []),
+            );
+        }
+        case "circle.moveCircle":
+            return request({ prop: "center", value: args.center });
+        case "polygon.movePolygon":
+        case "triangle.movePolygon":
+        case "rectangle.movePolygon":
+        case "regularPolygon.movePolygon":
+        case "polyline.movePolyline": {
+            const moves = Object.entries(
+                (args.pointCoords ?? {}) as Record<string, number[]>,
+            );
+            if (
+                !allows(moves.length === 1 ? "verticesDraggable" : "draggable")
+            ) {
+                return undefined;
+            }
+            return request(
+                ...moves.map(([i, value]) => ({
+                    prop: "vertices",
+                    index: Number(i) + 1,
+                    value,
+                })),
+            );
+        }
+    }
+    // As the cells bridge refuses an action it has no entry for.
+    throw Error(
+        `the cells bridge has no renderer action ${type}.${actionName} that the core API's adapter translates`,
+    );
+}
+
+/** The document's flat DAST as `HeadlessCore` has it: elements in an
+ * array by id, each element with its (empty) `attributes`. */
+function toHeadlessFlatDast(doc: DoenetDocument): HeadlessFlatDast {
+    const { children, elements } = doc.getFlatDast();
+    const list: HeadlessFlatDast["elements"] = [];
+    for (const [id, element] of Object.entries(elements)) {
+        list[Number(id)] =
+            element.type === "element"
+                ? ({
+                      ...element,
+                      attributes: {},
+                  } as unknown as HeadlessFlatDastElement)
+                : (element as unknown as HeadlessFlatDastError);
+    }
+    return {
+        type: "root",
+        children: children as HeadlessFlatDast["children"],
+        elements: list,
+    };
+}
+
+function readCoreInfo(coreInfo: unknown): CellsCoreInfo {
+    if (typeof coreInfo !== "string") return {};
+    try {
+        const info = JSON.parse(coreInfo);
+        return typeof info === "object" && info !== null ? info : {};
+    } catch {
+        return {};
+    }
+}

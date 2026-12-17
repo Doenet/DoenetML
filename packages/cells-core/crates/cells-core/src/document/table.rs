@@ -334,6 +334,65 @@ impl Built {
         }
     }
 
+    /// Whether prop `prop` of `comp` is points: a point's coordinates (a
+    /// combined prop of two parts, such as `coords`, `center` or `head`),
+    /// or a list of points or one of them (`vertices`, `vertex2`). The core
+    /// API moves one request's changes on such props as one point group
+    /// (ADR 0006, ADR 0120).
+    pub fn is_point_prop(&self, comp: CompIdx, prop: &str) -> bool {
+        let component_type = self.component_type(comp);
+        if let Some(parts) = component_type.combined_prop(prop) {
+            return parts.len() == 2;
+        }
+        let Some(list) = component_type.list() else {
+            return false;
+        };
+        let points = self.components.shape(comp).width() == 2;
+        if list.names.contains(&prop) {
+            return points;
+        }
+        points && matches!(component_type.prop_at(prop), Some(PropAt::Item(_)))
+    }
+
+    /// The name of item `k` (1-based) of list prop `prop` of `comp`
+    /// (`vertex2` of `vertices`), when it has one: how the core API writes
+    /// one item of a list (`PropChange.index`, ADR 0120).
+    pub fn item_prop(&self, comp: CompIdx, prop: &str, k: usize) -> Option<String> {
+        let list = self.component_type(comp).list()?;
+        if !list.names.contains(&prop) || k == 0 {
+            return None;
+        }
+        let name = format!("{}{k}", list.item);
+        self.prop_slots(comp, &name).map(|_| name)
+    }
+
+    /// The prop a consumer's request on prop `prop` of `comp` writes: the
+    /// prop itself, except where what a reader moves is another prop of
+    /// the same meaning (a circle's `center`, the center as a reference
+    /// that a point extending `$c.center` drags alone, moves as a drag of
+    /// the circle does: its numerical center). How the core API maps a
+    /// request (ADR 0120), so no consumer keeps the rule.
+    pub fn write_prop<'p>(&self, comp: CompIdx, prop: &'p str) -> &'p str {
+        match (self.component_type(comp).tag(), prop) {
+            ("circle", "center") => "numericalCenter",
+            _ => prop,
+        }
+    }
+
+    /// The props a consumer's request on prop `prop` of `comp` asks for
+    /// where they are, unless the same request writes them: one point of a
+    /// ray moved alone holds the other, as the current core's `moveRay`
+    /// does, so a ray given by a direction turns about the point not
+    /// moved. The core API adds them to the request's point group
+    /// (ADR 0120).
+    pub fn held_with(&self, comp: CompIdx, prop: &str) -> &'static [&'static str] {
+        match (self.component_type(comp).tag(), prop) {
+            ("ray", "endpoint") => &["through"],
+            ("ray", "through") => &["endpoint"],
+            _ => &[],
+        }
+    }
+
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold
     /// refuses it ([`is_held`](Self::is_held)): it has cells, its
     /// component's definition marks each one interactive, and none is a

@@ -1,4 +1,4 @@
-its text, its credit held from 0 to 1, selected while chosen: cells 18 · essential 2 · constant 14 · instrs 2 · components 7
-its text follows what it shows: cells 21 · essential 4 · constant 15 · instrs 2 · components 8
+its text, its credit held from 0 to 1, selected while chosen: cells 17 · essential 2 · constant 13 · instrs 2 · components 7
+its text follows what it shows: cells 19 · essential 4 · constant 13 · instrs 2 · components 8
 its selected read inside it is no cycle: cells 19 · essential 2 · constant 12 · instrs 5 · components 5
-a boolean in its text shows as true or false: cells 21 · essential 2 · constant 13 · instrs 6 · components 7
+a boolean in its text shows as true or false: cells 20 · essential 2 · constant 12 · instrs 6 · components 7

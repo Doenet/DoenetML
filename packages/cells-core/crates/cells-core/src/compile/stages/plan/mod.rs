@@ -248,6 +248,7 @@ impl<'a> Planning<'a> {
             && row.copy.unlinked()
             && self.rd.module_attr(&self.ar, t, e).is_none()
             && !(row.copy == CopyKind::Copy && self.given_content_copied(t, e).is_some())
+            && !(row.copy == CopyKind::Copy && self.counts_its_own(t, e))
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
@@ -275,6 +276,51 @@ impl<'a> Planning<'a> {
         }
         let same_type = self.rd.own_row(t, r).planned_as == self.rd.own_row(t, e).planned_as;
         (r != e && same_type && self.rd.module_attr(&self.ar, t, r).is_some()).then_some(r)
+    }
+
+    /// Whether clone `e` of a `copy` counts what its original does not: a
+    /// literal attribute (a select's `numToSelect`) read through a
+    /// reference to what a module's attribute gives, which a copy of the
+    /// module passes anew (ADR 0028 as amended, ADR 0117). Its original's
+    /// plan has the original's count, so `e` is planned from its own
+    /// record ([`Self::plan_own_record`]): a copy chooses again
+    /// (COPIES-1.1).
+    fn counts_its_own(&self, t: TemplateId, e: ElemId) -> bool {
+        let ty = self.rd.own_row(t, e).planned_as;
+        if !matches!(Self::planner(ty), Planner::Plan(_)) {
+            return false;
+        }
+        let Some(((wt, w), _)) = self.clones.origin(t, e) else {
+            return false;
+        };
+        let (Some(mine), Some(theirs)) =
+            (self.parsed.record_ref(t, e), self.parsed.record_ref(wt, w))
+        else {
+            return false;
+        };
+        ty.def().attributes.iter().enumerate().any(|(i, d)| {
+            matches!(d.kind, crate::components::AttrKind::Literal { .. })
+                && mine.literal_at(i) != theirs.literal_at(i)
+        })
+    }
+
+    /// Plans clone `e` from its own record, parsed where it sits as an
+    /// element written there is ([`Reader::clone_counted_record`]):
+    /// nothing of its original's plan is read.
+    fn plan_own_record(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let Planner::Plan(plan) = Self::planner(self.rd.own_row(t, e).planned_as) else {
+            unreachable!("counts_its_own takes only a planner's types");
+        };
+        let record = self.parsed.record(t, e)?;
+        let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, Vec::new(), None))?;
+        if !wiring.given().is_empty() {
+            self.planned.given.insert((t, e), wiring.given().clone());
+        }
+        let (props, list) = wiring.finish();
+        let elem_plan = &mut self.tables[t.index()].plans[e.index()];
+        elem_plan.props = props;
+        elem_plan.list = list;
+        Ok(())
     }
 
     /// Plans clone `e` as a copy of element `r`, whose content a module's
@@ -369,6 +415,11 @@ impl<'a> Planning<'a> {
             && let Some(r) = self.given_content_copied(t, e)
         {
             return self.plan_copy_of_given(t, e, r);
+        }
+        // A clone of a copy counting what its original does not is
+        // planned from its own record (COPIES-1.1).
+        if row.cloned && row.copy == CopyKind::Copy && self.counts_its_own(t, e) {
+            return self.plan_own_record(t, e);
         }
         // A module's attribute is the content of the component of its name
         // (ADR 0117), read as the record a type's planner plans from.

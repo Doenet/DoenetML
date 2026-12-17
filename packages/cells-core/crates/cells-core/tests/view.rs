@@ -204,3 +204,55 @@ fn a_given_answer_is_withheld_as_a_solution_is() {
             .any(|c| matches!(c, FlatDastContent::Element(_)))
     );
 }
+
+#[test]
+fn an_inputs_label_is_its_label_child_with_math_as_latex() {
+    let doc = load(r#"<textInput name="t"><label>Speed <m>v</m></label></textInput>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["label"], Value::from("Speed \\(v\\)"));
+    assert_eq!(t["labelHasLatex"], Value::Bool(true));
+}
+
+#[test]
+fn an_inputs_credit_is_withheld_without_show_correctness() {
+    let doc = load(
+        r#"<answer name="a"><textInput name="t"/><award><when>$t = hi</when></award></answer>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(props(element(&root, &v, &doc, "t")).contains_key("creditAchieved"));
+    let flags = DisplayFlags {
+        show_correctness: false,
+        ..DisplayFlags::default()
+    };
+    let (v, root) = view(&doc, flags);
+    let t = props(element(&root, &v, &doc, "t"));
+    assert!(!t.contains_key("creditAchieved"));
+    assert_eq!(t["showCorrectness"], Value::Bool(false));
+}
+
+#[test]
+fn shuffled_choices_are_sent_and_numbered_as_shown() {
+    let doc = load(
+        r#"<choiceInput name="ci" shuffleOrder><choice name="c1">one</choice><choice name="c2">two</choice><choice name="c3">three</choice><choice name="c4">four</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "ci") else {
+        panic!("a choice input");
+    };
+    let sent: Vec<u32> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(e.id),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    assert_eq!(sent.len(), 4);
+    // The ids rise in the order the choices are sent, whatever order they
+    // were written in.
+    let mut sorted = sent.clone();
+    sorted.sort_unstable();
+    assert_eq!(sent, sorted);
+}

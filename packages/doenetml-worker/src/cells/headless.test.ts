@@ -32,11 +32,19 @@ async function componentIdx(
 
 describe("cells headless core", () => {
     it("says what it supports", async () => {
-        const core = await factory.create({ doenetML: `<p>hi</p>` });
+        // It accepts the references to be asked about, and ignores them.
+        const core = await factory.create({
+            doenetML: `<p name="p">hi</p>`,
+            references: [{ ref: "$p", at: "$p" }],
+        });
         expect(core.capabilities).toEqual({
             loadState: false,
             grading: false,
+            showReference: false,
         });
+        await expect(core.showReference("$p")).rejects.toThrow(
+            /not supported by the cells core/,
+        );
         expect(factory.dataFormatVersion).toMatch(/^cells-/);
         await expect(core.getAnswers()).rejects.toThrow(
             /not supported by the cells core/,

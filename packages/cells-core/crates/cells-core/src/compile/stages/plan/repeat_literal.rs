@@ -229,6 +229,7 @@ impl Planning<'_> {
         let ports: Vec<Port> = pieces.into_iter().map(|s| wiring.hidden(s)).collect();
         wiring.set_public_sources(prop::repeat_for::Props {
             count: Source::constant(n as f64),
+            numItems: Source::own(prop::repeat_for::Props::PORTS.count),
             hide: self.repeat_hide(t, e),
         });
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;

@@ -1575,14 +1575,15 @@ export const CONTRACTS: Record<string, Contract> = {
             const expr = r.table.cell(c, "expr");
             const handle = expr === undefined ? NaN : r.cell(expr);
             const value = r.num(c, "value");
-            return {
-                text: !Number.isNaN(handle)
-                    ? r.table.core.expr_text(expr!)
-                    : Number.isNaN(value)
-                      ? ""
-                      : String(value),
-                ...inputPresentation(r, c),
-            };
+            const shown = !Number.isNaN(handle)
+                ? {
+                      text: r.table.core.expr_text(expr!),
+                      latex: r.table.core.expr_latex(expr!),
+                  }
+                : Number.isNaN(value)
+                  ? { text: "", latex: "" }
+                  : { text: String(value), latex: String(value) };
+            return { ...shown, ...inputPresentation(r, c) };
         },
     },
     textInput: {
@@ -3126,8 +3127,8 @@ export const OMITTED = new Set([
     // The values an answer records as responses (ADR 0098), read at its
     // submit; it draws nothing.
     "considerAsResponses",
-    // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
-    "col",
+    // A tabular's `<column>`: the tabular reads its settings (ADR 0089).
+    "column",
     // What style numbers mean, settled at load (ADR 0084).
     "styleDefinition",
     "styleDefinitions",

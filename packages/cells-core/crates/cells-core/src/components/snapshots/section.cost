@@ -22,11 +22,11 @@ a part inside a div is counted among the div's children: cells 37 · essential 5
 a part shows no parent number: cells 23 · essential 3 · constant 20 · instrs 0 · components 4
 the problems of a problems are its list items: cells 55 · essential 8 · constant 47 · instrs 0 · components 11
 a problems not as a list numbers its problems as divisions: cells 33 · essential 4 · constant 29 · instrs 0 · components 6
-numbers follow a count of divisions that changes at runtime: cells 87 · essential 13 · constant 60 · instrs 14 · components 21
-parts follow a count that changes at runtime: cells 52 · essential 9 · constant 33 · instrs 10 · components 14
+numbers follow a count of divisions that changes at runtime: cells 85 · essential 13 · constant 58 · instrs 14 · components 21
+parts follow a count that changes at runtime: cells 50 · essential 9 · constant 31 · instrs 10 · components 14
 a title and a number read as values, and a copy overwrites the title: cells 31 · essential 1 · constant 30 · instrs 0 · components 14
 an automatic title is the word and the full number: cells 84 · essential 14 · constant 70 · instrs 0 · components 15
-a title and a number follow counts that change at runtime: cells 76 · essential 10 · constant 50 · instrs 16 · components 18
+a title and a number follow counts that change at runtime: cells 74 · essential 10 · constant 48 · instrs 16 · components 18
 nested sections number through their parents: cells 37 · essential 6 · constant 31 · instrs 0 · components 7
 problems, exercises and examples share one counter: cells 50 · essential 7 · constant 43 · instrs 0 · components 8
 every division names its title by its tag: cells 97 · essential 15 · constant 82 · instrs 0 · components 19
@@ -35,4 +35,4 @@ hidden sections keep their number: cells 26 · essential 3 · constant 23 · ins
 repeated sections number in order: cells 32 · essential 4 · constant 28 · instrs 0 · components 6
 sections aggregate only when asked and are transparent otherwise: cells 200 · essential 40 · constant 47 · instrs 96 · components 20
 inactive answers do not count: cells 118 · essential 22 · constant 31 · instrs 60 · components 18
-refused: a flag given by a reference: cells 11 · essential 2 · constant 9 · instrs 0 · components 4
+refused: a flag given by a reference: cells 10 · essential 2 · constant 8 · instrs 0 · components 4

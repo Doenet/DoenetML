@@ -12,7 +12,7 @@ a graph inside a graph has its parent's ranges: cells 18 · essential 5 · const
 fixAxes given by a reference holds the ranges while it is set: cells 20 · essential 8 · constant 12 · instrs 0 · components 4
 a literal fixAxes holds the ranges: cells 13 · essential 0 · constant 13 · instrs 0 · components 2
 it is laid out as an image, its axes shown unless not: cells 18 · essential 8 · constant 10 · instrs 0 · components 3
-a tick label shows as its ticks unless given: cells 19 · essential 6 · constant 13 · instrs 0 · components 4
+a tick label shows as its ticks unless given: cells 18 · essential 6 · constant 12 · instrs 0 · components 4
 its axes are fixed when it is: cells 17 · essential 4 · constant 13 · instrs 0 · components 4
 its size, alignment and display mode, as given or by default: cells 18 · essential 8 · constant 10 · instrs 0 · components 3
 a grid of two positive numbers is its two spacings (ADR 0100): cells 33 · essential 16 · constant 17 · instrs 0 · components 5

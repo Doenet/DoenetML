@@ -17,7 +17,7 @@ a bare name inside a branch is private: it names nothing: cells 14 · essential 
 an extend of it is refused: cells 11 · essential 1 · constant 7 · instrs 3 · components 6
 hide hides what it shows: cells 14 · essential 2 · constant 12 · instrs 0 · components 5
 a case's name names no component, and says so: cells 14 · essential 1 · constant 9 · instrs 4 · components 8
-a path inside an interface name follows the branch: cells 42 · essential 14 · constant 19 · instrs 9 · components 20
+a path inside an interface name follows the branch: cells 41 · essential 14 · constant 18 · instrs 9 · components 20
 a boolean drives its choice: cells 14 · essential 1 · constant 9 · instrs 4 · components 7
 a condition reads another choice's interface read outside too: cells 38 · essential 4 · constant 17 · instrs 17 · components 19
 a name through a boxed choice is the missing value: cells 13 · essential 2 · constant 10 · instrs 1 · components 5
