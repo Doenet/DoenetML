@@ -13,6 +13,10 @@
  *
  * What the cells core cannot do through the interface:
  *
+ * `showReference` shows the references declared when the core is made
+ * (`options.references`), which the core compiles with the document as
+ * reference sites (`./showReference.ts`).
+ *
  * - grading (`getAnswers`, `getDocumentCredit`): the core keeps an answer's
  *   credit as last submitted, not the credit it would get if submitted now,
  *   so both reject and `capabilities.grading` is `false`;
@@ -20,8 +24,6 @@
  * - refused changes: the core does not report a change it refused, so
  *   `dispatchAction` resolves with none;
  * - flags: the core takes none, so `options.flags` is ignored;
- * - `showReference`: not yet, so it rejects, `capabilities.showReference` is
- *   `false`, and `options.references` is ignored;
  * - `notUnique`: the core resolves a path by its own rules, so a path
  *   resolves or is `notFound`.
  */
@@ -44,6 +46,7 @@ import { CellsBridge } from "./bridge";
 import { initCellsCore } from "./loadCellsCore";
 import { NONE } from "./table";
 import { propertiesOf, readProperty } from "./properties";
+import { referenceSites, showReference } from "./showReference";
 
 /** What the cells core's wasm can be initialized from. */
 export type CellsWasmSource = BufferSource | WebAssembly.Module;
@@ -90,7 +93,7 @@ export async function createCellsHeadlessCoreFactory({
 }
 
 async function createCellsHeadlessCore(
-    { doenetML, variantIndex = 1, savedState }: HeadlessCoreOptions,
+    { doenetML, variantIndex = 1, savedState, references }: HeadlessCoreOptions,
     memory: WebAssembly.Memory,
     dataFormatVersion: string,
 ): Promise<HeadlessCore> {
@@ -112,7 +115,19 @@ async function createCellsHeadlessCore(
     }
     // Every prop computed (`prune` off), not only those a renderer reads, so
     // `readProperties` reads any of them.
-    const core = new Core(dastJson, undefined, false, state, variantIndex);
+    // The references to show, compiled with the document and apart from it.
+    const declared = referenceSites(references);
+    const core = new Core(
+        dastJson,
+        undefined,
+        false,
+        state,
+        variantIndex,
+        undefined,
+        undefined,
+        undefined,
+        declared.sites.length > 0 ? JSON.stringify(declared.sites) : undefined,
+    );
     let bridge: CellsBridge;
     try {
         bridge = new CellsBridge(core, memory);
@@ -189,7 +204,7 @@ async function createCellsHeadlessCore(
         capabilities: {
             loadState: false,
             grading: false,
-            showReference: false,
+            showReference: true,
         },
         variantIndex:
             typeof variant?.index === "number" ? variant.index : variantIndex,
@@ -291,12 +306,19 @@ async function createCellsHeadlessCore(
             );
         },
 
-        // A stub, to be replaced by the cells core's own: it accepts
-        // `options.references` and ignores them.
-        async showReference() {
-            throw Error(
-                "showReference is not supported by the cells core yet (capabilities.showReference is false).",
-            );
+        async showReference(ref, at) {
+            live();
+            return showReference(bridge, declared, ref, at, (written) => {
+                if (
+                    !/^[A-Za-z_][\w-]*(\[\d+\])*(\.[A-Za-z_][\w-]*(\[\d+\])*)*$/.test(
+                        written,
+                    )
+                ) {
+                    return undefined;
+                }
+                const c = core.resolve_path(written);
+                return c === NONE ? undefined : c;
+            });
         },
 
         async getDiagnostics() {
