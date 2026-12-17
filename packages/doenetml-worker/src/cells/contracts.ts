@@ -9,12 +9,6 @@
  * checks it is an output (ADR 0019).
  */
 import { CellsTable, NONE } from "./table";
-import {
-    cellLayout,
-    rowLayout,
-    sideBySideLayout,
-    tabularLayout,
-} from "./layout";
 
 /** The blank expression the other cores show for an empty math. */
 const BLANK = "＿";
@@ -53,6 +47,12 @@ export class Reads {
     /** The element id of a component a prop names. */
     idOf(component: number): number {
         this.refs.add(component);
+        return this._idOf(component);
+    }
+
+    /** The element id of an ancestor a prop names (a side-by-side's
+     * `<sbsGroup>`): sent where it stands, not as shown under `c`. */
+    ancestorId(component: number): number {
         return this._idOf(component);
     }
 
@@ -647,22 +647,21 @@ export const SECTION_KINDS: [tag: string, word: string][] = [
     ["exercises", "Exercises"],
 ];
 
-/** Divisions drawn boxed unless `boxed="false"`, as in the current core. */
-const BOXED_BY_DEFAULT = new Set(["objectives"]);
-
-/** Whether a division of tag `tag` is drawn boxed: its own `boxed`, else
- * a cascade's `boxAll` when it is one of the cascade's steps (ADR 0062),
- * else its tag's default, as in the current core. */
-export function sectionBoxed(table: CellsTable, c: number, tag: string) {
-    if (table.attr(c, "boxed") !== null) return flag(table, c, "boxed");
+/** A division's `boxed` as written, and its cascade's `boxAll` when it is
+ * one of the cascade's steps (ADR 0062): the viewer draws the box from
+ * them and its type. */
+function boxedAttributes(table: CellsTable, c: number) {
     let p = table.parent(c);
     while (p !== null && TRANSPARENT.has(table.componentType(p))) {
         p = table.parent(p);
     }
-    if (p !== null && table.componentType(p) === "cascade") {
-        if (flag(table, p, "boxAll")) return true;
-    }
-    return BOXED_BY_DEFAULT.has(tag);
+    return {
+        boxed: table.attr(c, "boxed"),
+        cascadeBoxAll:
+            p !== null && table.componentType(p) === "cascade"
+                ? table.attr(p, "boxAll")
+                : null,
+    };
 }
 
 /** The types numbered among their sibling divisions: the core's types
@@ -1660,7 +1659,7 @@ export const CONTRACTS: Record<string, Contract> = {
                     preferred_form: "Global",
                 },
                 ...openState(r, c),
-                boxed: sectionBoxed(r.table, c, tag),
+                ...boxedAttributes(r.table, c),
             };
         },
         excludeChild: (table, _c, child) =>
@@ -1685,7 +1684,7 @@ export const CONTRACTS: Record<string, Contract> = {
                     preferred_form: "Global",
                 },
                 ...openState(r, c),
-                boxed: true,
+                ...boxedAttributes(r.table, c),
             };
         },
         excludeChild: (table, _c, child) =>
@@ -1703,52 +1702,36 @@ export const CONTRACTS: Record<string, Contract> = {
             return { url, targetId: refTarget(r, c) };
         },
     },
-    // Its panels' widths, margins, gap and alignments, in percent of the
-    // row, resolved from the attributes as written, its own or its
-    // `<sbsGroup>`'s (ADR 0089).
+    // Its panels' widths, margins and alignments as written, and the
+    // `<sbsGroup>` it sits in, whose own the viewer falls back on (ADR
+    // 0089): the viewer fits the panels to the row.
     sideBySide: {
         props: (r, c) => {
-            const { widths, margins, gapWidth, valigns } = sideBySideLayout(
-                r.table,
-                c,
-            );
-            return { widths, margins, gapWidth, valigns };
+            const g = parentOfType(r.table, c, "sbsGroup");
+            return {
+                ...writtenAttributes(r.table, c, PANEL_ATTRIBUTES),
+                sbsGroup: g === null ? null : r.ancestorId(g),
+            };
         },
     },
     stack: {},
-    // Its size, top border and columns; what its cells inherit of its
-    // alignment and borders reaches them (ADR 0089).
+    // Its size, alignment and borders as written, and its `<column>`s',
+    // which its rows and cells fall back on (ADR 0089).
     tabular: {
-        props: (r, c) => {
-            const { width, height, topBorder, numColumns, columnSpecs } =
-                tabularLayout(r.table, c);
-            return { width, height, topBorder, numColumns, columnSpecs };
-        },
+        props: (r, c) => ({
+            ...writtenAttributes(r.table, c, TABULAR_ATTRIBUTES),
+            columns: childComponents(r.table, c)
+                .filter((k) => r.table.componentType(k) === "column")
+                .map((k) => writtenAttributes(r.table, k, COLUMN_ATTRIBUTES)),
+        }),
     },
     // A spreadsheet shows as a table.
     spreadsheet: { name: () => "tabular" },
     row: {
-        props: (r, c) => {
-            const { startBorder, valign } = rowLayout(r.table, c);
-            // The renderer's names: `vAlign`, and `center` for the middle.
-            return {
-                startBorder,
-                vAlign: valign === "middle" ? "center" : valign,
-            };
-        },
+        props: (r, c) => writtenAttributes(r.table, c, ROW_ATTRIBUTES),
     },
     cell: {
-        props: (r, c) => {
-            const { bottomBorder, endBorder, colSpan, halign, inHeader } =
-                cellLayout(r.table, c);
-            return {
-                bottomBorder,
-                endBorder,
-                colspan: colSpan,
-                hAlign: halign,
-                header: inHeader,
-            };
-        },
+        props: (r, c) => writtenAttributes(r.table, c, CELL_ATTRIBUTES),
     },
     ul: {
         props: (r, c) => ({ listDepth: listDepth(r.table, c, "Ul") }),
@@ -1823,7 +1806,7 @@ export const CONTRACTS: Record<string, Contract> = {
                     preferred_form: "Global",
                 },
                 ...openState(r, c),
-                boxed: flag(r.table, c, "boxed"),
+                ...boxedAttributes(r.table, c),
             };
         },
         excludeChild: (table, _c, child) =>
@@ -2052,8 +2035,11 @@ export const CONTRACTS: Record<string, Contract> = {
             table.componentType(child) === "title",
     },
     // Its side-by-sides one above the other; each takes the group's
-    // `widths` when it gives none.
-    sbsGroup: { name: () => "stack" },
+    // widths, margins and alignments, as written, when it gives none.
+    sbsGroup: {
+        name: () => "stack",
+        props: (r, c) => writtenAttributes(r.table, c, PANEL_ATTRIBUTES),
+    },
     // The PreTeXt wrappers, drawn as their children.
     pretext: {},
     article: {},
@@ -2950,6 +2936,68 @@ const STATISTICS = [
 /** Whether a division may be collapsed, and whether it is open: its own
  * state, which a reader changes (`revealSection`, `closeSection`), while
  * it is collapsible, else always (ADR 0084). */
+/** The layout attributes of each container (ADR 0089), sent as written:
+ * the viewer resolves them (ADR 0120, step 5). */
+const PANEL_ATTRIBUTES = ["widths", "width", "margins", "valigns", "valign"];
+const TABULAR_ATTRIBUTES = [
+    "width",
+    "height",
+    "halign",
+    "valign",
+    "topBorder",
+    "startBorder",
+    "bottomBorder",
+    "endBorder",
+];
+const COLUMN_ATTRIBUTES = ["width", "halign", "topBorder", "endBorder"];
+const ROW_ATTRIBUTES = [
+    "halign",
+    "valign",
+    "startBorder",
+    "bottomBorder",
+    "header",
+];
+const CELL_ATTRIBUTES = ["halign", "bottomBorder", "endBorder", "colSpan"];
+
+/** Each of `names` as `c` writes it, else as the element it copies
+ * writes it; null when neither does. */
+function writtenAttributes(
+    table: CellsTable,
+    c: number,
+    names: string[],
+): Record<string, string | null> {
+    return Object.fromEntries(
+        names.map((name) => [name, table.attrThrough(c, name)]),
+    );
+}
+
+/** The component children of `c`, looked through those that stand as
+ * their children. */
+export function childComponents(table: CellsTable, c: number): number[] {
+    return table.children(c).flatMap((child) => {
+        if (!("component" in child)) return [];
+        const k = child.component;
+        return TRANSPARENT.has(table.componentType(k))
+            ? childComponents(table, k)
+            : [k];
+    });
+}
+
+/** The nearest component above `c` that is not looked through, if it is
+ * of `type`. */
+export function parentOfType(
+    table: CellsTable,
+    c: number,
+    type: string,
+): number | null {
+    for (let p = table.parent(c); p !== null; p = table.parent(p)) {
+        const t = table.componentType(p);
+        if (t === type) return p;
+        if (!TRANSPARENT.has(t)) return null;
+    }
+    return null;
+}
+
 function openState(r: Reads, c: number) {
     const collapsible = r.bool(c, "collapsible");
     return { collapsible, open: !collapsible || r.bool(c, "openState") };

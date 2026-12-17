@@ -1760,24 +1760,32 @@ describe("sectioning and document-structure blocks", () => {
 </section>`);
         const divisions = all("division").map((e) => {
             const p = (e.data as any).props;
-            return [p.divisionType, p.xrefLabel.label, p.codeNumber, p.boxed];
+            return [p.divisionType, p.xrefLabel.label, p.codeNumber];
         });
         expect(divisions).toEqual([
-            ["section", "Section", "1", false],
-            ["theorem", "Theorem", "1", false],
-            ["subsection", "Section", "1.2", false],
-            ["objectives", "Objectives", "3", true],
-            ["problems", "Problems", "4", false],
-            ["problem", "Problem", "1", false],
-            ["part", "Part", "1", false],
-            ["part", "Part", "2", false],
-            ["question", "Question", "5", false],
-            ["definition", "Definition", "6", false],
-            ["note", "Note", "7", false],
-            ["paragraphs", "Paragraphs", "8", false],
-            ["activity", "Activity", "9", false],
-            ["exercises", "Exercises", "10", false],
+            ["section", "Section", "1"],
+            ["theorem", "Theorem", "1"],
+            ["subsection", "Section", "1.2"],
+            ["objectives", "Objectives", "3"],
+            ["problems", "Problems", "4"],
+            ["problem", "Problem", "1"],
+            ["part", "Part", "1"],
+            ["part", "Part", "2"],
+            ["question", "Question", "5"],
+            ["definition", "Definition", "6"],
+            ["note", "Note", "7"],
+            ["paragraphs", "Paragraphs", "8"],
+            ["activity", "Activity", "9"],
+            ["exercises", "Exercises", "10"],
         ]);
+        // Its box as written: the viewer draws an objectives boxed unless
+        // it says otherwise.
+        for (const e of all("division")) {
+            expect((e.data as any).props).toMatchObject({
+                boxed: null,
+                cascadeBoxAll: null,
+            });
+        }
         // A statement and an introduction are elements of their own.
         expect(all("statement")).toHaveLength(1);
         expect(all("introduction")).toHaveLength(1);
@@ -1804,14 +1812,14 @@ describe("sectioning and document-structure blocks", () => {
             divisionType: "proof",
             xrefLabel: { label: "Proof" },
             collapsible: true,
-            boxed: false,
+            boxed: null,
             open: false,
         });
         const [title] = ids("title");
         expect(props("proof", 1)).toMatchObject({
             title,
             xrefLabel: { label: "" },
-            boxed: true,
+            boxed: "",
             open: true,
         });
         expect(childIds("proof", 1)).not.toContain(title);
@@ -2001,42 +2009,52 @@ describe("the layout containers and the formatted values", () => {
         expect(all("tabular")).toHaveLength(2);
     });
 
-    it("draws an sbsGroup as a stack whose side-by-sides share its widths", async () => {
+    it("draws an sbsGroup as a stack its side-by-sides name", async () => {
         const { all, props } = await open(`<sbsGroup widths="30% 70%">
 <sideBySide><p>a</p><p>b</p></sideBySide>
 <sideBySide widths="50% 50%"><p>c</p><p>d</p></sideBySide>
 </sbsGroup>`);
         expect(all("sbsGroup")).toEqual([]);
-        expect(all("stack")).toHaveLength(1);
-        const top = ["top", "top"];
+        const [stack] = all("stack");
+        const none = {
+            widths: null,
+            width: null,
+            margins: null,
+            valigns: null,
+            valign: null,
+        };
+        expect(props("stack")).toEqual([{ ...none, widths: "30% 70%" }]);
         expect(props("sideBySide")).toEqual([
-            { widths: [30, 70], margins: [0, 0], gapWidth: 0, valigns: top },
-            { widths: [50, 50], margins: [0, 0], gapWidth: 0, valigns: top },
+            { ...none, sbsGroup: stack.data.id },
+            { ...none, widths: "50% 50%", sbsGroup: stack.data.id },
         ]);
     });
 
-    it("hands a side-by-side's layout attributes to the renderer, resolved (ADR 0089)", async () => {
+    it("hands a side-by-side's layout attributes to the renderer as written (ADR 0089)", async () => {
         const { props } = await open(`<sbsGroup margins="5%" valigns="bottom">
 <sideBySide width="20%"><p>a</p><p>b</p></sideBySide>
 <sideBySide widths="30% 40%" margins="2% 3%" valign="Middle"><p>c</p><p>d</p></sideBySide>
 </sbsGroup>
 <sideBySide widths="25% 25%" margins="5% 5%"><p>e</p><p>f</p></sideBySide>`);
         const [first, second, third] = props("sideBySide") as any[];
-        // Each panel 20%, between the group's margins; what is left of the
-        // row, the gap between the two.
-        expect(first.widths).toEqual([20, 20]);
-        expect(first.margins).toEqual([5, 5]);
-        expect(first.gapWidth).toBeCloseTo(40);
-        expect(first.valigns).toEqual(["bottom", "top"]);
-        expect(second.widths).toEqual([30, 40]);
-        expect(second.margins).toEqual([2, 3]);
-        expect(second.gapWidth).toBeCloseTo(20);
-        expect(second.valigns).toEqual(["middle", "middle"]);
-        // 25 + 25 + 2 × (5 + 5) is 70: what is left goes between them.
-        expect(third.gapWidth).toBeCloseTo(30);
+        expect(props("stack")[0]).toMatchObject({
+            margins: "5%",
+            valigns: "bottom",
+        });
+        expect(first).toMatchObject({ width: "20%", margins: null });
+        expect(second).toMatchObject({
+            widths: "30% 40%",
+            margins: "2% 3%",
+            valign: "Middle",
+        });
+        expect(third).toMatchObject({
+            widths: "25% 25%",
+            margins: "5% 5%",
+            sbsGroup: null,
+        });
     });
 
-    it("hands a tabular's alignment and borders to its rows and cells, inherited (ADR 0089)", async () => {
+    it("hands a tabular's, its columns', rows' and cells' layout attributes to the renderer as written (ADR 0089)", async () => {
         const { props } =
             await open(`<tabular width="80%" halign="end" topBorder="minor" bottomBorder="medium">
 <column width="25%"/><column halign="center" endBorder="major"/>
@@ -2045,68 +2063,50 @@ describe("the layout containers and the formatted values", () => {
 </row>
 <row halign="start"><cell colSpan="2" bottomBorder="none">C</cell><cell>D</cell></row>
 </tabular>`);
+        const none = { halign: null, topBorder: null, endBorder: null };
         expect(props("tabular")).toEqual([
             {
-                width: { size: 80, isAbsolute: false },
+                width: "80%",
                 height: null,
+                halign: "end",
+                valign: null,
                 topBorder: "minor",
-                numColumns: 3,
-                columnSpecs: [
-                    {
-                        width: { size: 25, isAbsolute: false },
-                        halign: null,
-                        topBorder: null,
-                        endBorder: null,
-                    },
+                startBorder: null,
+                bottomBorder: "medium",
+                endBorder: null,
+                columns: [
+                    { ...none, width: "25%" },
                     {
                         width: null,
                         halign: "center",
                         topBorder: null,
                         endBorder: "major",
                     },
-                    {
-                        width: null,
-                        halign: null,
-                        topBorder: null,
-                        endBorder: null,
-                    },
                 ],
             },
         ]);
         expect(props("row")).toEqual([
-            { startBorder: "minor", vAlign: "top" },
-            { startBorder: "none", vAlign: "center" },
+            {
+                halign: null,
+                valign: "top",
+                startBorder: "minor",
+                bottomBorder: null,
+                header: "",
+            },
+            {
+                halign: "start",
+                valign: null,
+                startBorder: null,
+                bottomBorder: null,
+                header: null,
+            },
         ]);
+        const cell = { halign: null, bottomBorder: null, endBorder: null };
         expect(props("cell")).toEqual([
-            {
-                bottomBorder: "medium",
-                endBorder: "none",
-                colspan: 1,
-                hAlign: "end",
-                header: true,
-            },
-            {
-                bottomBorder: "medium",
-                endBorder: "major",
-                colspan: 1,
-                hAlign: "center",
-                header: true,
-            },
-            // Spanning both columns: the last one's end border.
-            {
-                bottomBorder: "none",
-                endBorder: "major",
-                colspan: 2,
-                hAlign: "start",
-                header: false,
-            },
-            {
-                bottomBorder: "medium",
-                endBorder: "none",
-                colspan: 1,
-                hAlign: "start",
-                header: false,
-            },
+            { ...cell, colSpan: null },
+            { ...cell, colSpan: null },
+            { ...cell, bottomBorder: "none", colSpan: "2" },
+            { ...cell, colSpan: null },
         ]);
     });
 
@@ -2727,9 +2727,15 @@ describe("a cascade (ADR 0062)", () => {
         const [cascade, message] = byName(root, "div");
         expect(message).toBeDefined();
         const divisions = byName(root, "division");
-        expect(divisions.map((d) => (d.data as any).props.boxed)).toEqual([
-            true,
-            false,
+        // Each step's box as written, and the cascade's `boxAll`.
+        expect(
+            divisions.map((d) => {
+                const { boxed, cascadeBoxAll } = (d.data as any).props;
+                return [boxed, cascadeBoxAll];
+            }),
+        ).toEqual([
+            [null, ""],
+            ["false", ""],
         ]);
         // The held-back step keeps its heading and shows nothing it holds.
         const kids = (e: (typeof divisions)[number]) =>

@@ -1,14 +1,15 @@
 /**
- * The layout of a `<sideBySide>`, an `<sbsGroup>` and a `<tabular>`,
- * resolved from their literal attributes (ADR 0089). They are presentation,
- * not state: the core accepts them as written and keeps no cell for them,
- * and this module resolves them the way the current core's state variables
- * do (`SideBySide.js`, `Tabular.js`, `Row.js`, `Cell.js`, `Col.js`), so the
- * renderer draws what an author wrote and the parity adapter reads the same
- * values the current core's tests read.
+ * The layout of a `<sideBySide>`, an `<sbsGroup>`, a `<tabular>` and a
+ * division's box, resolved from their literal attributes (ADR 0089). They
+ * are presentation, not state: the core accepts them as written and keeps
+ * no cell for them, and this module resolves them the way the current
+ * core's state variables do (`SideBySide.js`, `Tabular.js`, `Row.js`,
+ * `Cell.js`, `Col.js`), so the parity adapter reads the same values the
+ * current core's tests read. The bridge sends the attributes as written;
+ * the prototype resolves them for itself (its `_layout.ts`).
  */
 import { CellsTable } from "./table";
-import { TRANSPARENT } from "./contracts";
+import { childComponents, parentOfType } from "./contracts";
 
 /** A size as written: a number and whether its unit is absolute. */
 export type Size = { size: number; isAbsolute: boolean };
@@ -58,33 +59,6 @@ function sizeList(text: string): (Size | null)[] {
  * the core's lint gives). */
 function sizeNumber(size: Size | null | undefined): number | null {
     return size && Number.isFinite(size.size) ? size.size : null;
-}
-
-/** The component children of `c`, looked through those that stand as
- * their children. */
-function childComponents(table: CellsTable, c: number): number[] {
-    return table.children(c).flatMap((child) => {
-        if (!("component" in child)) return [];
-        const k = child.component;
-        return TRANSPARENT.has(table.componentType(k))
-            ? childComponents(table, k)
-            : [k];
-    });
-}
-
-/** The nearest component above `c` that is not looked through, if it is
- * of `type`. */
-function parentOfType(
-    table: CellsTable,
-    c: number,
-    type: string,
-): number | null {
-    for (let p = table.parent(c); p !== null; p = table.parent(p)) {
-        const t = table.componentType(p);
-        if (t === type) return p;
-        if (!TRANSPARENT.has(t)) return null;
-    }
-    return null;
 }
 
 const VALIGNS = ["top", "middle", "bottom"];
@@ -502,4 +476,21 @@ export function cellLayout(table: CellsTable, cell: number) {
         endBorder,
         inHeader: row !== null && rowLayout(table, row).header,
     };
+}
+
+/** Divisions drawn boxed unless `boxed="false"`, as in the current core. */
+const BOXED_BY_DEFAULT = new Set(["objectives"]);
+
+/** Whether a division of tag `tag` is drawn boxed: its own `boxed`, else
+ * a cascade's `boxAll` when it is one of the cascade's steps (ADR 0062),
+ * else its tag's default, as in the current core. */
+export function sectionBoxed(table: CellsTable, c: number, tag: string) {
+    const on = (k: number, name: string) => {
+        const text = table.attr(k, name);
+        return text !== null && text.trim().toLowerCase() !== "false";
+    };
+    if (table.attr(c, "boxed") !== null) return on(c, "boxed");
+    const p = parentOfType(table, c, "cascade");
+    if (p !== null && on(p, "boxAll")) return true;
+    return BOXED_BY_DEFAULT.has(tag);
 }

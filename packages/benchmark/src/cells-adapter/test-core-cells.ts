@@ -39,7 +39,6 @@ import {
     label,
     pointLabelPosition,
     SECTION_KINDS,
-    sectionBoxed,
     TRANSPARENT,
     childrenLatex,
     displaySettings,
@@ -69,6 +68,7 @@ import {
     PanelLayout,
     rowLayout,
     sbsGroupLayout,
+    sectionBoxed,
     sideBySideLayout,
     tabularLayout,
 } from "../../../doenetml-worker/src/cells/layout";
