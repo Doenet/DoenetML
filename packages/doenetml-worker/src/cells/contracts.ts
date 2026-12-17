@@ -452,14 +452,16 @@ function labelChildren(table: CellsTable, c: number): number[] {
 }
 
 /** A graph's axis label `tag` (`xLabel` or `yLabel`): the text of its
- * last such child, as a `<label>`'s, and whether it holds LaTeX; empty
+ * last such child not hidden, as a `<label>`'s, and whether it holds LaTeX; empty
  * when it has none. */
 function axisLabel(
     r: Reads,
     c: number,
     tag: "xLabel" | "yLabel",
 ): Record<string, unknown> {
-    const labels = childrenOfType(r.table, c, tag);
+    const labels = childrenOfType(r.table, c, tag).filter(
+        (k) => !hiddenByHide(r.table, k),
+    );
     const text = labels.length
         ? labelValue(r.table, labels[labels.length - 1])
         : "";

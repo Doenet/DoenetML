@@ -831,10 +831,15 @@ function coreActs(names: string[]): Record<string, Resolver> {
     );
 }
 
-/** A value's drag in a graph, as the current core's `moveText`, `moveMath`
- * and `moveNumber`: its anchor, a point (`anchorX`, `anchorY`), for every
- * type that has one. */
-const ANCHOR_MOVES = new Set(["moveText", "moveMath", "moveNumber"]);
+/** A value's drag in a graph, as the current core's `moveText`, `moveMath`,
+ * `moveNumber` and `moveLabel` (a label placed in a graph, #3344): its
+ * anchor, a point (`anchorX`, `anchorY`), for every type that has one. */
+const ANCHOR_MOVES = new Set([
+    "moveText",
+    "moveMath",
+    "moveNumber",
+    "moveLabel",
+]);
 
 function moveAnchor(
     t: CellsTable,
