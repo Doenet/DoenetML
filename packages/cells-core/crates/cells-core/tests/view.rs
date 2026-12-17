@@ -149,7 +149,8 @@ fn a_division_names_its_title_and_does_not_show_it_as_a_child() {
 #[test]
 fn a_list_is_separated_by_commas() {
     let doc =
-        load(r#"<p name="p"><group asList><em>a</em><em>b</em><em>c</em></group></p>"#).unwrap();
+        load(r#"<p name="p"><group displayWithCommas><em>a</em><em>b</em><em>c</em></group></p>"#)
+            .unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "p") else {
         panic!("a paragraph");
