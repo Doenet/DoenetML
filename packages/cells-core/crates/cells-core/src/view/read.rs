@@ -84,6 +84,13 @@ impl<'d> Reader<'d> {
         self.ids.get(c.index()).copied().filter(|&id| id != NO_ID)
     }
 
+    /// The element id of an ancestor a prop names (a side-by-side's
+    /// `<sbsGroup>`): sent where it stands, not as shown under the element
+    /// the prop is of, so not recorded.
+    pub(crate) fn ancestor_id(&self, c: CompIdx) -> Option<u32> {
+        self.ids.get(c.index()).copied().filter(|&id| id != NO_ID)
+    }
+
     /// The cell of the single-cell prop `name` of `c`, or none when its
     /// type has no such prop.
     pub(crate) fn prop_cell(&self, c: CompIdx, name: &str) -> Option<CellIdx> {

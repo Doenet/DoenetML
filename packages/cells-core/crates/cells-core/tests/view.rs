@@ -256,3 +256,55 @@ fn shuffled_choices_are_sent_and_numbered_as_shown() {
     sorted.sort_unstable();
     assert_eq!(sent, sorted);
 }
+
+/// The layout containers' attributes are sent as written, and the viewer
+/// resolves them (ADR 0089): a side-by-side names the `<sbsGroup>` it sits
+/// in, whose element carries the group's own, and a tabular carries its
+/// `<column>`s'.
+#[test]
+fn layout_attributes_are_sent_as_written() {
+    let doc = load(
+        r#"<sbsGroup name="g" widths="30% 70%">
+<sideBySide name="sbs" margins="2%"><p>a</p><p>b</p></sideBySide>
+</sbsGroup>
+<sideBySide name="alone"><p>c</p></sideBySide>
+<tabular name="t" width="80%" topBorder="Minor">
+<column width="25%"/><column halign="center"/>
+<row name="r" header><cell name="c" colSpan="2">A</cell></row>
+</tabular>
+<section name="s" boxed="false"/>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let group = element(&root, &view, &doc, "g");
+    let FlatDastElement::Element { name, data, .. } = group else {
+        panic!("an error box");
+    };
+    assert_eq!(name, "stack");
+    assert_eq!(data.props["widths"], "30% 70%");
+    assert_eq!(data.props["margins"], Value::Null);
+    let sbs = props(element(&root, &view, &doc, "sbs"));
+    assert_eq!(sbs["margins"], "2%");
+    assert_eq!(sbs["widths"], Value::Null);
+    assert_eq!(sbs["sbsGroup"], data.id);
+    assert_eq!(
+        props(element(&root, &view, &doc, "alone"))["sbsGroup"],
+        Value::Null
+    );
+    let t = props(element(&root, &view, &doc, "t"));
+    assert_eq!(t["width"], "80%");
+    assert_eq!(t["topBorder"], "Minor");
+    assert_eq!(t["height"], Value::Null);
+    assert_eq!(
+        t["columns"],
+        serde_json::json!([
+            { "width": "25%", "halign": null, "topBorder": null, "endBorder": null },
+            { "width": null, "halign": "center", "topBorder": null, "endBorder": null },
+        ])
+    );
+    assert_eq!(props(element(&root, &view, &doc, "r"))["header"], "");
+    assert_eq!(props(element(&root, &view, &doc, "c"))["colSpan"], "2");
+    let s = props(element(&root, &view, &doc, "s"));
+    assert_eq!(s["boxed"], "false");
+    assert_eq!(s["cascadeBoxAll"], Value::Null);
+}

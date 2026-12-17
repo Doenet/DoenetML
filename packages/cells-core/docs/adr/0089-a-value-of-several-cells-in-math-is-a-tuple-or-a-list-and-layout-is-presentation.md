@@ -81,14 +81,16 @@ none of their 38 tests.
    `startBorder` and `bottomBorder`; a `<cell>`'s `halign`, `bottomBorder`,
    `endBorder` and `colSpan`; and a new `<col>`'s `width`, `halign`,
    `topBorder` and `endBorder` (a tabular's column, which draws nothing
-   itself) are each type's `presentation`, no state: the bridge resolves
-   them from the attributes as written and hands the renderer what the
-   current core's state variables would be (`cells/layout.ts`: a panel's
-   width, margins, gap and alignment, with an sbsGroup's for what a
-   side-by-side gives none of; a cell's alignment and borders from the
-   cell, its row, its column and the tabular, in PreTeXt's order), and
-   the parity adapter reads the same. So an attribute never silently does
-   nothing (ADR 0021):
+   itself) are each type's `presentation`, no state: the core sends them
+   as written, a side-by-side with the id of the `<sbsGroup>` it sits in
+   and a tabular with its columns', and the viewer resolves them to what
+   the current core's state variables would be (the prototype's
+   `_layout.ts`: a panel's width, margins, gap and alignment, with an
+   sbsGroup's for what a side-by-side gives none of; a cell's alignment
+   and borders from the cell, its row, its column and the tabular, in
+   PreTeXt's order). The parity adapter resolves the same through
+   `cells/layout.ts`. So an attribute never silently does nothing (ADR
+   0021):
    - A reference in one of them would do nothing, as the renderer reads
      only what is written: it is refused on its element (`cells-banned`,
      `layout::literal_layout`, in the unread check). No reference names
@@ -142,8 +144,14 @@ none of their 38 tests.
 Done 2026-11-26. Decisions 1 to 3 tested by `math.spec.rs`,
 `number.spec.rs`, `tests/math_multi_cell.rs` and `tests/principles.rs`,
 decision 4 by `tests/math_functions.rs`,
-decision 5 by `components/containers/layout.rs`'s tests and the bridge's
-(`bridge.test.ts`).
+decision 5 by `components/containers/layout.rs`'s tests, the bridge's
+(`bridge.test.ts`) and the prototype's (`test/layout.test.ts`,
+`test/layout-render.test.tsx`).
+
+2026-12-17: the layout attributes are sent as written and the viewer
+resolves them (ADR 0120, step 5): what needs only the attributes, not
+the document's state, is the viewer's. A division's `boxed` is sent the
+same way, with its cascade's `boxAll`.
 
 2026-12-01 (sweep 5, inputs): one reference alone to a value of several
 cells, read as the tuple of them with nothing applied (`<mathInput

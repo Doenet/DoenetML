@@ -12,7 +12,7 @@ use crate::components::ComponentType;
 use crate::document::{Child, CompIdx, Document};
 
 use super::inputs;
-use super::layout;
+use super::kinds::{TRANSPARENT, is};
 use super::read::{Reader, children_of_type, flag, is_tag, prop_cell, shown_parent};
 use super::values::js_number;
 
@@ -296,24 +296,33 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-            // Layout (ADR 0089): resolved from the literal attributes.
+            // Layout (ADR 0089): the attributes as written, which the viewer
+            // resolves.
             (
                 "sideBySide",
                 Contract {
-                    props: Some(|r, c| props_of(layout::side_by_side_props(r.doc, c))),
+                    props: Some(side_by_side_props),
                     ..Contract::default()
                 },
             ),
             plain("stack"),
             // Its side-by-sides one above the other; each takes the
-            // group's `widths` when it gives none.
-            named("sbsGroup", "stack"),
-            // Its size, top border and columns; what its cells inherit of
-            // its alignment and borders reaches them.
+            // group's widths, margins and alignments, as written, when it
+            // gives none.
+            (
+                "sbsGroup",
+                Contract {
+                    name: Some("stack"),
+                    props: Some(|r, c| written(r.doc, c, PANEL_ATTRIBUTES)),
+                    ..Contract::default()
+                },
+            ),
+            // Its size, alignment and borders, and its `<column>`s', which
+            // its rows and cells fall back on.
             (
                 "tabular",
                 Contract {
-                    props: Some(|r, c| props_of(layout::tabular_props(r.doc, c))),
+                    props: Some(tabular_props),
                     ..Contract::default()
                 },
             ),
@@ -322,14 +331,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "row",
                 Contract {
-                    props: Some(|r, c| props_of(layout::row_props(r.doc, c))),
+                    props: Some(|r, c| written(r.doc, c, ROW_ATTRIBUTES)),
                     ..Contract::default()
                 },
             ),
             (
                 "cell",
                 Contract {
-                    props: Some(|r, c| props_of(layout::cell_props(r.doc, c))),
+                    props: Some(|r, c| written(r.doc, c, CELL_ATTRIBUTES)),
                     ..Contract::default()
                 },
             ),
@@ -441,20 +450,15 @@ fn section_depth(doc: &Document, c: CompIdx) -> usize {
     depth
 }
 
-/// Whether a division of tag `tag` is drawn boxed: its own `boxed`, else a
-/// cascade's `boxAll` when it is one of the cascade's steps (ADR 0062),
-/// else its tag's default, as in the current core.
-fn section_boxed(doc: &Document, c: CompIdx, tag: &str) -> bool {
-    if doc.attr_text(c, "boxed").is_some() {
-        return flag(doc, c, "boxed");
-    }
-    if let Some(p) = shown_parent(doc, c)
-        && is_tag(doc, p, "cascade")
-        && flag(doc, p, "boxAll")
-    {
-        return true;
-    }
-    tag == "objectives"
+/// A division's `boxed` as written, and its cascade's `boxAll` when it is
+/// one of the cascade's steps (ADR 0062): the viewer draws the box from
+/// them and its type.
+fn boxed_attributes(doc: &Document, c: CompIdx, out: &mut Props) {
+    let box_all = shown_parent(doc, c)
+        .filter(|&p| is_tag(doc, p, "cascade"))
+        .and_then(|p| doc.attr_text(p, "boxAll"));
+    out.insert("boxed".into(), doc.attr_text(c, "boxed").into());
+    out.insert("cascadeBoxAll".into(), box_all.into());
 }
 
 /// A division's `collapsible` and `open`.
@@ -471,7 +475,6 @@ fn division_props(
     number: &str,
     division_type: &str,
     label: String,
-    boxed: bool,
 ) -> Props {
     let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
     let mut out = props([
@@ -491,7 +494,7 @@ fn division_props(
         ),
     ]);
     open_state(r, c, &mut out);
-    out.insert("boxed".into(), boxed.into());
+    boxed_attributes(r.doc, c, &mut out);
     out
 }
 
@@ -504,14 +507,13 @@ fn section_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .copied()
         .unwrap_or(("section", "Section"));
     let label = r.word(tag, word);
-    let boxed = section_boxed(r.doc, c, tag);
-    division_props(r, c, &number, tag, label, boxed)
+    division_props(r, c, &number, tag, label)
 }
 
 fn aside_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let number = section_number(r, c);
     let label = r.word("aside", "Aside");
-    division_props(r, c, &number, "aside", label, true)
+    division_props(r, c, &number, "aside", label)
 }
 
 fn proof_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -521,9 +523,8 @@ fn proof_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     } else {
         r.word("proof", "Proof")
     };
-    let boxed = flag(r.doc, c, "boxed");
     // A proof is unnumbered: its label's idents are empty.
-    division_props(r, c, "", "proof", label, boxed)
+    division_props(r, c, "", "proof", label)
 }
 
 /// A table's title, its number (shared with the figures' counter, ADR
@@ -563,11 +564,85 @@ fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// Props from name and value pairs.
-fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
+/// The layout attributes of each container (ADR 0089), sent as written:
+/// the viewer resolves them (ADR 0120, step 5).
+const PANEL_ATTRIBUTES: &[&str] = &["widths", "width", "margins", "valigns", "valign"];
+const TABULAR_ATTRIBUTES: &[&str] = &[
+    "width",
+    "height",
+    "halign",
+    "valign",
+    "topBorder",
+    "startBorder",
+    "bottomBorder",
+    "endBorder",
+];
+const COLUMN_ATTRIBUTES: &[&str] = &["width", "halign", "topBorder", "endBorder"];
+const ROW_ATTRIBUTES: &[&str] = &["halign", "valign", "startBorder", "bottomBorder", "header"];
+const CELL_ATTRIBUTES: &[&str] = &["halign", "bottomBorder", "endBorder", "colSpan"];
+
+/// Each of `names` as `c` writes it, else as the component it copies
+/// writes it; null when neither does.
+fn written(doc: &Document, c: CompIdx, names: &[&str]) -> Props {
+    names
+        .iter()
+        .map(|&name| (name.to_string(), doc.attr_through(c, name).into()))
         .collect()
+}
+
+/// The component children of `c`, looked through those that stand as
+/// their children.
+fn child_components(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+    let mut out = Vec::new();
+    for child in doc.children(c) {
+        if let Child::Component(k) = child {
+            if is(doc.component_type(k), TRANSPARENT) {
+                out.extend(child_components(doc, k));
+            } else {
+                out.push(k);
+            }
+        }
+    }
+    out
+}
+
+/// The nearest component above `c` that is not looked through, if it is
+/// of type `tag`.
+fn parent_of_type(doc: &Document, c: CompIdx, tag: &str) -> Option<CompIdx> {
+    let mut p = doc.parent(c);
+    while let Some(at) = p {
+        if is_tag(doc, at, tag) {
+            return Some(at);
+        }
+        if !is(doc.component_type(at), TRANSPARENT) {
+            return None;
+        }
+        p = doc.parent(at);
+    }
+    None
+}
+
+/// A side-by-side's widths, margins and alignments as written, and the
+/// `<sbsGroup>` it sits in, whose own the viewer falls back on.
+fn side_by_side_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let mut out = written(r.doc, c, PANEL_ATTRIBUTES);
+    let group = parent_of_type(r.doc, c, "sbsGroup").and_then(|g| r.ancestor_id(g));
+    out.insert("sbsGroup".into(), group.into());
+    out
+}
+
+/// A tabular's size, alignment and borders as written, and each of its
+/// `<column>`s'.
+fn tabular_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let doc = r.doc;
+    let mut out = written(doc, c, TABULAR_ATTRIBUTES);
+    let columns: Vec<Value> = child_components(doc, c)
+        .into_iter()
+        .filter(|&k| is_tag(doc, k, "column"))
+        .map(|k| Value::Object(written(doc, k, COLUMN_ATTRIBUTES).into_iter().collect()))
+        .collect();
+    out.insert("columns".into(), columns.into());
+    out
 }
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
