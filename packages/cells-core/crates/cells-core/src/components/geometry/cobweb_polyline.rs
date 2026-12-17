@@ -81,6 +81,8 @@ component! {
         // iterate values, `x_0` the initial point's `x` and `x_k` vertex
         // `2 k - 1`'s `y`: each the missing value past its length.
         sequences: [correctVertices, iterateValues],
+        // As many iterate values as `numIterateValues` says.
+        sequence_live: [iterateValues: numIterateValues],
     }
     alternate_names {
         numVertices: numPoints,

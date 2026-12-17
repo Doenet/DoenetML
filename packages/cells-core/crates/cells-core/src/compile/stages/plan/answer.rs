@@ -1693,6 +1693,9 @@ impl<'a> Planning<'a> {
         responses: &[((u32, ElemId), ElemId)],
     ) -> Result<()> {
         let d = self.rd.dast;
+        // A list (a cobweb's vertices) would be a varying number of
+        // responses, which saved state and the response API do not hold
+        // (#3412).
         let refused = || {
             Error::Unsupported(
                 "a <considerAsResponses> naming other than an input or a point, number, boolean or math"

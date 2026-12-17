@@ -32,6 +32,48 @@ spec! {
         expect { "a.animationOn" = 0 }
     }
 
+    case "the host's clock steps it: once per interval passed, from when it learned the time" {
+        doenet r#"<number name="n">1</number>
+                  <animateFromSequence name="a" target="$n" from="1" to="4" animationInterval="250"/>"#;
+        // Off, the time changes nothing.
+        act("a", "animateTo", [1000])
+        expect { "a.lastStepAt" = f64::NAN, "n.value" = 1 }
+        act("a", "startAnimation")
+        // The first time it hears is when it started.
+        act("a", "animateTo", [1000])
+        expect { "a.lastStepAt" = 1000, "n.value" = 1 }
+        // Not yet due.
+        act("a", "animateTo", [1249])
+        expect { "a.lastStepAt" = 1000, "n.value" = 1 }
+        // Due at 1250; called late, it counts from when the step was due.
+        act("a", "animateTo", [1300])
+        expect { "a.lastStepAt" = 1250, "n.value" = 2 }
+        act("a", "animateTo", [1800])
+        expect { "a.lastStepAt" = 1500, "n.value" = 3 }
+        act("a", "animateTo", [1800])
+        expect { "a.lastStepAt" = 1750, "n.value" = 4 }
+        act("a", "animateTo", [1800])
+        expect { "a.lastStepAt" = 1750, "n.value" = 4 }
+        // Started again, it forgets when it last stepped.
+        act("a", "stopAnimation")
+        act("a", "animateTo", [9000])
+        expect { "a.lastStepAt" = 1750, "n.value" = 4 }
+        act("a", "startAnimation")
+        expect { "a.lastStepAt" = f64::NAN }
+        act("a", "animateTo", [9000])
+        expect { "a.lastStepAt" = 9000, "n.value" = 4 }
+    }
+
+    case "far behind the clock, it takes one step and goes on from now" {
+        doenet r#"<number name="n">1</number>
+                  <animateFromSequence name="a" target="$n" from="1" to="4" animationInterval="10" animationOn/>"#;
+        act("a", "animateTo", [0])
+        act("a", "animateTo", [20000])
+        expect { "a.lastStepAt" = 20000, "n.value" = 2 }
+        act("a", "animateTo", [20009])
+        expect { "n.value" = 2 }
+    }
+
     case "starts from the value nearest its target's" {
         doenet r#"<number name="n">5.4</number>
                   <animateFromSequence name="a" target="$n" from="2" to="10" step="2"/>"#;
