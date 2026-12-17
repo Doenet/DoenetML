@@ -201,8 +201,10 @@ function inGraph(bridge: CellsBridge, at: number): boolean {
     return false;
 }
 
-/** What component `c` is: its `value`, or its `coords`; one with neither
- * that holds others stands for what it holds. */
+/** What component `c` is: its `value`, or its `coords` (a point's) or
+ * `displacement` (a vector's) where it has no `value`; one with none of
+ * them that holds others stands for what it holds, as the JavaScript
+ * core's `valueOf`. */
 function valuesOf(
     core: Core,
     table: CellsBridge["table"],
@@ -210,7 +212,7 @@ function valuesOf(
 ): HeadlessReferenceValue[] {
     const componentType = table.componentType(c);
     const properties = propertiesOf(componentType);
-    for (const name of ["value", "coords"]) {
+    for (const name of ["value", "coords", "displacement"]) {
         const property = properties.get(name);
         if (property === undefined) continue;
         const value = readProperty(core, table, c, name, property);
