@@ -1456,8 +1456,8 @@ them (a change to it changes the displacement), and an index selects one: `$v[2]
 change to it scales the vector from its tail, keeping its direction, and a negative one is
 refused.
 
-The names `$v.x1`, `$v.x2`, `$v.x3` are not part of this statement: entry names like these are
-deprecated in favor of the index form (#3284).
+The names `$v.x1`, `$v.x2`, `$v.x3` are not part of this statement: they are entry names,
+deprecated in favor of the index form, as PROPERTIES-1.5 states.
 
 ```yaml case
 name: the parts and components as properties

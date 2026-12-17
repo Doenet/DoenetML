@@ -900,7 +900,7 @@ expectedFailures:
         fails:
             - "after step 1 (typeMath): shows"
     cells:
-        ref: "#3163"
+        ref: "#3444"
         reason: "a point's content of unknown size beside x is an error (arity mismatch)"
         fails:
             - "after the load: shows"
@@ -916,7 +916,7 @@ doenetML: <vector x="3">(5,6)</vector><vector x="3"/>
 expect: { shows: "(3, 6) (3, 0)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3432"
         reason: "a vector's content comes before its x: (5, 6)"
         fails:
             - "after the load: shows"

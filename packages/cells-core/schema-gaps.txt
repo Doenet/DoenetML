@@ -9,6 +9,8 @@
 #   tag.property     a property a reference to it cannot read
 #   *@attribute, *.property   the same on any tag
 # Generated on 2026-12-16 from the gaps then; add a line by hand with its issue.
+# To drop the lines that are no gap any more:
+#   SCHEMA_GAPS_PRUNE=1 cargo test -p cells-core --features testing --test schema
 
 
 # Tags.
@@ -45,7 +47,6 @@
 *@authorUrl                        #2866
 *@barWidth                         #2866
 *@caseInsensitiveMatch             #2866
-*@colorInputsSeparately            #2866
 *@componentType                    #2866
 *@condition                        #2866
 *@controlOrder                     #2866
@@ -69,8 +70,6 @@
 *@feedbackCodes                    #2866
 *@feedbackText                     #2866
 *@for                              #2866
-*@forceFullCheckWorkButton         #2866
-*@forceSmallCheckWorkButton        #2866
 *@forObject                        #2866
 *@hideNaN                          #2866
 *@hideOffGraphIndicator            #2866
@@ -93,9 +92,7 @@
 *@matchByExactPositions            #2866
 *@matchCase                        #2866
 *@matchWholeWord                   #2866
-*@maxIndexAsList                   #2866
 *@mimeType                         #2866
-*@minIndexAsList                   #2866
 *@minWidth                         #2866
 *@nearestPointAsCurve              #2866
 *@numAwardsCredited                #2866
@@ -104,7 +101,6 @@
 *@numSignErrorsMatched             #2866
 *@originalUrl                      #2866
 *@periodic                         #2866
-*@placeHolder                      #2866
 *@position                         #2866
 *@prefillLatex                     #2866
 *@preSelect                        #2866
@@ -298,12 +294,10 @@
 *.matrix                           #2866
 *.maximumLocations                 #2866
 *.maximumValues                    #2866
-*.maxIndexAsList                   #2866
 *.maxNumber                        #2866
 *.mimeType                         #2866
 *.minimumLocations                 #2866
 *.minimumValues                    #2866
-*.minIndexAsList                   #2866
 *.minNumColumns                    #2866
 *.minNumRows                       #2866
 *.minWidth                         #2866
@@ -474,7 +468,6 @@ answer@preserveLastChoice          #2866
 answer@selectMultiple              #2866
 answer@shuffleOrder                #2866
 answer@splitSymbols                #2866
-answer@submitLabel                 #2866
 answer@type                        #2866
 answer.currentResponses            #2866
 answer.selectMultiple              #2866
@@ -828,7 +821,6 @@ cobwebPolyline@rigid               #2866
 cobwebPolyline@rotateAround        #2866
 cobwebPolyline@rotationCenter      #2866
 cobwebPolyline@rotationVertex      #2866
-cobwebPolyline@variable            #2866
 cobwebPolyline@vertices            #2866
 cobwebPolyline@verticesDraggable   #2866
 cobwebPolyline.allowReflection     #2866
@@ -843,9 +835,7 @@ cobwebPolyline.padZeros            #2866
 cobwebPolyline.styleNumber         #2866
 cobwebPolyline.verticesDraggable   #2866
 codeEditor.height                  #2866
-codeEditor.prefill                 #2866
 codeEditor.styleNumber             #2866
-codeEditor.text                    #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
 collect.numItems                   #2866
@@ -1454,7 +1444,6 @@ mathInput.displayDecimals          #2866
 mathInput.displayDigits            #2866
 mathInput.displaySmallAsZero       #2866
 mathInput.draggable                #2866
-mathInput.immediateValue           #2866
 mathInput.latex                    #2866
 mathInput.matrixSize               #2866
 mathInput.numColumns               #2866
@@ -1725,7 +1714,6 @@ periodicSet@parseScientificNotation #2866
 periodicSet@simplify               #2866
 periodicSet@splitSymbols           #2866
 periodicSet@unordered              #2866
-periodicSet.asList                 #2866
 periodicSet.avoidScientificNotation #2866
 periodicSet.displayBlanks          #2866
 periodicSet.displayDecimals        #2866
@@ -2275,7 +2263,6 @@ textInput@positionFromAnchor       #2866
 textInput@width                    #2866
 textInput.draggable                #2866
 textInput.height                   #2866
-textInput.immediateValue           #2866
 textInput.prefill                  #2866
 textInput.styleNumber              #2866
 textInput.text                     #2866
