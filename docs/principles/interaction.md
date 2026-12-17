@@ -1706,11 +1706,11 @@ child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the ac
 - **Nothing else refuses a drag.** A reader's drag of a graphical object, whole or by a part, isn't
   refused unless something written holds what the drag would move (`fixed`, `fixLocation`,
   `draggable="false"`, a part's own flag such as a vector's `headDraggable="false"`), or the logic
-  of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2), a
-  move that would leave a value that isn't a number (INTERACTION-1.4), the tail of a vector whose
-  head is written from its own displacement, which is always the origin. Otherwise the object
-  moves. Where it lands may be left unspecified, as for a vector written from its own
-  displacement (vector.drag).
+  of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2); a
+  move that would leave a value that isn't a number, or that a `rigid` shape's attributes and
+  constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is written from its
+  own displacement, which is always the origin. Otherwise the object moves. Where it lands may be
+  left unspecified, as for a vector written from its own displacement (vector.drag).
 
 **Examples.**
 | Written | Result |

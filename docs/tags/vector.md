@@ -1355,7 +1355,7 @@ change to it scales the vector from its tail, keeping its direction, and a negat
 refused.
 
 The names `$v.x1`, `$v.x2`, `$v.x3` are not part of this statement: entry names like these are
-proposed for retirement in favor of the index form (#3284).
+deprecated in favor of the index form (#3284).
 
 ```yaml case
 name: the parts and components as properties
