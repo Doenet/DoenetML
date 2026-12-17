@@ -300,11 +300,6 @@ function runAction(
 ): CallResult | undefined {
     const request = (...changes: Omit<PropChange, "component">[]) =>
         doc.request(changes.map((change) => ({ component: c, ...change })));
-    /** Whether `c`'s flag `prop` lets a drag move it; a type without it is
-     * draggable (ADR 0070). The API does not hold by these flags yet
-     * (#3369): until it does, the adapter asks as a renderer would. */
-    const allows = (prop: string) =>
-        doc.readProperties(c, [prop])[prop] !== false;
     switch (`${type}.${actionName}`) {
         case "textInput.updateImmediateValue":
         case "_pretzelResponse.updateImmediateValue":
@@ -330,11 +325,12 @@ function runAction(
         case "image.imageClicked":
             return doc.trigger(c);
         // A drag writes what was dragged, and nothing else: what the rest
-        // of the shape does is the core's (#3369).
+        // of the shape does, and whether its drag flags let it move, is the
+        // core's (#3369). A whole drag is a write of the whole prop, which
+        // `draggable` governs; one part's, of that item, which the part's
+        // flag governs.
         case "point.move":
-            return allows("draggable")
-                ? request({ prop: "coords", value: [args.x, args.y] })
-                : undefined;
+            return request({ prop: "coords", value: [args.x, args.y] });
         case "line.moveLine":
             return request({
                 prop: "points",
@@ -343,9 +339,6 @@ function runAction(
         case "lineSegment.moveLineSegment": {
             const ends = [args.point1coords, args.point2coords];
             const moved = ends.filter(Boolean).length;
-            if (!allows(moved === 1 ? "endpointsDraggable" : "draggable")) {
-                return undefined;
-            }
             return moved === 2
                 ? request({ prop: "endpoints", value: ends })
                 : request(
@@ -358,13 +351,6 @@ function runAction(
         }
         case "vector.moveVector": {
             const { tailcoords, headcoords } = args;
-            const flag =
-                tailcoords && headcoords
-                    ? "draggable"
-                    : headcoords
-                      ? "headDraggable"
-                      : "tailDraggable";
-            if (!allows(flag)) return undefined;
             return request(
                 ...(tailcoords ? [{ prop: "tail", value: tailcoords }] : []),
                 ...(headcoords ? [{ prop: "head", value: headcoords }] : []),
@@ -391,10 +377,13 @@ function runAction(
             const moves = Object.entries(
                 (args.pointCoords ?? {}) as Record<string, number[]>,
             );
-            if (
-                !allows(moves.length === 1 ? "verticesDraggable" : "draggable")
-            ) {
-                return undefined;
+            const n =
+                (doc.readProperties(c, ["vertices"]).vertices as number[])
+                    .length / 2;
+            if (moves.length > 1 && moves.length === n) {
+                const value: number[][] = [];
+                for (const [i, at] of moves) value[Number(i)] = at;
+                return request({ prop: "vertices", value });
             }
             return request(
                 ...moves.map(([i, value]) => ({
