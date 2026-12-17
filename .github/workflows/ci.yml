@@ -488,7 +488,10 @@ jobs:
         needs: changes
         # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
         if: needs.changes.outputs.beyond_cells == 'true'
-        timeout-minutes: 25
+        # The image build retries a failed apt download (the apt-snapshot
+        # feature) and a failed build, so a slow snapshot.ubuntu.com makes
+        # it longer instead of failing it; a hang still ends here.
+        timeout-minutes: 40
         steps:
             - uses: actions/checkout@v6
 
@@ -521,7 +524,10 @@ jobs:
         needs: [build, changes]
         # Skipped on a cells-only PR: see `beyond_cells` in the changes job.
         if: needs.changes.outputs.beyond_cells == 'true'
-        timeout-minutes: 25
+        # The image build retries a failed apt download (the apt-snapshot
+        # feature) and a failed build, so a slow snapshot.ubuntu.com makes
+        # it longer instead of failing it; a hang still ends here.
+        timeout-minutes: 40
         steps:
             - uses: actions/checkout@v6
 
