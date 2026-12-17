@@ -708,7 +708,13 @@ export class CellsDocument implements DoenetDocument {
             return { reason: "notWritable" };
         }
         const target = item ?? targetProp(bridge, c, prop, property);
-        if (!core.is_writable_prop(c, target)) {
+        // What its drag flags forbid a reader to move (`draggable`, or a
+        // part's own: `verticesDraggable`, ...) is refused, as the current
+        // core's move actions drop such a drag (ADR 0120, #3369).
+        if (
+            !core.is_writable_prop(c, target) ||
+            core.is_drag_refused(c, prop, item !== undefined)
+        ) {
             return { reason: "notWritable" };
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
@@ -753,7 +759,8 @@ export class CellsDocument implements DoenetDocument {
     }
 
     /** The props of component `c` a consumer may request now: its type's
-     * public props whose cells are all interactive and none held, none
+     * public props whose cells are all interactive and none held, and
+     * whose drag flags let the whole prop, or one item of it, move; none
      * on a read-only document. */
     _writable(bridge: CellsBridge, c: number): string[] {
         if (this._readOnly()) return [];
@@ -777,6 +784,13 @@ export class CellsDocument implements DoenetDocument {
         }
         const properties = propertiesOf(bridge.table.componentType(c));
         return candidates.filter((name) => {
+            if (
+                core.is_drag_refused(c, name, false) &&
+                (core.item_prop(c, name, 1) === undefined ||
+                    core.is_drag_refused(c, name, true))
+            ) {
+                return false;
+            }
             const target = targetProp(bridge, c, name, properties.get(name)!);
             return !Array.from(core.prop_cells(c, target) as Uint32Array).some(
                 (k) => core.is_held(k),

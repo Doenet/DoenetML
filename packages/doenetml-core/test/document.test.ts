@@ -391,6 +391,77 @@ describe("property requests", () => {
         );
         doc.dispose();
     });
+    it("refuses moving what a draggable flag forbids, and leaves it out of writable", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph>
+                <point name="q">(1,2)</point>
+                <point name="p" draggable="false">$q</point>
+                <polygon name="g" draggable="false" verticesDraggable="true" vertices="(0,0) (2,0) (0,2)"/>
+                <vector name="v" headDraggable="false" tail="(0,0)" head="(1,1)"/>
+            </graph>`,
+        });
+        const [q, p, g, v] = ["q", "p", "g", "v"].map((n) => idOf(doc, n));
+        expect(element(doc, p).data.writable).toEqual([]);
+        // A whole polygon may not move, one vertex may; `center` moves the
+        // whole.
+        expect(element(doc, g).data.writable).toEqual(["vertices"]);
+        expect(element(doc, v).data.writable).toEqual(["tail"]);
+        const result = doc.request([
+            { component: p, prop: "coords", value: [5, 5] },
+            {
+                component: g,
+                prop: "vertices",
+                value: [
+                    [1, 1],
+                    [3, 1],
+                    [1, 3],
+                ],
+            },
+            { component: g, prop: "center", value: [1, 1] },
+            { component: g, prop: "vertices", index: 2, value: [4, 0] },
+            { component: v, prop: "head", value: [2, 2] },
+            { component: v, prop: "tail", value: [-1, 0] },
+        ]);
+        expect(result.refusedChanges).toEqual([
+            { component: p, prop: "coords", reason: "notWritable" },
+            { component: g, prop: "vertices", reason: "notWritable" },
+            { component: g, prop: "center", reason: "notWritable" },
+            { component: v, prop: "head", reason: "notWritable" },
+        ]);
+        expect(doc.readProperties(g, ["vertices"])).toEqual({
+            vertices: [0, 0, 4, 0, 0, 2],
+        });
+        expect(doc.readProperties(v, ["tail", "head"])).toEqual({
+            tail: [-1, 0],
+            head: [1, 1],
+        });
+        // The flag governs requests on its own component only: the point
+        // it shows still moves with the one it copies.
+        doc.request([{ component: q, prop: "coords", value: [3, 4] }]);
+        expect(doc.readProperties(p, ["x", "y"])).toEqual({ x: 3, y: 4 });
+        doc.dispose();
+    });
+
+    it("sends what a draggable flag made writable in the diff", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<booleanInput name="b"/><graph><point name="q" draggable="$b">(3,4)</point></graph>`,
+        });
+        const [b, q] = ["b", "q"].map((n) => idOf(doc, n));
+        expect(element(doc, q).data.writable).toEqual([]);
+        const result = doc.request([
+            { component: b, prop: "value", value: true },
+        ]);
+        const update = result.diff?.elements[q]?.newFlatDastElement;
+        expect(update?.type === "element" && update.data.writable).toEqual(
+            expect.arrayContaining(["x", "y"]),
+        );
+        expect(
+            doc.request([{ component: q, prop: "x", value: 5 }]).refusedChanges,
+        ).toEqual([]);
+        doc.dispose();
+    });
 });
 
 describe("points and items", () => {

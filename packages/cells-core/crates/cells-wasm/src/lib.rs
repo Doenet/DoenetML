@@ -782,6 +782,15 @@ impl Core {
             .collect()
     }
 
+    /// Whether a core API request on prop `prop` of component `comp` (one
+    /// item of it, with `item`) is refused now because the drag flag that
+    /// governs it is false: `draggable`, or a part's own flag
+    /// (`verticesDraggable`, `headDraggable`, ...; ADR 0120, #3369).
+    pub fn is_drag_refused(&self, comp: u32, prop: &str, item: bool) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self.doc.is_drag_refused(CompIdx::new(comp), prop, item)
+    }
+
     /// Whether `cell` is held now by a set `fixed`, `fixLocation` or
     /// `fixAxes` flag, so a request on it is refused: with
     /// `is_writable_prop`, whether a consumer may write it now (the core API's

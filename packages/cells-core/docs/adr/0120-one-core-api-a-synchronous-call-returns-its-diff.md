@@ -585,10 +585,17 @@ replaces today's `action_names`, and a diff updates it when it changes (a
 point made `fixed` loses its coordinates). The schema says which properties
 of a type are ever writable, for tools that need to know before loading.
 A property is writable when its component's definition marks each of its
-cells interactive and no `fixed`, `fixLocation` or `fixAxes` holds it now;
-a read-only document has none. Where the items of a list differ (a
-polygon only some of whose vertices may be dragged), `writable` will say
-so per item, with the draggable flags holding what they govern (#3369). A
+cells interactive, no `fixed`, `fixLocation` or `fixAxes` holds it now,
+and its drag flag lets it move; a read-only document has none. The drag
+flag is the one the current core's move actions read: a vertex or an end
+written alone (`index`) its parts' flag (`verticesDraggable`,
+`endpointsDraggable`), a vector's `head` and `tail` their own, anything
+else `draggable`. A change a false flag forbids is refused as
+`notWritable`; `writable` lists a list prop when the whole or one item
+may move. Unlike a hold, a flag governs only requests on its own
+component, so an input bound to a non-draggable point still moves it.
+Where the items of a list differ (a polygon only some of whose vertices
+may be dragged), `writable` will say so per item (#3369). A
 solution's `open` is writable only to
 close it: opening it is `revealSolution`, for its permission. A refused
 change's reason is `notWritable`, `fixed`, `fixLocation`, `readOnly` or

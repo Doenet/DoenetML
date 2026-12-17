@@ -393,6 +393,35 @@ impl Built {
         }
     }
 
+    /// The 0/1 flag of `comp` that says whether a consumer's request on its
+    /// prop `prop` may move it (ADR 0070, ADR 0120), as the current core's
+    /// move actions read them: one item of a list (`item`, one vertex or
+    /// one end) its parts' flag (`verticesDraggable`, `endpointsDraggable`),
+    /// a vector's `head` or `tail` its own, anything else `draggable`. A
+    /// type without the flag has none. Unlike a hold, it governs this
+    /// component's requests only: an input bound to the same cells still
+    /// writes them.
+    pub fn drag_flag(&self, comp: CompIdx, prop: &str, item: bool) -> Option<&'static str> {
+        let own = |flag: &'static str| self.prop_slots(comp, flag).map(|_| flag);
+        let parts = match (prop, item) {
+            ("vertices", true) => own("verticesDraggable"),
+            ("endpoints", true) => own("endpointsDraggable"),
+            ("head", _) => own("headDraggable"),
+            ("tail", _) => own("tailDraggable"),
+            _ => None,
+        };
+        parts.or_else(|| own("draggable"))
+    }
+
+    /// Whether `comp`'s drag flag for a request on its prop `prop`
+    /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
+    /// refuses the request (ADR 0120, #3369).
+    pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool) -> bool {
+        self.drag_flag(comp, prop, item)
+            .and_then(|flag| self.prop_cells(comp, flag))
+            .is_some_and(|cells| cells.iter().any(|c| self.cells[c.index()] == 0.0))
+    }
+
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold
     /// refuses it ([`is_held`](Self::is_held)): it has cells, its
     /// component's definition marks each one interactive, and none is a
