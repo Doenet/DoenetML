@@ -21,4 +21,16 @@ spec! {
         request { "b.value" = 0 }
         expect { "g.choice" = 0 }
     }
+
+    // `displayWithCommas` was `asList`, still read with a deprecation
+    // warning, and ignored beside the new name (LISTS-1.1, #2957).
+    case "asList is displayWithCommas, deprecated" {
+        doenet r#"<p><group asList><text>a</text><text>b</text></group></p>"#;
+        diagnostics["doenet-w0108"]
+    }
+
+    case "asList beside displayWithCommas is ignored" {
+        doenet r#"<p><group displayWithCommas asList="false"><text>a</text><text>b</text></group></p>"#;
+        diagnostics["doenet-w0109"]
+    }
 }

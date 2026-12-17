@@ -146,26 +146,23 @@ pub fn build(
 /// a cell's human-readable owner is read from, with the build's own
 /// components and strings.
 struct CellOwners {
-    /// The slot defining each cell; `NONE` for a pooled constant.
-    cell_def_slot: Vec<SlotId>,
-    /// The component owning each slot; `NONE` for an anonymous one.
-    slot_comp: chunk_vec::ChunkVec<CompIdx>,
-    /// Each component's first slot.
-    slot_base: Vec<SlotId>,
+    /// The component and port of the slot defining each cell: `NONE` with
+    /// port 0 for a pooled constant, with port 1 for an anonymous slot.
+    cell_port: Vec<(CompIdx, u32)>,
 }
 
 impl CellOwners {
     /// The owner of `cell`, e.g. "p1.x".
     fn label(&self, cell: CellIdx, components: &ComponentTable, strings: &StringTable) -> String {
-        let slot = self.cell_def_slot[cell.index()];
-        if slot == SlotId::NONE {
-            return "(a pooled constant)".to_string();
-        }
-        let comp = self.slot_comp[slot.index()];
+        let (comp, pi) = self.cell_port[cell.index()];
         if comp == CompIdx::NONE {
-            return "(anonymous cell)".to_string();
+            return match pi {
+                0 => "(a pooled constant)",
+                _ => "(anonymous cell)",
+            }
+            .to_string();
         }
-        let pi = slot.index() - self.slot_base[comp.index()].index();
+        let pi = pi as usize;
         let component_type = components.component_type[comp.index()];
         let owner = match components.name[comp.index()] {
             StrId::NONE => format!("<{}>#{}", component_type.tag(), comp),

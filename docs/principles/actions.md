@@ -715,12 +715,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the document does not load: the core traps (unreachable)"
-        fails:
-            - "does not load: RuntimeError: unreachable"
 ```
 
 ```yaml case

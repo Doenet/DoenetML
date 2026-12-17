@@ -188,12 +188,16 @@ impl<'c> Builder<'c> {
     /// Wire `s`, a slot its plan aggregates by `op`, once the tree is built.
     /// Only such a slot, and only once.
     fn fill_aggregate(&mut self, s: SlotId, op: AggOp, source: BuiltSource) {
+        // An elided port is never computed (ADR 0123).
+        if Some(s) == self.elided {
+            return;
+        }
         let comp = self.slot_comp[s.index()];
         let aggregate = comp != CompIdx::NONE && {
             let i = self.comp_instance[comp.index()];
             !i.is_none() && {
                 let inst = self.instances[i.index()];
-                let pi = s.index() - self.slot_base[comp.index()].index();
+                let pi = self.slots().port_of(comp, s);
                 matches!(
                     self.compiled.plans.templates[inst.template.index()].plan(inst.elem)
                         .props
@@ -207,7 +211,7 @@ impl<'c> Builder<'c> {
             "{} is not a slot left to wire as {op:?}",
             self.slots().slot_label(s)
         );
-        self.sources[s.index()] = source;
+        self.set_source(s, source);
     }
 }
 
@@ -247,7 +251,16 @@ impl AggregateTree for Builder<'_> {
     }
 
     fn flag_on(&self, c: CompIdx, prop: usize) -> bool {
-        matches!(self.sources[self.slot(c, prop).index()], BuiltSource::Const(v) if v != 0.0)
+        let s = self.slot(c, prop);
+        if Some(s) == self.elided {
+            // An elided port's source is never planned: its plan is read,
+            // as the template graph reads every flag (ADR 0123).
+            return matches!(
+                self.plan_props(c).and_then(|props| props.get(prop)),
+                Some(Source::Leaf(Leaf::Const(v))) if *v != 0.0
+            );
+        }
+        matches!(self.sources[s.index()], BuiltSource::Const(v) if v != 0.0)
     }
 
     fn follows_counts_of(&self, c: CompIdx) -> bool {
