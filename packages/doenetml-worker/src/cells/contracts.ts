@@ -1575,14 +1575,15 @@ export const CONTRACTS: Record<string, Contract> = {
             const expr = r.table.cell(c, "expr");
             const handle = expr === undefined ? NaN : r.cell(expr);
             const value = r.num(c, "value");
-            return {
-                text: !Number.isNaN(handle)
-                    ? r.table.core.expr_text(expr!)
-                    : Number.isNaN(value)
-                      ? ""
-                      : String(value),
-                ...inputPresentation(r, c),
-            };
+            const shown = !Number.isNaN(handle)
+                ? {
+                      text: r.table.core.expr_text(expr!),
+                      latex: r.table.core.expr_latex(expr!),
+                  }
+                : Number.isNaN(value)
+                  ? { text: "", latex: "" }
+                  : { text: String(value), latex: String(value) };
+            return { ...shown, ...inputPresentation(r, c) };
         },
     },
     textInput: {

@@ -366,6 +366,33 @@ impl Built {
         self.prop_slots(comp, &name).map(|_| name)
     }
 
+    /// The prop a consumer's request on prop `prop` of `comp` writes: the
+    /// prop itself, except where what a reader moves is another prop of
+    /// the same meaning (a circle's `center`, the center as a reference
+    /// that a point extending `$c.center` drags alone, moves as a drag of
+    /// the circle does: its numerical center). How the core API maps a
+    /// request (ADR 0120), so no consumer keeps the rule.
+    pub fn write_prop<'p>(&self, comp: CompIdx, prop: &'p str) -> &'p str {
+        match (self.component_type(comp).tag(), prop) {
+            ("circle", "center") => "numericalCenter",
+            _ => prop,
+        }
+    }
+
+    /// The props a consumer's request on prop `prop` of `comp` asks for
+    /// where they are, unless the same request writes them: one point of a
+    /// ray moved alone holds the other, as the current core's `moveRay`
+    /// does, so a ray given by a direction turns about the point not
+    /// moved. The core API adds them to the request's point group
+    /// (ADR 0120).
+    pub fn held_with(&self, comp: CompIdx, prop: &str) -> &'static [&'static str] {
+        match (self.component_type(comp).tag(), prop) {
+            ("ray", "endpoint") => &["through"],
+            ("ray", "through") => &["endpoint"],
+            _ => &[],
+        }
+    }
+
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold
     /// refuses it ([`is_held`](Self::is_held)): it has cells, its
     /// component's definition marks each one interactive, and none is a
