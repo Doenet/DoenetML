@@ -61,7 +61,7 @@ function fakeWorker() {
         documentStructure: vi.fn(async () => null),
         setCoreType: vi.fn(),
     };
-    workerCache.push({ worker: worker as any, coreType: "cells" });
+    workerCache.push({ worker: worker as any });
     store.dispatch(
         _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
     );
@@ -86,7 +86,6 @@ describe("the prototype's reloads", () => {
                             source="<p>a</p>"
                             flags={defaultFlags}
                             darkMode="auto"
-                            coreType="cells"
                             attempt={attempt}
                             host={HOST}
                         />
@@ -145,7 +144,7 @@ describe("the variant a host gets from the cells core", () => {
         requestedVariantIndex?: number,
     ) {
         const worker = new CellsCoreWorker();
-        workerCache.push({ worker: worker as any, coreType: "cells" });
+        workerCache.push({ worker: worker as any });
         store.dispatch(
             _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
         );
@@ -162,7 +161,6 @@ describe("the variant a host gets from the cells core", () => {
             dastActions.setSourceAndStartWorker({
                 source,
                 flags: defaultFlags,
-                coreType: "cells",
                 attempt: {
                     activityId: "act",
                     docId: "doc",

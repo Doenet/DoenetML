@@ -1214,10 +1214,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'f' has no prop 'variables'",
     },
-    "reference/hint.mdx#a9f04a4a9c": {
-        ref: "#3307",
-        reason: "cells-unknown-prop: a hint's title isn't read until a reference into withheld content is withheld too",
-    },
     "reference/label.mdx#bc03f29e5b": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'A' has no prop 'styleNumber'",

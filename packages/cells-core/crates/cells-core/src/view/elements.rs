@@ -81,7 +81,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             )
         };
         let not_title: fn(&Document, CompIdx) -> bool = |doc, k| is_tag(doc, k, "title");
-        vec![
+        let mut all = vec![
             plain("document"),
             plain("p"),
             plain("title"),
@@ -122,6 +122,20 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "hint",
                 Contract {
                     props: Some(|r, c| props([("open", (r.num(c, "open") == 1.0).into())])),
+                    // Of several titles, the last one written is drawn
+                    // (REFERENCES-1.7), as the current core draws a hint.
+                    exclude_child: Some(|doc, k| {
+                        is_tag(doc, k, "title")
+                            && doc.parent(k).is_some_and(|p| {
+                                doc.children(p)
+                                    .filter_map(|ch| match ch {
+                                        Child::Component(t) if is_tag(doc, t, "title") => Some(t),
+                                        _ => None,
+                                    })
+                                    .last()
+                                    != Some(k)
+                            })
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -373,7 +387,10 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-        ]
+        ];
+        // Values and math (step 5, PR 4).
+        all.extend(super::math::contracts());
+        all
     })
 }
 
@@ -632,7 +649,7 @@ fn li_label(doc: &Document, c: CompIdx) -> String {
 /// `electronConfiguration` referred to by prop (`$o.orbitalDiagram`):
 /// the current core makes them an `<orbitalDiagram>` and an
 /// `<electronConfiguration>`, drawn as a diagram and as math.
-fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str> {
+pub(crate) fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str> {
     let owner = *doc.components.settings_from.get(&c)?;
     if !is_tag(doc, owner, "atom") {
         return None;

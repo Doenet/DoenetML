@@ -58,9 +58,28 @@ impl std::fmt::Debug for Engine {
     }
 }
 
+/// The math engine's resource limits for a document's math: the crate's
+/// defaults, tightened where an author's text could otherwise take seconds
+/// or gigabytes to fold exactly what no cell can hold (fuzz crashes,
+/// #3282). A cell is an `f64`: `170!` is the largest factorial it holds, and
+/// an integer power past `2^1024` is not a number either; 4096 bits leaves
+/// a margin for exact display. `7777!` and `1^41^5^7` stay unfolded
+/// expressions, as the crate leaves any past its bounds.
+pub(crate) fn limits() -> math_expressions::resource_limits::ResourceLimits {
+    math_expressions::resource_limits::ResourceLimits {
+        max_factorial: 170,
+        max_pow_bits: 4096,
+        ..Default::default()
+    }
+}
+
 impl Engine {
-    /// An engine holding no expression.
+    /// An engine holding no expression. Sets the math crate's limits for
+    /// this thread to the core's ([`limits`]): the crate reads them from a
+    /// thread-local that an embedder sets once (`set_current`), and every
+    /// document's math goes through an engine.
     pub fn new() -> Self {
+        math_expressions::resource_limits::set_current(limits());
         Engine {
             exprs: Vec::new(),
             leaves: HashMap::new(),
@@ -759,7 +778,8 @@ impl Engine {
     /// function (`min`, `max`, `gcd`, `lcm`, `median`), `mod` of exactly
     /// two, and the variance (a `population`'s, else a sample's) or its
     /// square root. The blank expression for none, or for `mod` of any
-    /// other number.
+    /// other number. A sum, a product or a mean of entries that are all
+    /// numbers is that number (ADR 0095).
     pub fn reduce_entries(&mut self, h: Handle, op: Reduction, population: bool) -> Handle {
         let xs: Vec<Expr> = match Self::list_items(&self.exprs[h.index()]) {
             Some(xs) => xs.to_vec(),
@@ -769,6 +789,15 @@ impl Engine {
         if n == 0 {
             return self.push(Expr::Blank);
         }
+        // A sum, a product or a mean of numbers is a number (ADR 0095),
+        // as the current core computes one over numbers.
+        let is_number = |x: &Expr| match x {
+            Expr::Num(_) => true,
+            Expr::Neg(x) => matches!(**x, Expr::Num(_)),
+            _ => false,
+        };
+        let numeric = matches!(op, Reduction::Sum | Reduction::Product | Reduction::Mean)
+            && xs.iter().all(is_number);
         let call = |f: &str, xs: Vec<Expr>| Expr::Apply(Box::new(Expr::sym(f)), xs);
         let sum = |xs: Vec<Expr>| match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => x,
@@ -806,7 +835,14 @@ impl Engine {
             }
             _ => Expr::Blank,
         };
-        self.push(e)
+        let h = self.push(e);
+        if numeric {
+            let v = self.evaluate(h, None);
+            if !v.is_nan() {
+                return self.num(v);
+            }
+        }
+        h
     }
 
     /// `h` simplified.
@@ -1461,6 +1497,19 @@ impl Engine {
     /// `h` rounded as `display` asks, as the JavaScript math tree in JSON.
     pub fn display_ast_json(&self, h: Handle, display: &super::Display) -> String {
         me::expr::serde::to_js(&display.round(&self.exprs[h.index()])).to_string()
+    }
+
+    /// Whether `h` is a value a math cell may hold: an expression in the
+    /// store with no cell leaf. A template (`cellN3 + 1`) is not: saved, its
+    /// leaf would read as text no restore accepts.
+    pub fn is_value(&self, h: Handle) -> bool {
+        match self.leaves.get(&h) {
+            Some(leaves) => leaves.is_empty(),
+            None => self
+                .exprs
+                .get(h.index())
+                .is_some_and(|e| cell_leaves(e).is_empty()),
+        }
     }
 
     /// Number of stored expressions.

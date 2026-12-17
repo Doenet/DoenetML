@@ -238,7 +238,6 @@ premise.text                       #3349
 *.figureName                       #2866
 *.filled                           #2866
 *.fillStyleDescription             #2866
-*.finalIterate                     #2866
 *.fixedColumnsLeft                 #2866
 *.fixedRowsTop                     #2866
 *.focused                          #2866
@@ -1219,7 +1218,6 @@ functionIterates.avoidScientificNotation #2866
 functionIterates.displayDecimals   #2866
 functionIterates.displayDigits     #2866
 functionIterates.displaySmallAsZero #2866
-functionIterates.numDimensions     #2866
 functionIterates.padZeros          #2866
 functionIterates.styleNumber       #2866
 gcd@assumptions                    #2866

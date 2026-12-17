@@ -62,6 +62,49 @@ impl<'c> Stamp<'c> {
         self.check_work_credits(root);
         self.number_all(root);
         self.grids();
+        self.value_lists();
+    }
+
+    /// Every list of its iterations' values ([`AggOp::Values`]), as a
+    /// build makes it: the one iteration the graph stamps standing for
+    /// every iteration, a counted value.
+    fn value_lists(&mut self) {
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            let lists: Vec<(usize, Option<u8>)> = self.c.plans.templates[t.index()]
+                .plan(e)
+                .props
+                .iter()
+                .enumerate()
+                .filter_map(|(pi, p)| match p {
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::Values { first },
+                        over: Collection::Iterations,
+                    })) => Some((pi, *first)),
+                    _ => None,
+                })
+                .collect();
+            for (pi, first) in lists {
+                let mut inputs: Vec<GraphNode> = first
+                    .map(|f| self.slot(c, usize::from(f)))
+                    .into_iter()
+                    .collect();
+                if let Body::Repeat { template } = self.c.plans.templates[t.index()].row(e).body {
+                    let item = Comp::Elem(template, ElemId::from_index(0));
+                    let ty = self.component_type(item);
+                    if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
+                        inputs.push(self.slot(item, at));
+                    }
+                }
+                let s = self.slot(c, pi);
+                self.g.counted.push(s);
+                self.set(
+                    s,
+                    Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::ListOfMath)), inputs),
+                );
+            }
+        }
     }
 
     /// Every matrix input's grid (ADR 0045), as a build makes it: the

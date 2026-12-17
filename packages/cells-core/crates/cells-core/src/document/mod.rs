@@ -552,7 +552,13 @@ impl Document {
                     || index_below(self.strings.len())
                     || self.session.typed.get(value).is_some()
             }
-            Some(ValueType::Math) => value.is_nan() || index_below(self.math.engine.len()),
+            // A handle of a value, not of a template whose leaves name
+            // cells (a fuzz crash, #3281: saved, the leaf did not restore).
+            Some(ValueType::Math) => {
+                value.is_nan()
+                    || (index_below(self.math.engine.len())
+                        && self.math.engine.is_value(Handle::from_value(value)))
+            }
         }
     }
 

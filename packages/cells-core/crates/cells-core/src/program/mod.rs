@@ -989,6 +989,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
             .to_value();
         }
+        SymKind::ListOfMath => {
+            let hs: Vec<Handle> = inputs
+                .iter()
+                .map(|c| handle(cells[c.index()]).unwrap_or_else(|| engine.blank()))
+                .collect();
+            out[0] = engine.list(&hs).to_value();
+        }
         SymKind::DerivativeBy => {
             out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {
                 (Some(h), Some(var)) => engine.derivative(h, &var).to_value(),
