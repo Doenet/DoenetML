@@ -26,6 +26,10 @@ pub const MAX_RIGID_VERTICES: usize = (MAX_VEC_IN - 3) / 2;
 /// The most entries of a tuple.
 pub const MAX_TUPLE: usize = 8;
 
+/// Most values a `<periodicSet>`'s `asList` lists (`minIndexAsList` to
+/// `maxIndexAsList` over every offset): no period starts past it.
+pub(crate) const MAX_PERIODIC_LIST: usize = 1000;
+
 /// The most choices of a `<choiceInput>` an answer chooses among.
 pub(crate) const MAX_CHOICES: usize = MAX_VEC_IN - 1;
 

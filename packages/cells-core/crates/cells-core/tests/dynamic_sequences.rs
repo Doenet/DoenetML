@@ -23,7 +23,7 @@ fn an_intersection_shows_its_points_up_to_its_live_length() {
            </graph>
            <booleanInput name="h"/>
            <p name="p">At: <intersection name="int2" hide="$h">$l $c</intersection></p>
-           <p name="q"><intersection asList="false" extend="$int"/></p>"#,
+           <p name="q"><intersection displayWithCommas="false" extend="$int"/></p>"#,
     )
     .unwrap();
     // Tangent: one point; the path to the second names nothing.

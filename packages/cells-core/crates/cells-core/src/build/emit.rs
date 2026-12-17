@@ -193,6 +193,19 @@ impl Emit<'_> {
                 cell_def_slot[at] = slot;
             }
         }
+        // An elided port's slot is dead (ADR 0123): a live cell that reached
+        // it would read NaN where the port's value was meant.
+        if let Some(e) = self.x.elided
+            && !pruned(e.index())
+        {
+            return Err(Failure {
+                error: Error::Unchecked(
+                    "a live cell reads an elided port: the template graph's live walk missed it"
+                        .to_string(),
+                ),
+                node: None,
+            });
+        }
         // The dead cell: NaN, never computed, and what every dead slot
         // names. Not pooled, since it is not live and a pooled NaN is.
         let dead_cell = (!dead_defs.is_empty()).then(|| {
@@ -411,7 +424,9 @@ impl Emit<'_> {
                 if kind.reads_kinds() {
                     spec = OpSpec::Sym(kind.typed(bound.iter().map(|c| value_types[c.index()])));
                 }
-                let input = self.x.op_inputs[start.index()];
+                // An operation may read nothing (a list emptied as a whole,
+                // `newValue=""`): the first input is only a curve's.
+                let input = self.x.op_inputs.get(start.index()).copied();
                 // A derivative of a constant shape is taken once, here; the tick
                 // only fills in the parameters.
                 // A derivative in a function's own variable (ADR 0049) too,
@@ -459,6 +474,7 @@ impl Emit<'_> {
                 // A curve of a constant shape samples a compiled tape.
                 if compile
                     && kind == SymKind::Sample
+                    && let Some(input) = input
                     && let Some(h) = self.constant_shape(input, &slot_to_cell, &mut constant_shape)
                     && let Some(tape) = self
                         .x
@@ -584,23 +600,42 @@ impl Emit<'_> {
             })
             .collect();
 
+        // What a cycle's error names its cell by.
+        let owners = {
+            let slots = self.x.slots();
+            super::CellOwners {
+                cell_port: cell_def_slot
+                    .iter()
+                    .map(|&s| match s {
+                        SlotId::NONE => (CompIdx::NONE, 0),
+                        s => match self.x.slot_comp[s.index()] {
+                            CompIdx::NONE => (CompIdx::NONE, 1),
+                            comp => (comp, slots.port_of(comp, s) as u32),
+                        },
+                    })
+                    .collect(),
+            }
+        };
         // Each component's prop cell indices, one component after another,
-        // in slot order; the cells themselves are not contiguous.
+        // in port order; the cells themselves are not contiguous. An elided
+        // port names the dead cell, as its slot did when it had one (ADR
+        // 0123).
         let n_comps = self.x.components.len();
-        self.x.components.prop_base = Vec::with_capacity(n_comps);
-        self.x.components.prop_cells = Vec::with_capacity(n);
-        for c in 0..n_comps {
-            let np = self.x.slots().n_public(CompIdx::from_index(c));
-            self.x
-                .components
-                .prop_base
-                .push(self.x.components.prop_cells.len() as u32);
-            let base = self.x.slot_base[c].index();
-            self.x
-                .components
-                .prop_cells
-                .extend_from_slice(&slot_to_cell[base..base + np]);
+        let mut prop_base = Vec::with_capacity(n_comps);
+        let mut prop_cells;
+        {
+            let slots = self.x.slots();
+            prop_cells =
+                Vec::with_capacity(CompIdx::below(n_comps).map(|c| slots.n_public(c)).sum());
+            for c in CompIdx::below(n_comps) {
+                prop_base.push(prop_cells.len() as u32);
+                prop_cells.extend(
+                    (0..slots.n_public(c)).map(|pi| slot_to_cell[slots.slot(c, pi).index()]),
+                );
+            }
         }
+        self.x.components.prop_base = prop_base;
+        self.x.components.prop_cells = prop_cells;
         // The next session: this build's scopes and what is still parked;
         // the value store is shared, since the build only read it.
         let session = Session {
@@ -632,13 +667,6 @@ impl Emit<'_> {
             slot_classes,
             #[cfg(feature = "slot-records")]
             slot_types,
-        };
-
-        // What a cycle's error names its cell by.
-        let owners = super::CellOwners {
-            cell_def_slot,
-            slot_comp: self.x.slot_comp,
-            slot_base: self.x.slot_base,
         };
 
         let mut strings = self.x.compiled.dast.strings.clone();

@@ -168,10 +168,13 @@ impl<'a> Outlining<'a> {
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
+        // A repeat's item is typed before the extends are planned: an
+        // extend of one (`<math extend="$x">`) plans against the type its
+        // sequence gives it, not the untyped item (#3413).
+        crate::trace::span("repeat items").run(|| self.settle_repeat_items());
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
-        crate::trace::span("repeat items").run(|| self.settle_repeat_items());
         crate::trace::span("answer children").run(|| self.add_answer_children());
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
     }

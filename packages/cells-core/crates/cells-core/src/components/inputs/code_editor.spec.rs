@@ -60,6 +60,17 @@ spec! {
         expect { "ce.value" = "apple", "ce2.value" = "cherry", "ce2.valueChanged" = 0 }
     }
 
+    // `prefill` reads as written, whatever is typed; `text` is the
+    // current core's name for the value.
+    case "its prefill and its text" {
+        doenet r#"<codeEditor name="ce" prefill="apple" />
+                  <codeEditor name="ce2" />"#;
+        expect { "ce.prefill" = "apple", "ce.text" = "apple", "ce2.prefill" = "" }
+        act_text("ce", "updateImmediateValue", "cherry")
+        act("ce", "updateValue")
+        expect { "ce.prefill" = "apple", "ce.text" = "cherry" }
+    }
+
     case "its children are its text, not components, the indentation they share removed" {
         doenet r#"<codeEditor name="ce">
                     <text name="t1">hello</text> <text>there</text>

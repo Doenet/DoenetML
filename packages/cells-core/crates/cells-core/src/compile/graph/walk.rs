@@ -517,7 +517,11 @@ impl<'c> Stamp<'c> {
             return none(label);
         }
         let sel = match prop {
-            Some(p) => Some(p.sel),
+            // Planned for the type the path was planned to reach; one that
+            // reaches another (a repeat's item, typed when its sequence is
+            // settled, extended as a `<math>`) finds the prop by name, or
+            // has none, rather than reading another type's port.
+            Some(p) => p.sel_on(ty),
             None => {
                 if ty.default_prop().is_none() {
                     self.fail(Error::NoDefaultProp(self.comp_label(c)));
