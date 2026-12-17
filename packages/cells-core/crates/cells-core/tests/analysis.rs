@@ -211,12 +211,19 @@ const CHOICES: &str = r#"
 "#;
 
 #[test]
-fn a_name_a_chosen_branch_holds_is_indeterminate() {
+fn a_name_a_chosen_branch_holds_stops_at_the_choice() {
     let a = analyze(CHOICES);
     let q = named(&a, "q");
-    assert_eq!(resolve(&a, "cc.x", q), AnalysisResolution::Indeterminate);
-    assert_eq!(resolve(&a, "s.z", q), AnalysisResolution::Indeterminate);
-    assert_eq!(resolve(&a, "s[1].z", q), AnalysisResolution::Indeterminate);
+    // Which branch holds it is the document's to decide: the path stops at
+    // the choice, the rest unresolved, for the language server to walk the
+    // branches (`namesUnder` gives their names).
+    assert_eq!(resolve(&a, "cc.x", q), resolved(named(&a, "cc"), "x"));
+    assert_eq!(resolve(&a, "s.z", q), resolved(named(&a, "s"), "z"));
+    assert!(matches!(
+        resolve(&a, "s[1].z", q),
+        AnalysisResolution::Resolved { node, ref unresolved }
+            if node == named(&a, "s") && !unresolved.is_empty()
+    ));
     // A branch's name is reached through its choice, never bare, as a
     // document's references reach it.
     assert_eq!(resolve(&a, "x", q), AnalysisResolution::NotFound);

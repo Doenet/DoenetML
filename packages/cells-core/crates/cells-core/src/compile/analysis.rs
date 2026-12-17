@@ -84,9 +84,10 @@ impl Analysis {
     /// written there resolves its names: its first from `origin` outward,
     /// or, with `skip_parent_search`, under `origin`, and each after it
     /// under the one before. `notUnique` when several elements answer a
-    /// step, `indeterminate` when which one does is a branch the document
-    /// chooses, and the rest of the path it does not follow (a prop, an
-    /// index that is not into a repeat or a select) left unresolved.
+    /// step; the rest of the path it does not follow (a prop, an index
+    /// that is not into a repeat or a select, a name that more than one of
+    /// a choice's branches hold, which the document decides) left
+    /// unresolved.
     pub fn resolve_path(
         &self,
         path: &[FlatPathPart],

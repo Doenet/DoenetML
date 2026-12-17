@@ -54,7 +54,7 @@ impl SourceReader<'_> {
         path: &[FlatPathPart],
         skip_parent_search: bool,
     ) -> AnalysisResolution {
-        use AnalysisResolution::{Indeterminate, NotFound, NotUnique};
+        use AnalysisResolution::{NotFound, NotUnique};
         // The path from part `part` on: all of it, or, once its name is
         // followed, from its index `k` on.
         let rest = |part: usize, index: Option<usize>| -> Vec<FlatPathPart> {
@@ -126,7 +126,11 @@ impl SourceReader<'_> {
                             }
                             at = match self.branch_step(cid, name) {
                                 None => return NotFound,
-                                Some(Branch::Several) => return Indeterminate,
+                                // Which branch holds it is the document's
+                                // to decide: the path stops at the choice,
+                                // the rest unresolved, as the language
+                                // server walks the branches itself.
+                                Some(Branch::Several) => return resolved(at, stop, i, None),
                                 Some(Branch::One(b, x)) => Place::Elem(b, x),
                             };
                         } else {
@@ -155,7 +159,7 @@ impl SourceReader<'_> {
                     Place::Pick(cid) => {
                         at = match self.branch_step(cid, name) {
                             None => return NotFound,
-                            Some(Branch::Several) => return Indeterminate,
+                            Some(Branch::Several) => return resolved(at, stop, i, None),
                             Some(Branch::One(b, x)) => Place::Elem(b, x),
                         };
                     }
