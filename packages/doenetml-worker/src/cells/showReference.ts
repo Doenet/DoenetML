@@ -164,34 +164,31 @@ export function showReference(
     };
 }
 
-/** The flat DAST of component `c` alone, drawn where it stands in `at`:
- * on a scratch bridge over the same core, whose ids are its own, so the
- * document's bridge is not changed. */
+/** The flat DAST of component `c` alone, drawn where it stands in `at`,
+ * as the core's view describes a reference site: its ids are its own, so
+ * the document's are not changed. */
 function describe(
     bridge: CellsBridge,
     c: number,
     at: number,
 ): HeadlessFlatDast {
-    const scratch = new CellsBridge(bridge.core, bridge.table.memory);
-    // A site's cells are no output of the document's (ADR 0019): it is
-    // drawn nowhere in it, so the check that a renderer reads only
-    // outputs does not apply to drawing it here.
-    scratch._checkOutput = () => {};
-    scratch.display = bridge.display;
-    scratch.words = bridge.words;
-    scratch._assignIds(c, `site:${c}`);
-    scratch._sent.clear();
-    scratch._computeTree(c, inGraph(bridge, at));
-    const elements: HeadlessFlatDast["elements"] = [];
-    for (const [id, element] of scratch._sent) {
-        elements[id] = element as unknown as HeadlessFlatDast["elements"][0];
-    }
-    const id = scratch._idByComponent.get(c);
-    return {
-        type: "root",
-        children: id === undefined ? [] : [{ id }],
-        elements,
+    const root = JSON.parse(
+        bridge.core.view_site_json(
+            c,
+            inGraph(bridge, at),
+            JSON.stringify(bridge.display),
+            JSON.stringify(bridge.words),
+        ),
+    ) as {
+        children: HeadlessFlatDast["children"];
+        elements: Record<number, any>;
     };
+    const elements: HeadlessFlatDast["elements"] = [];
+    for (const [id, e] of Object.entries(root.elements)) {
+        elements[Number(id)] =
+            e.type === "element" ? { attributes: {}, ...e } : e;
+    }
+    return { type: "root", children: root.children, elements };
 }
 
 /** Whether component `at`, or one it is in, is a graph: what is drawn in
