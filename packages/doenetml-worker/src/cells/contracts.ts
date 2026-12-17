@@ -1551,6 +1551,24 @@ export const CONTRACTS: Record<string, Contract> = {
             numAttemptsLeft: r.num(c, "numAttemptsLeft"),
             disabled: r.bool(c, "disabled"),
             delegateCheckWork: r.bool(c, "delegateCheckWork"),
+            // Its button then sits with its one input, compact unless
+            // the input takes a block of its own.
+            delegateCheckWorkToInput: r.bool(c, "delegateCheckWorkToInput"),
+            // Its button's labels and size, as written.
+            submitLabel: r.table.attr(c, "submitLabel") ?? "Check Work",
+            submitLabelNoCorrectness:
+                r.table.attr(c, "submitLabelNoCorrectness") ??
+                "Submit Response",
+            forceFullCheckWorkButton: flag(
+                r.table,
+                c,
+                "forceFullCheckWorkButton",
+            ),
+            forceSmallCheckWorkButton: flag(
+                r.table,
+                c,
+                "forceSmallCheckWorkButton",
+            ),
         }),
     },
     slider: {
@@ -1588,7 +1606,7 @@ export const CONTRACTS: Record<string, Contract> = {
     },
     textInput: {
         props: (r, c) => ({
-            immediateValue: r.text(c, "value"),
+            immediateValue: r.text(c, "immediateValue"),
             ...inputPresentation(r, c),
             expanded: flag(r.table, c, "expanded"),
             validationState: "unvalidated",

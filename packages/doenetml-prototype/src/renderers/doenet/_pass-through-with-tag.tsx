@@ -25,6 +25,6 @@ export const _PassThroughWithTag: BasicComponentWithPassthroughChildren<{}> = ({
         node.name,
         { id: htmlId },
         children,
-        <SubmitAllButton key="submit-all" node={node as any} />,
+        <SubmitAllButton key="submit-all" node={node as any} htmlId={htmlId} />,
     );
 };

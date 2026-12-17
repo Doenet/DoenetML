@@ -80,13 +80,19 @@ fn act(doc: &mut Document) {
 
 /// Every cell as a reader sees it: a number bit for bit, a string by its
 /// text, an expression by its text (a handle is an index into the
-/// session's engine, which two sessions may number differently).
+/// session's engine, which two sessions may number differently). A NaN is
+/// a NaN whatever its sign bit: arithmetic gives either sign depending on
+/// the path (an incremental tick or a full recompute), saved state writes
+/// both as null, and no reader can tell them apart.
 fn cells(doc: &Document) -> Vec<String> {
     (0..doc.built.cells.len())
         .map(|i| {
             let cell = CellIdx::from_index(i);
             match doc.value_types[i] {
-                ValueType::Number => format!("{:016x}", doc.built.cells[i].to_bits()),
+                ValueType::Number => match doc.built.cells[i] {
+                    v if v.is_nan() => "NaN".to_string(),
+                    v => format!("{:016x}", v.to_bits()),
+                },
                 ValueType::Text => format!("t:{}", doc.text_value(cell)),
                 ValueType::Math => format!("m:{}", doc.math_text(cell)),
             }
