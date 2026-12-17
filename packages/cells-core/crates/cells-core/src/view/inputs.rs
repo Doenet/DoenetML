@@ -104,11 +104,11 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("inline".into(), flag(r.doc, c, "inline").into());
     // An inline one is a dropdown: its choices' text names them (a
     // screen reader's announcements, typing to find one), and its
-    // placeholder shows while none is chosen. The core's text of each,
-    // as the bridge reads it, until a choice's `text` is rendered.
+    // placeholder shows while none is chosen. Each choice's `text`, read
+    // so that a choice whose text changes is sent again.
     let texts: Vec<String> = choices
         .iter()
-        .map(|&k| r.doc.rendered_text(k).trim().to_string())
+        .map(|&k| r.text(k, "text").trim().to_string())
         .collect();
     out.insert("choiceTexts".into(), texts.into());
     out.insert(

@@ -998,6 +998,29 @@ describe("step 3 components", () => {
         return { bridge, root, all, props, send, changed };
     }
 
+    // An inline choice input's dropdown names its options by its choices'
+    // text (#3343), read from each choice's `text`, so a choice whose text
+    // changes is sent again.
+    it("sends a choice input's choice texts, again when one changes", async () => {
+        const { props, send, changed } = await open(
+            `<textInput name="t" prefill="red"/>
+<choiceInput inline placeHolder="pick"><choice>$t</choice><choice>blue</choice></choiceInput>`,
+        );
+        expect(props("choiceInput")).toMatchObject({
+            choiceTexts: ["red", "blue"],
+            placeHolder: "pick",
+        });
+        // Typed and committed: the choice's text changes with one of them.
+        const typed = send("textInput", "updateImmediateValue", {
+            text: "green",
+        });
+        const committed = send("textInput", "updateValue", {});
+        expect({
+            ...changed(typed, "choiceInput"),
+            ...changed(committed, "choiceInput"),
+        }).toMatchObject({ choiceTexts: ["green", "blue"] });
+    });
+
     it("draws and moves lines, segments, circles and polygons", async () => {
         const { props, send, changed } = await open(`<graph>
 <line through="(0,0) (1,1)"/>

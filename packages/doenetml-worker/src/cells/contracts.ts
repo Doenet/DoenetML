@@ -1620,11 +1620,9 @@ export const CONTRACTS: Record<string, Contract> = {
                 // An inline one is a dropdown: its choices' text names
                 // them (a screen reader's announcements, typing to find
                 // one), and its placeholder shows while none is chosen.
-                // The core's text of each, until it marks a choice's
-                // `text` rendered for the bridge to read.
-                choiceTexts: choices.map((k) =>
-                    r.table.core.component_text(k).trim(),
-                ),
+                // Each choice's `text`, read so that a choice whose text
+                // changes is sent again.
+                choiceTexts: choices.map((k) => r.text(k, "text").trim()),
                 placeHolder: r.table.attr(c, "placeHolder") ?? "",
                 // Its choices are sent as shown (`shownItems`, #3307), so
                 // the order drawn is theirs; `selectedIndices` are places
