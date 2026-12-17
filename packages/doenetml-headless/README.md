@@ -257,13 +257,13 @@ plugs in by passing its factory as the `coreFactory` option of `createHeadlessCo
 `gradeState` or `check`; making it the default is a change to one file,
 `src/defaultCore.ts`. The cells core through the core API has one that
 grades, `createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-core`
-(`src/headless.ts`): `check`, `gradeState`, `setValue` and `submit` run on
-it (`test/cellsApi.test.ts`). Its answers' stable keys are their names
-where a name reaches one answer and nothing else; a key through a repeat or
-a named container is not formed yet, so such an answer has none. The cells
-worker has one too, `createCellsHeadlessCoreFactory`
-in `@doenet/doenetml-worker`'s `src/cells/headless.ts`, which the principle
-cases run on, and no package entry exports it. It does not grade, so
+(`src/headless.ts`), which the principle cases run on: `check`,
+`gradeState`, `setValue` and `submit` run on it (`test/cellsApi.test.ts`).
+Its answers' stable keys are their names where a name reaches one answer
+and nothing else; a key through a repeat or a named container is not formed
+yet, so such an answer has none. The cells worker has one too,
+`createCellsHeadlessCoreFactory` in `@doenet/doenetml-worker`'s
+`src/cells/headless.ts`, and no package entry exports it. It does not grade, so
 `check` and `setValue` with an `{ answer, position }` target reject when they
 read the answers. `gradeState` reads the variant of a saved state from
 `coreInfo`, where the JavaScript core records it in
