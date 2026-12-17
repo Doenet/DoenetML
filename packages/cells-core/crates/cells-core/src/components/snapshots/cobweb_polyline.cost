@@ -3,3 +3,4 @@ a bad initial point, locked to the solution: cells 333 · essential 6 · constan
 more points than a cobweb holds: cells 326 · essential 6 · constant 72 · instrs 48 · components 22
 a vertex with no numeric value is never marked correct: cells 253 · essential 10 · constant 27 · instrs 14 · components 7
 without an initial point, the first vertex is its own: cells 257 · essential 10 · constant 27 · instrs 18 · components 7
+the variable the iterates are named by: cells 438 · essential 8 · constant 26 · instrs 5 · components 7

@@ -76,6 +76,13 @@ pub struct MathStore {
 }
 
 impl Session {
+    /// How many slots the last build made: what a test measures of the
+    /// ports a build elides (ADR 0123).
+    #[cfg(feature = "testing")]
+    pub fn slots_built(&self) -> usize {
+        self.last_build.1
+    }
+
     /// The session of a document about to load.
     pub fn new(seed: u64) -> Session {
         Session {
