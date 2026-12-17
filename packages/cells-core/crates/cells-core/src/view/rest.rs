@@ -181,6 +181,20 @@ fn number_line(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         .collect();
     additional.sort_by(f64::total_cmp);
 
+    // The line as the core holds it, for a viewer's edits
+    // (`numberLineEdit` in `@doenet/doenetml-core`).
+    let line = json!({
+        "points": subset_points
+            .iter()
+            .map(|&(value, in_subset)| json!({ "value": value, "inSubset": in_subset }))
+            .collect::<Vec<_>>(),
+        "intervals": intervals.iter().map(|&(lo, hi)| json!([lo, hi])).collect::<Vec<_>>(),
+        "additionalPoints": additional,
+        "dx": r.num(c, "dx"),
+        "xMin": r.num(c, "xMin"),
+        "xMax": r.num(c, "xMax"),
+    });
+
     let mut points = Vec::new();
     let mut shown_intervals = Vec::new();
     let mut interval_ind = 0;
@@ -212,6 +226,7 @@ fn number_line(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     points.pop();
     out.insert("pointsDisplayed".into(), points.into());
     out.insert("intervalsDisplayed".into(), shown_intervals.into());
+    out.insert("line".into(), line);
 }
 
 /// The outline of the region between a function's samples and another's
