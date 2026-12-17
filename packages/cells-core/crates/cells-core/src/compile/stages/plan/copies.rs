@@ -210,13 +210,47 @@ impl<'a> Planning<'a> {
         // A copy of a prop (`$p.vertex2`), no element, holds no
         // presentation setting written as a text: its own is its default
         // (ADR 0089).
+        let referent = self.extend_referent(t, extend);
         let of_prop = self.ar.refs[extend.index()].prop.is_some()
-            || match self.extend_referent(t, extend) {
+            || match referent {
                 None => true,
                 // An extend of itself, which holds nothing either.
                 Some(Referent::Here(r)) => r == e,
                 Some(_) => false,
             };
+        // The referent's type, which may be another's (a choice that
+        // stands in for its cases, ADR 0076).
+        let referent_type = match referent {
+            Some(Referent::Here(r)) => Some(self.rd.referent_row(t, r).component_type),
+            Some(Referent::Path(_, rt, re)) => Some(self.rd.referent_row(rt, re).component_type),
+            None => None,
+        };
+        // An attribute echoed as a prop (ADR 0122) aliases the referent's
+        // echo of the same name only: one whose referent has none there
+        // (a choice, whose cases may lack it) is the copy's own default,
+        // planned with the display settings.
+        // A chain of extends that comes back to this element holds no
+        // value of the echo to alias: the cycle is reported where the
+        // graph is built, and the echo is its default meanwhile.
+        let mut in_cycle = false;
+        if let Some(Referent::Here(mut r)) = referent {
+            for _ in 0..self.tables[t.index()].plans.len() {
+                let Some(next) = self.tables[t.index()].plans[r.index()]
+                    .extend
+                    .and_then(|p| self.rd.plan_elem_target(&self.ar, t, p))
+                else {
+                    break;
+                };
+                if next == e {
+                    in_cycle = true;
+                    break;
+                }
+                r = next;
+            }
+        }
+        let echoes_referent = |i: usize, name: &str| {
+            !in_cycle && referent_type.is_some_and(|ty| ty.prop_index(name) == Some(i))
+        };
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -225,6 +259,9 @@ impl<'a> Planning<'a> {
             .map(|(i, d)| match d.from {
                 PropFrom::Hold => Source::absent(),
                 PropFrom::Display if (d.choices.is_some() || d.echo.is_some()) && of_prop => {
+                    Source::absent()
+                }
+                PropFrom::Display if d.echo.is_some() && !echoes_referent(i, d.name) => {
                     Source::absent()
                 }
                 _ => Source::port_of(extend, i),
