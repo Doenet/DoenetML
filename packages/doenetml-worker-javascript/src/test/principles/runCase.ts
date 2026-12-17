@@ -418,14 +418,65 @@ async function resolve(
     return resolved.component;
 }
 
+/** Throws unless `to` is where a reader's drag of the whole vector
+ * `componentIdx` can end: its renderer moves the arrow rigidly, so the
+ * tail and head it sends keep the displacement drawn now. A vector not
+ * drawn, or drawn at a coordinate that isn't a number, isn't checked. */
+async function checkRigid(
+    core: HeadlessCore,
+    componentIdx: number,
+    to: number[] | number[][],
+): Promise<void> {
+    const element = elementInGraph(await core.getFlatDast(), componentIdx);
+    if (!element) return;
+    const drawn = describeDrawn(element);
+    if (drawn.kind !== "vector" || !("tail" in drawn)) return;
+    const [toTail, toHead] = to as number[][];
+    if (!Array.isArray(toTail) || !Array.isArray(toHead)) return;
+    const { tail, head } = drawn;
+    if (
+        tail.length !== toTail.length ||
+        head.length !== toHead.length ||
+        [...tail, ...head].some((c) => c === null)
+    ) {
+        return;
+    }
+    const moved = (i: number) => [toTail[i] - tail[i]!, toHead[i] - head[i]!];
+    if (
+        tail.some((_, i) => {
+            const [byTail, byHead] = moved(i);
+            return (
+                Math.abs(byTail - byHead) >
+                1e-9 * Math.max(1, Math.abs(byTail), Math.abs(byHead))
+            );
+        })
+    ) {
+        throw Error(
+            `a whole vector is dragged rigidly: from tail ${JSON.stringify(tail)} and head ${JSON.stringify(head)}, its tail and head can't end at ${JSON.stringify(to)}`,
+        );
+    }
+}
+
 /** Take `step`, one that acts on a component (not a `reload` or a
- * `load`), on `core`, as `coreName`'s renderer would. */
+ * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
+ * a drag of a whole vector must be one its renderer can send
+ * (`checkRigid`); a run leaves it out once the core has drawn something
+ * the case didn't claim, from which the case's drag isn't rigid. */
 export async function takeStep(
     core: HeadlessCore,
     coreName: CoreName,
     step: Exclude<Step, { do: "reload" } | { do: "load" }>,
+    checkDrag = true,
 ): Promise<void> {
     const { componentIdx: idx, componentType } = await resolve(core, step.name);
+    if (
+        checkDrag &&
+        step.do === "drag" &&
+        componentType === "vector" &&
+        step.part === "whole"
+    ) {
+        await checkRigid(core, idx, step.to);
+    }
     const actions = stepActions(coreName, step, idx, componentType);
     for (const action of actions) {
         await core.dispatchAction(action);
@@ -461,6 +512,8 @@ export async function runCase(
     const failures: string[] = [];
     for (const variant of c.variants ?? [undefined]) {
         const v = variant === undefined ? "" : ` (variant ${variant})`;
+        // The failures before this variant's.
+        const before = failures.length;
         // The values each `«name»` stands for, in this variant.
         const bound = new Map<string, string>();
         // The DoenetML loaded now: the case's, or a `load` step's; and that
@@ -521,7 +574,12 @@ export async function runCase(
                             variantIndex: (current = step.variant ?? current),
                         });
                     } else {
-                        await takeStep(core, coreName, step);
+                        await takeStep(
+                            core,
+                            coreName,
+                            step,
+                            failures.length === before,
+                        );
                     }
                 } catch (e) {
                     failures.push(`${when}: ${e}`);

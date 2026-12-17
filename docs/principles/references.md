@@ -940,19 +940,19 @@ steps:
     - do: drag
       name: g1.v
       part: whole
-      to: [[5, -8], [4, -9]]
+      to: [[5, -8], [4, -7]]
       expect:
           renders:
-              g2.v: { tail: [5, -8], head: [4, -9] }
-              g3.v: { tail: [5, -8], head: [4, -9] }
+              g2.v: { tail: [5, -8], head: [4, -7] }
+              g3.v: { tail: [5, -8], head: [4, -7] }
     - do: drag
       name: g3.v
       part: whole
-      to: [[2, 6], [-2, -4]]
+      to: [[2, 6], [1, 7]]
       expect:
           renders:
-              g1.v: { tail: [2, 6], head: [-2, -4] }
-              g2.v: { tail: [2, 6], head: [-2, -4] }
+              g1.v: { tail: [2, 6], head: [1, 7] }
+              g2.v: { tail: [2, 6], head: [1, 7] }
     - do: drag
       name: g2.w
       part: whole

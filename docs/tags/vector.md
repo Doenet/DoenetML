@@ -191,13 +191,6 @@ steps:
       expect:
           renders:
               v1: { tail: [1, 2], head: [1, 2] }
-    - do: drag
-      name: v2
-      part: head
-      to: [1, 2]
-      expect:
-          renders:
-              v2: { tail: [0, 0], head: [1, 2] }
 expectedFailures:
     cells:
         ref: "#3433"
@@ -764,7 +757,7 @@ steps:
 ```
 
 ```yaml case
-name: a vector extending another's displacement, dragged whole, keeps its own tail and changes the displacement
+name: a vector extending another's displacement, dragged by its head, keeps its own tail and changes the displacement
 doenetML: |
     <graph>
       <vector name="vt" tail="(1,2)"/>
@@ -789,47 +782,47 @@ expect:
 steps:
     - do: drag
       name: dvt
-      part: whole
-      to: [[-4, -5], [-2, -8]]
+      part: head
+      to: [2, -3]
       expect:
           renders:
-              dvt: { tail: [-4, -5], head: [-2, -8] }
+              dvt: { tail: [0, 0], head: [2, -3] }
               vt: { tail: [1, 2], head: [3, -1] }
     - do: drag
       name: dvh
-      part: whole
-      to: [[-4, -5], [-2, -8]]
+      part: head
+      to: [2, -3]
       expect:
           renders:
               vh: { tail: [0, 0], head: [2, -3] }
     - do: drag
       name: dvd
-      part: whole
-      to: [[-4, -5], [-2, -8]]
+      part: head
+      to: [2, -3]
       expect:
           renders:
               vd: { tail: [0, 0], head: [2, -3] }
     - do: drag
       name: dvth
-      part: whole
-      to: [[-4, -5], [-2, -8]]
+      part: head
+      to: [2, -3]
       expect:
           renders:
               vth: { tail: [7, -8], head: [9, -11] }
     - do: drag
       name: dvtd
-      part: whole
-      to: [[-4, -5], [-2, -8]]
+      part: head
+      to: [2, -3]
       expect:
           renders:
               vtd: { tail: [3, -4], head: [5, -7] }
     - do: drag
       name: dvhd
-      part: whole
-      to: [[-4, -5], [-2, -8]]
+      part: head
+      to: [2, -3]
       expect:
           renders:
-              dvhd: { tail: [-4, -5], head: [-2, -8] }
+              dvhd: { tail: [0, 0], head: [2, -3] }
               vhd: { tail: [-9, 11], head: [-7, 8] }
 ```
 
@@ -1216,8 +1209,16 @@ expect:
 steps:
     - do: drag
       name: v
-      part: whole
-      to: [[-4, 4], [4, -4]]
+      part: tail
+      to: [-4, 4]
+      expect:
+          renders:
+              v: { tail: [-4, 4], head: [3, 4] }
+              P: { coords: [-4, 4] }
+    - do: drag
+      name: v
+      part: head
+      to: [4, -4]
       expect:
           renders:
               P: { coords: [-3.5, 3.5] }

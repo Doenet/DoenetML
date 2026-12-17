@@ -274,6 +274,24 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(
                     /^after step 1 \(drag\): renders v: tail is [^\n]*\nafter step 1 \(drag\): renders v: head is /,
                 );
+                // a whole drag keeps the displacement, as the renderer's
+                // does: one to ends it can't reach fails, though they are
+                // claimed
+                expect(
+                    await failures(
+                        dragV(
+                            "whole",
+                            [
+                                [2, 2],
+                                [5, 5],
+                            ],
+                            ends([2, 2], [5, 5]),
+                        ),
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole vector is dragged rigidly: from tail \[1,2\] and head \[3,4\], its tail and head can't end at \[\[2,2\],\[5,5\]\]$/,
+                );
                 // a whole drag is to two points, and a point has no parts
                 expect(
                     await failures(

@@ -142,7 +142,7 @@ README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`
 `label`, `labelHasLatex`, `labelPosition`, `movable`, `headMovable`, `tailMovable` and `style`
 (its line's resolved colors, width, dash and opacity, and its label's color). A `drag` step takes
 a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
-head (`to: [[1, 2], [3, 4]]`):
+head (`to: [[1, 2], [3, 4]]`) that keep its displacement, as a reader's drag of the arrow does:
 
 ```yaml
 expect:
