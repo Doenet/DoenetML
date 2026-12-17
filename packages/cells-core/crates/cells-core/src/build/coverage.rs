@@ -105,7 +105,7 @@ impl Expanded<'_> {
         Some((
             inst.template,
             inst.elem,
-            s.get() - self.slot_base[comp.index()].get(),
+            self.slots().port_of(comp, s) as u32,
         ))
     }
 

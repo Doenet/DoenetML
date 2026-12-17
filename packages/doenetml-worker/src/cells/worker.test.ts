@@ -516,7 +516,9 @@ describe("the host's display flags", () => {
         );
         const updates = await answerCorrectly(worker, of);
         expect(updates).not.toContain("creditAchieved");
-        expect(updates).not.toContain('"justSubmitted":true');
+        // A submission still shows as saved, as on the current core: only
+        // the credit is withheld, so nothing is colored.
+        expect(updates).toContain('"justSubmitted":true');
         // The core still grades: the score is the host's.
         expect(worker._cells.credits()?.score).toBe(1);
     });
