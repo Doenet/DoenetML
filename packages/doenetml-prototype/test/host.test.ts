@@ -140,8 +140,7 @@ describe("the prototype's host API", () => {
             })),
             setCoreType: vi.fn(),
         };
-        workerCache.push({ worker: worker as any, coreType: "cells" });
-        store.dispatch(_coreReducerActions._setCoreType("cells"));
+        workerCache.push({ worker: worker as any });
         store.dispatch(
             _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
         );
@@ -203,7 +202,7 @@ describe("the prototype's host API", () => {
             }),
             setCoreType: vi.fn(),
         };
-        workerCache.push({ worker: worker as any, coreType: "cells" });
+        workerCache.push({ worker: worker as any });
         store.dispatch(
             _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
         );
@@ -242,7 +241,7 @@ describe("the prototype's host API", () => {
             documentStructure: vi.fn(async () => null),
             setCoreType: vi.fn(),
         };
-        workerCache.push({ worker: worker as any, coreType: "cells" });
+        workerCache.push({ worker: worker as any });
         store.dispatch(
             _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
         );
@@ -256,7 +255,6 @@ describe("the prototype's host API", () => {
             dastActions.setSourceAndStartWorker({
                 source: "<p>a</p>",
                 flags: defaultFlags,
-                coreType: "cells",
                 attempt: { attemptNumber },
             }),
         );

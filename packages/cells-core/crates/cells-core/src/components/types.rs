@@ -494,17 +494,20 @@ impl ComponentType {
             PointListOverIterations => Presents(PointList),
             BoundMatrixInput => Presents(MatrixInput),
             StructuralSequence | StructuralLetterSequence => Presents(Sequence),
+            // The iterates of a function, a list of maths (LISTS-1.3).
+            FunctionIterates => Presents(MathList),
 
             // Typed from what is written in it.
             Group | Select | ConditionalContent | Case | Collect | RepeatFor
-            | RepeatForSequence | RepeatForTypedSequence | FunctionIterates | Sequence | SelectFromSequence | Sort
+            | RepeatForSequence | RepeatForTypedSequence | Sequence | SelectFromSequence | Sort
             | Shuffle | Response => ByElement,
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
 
             // A label has its text to show (REFERENCES-2.2), as a short
-            // description does (#2866).
-            Label | ShortDescription => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // description does (#2866), and a title read as a prop of what it
+            // titles (`$h.title`, REFERENCES-1.7).
+            Label | ShortDescription | Title => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
                 ty: Text,
             })),
@@ -522,7 +525,6 @@ impl ComponentType {
             | VariantControl
             | StickyGroup
             | Section
-            | Title
             | Ref
             | List
             | ListItem

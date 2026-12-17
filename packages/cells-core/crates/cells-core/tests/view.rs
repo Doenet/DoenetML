@@ -79,6 +79,34 @@ fn the_flags_withhold_hints_and_solutions() {
     assert_eq!(shown(&withheld), ["document", "p"]);
 }
 
+/// A reference into withheld content is withheld with it (#3307): a
+/// hint's title read as `$h.title`, a copy of the hint, and a reference to
+/// what a solution holds are sent only when what they refer into is.
+#[test]
+fn a_reference_into_withheld_content_is_withheld() {
+    let doc = load(
+        r#"<hint name="h"><title>A</title><title>B</title><p>x</p></hint>
+           <p>$h.title</p><p>$h</p>
+           <solution><p name="sp">A solution</p></solution><p>$sp</p>"#,
+    )
+    .unwrap();
+    let (_, all) = view(&doc, DisplayFlags::default());
+    let everything = shown(&all);
+    assert_eq!(
+        everything.iter().filter(|t| **t == "hint").count(),
+        2,
+        "{everything:?}"
+    );
+    assert!(everything.iter().any(|t| t == "title"), "{everything:?}");
+    let exam = DisplayFlags {
+        show_hints: false,
+        solution_display_mode: SolutionDisplayMode::None,
+        ..DisplayFlags::default()
+    };
+    let (_, withheld) = view(&doc, exam);
+    assert_eq!(shown(&withheld), ["document", "p", "p", "p"]);
+}
+
 #[test]
 fn a_solution_sends_what_it_holds_once_open() {
     let mut doc = load(HIDDEN).unwrap();
@@ -287,4 +315,43 @@ fn without_correctness_a_submission_still_shows_as_saved() {
         Some(&Value::from(true)),
         "{section:?}"
     );
+}
+
+/// Values and math (step 5, PR 4): each value is sent as the text or the
+/// LaTeX the renderer draws, a boolean as its value, an operator with no
+/// children (its operands are never drawn).
+#[test]
+fn values_and_math_are_sent_as_drawn() {
+    let doc = load(
+        r#"<p><number name="n" displayDecimals="2">1.23456</number>
+<integer name="i" displayDecimals="1">7</integer>
+<intComma name="ic">1234567</intComma>
+<boolean name="b">true</boolean>
+<math name="mt">x+1</math>
+<m name="m">\frac{1}{2} $n</m>
+<sum name="s"><number>1</number><number>2</number></sum>
+<and name="a"><boolean>true</boolean><boolean>false</boolean></and>
+<latex name="lx">\alpha <text>beta</text></latex>
+</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
+    assert_eq!(prop("n", "text"), "1.23");
+    assert_eq!(prop("n", "clickTarget"), false);
+    assert_eq!(prop("i", "text"), "7.0");
+    assert_eq!(prop("ic", "text"), "1,234,567");
+    assert_eq!(prop("b", "value"), true);
+    assert_eq!(prop("mt", "latex"), "x + 1");
+    assert_eq!(prop("mt", "renderMode"), "inline");
+    assert_eq!(prop("m", "latex"), "\\frac{1}{2} 1.23");
+    assert_eq!(prop("s", "latex"), "3");
+    assert_eq!(prop("a", "value"), false);
+    assert_eq!(prop("lx", "text"), "\\alpha beta");
+    for name in ["s", "a", "m"] {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("an error box");
+        };
+        assert!(children.is_empty(), "{name} draws no children");
+    }
 }

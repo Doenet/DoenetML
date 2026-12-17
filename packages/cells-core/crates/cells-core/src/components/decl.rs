@@ -1478,6 +1478,9 @@ pub enum Collection {
     /// section's counts its siblings; one that is not numbered takes no
     /// number.
     Equations,
+    /// The iterations of a repeat, in order: the item of each, element 0
+    /// of its body, standing for its default prop's value.
+    Iterations,
 }
 
 /// An operator over a collection's ports.
@@ -1519,6 +1522,16 @@ pub enum AggOp {
         /// The position of the port holding whether it suppresses its
         /// answers' buttons.
         suppress: u8,
+    },
+    /// The list of the items' values ([`SymKind::ListOfMath`](crate::program::SymKind::ListOfMath)),
+    /// after the element's own port at `first` when there is one: a
+    /// `<functionIterates>`' `iterates`, and its `allIteratesWithInitial`
+    /// after its initial value. The missing value past the most inputs an
+    /// instruction reads.
+    Values {
+        /// The position of the port holding the list's first value, if
+        /// any.
+        first: Option<u8>,
     },
 }
 
