@@ -50,6 +50,12 @@ component! {
         showResults: echo("false"),
         showFormatter: echo("false"),
         readOnly: echo("false"),
+        // The text it starts with, as written (`prefill`, empty without).
+        prefill: by_planner { text },
+    }
+    // The current core's name for its value (`$ce.text`).
+    alternate_names {
+        text: value,
     }
     presentation {
         width, height, viewerRatio, showResults, showFormatter, readOnly, renderedName, staticName
@@ -73,6 +79,8 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
+    let prefill_id = ctx.intern(attrs.prefill.as_deref().unwrap_or(""));
+    let prefill: Wire = Source::Leaf(Leaf::GivenText(Some(prefill_id))).into();
     let value: Wire = match attrs.bindValueTo {
         Some(p) => Source::reference(p).into(),
         None => {
@@ -100,6 +108,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
+        prefill,
     });
     Ok(wiring)
 }

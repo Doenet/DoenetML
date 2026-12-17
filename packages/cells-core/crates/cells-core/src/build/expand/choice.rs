@@ -56,11 +56,12 @@ impl<'c> Builder<'c> {
                 for h in 0..crate::components::HOLD_PROPS.len() {
                     let at = Role::Case.ty().hold_prop(h).expect("a case has props");
                     let flag = self.slot(case, at);
-                    self.sources[flag.index()] = BuiltSource::Const(0.0);
+                    self.set_source(flag, BuiltSource::Const(0.0));
                 }
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
                 let active_slot = self.slot(case, active);
-                self.sources[active_slot.index()] = self.op_source(OpSpec::Eq, &[choice, pos]);
+                let source = self.op_source(OpSpec::Eq, &[choice, pos]);
+                self.set_source(active_slot, source);
                 self.enter_scope(s, def.branches[k - 1]);
                 let these = self.expand(def.branches[k - 1], s, case)?;
                 self.set_children(case, &these);
@@ -185,7 +186,8 @@ impl<'c> Builder<'c> {
             };
             let s = self.slot(w, pi);
             let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
-            self.sources[s.index()] = self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs);
+            let source = self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs);
+            self.set_source(s, source);
             if kind == ValueType::Text {
                 self.typed_slots.push((s, ValueType::Text));
             }
