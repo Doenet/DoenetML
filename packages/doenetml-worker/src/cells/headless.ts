@@ -45,7 +45,7 @@ import {
     type HeadlessFlatDast,
     type Position,
 } from "@doenet/utils";
-import { CellsBridge } from "./bridge";
+import { CellsBridge, SHOW_EVERYTHING } from "./bridge";
 import { initCellsCore } from "./loadCellsCore";
 import { NONE } from "./table";
 import { propertiesOf, readProperty } from "./properties";
@@ -134,6 +134,10 @@ async function createCellsHeadlessCore(
     let bridge: CellsBridge;
     try {
         bridge = new CellsBridge(core, memory);
+        // The flat DAST is the core's own (ADR 0120, step 5), with every
+        // display flag showing, in English; the bridge only translates
+        // renderer actions.
+        core.view_enable(JSON.stringify(SHOW_EVERYTHING), "{}", 0);
     } catch (e) {
         core.free();
         throw e;
@@ -230,6 +234,9 @@ async function createCellsHeadlessCore(
                 },
                 { strict: true },
             );
+            // The core's view keeps the diffs of the ticks until they are
+            // taken; this core reads the whole flat DAST instead.
+            core.view_take_diff_json();
             if (bridge.takeTimings().ticks.length === 0) {
                 return { refusedChanges: [] };
             }
@@ -294,7 +301,24 @@ async function createCellsHeadlessCore(
 
         async getFlatDast() {
             live();
-            return bridge.flatDast() as unknown as HeadlessFlatDast;
+            const root = JSON.parse(core.view_flat_dast_json()!) as {
+                children: HeadlessFlatDast["children"];
+                elements: Record<number, any>;
+            };
+            const elements: HeadlessFlatDast["elements"] = [];
+            for (const [id, e] of Object.entries(root.elements)) {
+                elements[Number(id)] =
+                    e.type === "element" ? { attributes: {}, ...e } : e;
+            }
+            const warnings = bridge.diagnostics
+                .filter((d) => d.kind === "warning" || d.kind === "info")
+                .map((d) => ({ type: "warning", message: d.message }));
+            return {
+                type: "root",
+                children: root.children,
+                elements,
+                warnings,
+            };
         },
 
         async getAnswers() {
