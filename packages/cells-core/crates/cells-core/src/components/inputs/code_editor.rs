@@ -36,8 +36,8 @@ component! {
         immediateValue: by_planner { text, rendered },
         // The edit in progress and the value it was written over (a
         // string id), which `updateImmediateValue` writes.
-        immediateEdit: by_planner { text, written_by_action },
-        immediateBase: by_planner { written_by_action },
+        immediateEdit: by_planner { private, text, written_by_action },
+        immediateBase: by_planner { private, written_by_action },
         valueChanged: by_planner { interactive },
         immediateValueChanged: by_planner { interactive },
         // Where the results panel sits, and which tab opens first, as the

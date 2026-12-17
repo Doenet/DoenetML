@@ -465,8 +465,6 @@ impl ComponentType {
             CodeEditor => &[
                 ("value", Is(Text)),
                 ("immediateValue", Is(Text)),
-                ("immediateEdit", Is(Text)),
-                ("immediateBase", Code),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
                 ("resultsLocation", Is(Text)),
@@ -627,16 +625,12 @@ impl ComponentType {
             TextInput => &[
                 ("value", Is(Text)),
                 ("immediateValue", Is(Text)),
-                ("immediateEdit", Is(Text)),
-                ("immediateBase", Code),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],
             MathInput => &[
                 ("value", Is(Math)),
                 ("immediateValue", Is(Math)),
-                ("immediateEdit", Is(Math)),
-                ("immediateBase", Code),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
             ],

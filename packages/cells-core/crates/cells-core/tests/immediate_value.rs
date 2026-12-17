@@ -145,3 +145,30 @@ fn an_edit_in_an_input_hidden_is_entered() {
     doc.request(&[common::req(&doc, "b", "value", 1.0)]);
     assert_eq!(text(&doc, "ti", "value"), "hello");
 }
+
+/// An input's edit bookkeeping is the core's own (#3277): `immediateEdit`
+/// and `immediateBase` name nothing, as on the current core, while what an
+/// author reads of a typed input resolves.
+#[test]
+fn an_inputs_edit_bookkeeping_is_no_prop() {
+    for tag in ["textInput", "mathInput", "codeEditor"] {
+        for prop in ["immediateEdit", "immediateBase"] {
+            let src = format!(r#"<{tag} name="i"/><p>$i.{prop}</p>"#);
+            let doc = load(&src).unwrap();
+            let unknown = doc
+                .diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-unknown-prop");
+            assert!(unknown, "{src}: {:?}", doc.diagnostics());
+        }
+        let src = format!(
+            r#"<{tag} name="i"/><p>$i.immediateValue $i.immediateValueChanged $i.value $i.valueChanged</p>"#
+        );
+        let doc = load(&src).unwrap();
+        let unknown = doc
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unknown-prop");
+        assert!(!unknown, "{src}: {:?}", doc.diagnostics());
+    }
+}

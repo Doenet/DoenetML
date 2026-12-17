@@ -44,8 +44,8 @@ component! {
         // The expression being typed, the expression it was typed over,
         // and what it shows while typed (#3277).
         immediateValue: by_planner { expr_of: immediateValue },
-        immediateEdit: by_planner { written_by_action, expr_of: immediateEdit },
-        immediateBase: by_planner { written_by_action },
+        immediateEdit: by_planner { private, written_by_action, expr_of: immediateEdit },
+        immediateBase: by_planner { private, written_by_action },
         // Whether a student entered a value, and whether they typed
         // (ADR 0094).
         valueChanged: by_planner { interactive },
