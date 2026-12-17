@@ -28,6 +28,17 @@ pub(in crate::compile) struct NameTable {
     /// (template, name scope, name) of every named element: two siblings
     /// with one name can never be told apart.
     pub(in crate::compile) siblings: HashSet<(TemplateId, ElemId, NameId)>,
+    /// As `siblings`, for content another document gave (NAMES-1.6): a
+    /// name it shares with a sibling the document wrote is no clash.
+    /// Empty for a document of one source.
+    pub(in crate::compile) sealed_siblings: HashSet<(TemplateId, ElemId, NameId)>,
+    /// By (template, edge, name), as `by_scope`, the names of content
+    /// another document gave (`copy="doenet:…"`, NAMES-1.6), at the
+    /// element of the document around it that holds it: its edge. They
+    /// are sealed from the document around it: a reference reaches them
+    /// only by naming the edge (`$s.p`), and one inside reaches no further
+    /// out than the edge. Empty for a document of one source.
+    pub(in crate::compile) sealed: HashMap<(TemplateId, ElemId, NameId), ElemId>,
 }
 
 /// A string no element is named by exactly.
@@ -130,5 +141,36 @@ impl SourceReader<'_> {
     /// carrying it, or that several do.
     pub(in crate::compile) fn name_at(&self, t: TemplateId, scope: ElemId, name: &str) -> NameHit {
         self.names().at(t, scope, name)
+    }
+}
+
+impl NameTable {
+    /// What name `id` names among the content another document gave
+    /// that edge `edge` of template `t` holds ([`Self::sealed`]).
+    pub(in crate::compile) fn sealed_at(&self, t: TemplateId, edge: ElemId, id: NameId) -> NameHit {
+        match self.sealed.get(&(t, edge, id)).copied() {
+            None => NameHit::None,
+            Some(AMBIGUOUS) => NameHit::Ambiguous,
+            Some(e) => NameHit::One(e),
+        }
+    }
+}
+
+/// The source document element `e` among `elems` came from (NAMES-1.6):
+/// its node's, or, for an element made with no node of its own, the
+/// nearest enclosing element's. 0 for the document itself.
+pub(in crate::compile) fn elem_doc(dast: &Dast, elems: &[Elem], mut e: ElemId) -> u32 {
+    if !dast.has_source_docs() {
+        return 0;
+    }
+    loop {
+        if e == ROOT_SCOPE {
+            return 0;
+        }
+        let el = &elems[e.index()];
+        if el.node != NodeId::NONE {
+            return dast.source_doc(el.node);
+        }
+        e = el.name_scope;
     }
 }

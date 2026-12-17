@@ -272,13 +272,34 @@ impl<'a> Outlining<'a> {
         });
         if let Some(id) = name_id {
             // Two siblings with one name can never be told apart.
-            if !names.siblings.insert((t, name_scope, id)) {
+            let doc = crate::compile::ir::names::elem_doc(dast, &tpl.elems, ElemId::from_index(e));
+            let siblings = if doc == 0 {
+                &mut names.siblings
+            } else {
+                &mut names.sealed_siblings
+            };
+            if !siblings.insert((t, name_scope, id)) {
                 let s = dast.strings.get(name).trim().to_string();
                 return Err(Error::DuplicateName(s));
             }
-            // Visible from every ancestor up to the template root (or `stop`).
+            // Visible from every ancestor up to the template root (or `stop`),
+            // and no further than the edge of the document that gave it
+            // (NAMES-1.6): there it is sealed, reached only through the edge.
             let mut a = name_scope;
             loop {
+                if a != ROOT_SCOPE
+                    && crate::compile::ir::names::elem_doc(dast, &tpl.elems, a) != doc
+                {
+                    names
+                        .sealed
+                        .entry((t, a, id))
+                        .and_modify(|o| *o = AMBIGUOUS)
+                        .or_insert(ElemId::from_index(e));
+                    break;
+                }
+                if a == ROOT_SCOPE && doc != 0 {
+                    break;
+                }
                 names
                     .by_scope
                     .entry((t, a, id))

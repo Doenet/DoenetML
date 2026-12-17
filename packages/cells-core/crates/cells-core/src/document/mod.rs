@@ -173,6 +173,9 @@ pub struct Loaded {
     /// Each DAST node's tag (or text), by node: the tag an element was
     /// written with, which a type with several tags does not keep.
     pub(crate) written: Arc<Vec<StrId>>,
+    /// The DAST's elements another document gave, with its index, in node
+    /// order: empty for a document of one source (NAMES-1.6).
+    source_docs: Vec<(NodeId, u32)>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -317,8 +320,22 @@ impl Loaded {
                     .map(|n| compiled.dast.str_id(n))
                     .collect(),
             ),
+            source_docs: compiled.dast.source_docs().to_vec(),
             compiled: compiled.plans.has_repeats().then_some(compiled),
         }
+    }
+}
+
+impl Document {
+    /// The source document component `c` came from, for content another
+    /// document gave (NAMES-1.6); None for the document's own content and
+    /// for a component the build made.
+    pub fn source_doc(&self, c: CompIdx) -> Option<u32> {
+        let n = self.components.dast_node[c.index()];
+        let docs = &self.loaded.source_docs;
+        docs.binary_search_by_key(&n, |&(m, _)| m)
+            .ok()
+            .map(|i| docs[i].1)
     }
 }
 
