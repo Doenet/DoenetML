@@ -1531,7 +1531,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "the drag is refused: x stays 1"
+        reason: "the second end's write wins: x becomes 1.5, not 2"
         fails:
             - "after step 1 (drag): shows"
 ```
