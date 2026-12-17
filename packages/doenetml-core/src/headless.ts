@@ -300,16 +300,38 @@ function runAction(
 ): CallResult | undefined {
     const request = (...changes: Omit<PropChange, "component">[]) =>
         doc.request(changes.map((change) => ({ component: c, ...change })));
+    /** The edit typed into input `c` entered: a request for `value` of
+     * its `immediateValue`, when they differ (an edit made stale by a
+     * change of `value` is `value` again). */
+    const enter = () => {
+        const { value, immediateValue } = doc.readProperties(c, [
+            "value",
+            "immediateValue",
+        ]);
+        return immediateValue === undefined || immediateValue === value
+            ? undefined
+            : request({ prop: "value", value: immediateValue });
+    };
     switch (`${type}.${actionName}`) {
+        // Typing is a request for the edit, `immediateValue`; Enter or
+        // leaving the input, one for `value`, of what was typed (#3277,
+        // ADR 0120).
         case "textInput.updateImmediateValue":
+            return request({
+                prop: "immediateValue",
+                value: String(args.text),
+            });
+        case "textInput.updateValue":
+            return enter();
         case "_pretzelResponse.updateImmediateValue":
             return request({ prop: "value", value: String(args.text) });
-        case "textInput.updateValue":
         case "_pretzelResponse.updateValue":
-            // Every keystroke was already the value (#3277).
+            // Every keystroke was already the value.
             return undefined;
         case "mathInput.updateValue":
-            return request({ prop: "value", value: String(args.text) });
+            return args.text === undefined
+                ? enter()
+                : request({ prop: "value", value: String(args.text) });
         case "booleanInput.updateBoolean":
             return request({ prop: "value", value: Boolean(args.boolean) });
         case "answer.submitAnswer":

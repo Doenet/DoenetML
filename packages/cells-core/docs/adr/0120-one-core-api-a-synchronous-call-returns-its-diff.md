@@ -559,10 +559,15 @@ request for `immediateValue`; Enter or leaving the input is a request for
 `value`. Authors can use either (`$mi.immediateValue` for a live preview,
 `$mi.value` for grading); half-typed math such as `x+` never reaches answers
 or graphs; uncommitted text is in the saved state and survives a reload;
-and no flag on the request is needed. Today the cells core makes them one
-cell, so typing commits (ADR 0045, `text_input.rs`); separating them is
-migration work for each typed input. The code editor already has both (ADR
-0118).
+and no flag on the request is needed. The cells core keeps them apart in a
+text input, a math input and a code editor (#3277; the code editor since
+ADR 0118), and the API runs the input's own actions: a request for
+`immediateValue` is its `updateImmediateValue`, which may be made when one
+for `value` may; a request for a text input's or a code editor's `value`
+is that edit typed and entered (`updateValue`), so an entry its value
+refuses snaps back, as Enter does. A math input's `value` is a plain write
+of its `expr`, as the bridge writes what is entered with its text. Which
+request runs which actions is the core's (`Built::write_actions`).
 
 **A drag is plain requests.** Mid-drag, the dragged position is the
 position, and each move is an ordinary request. Skipping saves and events

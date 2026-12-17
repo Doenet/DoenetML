@@ -797,13 +797,41 @@ impl Core {
             .collect()
     }
 
+    /// The actions a core API request on prop `prop` of component `comp`
+    /// runs in place of a write, the first with the requested value; none
+    /// for a plain write: a typed input's `immediateValue` is its
+    /// `updateImmediateValue`, its `value` that edit entered (#3277, ADR
+    /// 0120).
+    pub fn write_actions(&self, comp: u32, prop: &str) -> Vec<String> {
+        if (comp as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .write_actions(CompIdx::new(comp), prop)
+            .iter()
+            .map(|a| a.to_string())
+            .collect()
+    }
+
     /// Whether a core API request on prop `prop` of component `comp` (one
-    /// item of it, with `item`) is refused now because the drag flag that
-    /// governs it is false: `draggable`, or a part's own flag
-    /// (`verticesDraggable`, `headDraggable`, ...; ADR 0120, #3369).
-    pub fn is_drag_refused(&self, comp: u32, prop: &str, item: bool) -> bool {
+    /// item of it, with `item`) moves one part of it, whose own drag flag
+    /// governs it when it is the only part its request moves (a vertex, a
+    /// vector's head; ADR 0120, #3369).
+    pub fn is_drag_part(&self, comp: u32, prop: &str, item: bool) -> bool {
         (comp as usize) < self.doc.n_components()
-            && self.doc.is_drag_refused(CompIdx::new(comp), prop, item)
+            && self.doc.drag_part(CompIdx::new(comp), prop, item).is_some()
+    }
+
+    /// Whether a core API request on prop `prop` of component `comp` (one
+    /// item of it, with `item`; the only part of it the request moves, with
+    /// `alone`) is refused now because the drag flag that governs it is
+    /// false: `draggable`, or the part's own (`verticesDraggable`,
+    /// `headDraggable`, ...; ADR 0120, #3369).
+    pub fn is_drag_refused(&self, comp: u32, prop: &str, item: bool, alone: bool) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self
+                .doc
+                .is_drag_refused(CompIdx::new(comp), prop, item, alone)
     }
 
     /// Whether `cell` is held now by a set `fixed`, `fixLocation` or

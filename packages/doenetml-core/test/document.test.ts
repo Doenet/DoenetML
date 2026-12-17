@@ -391,6 +391,42 @@ describe("property requests", () => {
         );
         doc.dispose();
     });
+    it("keeps an edit typed apart from the value until it is entered", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<textInput name="ti"/><mathInput name="mi"/><text name="t">$ti</text>`,
+        });
+        const [ti, mi, t] = ["ti", "mi", "t"].map((p) => idOf(doc, p));
+        expect(element(doc, ti).data.writable).toContain("immediateValue");
+        expect(element(doc, mi).data.writable).toContain("immediateValue");
+        const typed = doc.request([
+            { component: ti, prop: "immediateValue", value: "hel" },
+            { component: mi, prop: "immediateValue", value: "x+" },
+        ]);
+        expect(typed.refusedChanges).toEqual([]);
+        expect(typed.stateChanged).toBe(true);
+        expect(doc.readProperties(ti, ["value", "immediateValue"])).toEqual({
+            value: "",
+            immediateValue: "hel",
+        });
+        expect(doc.readProperties(t, ["value"])).toEqual({ value: "" });
+        expect(doc.readProperties(mi, ["value"])).toEqual({ value: null });
+        // Entered: a request for `value`.
+        doc.request([{ component: ti, prop: "value", value: "hello" }]);
+        expect(doc.readProperties(ti, ["value", "immediateValue"])).toEqual({
+            value: "hello",
+            immediateValue: "hello",
+        });
+        expect(doc.readProperties(t, ["value"])).toEqual({ value: "hello" });
+        expect(
+            doc.request([{ component: ti, prop: "immediateValue", value: 3 }])
+                .refusedChanges,
+        ).toEqual([
+            { component: ti, prop: "immediateValue", reason: "invalidValue" },
+        ]);
+        doc.dispose();
+    });
+
     it("refuses moving what a draggable flag forbids, and leaves it out of writable", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
@@ -420,15 +456,18 @@ describe("property requests", () => {
             },
             { component: g, prop: "center", value: [1, 1] },
             { component: g, prop: "vertices", index: 2, value: [4, 0] },
-            { component: v, prop: "head", value: [2, 2] },
-            { component: v, prop: "tail", value: [-1, 0] },
         ]);
         expect(result.refusedChanges).toEqual([
             { component: p, prop: "coords", reason: "notWritable" },
             { component: g, prop: "vertices", reason: "notWritable" },
             { component: g, prop: "center", reason: "notWritable" },
-            { component: v, prop: "head", reason: "notWritable" },
         ]);
+        // One end of `v` alone, as its own flag allows.
+        expect(
+            doc.request([{ component: v, prop: "head", value: [2, 2] }])
+                .refusedChanges,
+        ).toEqual([{ component: v, prop: "head", reason: "notWritable" }]);
+        doc.request([{ component: v, prop: "tail", value: [-1, 0] }]);
         expect(doc.readProperties(g, ["vertices"])).toEqual({
             vertices: [0, 0, 4, 0, 0, 2],
         });
@@ -440,6 +479,43 @@ describe("property requests", () => {
         // it shows still moves with the one it copies.
         doc.request([{ component: q, prop: "coords", value: [3, 4] }]);
         expect(doc.readProperties(p, ["x", "y"])).toEqual({ x: 3, y: 4 });
+        doc.dispose();
+    });
+
+    it("governs a part moved alone by its own flag, and more than one by draggable", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph>
+                <vector name="v" draggable="false" headDraggable tailDraggable tail="(0,0)" head="(1,1)"/>
+                <vector name="w" tailDraggable="false" tail="(0,0)" head="(1,1)"/>
+            </graph>`,
+        });
+        const [v, w] = ["v", "w"].map((n) => idOf(doc, n));
+        // Both ends of `v` at once are the whole vector, which may not move.
+        expect(
+            doc.request([
+                { component: v, prop: "tail", value: [2, 2] },
+                { component: v, prop: "head", value: [3, 3] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: v, prop: "tail", reason: "notWritable" },
+            { component: v, prop: "head", reason: "notWritable" },
+        ]);
+        doc.request([{ component: v, prop: "head", value: [3, 3] }]);
+        // `w` moves whole, though its tail alone may not.
+        const result = doc.request([
+            { component: w, prop: "tail", value: [2, 2] },
+            { component: w, prop: "head", value: [3, 3] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(v, ["tail", "head"])).toEqual({
+            tail: [0, 0],
+            head: [3, 3],
+        });
+        expect(doc.readProperties(w, ["tail", "head"])).toEqual({
+            tail: [2, 2],
+            head: [3, 3],
+        });
         doc.dispose();
     });
 

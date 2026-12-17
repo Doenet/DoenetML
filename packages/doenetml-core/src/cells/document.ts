@@ -319,8 +319,29 @@ export class CellsDocument implements DoenetDocument {
         // of them are one tick.
         const plain: [cell: number, value: number][] = [];
         const points: [cell: number, value: number][] = [];
+        // An edit typed (an input's `immediateValue`), or entered (its
+        // `value`), is the input's actions, a tick each after the others
+        // (#3277).
+        const acts: [
+            component: number,
+            action: string,
+            args: () => number[],
+        ][] = [];
+        // How many parts of each component the changes move (a vertex, a
+        // vector's head): one moved alone is governed by its own drag flag,
+        // more by `draggable` (#3369).
+        const parts = new Map<number, number>();
+        for (const { component, prop, index } of changes) {
+            const c = bridge._componentById.get(component);
+            if (c === undefined || c === NONE) continue;
+            if (bridge.core.is_drag_part(c, prop, index !== undefined)) {
+                parts.set(c, (parts.get(c) ?? 0) + 1);
+            }
+        }
         for (const change of changes) {
-            const write = this._write(bridge, change);
+            const c = bridge._componentById.get(change.component);
+            const alone = c === undefined || (parts.get(c) ?? 0) <= 1;
+            const write = this._write(bridge, change, alone);
             if ("reason" in write) {
                 refusedChanges.push({
                     component: change.component,
@@ -330,6 +351,14 @@ export class CellsDocument implements DoenetDocument {
                         : {}),
                     reason: write.reason,
                 });
+            } else if ("actions" in write) {
+                write.actions.forEach((action, i) =>
+                    acts.push([
+                        c!,
+                        action,
+                        () => (i === 0 ? [write.arg()] : []),
+                    ]),
+                );
             } else {
                 (write.points ? points : plain).push(...write.pairs);
             }
@@ -384,7 +413,25 @@ export class CellsDocument implements DoenetDocument {
                   );
               });
         if (failed) return failed;
-        const result = this._result({ stateChanged: any });
+        const typed =
+            acts.length === 0
+                ? undefined
+                : this._run(() => {
+                      for (const [c, action, args] of acts) {
+                          this._tick(
+                              bridge,
+                              bridge.core.act_with(
+                                  c,
+                                  action,
+                                  Float64Array.from(args()),
+                              ),
+                          );
+                      }
+                  });
+        if (typed) return typed;
+        const result = this._result({
+            stateChanged: any || acts.length > 0,
+        });
         result.refusedChanges = refusedChanges;
         return result;
     }
@@ -725,13 +772,16 @@ export class CellsDocument implements DoenetDocument {
         return c;
     }
 
-    /** The cells and values a property request writes, or why it is
-     * refused. */
+    /** The cells and values a property request writes, or the actions
+     * it runs, or why it is refused. `alone` says whether it is the only
+     * change of its request that moves a part of its component (#3369). */
     _write(
         bridge: CellsBridge,
         { component, prop, index, value }: PropChange,
+        alone: boolean,
     ):
         | { pairs: [number, number][]; points: boolean }
+        | { actions: string[]; arg: () => number }
         | { reason: RefusalReason } {
         if (this._readOnly()) return { reason: "readOnly" };
         const c = bridge._componentById.get(component);
@@ -752,7 +802,7 @@ export class CellsDocument implements DoenetDocument {
         // core's move actions drop such a drag (ADR 0120, #3369).
         if (
             !core.is_writable_prop(c, target) ||
-            core.is_drag_refused(c, prop, item !== undefined)
+            core.is_drag_refused(c, prop, item !== undefined, alone)
         ) {
             return { reason: "notWritable" };
         }
@@ -761,6 +811,23 @@ export class CellsDocument implements DoenetDocument {
             return {
                 reason: this._isFixed(bridge, c) ? "fixed" : "fixLocation",
             };
+        }
+        // The edit being typed is the input's action (`updateImmediateValue`),
+        // and its value that edit entered (`updateValue`), as the core says
+        // (#3277), with the value encoded as its `immediateValue` holds it.
+        const actions =
+            index === undefined
+                ? (core.write_actions(c, prop) as string[])
+                : [];
+        if (actions.length > 0) {
+            const [edit] = core.prop_cells(c, "immediateValue") as Uint32Array;
+            // Encoded when its action runs: a tick drops a typed text no
+            // cell holds (ADR 0121), and other actions may run first.
+            const arg = () => encodeValue(bridge, c, edit, value) ?? NaN;
+            return edit === undefined ||
+                encodeValue(bridge, c, edit, value) === undefined
+                ? { reason: "invalidValue" }
+                : { actions, arg };
         }
         // Opening a solution asks the host first (`revealSolution`).
         if (SOLUTIONS.has(type) && prop === "open" && value !== false) {
@@ -824,9 +891,9 @@ export class CellsDocument implements DoenetDocument {
         const properties = propertiesOf(bridge.table.componentType(c));
         return candidates.filter((name) => {
             if (
-                core.is_drag_refused(c, name, false) &&
+                core.is_drag_refused(c, name, false, true) &&
                 (core.item_prop(c, name, 1) === undefined ||
-                    core.is_drag_refused(c, name, true))
+                    core.is_drag_refused(c, name, true, true))
             ) {
                 return false;
             }
@@ -1170,6 +1237,12 @@ function targetProp(
     property: PropertyType,
 ): string {
     const core = bridge.core;
+    // The edit being typed, which the input's action takes (#3277), may
+    // be asked for when its `value` may.
+    if (name === "immediateValue" && core.write_actions(c, name).length > 0) {
+        const value = propertiesOf(bridge.table.componentType(c)).get("value");
+        if (value !== undefined) return targetProp(bridge, c, "value", value);
+    }
     // What a reader moves in the prop's place, as the core says (a
     // circle's `center` is its numerical center).
     const written = core.write_prop(c, name);
