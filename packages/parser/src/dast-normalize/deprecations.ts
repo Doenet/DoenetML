@@ -631,8 +631,8 @@ function applyAttributeRenames(
     node: DastElement,
     warnings: DastError[],
     renameRules:
-        | Record<string, AttributeRenameRule>
-        | undefined = DEPRECATION_INDEX.attributeRenames[node.name],
+        Record<string, AttributeRenameRule> | undefined = DEPRECATION_INDEX
+        .attributeRenames[node.name],
 ) {
     // Apply attribute rename rules scoped to this component type.
     if (!renameRules) {
