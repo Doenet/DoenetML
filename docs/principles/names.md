@@ -372,8 +372,8 @@ DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7)
 **Why.** An index means one thing however the current core builds a tag, and adding a child to an
 option or a template never shifts what an index reaches.
 
-**Related.** NAMES-1.2, PROPERTIES-1.3, LISTS-2.3, LISTS-2.4, REPEATS-1.2, CHOICES-1.8,
-DIAGNOSTICS-2.7.
+**Related.** NAMES-1.2, PROPERTIES-1.3, PROPERTIES-1.5, LISTS-2.3, LISTS-2.4, REPEATS-1.2,
+CHOICES-1.8, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2674 (an index that can never name anything is a warning, not an
 error), #1499 (an index past the end of a list whose length can change is silent), #2853 (an

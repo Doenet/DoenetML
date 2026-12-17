@@ -103,6 +103,11 @@ pub struct ComponentDef {
     /// ADR 0078): the pieces of its record it counts, each reference to a
     /// static sequence among them its entries, and its count from theirs.
     pub(crate) counted_entries: Option<CountedEntries>,
+    /// When a component of the type next wants to hear the host's time,
+    /// in ms (ADR 0120, Decision 1): missing for never, `-inf` for at once.
+    /// `Some` for a type the host's clock drives, whose `animateTo` takes
+    /// the time.
+    pub(crate) clock: Option<fn(&crate::document::Document, crate::index::CompIdx) -> f64>,
     /// What an answer's response is, for what reads an answer's responses
     /// (not for its submit, which is an action).
     pub submit: Option<Submit>,
@@ -1127,6 +1132,11 @@ pub struct ListProp {
     /// `written_by_action` is: an answer's `submittedIndices`, the list
     /// its submit records (ADR 0077, amended).
     pub written: &'static [&'static str],
+    /// A named sequence with a live length of its own, shorter than the
+    /// list's: (the sequence, the table prop holding its length). A
+    /// cobweb's `iterateValues` counts `numIterateValues`, not its
+    /// vertices; a `<repeat for>` over it iterates that many times.
+    pub sequence_lives: &'static [(&'static str, &'static str)],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer
