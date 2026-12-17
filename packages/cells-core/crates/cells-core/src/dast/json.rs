@@ -21,6 +21,12 @@ impl Dast {
 // which is what `scripts/cdast-encode.mjs` does too, so `to_binary`
 // reproduces its bytes (`tests/wire.rs`).
 
+/// One DAST node in JSON, written into `b`: its node and its contents'.
+pub(super) fn parse_node(b: &mut DastWriter, json: &str) -> crate::Result<Vec<NodeId>> {
+    let wrapped = format!("{{\"children\":[{json}]}}");
+    parse_root(b, &wrapped)
+}
+
 fn parse_root(b: &mut DastWriter, json: &str) -> crate::Result<Vec<NodeId>> {
     let mut de = serde_json::Deserializer::from_str(json);
     let kids = Seed(

@@ -160,6 +160,7 @@ impl<'a> Outlining<'a> {
             }
         };
         self.outlined_mut(TemplateId::new(0)).children = children;
+        self.add_sites();
         crate::trace::span("lists").run(|| self.settle_lists());
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
@@ -177,6 +178,85 @@ impl<'a> Outlining<'a> {
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
+    }
+
+    /// The reference sites (a core API `showReference`, ADR 0120): each a
+    /// `$ref` child of the template its path names, standing in the
+    /// element it names (the document's for no path), as if written last
+    /// there, and in no element's children. A site whose path names no one
+    /// element, nor a repeat's iteration, stands nowhere.
+    fn add_sites(&mut self) {
+        let dast = self.dast;
+        for (i, site) in dast.sites().iter().enumerate() {
+            let place = match site.at {
+                None => self
+                    .outlined(TemplateId::new(0))
+                    .children
+                    .iter()
+                    .find_map(|c| match c {
+                        Child::Elem(e) => Some((TemplateId::new(0), Some(*e))),
+                        _ => None,
+                    }),
+                Some(at) => self.site_place(at),
+            };
+            let Some((t, owner)) = place else {
+                continue;
+            };
+            // A site that failed to build is boxed in place, as a `$ref`
+            // written there would be.
+            if self.boxes.prior.contains(&site.reference) {
+                let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+                let e = self.push_error_elem(t, site.reference, scope);
+                self.outlined_mut(t).sites.push(SiteEntry {
+                    site: i as u32,
+                    owner,
+                    child: Child::Elem(e),
+                });
+                continue;
+            }
+            let tpl = self.outlined_mut(t);
+            let id = RefChildId::from_index(tpl.ref_children.len());
+            tpl.ref_children.push(RefChild {
+                node: site.reference,
+                owner,
+                has_index: dast.macro_has_index(site.reference),
+            });
+            tpl.sites.push(SiteEntry {
+                site: i as u32,
+                owner,
+                child: Child::Macro(id),
+            });
+            self.work.macros.push((t, id));
+        }
+    }
+
+    /// The template and element a site's path `at` names from the root:
+    /// an element, or a repeat's iteration (its template's own place).
+    /// `None` when it names nothing, a property, or another place.
+    fn site_place(&mut self, at: NodeId) -> Option<(TemplateId, Option<ElemId>)> {
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, TemplateId::new(0), ROOT_SCOPE, at)
+            .ok()?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || plan.hops != 0 {
+            return None;
+        }
+        let mut t = TemplateId::new(0);
+        let mut owner: Option<ElemId> = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => owner = Some(*e),
+                Step::Iter(_) => match self.outlined(t).elems[owner?.index()].body {
+                    Body::Repeat { template } => {
+                        t = template;
+                        owner = None;
+                    }
+                    _ => return None,
+                },
+                _ => return None,
+            }
+        }
+        (t != TemplateId::new(0) || owner.is_some()).then_some((t, owner))
     }
 
     /// What outlining has settled so far, read-only: what the readers read.

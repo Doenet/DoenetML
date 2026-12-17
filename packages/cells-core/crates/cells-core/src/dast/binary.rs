@@ -64,9 +64,12 @@ impl Dast {
             path_i_count: r.u32s(n_path)?,
             idx_c_start: r.u32s(n_index)?,
             idx_c_count: r.u32s(n_index)?,
-            // The binary format carries no parser error nodes, and source
-            // documents only in its last section.
+            // The binary format carries no parser error nodes, source
+            // documents only in its last section, and no sites: they are
+            // appended after (`Dast::append_sites`).
             rare: None,
+            sites: Vec::new(),
+            document: None,
         };
         let mut dast = dast;
         // An optional last section: the elements another document gave
