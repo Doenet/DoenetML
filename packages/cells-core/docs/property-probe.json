@@ -1,22 +1,21 @@
 {
     "summary": {
-        "attribute_errors": 4,
-        "attributes": 4782,
+        "attribute_errors": 9,
+        "attributes": 4793,
         "missing_by_kind": {
-            "attribute echo": 1147,
-            "computed": 1695,
-            "meta": 1543,
+            "attribute echo": 1149,
+            "computed": 1663,
+            "meta": 1541,
             "style": 315
         },
-        "missing_properties": 4700,
-        "probed_tags": 262,
-        "properties": 6308,
+        "missing_properties": 4668,
+        "probed_tags": 263,
+        "properties": 6321,
         "property_errors": 29,
-        "refused_attributes": 1795,
+        "refused_attributes": 1763,
         "schema_tags_not_in_cells": [
             "else",
             "option",
-            "column",
             "matching",
             "premise",
             "response",
@@ -25,7 +24,7 @@
             "card",
             "pile"
         ],
-        "shared_tags": 262,
+        "shared_tags": 263,
         "unnamed_tags": [
             "attractTo",
             "attractToConstraint",
@@ -129,12 +128,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -259,7 +253,6 @@
                 "attribute echo": ["animationMode"],
                 "computed": ["currentAnimationDirection"],
                 "meta": [
-                    "hide",
                     "styleNumber",
                     "isResponse",
                     "hidden",
@@ -268,7 +261,7 @@
                 ]
             },
             "properties": 15,
-            "refused": ["hide", "disabled", "isResponse"]
+            "refused": ["disabled", "isResponse"]
         },
         "annotation": {
             "attributes": 11,
@@ -360,12 +353,9 @@
                 "disabled",
                 "isResponse",
                 "disableAfterCorrect",
-                "submitLabel",
                 "displayDigitsForResponses",
                 "displayDigitsForCreditAchieved",
                 "inline",
-                "forceFullCheckWorkButton",
-                "forceSmallCheckWorkButton",
                 "expandOnCompare",
                 "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired",
@@ -947,7 +937,6 @@
                     "text"
                 ],
                 "meta": [
-                    "hide",
                     "styleNumber",
                     "isResponse",
                     "draggable",
@@ -958,7 +947,6 @@
             },
             "properties": 21,
             "refused": [
-                "hide",
                 "disabled",
                 "isResponse",
                 "asToggleButton",
@@ -1207,15 +1195,7 @@
             "attributes": 13,
             "missing": {
                 "attribute echo": ["rowNum", "colNum", "colSpan", "prefill"],
-                "computed": [
-                    "hAlign",
-                    "bottomBorder",
-                    "endBorder",
-                    "inHeader",
-                    "text",
-                    "math",
-                    "number"
-                ],
+                "computed": ["hAlign", "bottomBorder", "endBorder"],
                 "meta": [
                     "hide",
                     "styleNumber",
@@ -1226,14 +1206,7 @@
                 ]
             },
             "properties": 19,
-            "refused": [
-                "hide",
-                "disabled",
-                "isResponse",
-                "rowNum",
-                "colNum",
-                "prefill"
-            ]
+            "refused": ["hide", "disabled", "isResponse"]
         },
         "cellBlock": {
             "attributes": 8,
@@ -1365,7 +1338,6 @@
                     "valueToRecordOnSubmit"
                 ],
                 "meta": [
-                    "hide",
                     "styleNumber",
                     "isResponse",
                     "hidden",
@@ -1375,13 +1347,11 @@
             },
             "properties": 30,
             "refused": [
-                "hide",
                 "disabled",
                 "isResponse",
                 "forAnswer",
                 "preselectChoice",
-                "bindValueTo",
-                "placeHolder"
+                "bindValueTo"
             ]
         },
         "circle": {
@@ -1677,22 +1647,19 @@
                 "allowTranslation",
                 "allowDilation",
                 "minShrink",
-                "allowReflection",
-                "variable"
+                "allowReflection"
             ]
         },
         "codeEditor": {
             "attributes": 18,
             "missing": {
                 "attribute echo": [
-                    "prefill",
                     "width",
                     "height",
                     "showResults",
                     "showFormatter",
                     "readOnly"
                 ],
-                "computed": ["text"],
                 "meta": [
                     "hide",
                     "styleNumber",
@@ -1713,6 +1680,28 @@
             },
             "properties": 7,
             "refused": []
+        },
+        "column": {
+            "attributes": 11,
+            "missing": {
+                "attribute echo": [
+                    "colNum",
+                    "width",
+                    "hAlign",
+                    "topBorder",
+                    "endBorder"
+                ],
+                "meta": [
+                    "hide",
+                    "styleNumber",
+                    "isResponse",
+                    "hidden",
+                    "disabled",
+                    "doenetML"
+                ]
+            },
+            "properties": 13,
+            "refused": ["hide", "disabled", "isResponse"]
         },
         "conclusion": {
             "attributes": 15,
@@ -2239,12 +2228,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -2867,12 +2851,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -2901,12 +2880,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -2936,12 +2910,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -3233,7 +3202,6 @@
                     "text"
                 ],
                 "meta": [
-                    "hide",
                     "styleNumber",
                     "isResponse",
                     "hidden",
@@ -3243,7 +3211,6 @@
             },
             "properties": 32,
             "refused": [
-                "hide",
                 "disabled",
                 "isResponse",
                 "format",
@@ -3314,7 +3281,6 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation",
-                    "numItems",
                     "numDimensions",
                     "allIterates",
                     "finalIterate"
@@ -3474,8 +3440,7 @@
                 "xTickScaleFactor",
                 "yTickScaleFactor",
                 "hideOffGraphIndicators",
-                "decorative",
-                "renderer"
+                "decorative"
             ]
         },
         "group": {
@@ -4695,7 +4660,6 @@
                     "avoidScientificNotation",
                     "anchor",
                     "showPreview",
-                    "immediateValue",
                     "text",
                     "latex",
                     "rawRendererValue",
@@ -4710,7 +4674,6 @@
                     "numListItems"
                 ],
                 "meta": [
-                    "hide",
                     "styleNumber",
                     "isResponse",
                     "draggable",
@@ -4721,7 +4684,6 @@
             },
             "properties": 54,
             "refused": [
-                "hide",
                 "disabled",
                 "isResponse",
                 "prefillLatex",
@@ -4841,7 +4803,6 @@
                     "rows"
                 ],
                 "meta": [
-                    "hide",
                     "styleNumber",
                     "isResponse",
                     "hidden",
@@ -4851,7 +4812,6 @@
             },
             "properties": 35,
             "refused": [
-                "hide",
                 "disabled",
                 "isResponse",
                 "functionSymbols",
@@ -5349,13 +5309,20 @@
             ]
         },
         "module": {
+            "attribute_errors": [
+                "hide: doenet-e0004",
+                "disabled: doenet-e0004",
+                "isResponse: doenet-e0004",
+                "rendered: doenet-e0004",
+                "asList: doenet-e0004"
+            ],
             "attributes": 7,
             "missing": {
                 "attribute echo": ["rendered"],
                 "meta": ["hide", "doenetML"]
             },
             "properties": 3,
-            "refused": ["hide", "disabled", "isResponse", "rendered", "asList"]
+            "refused": []
         },
         "moduleAttributes": {
             "attributes": 6,
@@ -5485,12 +5452,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -5542,12 +5504,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -5829,12 +5786,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -5879,12 +5831,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -5933,9 +5880,7 @@
                     "parseScientificNotation",
                     "displayBlanks",
                     "assumptions",
-                    "positionFromAnchor",
-                    "minIndexAsList",
-                    "maxIndexAsList"
+                    "positionFromAnchor"
                 ],
                 "computed": [
                     "anchor",
@@ -5958,7 +5903,6 @@
                     "matrix",
                     "rows",
                     "columns",
-                    "asList",
                     "numListItems"
                 ],
                 "meta": [
@@ -5993,9 +5937,7 @@
                 "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
-                "assumptions",
-                "minIndexAsList",
-                "maxIndexAsList"
+                "assumptions"
             ]
         },
         "piecewiseFunction": {
@@ -6145,7 +6087,6 @@
             "refused": [
                 "disabled",
                 "isResponse",
-                "applyStyleToLabel",
                 "maskLabel",
                 "z",
                 "showCoordsWhenDragging",
@@ -6317,12 +6258,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -6352,12 +6288,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -6537,12 +6468,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -6848,7 +6774,6 @@
         "repeat": {
             "attributes": 9,
             "missing": {
-                "computed": ["numItems"],
                 "meta": ["styleNumber", "hidden", "disabled", "doenetML"]
             },
             "properties": 8,
@@ -6857,7 +6782,6 @@
         "repeatForSequence": {
             "attributes": 15,
             "missing": {
-                "computed": ["numItems"],
                 "meta": ["styleNumber", "hidden", "disabled", "doenetML"]
             },
             "properties": 8,
@@ -7010,7 +6934,7 @@
                 ]
             },
             "properties": 14,
-            "refused": ["hide", "disabled", "isResponse", "rowNum"]
+            "refused": ["hide", "disabled", "isResponse"]
         },
         "rq": {
             "attributes": 6,
@@ -7053,8 +6977,7 @@
                     "displayDecimals",
                     "displaySmallAsZero",
                     "padZeros",
-                    "avoidScientificNotation",
-                    "numItems"
+                    "avoidScientificNotation"
                 ],
                 "meta": [
                     "hide",
@@ -7076,8 +6999,7 @@
                     "displayDecimals",
                     "displaySmallAsZero",
                     "padZeros",
-                    "avoidScientificNotation",
-                    "numItems"
+                    "avoidScientificNotation"
                 ],
                 "meta": [
                     "hide",
@@ -7101,7 +7023,6 @@
                     "displaySmallAsZero",
                     "padZeros",
                     "avoidScientificNotation",
-                    "numItems",
                     "step",
                     "from",
                     "to",
@@ -7178,12 +7099,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -7410,7 +7326,7 @@
         "shortDescription": {
             "attributes": 6,
             "missing": {
-                "computed": ["value", "text"],
+                "computed": ["text"],
                 "meta": [
                     "hide",
                     "styleNumber",
@@ -7559,7 +7475,6 @@
                     "numItems"
                 ],
                 "meta": [
-                    "hide",
                     "styleNumber",
                     "isResponse",
                     "hidden",
@@ -7569,7 +7484,6 @@
             },
             "properties": 27,
             "refused": [
-                "hide",
                 "disabled",
                 "isResponse",
                 "type",
@@ -7735,20 +7649,7 @@
                 ]
             },
             "properties": 29,
-            "refused": [
-                "hide",
-                "disabled",
-                "isResponse",
-                "width",
-                "minNumRows",
-                "minNumColumns",
-                "columnHeaders",
-                "rowHeaders",
-                "fixedRowsTop",
-                "fixedColumnsLeft",
-                "hiddenColumns",
-                "hiddenRows"
-            ]
+            "refused": ["hide", "disabled", "isResponse"]
         },
         "sq": {
             "attributes": 6,
@@ -7965,12 +7866,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -8118,12 +8014,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -8357,12 +8248,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
@@ -8446,7 +8332,6 @@
                     "focused",
                     "anchor",
                     "width",
-                    "immediateValue",
                     "text",
                     "numWords",
                     "words",
@@ -8456,7 +8341,6 @@
                     "list"
                 ],
                 "meta": [
-                    "hide",
                     "styleNumber",
                     "isResponse",
                     "draggable",
@@ -8467,7 +8351,6 @@
             },
             "properties": 31,
             "refused": [
-                "hide",
                 "disabled",
                 "isResponse",
                 "forAnswer",
@@ -8490,12 +8373,7 @@
                     "includeAutoNameIfNoTitle",
                     "includeAutoNumberIfNoTitle"
                 ],
-                "computed": [
-                    "submitLabel",
-                    "showCorrectness",
-                    "boxed",
-                    "ownNumber"
-                ],
+                "computed": ["submitLabel", "showCorrectness", "boxed"],
                 "meta": [
                     "styleNumber",
                     "isResponse",
