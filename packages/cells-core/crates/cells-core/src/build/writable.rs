@@ -18,10 +18,9 @@ impl SlotCells {
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
-            let base = x.slot_base[c.index()].index();
             for pi in 0..np {
                 if ty.is_input_prop(np, pi) {
-                    stack.push(self.cell_of(SlotId::from_index(base + pi)));
+                    stack.push(self.cell_of(x.slots().slot(c, pi)));
                 }
             }
         }

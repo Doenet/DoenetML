@@ -473,6 +473,69 @@ fn pruning_keeps_every_live_value() {
     loads_agree(prune(false), prune(true));
 }
 
+/// A prop a build never reads and whose plan is a value of its own
+/// takes no slot (ADR 0123): a pruned build of a hundred paragraphs makes
+/// at least one slot fewer per paragraph than an unpruned one, and an
+/// elided prop reads the dead cell, as a pruned prop did.
+#[test]
+fn an_unread_constant_prop_takes_no_slot() {
+    let src = "<p name=\"p0\">a</p>".to_string()
+        + &(1..100).map(|k| format!("<p>{k}</p>")).collect::<String>();
+    let load = |prune| {
+        Document::load(
+            dast_json(&src).as_bytes(),
+            LoadOptions {
+                prune,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .0
+    };
+    let (full, pruned) = (load(false), load(true));
+    let (f, p) = (full.session.slots_built(), pruned.session.slots_built());
+    assert!(
+        p + 100 <= f,
+        "a pruned build made {p} slots, an unpruned one {f}"
+    );
+    let c = pruned.resolve_path("p0").unwrap();
+    let dead = (0..pruned.comp_cells(c).len())
+        .filter(|&pi| !pruned.is_live(pruned.comp_cells(c)[pi]))
+        .count();
+    assert!(dead > 0, "p0 has no prop left unread");
+}
+
+/// Eliding changes no saved state (ADR 0123): at four seeds, a pruned load
+/// and an unpruned one, given the same requests and actions, save the
+/// same state, and a pruned load restored from it holds the same value in
+/// every live cell.
+#[test]
+fn pruning_saves_the_same_state() {
+    at_every_seed(|name, src, seed| {
+        let load = |prune| {
+            Document::load(
+                dast_json(src).as_bytes(),
+                LoadOptions {
+                    seed,
+                    prune,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .0
+        };
+        let (mut full, mut pruned) = (load(false), load(true));
+        act_on_both(&mut full, &mut pruned, &format!("{name}, seed {seed}"));
+        let saved = pruned.save_state();
+        assert_eq!(full.save_state(), saved, "{name}, seed {seed}");
+        let mut restored = load(true);
+        restored.restore_state(&saved).unwrap();
+        if let Err(e) = live_cells_agree(&pruned, &restored) {
+            panic!("{name}, seed {seed}, restored: {e}");
+        }
+    });
+}
+
 /// Folding changes no value either: a load that folds every
 /// instruction over constants and one that folds none, both pruned, given
 /// the same requests and actions at four seeds and every repeat at 0 to 4

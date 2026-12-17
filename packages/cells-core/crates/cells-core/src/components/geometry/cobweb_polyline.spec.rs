@@ -118,4 +118,15 @@ spec! {
         expect { "cw.vertices" = [2, 0, 2, 1, 1, 1], "cw.initialPoint" = (2, 0),
                  "cw.iterateValues" = [2.0, 1.0, f64::NAN], "cw.correctVertices" = [1, 1, 0] }
     }
+
+    // `variable` names the iterates for a renderer, the function's
+    // variable without it; what is iterated is the same.
+    case "the variable the iterates are named by" {
+        doenet r#"<function name="f" variables="x">x^2</function>
+                  <graph>
+                    <cobwebPolyline name="cw" function="$f" initialPoint="(0.5, 0)" variable="z"/>
+                    <cobwebPolyline name="dw" function="$f" initialPoint="(0.5, 0)"/>
+                  </graph>"#;
+        expect { "cw.variable" = "z", "dw.variable" = "x" }
+    }
 }
