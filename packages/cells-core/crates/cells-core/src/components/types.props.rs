@@ -602,6 +602,7 @@ impl ComponentType {
                 ("x7", Is(Number)),
                 ("x8", Is(Number)),
                 ("coords", Is(Math)),
+                ("value", Is(Math)),
             ],
             MathValue => &[("value", Is(Math))],
             OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
