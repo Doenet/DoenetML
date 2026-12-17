@@ -164,15 +164,15 @@ expect:
 
 ```yaml case
 name: a math inside is read in its own format
-doenetML: <p><math>2+<math format="latex">\frac{1}{2}</math></math>|<math format="latex">2+<math>1/2</math></math></p>
-expect: { shows: '2 + \frac{1}{2}|2 + \frac{1}{2}' }
+doenetML: <p><math>2+<math format="latex">\frac{1}{2}</math></math>|<math format="latex">2+<math>pi x</math></math>|<math format="latex">pi x</math></p>
+expect: { shows: '2 + \frac{1}{2}|2 + \pi x|p i x' }
 expectedFailures:
     cells:
         ref: "#3473"
         reason: "a math read as LaTeX can't hold another math: cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>1/2</math></math>"'
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>pi x</math></math>"'
 ```
 
 ### math.split-symbols: a word is the product of its letters, unless `splitSymbols="false"`
@@ -372,9 +372,9 @@ expectedFailures:
 name: tuples, vectors and matrices combine entry by entry
 doenetML: |
     <math name="t">(a,b)</math><math name="v">⟨p,q⟩</math><math name="M" format="latex">\begin{bmatrix}a&amp;b\\c&amp;d\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}e\\f\end{bmatrix}</math>
-    <p><math>$t+$t</math>|<math simplify>$t+$t</math>|<math simplify>$t-$v</math>|<math simplify>m$t</math>|<math simplify>$M+$M</math>|<math simplify>$c+$t</math>|<math simplify>$M+$c</math></p>
+    <p><math>$t+$t</math>|<math simplify>$t+$t</math>|<math simplify>$t-$v</math>|<math simplify>m$t</math>|<math simplify>m$v</math>|<math simplify>$M+$M</math>|<math simplify>$M-$M</math>|<math simplify>3$M</math>|<math simplify>$c+$t</math>|<math simplify>$M+$c</math></p>
 expect:
-    shows: '( a, b ) \langle p, q \rangle \begin{bmatrix} a & b \ c & d \end{bmatrix} \begin{bmatrix} e \ f \end{bmatrix} ( a, b ) + ( a, b )|( 2 a, 2 b )|( a - p, b - q )|( a m, b m )|\begin{bmatrix} 2 a & 2 b \ 2 c & 2 d \end{bmatrix}|( a, b ) + \begin{bmatrix} e \ f \end{bmatrix}|\begin{bmatrix} e \ f \end{bmatrix} + \begin{bmatrix} a & b \ c & d \end{bmatrix}'
+    shows: '( a, b ) \langle p, q \rangle \begin{bmatrix} a & b \ c & d \end{bmatrix} \begin{bmatrix} e \ f \end{bmatrix} ( a, b ) + ( a, b )|( 2 a, 2 b )|( a - p, b - q )|( a m, b m )|\langle m p, m q \rangle|\begin{bmatrix} 2 a & 2 b \ 2 c & 2 d \end{bmatrix}|\begin{bmatrix} 0 & 0 \ 0 & 0 \end{bmatrix}|\begin{bmatrix} 3 a & 3 b \ 3 c & 3 d \end{bmatrix}|( a, b ) + \begin{bmatrix} e \ f \end{bmatrix}|\begin{bmatrix} e \ f \end{bmatrix} + \begin{bmatrix} a & b \ c & d \end{bmatrix}'
 ```
 
 ### math.expand: `expand` multiplies out
@@ -551,14 +551,17 @@ expect:
 ### math.small-as-zero: a number smaller than `displaySmallAsZero` is shown as 0
 
 **Statement.** A number smaller in size than `displaySmallAsZero` is shown as `0`: `10^{-14}` by
-default, or `true`; `false` shows every number; a number gives the size. Its value is unchanged.
+default, or `true`; `false` shows every number; a number gives the size. Its value is unchanged:
+`<math parseScientificNotation>1E-15</math>` is shown `0`, and `10^15` times it is `1`.
 
 ```yaml case
-name: small numbers are shown as zero
+name: small numbers are shown as zero, and their value is kept
 doenetML: |
-    <p><math parseScientificNotation displaySmallAsZero="false">2x + (1E-15)y</math>|<math parseScientificNotation>2x + (1E-15)y</math>|<math parseScientificNotation displaySmallAsZero>2x + (1E-13)y</math>|<math parseScientificNotation displaySmallAsZero="1E-12">2x + (1E-13)y</math></p>
+    <p><math parseScientificNotation displaySmallAsZero="false">2x + (1E-15)y</math>|<math parseScientificNotation>2x + (1E-15)y</math>|<math parseScientificNotation>2x + (1E-13)y</math>|<math parseScientificNotation displaySmallAsZero>2x + (1E-15)y</math>|<math parseScientificNotation displaySmallAsZero>2x + (1E-13)y</math>|<math parseScientificNotation displaySmallAsZero="1E-12">2x + (1E-13)y</math></p>
+    <math name="s" parseScientificNotation>1E-15</math>
+    <p><math simplify>10^15 $s</math></p>
 expect:
-    shows: '2 x + 1 10^{-15} y|2 x + 0 y|2 x + 1 10^{-13} y|2 x + 0 y'
+    shows: '2 x + 1 10^{-15} y|2 x + 0 y|2 x + 1 10^{-13} y|2 x + 0 y|2 x + 1 10^{-13} y|2 x + 0 y 0 1'
 ```
 
 ### math.scientific-display: very large and very small numbers are shown in scientific notation
@@ -630,12 +633,12 @@ attribute, and the math is made without it (DIAGNOSTICS-2.8).
 name: renderMode in any case
 doenetML: |
     <math name="m1" renderMode="Display">x</math>
-    <math name="m2" renderMode=" INLINE ">x</math>
+    <math name="m2" renderMode=" DISPLAY ">x</math>
     <math name="m3">x</math>
 expect:
     references:
         - { ref: $m1.renderMode, value: display }
-        - { ref: $m2.renderMode, value: inline }
+        - { ref: $m2.renderMode, value: display }
         - { ref: $m3.renderMode, value: inline }
 expectedFailures:
     cells:
