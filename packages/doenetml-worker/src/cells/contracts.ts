@@ -451,6 +451,21 @@ function labelChildren(table: CellsTable, c: number): number[] {
     return childrenOfType(table, c, "label");
 }
 
+/** A graph's axis label `tag` (`xLabel` or `yLabel`): the text of its
+ * last such child, as a `<label>`'s, and whether it holds LaTeX; empty
+ * when it has none. */
+function axisLabel(
+    r: Reads,
+    c: number,
+    tag: "xLabel" | "yLabel",
+): Record<string, unknown> {
+    const labels = childrenOfType(r.table, c, tag);
+    const text = labels.length
+        ? labelValue(r.table, labels[labels.length - 1])
+        : "";
+    return { [tag]: text, [`${tag}HasLatex`]: labelHasLatex(text) };
+}
+
 /** A label: the text of the last `<label>` child (of several, the last
  * one written is used, so one added inside an extend replaces the
  * referent's), else the `label` attribute, else the referent's label when
@@ -1497,6 +1512,15 @@ export const CONTRACTS: Record<string, Contract> = {
         },
     },
     point: { props: pointProps },
+    // A `<label>` placed in a graph (#3344): its text, math as `\(…\)`,
+    // drawn at its anchor (`anchorProps`), as the current core's is.
+    label: {
+        props: (r, c) => {
+            const text = labelValue(r.table, c);
+            return { value: text, hasLatex: labelHasLatex(text) };
+        },
+        noChildren: true,
+    },
     graph: {
         graph: true,
         props: (r, c) => ({
@@ -1504,6 +1528,14 @@ export const CONTRACTS: Record<string, Contract> = {
             xMax: r.num(c, "xmax"),
             yMin: r.num(c, "ymin"),
             yMax: r.num(c, "ymax"),
+            // Its axes' labels: the last `<xLabel>` and `<yLabel>` child,
+            // each a type of its own, written as a `<label>` is (math as
+            // `\(…\)`), and where they sit (#3344).
+            ...axisLabel(r, c, "xLabel"),
+            ...axisLabel(r, c, "yLabel"),
+            xLabelPosition: r.text(c, "xLabelPosition"),
+            yLabelPosition: r.text(c, "yLabelPosition"),
+            yLabelAlignment: r.text(c, "yLabelAlignment"),
         }),
     },
     line: lineContract(),
@@ -3132,9 +3164,9 @@ export const OMITTED = new Set([
     "label",
     "shortDescription",
     "mrow",
-    // `<xLabel>` and `<yLabel>`: the prototype's graph draws no axis
-    // labels.
+    // `<xLabel>` and `<yLabel>`: the graph sends them as its props.
     "xLabel",
+    "yLabel",
     // The values an answer records as responses (ADR 0098), read at its
     // submit; it draws nothing.
     "considerAsResponses",

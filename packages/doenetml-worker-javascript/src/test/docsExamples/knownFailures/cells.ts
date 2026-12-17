@@ -465,10 +465,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/label.mdx#4fc520f34f": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/label.mdx#5675970900": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'forObject' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
@@ -480,10 +476,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/label.mdx#8c009cb2ba": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <textInput> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/label.mdx#9c56f5145f": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/label.mdx#c6ede75bd3": {
         ref: "#3001",

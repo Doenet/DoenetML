@@ -1355,6 +1355,10 @@ pub struct Flags {
     /// html ids for them, not names or places (ADR 0120, step 5). No type
     /// sets it yet: `<matching>` will (the JavaScript core's `MatchingItem`).
     pub hides_authored_order: bool,
+    /// Drawn in a graph only where it sits directly in one; elsewhere it
+    /// is its owner's (a `<label>`, a point's or a graph's own, #3344):
+    /// its anchor is planned only there.
+    pub drawn_where_placed: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator

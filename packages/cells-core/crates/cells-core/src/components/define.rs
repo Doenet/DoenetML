@@ -372,6 +372,7 @@ pub(super) const fn definition(
             shows_source: false,
             source_content: false,
             hides_authored_order: false,
+            drawn_where_placed: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -659,6 +660,12 @@ impl ComponentDef {
         self.flags.joins_elements = true;
         self
     }
+    /// Drawn in a graph only where placed in one
+    /// ([`super::Flags::drawn_where_placed`]).
+    pub(super) const fn drawn_where_placed(mut self) -> Self {
+        self.flags.drawn_where_placed = true;
+        self
+    }
     /// Its children are source it shows ([`super::Flags::shows_source`]).
     pub(super) const fn shows_source(mut self) -> Self {
         self.flags.shows_source = true;
@@ -937,7 +944,7 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// which the type list names each row's type
 /// (`Sign => operators::abs::TAGS["sign"]`); a tag the table lacks fails to
 /// compile. Several tags of one type, with nothing to tell them apart, are
-/// still `tags: ["xLabel", "yLabel"]`.
+/// `tags: ["a", "b"]`; a viewer that tells them apart needs a row each.
 ///
 /// `reads_as: T` says a bare reference to a component of this type is a
 /// `T` holding its value, not a copy (`$mi` of a `<mathInput>` is a

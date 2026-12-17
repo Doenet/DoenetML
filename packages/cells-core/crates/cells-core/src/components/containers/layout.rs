@@ -110,13 +110,18 @@ pub(crate) mod wrapper {
 }
 
 /// The definition of the axis labels.
-mod axis_label {
+pub(crate) mod axis_label {
     use crate::components::define::*;
 
     component! {
-        /// `<xLabel>` and `<yLabel>`: a graph's axis labels, which the
-        /// prototype's graph does not draw.
-        tags: ["xLabel", "yLabel"],
+        /// A graph's axis label, each tag a type of its own, so the
+        /// viewer is told which axis it labels.
+        tags {
+            /// `<xLabel>`: the label of the x-axis.
+            "xLabel",
+            /// `<yLabel>`: the label of the y-axis.
+            "yLabel",
+        }
         flags: [container],
         renders: Never,
         planner: Props,
@@ -147,8 +152,6 @@ pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool 
 }
 /// `<latex>`.
 pub(crate) const LATEX: ComponentDef = latex::DEFINITION;
-/// `<xLabel>` and `<yLabel>`.
-pub(crate) const AXIS_LABEL: ComponentDef = axis_label::DEFINITION;
 
 /// A side-by-side's or an sbsGroup's sizes written in absolute units
 /// (`100px`, or a number with none): the current core reads them as

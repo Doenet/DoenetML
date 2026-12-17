@@ -122,6 +122,13 @@ impl<'a> Rows<'a> {
         false
     }
 
+    /// Whether element `e` of template `t` sits directly in a graph, its
+    /// parent one: a `<label>` there is drawn, any other is its owner's.
+    pub(super) fn directly_in_graph(&self, t: TemplateId, e: ElemId) -> bool {
+        self.enclosing_row(t, e)
+            .is_some_and(|(_, _, row)| row.component_type.graph_bounds().is_some())
+    }
+
     /// The nearest element, from `e` up through its ancestors and, when
     /// `inherited`, through the repeats and choices around its template,
     /// whose node gives attribute `name`. Without `inherited`, only `e`
