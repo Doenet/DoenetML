@@ -360,8 +360,9 @@ steps:
 **Rule.** An attribute that says what type a component's values are (`type` on `<select>`,
 `<sequence>`, `<repeat>`, `<sort>`, `<list>`, `<answer>`, `<updateValue>`, …), which tag to take
 (`<collect componentType>`, `<dataFrame columnTypes>`), which property to read
-(`<sort sortByProp>`), or whether a value is one value or a list (`<choiceInput selectMultiple>`)
-is read when the document loads, before any reference. A reference there is an error at the
+(`<sort sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`),
+or how a `<math>` reads its content (`format`, `splitSymbols`, `functionSymbols`) is read when the
+document loads, before any reference. A reference there is an error at the
 attribute: `type="$t"` and `componentType="$t"` are errors alike, and the tag is made without
 the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched exactly
 (NAMES-1.1): `type="Text"` is applied as `text` with a warning for one release, as
@@ -374,6 +375,8 @@ the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched ex
 | `<text name="p">x</text><sort sortByProp="$p"><point>(2,1)</point><point>(1,2)</point></sort>` | error at `sortByProp="$p"` |
 | `<group name="g"><math>x</math></group><text name="t">math</text><collect componentType="$t" from="$g"/>` | error at `componentType="$t"` |
 | `<boolean name="b">true</boolean><choiceInput selectMultiple="$b"><choice>a</choice><choice>b</choice></choiceInput>` | error at `selectMultiple="$b"` |
+| `<text name="t">latex</text><math format="$t">x/y</math>` | shows `latex x/y`, an error at `format="$t"`: the math reads its content as text |
+| `<boolean name="b">false</boolean><math splitSymbols="$b">xyz</math>` | shows `false x y z`, an error at `splitSymbols="$b"` |
 | `<select name="s" type="Text">a b</select><point extend="$s"/>` | warning at `type="Text"`; the values are texts, so error at `<point extend="$s"/>` |
 
 **Exceptions.** Three attributes named `type` choose a kind of something, not a type, and are
@@ -387,7 +390,8 @@ type is named.
 
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take
 a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
-takes a reference).
+takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols` and `functionSymbols` take a
+reference).
 
 **Cases.**
 
@@ -458,6 +462,39 @@ expectedFailures:
         fails:
             - 'after the load: no error at "selectMultiple=\"$b\""'
             - 'after the load: unexpected error cells-banned at "<choiceInput selectMultiple=\"$b\"><'
+```
+
+```yaml case
+name: how a math reads its content, written with a reference, is an error at the attribute
+doenetML: |
+    <text name="t">latex</text><boolean name="b">false</boolean><text name="f">h</text>
+    <p><math format="$t">x/y</math>|<math splitSymbols="$b">xyz</math>|<math functionSymbols="$f">h(x)</math></p>
+expect:
+    shows: 'latex false h \frac{x}{y} ⟦⟧|x y z ⟦⟧|h x ⟦⟧'
+    diagnostics:
+        - { level: error, marks: format="$t" }
+        - { level: error, marks: splitSymbols="$b" }
+        - { level: error, marks: functionSymbols="$f" }
+expectedFailures:
+    js:
+        ref: "#3482"
+        reason: "each attribute follows its reference, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "format=\"$t\""'
+            - 'after the load: no error at "splitSymbols=\"$b\""'
+            - 'after the load: no error at "functionSymbols=\"$f\""'
+    cells:
+        ref: "#3482"
+        reason: "the error is at the whole tag, and the math isn't made"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "format=\"$t\""'
+            - 'after the load: no error at "splitSymbols=\"$b\""'
+            - 'after the load: no error at "functionSymbols=\"$f\""'
+            - 'after the load: unexpected error cells-banned at "<math format=\"$t\">'
+            - 'after the load: unexpected error cells-banned at "<math splitSymbols=\"$b\">'
+            - 'after the load: unexpected error cells-banned at "<math functionSymbols=\"$f\">'
 ```
 
 ```yaml case

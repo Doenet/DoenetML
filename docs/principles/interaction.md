@@ -428,6 +428,10 @@ coordinate.
 | `<point name="P">(1,2)</point><mathInput name="mi">$P</mathInput>` | type `(4,5,6)` in `mi`: `(1,2) [(1,2)]`. Type `(4,5)`: `(4,5) [(4,5)]` |
 | `<point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/>` | click `uv`: `(1,2)`, a warning at the `<updateValue>` |
 | `<list name="pl" type="point">(1,2) (3,4)</list><updateValue name="uv" target="$pl" newValue="(1,2,3) (4,5,6)"/>` | click `uv`: `(1,2,3), (4,5,6)` |
+| `<math name="m">(x,y,z)</math><mathInput name="mi" bindValueTo="$m"/>` | type `(a,b,c)` in `mi`: `(a, b, c) [(a,b,c)]`. Type `(d,e)`: `(d, e) [(d,e)]` |
+
+**Exceptions.** A `<math>` holding a tuple is a value, not an object: it takes a tuple of another
+size from an input, as it takes any value typed for it (INTERACTION-1.1).
 
 **Why.** A list's count is how much it holds; an object's dimension is the space it lives in. A 2D
 point turned 3D by a reader would leave its graph.
@@ -663,6 +667,29 @@ steps:
       expect:
           references:
               - { ref: $v.head, value: "(7,8)" }
+```
+
+```yaml case
+name: a math holding a tuple takes a tuple of another size from an input
+doenetML: |
+    <math name="m">(x,y,z)</math>
+    <mathInput name="mi" bindValueTo="$m"/>
+expect: { shows: "( x, y, z ) [(x,y,z)]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "(a,b,c)"
+      expect: { shows: "( a, b, c ) [(a,b,c)]" }
+    - do: typeMath
+      name: mi
+      value: "(d,e)"
+      expect: { shows: "( d, e ) [(d,e)]" }
+expectedFailures:
+    cells:
+        ref: "#3480"
+        reason: "a tuple of another size is refused: ( a, b, c ) stays"
+        fails:
+            - "after step 2 (typeMath): shows"
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set

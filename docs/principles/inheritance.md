@@ -2282,7 +2282,9 @@ expectedFailures:
 **Rule.** A value shown directly keeps its source's `displayDigits` and the other display settings:
 `$n`, `<number>$n</number>`, an extend, and a property such as `$P.x`. An operand inside an
 expression takes the settings of the component it is in. A container's display settings pass down
-to every math and number inside it, at every level (INHERITANCE-1.5). A setting written on a
+to every math and number inside it, at every level (INHERITANCE-1.5). A `<math>`'s
+`splitSymbols`, `functionSymbols` and `parseScientificNotation`, which say how it reads its text,
+pass down the same way to a `<math>` written inside it; its `format` doesn't. A setting written on a
 component wins, and a reference keeps the setting its source writes ahead of the container the
 reference sits in.
 
@@ -2293,6 +2295,7 @@ reference sits in.
 | `<number name="n" displayDigits="2">3.14159</number><number displayDigits="4">$n+1</number>` | shows `3.1 4.142` |
 | `<section displayDigits="3"><number name="n">3.14159</number><number name="m" displayDigits="2">2.71828</number><p>$m</p></section>` | shows `3.14 2.7 2.7` |
 | `<math name="m" displayDigits="2">8.5203</math><p><math extend="$m"/> <math extend="$m.value"/> <math extend="$m.value" displayDigits="5"/> $m <math>$m</math></p>` | shows `8.5 8.5 8.5 8.5203 8.5 8.5` |
+| `<math splitSymbols="false"><math>xyz</math></math><math splitSymbols="false"><math splitSymbols>xyz</math></math><math format="latex">2+<math>sqrt(4)</math></math>` | shows `xyz x y z 2 + √4`: the first `xyz` is one symbol |
 
 **Exceptions.** What a property keeps: PROPERTIES-1.1. A component whose whole content is one value
 takes that value's settings: VALUES-2.1.
@@ -2361,6 +2364,26 @@ doenetML: |
     <math name="m" displayDigits="2">8.5203</math>
     <p><math extend="$m"/>|<math extend="$m.value"/>|<math extend="$m.value" displayDigits="5"/>|$m|<math>$m</math></p>
 expect: { shows: "8.5 8.5|8.5|8.5203|8.5|8.5" }
+```
+
+```yaml case
+name: a math's reading settings pass down to a math inside it, unless it writes its own; format doesn't
+doenetML: |
+    <p><math splitSymbols="false"><math>xyz</math></math>|<math splitSymbols="false"><math splitSymbols>xyz</math></math>|<math functionSymbols="h"><math>h(x)</math></math>|<math functionSymbols="h"><math functionSymbols="f">h(x)</math></math>|<math simplify parseScientificNotation><math>2E3</math>+3</math>|<math simplify parseScientificNotation><math parseScientificNotation="false">2E3</math>+3</math>|<math format="latex">2+<math>sqrt(4)</math></math></p>
+expect: { shows: '\operatorname{xyz}|x y z|h(x)|h x|2003|2 \operatorname{E3} + 3|2 + \sqrt{4}' }
+expectedFailures:
+    cells:
+        ref: "#3473"
+        reason: "a math read with these settings can't hold a math: cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math>'
+            - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math splitSymbols>'
+            - 'after the load: unexpected error cells-unsupported at "<math functionSymbols=\"h\"><math>'
+            - 'after the load: unexpected error cells-unsupported at "<math functionSymbols=\"h\"><math functionSymbols'
+            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation><math>'
+            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation><math parseScientificNotation'
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>'
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it

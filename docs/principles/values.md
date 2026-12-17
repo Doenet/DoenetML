@@ -245,17 +245,20 @@ expect: { shows: "1, 2 1, 2" }
 
 ### VALUES-2.1: display settings follow a reference that is the whole content, not one inside an expression
 
-**Rule.** A reference that is the whole content of a `<math>`, `<number>` or `<text>`, or that
-stands alone in a `<p>`, shows the referent's display settings (`displayDigits`,
-`displayDecimals`, `padZeros`, …), unless the place writes its own. A reference that is an operand
-of an expression (`$n + 1`, `($n, 1)`) is shown with the settings of the component that holds the
-expression.
+**Rule.** A reference, or a value component written there, that is the whole content of a
+`<math>`, `<number>` or `<text>`, or that stands alone in a `<p>`, shows the referent's display
+settings (`displayDigits`, `displayDecimals`, `padZeros`, …), unless the place writes its own. A
+`<math>` whose whole content is such a value also keeps its `unordered`, unless it writes its own. A
+reference that is an operand of an expression (`$n + 1`, `($n, 1)`) is shown with the settings of
+the component that holds the expression.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<number name="n" displayDigits="5">5.123456</number><math>$n</math><math>($n,1)</math><math displayDigits="2">$n</math>` | shows `5.1235 5.1235 (5.12, 1) 5.1` |
 | `<number name="n" displayDigits="5">5.123456</number><number>$n</number><text>$n</text><p>$n</p><math>$n + x</math>` | shows `5.1235 5.1235 5.1235 5.1235 5.12 + x` |
+| `<math><math displayDigits="5">8.5203845251</math></math><math><number displayDigits="5">8.5203845251</number></math><math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>` | shows `8.5204 8.5204 8.5` |
+| `<math name="u"><math unordered>(2,3)</math></math><math name="o" unordered="false"><math unordered>(2,3)</math></math><p><boolean>$u = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) true false` |
 
 **Exceptions.** A property keeps its source's display settings: PROPERTIES-1.1.
 
@@ -282,6 +285,36 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a text of a number reference shows every digit: 5.123456"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a value component written as the whole content shows its display settings; the outer's own wins
+doenetML: |
+    <p><math><math displayDigits="5">8.5203845251</math></math>|<math><number displayDigits="5">8.5203845251</number></math>|<math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>|<number><number displayDigits="5">8.5203845251</number></number>|<number><math displayDigits="5">8.5203845251</math></number>|<text><number displayDigits="5">8.5203845251</number></text></p>
+expect: { shows: "8.5204|8.5204|8.5|8.5204|8.5204|8.5204" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "the default digits, 8.52, and a text shows every digit, 8.520384525"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a math whose whole content is one written math keeps its unordered, unless it writes its own
+doenetML: |
+    <math name="u1"><math unordered>(2,3)</math></math>
+    <math name="o1" unordered="false"><math unordered>(2,3)</math></math>
+    <math name="o2"><math>(2,3)</math></math>
+    <math name="u2" unordered><math>(2,3)</math></math>
+    <p><boolean>$u1 = (3,2)</boolean>|<boolean>$o1 = (3,2)</boolean>|<boolean>$o2 = (3,2)</boolean>|<boolean>$u2 = (3,2)</boolean></p>
+expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "the outer math isn't unordered: false"
         fails:
             - "after the load: shows"
 ```
