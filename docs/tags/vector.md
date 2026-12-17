@@ -191,13 +191,6 @@ steps:
       expect:
           renders:
               v1: { tail: [1, 2], head: [1, 2] }
-expectedFailures:
-    cells:
-        ref: "#3433"
-        reason: "the drag of a head written from its own tail is refused"
-        fails:
-            - 'after step 1 (drag): renders v1: tail is'
-            - 'after step 1 (drag): renders v1: head is'
 ```
 
 ### vector.displacement: its displacement is one value, written as its content or in its attributes
@@ -805,6 +798,18 @@ steps:
               u: { tail: [-1, 7], head: [7, 1] }
               v: { tail: [7, 1], head: [4, -7] }
               w: { tail: [-1, 7], head: [4, -7] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "a drag of one end of a vector written with its tail and displacement keeps the displacement, not the other end"
+        fails:
+            - "after step 1 (drag): renders v: head is"
+            - "after step 1 (drag): renders w: head is"
+            - "after step 2 (drag): renders v: head is"
+            - "after step 2 (drag): renders w: head is"
+            - "after step 3 (drag): renders v: head is"
+            - "after step 3 (drag): renders w: head is"
+            - "after step 4 (drag): renders w: head is"
 ```
 
 ```yaml case
@@ -983,6 +988,17 @@ steps:
               td: { tail: [1, 1], head: [5, 7] }
           references:
               - { ref: $td.displacement, value: "(4,6)" }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "a drag of one end of a vector written with its displacement keeps the displacement, not the other end"
+        fails:
+            - "after step 1 (drag): renders d: head is"
+            - "after step 1 (drag): $d.displacement is"
+            - "after step 2 (drag): renders td: head is"
+            - "after step 2 (drag): $td.displacement is"
+            - "after step 3 (drag): renders hd: tail is"
+            - "after step 3 (drag): $hd.displacement is"
 ```
 
 ```yaml case
@@ -1032,6 +1048,12 @@ steps:
       expect:
           renders:
               vd: { tail: [-2, 5], head: [-1, 7] }
+expectedFailures:
+    cells:
+        ref: "#3369"
+        reason: "a drag of the tail of a vector written with its displacement keeps the displacement, not the head"
+        fails:
+            - "after step 1 (drag): renders vd: head is"
 ```
 
 ```yaml case
@@ -1116,12 +1138,6 @@ steps:
       expect:
           renders:
               v: { tail: [-5, -9], head: [-5, 7] }
-expectedFailures:
-    cells:
-        ref: "#3434"
-        reason: "a drag of the constrained tail alone moves the head by the correction"
-        fails:
-            - 'after step 4 (drag): renders v: head is'
 ```
 
 ```yaml case
@@ -1178,12 +1194,6 @@ steps:
       expect:
           references:
               - { ref: $tAsWritten, value: false }
-expectedFailures:
-    cells:
-        ref: "#3443"
-        reason: "the drag of a tail written from its own displacement is refused"
-        fails:
-            - 'after step 2 (drag): $tAsWritten is'
 ```
 
 ```yaml case
