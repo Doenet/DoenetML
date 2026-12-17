@@ -1689,7 +1689,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a point with a list entry as a coordinate shows (0, 0), and the drag does nothing"
+        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4)"
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"

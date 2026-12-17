@@ -2,7 +2,8 @@
 
 Each file here states what one tag does, `<tag>.md` for `<tag>` ([point.md](point.md) is the
 first), as statements with, under each, the cases that check it. The case runner runs
-every case on the JavaScript core and the cells core, the same runner as the principle cases'
+every case on the JavaScript core and the cells core (run through the core API), the same runner
+as the principle cases'
 (`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, under
 `Principle cases > <core> core > tags/<tag>.md`). The plan is #3250.
 
