@@ -43,7 +43,7 @@ async function render(
     localeResources?: Record<string, string>,
 ) {
     const worker = new CellsCoreWorker();
-    workerCache.push({ worker: worker as any, coreType: "cells" });
+    workerCache.push({ worker: worker as any });
     store.dispatch(
         _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
     );
@@ -51,7 +51,6 @@ async function render(
         dastActions.setSourceAndStartWorker({
             source,
             flags: defaultFlags,
-            coreType: "cells",
             attempt: {
                 localeData: localeDataFor(documentLocale, localeResources),
             },
