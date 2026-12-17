@@ -67,6 +67,7 @@ component! {
         updateRowText: update_row_text,
         selectRow: select_row,
         selectBox: select_box,
+        setDiagram: set_diagram,
     }
     params { NUM_ROWS, SELECTED_ROW, SELECTED_BOX }
     children: None,
@@ -376,6 +377,63 @@ fn update_row_text(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let mut rows = s.rows.clone();
     rows[s.active()].label = id;
     write_rows(view, &s.rows, &rows)
+}
+
+/// `setDiagram`: the whole diagram, as the core API's request for its
+/// `value` writes it (ADR 0120, Decision 4): `args` the number of rows,
+/// then each row, the first (the bottom one as drawn) first, as its label
+/// (a string id), its number of boxes and their codes ([`box_code`]). A
+/// diagram the arguments do not spell out whole (too few of them, a count
+/// that is no whole number, rows or boxes past the grid's) changes
+/// nothing, and a code past [`MAX_ARROWS`] arrows is cut to them. A
+/// selection that no longer names a row or a box is cleared.
+fn set_diagram(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
+    let count = |x: Option<&f64>, max: usize| -> Option<usize> {
+        let &x = x?;
+        (x.fract() == 0.0 && x >= 0.0 && x <= max as f64).then_some(x as usize)
+    };
+    let Some(n) = count(args.first(), MAX_ROWS).filter(|&n| n >= 1) else {
+        return Vec::new();
+    };
+    let largest = 3f64.powi(MAX_ARROWS as i32);
+    let mut rows = Vec::with_capacity(n);
+    let mut at = 1;
+    for _ in 0..n {
+        let label = match args.get(at) {
+            Some(&id) => id,
+            None => return Vec::new(),
+        };
+        let Some(nb) = count(args.get(at + 1), MAX_BOXES) else {
+            return Vec::new();
+        };
+        let Some(codes) = args.get(at + 2..at + 2 + nb) else {
+            return Vec::new();
+        };
+        if codes
+            .iter()
+            .any(|&c| c.fract() != 0.0 || c < 0.0 || c >= largest)
+        {
+            return Vec::new();
+        }
+        rows.push(Row {
+            label,
+            boxes: codes.to_vec(),
+        });
+        at += 2 + nb;
+    }
+    if at != args.len() {
+        return Vec::new();
+    }
+    let s = State::of(view);
+    let mut out = write_rows(view, &s.rows, &rows);
+    let row_gone = s.row > rows.len();
+    let box_gone = s.box_index != 0
+        && (row_gone || {
+            let k = if s.row == 0 { rows.len() } else { s.row };
+            s.box_index > rows[k - 1].boxes.len()
+        });
+    out.extend(deselect(view, &s, row_gone, box_gone));
+    out
 }
 
 /// `selectRow`: the row its argument names, rounded to one of the rows or

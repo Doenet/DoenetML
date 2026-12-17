@@ -196,6 +196,118 @@ const PARSONS: Record<string, Widget> = {
     },
 };
 
+/** Math text parsed into the math cell of prop `prop` of `c`, as the
+ * component parses what is typed into it; `blank` when the text is
+ * empty. Undefined when it does not parse. */
+function parsedInto(
+    bridge: CellsBridge,
+    c: number,
+    prop: string,
+    text: string,
+    blank: string | null,
+): WidgetWrite {
+    const cell = cellOf(bridge, c, prop);
+    const written = text.trim() === "" ? blank : text;
+    if (written === null) return { kind: "cells", pairs: [[cell, NaN]] };
+    try {
+        return {
+            kind: "cells",
+            pairs: [[cell, bridge.core.parse_math_for(c, written)]],
+        };
+    } catch {
+        return invalid;
+    }
+}
+
+/**
+ * A number line (`<subsetOfRealsInput>`), as a whole value (ADR 0120's
+ * table): the subset it marks, as math text in its `variable` (`(0, 1] ∪
+ * {3}`; blank for the empty set), and the points it shows that are no end
+ * of the subset (`additionalPoints`, numbers), which a point toggled out
+ * of the subset stays among. A renderer writes both, as an action of the
+ * current core's would.
+ */
+const NUMBER_LINE: Record<string, Widget> = {
+    subsetValue: {
+        guard: "subsetEntered",
+        write: (bridge, c, value) =>
+            typeof value === "string"
+                ? parsedInto(bridge, c, "subsetEntered", value, "emptyset")
+                : invalid,
+    },
+    additionalPoints: {
+        guard: "additionalPoints",
+        write: (bridge, c, value) =>
+            Array.isArray(value) &&
+            value.every((x) => typeof x === "number" && Number.isFinite(x))
+                ? parsedInto(
+                      bridge,
+                      c,
+                      "additionalPoints",
+                      value.join(", "),
+                      null,
+                  )
+                : invalid,
+    },
+};
+
+/** The most rows, boxes in a row and arrows in a box an orbital diagram
+ * holds, as the current core's. */
+const MAX_ROWS = 20;
+const MAX_BOXES = 17;
+const MAX_ARROWS = 3;
+
+/**
+ * An orbital diagram's whole value, as `readProperties` reads it: its rows,
+ * the first (the bottom one as drawn) first, each `{ orbitalText, boxes }`
+ * with each box its arrows (`"U"`, `"UD"`, `""` for none), as an array or
+ * as its JSON. The API normalizes it (arrows in either case) and refuses
+ * one that is no diagram or is past what a diagram holds; the core writes
+ * it through its `setDiagram`, each box's arrows a base-3 code, `U` 1 and
+ * `D` 2, the first the lowest.
+ */
+function diagramArgs(bridge: CellsBridge, value: unknown): number[] | null {
+    let rows = value;
+    if (typeof rows === "string") {
+        try {
+            rows = JSON.parse(rows);
+        } catch {
+            return null;
+        }
+    }
+    if (!Array.isArray(rows) || rows.length < 1 || rows.length > MAX_ROWS) {
+        return null;
+    }
+    const args = [rows.length];
+    for (const row of rows) {
+        const label = row?.orbitalText;
+        const boxes = row?.boxes;
+        if (
+            typeof label !== "string" ||
+            !Array.isArray(boxes) ||
+            boxes.length > MAX_BOXES
+        ) {
+            return null;
+        }
+        args.push(bridge.core.typed_text(label), boxes.length);
+        for (const b of boxes) {
+            if (typeof b !== "string") return null;
+            const arrows = b.toUpperCase();
+            if (!/^[UD]*$/.test(arrows) || arrows.length > MAX_ARROWS) {
+                return null;
+            }
+            let code = 0;
+            let place = 1;
+            for (const a of arrows) {
+                code += (a === "U" ? 1 : 2) * place;
+                place *= 3;
+            }
+            args.push(code);
+        }
+    }
+    return args;
+}
+
 /** A division a reader opens and closes (ADR 0084): its `open` is its own
  * open state, which shows while it is collapsible. */
 const DIVISION: Record<string, Widget> = { open: flagIn("openState") };
@@ -277,10 +389,19 @@ const WIDGETS: Record<string, Record<string, Widget>> = {
     // The row and the box a student works on, which the diagram's own
     // edits act on.
     orbitalDiagramInput: {
+        value: {
+            write: (bridge, _c, value) => {
+                const args = diagramArgs(bridge, value);
+                return args === null
+                    ? invalid
+                    : { kind: "act", action: "setDiagram", args };
+            },
+        },
         selectedRowIndex: selects("selectRow"),
         selectedBoxIndex: selects("selectBox"),
     },
     parsons: PARSONS,
+    subsetOfRealsInput: NUMBER_LINE,
     section: DIVISION,
     aside: DIVISION,
     proof: DIVISION,

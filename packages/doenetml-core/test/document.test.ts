@@ -637,6 +637,99 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         doc.dispose();
     });
 
+    it("writes a number line's subset and its shown points as whole values", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: `<subsetOfRealsInput name="sr"/>` });
+        const sr = idOf(doc, "sr");
+        expect(writable(doc, sr)).toEqual(
+            expect.arrayContaining(["subsetValue", "additionalPoints"]),
+        );
+        doc.request([
+            { component: sr, prop: "subsetValue", value: "(0, 1] ∪ {3}" },
+            { component: sr, prop: "additionalPoints", value: [5] },
+        ]);
+        expect(doc.readProperties(sr, ["subsetValue"])).toEqual({
+            subsetValue: "(0, 1] ∪ {3}",
+        });
+        // A point toggled out of the subset, still shown.
+        doc.request([
+            { component: sr, prop: "subsetValue", value: "(0, 1]" },
+            { component: sr, prop: "additionalPoints", value: [3, 5] },
+        ]);
+        expect(doc.readProperties(sr, ["subsetValue"])).toEqual({
+            subsetValue: "(0, 1]",
+        });
+        doc.request([{ component: sr, prop: "subsetValue", value: "" }]);
+        expect(doc.readProperties(sr, ["subsetValue"])).toEqual({
+            subsetValue: "∅",
+        });
+        expect(
+            doc.request([
+                { component: sr, prop: "subsetValue", value: "(0," },
+                { component: sr, prop: "additionalPoints", value: ["a"] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: sr, prop: "subsetValue", reason: "invalidValue" },
+            {
+                component: sr,
+                prop: "additionalPoints",
+                reason: "invalidValue",
+            },
+        ]);
+        doc.dispose();
+    });
+
+    it("writes an orbital diagram as a whole value, normalized, and refuses one that is no diagram", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: `<orbitalDiagramInput name="od"/>` });
+        const od = idOf(doc, "od");
+        expect(writable(doc, od)).toContain("value");
+        doc.request([
+            {
+                component: od,
+                prop: "value",
+                value: [
+                    { orbitalText: "1s", boxes: ["ud"] },
+                    { orbitalText: "2p", boxes: ["U", "", "d"] },
+                ],
+            },
+        ]);
+        const diagram = [
+            { orbitalText: "1s", boxes: ["UD"] },
+            { orbitalText: "2p", boxes: ["U", "", "D"] },
+        ];
+        expect(
+            JSON.parse(doc.readProperties(od, ["value"]).value as string),
+        ).toEqual(diagram);
+        // Its JSON, as `readProperties` reads it, is the same value.
+        doc.request([
+            {
+                component: od,
+                prop: "value",
+                value: JSON.stringify([{ orbitalText: "", boxes: [] }]),
+            },
+        ]);
+        expect(doc.readProperties(od, ["numRows"])).toEqual({ numRows: 1 });
+        expect(
+            doc.request([
+                { component: od, prop: "value", value: [] },
+                {
+                    component: od,
+                    prop: "value",
+                    value: [{ orbitalText: "", boxes: ["UDUD"] }],
+                },
+                { component: od, prop: "value", value: "not json" },
+            ]).refusedChanges,
+        ).toEqual(
+            [1, 2, 3].map(() => ({
+                component: od,
+                prop: "value",
+                reason: "invalidValue",
+            })),
+        );
+        doc.dispose();
+    });
+
     it("lists no widget edit on a read-only document", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
