@@ -8,7 +8,7 @@
  * The cells worker's side is its session (`CellsSession`), loaded as the
  * worker loads it; the API's is a document that renders. The flat DAST is
  * compared element by element, without what only one side has: the API's
- * `writable`, and the bridge's `attributes` (always empty) and `htmlId`. Once the Rust
+ * `writable`, and the bridge's `attributes` (always empty). Once the Rust
  * core builds the flat DAST (migration step 5), this checks it against the
  * TypeScript bridge it replaces.
  */
@@ -79,10 +79,9 @@ function comparable(element: unknown): unknown {
     >;
     const data = rest.data as Record<string, unknown> | undefined;
     if (data) {
-        // `htmlId` (#3354) is not in the API's `ElementData` yet: it comes
-        // from the core's own name resolution, with the flat DAST in Rust
-        // (migration step 5).
-        const { writable: _writable, htmlId: _htmlId, ...others } = data;
+        // The API's `ElementData` carries `htmlId` (#3385), passed through
+        // from the bridge until the switch, so both sides have it.
+        const { writable: _writable, ...others } = data;
         rest.data = others;
     }
     return rest;

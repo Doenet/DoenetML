@@ -1,43 +1,136 @@
 import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
+import { DEFAULT_MATH_INPUT_FUNCTION_NAMES } from "@doenet/utils";
+import {
+    EditableMathField,
+    type MathField,
+} from "@doenet/ui-components/mathquill";
+import "@doenet/ui-components/mathquill.css";
+import me from "math-expressions";
 import { BasicComponent } from "../types";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
-import { CommitField, InputLabelProps } from "./_labeled-input";
+import { InputLabelProps, LabeledInput, ariaProps } from "./_labeled-input";
+import { suffixedId } from "../utils";
 
 type MathInputData = {
     props: {
         /** The expression the core holds, as text. */
         text: string;
+        /** The expression the core holds, as LaTeX: what the field shows. */
+        latex?: string;
     } & InputLabelProps;
 };
 
+/** The words MathQuill turns into their symbols as they are typed, as in
+ * `DoenetViewer`. */
+const AUTO_COMMANDS =
+    "alpha beta gamma delta epsilon zeta eta mu nu xi omega rho sigma tau phi chi psi omega iota kappa lambda Gamma Delta Xi Omega Sigma Phi Psi Omega Lambda sqrt pi Pi theta Theta integral infinity forall exists";
+
+/** The function names MathQuill sets upright. The cells core does not send
+ * an input's own names yet (#2996), so every input has the default ones. */
+const AUTO_OPERATOR_NAMES = DEFAULT_MATH_INPUT_FUNCTION_NAMES.join(" ");
+
 /**
- * MathInput renders a text field for an expression. The text is sent when
- * the student commits it (on Enter or blur); the core parses it, and the
- * field then shows the expression the core holds.
+ * What was typed, as text the cells core parses: LaTeX parsed by
+ * math-expressions and written as text. MathQuill's own text form keeps
+ * LaTeX commands (`\alpha`), which the core's text parser refuses. LaTeX
+ * that does not parse is sent as it is, and the core then keeps its value.
+ *
+ * A stopgap until the core parses an input's LaTeX itself with the input's
+ * options (#3359); then the field sends what was typed.
+ */
+export function latexToText(latex: string): string {
+    if (latex.trim() === "") {
+        return "";
+    }
+    try {
+        return me.fromLatex(latex).toString();
+    } catch {
+        return latex;
+    }
+}
+
+/**
+ * MathInput renders a MathQuill field for an expression. What is typed is
+ * sent when the student commits it (on Enter or blur), and the field then
+ * shows the expression the core holds.
+ *
+ * MathQuill edits LaTeX, but the cells core parses only text until a math
+ * input takes LaTeX (#3359), so the field sends text (`latexToText`).
  */
 export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const dispatch = useAppDispatch();
-    const { text, ...labelProps } = node.data.props;
+    const { text, latex, ...labelProps } = node.data.props;
+    const fromCore = latex ?? text ?? "";
+    const mathField = React.useRef<MathField | null>(null);
+    // What the field held when the core's value last reached it, so a
+    // commit that changed nothing sends nothing.
+    const shown = React.useRef(fromCore);
+    shown.current = fromCore;
+
+    const commit = React.useCallback(() => {
+        const field = mathField.current;
+        if (!field || field.latex() === shown.current) {
+            return;
+        }
+        const action: Action = {
+            component: "mathInput",
+            componentIdx: node.data.id,
+            actionName: "updateValue",
+            args: { text: latexToText(field.latex()) },
+        };
+        dispatch(coreActions.dispatchAction(action));
+    }, [dispatch, node.data.id]);
+
     if (text === undefined) {
         return null;
     }
+    const aria = ariaProps(labelProps);
     return (
-        <CommitField
-            className="text-input math-input"
+        <LabeledInput
+            className="math-input"
             htmlId={htmlId}
             labelProps={labelProps}
-            current={text}
-            commit={(text) => {
-                const action: Action = {
-                    component: "mathInput",
-                    componentIdx: node.data.id,
-                    actionName: "updateValue",
-                    args: { text },
-                };
-                dispatch(coreActions.dispatchAction(action));
-            }}
-        />
+            server={text}
+        >
+            <EditableMathField
+                latex={fromCore}
+                config={{
+                    autoCommands: AUTO_COMMANDS,
+                    autoOperatorNames: AUTO_OPERATOR_NAMES,
+                    handlers: { enter: commit },
+                    substituteTextarea: () => {
+                        const textarea = document.createElement("textarea");
+                        // Its field, as `DoenetViewer` names it.
+                        const id = suffixedId(htmlId, "_input");
+                        if (id) textarea.id = id;
+                        // MathQuill sets these on the textarea it would make
+                        // itself; phone keyboards would otherwise capitalize
+                        // and autocorrect mathematics.
+                        textarea.setAttribute("autocapitalize", "off");
+                        textarea.setAttribute("autocomplete", "off");
+                        textarea.setAttribute("autocorrect", "off");
+                        textarea.spellcheck = false;
+                        if (aria["aria-label"]) {
+                            textarea.setAttribute(
+                                "aria-label",
+                                aria["aria-label"],
+                            );
+                        }
+                        return textarea;
+                    },
+                }}
+                aria-description={aria["aria-description"]}
+                aria-details={undefined}
+                labelIds={undefined}
+                shortDescriptionId={undefined}
+                onChange={undefined}
+                mathquillDidMount={(field: MathField) => {
+                    mathField.current = field;
+                }}
+                onBlur={commit}
+            />
+        </LabeledInput>
     );
 };

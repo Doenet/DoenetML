@@ -323,6 +323,18 @@ impl View {
     fn in_order<'d>(&self, r: &mut Reader<'d>, k: CompIdx) -> Vec<Child<'d>> {
         let doc = r.doc;
         let children: Vec<Child<'d>> = doc.children(k).collect();
+        // A choice input's choices as shown, not as written (#3307).
+        if is_tag(doc, k, "choiceInput")
+            && let Some(shown) = super::inputs::shown_items(doc, k, |cell| r.cell(cell))
+        {
+            let mut out: Vec<Child<'d>> = children
+                .iter()
+                .copied()
+                .filter(|ch| !matches!(ch, Child::Component(c) if shown.contains(c)))
+                .collect();
+            out.extend(shown.into_iter().map(Child::Component));
+            return out;
+        }
         if prop_cell(doc, k, "inOrderOfComponents").is_none()
             || r.num(k, "inOrderOfComponents") != 1.0
         {
@@ -396,15 +408,32 @@ impl View {
         let doc = r.doc;
         let by_scope = is(doc.component_type(k), PER_SCOPE);
         let mut items: Vec<Vec<FlatDastContent>> = Vec::new();
+        let children = self.in_order(r, k);
+        // Where each iteration's children are a run of the same length,
+        // text included, each run is one item, as the core's text has it
+        // (`iteration_chunks`): text has no scope of its own.
+        let chunk = if by_scope {
+            iteration_chunks(doc, &children)
+        } else {
+            None
+        };
         let mut last_scope = None;
-        for child in self.in_order(r, k) {
-            let scope = match child {
-                Child::Component(c) if by_scope => Some(doc.components.scope[c.index()]),
+        for (i, child) in children.into_iter().enumerate() {
+            let scope: Option<usize> = match (chunk, child) {
+                (Some(m), _) => Some(i / m),
+                (None, Child::Component(c)) if by_scope => {
+                    Some(doc.components.scope[c.index()].get() as usize)
+                }
                 _ => None,
             };
             let mut part = Vec::new();
             self.child(r, child, &mut part, owner);
             if part.is_empty() {
+                // An empty part still begins its iteration's item.
+                if chunk.is_some() && scope != last_scope {
+                    items.push(Vec::new());
+                    last_scope = scope;
+                }
                 continue;
             }
             // The space between two gathered or grouped children is no item.
@@ -448,6 +477,39 @@ impl View {
             out.extend(item);
         }
     }
+}
+
+/// The length of each iteration's run of children, when every
+/// iteration's children (text and components) are one run of the same
+/// length, in order: the core's `iteration_chunks`. None otherwise.
+fn iteration_chunks(doc: &Document, children: &[Child<'_>]) -> Option<usize> {
+    let scope_of = |ch: &Child<'_>| match ch {
+        Child::Component(c) => Some(doc.components.scope[c.index()]),
+        Child::Text(_) => None,
+    };
+    let mut scopes = Vec::new();
+    for ch in children {
+        if let Some(s) = scope_of(ch)
+            && scopes.last() != Some(&s)
+        {
+            scopes.push(s);
+        }
+    }
+    let n = scopes.len();
+    if n == 0 || !children.len().is_multiple_of(n) {
+        return None;
+    }
+    let m = children.len() / n;
+    for (j, run) in children.chunks(m).enumerate() {
+        for ch in run {
+            if let Some(s) = scope_of(ch)
+                && Some(&s) != scopes.get(j)
+            {
+                return None;
+            }
+        }
+    }
+    Some(m)
 }
 
 /// Whether the children of `c` are in a graph, given whether `c` is.
