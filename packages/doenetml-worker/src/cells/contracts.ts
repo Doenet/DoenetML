@@ -1341,7 +1341,17 @@ function numberLine(r: Reads, c: number) {
         if (inSubset) intervalInd++;
     }
     pointsDisplayed.pop();
-    return { pointsDisplayed, intervalsDisplayed };
+    // The line as the core holds it, for a viewer's edits
+    // (`numberLineEdit` in `@doenet/doenetml-core`).
+    const line = {
+        points: subsetPoints,
+        intervals,
+        additionalPoints: additional,
+        dx: r.num(c, "dx"),
+        xMin: r.num(c, "xMin"),
+        xMax: r.num(c, "xMax"),
+    };
+    return { pointsDisplayed, intervalsDisplayed, line };
 }
 
 /** A size attribute as CSS, as the current core's `sizeToCSS` writes one:
