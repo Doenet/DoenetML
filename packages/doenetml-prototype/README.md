@@ -206,8 +206,9 @@ images.
 Porting `DoenetViewer`'s Cypress specs to the prototype first needs
 [#3352](https://github.com/Doenet/DoenetML/issues/3352): finding an element by
 its author name (an `htmlId` in the flat DAST and a selector contract). Related
-issues: [#3277](https://github.com/Doenet/DoenetML/issues/3277) (inputs keep no
-separate immediate value in the cells core),
+issues: [#3277](https://github.com/Doenet/DoenetML/issues/3277) (an input's
+immediate value in the cells core: a text input's is in, a math input's not
+yet),
 [#2930](https://github.com/Doenet/DoenetML/issues/2930) (UI strings and i18n)
 and [#2929](https://github.com/Doenet/DoenetML/issues/2929) (dark mode and
 theming).

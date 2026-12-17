@@ -62,10 +62,7 @@ describe(
             });
         });
 
-        // The cells core joins once its inputs keep an immediate value apart
-        // from `value` (#3277): it has no `immediateValue` prop to put in the
-        // title.
-        for (const coreType of ["rust", "javascript"]) {
+        for (const coreType of ["rust", "javascript", "cells"]) {
             it(`updating a textInput in a section title does not duplicate the title text (${coreType} core)`, () => {
                 loadPrototype(doenetML, coreType);
 
