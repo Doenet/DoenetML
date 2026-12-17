@@ -49,14 +49,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2a.mdx#11fe8d127e": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceSmallCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#13f4169fcd": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceFullCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer2a.mdx#628537f9b4": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
@@ -77,17 +69,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#348da65e1a": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceFullCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer2b.mdx#352d29a931": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2b.mdx#39640313e1": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'submitLabel' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/answer2b.mdx#58fdb52773": {
         ref: "#2991",

@@ -257,3 +257,34 @@ fn shuffled_choices_are_sent_and_numbered_as_shown() {
     sorted.sort_unstable();
     assert_eq!(sent, sorted);
 }
+
+/// With `show_correctness` false the credit is withheld but
+/// `justSubmitted` is not, so a submission still shows as saved, as on the
+/// current core; nothing is colored, the credit being gone. A section-wide
+/// check work is where the view sends both.
+#[test]
+fn without_correctness_a_submission_still_shows_as_saved() {
+    let mut doc = load(
+        r#"<section name="s" sectionWideCheckWork>
+             <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
+           </section>"#,
+    )
+    .unwrap();
+    let mi = doc.cell("mi", "expr").unwrap();
+    let x = doc.parse_math("x").unwrap();
+    doc.request(&[Request { cell: mi, value: x }]);
+    let s = doc.resolve_path("s").unwrap();
+    doc.act(s, "submitAllAnswers", &[]);
+    let flags = DisplayFlags {
+        show_correctness: false,
+        ..DisplayFlags::default()
+    };
+    let (v, root) = view(&doc, flags);
+    let section = props(element(&root, &v, &doc, "s"));
+    assert!(!section.contains_key("creditAchieved"), "{section:?}");
+    assert_eq!(
+        section.get("justSubmitted"),
+        Some(&Value::from(true)),
+        "{section:?}"
+    );
+}
