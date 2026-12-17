@@ -1,7 +1,10 @@
 /**
  * The cells core behind the `HeadlessCore` interface of `@doenet/utils`, so
- * what runs a document headless (the principle cases, `@doenet/doenetml-
- * headless`) can run it on the cells core as it does on the JavaScript one.
+ * what runs a document headless (`@doenet/doenetml-headless`, given this
+ * factory) can run it on the cells core as it does on the JavaScript one.
+ * The principle cases and the docs examples don't run it: they run the
+ * cells core through the core API's adapter
+ * (`createCellsApiHeadlessCoreFactory`, `doenetml-core/src/headless.ts`).
  *
  * It lives beside the cells bridge because it is the bridge, headless: a
  * document is the cells core behind a `CellsBridge`, as in the cells worker

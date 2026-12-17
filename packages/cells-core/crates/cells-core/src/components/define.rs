@@ -408,6 +408,7 @@ pub(super) const fn definition(
         item: None,
         static_count: None,
         counted_entries: None,
+        clock: None,
         submit: None,
         roles: &[],
         structure_kind: None,
@@ -610,6 +611,15 @@ impl ComponentDef {
         count: fn(&crate::compile::api::Record) -> Option<usize>,
     ) -> Self {
         self.static_count = Some(count);
+        self
+    }
+    /// When it next wants to hear the host's time
+    /// ([`super::ComponentDef::clock`]).
+    pub(super) const fn clock(
+        mut self,
+        clock: fn(&crate::document::Document, crate::index::CompIdx) -> f64,
+    ) -> Self {
+        self.clock = Some(clock);
         self
     }
     /// The gate it sets on each of its children ([`super::StepGate`], ADR
@@ -1324,6 +1334,7 @@ macro_rules! component {
         $(inner { $($iname:ident : $ity:ident),* $(,)? })?
         $(static_count: $scfn:path,)?
         $(counted_entries { pieces: $cepieces:path, count: $cecount:path $(,)? })?
+        $(clock: $clockfn:path,)?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
         $(machinery: $mach:ident,)?
         $(owner: $owner:ident,)?
@@ -1461,6 +1472,7 @@ macro_rules! component {
                     ty: $crate::components::ComponentType::$ity,
                 }),*]))?
                 $(.static_count($scfn))?
+                $(.clock($clockfn))?
                 $(.counted_entries($crate::components::CountedEntries {
                     pieces: $cepieces,
                     count: $cecount,

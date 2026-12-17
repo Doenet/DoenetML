@@ -1076,7 +1076,7 @@ doenetML: <list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems<
 expect: { shows: "(1, 2), (0, 3) 2" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3445"
         reason: 'unsupported: a <list type="vector">'
         fails:
             - "after the load: shows"
@@ -1574,7 +1574,7 @@ steps:
       expect: { shows: "[(5, 6)] (5, 6), (3, 4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3444"
         reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
         fails:
             - "after the load: shows"
@@ -1595,7 +1595,7 @@ steps:
       expect: { shows: "[(5, 6)] [graph]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3444"
         reason: "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
         fails:
             - "after the load: shows"
@@ -2245,7 +2245,7 @@ doenetML: <point name="P">(3,4)</point><list type="vector">$P</list>
 expect: { shows: "(3, 4) (3, 4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3445"
         reason: 'unsupported: a <list type="vector">'
         fails:
             - "after the load: shows"
