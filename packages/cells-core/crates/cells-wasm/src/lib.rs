@@ -134,7 +134,21 @@ impl Core {
         max_num_attempts: Option<f64>,
         auto_submit: Option<bool>,
         words: Option<String>,
+        sites: Option<String>,
     ) -> Result<Core, JsError> {
+        // The reference sites (a core API `showReference`, ADR 0120): a JSON
+        // array of `[reference, at]`, each a DAST macro node, `at` null for
+        // the root.
+        let sites: Vec<(String, Option<String>)> = match sites {
+            Some(json) => {
+                let raw: Vec<(serde_json::Value, serde_json::Value)> =
+                    serde_json::from_str(&json).map_err(|e| JsError::new(&e.to_string()))?;
+                raw.into_iter()
+                    .map(|(r, at)| (r.to_string(), (!at.is_null()).then(|| at.to_string())))
+                    .collect()
+            }
+            None => Vec::new(),
+        };
         let words = match words {
             Some(json) => cells_core::Words::from_json(&json).map_err(|e| JsError::new(&e))?,
             None => cells_core::Words::default(),
@@ -151,6 +165,7 @@ impl Core {
                 max_num_attempts,
                 auto_submit: auto_submit.unwrap_or(false),
                 words,
+                sites,
                 ..Default::default()
             },
         )
@@ -1240,6 +1255,26 @@ impl Core {
     /// `diagnose_json`'s.
     pub fn diagnostics_json(&self) -> String {
         serde_json::to_string(self.doc.diagnostics()).unwrap_or_else(|_| "[]".into())
+    }
+
+    /// The component reference site `site` (by its place in the `sites`
+    /// the core was loaded with) makes where it stands in component `at`,
+    /// in `at`'s iteration; `u32::MAX` when it does not stand there (a
+    /// core API `showReference`, ADR 0120).
+    pub fn site_component(&self, site: u32, at: u32) -> u32 {
+        if (at as usize) >= self.doc.n_components() {
+            return u32::MAX;
+        }
+        self.doc
+            .site_component(site, CompIdx::new(at))
+            .map_or(u32::MAX, |c| c.index() as u32)
+    }
+
+    /// What reference site `site` causes where it stands, as
+    /// `diagnostics_json` lists the document's: none of them is the
+    /// document's.
+    pub fn site_diagnostics_json(&self, site: u32) -> String {
+        serde_json::to_string(self.doc.site_diagnostics(site)).unwrap_or_else(|_| "[]".into())
     }
 
     /// Where each error's box shows in the rendered document (DIAGNOSTICS-1.2), as a

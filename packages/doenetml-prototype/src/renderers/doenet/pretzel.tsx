@@ -5,7 +5,12 @@ import { Element } from "../element";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
-import { extendAncestorChain } from "../utils";
+import { extendAncestorChain, suffixedId } from "../utils";
+import {
+    CheckWorkButton,
+    useSubmitWithPending,
+    validationState,
+} from "./_check-work";
 import "./pretzel.css";
 
 /** What a pretzel shows at one place: element ids, or null for a problem
@@ -35,6 +40,8 @@ type PretzelData = {
         /** Under a container's section-wide check work (ADR 0097): that
          * container's button submits it, so it shows none. */
         delegateCheckWork: boolean;
+        /** False when the host hides correctness. */
+        showCorrectness?: boolean;
     };
 };
 
@@ -62,6 +69,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
         numAttemptsLeft,
         disabled,
         delegateCheckWork,
+        showCorrectness = true,
     } = node.data.props;
     const inner = extendAncestorChain(ancestors, id, annotation);
     const element = (elementId: number | null) =>
@@ -69,17 +77,16 @@ export const Pretzel: BasicComponent<PretzelData> = ({
             <Element id={elementId} ancestors={inner} />
         );
 
-    const submit = () => {
+    const submit = React.useCallback(() => {
         const action: Action = {
             component: "pretzel",
             componentIdx: id,
             actionName: "submitAnswer",
             args: {},
         };
-        dispatch(coreActions.dispatchAction(action));
-    };
-    const credit = Number.isFinite(creditAchieved) ? creditAchieved : 0;
-    const showCredit = numSubmissions > 0 && justSubmitted;
+        return dispatch(coreActions.dispatchAction(action));
+    }, [dispatch, id]);
+    const { pending, submitWithPending } = useSubmitWithPending(submit);
     const columns =
         Number.isFinite(maxNumColumns) && maxNumColumns >= 1
             ? Math.min(Math.round(maxNumColumns), 4)
@@ -109,41 +116,24 @@ export const Pretzel: BasicComponent<PretzelData> = ({
             </div>
             {onServer || delegateCheckWork ? null : (
                 <div className="pretzel-check-work">
-                    <button
-                        type="button"
-                        className="answer-submit"
-                        onClick={submit}
-                        disabled={
-                            disabled ||
-                            // None left; infinitely many arrive as null.
-                            (typeof numAttemptsLeft === "number" &&
-                                numAttemptsLeft <= 0)
+                    <CheckWorkButton
+                        id={suffixedId(htmlId, "_button")}
+                        state={validationState({
+                            justSubmitted: numSubmissions > 0 && justSubmitted,
+                            numAttemptsLeft,
+                            creditAchieved,
+                        })}
+                        creditAchieved={creditAchieved}
+                        showCorrectness={showCorrectness}
+                        label={
+                            showCorrectness ? "Check Work" : "Submit Response"
                         }
-                    >
-                        Check Work
-                    </button>
-                    {showCredit ? (
-                        <span
-                            className={
-                                credit >= 1
-                                    ? "answer-correct"
-                                    : credit > 0
-                                      ? "answer-partial"
-                                      : "answer-incorrect"
-                            }
-                        >
-                            {" "}
-                            {Math.round(credit * 100)}%
-                        </span>
-                    ) : null}
-                    {typeof numAttemptsLeft === "number" &&
-                    Number.isFinite(numAttemptsLeft) ? (
-                        <span className="attempts-left">
-                            {" "}
-                            {numAttemptsLeft} attempt
-                            {numAttemptsLeft === 1 ? "" : "s"} left
-                        </span>
-                    ) : null}
+                        showText={true}
+                        disabled={disabled}
+                        numAttemptsLeft={numAttemptsLeft}
+                        pending={pending}
+                        onSubmit={submitWithPending}
+                    />
                 </div>
             )}
         </div>
