@@ -191,7 +191,7 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
 
     const settings: TableSettings = {
         halign: props.hAlign ?? DEFAULT_TABLE_SETTINGS.halign,
-        valign: props.vAlign ?? DEFAULT_TABLE_SETTINGS.valign,
+        valign: pretextValign(props.vAlign) ?? DEFAULT_TABLE_SETTINGS.valign,
         bottomBorder: props.bottomBorder ?? DEFAULT_TABLE_SETTINGS.bottomBorder,
         startBorder: props.startBorder ?? DEFAULT_TABLE_SETTINGS.startBorder,
         endBorder: props.endBorder ?? DEFAULT_TABLE_SETTINGS.endBorder,
@@ -246,6 +246,12 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     );
 };
 
+/** A vertical alignment as PreTeXt spells it: the core API sends the
+ * viewer's `center` for the middle. */
+function pretextValign(valign: string | undefined): string | undefined {
+    return valign === "center" ? "middle" : valign;
+}
+
 type RowData = {
     props: {
         header?: boolean;
@@ -262,12 +268,29 @@ export const Row: BasicComponentWithPassthroughChildren<RowData> = ({
 }) => {
     const props = node.data.props;
     const inherited = React.useContext(TableSettingsContext);
+    // A header row: the current core says so on the row, the core API on
+    // each of its cells (`header`, as the viewer draws it).
+    const cellsInHeader = useAppSelector((state) => {
+        const elementsArray = elementsArraySelector(state);
+        const cells = node.children.flatMap((child) =>
+            typeof child === "string" ? [] : [elementsArray[child.id]],
+        );
+        return (
+            cells.length > 0 &&
+            cells.every(
+                (cell) =>
+                    cell?.name === "cell" &&
+                    (cell.data.props as { header?: boolean }).header === true,
+            )
+        );
+    });
+    const header = props.header ?? cellsInHeader;
 
     const halign = halignIfChanged(props.hAlign, inherited.halign);
     const settings: TableSettings = {
         ...inherited,
         halign: props.hAlign ?? inherited.halign,
-        valign: props.vAlign ?? inherited.valign,
+        valign: pretextValign(props.vAlign) ?? inherited.valign,
         startBorder: props.startBorder ?? inherited.startBorder,
         bottomBorder: props.bottomBorder ?? inherited.bottomBorder,
         rowOverridesColumnHalign: halign !== undefined,
@@ -275,7 +298,7 @@ export const Row: BasicComponentWithPassthroughChildren<RowData> = ({
 
     return (
         <row
-            header={props.header ? "yes" : undefined}
+            header={header ? "yes" : undefined}
             halign={halign}
             valign={ifChanged(settings.valign, inherited.valign)}
             bottom={ifChanged(settings.bottomBorder, inherited.bottomBorder)}

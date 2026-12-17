@@ -6,7 +6,8 @@
  * that still differ are listed in `knownDifferences.json`, each with the
  * first element that differs, and the list is enforced both ways: an
  * example not listed must give the same PreTeXt, and one listed must
- * still differ (remove it once it doesn't).
+ * still differ (remove it once it doesn't). Generated ids are compared by
+ * where they are shared, not by number (`renumberIds`).
  *
  * `PRETEXT_PARITY_UPDATE=1` writes the list from this run instead of
  * checking it.
@@ -46,12 +47,26 @@ const known: Record<string, Difference> = UPDATE
     : JSON.parse(fs.readFileSync(LIST, "utf8"));
 const found: Record<string, Difference> = {};
 
+/** `xml` with its generated ids (`doenet-id-<element id>`) numbered in
+ * the order they first appear: an element's id is the core's own, and
+ * the two cores number elements differently, so only which places share
+ * an id (a section and an `<xref>` to it) is compared. */
+function renumberIds(xml: string): string {
+    const order = new Map<string, number>();
+    return xml.replace(/doenet-id-\d+/g, (id) => {
+        if (!order.has(id)) order.set(id, order.size + 1);
+        return `doenet-id-#${order.get(id)}`;
+    });
+}
+
 /** The PreTeXt of a flat DAST, or what its export throws. */
 function pretext(flatDast: unknown): string {
     try {
-        return toXml(renderFlatDastToPretext(flatDast as any), {
-            closeEmptyElements: true,
-        });
+        return renumberIds(
+            toXml(renderFlatDastToPretext(flatDast as any), {
+                closeEmptyElements: true,
+            }),
+        );
     } catch (e) {
         return `throws: ${String(e).split("\n")[0]}`;
     }

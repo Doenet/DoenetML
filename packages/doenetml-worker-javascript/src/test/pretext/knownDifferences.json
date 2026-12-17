@@ -5,12 +5,6 @@
     "concepts/essentialConcepts.mdx#97d533b67f": {
         "first": "the API's export throws"
     },
-    "concepts/references.mdx#0350bc60f4": {
-        "first": "<section>"
-    },
-    "concepts/references.mdx#1596314069": {
-        "first": "<section>"
-    },
     "concepts/references.mdx#2e54e44bfc": {
         "first": "<p>"
     },
@@ -23,23 +17,14 @@
     "concepts/references.mdx#3ebd8e2e22": {
         "first": "the API's export throws"
     },
-    "concepts/references.mdx#600c77e913": {
-        "first": "<section>"
-    },
     "concepts/references.mdx#7053370a6e": {
         "first": "the API's export throws"
     },
     "concepts/references.mdx#7860ba108f": {
         "first": "the API's export throws"
     },
-    "concepts/references.mdx#7f3b01b276": {
-        "first": "<section>"
-    },
     "concepts/references.mdx#85f263c01b": {
         "first": "the API's export throws"
-    },
-    "concepts/references.mdx#8692ed8560": {
-        "first": "<section>"
     },
     "concepts/references.mdx#91cf3dc735": {
         "first": "the API's export throws"
@@ -54,7 +39,7 @@
         "first": "the API's export throws"
     },
     "concepts/references.mdx#ca8d95dd3e": {
-        "first": "<section>"
+        "first": "<title>"
     },
     "concepts/references.mdx#ecf0fdf564": {
         "first": "the API's export throws"
@@ -64,9 +49,6 @@
     },
     "guides/accessible-activities.mdx#5beeb37876": {
         "first": "<image>"
-    },
-    "guides/accessible-activities.mdx#b770a95efd": {
-        "first": "<tabular>"
     },
     "guides/accessible-interactive-graphs.mdx#547dc4e9db": {
         "first": "<image>"
@@ -133,9 +115,6 @@
     },
     "guides/multiple-choice-questions.mdx#d062090ff3": {
         "first": "the API's export throws"
-    },
-    "guides/styling-components.mdx#f07d2741dd": {
-        "first": "<section>"
     },
     "reference/activity.mdx#1e5489b6f5": {
         "first": "<text>"
@@ -317,17 +296,8 @@
     "reference/answer4.mdx#4013041fbb": {
         "first": "<p>"
     },
-    "reference/aside.mdx#034760cc10": {
-        "first": "<section>"
-    },
-    "reference/aside.mdx#27035478a5": {
-        "first": "<aside>"
-    },
     "reference/aside.mdx#6885738138": {
         "first": "the API's export throws"
-    },
-    "reference/aside.mdx#f46b12165a": {
-        "first": "<aside>"
     },
     "reference/asList.mdx#4f08f112d7": {
         "first": "the API's export throws"
@@ -515,9 +485,6 @@
     "reference/cascade.mdx#74def5c250": {
         "first": "<section>"
     },
-    "reference/cascade.mdx#85bde35871": {
-        "first": "<title>"
-    },
     "reference/cascadeMessage.mdx#5f57745838": {
         "first": "<p>"
     },
@@ -525,7 +492,7 @@
         "first": "<section>"
     },
     "reference/cascadeMessage.mdx#be2a68ac1d": {
-        "first": "<section>"
+        "first": "<title>"
     },
     "reference/case.mdx#70798624da": {
         "first": "the API's export throws"
@@ -536,25 +503,7 @@
     "reference/case.mdx#b7c3ecbf9d": {
         "first": "the API's export throws"
     },
-    "reference/cell.mdx#4813065b14": {
-        "first": "<table>"
-    },
-    "reference/cell.mdx#61f1f7afee": {
-        "first": "<table>"
-    },
-    "reference/cell.mdx#64447cad18": {
-        "first": "<table>"
-    },
     "reference/cell.mdx#691a04f471": {
-        "first": "<table>"
-    },
-    "reference/cell.mdx#6b0a9c6744": {
-        "first": "<table>"
-    },
-    "reference/cell.mdx#71de80daaf": {
-        "first": "<table>"
-    },
-    "reference/cell.mdx#822617d059": {
         "first": "<table>"
     },
     "reference/cell.mdx#93379050ff": {
@@ -562,9 +511,6 @@
     },
     "reference/cell.mdx#bd0fbda5f0": {
         "first": "the API's export throws"
-    },
-    "reference/cell.mdx#c982fb9773": {
-        "first": "<table>"
     },
     "reference/cell.mdx#f256211fc1": {
         "first": "<table>"
@@ -1046,9 +992,6 @@
     "reference/example.mdx#aae1ea480a": {
         "first": "<p>"
     },
-    "reference/example.mdx#c442abc853": {
-        "first": "<section>"
-    },
     "reference/example.mdx#d2c38e6a64": {
         "first": "<text>"
     },
@@ -1058,17 +1001,11 @@
     "reference/example.mdx#dbb2c0122f": {
         "first": "<p>"
     },
-    "reference/example.mdx#e1d480d5ce": {
-        "first": "<example>"
-    },
     "reference/exercise.mdx#28c9867480": {
         "first": "<p>"
     },
     "reference/exercise.mdx#3b1642765f": {
-        "first": "<section>"
-    },
-    "reference/exercise.mdx#4709e89ab3": {
-        "first": "<section>"
+        "first": "<p>"
     },
     "reference/exercise.mdx#477e8ddf30": {
         "first": "<p>"
@@ -1090,9 +1027,6 @@
     },
     "reference/exercise.mdx#ca69b32838": {
         "first": "<p>"
-    },
-    "reference/exercise.mdx#f655ef9d8f": {
-        "first": "<exercise>"
     },
     "reference/exercises.mdx#0100f6ba72": {
         "first": "<exercises>"
@@ -1751,9 +1685,6 @@
     "reference/note.mdx#7fc589361a": {
         "first": "<text>"
     },
-    "reference/note.mdx#d69a9a9961": {
-        "first": "<note>"
-    },
     "reference/number.mdx#2d980d1afb": {
         "first": "the API's export throws"
     },
@@ -1847,9 +1778,6 @@
     "reference/ol.mdx#c5977a886f": {
         "first": "the API's export throws"
     },
-    "reference/ol.mdx#d31b64ee3c": {
-        "first": "<li>"
-    },
     "reference/option.mdx#420db51526": {
         "first": "the API's export throws"
     },
@@ -1898,9 +1826,6 @@
     "reference/p.mdx#4f23a53554": {
         "first": "the API's export throws"
     },
-    "reference/p.mdx#7768981f61": {
-        "first": "<example>"
-    },
     "reference/page.mdx#dd9b4c8a5b": {
         "first": "the API's export throws"
     },
@@ -1908,7 +1833,7 @@
         "first": "<section>"
     },
     "reference/paginator.mdx#a95e8baac5": {
-        "first": "<problem>"
+        "first": "<_mathListInput>"
     },
     "reference/paginator.mdx#b1b145df35": {
         "first": "<figure>"
@@ -2129,9 +2054,6 @@
     "reference/problem.mdx#880bb1026b": {
         "first": "<text>"
     },
-    "reference/problem.mdx#8d180df6e5": {
-        "first": "<section>"
-    },
     "reference/problem.mdx#c825a64bb2": {
         "first": "<text>"
     },
@@ -2175,7 +2097,7 @@
         "first": "<p>"
     },
     "reference/proof.mdx#9136f577b1": {
-        "first": "<section>"
+        "first": "<p>"
     },
     "reference/rectangle.mdx#0e61f66664": {
         "first": "<p>"
@@ -2333,9 +2255,6 @@
     "reference/row_table.mdx#72e468c003": {
         "first": "<table>"
     },
-    "reference/row_table.mdx#d1fe577584": {
-        "first": "<table>"
-    },
     "reference/row_table.mdx#d450c7993e": {
         "first": "<table>"
     },
@@ -2358,9 +2277,6 @@
         "first": "<p>"
     },
     "reference/sampleMultivariateRandomNumber.mdx#a4b3ebbbaa": {
-        "first": "<p>"
-    },
-    "reference/sampleMultivariateRandomNumber.mdx#abf9848c70": {
         "first": "<p>"
     },
     "reference/sampleMultivariateRandomNumber.mdx#ec52583eec": {
@@ -2462,20 +2378,8 @@
     "reference/section.mdx#35afb6e02a": {
         "first": "<p>"
     },
-    "reference/section.mdx#7b15e67934": {
-        "first": "<section>"
-    },
     "reference/section.mdx#935f568983": {
         "first": "<p>"
-    },
-    "reference/section.mdx#98f2dbfc6d": {
-        "first": "<section>"
-    },
-    "reference/section.mdx#a4a41cac61": {
-        "first": "<section>"
-    },
-    "reference/section.mdx#afca5ee296": {
-        "first": "<section>"
     },
     "reference/section.mdx#b6818e9ba9": {
         "first": "<p>"
@@ -2485,9 +2389,6 @@
     },
     "reference/section.mdx#ee0b84a213": {
         "first": "<p>"
-    },
-    "reference/section.mdx#fc731cb2c6": {
-        "first": "<section>"
     },
     "reference/select.mdx#4598856c95": {
         "first": "the API's export throws"
@@ -2762,9 +2663,6 @@
     "reference/styleDefinition.mdx#3b9dfe50b3": {
         "first": "the API's export throws"
     },
-    "reference/stylePalette.mdx#7cab629154": {
-        "first": "<section>"
-    },
     "reference/subsection.mdx#0450a20b2b": {
         "first": "<subsection>"
     },
@@ -2843,17 +2741,11 @@
     "reference/table.mdx#9b02eed004": {
         "first": "<table>"
     },
-    "reference/table.mdx#f149060875": {
-        "first": "<table>"
-    },
     "reference/tabular.mdx#14fa0b6feb": {
         "first": "<table>"
     },
     "reference/tabular.mdx#6024ad2a23": {
         "first": "<table>"
-    },
-    "reference/tabular.mdx#7f7dcf1c98": {
-        "first": "<tabular>"
     },
     "reference/tabular.mdx#9315eb150b": {
         "first": "the API's export throws"
@@ -2951,26 +2843,17 @@
     "reference/theorem.mdx#2650f39a15": {
         "first": "<text>"
     },
-    "reference/theorem.mdx#ae43764265": {
-        "first": "<theorem>"
-    },
     "reference/theorem.mdx#c4d4bbb2ae": {
         "first": "<text>"
     },
     "reference/theorem.mdx#d88d307b7a": {
         "first": "<text>"
     },
-    "reference/title.mdx#12874f88c1": {
-        "first": "<aside>"
-    },
     "reference/title.mdx#a2008cfc5f": {
-        "first": "<problem>"
+        "first": "<p>"
     },
     "reference/title.mdx#ab039e5d67": {
-        "first": "<example>"
-    },
-    "reference/title.mdx#e07e7c3494": {
-        "first": "<section>"
+        "first": "<p>"
     },
     "reference/triangle.mdx#2c91a48ba2": {
         "first": "the API's export throws"
