@@ -98,8 +98,9 @@ impl Built {
         n == owners.len() && owners.iter().all(|&(_, flag)| self.flag_set(flag))
     }
 
-    /// Whether component `c` is disabled: its `disabled` cell is set.
-    pub(crate) fn comp_disabled(&self, c: CompIdx) -> bool {
+    /// Whether component `c` is disabled: its `disabled` cell is set
+    /// (ADR 0122). A consumer may write no prop of it then.
+    pub fn comp_disabled(&self, c: CompIdx) -> bool {
         let cells = self.comp_cells(c);
         self.component_type(c)
             .disabled_prop()

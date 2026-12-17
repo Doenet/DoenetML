@@ -801,6 +801,12 @@ impl Core {
     /// `fixAxes` flag, so a request on it is refused: with
     /// `is_writable_prop`, whether a consumer may write it now (the core API's
     /// `writable`, ADR 0120).
+    /// Whether component `comp` is disabled now (ADR 0122): a consumer
+    /// may write none of its props, as a hold refuses a held cell.
+    pub fn comp_disabled(&self, comp: u32) -> bool {
+        (comp as usize) < self.doc.n_components() && self.doc.comp_disabled(CompIdx::new(comp))
+    }
+
     pub fn is_held(&self, cell: u32) -> bool {
         self.doc.is_held(CellIdx::new(cell))
     }

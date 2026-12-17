@@ -708,7 +708,9 @@ export class CellsDocument implements DoenetDocument {
             return { reason: "notWritable" };
         }
         const target = item ?? targetProp(bridge, c, prop, property);
-        if (!core.is_writable_prop(c, target)) {
+        // A disabled input takes no reader's change (INHERITANCE-1.4, ADR
+        // 0122), however its cells are shared.
+        if (!core.is_writable_prop(c, target) || core.comp_disabled(c)) {
             return { reason: "notWritable" };
         }
         const cells = Array.from(core.prop_cells(c, target) as Uint32Array);
@@ -757,8 +759,9 @@ export class CellsDocument implements DoenetDocument {
      * on a read-only document. */
     _writable(bridge: CellsBridge, c: number): string[] {
         if (this._readOnly()) return [];
-        let candidates = this._writableCache.get(c);
         const core = bridge.core;
+        if (core.comp_disabled(c)) return [];
+        let candidates = this._writableCache.get(c);
         if (candidates === undefined) {
             candidates = [];
             for (const [name, property] of propertiesOf(
