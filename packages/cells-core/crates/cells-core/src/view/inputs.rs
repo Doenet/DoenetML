@@ -1,0 +1,397 @@
+//! Inputs, answers and buttons as the viewer is sent them: their labels,
+//! where a label sits, their values and the credit an input shows, and
+//! the order a shuffled widget shows its items in (#3307). The bridge's
+//! contracts for them (`contracts.ts`), ported.
+
+use serde_json::Value;
+
+use crate::dast::NodeId;
+use crate::document::{Child, CompIdx, Document};
+
+use super::elements::Props;
+use super::read::{Reader, children_of_type, flag, hidden_by_hide, is_tag, list_cells, prop_cell};
+use super::values::{is_display_math, js_number};
+
+/// What a button is sent: its click, its label.
+pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
+    let label = label(r, c);
+    props([
+        ("clickAction", click.into()),
+        ("label", label.into()),
+        ("labelHasLatex", false.into()),
+        ("disabled", false.into()),
+    ])
+}
+
+pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    props([
+        ("creditAchieved", r.num(c, "credit").into()),
+        ("numSubmissions", r.num(c, "numSubmissions").into()),
+        // Section-wide check work (ADR 0097).
+        ("justSubmitted", r.bool(c, "justSubmitted").into()),
+        ("numAttemptsLeft", r.num(c, "numAttemptsLeft").into()),
+        ("disabled", r.bool(c, "disabled").into()),
+        ("delegateCheckWork", r.bool(c, "delegateCheckWork").into()),
+    ])
+}
+
+pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let mut out = props([
+        ("from", r.num(c, "from").into()),
+        ("to", r.num(c, "to").into()),
+        ("step", r.num(c, "step").into()),
+        ("value", r.num(c, "value").into()),
+    ]);
+    presentation(r, c, &mut out);
+    out
+}
+
+pub(crate) fn number_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let mut out = props([("value", r.num(c, "value").into())]);
+    presentation(r, c, &mut out);
+    out
+}
+
+/// What the student typed comes back as the expression the core parsed
+/// it to, as text and as LaTeX (or the number, for a math input bound to
+/// one).
+pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let expr = prop_cell(r.doc, c, "expr");
+    let handle = expr.map_or(f64::NAN, |cell| r.cell(cell));
+    let value = r.num(c, "value");
+    // As text, and as LaTeX for an editor that draws math (#3391).
+    let (text, latex) = match expr {
+        Some(cell) if !handle.is_nan() => (r.doc.math_text(cell), r.doc.math_latex(cell)),
+        _ if value.is_nan() => (String::new(), String::new()),
+        _ => (js_number(value), js_number(value)),
+    };
+    let mut out = props([("text", text.into()), ("latex", latex.into())]);
+    presentation(r, c, &mut out);
+    input_credit(r, c, &mut out);
+    out
+}
+
+pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let mut out = props([("immediateValue", r.text(c, "value").into())]);
+    presentation(r, c, &mut out);
+    out.insert("expanded".into(), flag(r.doc, c, "expanded").into());
+    out.insert("validationState".into(), "unvalidated".into());
+    input_credit(r, c, &mut out);
+    out
+}
+
+pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let mut out = props([
+        ("immediateValue", r.bool(c, "value").into()),
+        ("asToggleButton", flag(r.doc, c, "asToggleButton").into()),
+    ]);
+    presentation(r, c, &mut out);
+    input_credit(r, c, &mut out);
+    out
+}
+
+pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let n = children_of_type(r.doc, c, "choice").len();
+    let mut out = Props::new();
+    presentation(r, c, &mut out);
+    let selected = selected_places(r, c, n);
+    out.insert("selectedIndices".into(), selected.into());
+    out.insert(
+        "selectMultiple".into(),
+        (r.num(c, "selectMultiple") == 1.0).into(),
+    );
+    out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    // Its choices are sent as shown (`shown_items`, #3307), so the order
+    // drawn is theirs; `selectedIndices` are places as shown.
+    out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());
+    out.insert("choicesDisabled".into(), vec![false; n].into());
+    out.insert("choicesHidden".into(), vec![false; n].into());
+    input_credit(r, c, &mut out);
+    out
+}
+
+/// The places selected among `n` choices: the selected indices, as many
+/// as are live, or the one selected index.
+fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
+    if r.num(c, "selectMultiple") == 1.0 {
+        let cells = list_cells(r.doc, c).to_vec();
+        if cells.len() != 3 * n {
+            return Vec::new();
+        }
+        let count = r.num(c, "numSelectedIndices");
+        let live = if count.fract() == 0.0 && count.is_finite() {
+            (count.max(0.0) as usize).min(n)
+        } else {
+            0
+        };
+        return cells
+            .get(n..n + live)
+            .unwrap_or(&[])
+            .iter()
+            .map(|&cell| r.cell(cell))
+            .collect();
+    }
+    let selected = r.num(c, "selectedIndex");
+    if selected.fract() == 0.0 && selected >= 1.0 {
+        vec![selected]
+    } else {
+        Vec::new()
+    }
+}
+
+/// The credit an input shows of the answer that reads it: its own when
+/// the answer colors its inputs separately and gives one (ADR 0077), else
+/// the answer's.
+fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    let Some(a) = doc.input_answer(c) else {
+        return;
+    };
+    let own = doc
+        .answer_input_credit(a, c)
+        .map_or(f64::NAN, |cell| r.cell(cell));
+    let credit = if own.is_nan() {
+        r.num(a, "credit")
+    } else {
+        own
+    };
+    out.insert(
+        "creditAchieved".into(),
+        (if credit.is_nan() { 0.0 } else { credit }).into(),
+    );
+}
+
+/// An input's label, where it sits, and its short description.
+fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    // Where its label sits: its `labelPosition` prop (ADR 0089).
+    let position =
+        if prop_cell(r.doc, c, "labelPosition").is_none() || r.missing(c, "labelPosition") {
+            None
+        } else {
+            Some(r.text(c, "labelPosition"))
+        };
+    let text = label(r, c);
+    out.insert("labelHasLatex".into(), label_has_latex(&text).into());
+    out.insert("label".into(), text.into());
+    out.insert(
+        "labelPosition".into(),
+        (if position.as_deref() == Some("start") {
+            "start"
+        } else {
+            "end"
+        })
+        .into(),
+    );
+    out.insert(
+        "shortDescription".into(),
+        input_short_description(r.doc, c).into(),
+    );
+}
+
+/// A component's label: its last `<label>` child's text (none when that
+/// is hidden), its `label` attribute, its name when `labelIsName`, its
+/// referent's, or, for the input an answer makes, the answer's.
+///
+/// As the bridge does, the label's cells are read but not recorded: a
+/// label that changes does not describe its element again.
+pub(crate) fn label(r: &Reader<'_>, c: CompIdx) -> String {
+    let mut scratch = r.scratch();
+    label_of(&mut scratch, c)
+}
+
+fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
+    if let Some(last) = children_of_type(doc, c, "label").last().copied() {
+        return if hidden_by_hide(r, last) {
+            String::new()
+        } else {
+            label_value(r, last)
+        };
+    }
+    if let Some(text) = doc.attr_text(c, "label") {
+        return text;
+    }
+    if let Some(is_name) = doc.attr_text(c, "labelIsName")
+        && !is_name.trim().eq_ignore_ascii_case("false")
+    {
+        return name_as_label(doc, c);
+    }
+    if let Some(referent) = doc.components.referent(c) {
+        return label_of(r, referent);
+    }
+    // The input an answer makes (no source of its own) shows the answer's
+    // label (ADR 0077).
+    if doc.components.dast_node[c.index()] == NodeId::NONE
+        && let Some(parent) = doc.parent(c)
+        && is_tag(doc, parent, "answer")
+    {
+        return label_of(r, parent);
+    }
+    String::new()
+}
+
+/// The text of a `<label>`: its text, and math in it as `\(…\)`.
+fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
+    let mut out = String::new();
+    for child in doc.children(c) {
+        let piece = match child {
+            Child::Text(t) => t.to_string(),
+            Child::Component(k) => {
+                if hidden_by_hide(r, k) {
+                    String::new()
+                } else if is_tag(doc, k, "label") {
+                    label_value(r, k)
+                } else if is_display_math(doc, k) {
+                    format!("\\({}\\)", r.md_latex(k))
+                } else if is_tag(doc, k, "math") {
+                    format!("\\({}\\)", r.math_latex(k))
+                } else if is_tag(doc, k, "mathValue")
+                    && let Some(cell) = prop_cell(doc, k, "value")
+                    && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
+                    && !r.cell(cell).is_nan()
+                {
+                    format!("\\({}\\)", r.held_latex(cell))
+                } else {
+                    doc.rendered_text(k)
+                }
+            }
+        };
+        out.push_str(&piece);
+    }
+    out.trim().to_string()
+}
+
+/// Whether a label holds LaTeX: `\(`, then `\)` on the same line.
+pub(crate) fn label_has_latex(text: &str) -> bool {
+    text.split('\n').any(|line| {
+        line.find("\\(")
+            .is_some_and(|open| line[open + 2..].contains("\\)"))
+    })
+}
+
+/// A name shown as a label (`labelIsName`): `x_axis` as `x axis`,
+/// `firstName` as `first name`, `FirstName` as `First Name`; none for a
+/// name the author did not give.
+fn name_as_label(doc: &Document, c: CompIdx) -> String {
+    let mut name = String::new();
+    let mut k = Some(c);
+    while let Some(at) = k {
+        let own = doc
+            .name(at)
+            .map(str::to_string)
+            .or_else(|| doc.attr_text(at, "name"));
+        if let Some(own) = own.filter(|o| !o.trim().is_empty()) {
+            name = own.trim().to_string();
+            break;
+        }
+        k = doc.components.referent(at);
+    }
+    if name.is_empty() || name.starts_with('_') {
+        return String::new();
+    }
+    if name.contains(['_', '-']) {
+        return name.replace(['_', '-'], " ");
+    }
+    let has_upper = name.chars().any(|ch| ch.is_ascii_uppercase());
+    let has_lower = name.chars().any(|ch| ch.is_ascii_lowercase());
+    let spaced = |s: &str| {
+        let mut out = String::new();
+        for ch in s.chars() {
+            if ch.is_ascii_uppercase() {
+                out.push(' ');
+            }
+            out.push(ch);
+        }
+        out
+    };
+    if name.starts_with(|ch: char| ch.is_ascii_lowercase()) && has_upper {
+        return spaced(&name).to_lowercase();
+    }
+    if name.starts_with(|ch: char| ch.is_ascii_uppercase()) && has_lower {
+        return spaced(&name).chars().skip(1).collect();
+    }
+    name
+}
+
+/// An input's short description: its own, or the answer's for the input
+/// an answer makes.
+fn input_short_description(doc: &Document, c: CompIdx) -> String {
+    if let Some(own) = doc.attr_text(c, "shortDescription") {
+        return own;
+    }
+    if doc.components.dast_node[c.index()] == NodeId::NONE
+        && let Some(parent) = doc.parent(c)
+        && is_tag(doc, parent, "answer")
+    {
+        return match children_of_type(doc, parent, "shortDescription").last() {
+            Some(&k) => doc.rendered_text(k),
+            None => doc
+                .attr_text(parent, "shortDescription")
+                .unwrap_or_default(),
+        };
+    }
+    String::new()
+}
+
+/// The items of a widget whose display shuffles them, in the order shown:
+/// a choice input's choices, a Parsons problem's blocks; none for any
+/// other. The order is the first `n` of its list cells, read with `read`;
+/// the items as written when those do not name them all.
+pub(crate) fn shown_items(
+    doc: &Document,
+    c: CompIdx,
+    mut read: impl FnMut(crate::document::CellIdx) -> f64,
+) -> Option<Vec<CompIdx>> {
+    let items = if is_tag(doc, c, "choiceInput") {
+        children_of_type(doc, c, "choice")
+    } else if is_tag(doc, c, "parsons") {
+        parsons_blocks(doc, c)
+    } else {
+        return None;
+    };
+    let n = items.len();
+    let cells = list_cells(doc, c);
+    if n == 0 || cells.len() != 3 * n {
+        return Some(items);
+    }
+    let shown: Vec<Option<CompIdx>> = cells
+        .get(..n)
+        .unwrap_or(&[])
+        .iter()
+        .map(|&cell| {
+            let at = read(cell);
+            (at.fract() == 0.0 && at >= 1.0)
+                .then(|| items.get(at as usize - 1).copied())
+                .flatten()
+        })
+        .collect();
+    if shown.iter().all(Option::is_some) {
+        Some(shown.into_iter().flatten().collect())
+    } else {
+        Some(items)
+    }
+}
+
+/// The `<block>`s of a `<parsons>`, as written: its children's and its
+/// `<anyOrder>`s'.
+fn parsons_blocks(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+    let mut out = Vec::new();
+    for child in doc.children(c) {
+        if let Child::Component(k) = child {
+            if is_tag(doc, k, "block") {
+                out.push(k);
+            } else if is_tag(doc, k, "anyOrder") {
+                out.extend(parsons_blocks(doc, k));
+            }
+        }
+    }
+    out
+}
+
+fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
+    entries
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect()
+}
