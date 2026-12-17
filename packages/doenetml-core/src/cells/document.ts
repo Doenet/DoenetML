@@ -11,14 +11,11 @@
  * requests with `writable`, the verbs, credit and time (`setTime`).
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import {
-    expandExternalReferencesSync,
-    lezerToDast,
-    normalizeDocumentDast,
-    type DastRoot,
-} from "@doenet/parser";
+import type { DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "@doenet/utils/saved-state";
-import { defaultFlags } from "@doenet/utils";
+// The flags' source alone: the package's index brings a math engine, which
+// the cells worker, which takes this document, must not carry.
+import { defaultFlags } from "../../../utils/src/flags/flags";
 import type { DiagnosticRecord as UtilsDiagnosticRecord } from "@doenet/utils";
 import { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
 import { cellsDiagnosticRecords } from "../../../doenetml-worker/src/cells/diagnostics";
@@ -74,7 +71,7 @@ import type {
     SavedState,
     Variant,
 } from "../index";
-import type { CellsCoreHandle } from "./core";
+import type { CellsCoreHandle } from "./handle";
 
 /** The flags a document loads with when its input sets none: the viewer's
  * defaults, so every consumer loads alike. */
@@ -93,6 +90,24 @@ const DEFAULT_FLAGS: Required<
     showHints: defaultFlags.showHints,
     solutionDisplayMode: defaultFlags.solutionDisplayMode,
     readOnly: defaultFlags.readOnly,
+};
+
+/** Source text as the viewer parses it: normalized, with each external
+ * reference whose source is given expanded, and the references whose source
+ * is not. */
+export type SourceParser = (
+    source: string,
+    externals: Record<string, string>,
+) => {
+    dast: DastRoot;
+    missing: { uri: string; position?: ExternalReference["position"] }[];
+};
+
+/** How a document turns text into a DAST: its source, and the text of a
+ * declared reference (`lezerToDast`). */
+export type DocumentParsers = {
+    source: SourceParser;
+    text: (text: string) => unknown;
 };
 
 /** How the message of a fatal result, a panic in the cells core, begins. */
@@ -178,7 +193,7 @@ export class CellsDocument implements DoenetDocument {
     /** Why the last load could not restore the state it was given. */
     _unrestorable: string | undefined;
     /** The references the load declared, to show (`showReference`). */
-    _references: ReferenceSites = referenceSites([]);
+    _references: ReferenceSites = { sites: [], byKey: new Map() };
     /** Each answer's number among those written in the source, by DAST
      * node. */
     _answerNumbers = new Map<number, number>();
@@ -201,9 +216,32 @@ export class CellsDocument implements DoenetDocument {
      * document, so a reload keeps the ids the viewer holds. */
     readonly _salt = Math.random();
 
-    constructor(core: CellsCoreHandle, render: boolean) {
+    /** How text becomes a DAST, which the API's core gives (`loadCore`);
+     * a document made without them, as the cells worker makes it, loads
+     * only a DAST (`_loadDast`) and declares no reference, so the worker
+     * carries no parser. */
+    readonly _parsers: DocumentParsers | undefined;
+
+    constructor(
+        core: CellsCoreHandle,
+        render: boolean,
+        parsers?: DocumentParsers,
+    ) {
         this._core = core;
         this._render = render;
+        this._parsers = parsers;
+    }
+
+    /** DoenetML text as a DAST, for a declared reference. */
+    _parseText(): (text: string) => unknown {
+        return (text) => {
+            if (!this._parsers) {
+                throw Error(
+                    "This document parses no text: it declares no reference.",
+                );
+            }
+            return this._parsers.text(text);
+        };
     }
 
     // --- Changes --------------------------------------------------------
@@ -244,17 +282,18 @@ export class CellsDocument implements DoenetDocument {
                 ref,
                 ...(at !== undefined ? { at } : {}),
             })),
+            this._parseText(),
         );
         this._variantIndex = input.variantIndex ?? DEFAULT_VARIANT;
         // The source, parsed and normalized as the viewer does, with each
         // external reference the caller supplied expanded.
+        if (!parsed && !this._parsers) {
+            throw Error("This document loads only a DAST (`_loadDast`).");
+        }
         const { dast, missing } = parsed
             ? { dast: parsed, missing: [] }
-            : expandExternalReferencesSync(
-                  lezerToDast(input.source),
-                  this._externals,
-              );
-        this._dast = parsed ?? normalizeDocumentDast(dast);
+            : this._parsers!.source(input.source, this._externals);
+        this._dast = dast;
         let state: string | undefined = rawState;
         let stateDiagnostic: DiagnosticRecord | undefined;
         if (input.savedState !== undefined) {
@@ -791,10 +830,17 @@ export class CellsDocument implements DoenetDocument {
 
     showReference(ref: string, at?: string): ReferenceShown {
         const bridge = this._loaded();
-        const shown = showSite(bridge, this._references, ref, at, (path) => {
-            const c = bridge.core.resolve_path(path);
-            return c === NONE ? undefined : c;
-        });
+        const shown = showSite(
+            bridge,
+            this._references,
+            ref,
+            at,
+            (path) => {
+                const c = bridge.core.resolve_path(path);
+                return c === NONE ? undefined : c;
+            },
+            this._parseText(),
+        );
         const elements: Record<ComponentIdx, FlatDastElement> = {};
         shown.flatDast.elements.forEach((element, id) => {
             if (element) {

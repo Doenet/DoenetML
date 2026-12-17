@@ -16,14 +16,9 @@ import type {
 } from "@doenet/doenetml-worker-rust";
 import type { FlatDastRootWithErrors } from "../../../doenetml-worker/src/CoreWorker";
 import type { DiagnosticRecord } from "@doenet/utils";
-import type {
-    CallResult,
-    DoenetCore,
-    FlatDastElementUpdate,
-    Flags,
-} from "../index";
-import { loadCore } from "./core";
-import { type CellsDocument, FATAL_PREFIX } from "./document";
+import type { CallResult, FlatDastElementUpdate, Flags } from "../index";
+import { CellsDocument, FATAL_PREFIX } from "./document";
+import { type CellsCoreHandle, cellsCoreHandle } from "./handle";
 import {
     type CellsBridge,
     type CellsComponentDump,
@@ -86,11 +81,12 @@ export type CellsVariant = {
     uniqueIndex: number | null;
 };
 
-/** The core API, loaded once per worker: every document a worker hosts
- * shares its one instance. */
-let corePromise: Promise<DoenetCore> | undefined;
-function theCore(): Promise<DoenetCore> {
-    return (corePromise ??= loadCore());
+/** The cells core, instantiated once per worker: every document a worker
+ * hosts shares its one instance. The worker takes a DAST, so its documents
+ * have no parser (`CellsDocument._parse`). */
+let handlePromise: Promise<CellsCoreHandle> | undefined;
+function theCore(): Promise<CellsCoreHandle> {
+    return (handlePromise ??= cellsCoreHandle());
 }
 
 /** A call's flat-DAST diff as a renderer action's updates. */
@@ -191,9 +187,9 @@ export class CellsSession {
         }
         this.free();
         const dast = this._dast;
-        const core = await theCore();
+        const handle = await theCore();
         this._checkInstance();
-        const doc = core.createDocument() as CellsDocument;
+        const doc = new CellsDocument(handle, true);
         this.unrestorable = null;
         const result = doc._loadDast(
             dast,

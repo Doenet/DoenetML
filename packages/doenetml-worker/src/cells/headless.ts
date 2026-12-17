@@ -119,7 +119,7 @@ async function createCellsHeadlessCore(
     // Every prop computed (`prune` off), not only those a renderer reads, so
     // `readProperties` reads any of them.
     // The references to show, compiled with the document and apart from it.
-    const declared = referenceSites(references);
+    const declared = referenceSites(references, lezerToDast);
     const core = new Core(
         dastJson,
         undefined,
@@ -311,17 +311,24 @@ async function createCellsHeadlessCore(
 
         async showReference(ref, at) {
             live();
-            return showReference(bridge, declared, ref, at, (written) => {
-                if (
-                    !/^[A-Za-z_][\w-]*(\[\d+\])*(\.[A-Za-z_][\w-]*(\[\d+\])*)*$/.test(
-                        written,
-                    )
-                ) {
-                    return undefined;
-                }
-                const c = core.resolve_path(written);
-                return c === NONE ? undefined : c;
-            });
+            return showReference(
+                bridge,
+                declared,
+                ref,
+                at,
+                (written) => {
+                    if (
+                        !/^[A-Za-z_][\w-]*(\[\d+\])*(\.[A-Za-z_][\w-]*(\[\d+\])*)*$/.test(
+                            written,
+                        )
+                    ) {
+                        return undefined;
+                    }
+                    const c = core.resolve_path(written);
+                    return c === NONE ? undefined : c;
+                },
+                lezerToDast,
+            );
         },
 
         async getDiagnostics() {

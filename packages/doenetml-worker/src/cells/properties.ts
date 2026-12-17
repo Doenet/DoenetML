@@ -5,7 +5,7 @@
  * core API's document (`@doenet/doenetml-core`, ADR 0120).
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { isTypedListTag } from "@doenet/parser";
+import { isTypedListTag } from "@doenet/parser/typed-list-tags";
 import { doenetSchema } from "@doenet/static-assets/schema";
 import type { CellsTable } from "./table";
 

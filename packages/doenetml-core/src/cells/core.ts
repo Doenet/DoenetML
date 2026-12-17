@@ -3,31 +3,33 @@
  * per thread, and the documents made from it (ADR 0120).
  */
 import {
-    cellsCoreGeneration,
-    initCellsCore,
-    resetCellsCore,
-    takeCellsPanicMessage,
-} from "../../../doenetml-worker/src/cells/loadCellsCore";
+    expandExternalReferencesSync,
+    lezerToDast,
+    normalizeDocumentDast,
+} from "@doenet/parser";
 import type { DocumentAnalysis, DoenetCore } from "../index";
-import { CellsDocument } from "./document";
+import { CellsDocument, type DocumentParsers } from "./document";
+import { cellsCoreHandle } from "./handle";
 
-/** What a document needs of the instantiated core. */
-export type CellsCoreHandle = {
-    /** The current instance's memory. */
-    memory(): WebAssembly.Memory;
-    /** How many times the instance was reset: a document loaded under an
-     * earlier count belongs to a dropped instance. */
-    generation(): number;
-    /** The message of the latest panic, cleared. */
-    takePanicMessage(): string | undefined;
-    /** Drop the poisoned instance after a panic and make a new one. */
-    reset(): void;
-};
+export type { CellsCoreHandle } from "./handle";
 
 /** Where the cells core's WebAssembly comes from: its bytes or a compiled
  * module; left out, it is fetched from beside the script. */
 export type LoadCoreOptions = {
     wasm?: BufferSource | WebAssembly.Module;
+};
+
+/** Source parsed and normalized as the viewer does, with each external
+ * reference whose source is given expanded; a reference's text parsed. */
+const parsers: DocumentParsers = {
+    source(source, externals) {
+        const { dast, missing } = expandExternalReferencesSync(
+            lezerToDast(source),
+            externals,
+        );
+        return { dast: normalizeDocumentDast(dast), missing };
+    },
+    text: lezerToDast,
 };
 
 /**
@@ -37,23 +39,10 @@ export type LoadCoreOptions = {
 export async function loadCore(
     options: LoadCoreOptions = {},
 ): Promise<DoenetCore> {
-    let memory = await initCellsCore(options.wasm);
-    const handle: CellsCoreHandle = {
-        memory: () => memory,
-        generation: cellsCoreGeneration,
-        takePanicMessage: takeCellsPanicMessage,
-        reset() {
-            resetCellsCore();
-            // The new instance's memory, for the documents loaded after.
-            // A load before it is ready fails, and the caller loads again.
-            void initCellsCore().then((m) => {
-                memory = m;
-            });
-        },
-    };
+    const handle = await cellsCoreHandle(options.wasm);
     return {
         createDocument({ render = true } = {}) {
-            return new CellsDocument(handle, render);
+            return new CellsDocument(handle, render, parsers);
         },
         analyze(): DocumentAnalysis {
             throw Error(
