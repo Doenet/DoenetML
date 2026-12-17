@@ -416,6 +416,50 @@ impl<'a> Planning<'a> {
     }
 }
 
+/// Planning, `draggable` from a container (INHERITANCE-1.5, #3214): a
+/// container's `draggable` passes to what is inside it, as its `fixed`
+/// does; an element's own wins.
+impl Planning<'_> {
+    /// Element `e`'s `draggable`, when its type has one and it writes none:
+    /// the nearest container's around it that writes one, as a literal or
+    /// a reference (`giver_flag`). A container reads its own `draggable`,
+    /// so the unread check accepts it there. A copy (an `extend`) keeps
+    /// what its planner gave it, its referent's own (INHERITANCE-2.4).
+    pub(super) fn plan_inherited_draggable(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let row = self.rd.own_row(t, e);
+        let (node, component_type, extend) = (row.node, row.component_type, row.extend);
+        if node == NodeId::NONE {
+            return Ok(());
+        }
+        let d = self.rd.dast;
+        if component_type.container() {
+            d.attr(node, "draggable");
+        }
+        let Some(pi) = component_type.prop_index("draggable") else {
+            return Ok(());
+        };
+        if extend.is_some() || d.attr_peek(node, "draggable").is_some() {
+            return Ok(());
+        }
+        let n_props = self.tables[t.index()].plans[e.index()].props.len();
+        if pi >= n_props {
+            return Ok(());
+        }
+        let Some((at, ae, _)) = self.rd.enclosing_row(t, e) else {
+            return Ok(());
+        };
+        let Some(giver) = self.rd.nearest_attr(at, ae, "draggable", true) else {
+            return Ok(());
+        };
+        if !giver.row.component_type.container() {
+            return Ok(());
+        }
+        let flag = self.giver_flag(giver, "draggable")?;
+        self.tables[t.index()].plans[e.index()].props[pi] = flag;
+        Ok(())
+    }
+}
+
 /// Planning, `disabled` (ADR 0122): what closes an answer to submissions
 /// disables it, and the inputs in it.
 impl Planning<'_> {

@@ -379,16 +379,6 @@ expectedFailures:
             - 'after step 1 (drag): unexpected error doenet-e0004 at "draggable=\"false\""'
             - "after step 2 (drag): shows"
             - 'after step 2 (drag): unexpected error doenet-e0004 at "draggable=\"false\""'
-    cells:
-        ref: "#3214"
-        reason: "draggable on a <graph> is an unsupported attribute: an error box, and P drags"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
-            - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
-            - "after step 2 (drag): shows"
-            - 'after step 2 (drag): unexpected error cells-unsupported-attribute at "<graph draggable=\"false\"><point'
 ```
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable

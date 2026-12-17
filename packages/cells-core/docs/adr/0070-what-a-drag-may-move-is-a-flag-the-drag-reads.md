@@ -75,3 +75,15 @@ write.
   move to this rule when their types are next touched. *A polyline's did,
   2026-11-25* (ADR 0075): it is planned as a polygon, its flags and drag
   the polygon's.
+
+## Amendments
+
+- *2026-12-17:* **a container's `draggable` passes to what is inside it**
+  (INHERITANCE-1.5, #3214), as its `fixed` does (ADR 0022). An element
+  of a type with a `draggable` prop that writes none takes the nearest
+  container's around it that writes one, a literal or a reference
+  (`Planning::plan_inherited_draggable`, after the planner); its own
+  wins, and a copy (an `extend`) keeps its referent's own
+  (INHERITANCE-2.4). A container reads its own `draggable`, so `<graph
+  draggable="false">` is no longer an unread attribute. A part's flag
+  (`verticesDraggable`) that aliases `draggable` follows it.

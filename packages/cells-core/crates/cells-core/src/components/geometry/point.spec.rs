@@ -61,6 +61,22 @@ spec! {
         expect { "P.hide" = 1, "P.draggable" = 1, "Q.hide" = 0, "Q.draggable" = 0, "Q.constraintUsed" = 0 }
     }
 
+    // INHERITANCE-1.5 (#3214): a container's `draggable` passes to what is
+    // inside it, as `fixed` does; a point's own wins, and a reference in it
+    // follows its value.
+    case "a container's draggable passes to its points; a point's own wins" {
+        doenet r#"<booleanInput name="b"/>
+                  <graph draggable="false">
+                    <point name="P">(1, 2)</point>
+                    <point name="Q" draggable="true">(3, 4)</point>
+                    <polygon name="pg" vertices="(0,0) (1,0) (0,1)"/>
+                  </graph>
+                  <section draggable="$b"><graph><point name="R"/></graph></section>"#;
+        expect { "P.draggable" = 0, "Q.draggable" = 1, "pg.draggable" = 0, "R.draggable" = 0 }
+        request { "b.value" = 1 }
+        expect { "R.draggable" = 1 }
+    }
+
     case "a point of vector arithmetic has its value and drags" {
         doenet r#"<math name="m" fixed>(6,3)</math>
                   <graph>
