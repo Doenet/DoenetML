@@ -1599,6 +1599,11 @@ pub struct PropDef {
     /// The prop takes any math value, infinity included, where every other
     /// request rejects an infinite ask (a `<mathInput>`'s `value`).
     pub infinite: bool,
+    /// The core's own bookkeeping, no prop an author names: a reference
+    /// to it is an unknown prop, as on the current core, while actions,
+    /// saved state and the core itself read and write it by position (a
+    /// typed input's `immediateEdit` and `immediateBase`, #3277).
+    pub private: bool,
     /// Whether the prop stands for an expression, read in math as the
     /// expression rather than its value: where the expression is, and the
     /// prop whose port says, by being math, that there is one.

@@ -31,7 +31,10 @@ pub(crate) mod chemistry;
 pub use containers::SECTION_TAGS;
 pub use decl::*;
 pub use shape::ListShape;
-pub use types::{AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want};
+pub use types::{
+    AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
+    accepted_attributes, prop_names, schema,
+};
 
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
@@ -905,6 +908,14 @@ impl ComponentType {
     /// list's point by its parts, then where `prop_at` finds it, then a
     /// table list as a whole. None when the type has no such prop.
     pub fn resolve_prop(self, name: &str) -> Option<PropSel> {
+        // A private prop is no prop a reference names; the core reads it
+        // by position ([`PropDef::private`]).
+        if self
+            .prop_index(name)
+            .is_some_and(|i| self.prop_defs()[i].private)
+        {
+            return None;
+        }
         if let Some(parts) = self.combined_prop(name) {
             return Some(self.parts_sel(parts));
         }
