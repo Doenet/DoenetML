@@ -354,6 +354,25 @@ impl Core {
         .unwrap_or_else(|_| "[]".into())
     }
 
+    /// Per component type, the names of its props that echo an attribute
+    /// (ADR 0124): props for references, which the bridge's by-name lookup
+    /// does not see, since the renderer reads the attribute as written.
+    pub fn type_echoes(&self) -> String {
+        serde_json::to_string(
+            &cells_core::components::ComponentType::ALL
+                .iter()
+                .map(|k| {
+                    k.prop_defs()
+                        .iter()
+                        .filter(|p| p.echo.is_some())
+                        .map(|p| p.name)
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>(),
+        )
+        .unwrap_or_else(|_| "[]".into())
+    }
+
     pub fn comp_name_ptr(&self) -> *const u32 {
         StrId::as_u32s(&self.doc.components.name).as_ptr()
     }

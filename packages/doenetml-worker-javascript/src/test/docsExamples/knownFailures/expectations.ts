@@ -81,11 +81,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/point.mdx#842851163a": {
             ref: "#2985",
-            reason: "showCoordsWhenDragging is an unsupported attribute, and no property",
+            reason: "showCoordsWhenDragging is an unsupported attribute",
             fails: [
                 "after the load: shows",
-                "after the load: $A.showCoordsWhenDragging is",
-                "after the load: $B.showCoordsWhenDragging is",
                 'after the load: unexpected error cells-unsupported-attribute at "<point name=\\"B\\" ',
             ],
         },
@@ -111,11 +109,10 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/point.mdx#1a85207c2b": {
             ref: "#2989, #2985",
-            reason: "a point has no xs or showCoordsWhenDragging property",
+            reason: "a point has no xs property",
             fails: [
                 "after the load: shows",
                 'after the load: unexpected error cells-unknown-prop at "$p.xs"',
-                'after the load: unexpected error cells-unknown-prop at "$p.showCoordsWhenDragging"',
             ],
         },
         "reference/point.mdx#63a51aec9f": {

@@ -42,7 +42,13 @@ ignores would no longer be refused.
 5. **An extend's echo is its referent's.** Where nothing is written, an
    echo aliases the referent's port of the same name, when the referent has
    that prop and the extends do not loop. Otherwise it is its own default.
-6. **An echo costs what a constant costs.** Unwritten, it is a pooled
+6. **An echo is no renderer input.** The renderer reads an attribute as
+   written, as it did before echoes, so a lookup of a prop by name for the
+   viewer does not see an echo: the core's `view::read::prop_cell`, and
+   the bridge's `table.cell`, whose index leaves out the names
+   `Core::type_echoes` lists. Neither side reads an echo's cell, and an
+   echo needs no `rendered` mark (ADR 0019).
+7. **An echo costs what a constant costs.** Unwritten, it is a pooled
    constant. Unread, it is elided (ADR 0123).
 
 ## Consequences

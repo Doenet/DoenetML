@@ -48,6 +48,9 @@ export class CellsTable {
     typeTags: string[];
     /** Per component type, the index of each prop in its table. */
     _propIndex: Map<string, number>[];
+    /** Per component type, how many props its table has, echoes included:
+     * where its list cells start. */
+    _propCount: number[];
     /** Literal attributes per DAST node (attribute names as written). */
     nodeAttrs: Record<string, Record<string, string>>;
     _cols: Columns;
@@ -63,9 +66,18 @@ export class CellsTable {
         this.memory = memory;
         this.typeTags = JSON.parse(core.type_tags());
         const typeProps: string[][] = JSON.parse(core.type_props());
-        this._propIndex = typeProps.map(
-            (names) => new Map(names.map((n, i) => [n, i])),
-        );
+        // An echo (ADR 0124) is for references: the renderer reads the
+        // attribute as written, so a lookup by name does not see it.
+        const typeEchoes: string[][] = JSON.parse(core.type_echoes());
+        this._propCount = typeProps.map((names) => names.length);
+        this._propIndex = typeProps.map((names, k) => {
+            const echoes = new Set(typeEchoes[k]);
+            return new Map(
+                names
+                    .map((n, i) => [n, i] as [string, number])
+                    .filter(([n]) => !echoes.has(n)),
+            );
+        });
         this.nodeAttrs = JSON.parse(core.node_attrs_json());
         this._cols = this._view();
     }
@@ -230,7 +242,7 @@ export class CellsTable {
      * per point, `x` then `y`, stored after its type table's props. */
     listCells(c: number): number[] {
         const { componentType, propBase, propCells } = this.cols;
-        const start = propBase[c] + this._propIndex[componentType[c]].size;
+        const start = propBase[c] + this._propCount[componentType[c]];
         const end =
             c + 1 < propBase.length ? propBase[c + 1] : propCells.length;
         return Array.from(propCells.subarray(start, end));

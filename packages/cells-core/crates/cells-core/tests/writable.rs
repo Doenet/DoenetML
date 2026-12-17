@@ -105,9 +105,10 @@ fn census() {
     // literal they are given values no student's action writes, eleven
     // in `sir.doenet`'s twelve cells, here.
     // An attribute echoed as a prop (ADR 0124) is an author's value, a
-    // given value no student's action writes: the golden set's 207 and
-    // `sir.doenet`'s 3115 count here and never below.
-    assert_eq!(golden.0, 681, "the golden set as Context counted it");
+    // given value no student's action writes: the golden set's 203 and
+    // `sir.doenet`'s 3115 count here and never below. An extend's echo it
+    // does not write aliases its referent's, so it counts once, there.
+    assert_eq!(golden.0, 677, "the golden set as Context counted it");
     assert_eq!(sir.0, 5027, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An

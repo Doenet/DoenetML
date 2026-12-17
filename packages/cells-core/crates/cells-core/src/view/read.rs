@@ -151,13 +151,14 @@ impl<'d> Reader<'d> {
 
 /// The cell of the single-cell prop `name` of `c` (its type table's), or
 /// none when its type has no such prop: what the bridge's `table.cell`
-/// reads.
+/// reads. An echo (ADR 0124) is none: it is for references, and the
+/// renderer reads the attribute as written.
 pub(crate) fn prop_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellIdx> {
     let i = doc
         .component_type(c)
         .prop_defs()
         .iter()
-        .position(|p| p.name == name)?;
+        .position(|p| p.name == name && p.echo.is_none())?;
     doc.comp_cells(c).get(i).copied()
 }
 

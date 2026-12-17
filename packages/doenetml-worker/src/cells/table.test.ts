@@ -31,6 +31,7 @@ function fakeCore(strings: string[]) {
     const core = {
         type_tags: () => "[]",
         type_props: () => "[]",
+        type_echoes: () => "[]",
         node_attrs_json: () => "{}",
         n_components: () => 0,
         comp_type_ptr: () => CELLS,

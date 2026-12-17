@@ -966,10 +966,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
     },
-    "concepts/references.mdx#ecf0fdf564": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'myMath' has no prop 'splitSymbols'",
-    },
     "guides/advanced-mathematical-questions.mdx#ccc2802bb7": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'input' has no prop 'value'",
@@ -978,15 +974,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'result' has no prop 'number'",
     },
-    "reference/angle.mdx#a4b6745a9e": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'alpha' has no prop 'chooseReflexAngle'",
-    },
     "reference/animateFromSequence.mdx#9aa074270e": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/animateFromSequence.mdx#db4175b18d": {
         ref: "#2977",
         reason: "doenet-e0002: unsupported tag <animateFromSequence>",
     },
@@ -1030,10 +1018,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/award3.mdx#d92c804de9": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/bestFitLine.mdx#2fc40efb28": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'latex'",
@@ -1066,17 +1050,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'h' has no prop 'binEdges'",
     },
-    "reference/boolean.mdx#6c0999307b": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'bool' has no prop 'symbolicEquality'",
-    },
     "reference/boolean.mdx#97298e6268": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'bool' has no prop 'text'",
-    },
-    "reference/boolean.mdx#e4a65d2128": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'bool' has no prop 'allowedErrorInNumbers'",
     },
     "reference/booleanInput.mdx#ca83a4bd1b": {
         ref: "#3163",
@@ -1162,17 +1138,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'numDimensions'",
     },
-    "reference/curve3.mdx#ce103ea7bf": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'curve1' has no prop 'extrapolateForward'",
-    },
     "reference/curve3.mdx#cf948b1098": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'curve1' has no prop 'curvatureChangePoints'",
-    },
-    "reference/endpoint.mdx#d4f5072f80": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'ep' has no prop 'switchable'",
     },
     "reference/feedbackDefinition.mdx#171625d673": {
         ref: "#2993",
@@ -1409,10 +1377,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/point.mdx#63a51aec9f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'p' has no prop 'numDimensions'",
-    },
-    "reference/polygon.mdx#abb15b1dbb": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'p1' has no prop 'filled'",
     },
     "reference/polygon.mdx#ef266b7977": {
         ref: "#2983",
