@@ -890,11 +890,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3320, #3372"
-        reason: "a label with the point in an <m> is empty, and a label written from coords is an arity error"
+        reason: "a label with the point in an <m> is empty, and a label written from coords shows (2, 3) as text, not as math"
         fails:
             - "after the load: renders viaM: label"
             - "after the load: renders ref: label"
-            - 'after the load: unexpected error cells-arity-mismatch at "<label>$ref.coords</label>"'
 ```
 
 ```yaml case
@@ -915,10 +914,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3372"
-        reason: "a point read inside a number or an inner point in a label is an arity error"
+        reason: "a point read inside a number in a label is an arity error"
         fails:
             - 'after the load: unexpected error cells-arity-mismatch at "<number>$viaNumber</number>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<label><point>$viaInnerPoint</point></label>"'
 ```
 
 ```yaml case
