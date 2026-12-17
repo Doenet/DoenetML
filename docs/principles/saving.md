@@ -354,9 +354,15 @@ steps:
     - do: editText
       name: ti
       value: hello
-      expect: {}
+      expect: { shows: "[hello]" }
     - do: reload
       expect: { shows: "[hello] hello" }
+expectedFailures:
+    cells:
+        ref: "#3456"
+        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
+        fails:
+            - "after step 1 (editText): shows"
 ```
 
 ```yaml case
@@ -367,7 +373,7 @@ steps:
     - do: editText
       name: cc.ti
       value: hello
-      expect: {}
+      expect: { shows: "[true] [hello]" }
     - do: setBoolean
       name: b
       value: false
@@ -376,6 +382,12 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [hello] hello" }
+expectedFailures:
+    cells:
+        ref: "#3456"
+        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
+        fails:
+            - "after step 1 (editText): shows"
 ```
 
 ```yaml case
@@ -401,7 +413,7 @@ steps:
     - do: editText
       name: ti
       value: hello
-      expect: {}
+      expect: { shows: "[false] [hello]" }
     - do: setBoolean
       name: b
       value: true
@@ -417,6 +429,11 @@ expectedFailures:
         fails:
             - "after step 2 (setBoolean): shows"
             - "after step 3 (setBoolean): shows"
+    cells:
+        ref: "#3456"
+        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
+        fails:
+            - "after step 1 (editText): shows"
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load

@@ -207,7 +207,12 @@ client cannot tamper with a timed exam.
 
 An animation (`<animateFromSequence>`) is the first user. `animationOn` is a
 writable property, so starting and stopping one is a plain request; a step
-happens when `now` passes the time of the next step. This supersedes ADR
+happens when `now` passes the time of the next step. It keeps when it last
+stepped (`lastStepAt`, saved with the state), and a started one learns the
+time from the next `setTime`, so the result that starts it asks to wake at
+once (the last time the host gave, else 0). Far behind (more than 1000
+steps, after a sleeping laptop), it takes one step and goes on from `now`,
+rather than replaying every step. This supersedes ADR
 0116's actions, in which the host calls `advanceAnimation` every
 `animationInterval` while the animation is rendered: with time an input,
 headless use and PreTeXt export can drive an animation too (PreTeXt export
@@ -660,6 +665,7 @@ interface DoenetDocument {
     getAnswers(): DocumentAnswer[]; // each with its credit as last submitted
     getDocumentCredit(): DocumentCredit;
     getDiagnostics(): DiagnosticRecord[];
+    showReference(ref: string, at?: string): ReferenceShown; // a reference the load declared
     getDocumentStructure(): DocumentStructure;
     saveState(): SavedState;
     dispose(): void;
@@ -676,6 +682,35 @@ nothing reads is refused, naming the pruning, rather than read stale. A
 document made with `render: false` computes every property, so a host that
 reads properties freely uses one; computing a pruned property on demand is
 a later optimisation, not part of the contract.
+
+**A reference is shown where the document doesn't have it.**
+`showReference(ref, at)` gives what a reference (`$P.x`, one reference with
+literal indices) shows and is, as if written as the last child of the
+component the path `at` names (the root when left out), in that component's
+scope and iteration. It gives a flat DAST with element ids of its own, each
+component it makes with its `value` (or its `coords`), and the diagnostics
+it causes, which are none of the document's. A reference that names nothing
+gives its diagnostics. A malformed reference, or an `at` that names no one
+component, throws. It is the contract `HeadlessCore.showReference` has
+(#3363), so principle cases and docs expectations check references
+without writing them into the source.
+
+The cells core resolves a reference when it compiles, so the references are
+declared at load (`LoadInput.references`, each `{ref, at?}`). A reference
+not declared throws. The core compiles the declared ones with the document
+and apart from it, as reference sites:
+- each is planned as a `$ref` child written last in the element its path
+  names (or in a repeat's iteration) would be, and is built in each
+  instance of that place;
+- it is in no component's children;
+- its nodes come after the document's, and the version hash and the
+  whole-source scans (`mentions_part`) are the document's alone;
+- what it causes is reported for it, not the document.
+
+So declaring references changes nothing the document shows, saves or
+reports, at any variant. A document that renders and declares references
+computes every property (it is not pruned), since nothing the document
+draws reads a site's cells.
 
 **Credit is as last submitted.** There is no "credit if submitted now".
 Grading uses the credit each answer has as last submitted. To learn what a

@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use super::{
     AuthorType, ComponentType, Converts, Place, PropType, StandsIn, TypeDecl, Typing, Want,
 };
+use crate::components::{ANCHOR_PRESENTATION_ATTRS, AttrKind, PRESENTATION_ATTRS, PropFrom};
 
 /// A component type by its first tag, as an author writes it.
 fn tag(t: ComponentType) -> Value {
@@ -125,4 +126,299 @@ pub fn export() -> Value {
         }
     }
     json!({ "types": types, "internal": internal })
+}
+
+/// The attributes every element accepts: its name, and what it is made
+/// from (ADR 0056).
+const UNIVERSAL_ATTRS: &[&str] = &["name", "extend", "copy", "copyWithState"];
+
+/// The attributes a type's machinery or its planner reads by name, not
+/// through its declared `attributes`: an answer's inputs' `forAnswer`, a
+/// select's options' count, a graph's layout, how math text parses, a
+/// division's progress colors. Temporary: it moves into the
+/// `component!` blocks, beside each type's declared attributes, when the
+/// descriptions do (#3052). Until then a test loads every attribute the
+/// export names, and every one the current core's schema names, against
+/// the core, so this table and what the core reads can't drift
+/// (`tests/schema.rs`).
+const READ_BY_NAME: &[(&str, &[&str])] = &[
+    (
+        "aside",
+        &[
+            "boxed",
+            "completedColor",
+            "inProgressColor",
+            "notStartedColor",
+            "completedColorDarkMode",
+            "inProgressColorDarkMode",
+            "notStartedColorDarkMode",
+        ],
+    ),
+    (
+        "proof",
+        &[
+            "completedColor",
+            "inProgressColor",
+            "notStartedColor",
+            "completedColorDarkMode",
+            "inProgressColorDarkMode",
+            "notStartedColorDarkMode",
+        ],
+    ),
+    (
+        "electronConfiguration",
+        &[
+            "format",
+            "functionSymbols",
+            "splitSymbols",
+            "parseScientificNotation",
+        ],
+    ),
+    (
+        "interval",
+        &[
+            "format",
+            "functionSymbols",
+            "splitSymbols",
+            "parseScientificNotation",
+        ],
+    ),
+    (
+        "subsetOfReals",
+        &[
+            "format",
+            "functionSymbols",
+            "splitSymbols",
+            "parseScientificNotation",
+        ],
+    ),
+    ("mathInput", &["forAnswer"]),
+    ("matrixInput", &["forAnswer", "bindValueTo"]),
+    ("fractionInput", &["forAnswer"]),
+    ("booleanInput", &["forAnswer"]),
+    ("list", &["hide"]),
+    ("collect", &["from"]),
+    (
+        "graph",
+        &[
+            "displayMode",
+            "horizontalAlign",
+            "xLabelPosition",
+            "yLabelPosition",
+            "yLabelAlignment",
+            "fixAxes",
+            "grid",
+        ],
+    ),
+    ("image", &["displayMode", "horizontalAlign"]),
+    ("video", &["displayMode", "horizontalAlign"]),
+    ("parsons", &["horizontalAlign"]),
+    ("repeatForSequence", &["valueName", "indexName"]),
+    (
+        "variantControl",
+        &[
+            "numVariants",
+            "uniqueVariants",
+            "variantsToInclude",
+            "variantsToExclude",
+            "variantNames",
+            "seeds",
+        ],
+    ),
+    ("select", &["numToSelect", "withReplacement", "type"]),
+    ("group", &["rendered"]),
+    ("sampleRandomNumbers", &["variantDeterminesSeed"]),
+    ("samplePrimeNumbers", &["variantDeterminesSeed"]),
+    (
+        "module",
+        &["hide", "disabled", "isResponse", "rendered", "asList"],
+    ),
+    ("codeEditor", &["resultsLocation", "initialOpenTab"]),
+];
+
+/// An attribute in the schema's shape: its name, and, where its kind
+/// says, its type, its default and the values it takes.
+fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
+    let boolean = |default: bool| json!({ "name": name, "type": "boolean", "defaultValue": default, "values": ["true", "false"] });
+    match kind {
+        Some(AttrKind::Flag { default } | AttrKind::Bool { default }) => boolean(default),
+        Some(AttrKind::LiteralFlag | AttrKind::On) => boolean(false),
+        Some(AttrKind::Number { default } | AttrKind::Literal { default }) => {
+            json!({ "name": name, "type": "number", "defaultValue": default })
+        }
+        Some(AttrKind::Scalar | AttrKind::Value | AttrKind::Content | AttrKind::Math) => {
+            json!({ "name": name, "type": "math" })
+        }
+        Some(AttrKind::Point) => json!({ "name": name, "type": "point" }),
+        Some(AttrKind::Points { .. }) => json!({ "name": name, "type": "pointList" }),
+        Some(AttrKind::Scalars) => json!({ "name": name, "type": "numberList" }),
+        Some(AttrKind::Entries) => json!({ "name": name, "type": "textList" }),
+        Some(AttrKind::Text) => json!({ "name": name, "type": "text" }),
+        Some(AttrKind::Choice(values)) => json!({
+            "name": name,
+            "type": "text",
+            "defaultValue": values.first(),
+            "values": values,
+        }),
+        Some(AttrKind::Length) => json!({ "name": name, "type": "componentSize" }),
+        Some(AttrKind::Ref | AttrKind::Component | AttrKind::Link | AttrKind::After(_)) => {
+            json!({ "name": name, "type": "reference" })
+        }
+        Some(AttrKind::Written) | None => json!({ "name": name }),
+    }
+}
+
+/// The attributes an element of type `t` accepts, each once, in the
+/// order: the universal ones, what its planner reads, what its props
+/// read, then presentation (ADR 0089).
+pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKind>)> {
+    let def = t.def();
+    let mut out: Vec<(&'static str, Option<AttrKind>)> = Vec::new();
+    let mut add = |name: &'static str, kind: Option<AttrKind>| {
+        if !out.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
+            out.push((name, kind));
+        }
+    };
+    for &name in UNIVERSAL_ATTRS {
+        let kind = if name == "name" {
+            AttrKind::Text
+        } else {
+            AttrKind::Ref
+        };
+        add(name, Some(kind));
+    }
+    for a in def.attributes {
+        add(a.name, Some(a.kind));
+    }
+    for p in t.prop_defs() {
+        match p.from {
+            PropFrom::Attribute | PropFrom::AttributeOr { .. } => {
+                add(p.attr.unwrap_or(p.name), None);
+            }
+            // A hold flag (`fixed`, `fixLocation`) is its own attribute
+            // on every element (ADR 0087); `disabled` only where the type
+            // takes it, which a `<choice>`, a container, does not (ADR 0122).
+            PropFrom::Hold if p.name == "disabled" && !t.takes_disabled() => {}
+            PropFrom::Hold => add(p.name, Some(AttrKind::Flag { default: false })),
+            // A value drawn in a graph sits at its `anchor` (ADR 0047).
+            PropFrom::Anchor { .. } => add("anchor", Some(AttrKind::Point)),
+            _ => {
+                if let Some(a) = p.attr {
+                    add(a, None);
+                }
+            }
+        }
+        if let Some(b) = p.bind {
+            add(b, Some(AttrKind::Ref));
+        }
+    }
+    for (tag, names) in READ_BY_NAME {
+        if def.tags.contains(tag) {
+            for &name in *names {
+                add(name, None);
+            }
+        }
+    }
+    // A container passes its `draggable` to what is inside it (ADR 0070,
+    // INHERITANCE-1.5).
+    if t.container() {
+        add("draggable", Some(AttrKind::Flag { default: true }));
+    }
+    // Whether it is hidden: a type with a `hide` prop reads it from its
+    // attribute, whatever its planner (`plan_display`).
+    if t.prop_index("hide").is_some() {
+        add("hide", Some(AttrKind::Flag { default: false }));
+    }
+    for &name in def.value_attributes {
+        add(name, None);
+    }
+    for &name in def.presentation {
+        add(name, None);
+    }
+    if t.anchor_props().is_some() {
+        for &name in ANCHOR_PRESENTATION_ATTRS {
+            add(name, None);
+        }
+    }
+    for &name in PRESENTATION_ATTRS {
+        add(name, None);
+    }
+    out
+}
+
+/// The props a reference to a component of type `t` reads by name: its
+/// table's, its combined and list props, and the current core's
+/// spellings of a few.
+pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
+    let def = t.def();
+    let mut names: Vec<&'static str> = t.prop_defs().iter().map(|p| p.name).collect();
+    names.extend(def.combined_props.iter().map(|(n, _)| *n));
+    if let Some(list) = t.list() {
+        names.extend(list.names.iter().copied());
+        names.extend(list.sequences.iter().copied());
+        names.extend(list.point_sequences.iter().copied());
+    }
+    names.extend(def.alternate_names.iter().map(|(n, _)| *n));
+    let mut seen: Vec<&'static str> = Vec::new();
+    names.retain(|n| {
+        let keep = !n.starts_with('_') && t.resolve_prop(n).is_some() && !seen.contains(n);
+        seen.push(n);
+        keep
+    });
+    names
+}
+
+/// A prop in the schema's shape: its name, its type, and whether it is a
+/// list, with the names a list's positions go by.
+fn schema_prop(t: ComponentType, name: &str) -> Value {
+    let mut out = json!({ "name": name, "isArray": false });
+    match t.prop_type(name) {
+        Some(PropType::Is(x)) => out["type"] = json!(x.tag()),
+        Some(PropType::ListOf(x)) => {
+            out["type"] = json!(x.tag());
+            out["isArray"] = json!(true);
+            out["numDimensions"] = json!(1);
+        }
+        _ => {}
+    }
+    if let Some(parts) = t.combined_prop(name) {
+        out["isArray"] = json!(true);
+        out["numDimensions"] = json!(1);
+        out["indexAliases"] = json!([parts]);
+    }
+    out
+}
+
+/// The declarations in the shape of the current core's schema
+/// (`packages/static-assets/src/schema.ts`, `doenet-schema.json`): one
+/// element per tag an author writes, with the attributes it accepts and
+/// the props a reference reads. Descriptions are not the core's yet
+/// (#3052).
+pub fn schema() -> Value {
+    let mut elements: Vec<Value> = Vec::new();
+    for &t in ComponentType::ALL {
+        let def = t.def();
+        if def.flags.internal {
+            continue;
+        }
+        let attributes: Vec<Value> = accepted_attributes(t)
+            .into_iter()
+            .map(|(name, kind)| schema_attr(name, kind))
+            .collect();
+        let properties: Vec<Value> = prop_names(t)
+            .into_iter()
+            .map(|n| schema_prop(t, n))
+            .collect();
+        for &tag in def.tags {
+            if elements.iter().any(|e| e["name"] == tag) {
+                continue;
+            }
+            elements.push(json!({
+                "name": tag,
+                "attributes": attributes,
+                "properties": properties,
+            }));
+        }
+    }
+    json!({ "elements": elements })
 }

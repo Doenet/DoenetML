@@ -39,7 +39,11 @@ import {
     tagsDocsDir,
 } from "./docHeadings";
 import type { PrincipleId } from "./registry";
-import { POINT_FIELDS, POINT_STYLE_FIELDS } from "./graphics";
+import {
+    COORDINATE_FIELDS,
+    RENDERS_FIELDS,
+    RENDERS_STYLE_FIELDS,
+} from "./graphics";
 import { failsProblem, type NamedFailure } from "./namedFailures";
 
 type Level = "error" | "warning" | "info";
@@ -97,10 +101,23 @@ export type Step = (
     | { do: "setBoolean"; name: string; value: boolean }
     | { do: "click"; name: string }
     | { do: "submit"; name: string }
-    | { do: "drag"; name: string; to: number[] | number[][] }
+    | {
+          do: "drag";
+          name: string;
+          to: number[] | number[][];
+          /** For a vector, the part dragged: its `head` (the default) or
+           * its `tail` alone, to `to`, `[x, y]`, or the `whole` vector,
+           * until its tail and head are `to`, `[[x1, y1], [x2, y2]]`. */
+          part?: DragPart;
+      }
     | { do: "reload" }
     | { do: "load"; doenetML?: string; variant?: number }
 ) & { expect: Expectation };
+
+/** The parts of a vector a reader drags: a handle at its head or its tail,
+ * or the arrow, which drags the whole vector. */
+export const DRAG_PARTS = ["head", "tail", "whole"] as const;
+export type DragPart = (typeof DRAG_PARTS)[number];
 
 /** A core's known failure of a case: `ref` the issue that tracks it,
  * `reason` one line on how it fails, and `fails` what fails, as substrings
@@ -181,6 +198,17 @@ export function caseProblems(c: any): string[] {
     for (const [i, step] of (Array.isArray(c.steps) ? c.steps : []).entries()) {
         if (typeof step?.do !== "string") {
             problems.push(`step ${i + 1} has no "do"`);
+        }
+        if (step?.part !== undefined) {
+            if (step.do !== "drag") {
+                problems.push(`step ${i + 1}: only a drag has a part`);
+            } else if (
+                !(DRAG_PARTS as readonly unknown[]).includes(step.part)
+            ) {
+                problems.push(
+                    `step ${i + 1}: part is not one of ${DRAG_PARTS.join(", ")}`,
+                );
+            }
         }
         expectations.push([`step ${i + 1}'s expect`, step?.expect]);
     }
@@ -345,7 +373,7 @@ function rendersProblems(renders: unknown, where: string): string[] {
             continue;
         }
         for (const [field, value] of Object.entries(fields)) {
-            if (!POINT_FIELDS.has(field)) {
+            if (!RENDERS_FIELDS.has(field)) {
                 problems.push(
                     `${where}: renders ${name}: unknown field "${field}"`,
                 );
@@ -357,21 +385,21 @@ function rendersProblems(renders: unknown, where: string): string[] {
                     continue;
                 }
                 for (const key of Object.keys(value)) {
-                    if (!POINT_STYLE_FIELDS.has(key)) {
+                    if (!RENDERS_STYLE_FIELDS.has(key)) {
                         problems.push(
                             `${where}: renders ${name}: unknown style field "${key}"`,
                         );
                     }
                 }
             } else if (
-                field === "coords" &&
+                COORDINATE_FIELDS.has(field) &&
                 !(
                     Array.isArray(value) &&
                     value.every((c) => typeof c === "number" || c === null)
                 )
             ) {
                 problems.push(
-                    `${where}: renders ${name}: coords is not a list of numbers`,
+                    `${where}: renders ${name}: ${field} is not a list of numbers`,
                 );
             }
         }

@@ -2,8 +2,8 @@
 //! `<evaluate function="$f" input="x"/>` it stands for, so it evaluates
 //! wherever an `<evaluate>` may stand. Inside math text (a `<math>`, an
 //! attribute read as math) it is inlined when its function is a plain
-//! formula, else refused where it is written, never dropped (ADR 0088,
-//! `tests/inlined_evaluations.rs`).
+//! formula, else built as an `<evaluate>` whose value the math reads
+//! (ADR 0088 and its amendment, `tests/inlined_evaluations.rs`).
 
 mod common;
 use cells_core::Document;
@@ -33,19 +33,19 @@ fn a_function_macro_in_text_is_an_evaluation() {
 }
 
 #[test]
-fn a_function_macro_inside_math_of_no_plain_formula_is_refused_where_it_is_written() {
+fn a_function_macro_inside_math_of_no_plain_formula_is_a_leaf() {
+    // A function with a domain is no plain formula, so its evaluation is
+    // built as an <evaluate> and read as its value (ADR 0088, amended):
+    // the domain holds, where inlining would have dropped it.
     let doc = load(
         r#"<function name="f" domain="[0, 1]">x^2</function>
-           <math name="m">$$f(2) + 1</math>"#,
+           <math name="m">$$f(0.5) + 1</math>
+           <math name="out">$$f(2) + 1</math>"#,
     )
     .unwrap();
-    let d = doc
-        .diagnostics()
-        .iter()
-        .find(|d| d.message.contains("an evaluation inside math"))
-        .expect("refused");
-    assert_eq!(d.code, "cells-unsupported");
-    assert!(d.node.is_some());
+    assert!(codes(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(v(&doc, "m", "value"), 1.25);
+    assert!(v(&doc, "out", "value").is_nan());
 }
 
 #[test]

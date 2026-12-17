@@ -245,7 +245,7 @@ export function writeReferenceChecks({
 /**
  * What the reference written at `path` (`InjectedSource.paths`) makes now:
  * each component its span holds, with its `value` property where it has
- * one (a point's is its `coords`). A component with no value that holds
+ * one (a point's is its `coords`, a vector's its `displacement`). A component with no value that holds
  * others (a list) stands for what it holds. Throws if the span can't be
  * found.
  */
@@ -265,8 +265,9 @@ export async function readReference(
             const read = await core.readProperties(child.componentIdx, [
                 "value",
                 "coords",
+                "displacement",
             ]);
-            const value = read.value ?? read.coords;
+            const value = read.value ?? read.coords ?? read.displacement;
             const inside =
                 value === undefined
                     ? await core.getChildren(child.componentIdx)

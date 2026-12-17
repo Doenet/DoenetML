@@ -440,8 +440,8 @@ coordinate: `$P[2]` and `$P.xs[2]` are its second. A coordinate's value is exact
 setting rounds what it shows, not what it is. A point shows its coordinates as a math does, with the same display
 settings: `avoidScientificNotation` shows `7 10^{-12}` in full.
 
-The names `$P.x1`, `$P.x2`, `$P.x3` are not part of this statement: entry names like these are
-proposed for retirement in favor of the index form (#3284).
+The names `$P.x1`, `$P.x2`, `$P.x3` are not part of this statement: they are entry names,
+deprecated in favor of the index form, as PROPERTIES-1.5 states.
 
 ```yaml case
 name: the coordinates as properties

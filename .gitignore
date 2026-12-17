@@ -109,6 +109,7 @@ packages/cells-core/pkg/
 packages/cells-core/pkg-test/
 # scripts/golden-diff.sh output
 packages/cells-core/results/
+packages/cells-core/schema/
 packages/cells-core/fixtures/*
 !packages/cells-core/fixtures/sir.doenet
 # The cells core has a `build/` module and a committed Cargo.lock.

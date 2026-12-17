@@ -30,8 +30,11 @@ type ValueData = {
         equationTag?: string;
         /** Its value, as text (a number, a formatted value). */
         text?: string;
-        /** Its value, as text (a `<text>`). */
+        /** Its value, as text (a `<text>`; a `<label>`, its math as
+         * `\\(...\\)`). */
         value?: string;
+        /** Whether its text value holds math to typeset (a `<label>`). */
+        hasLatex?: boolean;
     };
 };
 
@@ -50,9 +53,18 @@ const POSITIONS: Record<string, [string, string]> = {
 };
 
 /** The elements whose drag the current core calls `moveText`, and
- * `moveNumber`; any other value's is `moveMath`. */
+ * `moveNumber`; a label's is `moveLabel`, and any other value's
+ * `moveMath`. */
 const TEXT_VALUES = new Set(["text", "intComma", "pluralize", "latex"]);
 const NUMBER_VALUES = new Set(["number", "integer"]);
+
+/** The action a drag of `name` sends. */
+export function moveActionOf(name: string): string {
+    if (name === "label") return "moveLabel";
+    if (TEXT_VALUES.has(name)) return "moveText";
+    if (NUMBER_VALUES.has(name)) return "moveNumber";
+    return "moveMath";
+}
 
 /** What a value shows: its LaTeX, typeset, or its text. */
 function content({
@@ -121,7 +133,9 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
                     anchorX,
                     anchorY,
                     fixed: props.draggable === false,
-                    useMathJax: props.latex !== undefined,
+                    // Math, or a label's text holding math.
+                    useMathJax:
+                        props.latex !== undefined || props.hasLatex === true,
                     parse: false,
                     display: "html",
                     layer: LAYER_OFFSETS.text,
@@ -132,11 +146,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
             label.on("drag", () => {
                 const action: Action = {
                     component: name,
-                    actionName: TEXT_VALUES.has(name)
-                        ? "moveText"
-                        : NUMBER_VALUES.has(name)
-                          ? "moveNumber"
-                          : "moveMath",
+                    actionName: moveActionOf(name),
                     componentIdx: id,
                     args: { x: label.X(), y: label.Y() },
                 };
