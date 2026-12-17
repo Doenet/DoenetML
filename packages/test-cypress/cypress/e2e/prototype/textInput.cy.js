@@ -38,10 +38,9 @@ describe("Prototype textInput Tests", { tags: ["@group1"] }, function () {
     // Run the same interaction against the rust and JavaScript cores. The rust
     // core is the existing default; the javascript core validates the FlatDast
     // update round-trip (`dispatchActionJavascriptFlat`) from issue #1310. The
-    // cells core joins once its inputs keep an immediate value apart from
-    // `value` (#3277): it has no `immediateValue` prop, and enters every
-    // keystroke.
-    for (const coreType of ["rust", "javascript"]) {
+    // cells core keeps a typed input's immediate value apart from its
+    // `value` (#3277).
+    for (const coreType of ["rust", "javascript", "cells"]) {
         it(`typing into a textInput updates bound echoes (${coreType} core)`, () => {
             loadPrototype(
                 `
