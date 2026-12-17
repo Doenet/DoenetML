@@ -81,7 +81,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             )
         };
         let not_title: fn(&Document, CompIdx) -> bool = |doc, k| is_tag(doc, k, "title");
-        vec![
+        let mut all = vec![
             plain("document"),
             plain("p"),
             plain("title"),
@@ -373,7 +373,10 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-        ]
+        ];
+        // Values and math (step 5, PR 4).
+        all.extend(super::math::contracts());
+        all
     })
 }
 
@@ -632,7 +635,7 @@ fn li_label(doc: &Document, c: CompIdx) -> String {
 /// `electronConfiguration` referred to by prop (`$o.orbitalDiagram`):
 /// the current core makes them an `<orbitalDiagram>` and an
 /// `<electronConfiguration>`, drawn as a diagram and as math.
-fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str> {
+pub(crate) fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str> {
     let owner = *doc.components.settings_from.get(&c)?;
     if !is_tag(doc, owner, "atom") {
         return None;
