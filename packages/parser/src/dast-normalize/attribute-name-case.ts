@@ -42,8 +42,8 @@ import {
  *
  * On a tag the schema lists, an attribute is the component's when the schema
  * lists it, or it is one every tag takes (`extend`, `copy`, `copyWithState`),
- * or, on a tag written with one of those, one of the copy's own (`asList`,
- * `removeEmptyArrayEntries`). A namespaced attribute (`xmlns:…`) is left
+ * or, on a tag written with one of those, one of the copy's own
+ * (`displayWithCommas`, `asList`, `removeEmptyArrayEntries`). A namespaced attribute (`xmlns:…`) is left
  * alone. On a `<module>`, only its
  * own attributes are corrected (`Copy`, `Name`, `Hide`): one its definition
  * declares (`<moduleAttributes>`) is not in the schema, so it is left as

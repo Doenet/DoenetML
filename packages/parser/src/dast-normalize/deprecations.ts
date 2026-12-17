@@ -315,6 +315,73 @@ const SCORED_SECTION_RENAMES = mergeRenames(
 
 const TABULAR_BORDER_ATTRIBUTE_RENAMES = tabularBorderRenames();
 
+/**
+ * Every tag that took `asList`, which is renamed `displayWithCommas`
+ * (LISTS-1.1, #2845): the attribute only ever decided how the items are
+ * shown, with commas or without, never what they are.
+ *
+ * Kept by hand, since the parser does not read the schema. It is the list of
+ * elements with `displayWithCommas` in
+ * `packages/static-assets/src/generated/doenet-schema.json`, and
+ * `doenetml-worker-javascript`'s `diagnostics/asListDeprecation.test.ts`
+ * checks the two agree. `<cascade>` is not here:
+ * it drops `asList` instead (see `attributeRemovals`).
+ */
+export const DISPLAY_WITH_COMMAS_COMPONENT_TYPES = [
+    "activity",
+    "anyOrder",
+    "aside",
+    "binCounts",
+    "collect",
+    "controlVectors",
+    "cumulativeMax",
+    "cumulativeMin",
+    "cumulativeProduct",
+    "cumulativeSum",
+    "definition",
+    "differences",
+    "example",
+    "exercise",
+    "exercises",
+    "functionIterates",
+    "group",
+    "indexOf",
+    "intersection",
+    "list",
+    "match",
+    "module",
+    "note",
+    "objectives",
+    "paragraphs",
+    "part",
+    "pile",
+    "problem",
+    "problems",
+    "proof",
+    "question",
+    "repeat",
+    "repeatForSequence",
+    "samplePrimeNumbers",
+    "sampleMultivariateRandomNumber",
+    "sampleRandomNumbers",
+    "searchSorted",
+    "section",
+    "select",
+    "selectFromSequence",
+    "selectPrimeNumbers",
+    "selectRandomNumbers",
+    "sequence",
+    "shuffle",
+    "sort",
+    "sortIndices",
+    "split",
+    "subsection",
+    "subsubsection",
+    "tally",
+    "task",
+    "theorem",
+];
+
 const DEPRECATION_REGISTRY: DeprecationRegistry = {
     attributeRenames: {
         // Merge per-component rules, spreading scored-section rename rules
@@ -399,8 +466,8 @@ const DEPRECATION_REGISTRY: DeprecationRegistry = {
         odeSystem: ignoredAttributes("odeSystem", ["renderMode"]),
         // `<cascade>` was a sectioning component and took these attributes
         // from it. It now only reveals its children step by step, so they are
-        // dropped with a warning. (A cascade's `asList` now always follows its
-        // parent's.) An invalid attribute would turn the whole cascade,
+        // dropped with a warning. (A cascade's comma display now always
+        // follows its parent's.) An invalid attribute would turn the whole cascade,
         // content and all, into an error.
         cascade: ignoredAttributes("cascade", [
             "aggregateScores",
@@ -560,9 +627,14 @@ export const pluginApplyDeprecations: Plugin<[], DastRoot, DastRoot> = () => {
     };
 };
 
-function applyAttributeRenames(node: DastElement, warnings: DastError[]) {
+function applyAttributeRenames(
+    node: DastElement,
+    warnings: DastError[],
+    renameRules:
+        | Record<string, AttributeRenameRule>
+        | undefined = DEPRECATION_INDEX.attributeRenames[node.name],
+) {
     // Apply attribute rename rules scoped to this component type.
-    const renameRules = DEPRECATION_INDEX.attributeRenames[node.name];
     if (!renameRules) {
         return;
     }
@@ -848,4 +920,62 @@ function deprecationWarning(
     diagnostic: Omit<Parameters<typeof codedDastError>[0], "error_type">,
 ): DastError {
     return codedDastError({ ...diagnostic, error_type: "warning" });
+}
+
+// No `component`: the rename applies to every tag that takes it, so naming
+// the one the author used would misrepresent the rule. Keyed by the
+// lower-cased attribute name, as `DEPRECATION_INDEX` is.
+const AS_LIST_RENAME: Record<string, AttributeRenameRule> = {
+    aslist: { from: "asList", to: "displayWithCommas" },
+};
+
+const DISPLAY_WITH_COMMAS_TAGS = new Set(DISPLAY_WITH_COMMAS_COMPONENT_TYPES);
+
+/**
+ * Whether `node` is written with `extend`, `copy` or `copyWithState`, so is
+ * made into a copy, which takes `displayWithCommas` whatever its tag
+ * (`ATTRIBUTES_OF_A_COPY` in `../attribute-name-case.ts`).
+ */
+function writtenAsCopy(node: DastElement): boolean {
+    return ["extend", "copy", "copywithstate"].some(
+        (name) => findAttributeKey(node, name) !== undefined,
+    );
+}
+
+/**
+ * Rename `asList` to `displayWithCommas` (LISTS-1.1, #2845), with
+ * `doenet-w0108`, or drop it with `doenet-w0109` when both are written, on
+ * every tag in {@link DISPLAY_WITH_COMMAS_COMPONENT_TYPES} and on any tag
+ * written as a copy. Warnings are appended to the document element, as
+ * {@link pluginApplyDeprecations} does.
+ *
+ * Not part of `normalizeDocumentDast`, which every core reads: only the
+ * JavaScript core has renamed the attribute so far, and the cells core still
+ * reads `asList`. The JavaScript core calls this on the normalized DAST it
+ * receives. When the cells core takes the new name, move this into
+ * `pluginApplyDeprecations` (as an entry in `DEPRECATION_REGISTRY`, plus the
+ * copy rule) and drop the JavaScript core's call.
+ */
+export function renameAsListAttribute(tree: DastRoot): void {
+    const warnings: DastError[] = [];
+
+    visitIncludingPathIndices(tree, (node) => {
+        if (!isDastElement(node)) {
+            return;
+        }
+        if (DISPLAY_WITH_COMMAS_TAGS.has(node.name) || writtenAsCopy(node)) {
+            applyAttributeRenames(node, warnings, AS_LIST_RENAME);
+        }
+    });
+
+    if (warnings.length > 0) {
+        const documentElement = tree.children.find(
+            (child): child is DastElement =>
+                isDastElement(child) && child.name === "document",
+        );
+
+        if (documentElement) {
+            documentElement.children.push(...warnings);
+        }
+    }
 }

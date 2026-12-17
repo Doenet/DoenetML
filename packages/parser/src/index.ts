@@ -20,6 +20,10 @@ export { lezerToDast, stringToLezer } from "./lezer-to-dast/lezer-to-dast";
 export { filterPositionInfo } from "./dast-to-xml/utils";
 export { normalizeDocumentDast } from "./dast-normalize/normalize-dast";
 export {
+    renameAsListAttribute,
+    DISPLAY_WITH_COMMAS_COMPONENT_TYPES,
+} from "./dast-normalize/deprecations";
+export {
     expandExternalReferences,
     expandExternalReferencesSync,
     type MissingExternalReference,

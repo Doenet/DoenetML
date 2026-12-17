@@ -21,8 +21,17 @@
 /** Attributes every tag takes, which no component declares. */
 export const ATTRIBUTES_OF_EVERY_TAG = ["extend", "copy", "copyWithState"];
 
-/** The attributes of the copy a tag with `extend` or `copy` is made into. */
-export const ATTRIBUTES_OF_A_COPY = ["asList", "removeEmptyArrayEntries"];
+/**
+ * The attributes of the copy a tag with `extend` or `copy` is made into.
+ * `asList` stays while the cells core reads it; the JavaScript core renames
+ * it `displayWithCommas` (`renameAsListAttribute` in
+ * `dast-normalize/deprecations.ts`).
+ */
+export const ATTRIBUTES_OF_A_COPY = [
+    "asList",
+    "displayWithCommas",
+    "removeEmptyArrayEntries",
+];
 
 /**
  * The attributes of `written` that are written in another case than one of
