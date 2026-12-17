@@ -437,9 +437,9 @@ expectedFailures:
 
 ```yaml case
 name: a hide written as a boolean expression of two references takes no change, and its binding is a warning
-doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><booleanInput name="bi" bindValueTo="$p.hide"/>
+doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p name="p" hide="$a or $b">a</p><booleanInput name="bi" bindValueTo="$p.hide"/><booleanInput name="free"/>
 expect:
-    shows: false false a [false]
+    shows: "false false a [false] [false]"
     diagnostics:
         - level: warning
           marks: <booleanInput name="bi" bindValueTo="$p.hide"/>
@@ -449,26 +449,37 @@ steps:
       name: bi
       value: true
       expect:
-          shows: false false a [false]
+          shows: "false false a [false] [false]"
           diagnostics:
               - level: warning
                 marks: <booleanInput name="bi" bindValueTo="$p.hide"/>
                 quotes: [$p.hide, $a or $b]
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          showsOf:
+              - { name: free, shows: "[true]" }
+          diagnostics:
+              - { level: warning, marks: '<booleanInput name="bi" bindValueTo="$p.hide"/>', quotes: ["$p.hide", "$a or $b"] }
 expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning: the input snaps back silently"
         fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\"'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\"'
+            - 'after the load: no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
+            - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
     cells:
         ref: "#3178"
         reason: "an info at the bound input, not a warning"
         fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\"'
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
+            - 'after the load: no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
+            - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
+            - 'after step 2 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>"'
 ```
 
 ```yaml case
@@ -618,13 +629,19 @@ expectedFailures:
 
 ```yaml case
 name: a change to fixed through a property is refused
-doenetML: <math name="m">1</math><math extend="$m.value" name="r"/><booleanInput name="bi" bindValueTo="$r.fixed"/><p>$m.fixed</p>
-expect: { shows: "1 1 [false] false" }
+doenetML: <math name="m">1</math><math extend="$m.value" name="r"/><booleanInput name="bi" bindValueTo="$r.fixed"/><p>$m.fixed</p><booleanInput name="free"/>
+expect: { shows: "1 1 [false] false [false]" }
 steps:
     - do: setBoolean
       name: bi
       value: true
-      expect: { shows: "1 1 [false] false" }
+      expect: { shows: "1 1 [false] false [false]" }
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          showsOf:
+              - { name: free, shows: "[true]" }
 expectedFailures:
     cells:
         ref: "#3163"
