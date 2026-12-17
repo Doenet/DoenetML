@@ -11,7 +11,9 @@ use serde_json::{Value, json};
 use crate::components::ComponentType;
 use crate::document::{Child, CompIdx, Document};
 
+use super::inputs;
 use super::read::{Reader, children_of_type, flag, is_tag, prop_cell, shown_parent};
+use super::values::js_number;
 
 /// An element's props, by name.
 pub(crate) type Props = BTreeMap<String, Value>;
@@ -208,6 +210,91 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
+            // Inputs, answers and buttons (step 5, PR 2).
+            (
+                "answer",
+                Contract {
+                    props: Some(inputs::answer_props),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "slider",
+                Contract {
+                    props: Some(inputs::slider_props),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "numberInput",
+                Contract {
+                    props: Some(inputs::number_input_props),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "mathInput",
+                Contract {
+                    props: Some(inputs::math_input_props),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "textInput",
+                Contract {
+                    props: Some(inputs::text_input_props),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "booleanInput",
+                Contract {
+                    props: Some(inputs::boolean_input_props),
+                    ..Contract::default()
+                },
+            ),
+            // Only its choices: the renderer finds them by position.
+            (
+                "choiceInput",
+                Contract {
+                    props: Some(inputs::choice_input_props),
+                    exclude_child: Some(|doc, k| !is_tag(doc, k, "choice")),
+                    ..Contract::default()
+                },
+            ),
+            (
+                "choice",
+                Contract {
+                    props: Some(|_, _| Props::new()),
+                    ..Contract::default()
+                },
+            ),
+            // Buttons; a `<triggerSet>`'s `<updateValue>`s are what it
+            // does, not what it shows.
+            (
+                "triggerSet",
+                Contract {
+                    props: Some(|r, c| inputs::button_props(r, c, "triggerActions")),
+                    no_children: true,
+                    ..Contract::default()
+                },
+            ),
+            (
+                "callAction",
+                Contract {
+                    props: Some(|r, c| inputs::button_props(r, c, "callAction")),
+                    no_children: true,
+                    ..Contract::default()
+                },
+            ),
+            (
+                "updateValue",
+                Contract {
+                    props: Some(|r, c| inputs::button_props(r, c, "updateValue")),
+                    no_children: true,
+                    ..Contract::default()
+                },
+            ),
             plain("introduction"),
             plain("conclusion"),
             plain("statement"),
@@ -245,24 +332,6 @@ fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
         .into_iter()
         .map(|(k, v)| (k.to_string(), v))
         .collect()
-}
-
-/// A number as JavaScript's `String` writes it, for the integers and the
-/// non-finite values a count holds.
-fn js_number(v: f64) -> String {
-    if v.is_nan() {
-        "NaN".into()
-    } else if v.is_infinite() {
-        if v > 0.0 {
-            "Infinity".into()
-        } else {
-            "-Infinity".into()
-        }
-    } else if v.fract() == 0.0 && v.abs() < 1e21 {
-        format!("{}", v as i64)
-    } else {
-        format!("{v}")
-    }
 }
 
 /// A section's tag and the word its title shows, by its `label` cell: the
