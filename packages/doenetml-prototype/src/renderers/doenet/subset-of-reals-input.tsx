@@ -1,8 +1,12 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import {
+    numberLineEdit,
+    type NumberLine,
+    type NumberLineEdit,
+} from "@doenet/doenetml-core";
 import { BasicComponent } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useAppSelector } from "../../state/hooks";
+import { useCore } from "./_core";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import "./subset-of-reals-input.css";
@@ -20,6 +24,8 @@ type SubsetOfRealsInputData = {
         xMax: number;
         /** Whether the controls are hidden and the line takes no input. */
         fixed: boolean;
+        /** The line as the core holds it, which an edit is formed from. */
+        line?: NumberLine;
     };
 };
 
@@ -62,13 +68,15 @@ function tickStep(span: number): number {
  * adds a point or removes the one clicked; in "toggle" mode a click takes
  * a point or the interval clicked into the subset or out of it; in "move"
  * mode a point is dragged. "Clear" empties it, "R" makes it the whole line.
- * The core rounds a point to `dx` and holds it between `xMin` and `xMax`.
+ * Each edit is formed whole by `numberLineEdit` (ADR 0120: the renderer
+ * computes the edited value), which rounds a point to `dx` and holds it
+ * between `xMin` and `xMax`, and is requested of the core.
  */
 export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const onServer = useAppSelector(renderingOnServerSelector);
     const {
         label,
@@ -91,14 +99,21 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     const labelId = htmlId ? `${htmlId}-label` : undefined;
     const hasLabel = !!label?.trim();
 
-    const send = (actionName: string, args: Record<string, unknown> = {}) => {
-        const action: Action = {
-            component: "subsetOfRealsInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
+    /** Ask for the line after `edit`: its subset and its additional
+     * points, whole. */
+    const send = (edit: NumberLineEdit) => {
+        const line = node.data.props.line;
+        const value = line && numberLineEdit(line, edit);
+        if (!value) return;
+        const component = node.data.id;
+        core.request([
+            { component, prop: "subsetValue", value: value.subsetValue },
+            {
+                component,
+                prop: "additionalPoints",
+                value: value.additionalPoints,
+            },
+        ]);
     };
 
     const toPosition = (x: number) =>
@@ -132,10 +147,10 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
 
     const onPointerMove = (e: React.PointerEvent) => {
         if (fixed || mode !== "move" || grabbed.current === null) return;
-        send("movePoint", {
+        send({
+            kind: "movePoint",
             pointInd: grabbed.current,
             value: toValue(positionOf(e)),
-            transient: true,
         });
     };
 
@@ -147,22 +162,22 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
         grabbed.current = null;
         if (mode === "move") {
             if (point !== null) {
-                send("movePoint", { pointInd: point, value, transient: false });
+                send({ kind: "movePoint", pointInd: point, value });
             }
         } else if (mode === "add") {
             if (point !== null) {
-                send("deletePoint", { pointInd: point });
+                send({ kind: "deletePoint", pointInd: point });
             } else {
-                send("addPoint", { value });
+                send({ kind: "addPoint", value });
             }
         } else if (point !== null) {
-            send("togglePoint", { pointInd: point });
+            send({ kind: "togglePoint", pointInd: point });
         } else {
             // The interval clicked: as many as the points left of it.
             const intervalInd = pointsDisplayed.filter(
                 (p) => p.value < value,
             ).length;
-            send("toggleInterval", { intervalInd });
+            send({ kind: "toggleInterval", intervalInd });
         }
     };
 
@@ -267,13 +282,16 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
                     ))}
                 </span>
                 <span className="subset-of-reals-input-actions">
-                    <button type="button" onClick={() => send("clear")}>
+                    <button
+                        type="button"
+                        onClick={() => send({ kind: "clear" })}
+                    >
                         Clear
                     </button>
                     <button
                         type="button"
                         aria-label="All real numbers"
-                        onClick={() => send("setToR")}
+                        onClick={() => send({ kind: "setToR" })}
                     >
                         ℝ
                     </button>

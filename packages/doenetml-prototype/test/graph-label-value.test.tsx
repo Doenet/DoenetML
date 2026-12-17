@@ -8,14 +8,17 @@ import "../src/index";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import JXG from "jsxgraph";
 import type * as JSG from "jsxgraph";
 import { GraphContext } from "../src/renderers/doenet/graph";
-import {
-    ValueInGraph,
-    moveActionOf,
-} from "../src/renderers/doenet/graph-value";
+import { ValueInGraph } from "../src/renderers/doenet/graph-value";
+
+// What the renderer asks of the core, caught.
+const requestProp = vi.fn();
+vi.mock("../src/renderers/doenet/_core", () => ({
+    useCore: () => ({ requestProp }),
+}));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has none; JSXGraph listens for printing through it.
@@ -113,10 +116,15 @@ describe("a label placed in a graph", () => {
         expect(text.visProp.usemathjax).toBe(false);
     });
 
-    test("is dragged with the current core's `moveLabel`", () => {
-        expect(moveActionOf("label")).toBe("moveLabel");
-        expect(moveActionOf("text")).toBe("moveText");
-        expect(moveActionOf("number")).toBe("moveNumber");
-        expect(moveActionOf("math")).toBe("moveMath");
+    test("asks for its anchor where it is dragged (ADR 0120)", () => {
+        const [text] = drawLabel({
+            text: "here",
+            hasLatex: false,
+            numericalAnchor: [0, 0],
+        });
+        text.setPosition(JXG.COORDS_BY_USER, [2, -1]);
+        requestProp.mockClear();
+        text.triggerEventHandlers(["drag"], [{}]);
+        expect(requestProp).toHaveBeenCalledWith(7, "anchor", [2, -1]);
     });
 });

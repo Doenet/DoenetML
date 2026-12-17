@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import {
     finite,
     isPoints,
@@ -29,7 +27,7 @@ type CircleData = {
 /** A circle. Dragging it moves its center. */
 export const CircleInGraph: BasicComponent<CircleData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
@@ -51,13 +49,7 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node }) => {
                 look.line(),
             );
             circle.on("drag", () => {
-                const action: Action = {
-                    component: "circle",
-                    actionName: "moveCircle",
-                    componentIdx: id,
-                    args: { center: xy(center) },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                core.requestProp(id, "center", xy(center));
             });
             circle.on("up", resync);
             return { objects: [circle, center], circle, center, radius };

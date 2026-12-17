@@ -1,10 +1,8 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import {
     finite,
     isPoints,
@@ -35,7 +33,7 @@ type VectorData = {
  */
 export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
 
     useGraphObjects(board, node.data.props, {
@@ -53,23 +51,17 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
                 ...look.line(),
                 lastArrow: true,
             });
-            const move = (args: {
-                tailcoords?: [number, number];
-                headcoords?: [number, number];
-            }) => {
-                const action: Action = {
-                    component: "vector",
-                    actionName: "moveVector",
-                    componentIdx: id,
-                    args,
-                };
-                dispatch(coreActions.dispatchAction(action));
-            };
-            arrow.on("drag", () =>
-                move({ tailcoords: xy(tail), headcoords: xy(head) }),
-            );
-            tail.on("drag", () => move({ tailcoords: xy(tail) }));
-            head.on("drag", () => move({ headcoords: xy(head) }));
+            const move = (ends: ("tail" | "head")[]) =>
+                core.request(
+                    ends.map((prop) => ({
+                        component: id,
+                        prop,
+                        value: xy(prop === "tail" ? tail : head),
+                    })),
+                );
+            arrow.on("drag", () => move(["tail", "head"]));
+            tail.on("drag", () => move(["tail"]));
+            head.on("drag", () => move(["head"]));
             const objects = [arrow, tail, head];
             for (const o of objects) {
                 o.on("up", resync);
