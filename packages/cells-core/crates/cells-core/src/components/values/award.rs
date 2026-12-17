@@ -24,7 +24,7 @@ component! {
         feedbackText: by_planner,
         numFeedbacks: by_planner,
         feedback: by_planner,
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         matchPartial: echo("false"),
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),

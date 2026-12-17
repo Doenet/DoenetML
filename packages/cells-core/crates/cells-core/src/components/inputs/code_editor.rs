@@ -46,7 +46,7 @@ component! {
         initialOpenTab: choice(&[
             "first", "none", "errors", "warnings", "info", "accessibility", "responses", "help",
         ]) { rendered },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         showResults: echo("false"),
         showFormatter: echo("false"),
         readOnly: echo("false"),

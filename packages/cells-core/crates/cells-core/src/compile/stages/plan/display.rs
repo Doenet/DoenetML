@@ -48,7 +48,7 @@ impl Planning<'_> {
             };
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
-        // An attribute echoed as a prop (ADR 0122): what the element
+        // An attribute echoed as a prop (ADR 0124): what the element
         // writes, else what its extend's referent gave, else the default.
         // Peeked, not read: an echo is no reading of the attribute, so one
         // the type's planner does not act on is still refused (ADR 0021).
@@ -294,7 +294,7 @@ fn pick_choice(choices: &'static [&'static str], text: &str) -> Option<&'static 
 }
 
 /// An echoed attribute written as a literal `text`, read as the current
-/// core reads an attribute of its prop's type (ADR 0122): a boolean on when
+/// core reads an attribute of its prop's type (ADR 0124): a boolean on when
 /// written bare or `true` (in any case), else off; a number as the number
 /// the trimmed text writes, else NaN; a text as written.
 fn echo_value(kind: Option<ValueKind>, text: &str) -> Option<f64> {
@@ -323,7 +323,7 @@ impl Planning<'_> {
         Port::table(props.len() - 1)
     }
 
-    /// An echoed attribute written as the literal `text` (ADR 0122): a
+    /// An echoed attribute written as the literal `text` (ADR 0124): a
     /// boolean or a number as [`echo_value`] reads it, else a given text
     /// as written. A prop of another type is no echo: the type tests hold
     /// every echo to these.
@@ -334,7 +334,7 @@ impl Planning<'_> {
         }
     }
 
-    /// An echoed attribute written with references (ADR 0122): one
+    /// An echoed attribute written with references (ADR 0124): one
     /// reference as the value it names, a boolean one fitted to a boolean,
     /// a text one to the text a `true` or `false` shows; a number or a
     /// boolean written as an expression as the value it computes. Anything

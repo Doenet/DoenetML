@@ -66,7 +66,7 @@ component! {
         // How many are chosen: the live length of `selectedIndices` and
         // `selectedValues`.
         numSelectedIndices: by_planner { rendered },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         matchPartial: echo("false"),
         shuffleOrder: echo("false"),

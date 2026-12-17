@@ -51,7 +51,7 @@ component! {
         xMin: by_planner { rendered, read_by_action },
         xMax: by_planner { rendered, read_by_action },
         dx: by_planner { read_by_action },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         format: echo_choice(&["text", "latex"]),
     }

@@ -98,7 +98,7 @@ pub(super) const fn choice(name: &'static str, choices: &'static [&'static str])
 }
 
 /// An attribute echoed as a prop of the same name ([`PropDef::echo`], ADR
-/// 0122): what the element writes, read as the prop's type says, else
+/// 0124): what the element writes, read as the prop's type says, else
 /// `default`, written as an author would write the attribute (`"true"`,
 /// `"3"`, `"text"`). A default of `"true"` or `"false"` makes it a flag,
 /// which shows as `true` or `false`.
@@ -109,7 +109,7 @@ pub(super) const fn echo(name: &'static str, default: &'static str) -> Prop {
     p
 }
 
-/// A keyword attribute echoed as a prop ([`PropDef::echo`], ADR 0122): a
+/// A keyword attribute echoed as a prop ([`PropDef::echo`], ADR 0124): a
 /// literal read among `choices` as [`choice`] reads one (trimmed, lower-
 /// cased, `written=value`), else the first; a reference to a text as it
 /// is. Peeked, as every echo is, so the attribute is still refused where
@@ -1076,7 +1076,7 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// A prop is `name: source`, the source one of `by_planner`, `children`,
 /// `attr(default)`, `attr_or(other)`, `choice(choices)` (a presentation
 /// setting, ADR 0089), `echo(default)` (an attribute read back as a prop,
-/// ADR 0122), `computed(op, [args])`,
+/// ADR 0124), `computed(op, [args])`,
 /// `aggregate(op, collection)`, `anchor(coord)` or `list_len` (how many
 /// entries its list holds), where an arg is a prop or a literal in
 /// parentheses (`[radius, (2.0)]`), optionally followed by `{ attribute:

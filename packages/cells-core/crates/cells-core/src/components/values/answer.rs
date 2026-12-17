@@ -65,7 +65,7 @@ component! {
         // they show, and the first.
         numFeedbacks: by_planner,
         feedback: by_planner,
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         matchPartial: echo("false"),
         disableAfterCorrect: echo("false"),
         displayDigitsForResponses: echo("10"),

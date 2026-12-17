@@ -27,7 +27,7 @@ component! {
         value: children { rendered, expr_of: expr },
         latex: computed(chem(Chem::ConfigLatex), [expr]) { text, rendered },
         text: computed(chem(Chem::ConfigText), [expr]) { text },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         format: echo_choice(&["text", "latex"]),
         simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
         expand: echo("false"),

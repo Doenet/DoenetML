@@ -25,7 +25,7 @@ component! {
         openState: by_planner { interactive, rendered },
         notCollapsible: computed(OpSpec::Not, [collapsible]),
         open: computed(OpSpec::Max, [notCollapsible, openState]),
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         sectionWideCheckWork: echo("false"),
         displayDigitsForCreditAchieved: echo("3"),
         includeAutoName: echo("false"),

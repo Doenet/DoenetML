@@ -43,7 +43,7 @@ component! {
         tailDraggable: by_planner { rendered },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),

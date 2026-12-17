@@ -43,7 +43,7 @@ component! {
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
         draggable: by_planner { rendered },
         verticesDraggable: by_planner { rendered },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),

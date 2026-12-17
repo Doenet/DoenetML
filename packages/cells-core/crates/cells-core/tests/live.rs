@@ -257,7 +257,7 @@ fn census() {
     // repeat's `numItems` are props (#2866): 1 more, dead.
     // An input's `hide`, a display setting (ADR 0071), which a choice's
     // interface stand-in chooses among the cases' too: 1 more, dead. An
-    // attribute echoed as a prop (ADR 0122) that a choice's interface
+    // attribute echoed as a prop (ADR 0124) that a choice's interface
     // stand-in chooses among its cases': 4 more, dead.
     assert!(golden[0] <= 200 && golden[1] == 352, "{golden:?}");
 }

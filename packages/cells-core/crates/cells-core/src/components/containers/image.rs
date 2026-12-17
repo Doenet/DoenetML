@@ -25,7 +25,7 @@ component! {
         rotate: by_planner { rendered },
         source: by_planner { rendered },
         aspectRatio: by_planner { rendered },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         authorName: echo(""),
         authorUrl: echo(""),
         imageName: echo(""),

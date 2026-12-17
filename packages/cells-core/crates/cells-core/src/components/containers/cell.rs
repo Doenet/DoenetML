@@ -21,7 +21,7 @@ component! {
         math: by_planner,
         number: by_planner,
         inHeader: by_planner { boolean },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         rowNum: echo(""),
         colNum: echo(""),
         colSpan: echo("1"),

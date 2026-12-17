@@ -388,7 +388,7 @@ pub(crate) mod set_small_to_zero {
             expr: by_planner { rendered, expr_of: expr },
             threshold: by_planner,
             value: by_planner { rendered, expr_of: expr },
-            // Attributes read back as the current core shows them (ADR 0122).
+            // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
             expand: echo("false"),
@@ -456,7 +456,7 @@ pub(crate) mod wrap_number_periodic {
             lowerValue: attr(0.0),
             upperValue: attr(1.0),
             value: computed(OpSpec::Vec(VecOp::Wrap), [operand, lowerValue, upperValue]) { rendered },
-            // Attributes read back as the current core shows them (ADR 0122).
+            // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
             simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
             expand: echo("false"),
@@ -486,7 +486,7 @@ pub(crate) mod is_integer {
         props {
             operand: children,
             value: computed(OpSpec::IsInteger, [operand]) { rendered },
-            // Attributes read back as the current core shows them (ADR 0122).
+            // Attributes read back as the current core shows them (ADR 0124).
             symbolicEquality: echo("false"),
             expandOnCompare: echo("false"),
             simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
@@ -517,7 +517,7 @@ pub(crate) mod is_number {
         props {
             operand: children,
             value: computed(OpSpec::IsFinite, [operand]) { rendered },
-            // Attributes read back as the current core shows them (ADR 0122).
+            // Attributes read back as the current core shows them (ADR 0124).
             symbolicEquality: echo("false"),
             expandOnCompare: echo("false"),
             simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),

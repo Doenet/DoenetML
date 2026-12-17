@@ -104,7 +104,7 @@ fn census() {
     // (#2970) are read from its content and its row: where those are
     // literal they are given values no student's action writes, eleven
     // in `sir.doenet`'s twelve cells, here.
-    // An attribute echoed as a prop (ADR 0122) is an author's value, a
+    // An attribute echoed as a prop (ADR 0124) is an author's value, a
     // given value no student's action writes: the golden set's 207 and
     // `sir.doenet`'s 3115 count here and never below.
     assert_eq!(golden.0, 681, "the golden set as Context counted it");

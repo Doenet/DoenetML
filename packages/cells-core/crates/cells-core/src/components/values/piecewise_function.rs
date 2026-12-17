@@ -62,7 +62,7 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         xScale: echo("1"),
         yScale: echo("1"),
         labelIsName: echo("false"),

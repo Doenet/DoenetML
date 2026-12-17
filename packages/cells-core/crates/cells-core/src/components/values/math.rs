@@ -69,7 +69,7 @@ component! {
         // ADR 0104); not given (NaN) otherwise.
         unordered: display,
         // Its attributes, read back as the current core shows them (ADR
-        // 0122): a flag on or off, a keyword among its values.
+        // 0124): a flag on or off, a keyword among its values.
         expand: echo("false"),
         createVectors: echo("false"),
         createIntervals: echo("false"),

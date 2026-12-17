@@ -128,7 +128,7 @@ pub mod boolean_input {
             valueChanged: by_planner { interactive },
             // Where its label sits (ADR 0089).
             labelPosition: choice(crate::components::BOOLEAN_INPUT_LABEL_POSITIONS) { rendered },
-            // Attributes read back as the current core shows them (ADR 0122).
+            // Attributes read back as the current core shows them (ADR 0124).
             labelIsName: echo("false"),
             asToggleButton: echo("false"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
@@ -210,7 +210,7 @@ pub mod choice {
             // input's `updateSelectedIndices` writes (ADR 0077, amended);
             // else 0.
             selectedRank: by_planner { written_by_action },
-            // Attributes read back as the current core shows them (ADR 0122).
+            // Attributes read back as the current core shows them (ADR 0124).
             feedbackText: echo(""),
         }
         attributes {
@@ -329,7 +329,7 @@ pub(crate) mod slider {
             scaled: computed(OpSpec::Mul, [index, step]),
             // A request on the value inverts onto `preliminaryValue`.
             value: computed(OpSpec::Add, [scaled, from]) { interactive, rendered },
-            // Attributes read back as the current core shows them (ADR 0122).
+            // Attributes read back as the current core shows them (ADR 0124).
             showControls: echo("false"),
             showTicks: echo("true"),
             rotateTickLabels: echo("false"),

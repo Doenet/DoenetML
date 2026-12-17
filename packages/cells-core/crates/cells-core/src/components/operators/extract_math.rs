@@ -25,7 +25,7 @@ component! {
         value: by_planner { rendered, expr_of: expr },
         operandNumber: by_planner,
         argumentNumber: by_planner,
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         format: echo_choice(&["text", "latex"]),
         simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
         expand: echo("false"),

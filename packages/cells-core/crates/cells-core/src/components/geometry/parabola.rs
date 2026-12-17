@@ -33,7 +33,7 @@ component! {
         // `y = a x² + b x + c`, its numbers folded where they stand, as
         // the current core's `equation`.
         equation: by_planner,
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),

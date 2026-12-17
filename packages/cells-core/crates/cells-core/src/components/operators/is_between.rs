@@ -17,7 +17,7 @@ component! {
         operand: by_planner,
         strict: by_planner,
         value: by_planner { rendered },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),
         simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),

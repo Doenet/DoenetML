@@ -225,7 +225,7 @@ impl<'a> Planning<'a> {
             Some(Referent::Path(_, rt, re)) => Some(self.rd.referent_row(rt, re).component_type),
             None => None,
         };
-        // An attribute echoed as a prop (ADR 0122) aliases the referent's
+        // An attribute echoed as a prop (ADR 0124) aliases the referent's
         // echo of the same name only: one whose referent has none there
         // (a choice, whose cases may lack it) is the copy's own default,
         // planned with the display settings.

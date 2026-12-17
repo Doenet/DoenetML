@@ -43,7 +43,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("padZeros", Is(C::Boolean)),
     ("avoidScientificNotation", Is(C::Boolean)),
     ("displayBlanks", Is(C::Boolean)),
-    // Attributes read back as props (ADR 0122).
+    // Attributes read back as props (ADR 0124).
     ("actionName", Is(C::Text)),
     ("addControls", Is(C::Text)),
     ("allowImplicitIdentities", Is(C::Boolean)),
@@ -160,7 +160,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("unorderedCompare", Is(C::Boolean)),
     ("xScale", Is(C::Number)),
     ("yScale", Is(C::Number)),
-    // A math's attributes echoed as props (ADR 0122).
+    // A math's attributes echoed as props (ADR 0124).
     ("expand", Is(C::Boolean)),
     ("createVectors", Is(C::Boolean)),
     ("createIntervals", Is(C::Boolean)),
@@ -602,7 +602,7 @@ impl ComponentType {
                 ("dx", Is(Number)),
             ],
             OdeSystem => &[
-                // An echo (ADR 0122): whether it numbers its equations, not
+                // An echo (ADR 0124): whether it numbers its equations, not
                 // the count COMMON says `number` is.
                 ("number", Is(Boolean)),
                 ("independentVariable", Is(Math)),

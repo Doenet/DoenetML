@@ -89,7 +89,7 @@ component! {
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         displayDigitsForCreditAchieved: echo("3"),
         includeAutoName: echo("false"),
         includeAutoNumber: echo("false"),

@@ -73,7 +73,7 @@ component! {
         disabled: by_planner { rendered, read_by_action, boolean },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         matchPartial: echo("false"),
         disableAfterCorrect: echo("false"),
         displayDigitsForResponses: echo("10"),

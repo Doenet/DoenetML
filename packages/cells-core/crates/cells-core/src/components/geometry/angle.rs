@@ -53,7 +53,7 @@ component! {
         radius: by_planner { rendered, expr_of: radiusExpr },
         radiusExpr: by_planner { expr_of: radiusExpr },
         emphasizeRightAngle: by_planner { rendered, boolean },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),

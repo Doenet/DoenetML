@@ -451,7 +451,7 @@ impl<'a> Planning<'a> {
                 (0..it.prop_defs().len())
                     .map(|i| {
                         // A presentation setting written as a text (an
-                        // echo, ADR 0122): the item writes none, so its
+                        // echo, ADR 0124): the item writes none, so its
                         // own default, planned with the display settings.
                         let d = &it.prop_defs()[i];
                         if d.from == PropFrom::Display && (d.choices.is_some() || d.echo.is_some())

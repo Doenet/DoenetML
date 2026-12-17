@@ -1,4 +1,4 @@
-//! An attribute read back as a prop (ADR 0122): `$m.expand` is what the
+//! An attribute read back as a prop (ADR 0124): `$m.expand` is what the
 //! element writes, read as the current core shows it, else the default.
 
 mod common;

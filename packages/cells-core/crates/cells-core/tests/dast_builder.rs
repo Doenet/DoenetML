@@ -89,7 +89,7 @@ fn without_what_the_core_skips_the_values_are_the_same() {
     // `dast::load` computes every prop (ADR 0019); so must the other.
     let built = dast::load(built).unwrap();
     // Loaded the same way: with every value essential, as the built one
-    // is, a presentation setting's given text (ADR 0089, ADR 0122) is a
+    // is, a presentation setting's given text (ADR 0089, ADR 0124) is a
     // cell of each element, not one constant they share.
     let parsed = dast::load(Dast::from_json(&dast_json(source)).unwrap()).unwrap();
     assert_eq!(built.cells.len(), parsed.cells.len());

@@ -20,7 +20,7 @@ component! {
         // Set by the builder from its children, as a math's are.
         expr: children { rendered, expr_of: expr },
         value: children { rendered, expr_of: expr },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         format: echo_choice(&["text", "latex"]),
         simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
         expand: echo("false"),

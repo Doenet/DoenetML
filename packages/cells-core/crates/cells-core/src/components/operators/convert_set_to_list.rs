@@ -20,7 +20,7 @@ component! {
         expr: by_planner { rendered, expr_of: expr },
         value: by_planner { rendered, expr_of: expr },
         unordered: by_planner { boolean },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         format: echo_choice(&["text", "latex"]),
         simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
         expand: echo("false"),

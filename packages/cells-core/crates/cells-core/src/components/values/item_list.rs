@@ -16,7 +16,7 @@ component! {
     roles: [ItemList],
     props {
         numItems: by_planner,
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         rendered: echo("true"),
     }
     presentation { asList }

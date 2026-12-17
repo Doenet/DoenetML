@@ -58,7 +58,7 @@ component! {
         xmin: by_planner { rendered },
         xmax: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),

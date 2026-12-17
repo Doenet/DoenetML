@@ -42,7 +42,7 @@ component! {
         // Whether a student changed it: the bridge writes 1 with a
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive },
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         labelPosition: echo_choice(&["start", "end"]),
         labelIsName: echo("false"),
         showSizeControls: echo("true"),
@@ -103,7 +103,7 @@ pub(crate) mod bound {
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
             valueChanged: by_planner { interactive },
-            // Attributes read back as the current core shows them (ADR 0122).
+            // Attributes read back as the current core shows them (ADR 0124).
             labelPosition: echo_choice(&["start", "end"]),
             labelIsName: echo("false"),
             showSizeControls: echo("true"),

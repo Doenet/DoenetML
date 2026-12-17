@@ -27,7 +27,7 @@ component! {
         r#type: by_planner { rendered },
         numSeries: by_planner,
         hide: display,
-        // Attributes read back as the current core shows them (ADR 0122).
+        // Attributes read back as the current core shows them (ADR 0124).
         closed: echo_choice(&["left", "right"]),
         layout: echo_choice(&["grouped", "stacked"]),
         legend: echo("true"),
