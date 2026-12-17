@@ -209,9 +209,11 @@ its content or in `displacement`; `xs="3 4"` gives it as a list of components, a
 them (`(3,4) + 2(1,-1)`). `⟨5,6⟩` is the displacement (5, 6). A single value is a vector of one
 dimension, and a tuple of three a vector of three. A comma outside brackets, as in
 `<vector>1, 2</vector>` or `head="1, 2"`, is an error. Which of these comes first when several are
-written, and what `x`, `y` or `z` alone give, is VALUES-2.6's order, as for a point; an array, a set
-or an interval isn't coordinates and gives a blank, which takes no drag, with a warning, or an info
-where a value decides it (DIAGNOSTICS-2.2). A drag of a vector passes back to what its displacement
+written, what `x`, `y` or `z` alone give, and how many components content known only as the
+document runs gives, is VALUES-2.6's order, as for a point; an array, a set or an interval isn't
+coordinates and gives a blank, which takes no drag, with a warning, or an info where a value
+decides it (DIAGNOSTICS-2.2), and so does an entry of a `<list type="vector">` written that way,
+with the warning at the list. A drag of a vector passes back to what its displacement
 is written from (INTERACTION-1.2), as vector.drag says.
 
 ```yaml case
@@ -391,6 +393,55 @@ expectedFailures:
             - "after the load: no warning at"
             - "after the load: unexpected error cells-arity-mismatch at"
             - "after step 1 (drag): Error: no drag for a <_error>"
+```
+
+```yaml case
+name: content whose size is known only as the document runs gives as many components as its value
+doenetML: |
+    <list name="ml" type="math">(1,2) (4,5) 5</list>
+    <mathInput name="i" prefill="2"/>
+    <vector name="v" x="3">$ml[$i]</vector>
+    <p name="p">$v</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(3, 5)" }
+steps:
+    - do: typeMath
+      name: i
+      value: "3"
+      expect:
+          showsOf:
+              - { name: p, shows: "3" }
+          diagnostics:
+              - { level: info, marks: '<vector name="v" x="3">$ml[$i]</vector>', code: doenet-w0202 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "a vector's content of unknown size beside x is an error (arity mismatch)"
+        fails:
+            - "after the load: p shows"
+            - 'after the load: unexpected error cells-arity-mismatch at'
+            - "after step 1 (typeMath): p shows"
+            - 'after step 1 (typeMath): no info at'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at'
+```
+
+```yaml case
+name: an entry of a list of vectors written as an array is blank, with a warning at the list
+doenetML: |
+    <list name="lv" type="vector">(1,2) [5,6]</list>
+expect:
+    shows: "(1, 2), ＿"
+    diagnostics:
+        - { level: warning, marks: '<list name="lv" type="vector">(1,2) [5,6]</list>' }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: 'unsupported: a <list type="vector">'
+        fails:
+            - "after the load: shows"
+            - "after the load: no warning at"
+            - 'after the load: unexpected error cells-unsupported at'
 ```
 
 ## Changing it
@@ -1827,4 +1878,42 @@ expectedFailures:
             - 'after the load: renders b: style.lineWidth'
             - 'after the load: renders b: style.lineStyle'
             - 'after the load: renders c: style.lineStyle'
+```
+
+```yaml case
+name: the line in its style's colors and opacity, the label in the style's text color or, with applyStyleToLabel, the line's
+doenetML: |
+    <graph>
+      <vector name="a">(1,2)</vector>
+      <vector name="b" styleNumber="2">(3,4)<label>b</label></vector>
+      <vector name="c" styleNumber="2" applyStyleToLabel>(5,6)<label>c</label></vector>
+    </graph>
+expect:
+    renders:
+        a: { style: { lineColor: "#1f5dff", lineColorDarkMode: "#648FFF", lineOpacity: 0.7 } }
+        b:
+            style:
+                lineColor: "#D4042D"
+                lineColorDarkMode: "#F1466A"
+                lineOpacity: 0.7
+                labelColor: "#D4042D"
+                labelColorDarkMode: "#FF7A7A"
+        c: { style: { lineColor: "#D4042D", labelColor: "#D4042D", labelColorDarkMode: "#F1466A" } }
+expectedFailures:
+    cells:
+        ref: "#3292, #2985"
+        reason: "a vector's style isn't sent to the renderer, and applyStyleToLabel is refused"
+        fails:
+            - 'after the load: renders a: style.lineColor is not sent'
+            - 'after the load: renders a: style.lineColorDarkMode is not sent'
+            - 'after the load: renders a: style.lineOpacity is not sent'
+            - 'after the load: renders b: style.lineColor is not sent'
+            - 'after the load: renders b: style.lineColorDarkMode is not sent'
+            - 'after the load: renders b: style.lineOpacity is not sent'
+            - 'after the load: renders b: style.labelColor is not sent'
+            - 'after the load: renders b: style.labelColorDarkMode is not sent'
+            - 'after the load: renders c: style.lineColor is not sent'
+            - 'after the load: renders c: style.labelColor is not sent'
+            - 'after the load: renders c: style.labelColorDarkMode is not sent'
+            - 'after the load: unexpected error cells-unsupported-attribute at'
 ```

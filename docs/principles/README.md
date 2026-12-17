@@ -516,7 +516,8 @@ An `expect` has any of:
     - `tail` and `head`: the coordinates of its ends, numbers, as a point's `coords` are.
     - `label`, `labelHasLatex`: as a point's.
     - `labelPosition`: where the label is drawn along the arrow, in lowercase (`center`, the
-      default, `upperright`, `upperleft`, `lowerright`, `lowerleft`).
+      default, `upperright`, `upperleft`, `lowerright`, `lowerleft`, `top`, `bottom`, `left`,
+      `right`).
     - `movable`: whether a reader can drag the whole vector, by the arrow: not when
       `draggable="false"`, `fixLocation` or `fixed` holds it. `headMovable` and `tailMovable`:
       whether a reader can drag the head or the tail alone: not when `headDraggable="false"`

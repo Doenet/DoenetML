@@ -454,6 +454,44 @@ steps:
 ```
 
 ```yaml case
+name: "an updateValue can't change a vector's dimension: a warning when clicked"
+doenetML: |
+    <vector name="v" tail="(1,1)">(1,2)</vector>
+    <updateValue name="uvd" target="$v" newValue="(4,5,6)"/>
+    <updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>
+    <updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>
+expect:
+    references:
+        - { ref: $v.head, value: "(2,3)" }
+steps:
+    - do: click
+      name: uvd
+      expect:
+          references:
+              - { ref: $v.head, value: "(2,3)" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+    - do: click
+      name: uvh
+      expect:
+          references:
+              - { ref: $v.head, value: "(2,3)" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+              - { level: warning, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
+    - do: click
+      name: uvt
+      expect:
+          references:
+              - { ref: $v.head, value: "(2,3)" }
+              - { ref: $v.tail, value: "(1,1)" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+              - { level: warning, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
+              - { level: warning, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
+```
+
+```yaml case
 name: a list of its own points set as a whole may change their dimension
 doenetML: <list name="pl" type="point">(1,2) (3,4)</list><updateValue name="uv" target="$pl" newValue="(1,2,3) (4,5,6)"/>
 expect: { shows: "(1,2), (3,4)" }
@@ -1814,7 +1852,7 @@ as a black-box test:
 
 - **Reload after typing or dragging:** not tested for most input types (math, text, boolean,
   choice, matrix, fraction), nor for a dragged circle, line, polygon or vector.
-- **Formulas run backward:** not tested beyond point and math (vector, line, circle and polygon
+- **Formulas run backward:** not tested beyond point, vector and math (line, circle and polygon
   formulas).
 - **Refusals:** no test that a write cannot reach a fixed source through *any* form of reference.
 - **Ordering:** chained actions that hit the same target.
