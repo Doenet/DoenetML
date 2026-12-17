@@ -1588,21 +1588,37 @@ export const CONTRACTS: Record<string, Contract> = {
         }),
     },
     // What the student typed comes back as the expression the core parsed
-    // it to, as text (or the number, for a mathInput bound to one).
+    // it to, as text and LaTeX (or the number, for a mathInput bound to
+    // one). While LaTeX is being typed (#3359) and the input still holds
+    // what it was typed over, that is the expression typed, and the
+    // field's own LaTeX (`rawRendererValue`) is what was typed, so
+    // MathQuill is not rewritten under the cursor; else its expression's.
     mathInput: {
         props: (r, c) => {
             const expr = r.table.cell(c, "expr");
             const handle = expr === undefined ? NaN : r.cell(expr);
             const value = r.num(c, "value");
-            const shown = !Number.isNaN(handle)
-                ? {
-                      text: r.table.core.expr_text(expr!),
-                      latex: r.table.core.expr_latex(expr!),
-                  }
-                : Number.isNaN(value)
-                  ? { text: "", latex: "" }
-                  : { text: String(value), latex: String(value) };
-            return { ...shown, ...inputPresentation(r, c) };
+            const number = Number.isNaN(value) ? "" : String(value);
+            const typed = r.table._typedLatex.get(c);
+            const typing = typed !== undefined && Object.is(handle, typed.base);
+            const core = r.table.core;
+            // As text, and as LaTeX for an editor that draws math (#3391).
+            const [text, latex] =
+                typing && !Number.isNaN(typed!.handle)
+                    ? [
+                          core.handle_text(typed!.handle),
+                          core.handle_latex(typed!.handle),
+                      ]
+                    : !Number.isNaN(handle)
+                      ? [core.expr_text(expr!), core.expr_latex(expr!)]
+                      : [number, number];
+            return {
+                text,
+                latex,
+                immediateValueLatex: latex,
+                rawRendererValue: typing ? typed!.latex : latex,
+                ...inputPresentation(r, c),
+            };
         },
     },
     textInput: {
