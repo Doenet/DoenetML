@@ -9,6 +9,8 @@
 #   tag.property     a property a reference to it cannot read
 #   *@attribute, *.property   the same on any tag
 # Generated on 2026-12-16 from the gaps then; add a line by hand with its issue.
+# To drop the lines that are no gap any more:
+#   SCHEMA_GAPS_PRUNE=1 cargo test -p cells-core --features testing --test schema
 
 
 # Tags.

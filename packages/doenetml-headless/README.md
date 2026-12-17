@@ -256,8 +256,10 @@ with the `DOENET_HEADLESS_RESOLVER_WASM` environment variable. Another core
 plugs in by passing its factory as the `coreFactory` option of `createHeadlessCore`,
 `gradeState` or `check`; making it the default is a change to one file,
 `src/defaultCore.ts`. The cells core has one, `createCellsHeadlessCoreFactory`
-in `@doenet/doenetml-worker`'s `src/cells/headless.ts`, which the principle
-cases run on, and no package entry exports it. It does not grade, so
+in `@doenet/doenetml-worker`'s `src/cells/headless.ts`, and no package entry
+exports it. (The principle cases run the cells core through the core API's
+adapter instead, `createCellsApiHeadlessCoreFactory` in
+`packages/doenetml-core/src/headless.ts`.) It does not grade, so
 `check` and `setValue` with an `{ answer, position }` target reject when they
 read the answers. `gradeState` rejects a state the cells core saved even
 before that: its saved-state check reads the variant the JavaScript core
