@@ -570,11 +570,84 @@ describe("verbs and credit", () => {
     });
 });
 
-describe("calls not implemented yet", () => {
-    it("are refused, naming the part of step 3 that brings them", () => {
+describe("time", () => {
+    const animated = `<number name="n">1</number>
+<animateFromSequence name="a" target="$n" from="1" to="9" animationInterval="250" animationOn/>`;
+
+    function valueOf(doc: DoenetDocument, path: string): unknown {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return doc.readProperties(r.component.component, ["value"]).value;
+    }
+
+    it("asks to hear the time at once when an animation is on, then at each step", () => {
         const doc = core.createDocument();
-        doc.load({ source: `<p/>` });
-        expect(doc.setTime(0).diagnostics?.[0].message).toContain("3f");
+        expect(doc.load({ source: animated }).nextWakeAt).toBe(0);
+        const learned = doc.setTime(1000);
+        expect(learned.ok).toBe(true);
+        expect(learned.stateChanged).toBe(true);
+        expect(learned.nextWakeAt).toBe(1250);
+        expect(valueOf(doc, "n")).toBe(1);
+        // Not yet due: nothing changes.
+        const early = doc.setTime(1200);
+        expect(early.stateChanged).toBe(false);
+        expect(early.nextWakeAt).toBe(1250);
+        // Two intervals passed: two steps, counted from when each was due.
+        const late = doc.setTime(1600);
+        expect(late.stateChanged).toBe(true);
+        expect(late.diff).toBeDefined();
+        expect(valueOf(doc, "n")).toBe(3);
+        expect(late.nextWakeAt).toBe(1750);
+        doc.dispose();
+    });
+
+    it("does not ask for the time when nothing animates", () => {
+        const doc = core.createDocument({ render: false });
+        const result = doc.load({
+            source: `<number name="n">1</number>
+<animateFromSequence name="a" target="$n" from="1" to="9"/>`,
+        });
+        expect(result.nextWakeAt).toBeUndefined();
+        const told = doc.setTime(5000);
+        expect(told.ok).toBe(true);
+        expect(told.stateChanged).toBe(false);
+        expect(told.nextWakeAt).toBeUndefined();
+        expect(valueOf(doc, "n")).toBe(1);
+        doc.dispose();
+    });
+
+    it("refuses a time that is not a number", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: animated });
+        expect(doc.setTime(NaN).ok).toBe(false);
+        expect(doc.setTime(Infinity).ok).toBe(false);
+        doc.dispose();
+    });
+
+    it("keeps the time across a saved state", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: animated });
+        doc.setTime(0);
+        doc.setTime(600);
+        const saved = doc.saveState();
+        const again = core.createDocument({ render: false });
+        again.load({ source: animated });
+        const restored = again.loadState(saved);
+        expect(valueOf(again, "n")).toBe(3);
+        expect(restored.nextWakeAt).toBe(750);
+        doc.dispose();
+        again.dispose();
+    });
+
+    it("does not ask a read-only document's host for the time", () => {
+        const doc = core.createDocument({ render: false });
+        const result = doc.load({
+            source: animated,
+            flags: { readOnly: true },
+        });
+        expect(result.nextWakeAt).toBeUndefined();
+        expect(doc.setTime(250).stateChanged).toBe(false);
+        expect(valueOf(doc, "n")).toBe(1);
         doc.dispose();
     });
 });
