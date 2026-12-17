@@ -53,7 +53,7 @@ const EXAM: DisplayFlags = {
 };
 
 /** The number of sources compared, which porting may only raise. */
-const COMPARED_AT_LEAST = 290;
+const COMPARED_AT_LEAST = 640;
 
 /**
  * Sources whose difference from the bridge is known, by source name: each
