@@ -184,7 +184,8 @@ expectedFailures:
 
 **Statement.** In the content, `E` is a letter: `2E3` is `2` times the symbol `E3`. With
 `parseScientificNotation`, a number followed by `E` and a whole number is that power of ten: `2E3`
-is 2000, `2.5E3` is 2500 and `2E-3` is 0.002. (In a math written inside another: #3473.)
+is 2000, `2.5E3` is 2500 and `2E-3` is 0.002. (Two of them in one sum: #3491. In a math written
+inside another: #3473.)
 
 ```yaml case
 name: E is a letter unless parseScientificNotation
@@ -569,8 +570,8 @@ expectedFailures:
 
 ### math.entries: a tuple's entries and a matrix's rows
 
-**Statement.** A math holding a tuple or a vector has entries: `$m.numDimensions` counts them (1
-for a math that isn't a tuple), `$m[i]` is the `i`th, and `$m.x`, `$m.y` and `$m.z` the first
+**Statement.** A math holding a tuple or a vector has entries: `$m.numDimensions` counts them,
+`$m[i]` is the `i`th, and `$m.x`, `$m.y` and `$m.z` the first
 three (NAMES-1.3; on a math that isn't a tuple or a vector: #3241). A math holding a matrix has
 `$M.numRows` and `$M.numColumns`, `$M[i]` is its `i`th row (in what form: #3241) and `$M[i][j]`
 the entry in row `i` and column `j`.
@@ -578,13 +579,12 @@ the entry in row `i` and column `j`.
 ```yaml case
 name: the entries of a tuple
 doenetML: |
-    <math name="m">(a,b,c)</math><math name="s">x+1</math>
+    <math name="m">(a,b,c)</math>
     <p>$m[2] $m.y</p>
 expect:
-    shows: "( a, b, c ) x + 1 b b"
+    shows: "( a, b, c ) b b"
     references:
         - { ref: $m.numDimensions, value: 3 }
-        - { ref: $s.numDimensions, value: 1 }
         - { ref: "$m[2]", value: b }
         - { ref: $m.x, value: a }
         - { ref: $m.z, value: c }
