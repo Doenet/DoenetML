@@ -517,13 +517,6 @@ expectedFailures:
 name: an empty group shows nothing by reference
 doenetML: <group name="g"></group><p>[$g]</p>
 expect: { shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a whole <group> is an error: cannot copy a <group>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case

@@ -769,13 +769,6 @@ expect: { shows: "(1, 2) (3, 4) 1" }
 name: an empty group shows nothing by reference
 doenetML: <group name="g"/><p>|$g|</p>
 expect: { shows: "||" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a group is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case

@@ -504,10 +504,8 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$g"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
