@@ -773,6 +773,30 @@ impl Core {
         self.doc.item_prop(CompIdx::new(comp), prop, k as usize)
     }
 
+    /// The prop a core API request on prop `prop` of component `comp`
+    /// writes: the prop itself, or the one a reader moves in its place (a
+    /// circle's `center` is its `numericalCenter`, ADR 0120).
+    pub fn write_prop(&self, comp: u32, prop: &str) -> String {
+        if (comp as usize) >= self.doc.n_components() {
+            return prop.to_string();
+        }
+        self.doc.write_prop(CompIdx::new(comp), prop).to_string()
+    }
+
+    /// The props of component `comp` a core API request on its prop `prop`
+    /// asks for where they are, unless it writes them (a ray's other
+    /// point, ADR 0120).
+    pub fn held_with(&self, comp: u32, prop: &str) -> Vec<String> {
+        if (comp as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .held_with(CompIdx::new(comp), prop)
+            .iter()
+            .map(|p| p.to_string())
+            .collect()
+    }
+
     /// Whether `cell` is held now by a set `fixed`, `fixLocation` or
     /// `fixAxes` flag, so a request on it is refused: with
     /// `is_writable_prop`, whether a consumer may write it now (the core API's

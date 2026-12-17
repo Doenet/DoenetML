@@ -9,7 +9,7 @@ spec! {
     case "every item drawn: each category's size" {
         doenet r#"<sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="5 3 2" numDraws="10"/>"#;
         expect {
-            "s.numComponents" = 3, "s.number1" = 5, "s.number2" = 3, "s.number3" = 2,
+            "s.numItems" = 3, "s.number1" = 5, "s.number2" = 3, "s.number3" = 2,
             "s.numCategories" = 3, "s.numTotal" = 10, "s.numDraws" = 10,
         }
     }
