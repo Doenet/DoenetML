@@ -586,18 +586,18 @@ const CONSTRUCTS: &[(&str, &str)] = &[
 /// `*2` copy shares its referent's draw, each `*3` draws its own.
 const SHARED_DRAWS: &str = r#"<numberInput name="k" value="2"/>
         <selectFromSequence name="a" from="1" to="1000" numToSelect="2"/>
-        <selectFromSequence name="a2" extend="$a" asList="false" hide/>
+        <selectFromSequence name="a2" extend="$a" displayWithCommas="false" hide/>
         <selectFromSequence name="a3" extend="$a" from="1"/>
         <selectFromSequence name="s" from="1" to="1000"/>
         <selectFromSequence name="s2" extend="$s" hide/>
         <selectFromSequence name="s3" extend="$s" to="1000"/>
         <selectRandomNumbers name="b" numToSelect="3"/>
-        <selectRandomNumbers name="b2" extend="$b" asList="false"/>
+        <selectRandomNumbers name="b2" extend="$b" displayWithCommas="false"/>
         <selectRandomNumbers name="b3" extend="$b" to="1"/>
         <samplePrimeNumbers name="p" numSamples="2" to="1000"/>
-        <samplePrimeNumbers name="p2" extend="$p" asList="false"/>
+        <samplePrimeNumbers name="p2" extend="$p" displayWithCommas="false"/>
         <shuffle name="h">1 2 3 4 5 6 7 8 9 10</shuffle>
-        <shuffle name="h2" extend="$h" asList="false"/>
+        <shuffle name="h2" extend="$h" displayWithCommas="false"/>
         <shuffle name="h3" extend="$h">1 2 3 4 5 6 7 8 9 10</shuffle>
         <choiceInput name="ci" shuffleOrder><label>c</label>
           <choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice><choice>f</choice><choice>g</choice>
