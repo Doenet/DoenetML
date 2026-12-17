@@ -4,6 +4,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { Element } from "../element";
 import type { DivisionPropsInText, XrefLabel } from "@doenet/doenetml-worker";
 import { Header } from "./_header";
+import { divisionBoxed } from "./_layout";
 
 import classNames from "classnames";
 import type { Action } from "@doenet/doenetml-worker";
@@ -25,10 +26,14 @@ type DivisionData = {
          * Is there a toggle button to collapse this?
          */
         collapsible: boolean;
+        divisionType?: string;
         /**
-         * Is this to be rendered in a frame? (collapsible implies this.)
+         * Its `boxed` as written, and its cascade's `boxAll` when it is a
+         * step of one: whether it is drawn in a frame (`divisionBoxed`;
+         * collapsible implies it).
          */
-        boxed: boolean;
+        boxed?: string | null;
+        cascadeBoxAll?: string | null;
         xrefLabel: XrefLabel;
         /**
          * The open state.
@@ -87,7 +92,12 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     const displayName = `${xrefLabel?.label ?? ""}${
         codeNumber ? ` ${codeNumber}.` : ""
     }`;
-    const boxed = node.data.props.boxed || node.data.props.collapsible;
+    const boxed =
+        divisionBoxed(
+            node.data.props.divisionType ?? elmType,
+            node.data.props.boxed,
+            node.data.props.cascadeBoxAll,
+        ) || node.data.props.collapsible;
 
     const title =
         titleElmId != null ? (

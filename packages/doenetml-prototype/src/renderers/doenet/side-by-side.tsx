@@ -1,19 +1,15 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
+import { useAppSelector } from "../../state/hooks";
+import { PanelAttributes, sideBySideLayout } from "./_layout";
+import { elementChildren, storedElement } from "./_layout-store";
 import "./side-by-side.css";
 
 type SideBySideData = {
-    props: {
-        /** Widths in percent of the row; NaN shares what is left. */
-        widths: number[];
-        /** The margins on each panel's leading and trailing side, in
-         * percent of the row. */
-        margins?: number[];
-        /** The space between two panels, beside their margins, in percent
-         * of the row. */
-        gapWidth?: number;
-        /** Each panel's vertical alignment: `top`, `middle` or `bottom`. */
-        valigns?: string[];
+    props: PanelAttributes & {
+        /** The `<sbsGroup>` it sits in, by its element id: its widths,
+         * margins and alignments are the group's where it gives none. */
+        sbsGroup?: number | null;
     };
 };
 
@@ -23,9 +19,34 @@ const ALIGN_SELF: Record<string, string> = {
     bottom: "flex-end",
 };
 
+/** The attributes of the `<sbsGroup>` `group`, and how many panels its
+ * widest side-by-side has. */
+function useGroup(group: number | null | undefined) {
+    const attributes = useAppSelector((state) =>
+        group == null
+            ? null
+            : ((storedElement(state, group)?.data?.props ??
+                  null) as PanelAttributes | null),
+    );
+    const panels = useAppSelector((state) => {
+        if (group == null) return 0;
+        const sideBySides = elementChildren(storedElement(state, group)).map(
+            (id) => storedElement(state, id),
+        );
+        return Math.max(
+            0,
+            ...sideBySides
+                .filter((e) => e?.name === "sideBySide")
+                .map((e) => elementChildren(e).length),
+        );
+    });
+    return { attributes, panels };
+}
+
 /**
  * SideBySide renders its children in a row, each its width, between its
- * margins, aligned as its `valigns` say.
+ * margins, aligned as its `valigns` say: as it writes them, else as its
+ * `<sbsGroup>` does, fitted to the row (`_layout.ts`).
  *
  * Sample code
  * -----------
@@ -36,13 +57,22 @@ const ALIGN_SELF: Record<string, string> = {
 export const SideBySide: BasicComponentWithPassthroughChildren<
     SideBySideData
 > = ({ node, children, htmlId }) => {
-    const widths = node.data.props.widths ?? [];
-    const [marginStart, marginEnd] = node.data.props.margins ?? [0, 0];
-    const gapWidth = node.data.props.gapWidth ?? 0;
-    const valigns = node.data.props.valigns ?? [];
+    const group = useGroup(node.data.props.sbsGroup);
     const panels = React.Children.toArray(children).filter(
         (child) => typeof child !== "string" || child.trim(),
     );
+    const numPanels = elementChildren(node).length;
+    const { widths, margins, gapWidth, valigns } = React.useMemo(
+        () =>
+            sideBySideLayout(
+                node.data.props,
+                numPanels,
+                group.attributes,
+                group.panels,
+            ),
+        [node.data.props, numPanels, group.attributes, group.panels],
+    );
+    const [marginStart, marginEnd] = margins;
 
     return (
         <div className="side-by-side" id={htmlId} style={{ gap: 0 }}>

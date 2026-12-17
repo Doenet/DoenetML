@@ -1,16 +1,12 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { BorderStyle } from "./tabular";
+import { CellAttributes, cellLayout } from "./_layout";
+import { TabularContext } from "./tabular";
+import { RowContext } from "./row";
 import classNames from "classnames";
 
 type CellData = {
-    props: {
-        bottomBorder: BorderStyle;
-        endBorder: BorderStyle;
-        colspan: number;
-        hAlign: "start" | "center" | "end" | "justify";
-        header: boolean;
-    };
+    props: CellAttributes;
 };
 
 export const Cell: BasicComponentWithPassthroughChildren<CellData> = ({
@@ -18,30 +14,25 @@ export const Cell: BasicComponentWithPassthroughChildren<CellData> = ({
     children,
     htmlId,
 }) => {
-    const ContainerElement: React.FC<
-        React.TdHTMLAttributes<HTMLTableCellElement>
-    > = React.useCallback(
-        (props) => {
-            if (node.data.props.header) {
-                return <th {...props} />;
-            } else {
-                return <td {...props} />;
-            }
-        },
-        [node.data.props.header],
+    const tabular = React.useContext(TabularContext);
+    const row = React.useContext(RowContext);
+    const { bottomBorder, endBorder, colSpan, halign, inHeader } = cellLayout(
+        node.data.props,
+        row.attributes,
+        tabular.attributes,
+        tabular.columns,
+        row.starts.get(node.data.id) ?? null,
     );
+    const ContainerElement = inHeader ? "th" : "td";
     return (
         <ContainerElement
             id={htmlId}
-            className={classNames({
-                [`border-bottom-${node.data.props.bottomBorder}`]:
-                    node.data.props.bottomBorder,
-                [`border-inline-end-${node.data.props.endBorder}`]:
-                    node.data.props.endBorder,
-                [`text-align-${node.data.props.hAlign}`]:
-                    node.data.props.hAlign,
-            })}
-            colSpan={node.data.props.colspan}
+            className={classNames(
+                `border-bottom-${bottomBorder}`,
+                `border-inline-end-${endBorder}`,
+                `text-align-${halign}`,
+            )}
+            colSpan={colSpan}
         >
             {children}
         </ContainerElement>

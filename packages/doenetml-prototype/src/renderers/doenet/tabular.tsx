@@ -1,6 +1,18 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { sizeToCSS } from "../../utils/size-to-css";
+import { useAppSelector } from "../../state/hooks";
+import {
+    CellAttributes,
+    ColumnAttributes,
+    TabularAttributes,
+    tabularLayout,
+} from "./_layout";
+import {
+    childPropsNamed,
+    elementChildren,
+    storedElement,
+} from "./_layout-store";
 import "./tabular.css";
 import classNames from "classnames";
 
@@ -15,19 +27,36 @@ const BORDER_WIDTH: Record<BorderStyle, string> = {
 };
 
 type TabularData = {
-    props: {
-        width?: { size: string; isAbsolute: boolean };
-        height?: { size: string; isAbsolute: boolean };
-        topBorder?: BorderStyle;
-        /** One per column when the tabular has `<col>`s: each column's
-         * width and top border (its alignment and end border reach the
-         * cells). */
-        columnSpecs?: {
-            width: { size: string; isAbsolute: boolean } | null;
-            topBorder: BorderStyle | null;
-        }[];
+    props: TabularAttributes & {
+        /** Each `<column>`'s attributes as written. */
+        columns?: ColumnAttributes[];
     };
 };
+
+/** What a tabular's rows and cells fall back on: its attributes and its
+ * columns'. */
+export const TabularContext = React.createContext<{
+    attributes: TabularAttributes;
+    columns: ColumnAttributes[];
+}>({ attributes: {}, columns: [] });
+
+/** The cells of each row of a tabular, as written. Read from the store as
+ * a key, so a change elsewhere does not draw the tabular again. */
+function useRowCells(ids: number[]): CellAttributes[][] {
+    const key = useAppSelector((state) =>
+        JSON.stringify(
+            ids
+                .map((id) => storedElement(state, id))
+                .filter((e) => e?.name === "row")
+                .map((row) =>
+                    childPropsNamed(state, elementChildren(row), "cell").map(
+                        (cell) => ({ colSpan: cell.colSpan ?? null }),
+                    ),
+                ),
+        ),
+    );
+    return React.useMemo(() => JSON.parse(key), [key]);
+}
 
 /**
  * Renders a table from `<tabular>` elements.
@@ -113,38 +142,51 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     children,
     htmlId,
 }) => {
+    const props = node.data.props;
+    const columns = props.columns ?? [];
+    const rows = useRowCells(elementChildren(node));
+    const { width, height, topBorder, columnSpecs } = React.useMemo(
+        () => tabularLayout(props, columns, rows),
+        [props, columns, rows],
+    );
+    const context = React.useMemo(
+        () => ({ attributes: props, columns }),
+        [props, columns],
+    );
     return (
-        <table
-            id={htmlId}
-            style={{
-                width: sizeToCSS(node.data.props.width),
-                height: sizeToCSS(node.data.props.height),
-            }}
-            className={classNames({
-                [`border-top-${node.data.props.topBorder}`]:
-                    node.data.props.topBorder &&
-                    node.data.props.topBorder !== "none",
-            })}
-        >
-            {node.data.props.columnSpecs?.length ? (
-                <colgroup>
-                    {node.data.props.columnSpecs.map((spec, i) => (
-                        <col
-                            key={i}
-                            style={{
-                                width: sizeToCSS(spec.width ?? undefined),
-                                ...(spec.topBorder &&
-                                    spec.topBorder !== "none" && {
-                                        borderTopStyle: "solid",
-                                        borderTopWidth:
-                                            BORDER_WIDTH[spec.topBorder],
-                                    }),
-                            }}
-                        />
-                    ))}
-                </colgroup>
-            ) : null}
-            <tbody>{children}</tbody>
-        </table>
+        <TabularContext.Provider value={context}>
+            <table
+                id={htmlId}
+                style={{
+                    width: sizeToCSS(width),
+                    height: sizeToCSS(height ?? undefined),
+                }}
+                className={classNames({
+                    [`border-top-${topBorder}`]: topBorder !== "none",
+                })}
+            >
+                {columnSpecs.length ? (
+                    <colgroup>
+                        {columnSpecs.map((spec, i) => (
+                            <col
+                                key={i}
+                                style={{
+                                    width: sizeToCSS(spec.width ?? undefined),
+                                    ...(spec.topBorder &&
+                                        spec.topBorder !== "none" && {
+                                            borderTopStyle: "solid",
+                                            borderTopWidth:
+                                                BORDER_WIDTH[
+                                                    spec.topBorder as BorderStyle
+                                                ],
+                                        }),
+                                }}
+                            />
+                        ))}
+                    </colgroup>
+                ) : null}
+                <tbody>{children}</tbody>
+            </table>
+        </TabularContext.Provider>
     );
 };
