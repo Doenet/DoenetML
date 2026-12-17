@@ -362,6 +362,107 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$Q.x.bogus"'
 ```
 
+### PROPERTIES-1.5: an entry of a property is reached by an index, not by a name of its own
+
+**Rule.** A property that holds several values has its entries read by an index: `$P.xs[2]` is a
+point's second coordinate, `$g.vertices[2]` a polygon's second vertex, and `$f.maxima[1]` a
+function's first maximum. A point's coordinates are also `$P[2]` and `$P.x`, `$P.y`, `$P.z`. The
+names made for each entry by rule, a word and the entry's number (`$P.x2`, `$g.vertex2`,
+`$f.maximum1`), are deprecated: they are still read, as the entry the index names, with a warning
+that suggests the index form. A tag may still define a name with a number in it on purpose; it is
+then a deliberate exception, stated in that tag's spec and listed with its properties in the
+schema, not an entry name.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point name="P">(2,3)</point><p>$P.xs[2] $P[2] $P.y</p>` | shows `(2, 3) 3 3 3` |
+| `<graph><polygon name="g" vertices="(1,2) (3,4) (5,0)"/></graph><p>$g.vertices[2]</p>` | shows `[graph] (3, 4)` |
+| `<function name="f">x^2-2x</function><p>$f.minima[1]</p>` | shows `(1, -1)` |
+| `<point name="P">(2,3)</point><p>$P.x1 $P.x2</p>` | shows `(2, 3) 2 3`, with a warning at `$P.x1` and one at `$P.x2`, each suggesting the index form |
+
+**Exceptions.**
+- What an index selects, and what it gives when it names nothing: NAMES-1.3.
+- A property of several values is one list of them: PROPERTIES-1.1.
+
+**Why.** An index says the same thing on every property that holds several values, and needs no
+name made for each entry, which no list of a tag's properties shows.
+
+**Related.** PROPERTIES-1.1, PROPERTIES-1.3, NAMES-1.3.
+
+**Status.** Known violation: #3446 (an entry name is read with no warning). Open: whether entry
+names become errors (#3284).
+
+**Cases.**
+
+```yaml case
+principle: NAMES-1.3
+name: an index reaches a point's coordinates
+doenetML: <point name="P">(2,3)</point><p>$P.xs[2] $P[2] $P.y</p>
+expect:
+    shows: "(2, 3) 3 3 3"
+    references:
+        - { ref: "$P.xs[1]", value: 2 }
+        - { ref: "$P[1]", value: 2 }
+        - { ref: $P.x, value: 2 }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has no xs property: an error box"
+        fails:
+            - "after the load: shows"
+            - "after the load: $P.xs[1] is"
+            - 'after the load: unexpected error cells-unknown-prop at "$P.xs[2]"'
+```
+
+```yaml case
+principle: NAMES-1.3
+name: an index reaches a polygon's vertices
+doenetML: <graph><polygon name="g" vertices="(1,2) (3,4) (5,0)"/></graph><p>$g.vertices[2]</p>
+expect:
+    shows: "[graph] (3, 4)"
+    references:
+        - { ref: "$g.vertices[3]", value: "(5,0)" }
+expectedFailures:
+    cells:
+        ref: "#3447"
+        reason: "an indexed vertex is its first coordinate: 3, and 5"
+        fails:
+            - "after the load: shows"
+            - 'after the load: $g.vertices[3] is'
+```
+
+```yaml case
+principle: NAMES-1.3
+name: an index reaches a function's minima
+doenetML: <function name="f">x^2-2x</function><p>$f.minima[1]</p>
+expect:
+    shows: "(1, -1)"
+```
+
+```yaml case
+name: a point's entry name is still read, with a warning
+doenetML: <point name="P">(2,3)</point><p>$P.x1 $P.x2</p>
+expect:
+    shows: "(2, 3) 2 3"
+    diagnostics:
+        - { level: warning, marks: $P.x1 }
+        - { level: warning, marks: $P.x2 }
+expectedFailures:
+    js:
+        ref: "#3446"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$P.x1"'
+            - 'after the load: no warning at "$P.x2"'
+    cells:
+        ref: "#3448"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$P.x1"'
+            - 'after the load: no warning at "$P.x2"'
+```
+
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
 
 **Rule.** Where a tag has a property with the same name as one of its attributes, the property

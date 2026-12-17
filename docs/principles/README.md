@@ -226,6 +226,9 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 
 8. `$x.prop` is a new value. It is not the component, so it has no label, no `hide` and no
    style of its own. It is still two-way: typing into it changes x. (PROPERTIES-1.1, PROPERTIES-1.2)
+   An entry of a property that holds several values is reached by an index, `$P.xs[2]` or
+   `$g.vertices[2]`; the names made for each entry, `$P.x2` or `$g.vertex2`, are deprecated and
+   read with a warning. (PROPERTIES-1.5)
 9. A reference written where a value is read (`<math>$n+1</math>`, `xMin="$n"`) acts like
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
