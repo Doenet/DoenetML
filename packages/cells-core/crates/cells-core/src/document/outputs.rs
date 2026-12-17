@@ -27,9 +27,13 @@ impl Built {
         for c in CompIdx::below(self.components.len()) {
             let component_type = self.component_type(c);
             let cells = self.comp_cells(c);
+            // A `hide` no element writes is the dead cell, not given (NaN):
+            // a renderer reads it, but it is no output (ADR 0071).
+            let hide = component_type.prop_index("hide");
             for (pi, &cell) in cells.iter().enumerate() {
-                let is_rendered =
-                    rendered[c.index()] && component_type.is_rendered_prop(cells.len(), pi);
+                let is_rendered = rendered[c.index()]
+                    && component_type.is_rendered_prop(cells.len(), pi)
+                    && !(hide == Some(pi) && !self.is_live(cell));
                 if !is_rendered && !component_type.is_score_prop(pi) {
                     continue;
                 }

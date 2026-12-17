@@ -207,24 +207,29 @@ export class Reads {
 /** Whether `c` is hidden by its `hide`: the nearest of it and its
  * referents whose `hide` cell is given (not NaN) says, so an extend of a
  * hidden value is hidden unless it says `hide="false"` (ADR 0071). The
- * cells are read through `read`, so a change redraws. */
+ * cells are read through `read`, so a change redraws. A `hide` no element
+ * writes is the dead cell, which the core does not compute: not given,
+ * and not read (ADR 0071's amendment of 2026-12-17). */
 export function hiddenByHide(
     table: CellsTable,
     c: number,
     read: ReadCell = (cell) => table.value(cell),
 ): boolean {
+    const hide = (k: number): number | undefined => {
+        const cell = table.cell(k, "hide");
+        if (cell === undefined) return undefined;
+        return table.core.is_live(cell) ? read(cell) : NaN;
+    };
     // A collect's copy is hidden as the collect's `hide` says, when it is
     // written (the current core passes it to its copies).
     const p = table.parent(c);
     if (p !== null && table.componentType(p) === "collect") {
-        const cell = table.cell(p, "hide");
-        const v = cell === undefined ? NaN : read(cell);
+        const v = hide(p) ?? NaN;
         if (!Number.isNaN(v)) return v !== 0;
     }
     for (let k: number | null = c; k !== null; k = table.referent(k)) {
-        const cell = table.cell(k, "hide");
-        if (cell === undefined) return false;
-        const v = read(cell);
+        const v = hide(k);
+        if (v === undefined) return false;
         if (!Number.isNaN(v)) return v !== 0;
         // Made from its referent's value or a prop of it (`$mi` of an
         // input), not an extend of it: shown wherever it is

@@ -6,5 +6,5 @@ an answer's own attempts outside a section-wide check work: cells 26 · essentia
 a section-wide check work given by a reference: cells 74 · essential 14 · constant 13 · instrs 42 · components 10
 a list, its item, a span and a div hold check work: cells 149 · essential 23 · constant 26 · instrs 86 · components 15
 the check work credit of answers that weigh nothing: cells 100 · essential 17 · constant 16 · instrs 58 · components 9
-a zero-weight problem passes its check work credit up: cells 74 · essential 12 · constant 15 · instrs 40 · components 6
+a zero-weight problem passes its check work credit up: cells 73 · essential 12 · constant 14 · instrs 40 · components 6
 a section-wide check work by reference must aggregate otherwise: cells 9 · essential 2 · constant 7 · instrs 0 · components 3

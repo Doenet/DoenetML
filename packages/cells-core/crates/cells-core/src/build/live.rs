@@ -70,12 +70,20 @@ impl SlotCells {
             // in a sticky group is in a rendered one.
             let sticky =
                 ty.is_sticky_group() || (in_sticky[c.index()] && ty.sticky_layout().is_some());
+            // A `hide` no element writes is not given, as the template
+            // graph's walk has it (`define::live_nodes`): no root.
+            let hide = ty.prop_index("hide");
             for pi in 0..np {
+                let cell = self.cell_of(x.slots().slot(c, pi));
+                let unwritten = hide == Some(pi)
+                    && (x.elided.is_some_and(|e| self.cell_of(e) == cell)
+                        || matches!(x.sources[self.def(cell).index()],
+                            BuiltSource::Const(v) if v.is_nan() && !crate::program::is_missing(v)));
                 if sticky
                     || ty.is_root_prop(np, pi)
-                    || (rendered[c.index()] && ty.is_rendered_prop(np, pi))
+                    || (rendered[c.index()] && ty.is_rendered_prop(np, pi) && !unwritten)
                 {
-                    stack.push(self.cell_of(x.slots().slot(c, pi)));
+                    stack.push(cell);
                 }
             }
         }

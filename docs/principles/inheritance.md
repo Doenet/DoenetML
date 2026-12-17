@@ -1778,11 +1778,10 @@ doenetML: <group name="g" hide><text>a</text></group><p>$g</p><p>b</p>
 expect: { shows: b }
 expectedFailures:
     cells:
-        ref: "#2982"
-        reason: "hide isn't supported on <group>, and $g of a group can't be copied: errors"
+        ref: "#3163"
+        reason: "$g of a group can't be copied: an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>a</text></'
             - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 

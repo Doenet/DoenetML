@@ -163,6 +163,30 @@ pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
 /// `fixed` and `fixLocation` alone (ADR 0122).
 pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(2).0;
 
+/// `hide`, which every type a tag makes has (INHERITANCE-1.5): planned as
+/// a display setting is (ADR 0071) where the type declares none of its own.
+pub(super) const AUTO_HIDE: Prop = display("hide");
+
+/// The table of a type that declares no props, with `hide`: `hide`, then
+/// the flags.
+pub(super) const ONLY_HIDE_AND_HOLD_FLAGS: &[PropDef] =
+    &props([AUTO_HIDE, HOLD_FLAGS[0], HOLD_FLAGS[1], HOLD_FLAGS[2]]);
+
+/// The table of a type that declares no props and has no `disabled`, with
+/// `hide`.
+pub(super) const ONLY_HIDE_AND_FIXED_FLAGS: &[PropDef] = ONLY_HIDE_AND_HOLD_FLAGS.split_at(3).0;
+
+/// Whether a type with tags `tags` and definition `def`, whose declared
+/// table is `declared`, gets [`AUTO_HIDE`]: a type a tag makes, other than
+/// the document and a part its owner plans (a `<case>`, an `<award>`, a
+/// constraint), that declares no `hide` of its own.
+pub(super) const fn auto_hide(tags: &[&str], def: &ComponentDef, declared: &[PropDef]) -> bool {
+    !def.flags.internal
+        && !def.flags.owned
+        && !str_eq(tags[0], "document")
+        && !has(declared, "hide")
+}
+
 /// A number display setting of the same name ([`PropFrom::Display`]): an
 /// output the renderer reads, so `rendered`; not given without the
 /// attribute.
@@ -1201,13 +1225,19 @@ macro_rules! component {
         pub(crate) const DEFINITION: $crate::components::ComponentDef =
             $crate::components::define::definition(
                 &[$($tag),+],
-                if $crate::components::define::definition(&[], &[])
-                    $($(.$flag())*)?
-                    .has_disabled()
                 {
-                    $crate::components::define::ONLY_HOLD_FLAGS
-                } else {
-                    $crate::components::define::ONLY_FIXED_FLAGS
+                    const FLAGS: $crate::components::ComponentDef =
+                        $crate::components::define::definition(&[], &[])
+                            $($(.$flag())*)?;
+                    match (
+                        FLAGS.has_disabled(),
+                        $crate::components::define::auto_hide(&[$($tag),+], &FLAGS, &[]),
+                    ) {
+                        (true, true) => $crate::components::define::ONLY_HIDE_AND_HOLD_FLAGS,
+                        (false, true) => $crate::components::define::ONLY_HIDE_AND_FIXED_FLAGS,
+                        (true, false) => $crate::components::define::ONLY_HOLD_FLAGS,
+                        (false, false) => $crate::components::define::ONLY_FIXED_FLAGS,
+                    }
                 },
             )
                 $(.planner_argument({
@@ -1475,9 +1505,8 @@ macro_rules! component {
                 $(.owner($crate::components::ComponentType::$owner))?
                 .planner($crate::components::define::component!(@planner [$($argument)?] $($pkind $(($pfn))?)?));
 
-        /// The table with every flag; a type with no `disabled` (ADR 0122)
-        /// leaves the last out.
-        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] = &$crate::components::define::props([
+        /// The table with every flag, as the type declares it.
+        const DECLARED_WITH_DISABLED: &[$crate::components::PropDef] = &$crate::components::define::props([
             $(
                 $crate::components::define::component!(@prop $kind $pname $(($($karg)*))?)
                     $($(.$opt($(stringify!($oval))?))*)?,
@@ -1491,6 +1520,33 @@ macro_rules! component {
             $crate::components::define::HOLD_FLAGS[1],
             $crate::components::define::HOLD_FLAGS[2],
         ]);
+        /// The table with `hide` before the flags, for a type that declares
+        /// none (INHERITANCE-1.5).
+        const HIDE_WITH_DISABLED: &[$crate::components::PropDef] = &$crate::components::define::props([
+            $(
+                $crate::components::define::component!(@prop $kind $pname $(($($karg)*))?)
+                    $($(.$opt($(stringify!($oval))?))*)?,
+            )*
+            $(
+                $crate::components::define::component!(@anchor $anch anchorX 0),
+                $crate::components::define::component!(@anchor $anch anchorY 1),
+            )?
+            $crate::components::define::AUTO_HIDE,
+            $crate::components::define::HOLD_FLAGS[0],
+            $crate::components::define::HOLD_FLAGS[1],
+            $crate::components::define::HOLD_FLAGS[2],
+        ]);
+        /// Whether the table ends its declared props with `hide`, which the
+        /// type does not declare itself.
+        const AUTO_HIDE: bool = $crate::components::define::auto_hide(
+            &[$($tag),+],
+            &$crate::components::define::definition(&[], &[]) $($(.$flag())*)?,
+            DECLARED_WITH_DISABLED,
+        );
+        /// The table with every flag; a type with no `disabled` (ADR 0122)
+        /// leaves the last out.
+        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] =
+            if AUTO_HIDE { HIDE_WITH_DISABLED } else { DECLARED_WITH_DISABLED };
         const PROPS: &[$crate::components::PropDef] =
             if $crate::components::define::definition(&[], &[])
                 $($(.$flag())*)?
@@ -1538,9 +1594,12 @@ macro_rules! component {
                         $crate::components::define::component!(@with $anch self.anchorX),
                         $crate::components::define::component!(@with $anch self.anchorY),
                     )?
-                    T::absent(),
-                    T::absent(),
                 ];
+                if AUTO_HIDE {
+                    v.push(T::absent());
+                }
+                v.push(T::absent());
+                v.push(T::absent());
                 if PROPS.len() > v.len() {
                     v.push(T::absent());
                 }
@@ -1552,7 +1611,7 @@ macro_rules! component {
         /// ends with (ADR 0087), which no planner writes.
         #[allow(dead_code)]
         const PROPS_LEN: usize =
-            PROPS_WITH_DISABLED.len() - $crate::components::define::HOLD_FLAGS.len();
+            PROPS_WITH_DISABLED.len() - $crate::components::define::HOLD_FLAGS.len() - AUTO_HIDE as usize;
 
         /// The props in table order, with no allocation.
         impl<T> IntoIterator for Props<T> {

@@ -301,10 +301,20 @@ impl Defined {
             // Snapping reads a sticky group's settings and every point of
             // its members.
             let sticky = ty.is_sticky_group() || (comp.in_sticky && ty.sticky_layout().is_some());
+            // A `hide` no element writes is not given (NaN), which the dead
+            // cell holds too: a renderer reading it needs no cell of its
+            // own, so a type's `hide` costs only where it is written
+            // (ADR 0071, ADR 0123).
+            let hide = ty.prop_index("hide");
+            let unwritten = |pi: usize| {
+                hide == Some(pi)
+                    && matches!(g.defs[comp.base.offset(pi).index()],
+                        Def::Const(Some(v)) if v.is_nan() && !crate::program::is_missing(v))
+            };
             for pi in 0..np {
                 if sticky
                     || ty.is_root_prop(np, pi)
-                    || (comp.rendered && ty.is_rendered_prop(np, pi))
+                    || (comp.rendered && ty.is_rendered_prop(np, pi) && !unwritten(pi))
                 {
                     stack.push(self.cell_of(comp.base.offset(pi)));
                 }
