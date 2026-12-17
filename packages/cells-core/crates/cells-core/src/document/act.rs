@@ -307,11 +307,18 @@ impl Document {
     /// any cell an action may write. Nothing happens when its type lists
     /// no such action.
     pub fn act(&mut self, comp: CompIdx, name: &str, args: &[f64]) -> TickOutcome {
+        self.act_at(comp, name, args, 0)
+    }
+
+    /// [`Self::act`], the action run at `depth`: 0 for what a reader does,
+    /// which a disabled component refuses; 1 for the document's own act
+    /// on it (entering an edit, SAVING-2.4), which it doesn't.
+    fn act_at(&mut self, comp: CompIdx, name: &str, args: &[f64], depth: u32) -> TickOutcome {
         if comp.index() >= self.n_components() {
             return TickOutcome::default();
         }
         let (fired, math): Collected = Default::default();
-        let Some(requests) = self.run_action(comp, name, args, 0, (&fired, &math)) else {
+        let Some(requests) = self.run_action(comp, name, args, depth, (&fired, &math)) else {
             return TickOutcome::default();
         };
         let requests = self.with_math(requests, math);
@@ -722,7 +729,8 @@ impl Document {
     /// whose `immediateValue` is not its `value` (a text input's, a math
     /// input's, a code editor's) runs its `updateValue`, as leaving it
     /// would. After every tick, those of the inputs that aren't shown (a
-    /// case that isn't active withholds them); with `all`, every one: at
+    /// case that isn't active withholds them, or `hide`) or are disabled;
+    /// with `all`, every one: at
     /// a reload, after which nothing is being edited, and after a
     /// rebuild, which withholds inputs or shows them again.
     pub(crate) fn enter_edits(&mut self, out: &mut TickOutcome, all: bool) {
@@ -745,16 +753,18 @@ impl Document {
             .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
             .collect();
         for c in pending {
-            let entered = self.act(c, "updateValue", &[]);
+            // The document enters it, not the reader: a disabled input
+            // takes it.
+            let entered = self.act_at(c, "updateValue", &[], 1);
             fold(out, entered);
         }
     }
 
     /// Whether input `c` is out of sight, where an edit in it cannot go
-    /// on (SAVING-2.4): a case around it not active, or it or a component
-    /// around it hidden (`hide`, ADR 0071).
+    /// on (SAVING-2.4): a case around it not active, it disabled (ADR
+    /// 0122), or it or a component around it hidden (`hide`, ADR 0071).
     fn out_of_sight(&self, c: CompIdx) -> bool {
-        if !self.shown(c) {
+        if !self.shown(c) || self.comp_disabled(c) {
             return true;
         }
         let mut at = Some(c);
