@@ -783,18 +783,6 @@ impl Core {
         self.doc.write_prop(CompIdx::new(comp), prop).to_string()
     }
 
-    /// How many leading items of a whole-list core API request on prop
-    /// `prop` of component `comp` are written, or `undefined` for all: a
-    /// line given by a direction writes its first point (#3369, ADR 0120).
-    pub fn written_items(&self, comp: u32, prop: &str) -> Option<u32> {
-        if (comp as usize) >= self.doc.n_components() {
-            return None;
-        }
-        self.doc
-            .written_items(CompIdx::new(comp), prop)
-            .map(|n| n as u32)
-    }
-
     /// The props of component `comp` a core API request on its prop `prop`
     /// asks for where they are, unless it writes them (a ray's other
     /// point, ADR 0120).

@@ -379,23 +379,6 @@ impl Built {
         }
     }
 
-    /// How many leading items of a whole-list request on prop `prop` of
-    /// `comp` are written, when not all are: the rest the component
-    /// computes from them, and a reader's drag doesn't move them. A line
-    /// given by a point and a slope or direction (`basedOnDirection`)
-    /// writes its first point only, so a whole-line drag translates it, as
-    /// the current core's `moveLine` does (#3369, ADR 0120).
-    pub fn written_items(&self, comp: CompIdx, prop: &str) -> Option<usize> {
-        let by_direction = || {
-            self.prop_cells(comp, "basedOnDirection")
-                .is_some_and(|cells| cells.iter().any(|c| self.cells[c.index()] == 1.0))
-        };
-        match (self.component_type(comp).tag(), prop) {
-            ("line", "points" | "endpoints") if by_direction() => Some(1),
-            _ => None,
-        }
-    }
-
     /// The props a consumer's request on prop `prop` of `comp` asks for
     /// where they are, unless the same request writes them: one point of a
     /// ray moved alone holds the other, as the current core's `moveRay`

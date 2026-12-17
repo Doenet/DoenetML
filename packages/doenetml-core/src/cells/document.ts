@@ -844,18 +844,8 @@ export class CellsDocument implements DoenetDocument {
                   ? flat
                   : undefined;
         if (values === undefined) return { reason: "invalidValue" };
-        // Of a whole list, the items the core says are written (a line
-        // given by a direction, its first point); it computes the rest.
-        const leading =
-            item === undefined && Array.isArray(value) && value.length > 0
-                ? core.written_items(c, prop)
-                : undefined;
-        const count =
-            leading === undefined
-                ? cells.length
-                : leading * (cells.length / (value as unknown[]).length);
         const pairs: [number, number][] = [];
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < cells.length; i++) {
             const encoded = encodeValue(bridge, c, cells[i], values[i]);
             if (encoded === undefined) return { reason: "invalidValue" };
             pairs.push([cells[i], encoded]);
