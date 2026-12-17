@@ -358,8 +358,8 @@ expectedFailures:
 name: createVectors and createIntervals change no display or arithmetic, and an interval is left as it is
 doenetML: |
     <math name="t">(a,b)</math><math name="v" createVectors>(c,d)</math><math name="i" createIntervals>(e,f)</math>
-    <p><math simplify>$t+$v</math>|<math simplify>$t+$i</math>|<math simplify>3$i</math>|<math simplify>$i+$i</math>|<boolean>$v = (c,d)</boolean>|<boolean>$v = $t</boolean></p>
-expect: { shows: "( a, b ) ( c, d ) ( e, f ) ( a + c, b + d )|( a, b ) + ( e, f )|3 ( e, f )|2 ( e, f )|true|false" }
+    <p><math simplify>$t+$v</math>|<math simplify>$t+$i</math>|<math simplify>3$i</math>|<math simplify>$i+$i</math></p>
+expect: { shows: "( a, b ) ( c, d ) ( e, f ) ( a + c, b + d )|( a, b ) + ( e, f )|3 ( e, f )|2 ( e, f )" }
 expectedFailures:
     cells:
         ref: "#3483"

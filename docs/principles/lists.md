@@ -343,8 +343,8 @@ a `<matrix>` behave the same.
 | `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>`                                                                     | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`)                   |
 | `<math name="m">x+1</math><p>$m.x</p>`                                                                                            | shows `x + 1` and an error box; an error at `$m.x`                                                           |
 | `<math name="v">(1,2)</math><p>$v.z</p>`                                                                                          | shows `(1, 2)` and an error box; an error at `$v.z`                                                          |
-| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean></p>` | shows the matrix, an error box, then `true`: its first row is the vector `⟨1, 2⟩`; an error at `$M.x` |
-| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean></p>` | the same |
+| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean> <boolean>$M[1] = $i</boolean></p>` | shows the matrix, `(1, 2)`, an error box, then `true false`: its first row is the vector `⟨1, 2⟩`, which doesn't equal an interval; an error at `$M.x` |
+| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean> <boolean>$M[1] = $i</boolean></p>` | the same |
 
 **Exceptions.** A one-shown thing: CHOICES-1.8. A tag made from a collection keeps its kind:
 REFERENCES-2.2.
@@ -449,21 +449,21 @@ expectedFailures:
 
 ```yaml case
 name: a math holding a matrix has no coordinates; an index gives a row
-doenetML: <math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean></p>
+doenetML: <math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean>|<boolean>$M[1] = $i</boolean></p>
 expect:
-    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ⟦⟧ true
+    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ( 1, 2 ) ⟦⟧ true|false
     diagnostics:
         - { level: error, marks: $M.x }
 expectedFailures:
     js:
         ref: "#3241"
-        reason: "`$M.x` is the whole matrix, with no error, and `$M[1]` is a 1×n matrix, not a vector: false"
+        reason: "`$M.x` is the whole matrix, with no error, and `$M[1]` is a 1×n matrix, equal to neither the vector nor the interval: false|false"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
     cells:
         ref: "#3241"
-        reason: "`$M.x` is the first row, the tuple `(1, 2)`, with no error"
+        reason: "`$M.x` is the first row, with no error, and the row is the tuple `(1, 2)`, not a vector, so it equals the open interval: true|true"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
@@ -471,15 +471,15 @@ expectedFailures:
 
 ```yaml case
 name: a matrix tag has no coordinates; an index gives a row
-doenetML: <matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean></p>
+doenetML: <matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean>|<boolean>$M[1] = $i</boolean></p>
 expect:
-    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ⟦⟧ true
+    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ( 1, 2 ) ⟦⟧ true|false
     diagnostics:
         - { level: error, marks: $M.x }
 expectedFailures:
     js:
         ref: "#3241"
-        reason: "`$M.x` is the whole matrix, with no error, and `$M[1]` is a 1×n matrix, not a vector: false"
+        reason: "`$M.x` is the whole matrix, with no error, and `$M[1]` is a 1×n matrix, equal to neither the vector nor the interval: false|false"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
