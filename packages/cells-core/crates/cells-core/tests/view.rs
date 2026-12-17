@@ -79,6 +79,34 @@ fn the_flags_withhold_hints_and_solutions() {
     assert_eq!(shown(&withheld), ["document", "p"]);
 }
 
+/// A reference into withheld content is withheld with it (#3307): a
+/// hint's title read as `$h.title`, a copy of the hint, and a reference to
+/// what a solution holds are sent only when what they refer into is.
+#[test]
+fn a_reference_into_withheld_content_is_withheld() {
+    let doc = load(
+        r#"<hint name="h"><title>A</title><title>B</title><p>x</p></hint>
+           <p>$h.title</p><p>$h</p>
+           <solution><p name="sp">A solution</p></solution><p>$sp</p>"#,
+    )
+    .unwrap();
+    let (_, all) = view(&doc, DisplayFlags::default());
+    let everything = shown(&all);
+    assert_eq!(
+        everything.iter().filter(|t| **t == "hint").count(),
+        2,
+        "{everything:?}"
+    );
+    assert!(everything.iter().any(|t| t == "title"), "{everything:?}");
+    let exam = DisplayFlags {
+        show_hints: false,
+        solution_display_mode: SolutionDisplayMode::None,
+        ..DisplayFlags::default()
+    };
+    let (_, withheld) = view(&doc, exam);
+    assert_eq!(shown(&withheld), ["document", "p", "p", "p"]);
+}
+
 #[test]
 fn a_solution_sends_what_it_holds_once_open() {
     let mut doc = load(HIDDEN).unwrap();

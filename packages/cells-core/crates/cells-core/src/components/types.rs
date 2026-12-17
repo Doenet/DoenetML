@@ -503,8 +503,9 @@ impl ComponentType {
             UntypedList => ByElement,
 
             // A label has its text to show (REFERENCES-2.2), as a short
-            // description does (#2866).
-            Label | ShortDescription => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+            // description does (#2866), and a title read as a prop of what it
+            // titles (`$h.title`, REFERENCES-1.7).
+            Label | ShortDescription | Title => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
                 ty: Text,
             })),
@@ -522,7 +523,6 @@ impl ComponentType {
             | VariantControl
             | StickyGroup
             | Section
-            | Title
             | Ref
             | List
             | ListItem

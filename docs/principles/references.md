@@ -1196,13 +1196,6 @@ expect: { shows: "[graph] A B" }
 name: of two titles, the last is used
 doenetML: <hint name="h"><title>A</title><title>B</title><p>x</p></hint><p>$h.title</p>
 expect: { shows: B x B }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no title property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$h.title"'
 ```
 
 ```yaml case
