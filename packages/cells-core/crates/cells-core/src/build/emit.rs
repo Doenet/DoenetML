@@ -424,7 +424,9 @@ impl Emit<'_> {
                 if kind.reads_kinds() {
                     spec = OpSpec::Sym(kind.typed(bound.iter().map(|c| value_types[c.index()])));
                 }
-                let input = self.x.op_inputs[start.index()];
+                // An operation may read nothing (a list emptied as a whole,
+                // `newValue=""`): the first input is only a curve's.
+                let input = self.x.op_inputs.get(start.index()).copied();
                 // A derivative of a constant shape is taken once, here; the tick
                 // only fills in the parameters.
                 // A derivative in a function's own variable (ADR 0049) too,
@@ -472,6 +474,7 @@ impl Emit<'_> {
                 // A curve of a constant shape samples a compiled tape.
                 if compile
                     && kind == SymKind::Sample
+                    && let Some(input) = input
                     && let Some(h) = self.constant_shape(input, &slot_to_cell, &mut constant_shape)
                     && let Some(tape) = self
                         .x
