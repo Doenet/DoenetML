@@ -115,7 +115,6 @@
 *@removedFunctionNames             #2866
 *@removeStrings                    #2866
 *@renderAsMath                     #2866
-*@renderer                         #2866
 *@renderMode                       #2866
 *@resetFunctionNames               #2866
 *@rotateTickLabels                 #2866
@@ -1223,7 +1222,6 @@ functionIterates.displayDecimals   #2866
 functionIterates.displayDigits     #2866
 functionIterates.displaySmallAsZero #2866
 functionIterates.numDimensions     #2866
-functionIterates.numItems          #2866
 functionIterates.padZeros          #2866
 functionIterates.styleNumber       #2866
 gcd@assumptions                    #2866
@@ -1919,10 +1917,8 @@ regularPolygon.vertices            #2866
 repeat@indexName                   #2866
 repeat@type                        #2866
 repeat@valueName                   #2866
-repeat.numItems                    #2866
 repeat.styleNumber                 #2866
 repeatForSequence@exclude          #2866
-repeatForSequence.numItems         #2866
 repeatForSequence.styleNumber      #2866
 rightHandSide.draggable            #2866
 rightHandSide.latex                #2866
@@ -1972,7 +1968,6 @@ sampleMultivariateRandomNumber.avoidScientificNotation #2866
 sampleMultivariateRandomNumber.displayDecimals #2866
 sampleMultivariateRandomNumber.displayDigits #2866
 sampleMultivariateRandomNumber.displaySmallAsZero #2866
-sampleMultivariateRandomNumber.numItems #2866
 sampleMultivariateRandomNumber.padZeros #2866
 sampleMultivariateRandomNumber.styleNumber #2866
 sampleMultivariateRandomNumber.type #2866
@@ -1980,7 +1975,6 @@ samplePrimeNumbers.avoidScientificNotation #2866
 samplePrimeNumbers.displayDecimals #2866
 samplePrimeNumbers.displayDigits   #2866
 samplePrimeNumbers.displaySmallAsZero #2866
-samplePrimeNumbers.numItems        #2866
 samplePrimeNumbers.padZeros        #2866
 samplePrimeNumbers.styleNumber     #2866
 sampleRandomNumbers.avoidScientificNotation #2866
@@ -1989,7 +1983,6 @@ sampleRandomNumbers.displayDigits  #2866
 sampleRandomNumbers.displaySmallAsZero #2866
 sampleRandomNumbers.from           #2866
 sampleRandomNumbers.means          #2866
-sampleRandomNumbers.numItems       #2866
 sampleRandomNumbers.padZeros       #2866
 sampleRandomNumbers.step           #2866
 sampleRandomNumbers.styleNumber    #2866
@@ -2012,14 +2005,12 @@ selectFromSequence.avoidScientificNotation #2866
 selectFromSequence.displayDecimals #2866
 selectFromSequence.displayDigits   #2866
 selectFromSequence.displaySmallAsZero #2866
-selectFromSequence.numItems        #2866
 selectFromSequence.padZeros        #2866
 selectFromSequence.styleNumber     #2866
 selectPrimeNumbers.avoidScientificNotation #2866
 selectPrimeNumbers.displayDecimals #2866
 selectPrimeNumbers.displayDigits   #2866
 selectPrimeNumbers.displaySmallAsZero #2866
-selectPrimeNumbers.numItems        #2866
 selectPrimeNumbers.padZeros        #2866
 selectPrimeNumbers.styleNumber     #2866
 selectRandomNumbers.avoidScientificNotation #2866
@@ -2028,7 +2019,6 @@ selectRandomNumbers.displayDigits  #2866
 selectRandomNumbers.displaySmallAsZero #2866
 selectRandomNumbers.from           #2866
 selectRandomNumbers.means          #2866
-selectRandomNumbers.numItems       #2866
 selectRandomNumbers.padZeros       #2866
 selectRandomNumbers.step           #2866
 selectRandomNumbers.styleNumber    #2866
@@ -2075,7 +2065,6 @@ setSmallToZero.y                   #2866
 setup.styleNumber                  #2866
 shortDescription.styleNumber       #2866
 shortDescription.text              #2866
-shortDescription.value             #2866
 shuffle.styleNumber                #2866
 sideBySide.styleNumber             #2866
 sign@assumptions                   #2866
