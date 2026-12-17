@@ -1,9 +1,8 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { AnswerJustSubmittedContext } from "./_input-credit";
 import {
@@ -114,17 +113,12 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         showCorrectness = true,
     } = node.data.props;
 
-    const dispatch = useAppDispatch();
+    const core = useCore();
 
-    const submitAnswer = React.useCallback(() => {
-        const action: Action = {
-            component: "answer",
-            componentIdx: id,
-            actionName: "submitAnswer",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, id]);
+    const submitAnswer = React.useCallback(
+        () => core.submit(id),
+        [core, id],
+    );
     const { pending, submitWithPending } = useSubmitWithPending(submitAnswer);
 
     const toInput = Boolean(delegateCheckWorkToInput);

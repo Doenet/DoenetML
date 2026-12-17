@@ -1,8 +1,6 @@
 import React from "react";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { Action } from "@doenet/doenetml-worker";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import { processLabelWithMath } from "./_labeled-input";
 
 import "./_button.css";
@@ -47,18 +45,13 @@ type ButtonData = {
 ```
  */
 export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
-    const dispatch = useAppDispatch();
-    const { clickAction, label, disabled, labelHasLatex } = node.data.props;
+    const core = useCore();
+    const { label, disabled, labelHasLatex } = node.data.props;
 
+    // A button presses: the core's `trigger` (ADR 0120, Decision 4).
     const onClick = React.useCallback(() => {
-        const action: Action = {
-            component: node.name,
-            componentIdx: node.data.id,
-            actionName: clickAction,
-            args: {},
-        };
-        dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, node.name, node.data.id, clickAction]);
+        core.trigger(node.data.id);
+    }, [core, node.data.id]);
 
     const displayLabel = processLabelWithMath(label, labelHasLatex);
 

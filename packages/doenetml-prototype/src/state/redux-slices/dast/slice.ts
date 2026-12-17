@@ -53,6 +53,14 @@ const dastSlice = createSlice({
         ) => {
             state.flatDastRoot = action.payload;
         },
+        /** The root's children, as a reply's diff gives them when they
+         * changed (ADR 0120). */
+        _setRootChildren: (
+            state,
+            action: PayloadAction<FlatDastRootWithErrors["children"]>,
+        ) => {
+            state.flatDastRoot.children = action.payload;
+        },
         /**
          * Upsert elements in flatDastRoot. Payload should be an array of
          * pairs [id, newElement].

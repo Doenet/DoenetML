@@ -328,6 +328,39 @@ const WIDGETS: Record<string, Record<string, Widget>> = {
                     : invalid,
         },
     },
+    // A code editor's edit in progress, a typed text (ADR 0121); entering
+    // it is a request for `value` (ADR 0118).
+    codeEditor: {
+        immediateValue: {
+            guard: "value",
+            write: (bridge, _c, value) =>
+                typeof value === "string"
+                    ? {
+                          kind: "act",
+                          action: "updateImmediateValue",
+                          args: [bridge.core.typed_text(value)],
+                      }
+                    : invalid,
+        },
+    },
+    // A pretzel problem's box, typed into: every keystroke is its value.
+    _pretzelResponse: {
+        value: {
+            guard: "value",
+            write: (bridge, c, value) =>
+                typeof value === "string"
+                    ? {
+                          kind: "cells",
+                          pairs: [
+                              [
+                                  cellOf(bridge, c, "value"),
+                                  bridge.core.typed_text(value),
+                              ],
+                          ],
+                      }
+                    : invalid,
+        },
+    },
     // The places chosen, from 1, in the order chosen: of an input that
     // selects one, the first (ADR 0077, amended); none is `[]`.
     choiceInput: {
@@ -348,6 +381,17 @@ const WIDGETS: Record<string, Record<string, Widget>> = {
     },
     // The page shown, from 1, which the core holds to its pages.
     paginator: {
+        currentPage: {
+            write: (_bridge, _c, value) => {
+                const page = place(value);
+                return page === undefined
+                    ? invalid
+                    : { kind: "act", action: "setPage", args: [page] };
+            },
+        },
+    },
+    // A paginator's controls turn the pages of the paginator they name.
+    paginatorControls: {
         currentPage: {
             write: (_bridge, _c, value) => {
                 const page = place(value);

@@ -15,9 +15,8 @@ import { BasicComponent } from "../types";
 import "./graph.css";
 import { Toolbar, ToolbarItem } from "@ariakit/react";
 import { Element } from "../element";
-import { Action, GraphPropsInText } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { GraphPropsInText } from "@doenet/doenetml-worker";
+import { useCore } from "./_core";
 import { arrayEq } from "../../utils/array";
 
 (window as any).JSG = JSG;
@@ -61,7 +60,7 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     const previousBoundingBox = React.useRef<BoundingBox | null>(null);
     const [controls, setControls] = React.useState<HTMLDivElement | null>(null);
 
-    const dispatch = useAppDispatch();
+    const core = useCore();
 
     React.useLayoutEffect(() => {
         if (!boardRef.current) {
@@ -146,13 +145,13 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
             ) {
                 previousBoundingBox.current = newBoundingBox;
 
-                const action: Action = {
-                    component: "graph",
-                    actionName: "changeBoundingBox",
-                    componentIdx: node.data.id,
-                    args: { xMin, xMax, yMin, yMax },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                const id = node.data.id;
+                core.request([
+                    { component: id, prop: "xMin", value: xMin },
+                    { component: id, prop: "xMax", value: xMax },
+                    { component: id, prop: "yMin", value: yMin },
+                    { component: id, prop: "yMax", value: yMax },
+                ]);
             }
         });
 

@@ -1,6 +1,11 @@
 import * as Comlink from "comlink";
 import { createLoggingAsyncThunk } from "../../hooks";
-import type { CoreAction, DoenetCoreWorker } from "@doenet/doenetml-worker";
+import type {
+    CellsCoreWorker,
+    PropChange,
+    ViewerReply,
+} from "@doenet/doenetml-core";
+import type { FlatDastRootWithErrors } from "@doenet/doenetml-worker";
 import type { LocaleData } from "@doenet/i18n";
 import { doenetGlobalConfig } from "../../../global-config";
 import { RootState } from "../../store";
@@ -59,11 +64,11 @@ export function createWrappedCoreWorker() {
         type: "classic",
     });
 
-    return Comlink.wrap<DoenetCoreWorker>(worker);
+    return Comlink.wrap<CellsCoreWorker>(worker);
 }
 
 export const workerCache: {
-    worker: Comlink.Remote<DoenetCoreWorker>;
+    worker: Comlink.Remote<CellsCoreWorker>;
 }[] = [];
 // XXX: temporary for debugging
 (window as any).wc = workerCache;
@@ -145,8 +150,22 @@ export const coreThunks = {
             }
 
             try {
-                const flatDast = await worker.returnDast();
-                dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
+                // Replies the viewer did not ask for (the clock's ticks, a
+                // solution the host allowed) come through this listener.
+                await worker.setDiffListener(
+                    Comlink.proxy((reply: ViewerReply) => {
+                        applyReply(dispatch, reply);
+                    }),
+                );
+                const reply = await worker.loadDocument();
+                if (!reply.ok || !reply.diff) {
+                    enterErrorState(dispatch);
+                    return;
+                }
+                // A load's diff is the whole flat DAST.
+                dispatch(
+                    _dastReducerActions._setFlatDastRoot(wholeTree(reply.diff)),
+                );
             } catch (e) {
                 enterErrorState(dispatch);
                 console.warn("Error while retrieving DAST", e);
@@ -185,25 +204,38 @@ export const coreThunks = {
             });
         },
     ),
-    dispatchAction: createLoggingAsyncThunk(
-        "core/dispatchAction",
-        async (action: CoreAction, { dispatch, getState }) => {
-            const worker = getWorker(getState());
-            if (worker == null) {
-                throw new Error("No worker loaded");
-            }
-
-            try {
-                // The worker returns the updates the action caused.
-                const updates = await worker.dispatchAction(action);
-                dispatch(
-                    _dastReducerActions.processElementUpdates(updates.payload),
-                );
-            } catch (e) {
-                enterErrorState(dispatch);
-                console.warn("Error while dispatching action", e);
-            }
-        },
+    /**
+     * Ask for new values of public properties (ADR 0120, Decision 4), in
+     * one tick: a reader's typing, choice or drag. A property not in its
+     * element's `writable` is refused, and the reply's diff shows what the
+     * document holds.
+     */
+    request: createLoggingAsyncThunk(
+        "core/request",
+        async (changes: PropChange[], { dispatch, getState }) =>
+            call(dispatch, getState(), "request", (w) => w.request(changes)),
+    ),
+    /** Submit one answer, or all of them. */
+    submit: createLoggingAsyncThunk(
+        "core/submit",
+        async (answer: number | undefined, { dispatch, getState }) =>
+            call(dispatch, getState(), "submit", (w) => w.submit(answer)),
+    ),
+    /** Press a button, or click something a button waits on. */
+    trigger: createLoggingAsyncThunk(
+        "core/trigger",
+        async (componentIdx: number, { dispatch, getState }) =>
+            call(dispatch, getState(), "trigger", (w) =>
+                w.trigger(componentIdx),
+            ),
+    ),
+    /** Open a solution; the worker asks the host first when it must. */
+    revealSolution: createLoggingAsyncThunk(
+        "core/revealSolution",
+        async (componentIdx: number, { dispatch, getState }) =>
+            call(dispatch, getState(), "reveal a solution", (w) =>
+                w.revealSolution(componentIdx),
+            ),
     ),
 };
 
@@ -216,4 +248,64 @@ export function getWorker(
     }
     const { worker } = workerCache[workerCacheKey] ?? {};
     return worker;
+}
+
+/** A call on the worker, its reply applied to the flat DAST. A failed call
+ * puts the viewer in its error state. */
+async function call(
+    dispatch: (action: unknown) => unknown,
+    state: RootState,
+    what: string,
+    act: (worker: Comlink.Remote<CellsCoreWorker>) => Promise<ViewerReply>,
+): Promise<ViewerReply | undefined> {
+    const worker = getWorker(state);
+    if (worker == null) {
+        throw new Error("No worker loaded");
+    }
+    try {
+        const reply = await act(worker);
+        applyReply(dispatch, reply);
+        return reply;
+    } catch (e) {
+        enterErrorState(dispatch);
+        console.warn(`Error while asking the core to ${what}`, e);
+    }
+}
+
+/** Apply a reply's diff: the root's children when they changed, then each
+ * element's update. A reply that is not `ok` changes nothing it does not
+ * show in its diff. */
+export function applyReply(
+    dispatch: (action: unknown) => unknown,
+    reply: ViewerReply,
+) {
+    const diff = reply.diff;
+    if (!diff) return;
+    if (diff.root) {
+        dispatch(_dastReducerActions._setRootChildren(diff.root as any));
+    }
+    if (Object.keys(diff.elements).length > 0) {
+        dispatch(
+            _dastReducerActions.processElementUpdates(diff.elements as any),
+        );
+    }
+}
+
+/** The whole flat DAST a load's diff holds, as the store keeps it: its
+ * elements in an array, by id. */
+export function wholeTree(
+    diff: NonNullable<ViewerReply["diff"]>,
+): FlatDastRootWithErrors {
+    const elements: FlatDastRootWithErrors["elements"] = [];
+    for (const [id, update] of Object.entries(diff.elements)) {
+        if (update.newFlatDastElement) {
+            elements[Number(id)] = update.newFlatDastElement as any;
+        }
+    }
+    return {
+        type: "root",
+        children: (diff.root ?? []) as any,
+        elements,
+        warnings: [],
+    } as FlatDastRootWithErrors;
 }

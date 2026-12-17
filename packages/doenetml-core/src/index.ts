@@ -207,3 +207,7 @@ export {
     createCellsApiHeadlessCoreFactory,
     type CellsApiHeadlessCoreFactoryOptions,
 } from "./headless";
+
+// The browser viewer's worker (ADR 0120, Decision 6): its calls, each
+// answered with the viewer-facing part of a `CallResult`.
+export type { CellsCoreWorker, ViewerReply } from "./cells/worker";

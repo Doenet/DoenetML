@@ -1,5 +1,4 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
 import {
     FaCheck,
     FaCloud,
@@ -7,9 +6,9 @@ import {
     FaSpinner,
     FaTimes,
 } from "react-icons/fa";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCore } from "./_core";
 import { suffixedId } from "../utils";
 import "./_check-work.css";
 
@@ -240,7 +239,7 @@ export function SubmitAllButton({
     htmlId?: string;
 }) {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const {
         createSubmitAllButton,
         justSubmitted,
@@ -251,15 +250,11 @@ export function SubmitAllButton({
         submitLabelNoCorrectness,
         showCorrectness = true,
     } = node.data.props;
-    const submit = React.useCallback(() => {
-        const action: Action = {
-            component: node.name,
-            componentIdx: node.data.id,
-            actionName: "submitAllAnswers",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, node.name, node.data.id]);
+    // The answers the container holds (ADR 0097).
+    const submit = React.useCallback(
+        () => core.submit(node.data.id),
+        [core, node.data.id],
+    );
     const { pending, submitWithPending } = useSubmitWithPending(submit);
     if (!createSubmitAllButton || onServer) {
         return null;

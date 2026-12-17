@@ -1,10 +1,9 @@
 import React from "react";
 import type * as JSG from "jsxgraph";
-import { Action, PointPropsInGraph } from "@doenet/doenetml-worker";
+import { PointPropsInGraph } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { switchRequest, useCore, writableOf } from "./_core";
 import { numberFromSerializedAst } from "../../utils/math/math-expression-utils";
 import {
     finite,
@@ -30,11 +29,14 @@ type PointData = {
  * whether it is `open`, which is drawn hollow. */
 export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
+    const core = useCore();
     const id = node.data.id;
     // Read when the point is clicked, after the props it was made with.
     const latest = React.useRef(node.data.props);
     latest.current = node.data.props;
+    // What it may request now, for a switch.
+    const writableRef = React.useRef(writableOf(node));
+    writableRef.current = writableOf(node);
 
     useGraphObjects(board, node.data.props, {
         ready: ({ x, y }) => x != null && y != null,
@@ -45,26 +47,18 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
                 look.point(),
             );
             point.on("drag", () => {
-                const action: Action = {
-                    component: "point",
-                    actionName: "move",
-                    componentIdx: id,
-                    args: { x: point.X(), y: point.Y() },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                core.requestProp(id, "coords", [point.X(), point.Y()]);
             });
             point.on("up", resync);
             onClick(point, () => {
                 if (!latest.current.switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: "point",
-                    actionName: "switchPoint",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                const flip = switchRequest(
+                    writableRef.current,
+                    Boolean(latest.current.open),
+                );
+                if (flip) core.requestProp(id, flip.prop, flip.value);
             });
             return {
                 objects: [point],
