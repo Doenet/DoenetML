@@ -204,13 +204,11 @@ pub(super) fn plan_as(
                 maskLabel: Wire::absent(),
             }
             .into_iter()
-            .enumerate()
-            // A type planned as this one without a label position of its
-            // own (an equilibrium point) has its own props there.
-            .filter(|&(i, _)| {
-                i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
-            })
-            .map(|(_, w)| w)
+            // A type planned as this one (an equilibrium line) shares the
+            // line's props through `equation` and has its own after them:
+            // `extra`, then its display settings, which `finish` leaves
+            // absent for `plan_display`.
+            .take(Props::AT.equation + 1)
             .chain(extra),
         );
         return Ok(wiring);
@@ -285,13 +283,11 @@ pub(super) fn plan_as(
             maskLabel: Wire::absent(),
         }
         .into_iter()
-        .enumerate()
-        // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
-        .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
-        })
-        .map(|(_, w)| w)
+        // A type planned as this one (an equilibrium line) shares the
+        // line's props through `equation` and has its own after them:
+        // `extra`, then its display settings, which `finish` leaves
+        // absent for `plan_display`.
+        .take(Props::AT.equation + 1)
         .chain(extra),
     );
     Ok(wiring)

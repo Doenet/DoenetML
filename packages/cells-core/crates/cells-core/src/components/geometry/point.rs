@@ -190,13 +190,11 @@ pub(super) fn plan_as(
             controlOrder: Wire::absent(),
         }
         .into_iter()
-        .enumerate()
-        // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
-        .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
-        })
-        .map(|(_, w)| w)
+        // A type planned as this one (an equilibrium point, an endpoint)
+        // shares the point's props through `draggable` and has its own
+        // after them: `extra`, then its display settings, which `finish`
+        // leaves absent for `plan_display`.
+        .take(Props::AT.draggable + 1)
         .chain(extra),
     );
     Ok(wiring)
