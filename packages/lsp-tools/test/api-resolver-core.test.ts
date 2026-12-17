@@ -66,4 +66,13 @@ describe("the language server's resolver through the core API", () => {
         const labels = await labelsAt(ACTIVITY + "$sec.");
         expect(labels).toEqual(expect.arrayContaining(["g", "ans", "rep"]));
     });
+
+    it("offers the names a choice's branches hold after its name", async () => {
+        const source = `<conditionalContent name="cc">
+  <case condition="true"><math name="x">1</math></case>
+  <else><math name="x">2</math></else>
+</conditionalContent>
+$cc.`;
+        expect(await labelsAt(source)).toContain("x");
+    });
 });

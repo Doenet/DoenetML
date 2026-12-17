@@ -79,9 +79,12 @@ describe("analyze", () => {
             node: nodeAt(analysis, `<math name="inside">`),
             unresolved: [],
         });
-        // Which `msg` is the branch the document chooses.
+        // Which `msg` is the branch the document chooses: the path stops
+        // at the choice, `msg` unresolved.
         expect(analysis.resolvePath(path("cc.msg"), end)).toEqual({
-            status: "indeterminate",
+            status: "resolved",
+            node: nodeAt(analysis, `<conditionalContent name="cc"`),
+            unresolved: [{ name: "msg", index: [] }],
         });
         expect(analysis.resolvePath(path("msg"), end)).toEqual({
             status: "notFound",

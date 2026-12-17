@@ -81,9 +81,6 @@ export function apiResolverCore(core: ApiAnalyzer): ResolverCore & {
                 })),
             };
         },
-        async returnNormalizedDastRoot() {
-            return { nodes: nodes() };
-        },
         async resolvePath({ path, origin, skipParentSearch }) {
             const parts = path.path.map(({ name, index }) => ({
                 name,
