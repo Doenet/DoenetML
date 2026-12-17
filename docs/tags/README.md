@@ -300,6 +300,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
   only a `<point>` and the other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
+- `a drag of a drawn <math>`: a drag step for a `<math>` (or other text) drawn in a graph at its
+  anchor, which today drags only a `<point>` and the other objects it lists.
 
 ### The check
 
