@@ -39,3 +39,42 @@ fi
 sed -i '/^Snapshot:/d' "${sources}"
 sed -i "/^Types:/a Snapshot: ${date}" "${sources}"
 echo "apt-snapshot: the Ubuntu archives are pinned to ${date}"
+
+# snapshot.ubuntu.com has outages of a few minutes, answering `503 Service
+# Unavailable` for every file (it failed CI's devcontainer jobs on
+# 2026-12-17). apt retries each download, waiting twice as long each time up
+# to 30 s, which rides out a short one, for every feature that runs apt.
+cat >/etc/apt/apt.conf.d/80-retries <<'CONF'
+Acquire::Retries "6";
+Acquire::Retries::Delay::Maximum "30";
+CONF
+
+# For a longer one, `apt-install PACKAGE...` (what this repository's features
+# call) updates and installs from the snapshot, and if that still fails,
+# installs once from the live archives and puts the pin back. A build that
+# falls back says so; the live archives are what the build used before the
+# pin, so it is no worse than that.
+cat >/usr/local/sbin/apt-install <<'SCRIPT'
+#!/usr/bin/env bash
+# apt-install PACKAGE...: apt-get update, then install the packages without
+# recommends, from the snapshot the apt-snapshot feature pins; if that fails,
+# once more from the live archives, with the pin put back afterwards.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+sources="${APT_INSTALL_SOURCES:-/etc/apt/sources.list.d/ubuntu.sources}"
+attempt() { apt-get update && apt-get install -y --no-install-recommends "$@"; }
+if attempt "$@"; then
+    exit 0
+fi
+if ! grep -q '^Snapshot:' "${sources}" 2>/dev/null; then
+    exit 1
+fi
+echo "apt-install: the snapshot failed; installing from the live archives" >&2
+cp "${sources}" "${sources}.pinned"
+sed -i '/^Snapshot:/d' "${sources}"
+status=0
+attempt "$@" || status=$?
+mv "${sources}.pinned" "${sources}"
+exit "${status}"
+SCRIPT
+chmod 755 /usr/local/sbin/apt-install

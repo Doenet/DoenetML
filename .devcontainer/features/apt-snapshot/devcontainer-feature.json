@@ -1,8 +1,8 @@
 {
     "id": "apt-snapshot",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "name": "Ubuntu archive snapshot",
-    "description": "Pins the Ubuntu archives apt installs from to one snapshot of snapshot.ubuntu.com, so every later feature installs from a frozen, consistent archive.",
+    "description": "Pins the Ubuntu archives apt installs from to one snapshot of snapshot.ubuntu.com, so every later feature installs from a frozen, consistent archive. Installs `apt-install`, which falls back to the live archives when the snapshot mirror is down.",
     "options": {
         "date": {
             "type": "string",

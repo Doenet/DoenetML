@@ -3,9 +3,17 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-apt-get update
+# The apt-snapshot feature's `apt-install`, which retries and falls back to
+# the live archives when the snapshot mirror is down; plain apt without it.
+apt_install() {
+    if [ -x /usr/local/sbin/apt-install ]; then
+        /usr/local/sbin/apt-install "$@"
+    else
+        apt-get update && apt-get install -y --no-install-recommends "$@"
+    fi
+}
 
-apt-get install -y --no-install-recommends \
+apt_install \
   wget \
   gnupg \
   ca-certificates \
@@ -19,9 +27,7 @@ wget -qO- https://dl.google.com/linux/linux_signing_key.pub \
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
   > /etc/apt/sources.list.d/google-chrome.list
 
-apt-get update
-
-apt-get install -y --no-install-recommends google-chrome-stable
+apt_install google-chrome-stable
 
 # Reduce image size by removing apt metadata
 rm -rf /var/lib/apt/lists/*

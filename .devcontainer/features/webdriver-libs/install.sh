@@ -3,8 +3,17 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
-apt-get update
-apt-get install -y --no-install-recommends \
+# The apt-snapshot feature's `apt-install`, which retries and falls back to
+# the live archives when the snapshot mirror is down; plain apt without it.
+apt_install() {
+    if [ -x /usr/local/sbin/apt-install ]; then
+        /usr/local/sbin/apt-install "$@"
+    else
+        apt-get update && apt-get install -y --no-install-recommends "$@"
+    fi
+}
+
+apt_install \
     libglib2.0-0 \
     libnss3 \
     libnspr4 \
