@@ -12,6 +12,8 @@ component! {
     structure: Repeat { count: count },
     props {
         count: by_planner,
+        // How many iterations it makes, as the current core names it.
+        numItems: by_planner,
         // 1 when `hide` hides it and what it holds (a literal `hide`).
         hide: by_planner { rendered },
     }

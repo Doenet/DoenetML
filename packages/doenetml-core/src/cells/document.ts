@@ -320,6 +320,29 @@ export class CellsDocument implements DoenetDocument {
                 (write.points ? points : plain).push(...write.pairs);
             }
         }
+        // What the core says a change holds where it is (a ray's other
+        // point), unless the request writes it: part of the point group.
+        const written = new Set(points.map(([k]) => k));
+        for (const change of changes) {
+            if (change.index !== undefined) continue;
+            const c = bridge._componentById.get(change.component);
+            if (c === undefined || c === NONE) continue;
+            const core = bridge.core;
+            const own = Array.from(
+                core.prop_cells(
+                    c,
+                    core.write_prop(c, change.prop),
+                ) as Uint32Array,
+            );
+            if (!own.some((k) => written.has(k))) continue;
+            for (const partner of core.held_with(c, change.prop) as string[]) {
+                for (const k of core.prop_cells(c, partner) as Uint32Array) {
+                    if (written.has(k)) continue;
+                    written.add(k);
+                    points.push([k, bridge.table.value(k)]);
+                }
+            }
+        }
         const any = plain.length + points.length > 0;
         const failed = !any
             ? undefined
@@ -1091,6 +1114,10 @@ function targetProp(
     property: PropertyType,
 ): string {
     const core = bridge.core;
+    // What a reader moves in the prop's place, as the core says (a
+    // circle's `center` is its numerical center).
+    const written = core.write_prop(c, name);
+    if (written !== name) return written;
     if (name === "value" && property.type === "math") {
         const [expr] = core.prop_cells(c, "expr") as Uint32Array;
         if (

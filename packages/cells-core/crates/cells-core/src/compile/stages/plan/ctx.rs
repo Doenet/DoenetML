@@ -103,6 +103,17 @@ impl<'a> PlanCtx<'_, 'a> {
             .map_or_else(|| self.scope(), |b| b.scope)
     }
 
+    /// The string id of the element's children when they are one literal
+    /// text and nothing else (`<label>A</label>`), interned: a value a
+    /// student's change may write, as a `<text>`'s literal is.
+    pub(crate) fn sole_literal_text(&mut self) -> Option<crate::dast::StrId> {
+        let d = self.p.rd.dast;
+        match self.elem().children[..] {
+            [Child::Text(s)] => Some(self.p.ar.intern_literal(d, d.strings.get(s))),
+            _ => None,
+        }
+    }
+
     /// The text of the element's children, as they are built, joined
     /// (ADR 0053, ADR 0075): a text piece as written, a reference's and an
     /// element child's value as `Join` writes it (a number as shown, a
@@ -160,22 +171,13 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
     }
 
-    /// Reference `p` as a join of children reads it: itself, which the
-    /// join writes by the kind of cell it holds, except a boolean, which
-    /// a cell does not tell from a number: that one through a `Join` of
-    /// booleans, `true` or `false` as a `<text>` shows it (ADR 0053,
-    /// ADR 0075).
+    /// Reference `p` as a join of children reads it: as a `<text>` shows
+    /// it (ADR 0053, ADR 0075): a number as shown, a boolean as `true` or
+    /// `false`, an expression or a point as printed, a sequence's entries
+    /// joined, a text as it is. A point read raw would hand the join two
+    /// cells where it takes one.
     fn joined_ref(&mut self, wiring: &mut ElemWiring, p: RefId) -> Source {
-        if self.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::Boolean) {
-            return Source::reference(p);
-        }
-        let held = wiring.hidden(Source::reference(p));
-        let op = OpSpec::Sym(SymKind::Join {
-            n: 1,
-            kinds: 0,
-            booleans: true,
-        });
-        Source::computed(op, vec![held])
+        crate::components::values::text::text_of(self, wiring, p)
     }
 
     /// The text of a value's content joined (ADR 0053), as
