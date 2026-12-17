@@ -182,6 +182,31 @@ impl View {
         }
     }
 
+    /// Two diffs in a row as one, for a viewer that takes them after
+    /// several ticks: an element only one changed keeps its change, and
+    /// one both changed is sent whole, as it now is; the root's children
+    /// are the later's when it changed them.
+    pub fn merge_diffs(&self, earlier: FlatDastDiff, later: FlatDastDiff) -> FlatDastDiff {
+        let mut elements = earlier.elements;
+        for (id, update) in later.elements {
+            let merged = match elements.remove(&id) {
+                None => update,
+                Some(_) => match self.sent.get(&id) {
+                    Some(e) => FlatDastElementUpdate {
+                        new_flat_dast_element: Some(e.clone()),
+                        ..FlatDastElementUpdate::default()
+                    },
+                    None => update,
+                },
+            };
+            elements.insert(id, merged);
+        }
+        FlatDastDiff {
+            root: later.root.or(earlier.root),
+            elements,
+        }
+    }
+
     /// What a tick changed in what the viewer was sent: the elements that
     /// read a changed cell, or after a rebuild every element, described
     /// again and compared with what was sent.

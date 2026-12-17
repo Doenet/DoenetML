@@ -21,6 +21,11 @@ export const CELLS_API_FIXES: Record<string, CellsApiFix> = {
             ref: "#3163",
             why: "a request on a held cell is refused whole, so the segment's drag through the fixed point A moves nothing, where the bridge's point group moves B",
         },
+    "principles/references.md: a math from a conditionalContent whose every branch holds one math":
+        {
+            ref: "#3163",
+            why: "the API's flat DAST is the core's own (ADR 0120, step 5), which reads only what the core renders, where the bridge reads the hidden branch's math.hide",
+        },
 };
 
 /** The key of a case in `CELLS_API_FIXES`. */
