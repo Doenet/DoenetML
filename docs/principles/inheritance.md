@@ -1640,11 +1640,13 @@ steps:
       expect: { shows: "3, 2 [graph] (3,4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4)"
+        ref: "#3163, #3462"
+        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4); and the entry it wrote is lost on reload"
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
+            - "after a save and reload: <document>"
+            - "after a save and reload: it saves"
 ```
 
 ---
