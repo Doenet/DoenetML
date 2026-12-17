@@ -1676,6 +1676,37 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at'
 ```
 
+### vector.not-numbers: a vector whose parts aren't numbers shows its math and isn't drawn
+
+**Statement.** A vector's tail, head or displacement may be math that isn't numbers (`head="A"`,
+`head="(a,2)"`). Such a vector is still a vector: it shows its value, its displacement, as math
+(`A - B`, `(a - 1, -b + 2)`), and its parts are properties as for any vector. In a graph it isn't
+drawn: an end with a coordinate that isn't a number has no place to be drawn.
+
+```yaml case
+name: a vector with parts that aren't numbers shows its math and isn't drawn
+doenetML: |
+    <graph>
+      <vector name="v" tail="B" head="A"/>
+      <vector name="w" tail="(1,b)" head="(a,2)"/>
+    </graph>
+    <p name="p">$v, $w, $w.head</p>
+expect:
+    showsOf:
+        - { name: p, shows: "A-B, (a-1,-b+2), (a,2)" }
+    renders:
+        v: { tail: [null], head: [null] }
+        w: { tail: [1, null], head: [null, 2] }
+expectedFailures:
+    cells:
+        ref: "#3441, #2989"
+        reason: "a coordinate that isn't a number is NaN, and a tail or head of one coordinate is an error, cells-bad-math"
+        fails:
+            - "after the load: p shows"
+            - "after the load: renders v: it is not drawn"
+            - 'after the load: unexpected error cells-bad-math at "<vector name=\"v\" tail=\"B\" head=\"A\"/>"'
+```
+
 ### vector.style: a vector is drawn as a line in its style
 
 **Statement.** A vector is drawn in its style, as every graphical object is (INHERITANCE-1.11);
