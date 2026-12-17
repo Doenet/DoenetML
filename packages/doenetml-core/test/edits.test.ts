@@ -199,6 +199,27 @@ describe("numberLineEdit", () => {
             additionalPoints: [],
         });
     });
+    it("reads an end that comes as null as infinite", () => {
+        const line = (ends: [number | null, number | null]): NumberLine => ({
+            points: [{ value: 1, inSubset: true }],
+            intervals: [ends],
+            additionalPoints: [],
+            dx: 0.5,
+            xMin: -10,
+            xMax: 10,
+        });
+        for (const ends of [
+            [1, Infinity],
+            [1, null],
+        ] as [number, number | null][]) {
+            expect(
+                numberLineEdit(line(ends), {
+                    kind: "togglePoint",
+                    pointInd: 0,
+                }),
+            ).toEqual({ subsetValue: "(1, ∞)", additionalPoints: [] });
+        }
+    });
 });
 
 describe("orbitalDiagramEdit", () => {

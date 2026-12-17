@@ -17,11 +17,12 @@
 
 /** What a number line holds: the subset's points, each in it or not
  * (the ends of its intervals and its isolated points), its intervals
- * (open, ends ascending, possibly infinite), the points it shows that are
- * no end of the subset, and where a point may go. */
+ * (open, ends ascending, possibly infinite: an infinite end may come as
+ * `null`, as JSON carries it), the points it shows that are no end of
+ * the subset, and where a point may go. */
 export type NumberLine = {
     points: { value: number; inSubset: boolean }[];
-    intervals: [lo: number, hi: number][];
+    intervals: [lo: number | null, hi: number | null][];
     additionalPoints: number[];
     dx: number;
     xMin: number;
@@ -65,6 +66,7 @@ export function numberLineShown(line: NumberLine): {
     intervals: ShownInterval[];
 } {
     const additional = [...line.additionalPoints].sort((a, b) => a - b);
+    const intervals_ = intervalsOf(line);
     const points: ShownPoint[] = [];
     const intervals: ShownInterval[] = [];
     let intervalInd = 0;
@@ -77,8 +79,8 @@ export function numberLineShown(line: NumberLine): {
         { value: Infinity, inSubset: false },
     ]) {
         const inSubset =
-            intervalInd < line.intervals.length &&
-            line.intervals[intervalInd][0] < value;
+            intervalInd < intervals_.length &&
+            intervals_[intervalInd][0] < value;
         while (nextAdd(addInd) < value) {
             const a = nextAdd(addInd);
             if (a !== lastEnd) {
@@ -107,10 +109,15 @@ type Line = {
     xMax: number;
 };
 
+/** The intervals, an end that comes as `null` infinite. */
+function intervalsOf(line: NumberLine): [number, number][] {
+    return line.intervals.map(([lo, hi]) => [lo ?? -Infinity, hi ?? Infinity]);
+}
+
 function lineOf(line: NumberLine): Line {
     return {
         points: line.points.map((p) => [p.value, p.inSubset]),
-        intervals: line.intervals.map(([lo, hi]) => [lo, hi]),
+        intervals: intervalsOf(line),
         additional: [...line.additionalPoints].sort((a, b) => a - b),
         dx: line.dx,
         xMin: line.xMin,
