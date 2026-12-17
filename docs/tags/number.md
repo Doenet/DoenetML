@@ -25,8 +25,8 @@ names the principle:
 - a property is a new value (PROPERTIES-1.1), and a copy of a property holds its value
   (COPIES-1.5);
 - an input bound to a number shows it and changes it (INTERACTION-1.1), back through a formula
-  (INTERACTION-1.3), or snaps back (INTERACTION-2.2); whether a number refuses an entry that isn't a
-  number is INTERACTION-1.1's, with #3202;
+  (INTERACTION-1.3), or snaps back (INTERACTION-2.2); a number refuses an entry that isn't a number,
+  and an integer takes a number that isn't an integer rounded (INTERACTION-1.1);
 - a number in a graph is placed at its anchor as a math is (math.anchor).
 
 What a number is beyond the clear cases (complex values, infinities, exact rationals, and which
@@ -47,7 +47,11 @@ expression is, at full precision, so `<number>1+1</number>` is 2, `<number>2 3</
 `<number>log(0.5/0.3)</number>` is ln(5/3) to every digit. A `<math>` or a `<number>` written inside
 it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. An expression
 with no number, such as `x+1` or a relation `x>y`, is `NaN` (VALUES-2.8), and so is a `<number>`
-with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A `<number>` written inside
+with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A missing operand, as in
+`<number>8/</number>`, is a blank in the expression, as in a math (math.display-blanks), so the
+number is a blank, `＿` (VALUES-2.3); written in the DoenetML it is a warning at the number, and
+typed by a reader into an input the number reads it gives no diagnostic (DIAGNOSTICS-2.2). A
+`<number>` written inside
 a `<math>` is one operand of it, its value (VALUES-1.5): `<math>x+<number>3</number></math>` is
 `x + 3`. An extend of a number is the same number (REFERENCES-1.2).
 
@@ -81,6 +85,41 @@ expect:
 name: a number with no content is NaN
 doenetML: <p><number/>|<number></number>|<number> </number></p>
 expect: { shows: "NaN|NaN|NaN" }
+```
+
+```yaml case
+name: a missing operand written in a number is a blank and a warning
+doenetML: <p><number>8/</number>|<number>8/2</number></p>
+expect:
+    shows: "＿|4"
+    diagnostics:
+        - { level: warning, marks: <number>8/</number>, code: cells-bad-math }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "NaN (#3210), with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<number>8/</number>"'
+```
+
+```yaml case
+name: a missing operand typed into an input a number reads is a blank, with no diagnostic
+doenetML: <mathInput name="mi" prefill="4"/><p name="p"><number>$mi</number>|<number>$mi+1</number></p>
+expect: { shows: "[4] 4|5" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "8/"
+      expect:
+          showsOf:
+              - { name: p, shows: "＿|＿" }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number computed from a missing operand is NaN"
+        fails:
+            - "after step 1 (typeMath): p shows"
 ```
 
 ### number.odd-roots: a negative number to a power with an odd denominator is the real root
@@ -283,7 +322,8 @@ expectedFailures:
 
 **Statement.** `valueOnNaN` is the value a number takes, read as a number, in place of any value
 that isn't a number: a `NaN` from an expression with no number (`x`, `0/0`, `x>y`) and a blank
-alike, so a number computed from an empty input is that value (VALUES-2.3). With `valueOnBlank`
+alike, so a number computed from an empty input is that value (VALUES-2.3), and so is one with a
+missing operand, `<number valueOnNaN="7">8/</number>` (number.content). With `valueOnBlank`
 written too, a blank takes `valueOnBlank` and a `NaN` takes `valueOnNaN` (VALUES-2.5). The value it
 takes is an ordinary number: it is shown, a number holding it reads it, and an input bound to it
 shows it and changes the number (INTERACTION-1.1). A number written inside one has its own
@@ -334,6 +374,28 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a number with a missing operand takes its valueOnNaN, with the warning
+doenetML: <p><number valueOnNaN="7">8/</number>|<number valueOnNaN="7">8/2</number></p>
+expect:
+    shows: "7|4"
+    diagnostics:
+        - { level: warning, marks: <number valueOnNaN="7">8/</number>, code: cells-bad-math }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<number valueOnNaN=\"7\">8/</number>"'
+    cells:
+        ref: "#2987"
+        reason: "valueOnNaN is an unsupported attribute: a blank"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"7\">8/</number>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<number valueOnNaN=\"7\">8/2</number>"'
+```
+
+```yaml case
 name: an input bound to a number showing its valueOnNaN changes it
 doenetML: <number name="n" valueOnNaN="5"/><mathInput name="mi">$n</mathInput>
 expect: { shows: "5 [5]" }
@@ -357,8 +419,10 @@ expectedFailures:
 
 **Statement.** A `<number convertBoolean>` whose whole content is one boolean is `1` or `0`
 (VALUES-1.4), and an input bound to it changes the boolean: `1` makes it `true`, `0` makes it
-`false`. A fixed one takes no change (INHERITANCE-1.1). What a value other than `1` or `0` does, and
-whether `convertBoolean` stops a formula with no boolean from running backward, is open (#3506).
+`false`. Any other value is refused: the input snaps back, and nothing changes (INTERACTION-1.1). A
+fixed one takes no change (INHERITANCE-1.1). A formula with no boolean in it has nothing for
+`convertBoolean` to count, so it runs backward as it does without it (INTERACTION-1.3):
+`<number convertBoolean>$n0+3</number>` given `1000` makes `n0` 997.
 
 ```yaml case
 name: an input bound to a number counting one boolean writes it back
@@ -379,6 +443,61 @@ steps:
       name: mif
       value: "0"
       expect: { shows: "true 1 [1] 1 [1]" }
+```
+
+```yaml case
+name: a number counting one boolean refuses a value other than 1 or 0
+doenetML: <boolean name="b">true</boolean><number name="n" convertBoolean>$b</number><mathInput name="mi">$n</mathInput><mathInput name="free"/>
+expect: { shows: "true 1 [1] []" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "0"
+      expect: { shows: "false 0 [0] []" }
+    - do: typeMath
+      name: mi
+      value: "5"
+      expect: { shows: "false 0 [0] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect: { shows: "true 1 [1] [1]" }
+expectedFailures:
+    cells:
+        ref: "#3506"
+        reason: "the number takes 5, and the boolean stays false"
+        fails:
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+name: convertBoolean on a formula with no boolean leaves it running backward
+doenetML: |
+    <number name="n0">5</number><number name="n3" convertBoolean>$n0+3</number><mathInput name="mi">$n3</mathInput>
+    <number name="m0">5</number><number name="m3">$m0+3</number><mathInput name="mk">$m3</mathInput>
+expect: { shows: "5 8 [8] 5 8 [8]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "1000"
+      expect: { shows: "997 1000 [1000] 5 8 [8]" }
+    - do: typeMath
+      name: mk
+      value: "10"
+      expect: { shows: "997 1000 [1000] 7 10 [10]" }
+expectedFailures:
+    js:
+        ref: "#3506"
+        reason: "the formula with convertBoolean doesn't run backward: the input snaps back to 8"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ## In a graph
@@ -425,9 +544,11 @@ expectedFailures:
 **Statement.** An `<integer>` is a `<number>` whose value is rounded to the nearest whole number,
 a half rounded up: `2.5` is 3, `-2.5` is -2, `-6.5` is -6 and `1.2+1.1` is 2. It reads its content
 as a number does (number.content), so one with no number is `NaN`, and one computed from a blank is
-a blank (VALUES-2.3). The value it takes for a blank with `valueOnBlank` is rounded too. An extend of it is the same integer. Whether its display settings round its
-digits, as a number's do, is open (#3507), and so is what it does with an entry that isn't an
-integer (#3505).
+a blank (VALUES-2.3). The value it takes for a blank with `valueOnBlank` is rounded too. An extend
+of it is the same integer. It has a number's display settings, meaning the same (number.display):
+`<integer displayDigits="2">12345</integer>` shows `12000`, and `displayDecimals="-2"` shows
+`12300`. An input bound to it takes a number that isn't an integer rounded, and shows it rounded
+(INTERACTION-1.1).
 
 ```yaml case
 name: an integer rounds to the nearest whole number, a half up
@@ -463,4 +584,22 @@ expectedFailures:
         reason: "an integer computed from a blank input is NaN"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: an integer is rounded for display as a number is
+doenetML: |
+    <p><integer name="i" displayDigits="2">12345</integer>|<integer displayDecimals="-2">12345</integer>|<integer padZeros displayDecimals="1">3.6</integer>|<integer>12345</integer>|<number displayDigits="2">12345</number></p>
+expect:
+    shows: "12000|12300|4.0|12345|12000"
+    references:
+        - { ref: $i, value: 12345 }
+        - { ref: $i.displayDigits, value: 2 }
+expectedFailures:
+    cells:
+        ref: "#3507"
+        reason: "an integer is shown with every digit, and has no displayDigits value"
+        fails:
+            - "after the load: shows"
+            - "after the load: $i.displayDigits is"
 ```

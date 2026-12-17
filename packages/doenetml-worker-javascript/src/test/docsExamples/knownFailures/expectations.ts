@@ -73,6 +73,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$n1.latex"',
             ],
         },
+        "reference/number.mdx#5574c8df32": {
+            ref: "#3506",
+            reason: "a number counting one boolean takes 5, and the boolean stays false",
+            fails: ["after step 2 (typeMath): shows"],
+        },
         "reference/number.mdx#7e55625e46": {
             ref: "#3511",
             reason: "a comparison written in a number with convertBoolean is NaN, not 1 or 0",
