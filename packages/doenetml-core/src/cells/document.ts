@@ -794,14 +794,14 @@ export class CellsDocument implements DoenetDocument {
         const widget = widgetOf(type, prop);
         if (widget !== undefined) {
             if (index !== undefined) return { reason: "notWritable" };
-            const refusal = this._widgetRefusal(bridge, c, widget.guard);
+            const refusal = this._widgetRefusal(bridge, c, widget);
             if (refusal) return { reason: refusal };
             const write: WidgetWrite = widget.write(bridge, c, value);
             switch (write.kind) {
                 case "refused":
                     return { reason: write.reason };
                 case "cells":
-                    return { pairs: write.pairs, points: false };
+                    return { pairs: write.pairs, points: !!write.points };
                 case "act":
                     return {
                         act: { action: write.action, args: write.args },
@@ -851,14 +851,15 @@ export class CellsDocument implements DoenetDocument {
         return { pairs, points: core.is_point_prop(c, target) };
     }
 
-    /** Why a widget property of component `c` guarded by its prop
-     * `guard` may not be written now: its guard is not writable, or a
-     * hold refuses it. None when it may be. */
+    /** Why widget property `widget` of component `c` may not be written
+     * now: it is drawn only in a graph and `c` is in none, its guard is
+     * not writable, or a hold refuses it. None when it may be. */
     _widgetRefusal(
         bridge: CellsBridge,
         c: number,
-        guard: string | undefined,
+        { guard, inGraph }: { guard?: string; inGraph?: boolean },
     ): RefusalReason | undefined {
+        if (inGraph && !inAGraph(bridge, c)) return "notWritable";
         if (guard === undefined) return undefined;
         const core = bridge.core;
         if (!core.is_writable_prop(c, guard)) return "notWritable";
@@ -914,7 +915,7 @@ export class CellsDocument implements DoenetDocument {
         for (const [name, widget] of widgetsOf(type)) {
             if (
                 !writable.includes(name) &&
-                this._widgetRefusal(bridge, c, widget.guard) === undefined
+                this._widgetRefusal(bridge, c, widget) === undefined
             ) {
                 writable.push(name);
             }
@@ -1277,6 +1278,18 @@ function targetProp(
         }
     }
     return name;
+}
+
+/** Whether component `c` sits in a `<graph>`, below it in the tree. */
+function inAGraph(bridge: CellsBridge, c: number): boolean {
+    for (
+        let p = bridge.table.parent(c);
+        p !== null;
+        p = bridge.table.parent(p)
+    ) {
+        if (bridge.table.componentType(p) === "graph") return true;
+    }
+    return false;
 }
 
 /** Whether a property's value is an array, as `readProperty` reads it. */

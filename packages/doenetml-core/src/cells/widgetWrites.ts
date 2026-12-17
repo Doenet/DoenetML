@@ -17,7 +17,14 @@ import type { RefusalReason } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** What a request for one widget property does. */
 export type WidgetWrite =
-    | { kind: "cells"; pairs: [cell: number, value: number][] }
+    | {
+          kind: "cells";
+          pairs: [cell: number, value: number][];
+          /** The cells are a point's coordinates, requested as a point
+           * group (ADR 0006), so one the point is constrained by moves
+           * with it. */
+          points?: boolean;
+      }
     | { kind: "act"; action: string; args: number[] }
     | { kind: "refused"; reason: RefusalReason };
 
@@ -30,6 +37,9 @@ type Widget = {
      * a property only the core's action writes (a page, an animation's
      * state), which is writable while the document is not read-only. */
     guard?: string;
+    /** Only an element in a graph may be written: what a graph draws
+     * there (a value's anchor). */
+    inGraph?: boolean;
     write: (bridge: CellsBridge, c: number, value: unknown) => WidgetWrite;
 };
 
@@ -60,6 +70,51 @@ function place(value: unknown): number | undefined {
     return typeof value === "number" && Number.isInteger(value) && value >= 1
         ? value
         : undefined;
+}
+
+/** A whole number at least 0, as a place that may be none is. */
+function placeOrNone(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0
+        ? value
+        : undefined;
+}
+
+/** Where a value in a graph is drawn, dragged there (the current core's
+ * `moveText`, `moveMath`, `moveNumber`, `moveLabel`): its anchor, a point
+ * (`anchorX`, `anchorY`), for every type that has one. Anchored at a
+ * point (`anchor="$P"`), the drag moves the point. */
+const ANCHOR: Widget = {
+    guard: "anchorX",
+    inGraph: true,
+    write: (bridge, c, value) => {
+        if (
+            !Array.isArray(value) ||
+            value.length !== 2 ||
+            !value.every((v) => typeof v === "number" && Number.isFinite(v))
+        ) {
+            return invalid;
+        }
+        return {
+            kind: "cells",
+            pairs: [
+                [cellOf(bridge, c, "anchorX"), value[0]],
+                [cellOf(bridge, c, "anchorY"), value[1]],
+            ],
+            points: true,
+        };
+    },
+};
+
+/** A place a core action selects, from 1; 0 for none. */
+function selects(action: string): Widget {
+    return {
+        write: (_bridge, _c, value) => {
+            const index = placeOrNone(value);
+            return index === undefined
+                ? invalid
+                : { kind: "act", action, args: [index] };
+        },
+    };
 }
 
 /** A division a reader opens and closes (ADR 0084): its `open` is its own
@@ -140,17 +195,25 @@ const WIDGETS: Record<string, Record<string, Widget>> = {
                     : invalid,
         },
     },
+    // The row and the box a student works on, which the diagram's own
+    // edits act on.
+    orbitalDiagramInput: {
+        selectedRowIndex: selects("selectRow"),
+        selectedBoxIndex: selects("selectBox"),
+    },
     section: DIVISION,
     aside: DIVISION,
     proof: DIVISION,
 };
 
-/** The widget property `prop` of type `type`, if it is one. */
+/** The widget property `prop` of type `type`, if it is one. Any type
+ * may have an `anchor`; one with no anchor cells is refused by its
+ * guard. */
 export function widgetOf(type: string, prop: string): Widget | undefined {
-    return WIDGETS[type]?.[prop];
+    return WIDGETS[type]?.[prop] ?? (prop === "anchor" ? ANCHOR : undefined);
 }
 
-/** The widget properties of type `type`. */
+/** The widget properties of type `type`, an `anchor` among them. */
 export function widgetsOf(type: string): [string, Widget][] {
-    return Object.entries(WIDGETS[type] ?? {});
+    return [...Object.entries(WIDGETS[type] ?? {}), ["anchor", ANCHOR]];
 }

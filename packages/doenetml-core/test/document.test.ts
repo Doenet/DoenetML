@@ -547,6 +547,58 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         doc.dispose();
     });
 
+    it("drags a value in a graph by its anchor, and a point it is anchored at", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<graph><text name="t" anchor="(1,2)">hi</text><point name="P">(3,4)</point><text name="l" anchor="$P">at P</text></graph>
+<text name="out" anchor="(1,2)">no graph</text>`,
+        });
+        const [t, P, l, out] = ["t", "P", "l", "out"].map((n) => idOf(doc, n));
+        expect(writable(doc, t)).toContain("anchor");
+        expect(writable(doc, out)).not.toContain("anchor");
+        doc.request([
+            { component: t, prop: "anchor", value: [5, -1] },
+            { component: l, prop: "anchor", value: [0, 6] },
+        ]);
+        expect(doc.readProperties(t, ["anchor"])).toEqual({
+            anchor: [5, -1],
+        });
+        expect(doc.readProperties(P, ["x", "y"])).toEqual({ x: 0, y: 6 });
+        expect(
+            doc.request([
+                { component: out, prop: "anchor", value: [1, 1] },
+                { component: t, prop: "anchor", value: [1] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: out, prop: "anchor", reason: "notWritable" },
+            { component: t, prop: "anchor", reason: "invalidValue" },
+        ]);
+        doc.dispose();
+    });
+
+    it("selects an orbital diagram's row and box", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<orbitalDiagramInput name="od" prefill="(u,d) (u)" />`,
+        });
+        const od = idOf(doc, "od");
+        expect(writable(doc, od)).toEqual(
+            expect.arrayContaining(["selectedRowIndex", "selectedBoxIndex"]),
+        );
+        doc.request([
+            { component: od, prop: "selectedRowIndex", value: 1 },
+            { component: od, prop: "selectedBoxIndex", value: 2 },
+        ]);
+        expect(
+            doc.readProperties(od, ["selectedRowIndex", "selectedBoxIndex"]),
+        ).toEqual({ selectedRowIndex: 1, selectedBoxIndex: 2 });
+        doc.request([{ component: od, prop: "selectedRowIndex", value: 0 }]);
+        expect(doc.readProperties(od, ["selectedRowIndex"])).toEqual({
+            selectedRowIndex: 0,
+        });
+        doc.dispose();
+    });
+
     it("lists no widget edit on a read-only document", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
