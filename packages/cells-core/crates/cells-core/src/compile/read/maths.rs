@@ -168,7 +168,14 @@ impl SourceReader<'_> {
         let mut plans = Vec::with_capacity(macros.len());
         let mut pieces: Vec<Vec<Token>> = Vec::with_capacity(macros.len());
         for &m in macros {
-            if self.dast.kind(m) == NodeKind::Element && self.dast.str(m) == "evaluate" {
+            // An evaluation of a plain function is inlined; any other
+            // was built as an `<evaluate>`, read as the value it is (ADR
+            // 0088, amended). In a condition every one takes the inlining
+            // path, which refuses it (PLACEMENT-1.1).
+            if self.dast.kind(m) == NodeKind::Element
+                && self.dast.str(m) == "evaluate"
+                && (ar.booleans_in_math || self.value_elem(t, m).is_none())
+            {
                 let (inlined, read) = self.inline_evaluation(ar, t, scope, m, depth, binds)?;
                 plans.extend(read);
                 pieces.push(inlined);
@@ -773,7 +780,7 @@ const MAX_INLINED_DEPTH: u32 = 8;
 /// The attributes that make a `<function>` other than a plain formula an
 /// evaluation in math inlines (ADR 0088): a domain, interpolation, a
 /// count of inputs or outputs, an extend.
-const NOT_PLAIN_ATTRS: [&str; 11] = [
+pub(super) const NOT_PLAIN_ATTRS: [&str; 11] = [
     "domain",
     "through",
     "minima",

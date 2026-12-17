@@ -563,6 +563,20 @@ impl Core {
         self.act(|doc| doc.act(CompIdx::new(comp), name, &args))
     }
 
+    /// When the host next calls `setTime`, in ms (ADR 0120, Decision 1):
+    /// `-inf` for at once, NaN when nothing waits for the time.
+    pub fn next_wake_at(&self) -> f64 {
+        self.doc.next_wake_at().unwrap_or(f64::NAN)
+    }
+
+    /// The first animation that time `now` steps, by calling its
+    /// `animateTo` with `now`; `u32::MAX` when none.
+    pub fn animation_due(&self, now: f64) -> u32 {
+        self.doc
+            .animation_due(now)
+            .map_or(u32::MAX, |c| c.index() as u32)
+    }
+
     /// The inputs an answer's responses read.
     pub fn answer_inputs(&self, answer: u32) -> Vec<u32> {
         if (answer as usize) >= self.doc.n_components() {

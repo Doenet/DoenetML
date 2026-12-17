@@ -94,4 +94,36 @@ spec! {
                   <evaluate name="e" function="$f" input="y" forceSymbolic expand/>"#;
         expect { "plain.expr" = "(y + 1)^2 + 0 y", "s.expr" = "(y + 1)^2", "e.expr" = "y^2 + 2 y + 1" }
     }
+    case "an evaluation of a function no formula inlines is a leaf, as inlining reads" {
+        // `g` extends `f`, so `$$g(3)` is built as an <evaluate> whose
+        // value the math reads; `$$f(3)` is inlined. The two agree, and
+        // follow the input both read.
+        doenet r#"<numberInput name="c" value="2"><label>c</label></numberInput>
+                  <function name="f">x^2 + $c</function>
+                  <function name="g" extend="$f"/>
+                  <math name="a">$$f(3) + 1</math>
+                  <math name="b">$$g(3) + 1</math>
+                  <math name="s" simplify>$$g(q) - q^2</math>"#;
+        expect { "a.value" = 12, "b.value" = 12, "s.expr" = "2" }
+        request { "c.value" = 5 }
+        expect { "a.value" = 15, "b.value" = 15, "s.expr" = "5" }
+    }
+
+    case "an evaluation as an answer's content" {
+        doenet r#"<function name="f">x^2</function>
+                  <function name="g" extend="$f"/>
+                  <answer name="ans"><mathInput name="mi"/>$$g(2)</answer>"#;
+        request { "mi.expr" = "4" }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
+        request { "mi.expr" = "5" }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 0 }
+    }
+    case "in a condition, an evaluation of a function no formula inlines stays refused" {
+        doenet r#"<function name="f">x^2</function>
+                  <function name="g" extend="$f"/>
+                  <answer name="ans"><mathInput name="mi"/><award><when>$mi = $$g(2)</when></award></answer>"#;
+        diagnostics["cells-unsupported"]
+    }
 }
