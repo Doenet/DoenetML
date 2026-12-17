@@ -1,4 +1,5 @@
 import React from "react";
+import Select, { type MultiValue, type SingleValue } from "react-select";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
@@ -7,6 +8,7 @@ import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
 import { processLabelWithMath } from "./_labeled-input";
 import { useInputCreditClass } from "./_input-credit";
+import { suffixedId } from "../utils";
 import "./choice-input.css";
 
 type ChoiceInputData = {
@@ -30,7 +32,33 @@ type ChoiceInputData = {
         choicesHidden: boolean[];
         /** The credit it shows once its answer is submitted (ADR 0077). */
         creditAchieved?: number;
+        /** A dropdown in a sentence rather than a block of choices. */
+        inline?: boolean;
+        /** Parallel to choiceOrder: each choice's text, which names its
+         * option in the dropdown. */
+        choiceTexts?: string[];
+        /** What the dropdown shows while no choice is chosen. */
+        placeHolder?: string;
+        disabled?: boolean;
     };
+};
+
+/** An option of the inline dropdown: `label` is the choice's text, which
+ * react-select announces and matches typing against (a string, #1613);
+ * `content` the choice drawn. */
+type Option = {
+    value: number;
+    label: string;
+    content: React.ReactNode;
+    isDisabled: boolean;
+};
+
+/** What a screen reader adds to an inline choice input's name for the
+ * credit it shows, as `DoenetViewer`'s. */
+const CREDIT_SUFFIX: Record<string, string> = {
+    "input-credit-correct": "(Correct)",
+    "input-credit-incorrect": "(Incorrect)",
+    "input-credit-partial": "(Partially correct)",
 };
 
 type OrderedChoice = {
@@ -69,10 +97,20 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
         orderedChoices.push({
             id: child.id,
             displayIdx,
-            isDisabled: !!props.choicesDisabled[displayIdx],
+            isDisabled: !!props.disabled || !!props.choicesDisabled[displayIdx],
             // selectedIndices contains 1-based display positions
             isSelected: props.selectedIndices.includes(displayIdx + 1),
         });
+    }
+
+    function sendSelected(selectedIndices: number[]) {
+        const action: Action = {
+            component: "choiceInput",
+            componentIdx: componentId,
+            actionName: "updateSelectedIndices",
+            args: { selectedIndices },
+        };
+        dispatch(coreActions.dispatchAction(action));
     }
 
     function handleChange(displayIdx: number, checked: boolean) {
@@ -94,13 +132,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             newSelectedIndices = [oneBasedIdx];
         }
 
-        const action: Action = {
-            component: "choiceInput",
-            componentIdx: componentId,
-            actionName: "updateSelectedIndices",
-            args: { selectedIndices: newSelectedIndices },
-        };
-        dispatch(coreActions.dispatchAction(action));
+        sendSelected(newSelectedIndices);
     }
 
     const inputType = props.selectMultiple ? "checkbox" : "radio";
@@ -116,6 +148,28 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                     <Element key={id} id={id} ancestors={ancestors} />
                 ))}
             </span>
+        );
+    }
+
+    if (props.inline) {
+        return (
+            <InlineChoiceInput
+                htmlId={htmlId}
+                options={orderedChoices.map((choice) => ({
+                    value: choice.displayIdx + 1,
+                    label: props.choiceTexts?.[choice.displayIdx] ?? "",
+                    content: <Element id={choice.id} ancestors={ancestors} />,
+                    isDisabled: choice.isDisabled,
+                }))}
+                selectedIndices={props.selectedIndices}
+                selectMultiple={props.selectMultiple}
+                placeHolder={props.placeHolder ?? ""}
+                disabled={!!props.disabled}
+                creditClass={creditClass}
+                label={displayLabel}
+                shortDescription={props.shortDescription}
+                onSelect={sendSelected}
+            />
         );
     }
 
@@ -155,3 +209,95 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
         </div>
     );
 };
+
+/**
+ * An inline choice input, as `DoenetViewer`'s: a dropdown sized to its
+ * widest choice, its choices drawn in it (math too), its placeholder shown
+ * while none is chosen. Its border shows the credit of a just-submitted
+ * answer, which a screen reader hears with its name.
+ */
+function InlineChoiceInput({
+    htmlId,
+    options,
+    selectedIndices,
+    selectMultiple,
+    placeHolder,
+    disabled,
+    creditClass,
+    label,
+    shortDescription,
+    onSelect,
+}: {
+    htmlId?: string;
+    options: Option[];
+    selectedIndices: number[];
+    selectMultiple: boolean;
+    placeHolder: string;
+    disabled: boolean;
+    creditClass?: string;
+    label: React.ReactNode;
+    shortDescription: string;
+    onSelect: (selectedIndices: number[]) => void;
+}) {
+    const inputId = suffixedId(htmlId, "_input");
+    const labelId = suffixedId(htmlId, "_label");
+    const suffix = creditClass ? CREDIT_SUFFIX[creditClass] : undefined;
+    const description = suffix
+        ? (shortDescription ? shortDescription + " " : "") + suffix
+        : shortDescription;
+    // A selected choice now hidden has no option, so drops out.
+    const value = selectedIndices
+        .map((index) => options.find((option) => option.value === index))
+        .filter((option): option is Option => option !== undefined);
+    const className = [
+        "choice-input-select",
+        disabled ? "choice-input-select-disabled" : null,
+        creditClass,
+    ]
+        .filter(Boolean)
+        .join(" ");
+
+    return (
+        <span className="choice-input choice-input-inline" id={htmlId}>
+            {label ? (
+                <label id={labelId} htmlFor={inputId} className="input-label">
+                    {label}
+                </label>
+            ) : null}
+            <span className="choice-input-sizer">
+                {/* Every choice, unseen, so the dropdown is as wide as the
+                    widest. */}
+                <span className="choice-input-ghost" aria-hidden={true}>
+                    {options.map((option) => (
+                        <span key={option.value}>{option.content}</span>
+                    ))}
+                </span>
+                <Select<Option, boolean>
+                    inputId={inputId}
+                    className={className}
+                    classNamePrefix="choice-input-select"
+                    isMulti={selectMultiple}
+                    options={options}
+                    value={value}
+                    getOptionLabel={(option) => option.label}
+                    formatOptionLabel={(option) => option.content}
+                    placeholder={placeHolder}
+                    isDisabled={disabled}
+                    isOptionDisabled={(option) => option.isDisabled}
+                    menuPlacement="auto"
+                    aria-labelledby={label ? labelId : undefined}
+                    aria-label={label ? undefined : description}
+                    aria-description={label ? description : undefined}
+                    onChange={(selected) => {
+                        const chosen = Array.isArray(selected)
+                            ? (selected as MultiValue<Option>)
+                            : selected
+                              ? [selected as NonNullable<SingleValue<Option>>]
+                              : [];
+                        onSelect(chosen.map((option) => option.value));
+                    }}
+                />
+            </span>
+        </span>
+    );
+}
