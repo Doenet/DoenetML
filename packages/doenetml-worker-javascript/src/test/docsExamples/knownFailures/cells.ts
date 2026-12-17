@@ -665,14 +665,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2971",
         reason: "doenet-e0002: unsupported tag <parsons>",
     },
-    "reference/periodicSet.mdx#1c965f2099": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
-    "reference/periodicSet.mdx#c4fbfe87e2": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
     "reference/point.mdx#0b601ff63b": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'hideOffGraphIndicator' is not supported on <point> in this core: nothing reads it, so the tag is made without it",
@@ -1649,8 +1641,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
     "reference/eigenDecomposition.mdx#32ef212777": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+        ref: "#3163",
+        reason: "cells-arity-mismatch: prop 'coords' of <vector> expects 2 cell(s) but the reference supplies 1",
     },
     "reference/indexOf.mdx#8ae99be990": {
         ref: "#3163",
@@ -2047,12 +2039,12 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-path-too-deep: reference path '…' is too deep; only $… and $… are supported (2)
     "reference/eigenDecomposition.mdx#d227504c39": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+        ref: "#3163",
+        reason: "cells-path-too-deep: reference path '$eig.eigenvectors.x' is too deep; only $name and $name.prop are supported",
     },
     "reference/eigenDecomposition.mdx#ea25dd9ed7": {
-        ref: "#2965",
-        reason: "doenet-e0002: unsupported tag <eigenDecomposition>",
+        ref: "#3163",
+        reason: "cells-path-too-deep: reference path '$eig.eigenvectors.x' is too deep; only $name and $name.prop are supported",
     },
     // error cells-unsupported: unsupported: '…' names a component by a cell, which only a value can be read through: name a prop of it (2)
     "reference/repeat.mdx#f42f42373e": {
@@ -2071,15 +2063,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/when.mdx#95f425af0e": {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <award caseInsensitiveMatch>",
-    },
-    // error cells-unsupported: unsupported: a periodic set of more than one period (2)
-    "reference/periodicSet.mdx#9e9870af88": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
-    },
-    "reference/periodicSet.mdx#beac547009": {
-        ref: "#2967",
-        reason: "doenet-e0002: unsupported tag <periodicSet>",
     },
     // error cells-bad-index: bad index in '…' (1)
     "reference/indexOf.mdx#a4d5b762d5": {
