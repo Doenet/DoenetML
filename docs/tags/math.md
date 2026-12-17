@@ -52,9 +52,9 @@ expect: { shows: '1 + 1|2 3 4|\frac{x}{y}|(x - 3) (2 x + 4)|(-3)^{2}' }
 name: a math written inside is one operand, whatever it holds
 doenetML: |
     <math name="h" hide>x+1</math>
-    <p><math>3<math>x+1</math>+5</math>|<math>3<math extend="$h"/>+5</math>|<math name="a" simplify><math name="x">x</math> + $x + $z</math>|<math name="z">z</math></p>
+    <p><math>3<math>x+1</math>+5</math>|<math>3<math extend="$h"/>+5</math>|<math simplify>3<math>x+1</math>+5</math>|<math name="a" simplify><math name="x">x</math> + $x + $z</math>|<math name="z">z</math></p>
 expect:
-    shows: '3 (x + 1) + 5|3 (x + 1) + 5|2 x + z|z'
+    shows: '3 (x + 1) + 5|3 (x + 1) + 5|5 + 3 (x + 1)|2 x + z|z'
     references:
         - { ref: $a, value: 2x+z }
 ```
@@ -72,10 +72,11 @@ power and `_` for a subscript; a product written by putting factors side by side
 between them (`2x`, `2 3 4`); a function applied to its argument in parentheses (`sin(x)`,
 `sqrt(x)`, `log(x)`, natural; `4!`, `binom(5,3)`), with which letters are functions decided by
 math.function-symbols and how words split into letters by math.split-symbols; `pi`, `e` and `i`;
-`±` (`a ± b`, `±sqrt(x)`); the relations `=`, `<` (followed by a space, or written `&lt;`), `<=`, `>` and `>=`; the
-units `$5`, `25%` and `60 deg`; the logical operators `not` (or `!`), `implies` (`⇒`), `impliedby`
-(`⇐`) and `iff` (`⇔`); `vec a`; `linesegment(A, B)`; `v perp u` and `v^perp`; `v parallel u`; and
-integrals, `int f(x) dx` and `int_a^b f(x) dx`. A tuple is written in parentheses, `(1, 2)`, a
+`±` (`a ± b`, `±sqrt(x)`); the relations `=`, `<` (followed by a space or a line break, or written
+`&lt;`), `<=`, `>` and `>=`; the units `$5`, `25%` and `60 deg`; the logical operators `not` (or
+`!`), `implies` (`⇒`, `⟹`), `impliedby` (`⇐`, `⟸`) and `iff` (`⇔`, `⟺`); the arrows `rightarrow`
+(`→`), `leftarrow` (`←`) and `leftrightarrow` (`↔`); `vec a`; `linesegment(A, B)`; `v perp u` and
+`v^perp`; `v parallel u`; and integrals, `int f(x) dx` and `int_a^b f(x) dx`. A tuple is written in parentheses, `(1, 2)`, a
 vector in angle brackets, `⟨1, 2⟩`, and a matrix in LaTeX (math.format).
 
 ```yaml case
@@ -85,18 +86,23 @@ doenetML: |
     <p><math>$5</math>|<math>25%</math>|<math>60 deg</math>|<math>sin(90 deg)</math></p>
     <p><math>vec a</math>|<math>linesegment(A,B)</math>|<math>v perp u</math>|<math>v^perp</math>|<math>v parallel u</math>|<math>int_a^b f(x) dx</math></p>
     <p><math>not a</math>|<math>!a</math>|<math>a implies b</math>|<math>a impliedby b</math>|<math>a iff b</math></p>
-    <p><math>4!</math>|<math>⟨1,2⟩</math>|<math>x = y</math>|<math>x > y</math>|<math>x >= y</math>|<math>int f(x) dx</math></p>
+    <p><math>4!</math>|<math>⟨1,2⟩</math>|<math>x = y</math>|<math>x > y</math>|<math>x >= y</math>|<math>int f(x) dx</math>|<math>x <
+    y</math></p>
+    <p><math>a ⇒ b</math>|<math>a ⟹ b</math>|<math>a ⇐ b</math>|<math>a ⟺ b</math>|<math>a rightarrow b</math>|<math>a → b</math>|<math>a leftarrow b</math>|<math>a ← b</math>|<math>a leftrightarrow b</math>|<math>a ↔ b</math></p>
 expect:
-    shows: '\pm \sqrt{x}|a \pm b|x < y|x < y|x \le y \$ 5|25 \%|60^{\circ}|\sin(90^{\circ}) \vec{a}|\overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int_{a}^{b} f(x) dx \lnot a|\lnot a|a \implies b|a \impliedby b|a \iff b 4!|\langle 1, 2 \rangle|x = y|x > y|x \ge y|\int f(x) dx'
+    shows: '\pm \sqrt{x}|a \pm b|x < y|x < y|x \le y \$ 5|25 \%|60^{\circ}|\sin(90^{\circ}) \vec{a}|\overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int_{a}^{b} f(x) dx \lnot a|\lnot a|a \implies b|a \impliedby b|a \iff b 4!|\langle 1, 2 \rangle|x = y|x > y|x \ge y|\int f(x) dx|x < y a \implies b|a \implies b|a \impliedby b|a \iff b|a \rightarrow b|a \rightarrow b|a \leftarrow b|a \leftarrow b|a \leftrightarrow b|a \leftrightarrow b'
 ```
 
 ### math.format: `format="latex"` reads the content as LaTeX
 
 **Statement.** `format` is `text`, the default (math.notation), or `latex`, written in any case.
-With `latex`, the content is read as LaTeX: `\frac{x}{z}` is `x/z`, and `\pm`, `\lt`, `\le`,
-`\$`, `^{\circ}`, `\vec`, `\overline`, `\perp`, `\parallel`, `\int`, `\lnot`, `\implies` and `\iff`
-read as the text notation's `±`, `<`, `<=`, `$`, `deg`, `vec`, `linesegment`, `perp`, `parallel`,
-`int`, `not`, `implies` and `iff`; a matrix is written `\begin{bmatrix} … \end{bmatrix}`. Each math
+With `latex`, the content is read as LaTeX: `\frac{x}{z}` is `x/z`, and `\pm`, `\lt` (or `<`),
+`\le`, `\$` (or `$`), `\%` (or `%`), `^{\circ}`, `\vec`, `\overline`, `\perp`, `\parallel`,
+`\int`, `\lnot` (or `\neg`), `\implies` (or `\Rightarrow`), `\impliedby` (or `\Leftarrow`),
+`\iff` (or `\Leftrightarrow`), `\to` (or `\rightarrow`), `\gets` (or `\leftarrow`) and
+`\leftrightarrow` read as the text notation's `±`, `<`, `<=`, `$`, `%`, `deg`, `vec`, `linesegment`,
+`perp`, `parallel`, `int`, `not`, `implies`, `impliedby`, `iff`, `rightarrow`, `leftarrow` and
+`leftrightarrow`; a matrix is written `\begin{bmatrix} … \end{bmatrix}`. Each math
 reads its own content in its own format, so a math written inside one of the other format is read
 in its own. (Whether `format` may be written as a reference: #3482.)
 
@@ -115,8 +121,10 @@ doenetML: |
     <p><math format="latex">\pm \sqrt{x}</math>|<math format="latex">a \pm b</math>|<math format="latex">x \lt y</math>|<math format="latex">x \le y</math></p>
     <p><math format="latex">\$5</math>|<math format="latex">60^{\circ}</math>|<math format="latex">\vec{a}</math>|<math format="latex">\lnot a</math>|<math format="latex">a \implies b</math>|<math format="latex">a \iff b</math></p>
     <p><math format="latex">\overline{AB}</math>|<math format="latex">v \perp u</math>|<math format="latex">v^\perp</math>|<math format="latex">v \parallel u</math>|<math format="latex">\int f(x) dx</math></p>
+    <p><math format="latex">x < y</math>|<math format="latex">x &lt; y</math>|<math format="latex">$5</math>|<math format="latex">25\%</math>|<math format="latex">25%</math>|<math format="latex">\neg a</math>|<math format="latex">a \Rightarrow b</math>|<math format="latex">a \impliedby b</math>|<math format="latex">a \Leftarrow b</math>|<math format="latex">a \Leftrightarrow b</math></p>
+    <p><math format="latex">a \to b</math>|<math format="latex">a \rightarrow b</math>|<math format="latex">a \gets b</math>|<math format="latex">a \leftarrow b</math>|<math format="latex">a \leftrightarrow b</math></p>
 expect:
-    shows: '\pm \sqrt{x}|a \pm b|x < y|x \le y \$ 5|60^{\circ}|\vec{a}|\lnot a|a \implies b|a \iff b \overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int f(x) dx'
+    shows: '\pm \sqrt{x}|a \pm b|x < y|x \le y \$ 5|60^{\circ}|\vec{a}|\lnot a|a \implies b|a \iff b \overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int f(x) dx x < y|x < y|\$ 5|25 \%|25 \%|\lnot a|a \implies b|a \impliedby b|a \impliedby b|a \iff b a \rightarrow b|a \rightarrow b|a \leftarrow b|a \leftarrow b|a \leftrightarrow b'
 ```
 
 ```yaml case
@@ -136,16 +144,17 @@ expectedFailures:
 
 **Statement.** In text notation, a word of letters is the product of its letters (`xyz` is
 `x y z`), unless it names a function or a constant (`sin`, `pi`); a word with a digit after its
-first letter is one symbol (`x2y`, `x2`), and a number before letters multiplies them (`2x`).
-`splitSymbols="false"` keeps every word one symbol. (In LaTeX: #3481. On an extend:
+first letter is one symbol (`x2y`, `x2`), and a number before letters multiplies them (`2x`). A
+subscript takes the letter just before it: `xy_uv` is `x y_u v`. `splitSymbols="false"` keeps every
+word one symbol (`xy_uv` is `xy_{uv}`). (In LaTeX: #3481. On an extend:
 REFERENCES-2.4. In a math written inside another: #3473.)
 
 ```yaml case
 name: words split into letters unless splitSymbols is false
 doenetML: |
-    <p><math>xyz</math>|<math splitSymbols="false">xyz</math>|<math>xy uv x2y 2x x2</math>|<math splitSymbols="false">xy uv x2y 2x x2</math>|<math simplify>xyx</math>|<math simplify splitSymbols="false">xyx</math></p>
+    <p><math>xyz</math>|<math splitSymbols="false">xyz</math>|<math>xy uv x2y 2x x2</math>|<math splitSymbols="false">xy uv x2y 2x x2</math>|<math simplify>xyx</math>|<math simplify splitSymbols="false">xyx</math>|<math>xy_uv</math>|<math splitSymbols="false">xy_uv</math></p>
 expect:
-    shows: 'x y z|\operatorname{xyz}|x y u v \operatorname{x2y} 2 x \operatorname{x2}|\operatorname{xy} \operatorname{uv} \operatorname{x2y} 2 x \operatorname{x2}|x^{2} y|\operatorname{xyx}'
+    shows: 'x y z|\operatorname{xyz}|x y u v \operatorname{x2y} 2 x \operatorname{x2}|\operatorname{xy} \operatorname{uv} \operatorname{x2y} 2 x \operatorname{x2}|x^{2} y|\operatorname{xyx}|x y_{u} v|\operatorname{xy}_{\operatorname{uv}}'
 ```
 
 ### math.function-symbols: which letters are functions
@@ -180,6 +189,31 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<math referencesAreFunctionSymbols'
 ```
 
+```yaml case
+principle: REFERENCES-2.4
+name: referencesAreFunctionSymbols written on an extend reads the content again with it
+doenetML: |
+    <math name="f">h</math>
+    <math name="m">$f(x)</math>
+    <math name="g" referencesAreFunctionSymbols="$f">$f(x)</math>
+    <p><math extend="$m" referencesAreFunctionSymbols="$f"/>|<math extend="$g" referencesAreFunctionSymbols=""/></p>
+expect: { shows: "h h x h(x) h(x)|h x" }
+expectedFailures:
+    js:
+        ref: "#3493"
+        reason: "an extend's referencesAreFunctionSymbols naming a math is ignored: h x"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2986"
+        reason: "referencesAreFunctionSymbols is an unsupported attribute"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"g\" referencesAreFunctionSymbols'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$m\" referencesAreFunctionSymbols'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<math extend=\"$g\" referencesAreFunctionSymbols'
+```
+
 ### math.scientific-notation: `parseScientificNotation` reads `2E3` as 2000
 
 **Statement.** In the content, `E` is a letter: `2E3` is `2` times the symbol `E3`. With
@@ -203,12 +237,15 @@ expect:
 `false`). `simplify` written alone, `full` or `true`, applies every simplification: numbers and
 like terms are combined, a factor 1 or a term 0 dropped, terms and factors put in a standard
 order, and numbers evaluated where the result is exact (`sqrt(40)` is `2 \sqrt{10}`, `i^2` is -1,
-`1/0` is ∞); products of sums aren't multiplied out (math.expand). `numbers` combines numbers,
+`1/0` is ∞). A number divided by zero is ∞ or -∞ by the signs written, a zero written `-0` or
+multiplied by a negative number counting as negative: `-1/0` and `1/(-0)` are -∞, and `-1/(-0)` is
+∞ (what `-0` alone shows: #3479). Products of sums aren't multiplied out (math.expand). `numbers` combines numbers,
 drops a factor 1 and a term 0, and puts terms in the standard order, but doesn't combine like
 terms; `numbersPreserveOrder` does the same and keeps the order written; `normalizeOrder` only
 reorders. The keyword is read in any
 case. Tuples, vectors and matrices are added, subtracted and multiplied by a number entry by entry
-(math.expand for products of matrices). (Intervals: #3483.)
+(math.expand for products of matrices); a matrix and a tuple, or matrices of different sizes, are
+left as a sum. (Intervals: #3483.)
 
 ```yaml case
 name: the levels of simplify
@@ -229,25 +266,26 @@ expect:
 name: a full simplify evaluates numbers exactly
 doenetML: |
     <p><math simplify>sqrt(40)</math>|<math simplify>i^2</math>|<math simplify>i^3</math>|<math simplify>(1+i)(1-i)</math>|<math simplify>4!</math>|<math simplify>binom(5,3)</math>|<math simplify>log(e)</math>|<math simplify>log10(10)</math>|<math simplify>|-1| + abs(-1)</math>|<math simplify>- ((q t)/(3 s ))</math></p>
-    <p><math simplify>1/0</math>|<math simplify>-1/0</math>|<math simplify>1/((0)(-1))</math>|<math simplify>-1/(-0)</math></p>
+    <p><math simplify>1/0</math>|<math simplify>-1/0</math>|<math simplify>1/((0)(-1))</math>|<math simplify>-1/(-0)</math>|<math simplify>1/(-0)</math></p>
 expect:
-    shows: '2 \sqrt{10}|-1|-i|2|24|10|1|1|2|-\frac{q t}{3 s} \infty|-\infty|-\infty|\infty'
+    shows: '2 \sqrt{10}|-1|-i|2|24|10|1|1|2|-\frac{q t}{3 s} \infty|-\infty|-\infty|\infty|-\infty'
 ```
 
 ```yaml case
 name: tuples, vectors and matrices combine entry by entry
 doenetML: |
-    <math name="t">(a,b)</math><math name="v">⟨p,q⟩</math><math name="M" format="latex">\begin{bmatrix}a&amp;b\\c&amp;d\end{bmatrix}</math>
-    <p><math>$t+$t</math>|<math simplify>$t+$t</math>|<math simplify>$t-$v</math>|<math simplify>m$t</math>|<math simplify>$M+$M</math></p>
+    <math name="t">(a,b)</math><math name="v">⟨p,q⟩</math><math name="M" format="latex">\begin{bmatrix}a&amp;b\\c&amp;d\end{bmatrix}</math><math name="c" format="latex">\begin{bmatrix}e\\f\end{bmatrix}</math>
+    <p><math>$t+$t</math>|<math simplify>$t+$t</math>|<math simplify>$t-$v</math>|<math simplify>m$t</math>|<math simplify>$M+$M</math>|<math simplify>$c+$t</math>|<math simplify>$M+$c</math></p>
 expect:
-    shows: '( a, b ) \langle p, q \rangle \begin{bmatrix} a & b \ c & d \end{bmatrix} ( a, b ) + ( a, b )|( 2 a, 2 b )|( a - p, b - q )|( a m, b m )|\begin{bmatrix} 2 a & 2 b \ 2 c & 2 d \end{bmatrix}'
+    shows: '( a, b ) \langle p, q \rangle \begin{bmatrix} a & b \ c & d \end{bmatrix} \begin{bmatrix} e \ f \end{bmatrix} ( a, b ) + ( a, b )|( 2 a, 2 b )|( a - p, b - q )|( a m, b m )|\begin{bmatrix} 2 a & 2 b \ 2 c & 2 d \end{bmatrix}|( a, b ) + \begin{bmatrix} e \ f \end{bmatrix}|\begin{bmatrix} e \ f \end{bmatrix} + \begin{bmatrix} a & b \ c & d \end{bmatrix}'
 ```
 
 ### math.expand: `expand` multiplies out
 
 **Statement.** `expand` multiplies out products and powers of sums, and simplifies the result as
 a full `simplify` does: `(x-3)(2x+4)` is `2x^2 - 2x - 12`. A matrix times a matrix, a tuple or a
-vector is multiplied out by the rules of matrix products. Without `expand`, a product stays as
+vector is multiplied out by the rules of matrix products, and a tuple or a vector times a matrix
+as a row: `(e, f)` times `[[a, b], [c, d]]` is `(a e + c f, b e + d f)`. Without `expand`, a product stays as
 written.
 
 ```yaml case
@@ -262,9 +300,9 @@ expect:
 name: expand multiplies matrices
 doenetML: |
     <math name="M" format="latex">\begin{bmatrix}a&amp;b\\c&amp;d\end{bmatrix}</math><math name="t">(e,f)</math>
-    <p><math>$M$t</math>|<math expand>$M$t</math>|<math expand>$M^2</math></p>
+    <p><math>$M$t</math>|<math expand>$M$t</math>|<math expand>$M^2</math>|<math expand>$t$M</math></p>
 expect:
-    shows: '\begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f ) \begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f )|( a e + b f, c e + d f )|\begin{bmatrix} a^{2} + b c & a b + b d \ a c + c d & b c + d^{2} \end{bmatrix}'
+    shows: '\begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f ) \begin{bmatrix} a & b \ c & d \end{bmatrix} ( e, f )|( a e + b f, c e + d f )|\begin{bmatrix} a^{2} + b c & a b + b d \ a c + c d & b c + d^{2} \end{bmatrix}|( a e + c f, b e + d f )'
 ```
 
 ### math.assumptions: what a full simplify may assume
@@ -293,8 +331,11 @@ expect:
 neither `displayDigits` nor `displayDecimals` written, a number is rounded to 3 significant digits
 or to 2 decimals, whichever keeps more digits. `displayDigits` alone rounds to that many
 significant digits, and `displayDecimals` alone to that many decimals; written together, the one
-that keeps more digits wins. They are display settings: they travel with the value and pass down
-from a container (INHERITANCE-1.8, VALUES-2.1), and may follow a value.
+that keeps more digits wins. `displayDecimals` may be negative, rounding to tens, hundreds and so on:
+`-3` shows `35203423.02` as `35203000`. A setting whose value isn't a number counts as not written
+where the other one is a number. (Where neither is a number: #3494.) They are display
+settings: they travel with the value and pass down from a container (INHERITANCE-1.8, VALUES-2.1),
+and may follow a value.
 
 ```yaml case
 name: the default rounding, displayDigits and displayDecimals
@@ -320,6 +361,15 @@ steps:
       name: d
       value: "10"
       expect: { shows: "35203423.02 [10] 35203423.02" }
+```
+
+```yaml case
+name: a negative displayDecimals, and a setting that isn't a number
+doenetML: |
+    <math name="n">35203423.02352343201</math>
+    <mathInput name="d" prefill="x"/>
+    <p><math extend="$n" displayDecimals="-3"/>|<math extend="$n" displayDigits="$d" displayDecimals="-3"/>|<math extend="$n" displayDigits="$d" displayDecimals="1"/></p>
+expect: { shows: "35203423.02 [x] 35203000|35203000|35203423" }
 ```
 
 ### math.pad-zeros: `padZeros` writes the zeros rounding leaves off
@@ -466,7 +516,7 @@ expectedFailures:
 ### math.latex-text: `latex` is the LaTeX it is shown with, `text` the expression in text notation
 
 **Statement.** `$m.latex` is the LaTeX the math is shown with, its display settings applied.
-`$m.text` is the expression in text notation, with digits and signs in a subscript or a
+`$m.text` is the expression in text notation, its display settings applied as `latex`'s are, with digits and signs in a subscript or a
 superscript written as Unicode subscripts and superscripts (`a² - b₂`), and a negative number in
 a fraction's numerator written in front (`2/3 - 3 x/4`). A text written to `text` is read in text
 notation, Unicode subscripts and superscripts included, and changes the math (PROPERTIES-1.2).
@@ -478,11 +528,13 @@ doenetML: |
     <number name="a">-3</number>
     <p><math name="f">2/3 + $a x/4</math></p>
     <p><text extend="$m.latex"/></p>
+    <math name="r" displayDigits="5" padZeros>62.1</math>
 expect:
-    shows: '\frac{x}{y} -3 \frac{2}{3} - \frac{3 x}{4} \frac{x}{y}'
+    shows: '\frac{x}{y} -3 \frac{2}{3} - \frac{3 x}{4} \frac{x}{y} 62.100'
     references:
         - { ref: $m.text, value: x/y }
         - { ref: $f.text, value: 2/3 - 3 x/4 }
+        - { ref: $r.text, value: "62.100" }
 expectedFailures:
     cells:
         ref: "#2987"
@@ -491,6 +543,7 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $m.text is"
             - "after the load: $f.text is"
+            - "after the load: $r.text is"
             - 'after the load: unexpected error cells-unknown-prop at "$m.latex"'
 ```
 

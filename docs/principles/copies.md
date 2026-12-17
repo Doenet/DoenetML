@@ -42,6 +42,7 @@ a reload (SAVING-2.1).
 |---|---|
 | `<p name="p">a <math>x+1</math></p><p copy="$p"/>` | shows `a x + 1 a x + 1` |
 | `<text name="t">a</text><textInput name="ti" bindValueTo="$t"/><text copy="$t"/>` | shows `a [a] a`. Type `b` in `ti`: `b [b] a` |
+| `<math name="m"/><mathInput name="mi" bindValueTo="$m"/><p><math copy="$m"/></p>` | shows `＿ [] ＿`. Type `5x` in `mi`: `5 x [5x] ＿`, and the same after a reload |
 | `<mathInput name="mi" prefill="1"/><booleanInput name="b"/><conditionalContent condition="$b"><mathInput copy="$mi"/></conditionalContent>` | shows `[1] [false]`. Type `5` in `mi`, then check `b`: `[5] [true] [1]` |
 | `<p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copy="$s"/></p>` | shows `«a» «b»`, two draws of their own; the same after a reload |
 | `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence name="c" copy="$s" numToSelect="4"/></p><p><sum>$c</sum></p>` | shows `«a» «b» 10`: the copy picks all four |
@@ -80,6 +81,29 @@ steps:
       name: ti
       value: b
       expect: { shows: "b [b] a" }
+```
+
+```yaml case
+name: "a copy of a math with no content is not linked to it: a change and a reload don't reach it"
+doenetML: |
+    <math name="m"/>
+    <mathInput name="i" bindValueTo="$m"/>
+    <p><math copy="$m"/></p>
+expect: { shows: "＿ [] ＿" }
+steps:
+    - do: typeMath
+      name: i
+      value: "5x"
+      expect: { shows: "5 x [5x] ＿" }
+    - do: reload
+      expect: { shows: "5 x [5x] ＿" }
+expectedFailures:
+    cells:
+        ref: "#3486"
+        reason: "the copy is another math with the same text, so it shares the value written to the source"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
 ```
 
 ```yaml case

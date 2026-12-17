@@ -34,6 +34,7 @@ coordinates, and a vector its displacement, shown as a tuple.
 | `<vector name="v" tail="(1,1)" head="(2,4)"/><text>$v</text>` | shows `(1, 3) (1, 3)`: its displacement |
 | `<number name="n">2</number><sequence length="$n"/>` | shows `2 1, 2` |
 | `<number name="n">3</number><p><math>$n+1</math></p>` | shows `3 3 + 1` |
+| `<point name="P">(1,2)</point><p><math simplify>2$P</math> <math>$P + 1</math></p>` | shows `(1, 2) (2, 4) (1, 2) + 1` |
 
 **Exceptions.** A value of a type the place can't read (a boolean in a math, a text in a boolean)
 is a type mix: VALUES-1.4. A text's notation, read as math: VALUES-2.7. How it is displayed:
@@ -95,6 +96,12 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0107 at "<text>$v</text>"'
+```
+
+```yaml case
+name: a point in a math is its coordinates
+doenetML: <point name="P">(1,2)</point><p><math simplify>2$P</math>|<math>$P + 1</math></p>
+expect: { shows: "( 1, 2 ) ( 2, 4 )|( 1, 2 ) + 1" }
 ```
 
 ```yaml case

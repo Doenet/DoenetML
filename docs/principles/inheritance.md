@@ -847,7 +847,7 @@ authors ask for one.
 | `<group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>` | shows `x y x, y 3 2` |
 | `<list hide="false"><math hide>1</math><math>2</math></list>` | shows `2` |
 | `<graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>` | shows `[graph] (1, 2) [graph] 2 3` |
-| `<setup><styleDefinition styleNumber="2" textColor="green"/></setup><mathInput name="sn" prefill="1"/><p><math name="a">x</math> <math name="b" styleNumber="$sn">y</math></p>` | `$a.textColor` is `black`, and `$b.textStyleDescription` is style 1's, `blue`, until `2` is typed in `sn`: `green` |
+| `<setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup><mathInput name="sn" prefill="1"/><p><math name="a">x</math> <math name="b" styleNumber="$sn">y</math></p>` | `$a.textColor` is `black`, `$a.backgroundColor` is `none`, and `$b.textStyleDescription` is style 1's, `blue`, until `2` is typed in `sn`: `green`; and with `3`, `red with a blue background`, `$b.backgroundColor` `blue` |
 
 **Exceptions.** `fixed` and `fixLocation` through a reference: INHERITANCE-1.6. Each attribute
 through a reference: INHERITANCE-2.4. What a style draws: INHERITANCE-1.11. Display settings and a value: INHERITANCE-1.8. Values that are
@@ -1494,13 +1494,14 @@ expectedFailures:
 ```yaml case
 name: a math reports the text color of its style, one defined in setup, and of a styleNumber that changes
 doenetML: |
-    <setup><styleDefinition styleNumber="2" textColor="green"/></setup>
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup>
     <mathInput name="sn" prefill="1"/>
     <p><math name="a">x</math>|<math name="b" styleNumber="$sn">y</math></p>
 expect:
     shows: "[1] x|y"
     references:
         - { ref: $a.textColor, value: black }
+        - { ref: $a.backgroundColor, value: none }
         - { ref: $b.textStyleDescription, value: blue }
 steps:
     - do: typeMath
@@ -1512,16 +1513,29 @@ steps:
               - { ref: $a.textColor, value: black }
               - { ref: $b.textColor, value: green }
               - { ref: $b.textStyleDescription, value: green }
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          shows: "[3] x|y"
+          references:
+              - { ref: $b.textColor, value: red }
+              - { ref: $b.backgroundColor, value: blue }
+              - { ref: $b.textStyleDescription, value: red with a blue background }
 expectedFailures:
     cells:
         ref: "#2983"
-        reason: "textColor and textStyleDescription have no value"
+        reason: "textColor, backgroundColor and textStyleDescription have no value"
         fails:
             - "after the load: $a.textColor is"
+            - "after the load: $a.backgroundColor is"
             - "after the load: $b.textStyleDescription is"
             - "after step 1 (typeMath): $a.textColor is"
             - "after step 1 (typeMath): $b.textColor is"
             - "after step 1 (typeMath): $b.textStyleDescription is"
+            - "after step 2 (typeMath): $b.textColor is"
+            - "after step 2 (typeMath): $b.backgroundColor is"
+            - "after step 2 (typeMath): $b.textStyleDescription is"
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's

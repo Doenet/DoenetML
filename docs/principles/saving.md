@@ -149,7 +149,7 @@ the rest (DIAGNOSTICS-2.6).
 | `<mathInput name="mi"/><textInput name="ti"/><booleanInput name="bi"/><p>$mi, $ti, $bi</p>` | type `x+1` in `mi`, `hello` in `ti`, check `bi`: `[x+1] [hello] [true] x+1, hello, true`. A reload: the same |
 | `<number name="n">1</number><updateValue name="u" target="$n" newValue="$n+1"/>` | click `u` twice: `3`. A reload: `3`. Click `u`: `4` |
 | `<mathInput name="mi" prefill="1"/><p>$mi + 1 = <math simplify>$mi + 1</math></p>` | type `3` in `mi`: `[3] 3 + 1 = 4`. A reload: the same |
-| `<math name="m"/><mathInput name="mi" bindValueTo="$m"/>` | type `x+1` in `mi`: `x + 1 [x+1]`. A reload: the same |
+| `<math name="m"/><mathInput name="mi" bindValueTo="$m"/><p><math extend="$m"/></p>` | type `x+1` in `mi`: `x + 1 [x+1] x + 1`. A reload: the same |
 
 **Exceptions.** An answer's credit through a reload: ANSWERS-1.1. A component's index, which
 isn't what the reader sees: the Tier 3 note below. A reload into an edited document: the Tier 3
@@ -247,14 +247,15 @@ name: a math with no content, changed through an input, reloads changed
 doenetML: |
     <math name="m"/>
     <mathInput name="i" bindValueTo="$m"/>
-expect: { shows: "＿ []" }
+    <p><math extend="$m"/></p>
+expect: { shows: "＿ [] ＿" }
 steps:
     - do: typeMath
       name: i
       value: "x+1"
-      expect: { shows: "x + 1 [x + 1]" }
+      expect: { shows: "x + 1 [x + 1] x + 1" }
     - do: reload
-      expect: { shows: "x + 1 [x + 1]" }
+      expect: { shows: "x + 1 [x + 1] x + 1" }
 ```
 
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
