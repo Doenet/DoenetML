@@ -5,8 +5,17 @@ import { PanelAttributes, sideBySideLayout } from "./_layout";
 import { elementChildren, storedElement } from "./_layout-store";
 import "./side-by-side.css";
 
+/** What the JavaScript core sends: the layout resolved by its state
+ * variables. */
+type Resolved = {
+    widths: number[];
+    margins?: number[];
+    gapWidth?: number;
+    vAligns?: string[];
+};
+
 type SideBySideData = {
-    props: PanelAttributes & {
+    props: (PanelAttributes | Resolved) & {
         /** The `<sbsGroup>` it sits in, by its element id: its widths,
          * margins and alignments are the group's where it gives none. */
         sbsGroup?: number | null;
@@ -64,16 +73,26 @@ export const SideBySide: BasicComponentWithPassthroughChildren<
     // Its panels are its element children: text beside them is no panel,
     // as the core counts its component children.
     const numPanels = elementChildren(node).length;
+    const props = node.data.props;
     const { widths, margins, gapWidth, valigns } = React.useMemo(
         () =>
-            sideBySideLayout(
-                node.data.props,
-                numPanels,
-                group.attributes,
-                // At least its own: the group's widest side-by-side.
-                Math.max(numPanels, group.panels),
-            ),
-        [node.data.props, numPanels, group.attributes, group.panels],
+            // The cells core sends the attributes as written, with the
+            // group it sits in; the JavaScript core, the layout resolved.
+            "sbsGroup" in props
+                ? sideBySideLayout(
+                      props as PanelAttributes,
+                      numPanels,
+                      group.attributes,
+                      // At least its own: the group's widest side-by-side.
+                      Math.max(numPanels, group.panels),
+                  )
+                : {
+                      widths: (props as Resolved).widths ?? [],
+                      margins: (props as Resolved).margins ?? [0, 0],
+                      gapWidth: (props as Resolved).gapWidth ?? 0,
+                      valigns: (props as Resolved).vAligns ?? [],
+                  },
+        [props, numPanels, group.attributes, group.panels],
     );
     const [marginStart, marginEnd] = margins;
 

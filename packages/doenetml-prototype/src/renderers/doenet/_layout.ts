@@ -289,7 +289,7 @@ export type CellAttributes = {
     halign?: Written;
     bottomBorder?: Written;
     endBorder?: Written;
-    colSpan?: Written;
+    colSpan?: Written | number;
 };
 
 /** One `<column>`'s settings: each null when not written (or no value). */
@@ -312,7 +312,8 @@ export function columnSpec(c: ColumnAttributes): ColumnSpec {
 /** How many columns a cell covers: a whole number from 1 to
  * `MAX_COLSPAN`. */
 export function colSpanOf(cell: CellAttributes): number {
-    const n = cell.colSpan == null ? 1 : Number(cell.colSpan.trim());
+    // A number from the JavaScript core, which resolves it itself.
+    const n = cell.colSpan == null ? 1 : Number(String(cell.colSpan).trim());
     return Number.isInteger(n) && n > 0 ? Math.min(n, MAX_COLSPAN) : 1;
 }
 

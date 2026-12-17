@@ -52,6 +52,104 @@ async function render(source: string) {
     return page;
 }
 
+/** The page a flat DAST of `elements` draws, its root element first. */
+function renderElements(elements: unknown[]) {
+    store.dispatch(
+        _dastReducerActions._setFlatDastRoot({
+            type: "root",
+            children: [{ id: 0, annotation: "original" }],
+            elements,
+        } as any),
+    );
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(
+        <Provider store={store}>
+            <Element id={0} ancestors="" annotation="original" />
+        </Provider>,
+    );
+    return page;
+}
+
+/** An element of a hand-made flat DAST. */
+function el(id: number, name: string, props: object, children: number[] = []) {
+    return {
+        type: "element",
+        name,
+        children: children.map((c) => ({ id: c, annotation: "original" })),
+        data: { id, props },
+    };
+}
+
+describe("the JavaScript core's layout, sent resolved", () => {
+    it("draws a division boxed as it says", () => {
+        const page = renderElements([
+            el(0, "division", {
+                divisionType: "section",
+                boxed: true,
+                collapsible: false,
+                open: true,
+                title: null,
+                titlePrefix: "",
+                codeNumber: "",
+                xrefLabel: { label: "Section" },
+            }),
+        ]);
+        expect(page.querySelector(".division")!.classList).toContain("boxed");
+    });
+
+    it("draws a side-by-side, a tabular, its rows and cells as resolved", () => {
+        const page = renderElements([
+            el(0, "document", {}, [1, 4]),
+            el(
+                1,
+                "sideBySide",
+                {
+                    widths: [30, 60],
+                    margins: [0, 0],
+                    gapWidth: 10,
+                    vAligns: ["bottom", "top"],
+                },
+                [2, 3],
+            ),
+            el(2, "p", {}),
+            el(3, "p", {}),
+            el(
+                4,
+                "tabular",
+                { width: { size: 50, isAbsolute: false }, topBorder: "minor" },
+                [5],
+            ),
+            el(5, "row", { startBorder: "minor", vAlign: "top" }, [6]),
+            el(6, "cell", {
+                bottomBorder: "major",
+                endBorder: "none",
+                colSpan: 2,
+                hAlign: "center",
+                header: true,
+            }),
+        ]);
+        const panels = [...page.querySelector(".side-by-side")!.children].map(
+            (p) => (p as HTMLElement).style,
+        );
+        expect(panels.map((p) => p.flex)).toEqual(["0 0 30%", "0 0 60%"]);
+        expect(panels[0].alignSelf).toBe("flex-end");
+        const table = page.querySelector("table")!;
+        expect(table.style.width).toBe("50%");
+        expect(table.classList).toContain("border-top-minor");
+        expect([...page.querySelector("tr")!.classList]).toEqual([
+            "border-inline-start-minor",
+            "vertical-align-top",
+        ]);
+        const cell = page.querySelector("th")!;
+        expect(cell.getAttribute("colspan")).toBe("2");
+        expect([...cell.classList]).toEqual([
+            "border-bottom-major",
+            "border-inline-end-none",
+            "text-align-center",
+        ]);
+    });
+});
+
 describe("the layout containers", () => {
     it("draws a side-by-side's panels with its group's widths and margins", async () => {
         const page = await render(`<sbsGroup widths="30% 70%" margins="5%">

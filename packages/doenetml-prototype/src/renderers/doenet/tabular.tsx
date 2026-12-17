@@ -33,6 +33,18 @@ type TabularData = {
     };
 };
 
+/** What the JavaScript core sends: a tabular's layout resolved by its
+ * state variables. */
+type Resolved = {
+    width?: { size: number | string; isAbsolute: boolean };
+    height?: { size: number | string; isAbsolute: boolean } | null;
+    topBorder?: string;
+    columnSpecs?: {
+        width: { size: number | string; isAbsolute: boolean } | null;
+        topBorder: string | null;
+    }[];
+};
+
 /** A tabular with no `<column>`s, the same array each draw. */
 const NO_COLUMNS: ColumnAttributes[] = [];
 
@@ -149,7 +161,12 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     const columns = props.columns ?? NO_COLUMNS;
     const rows = useRowCells(elementChildren(node));
     const { width, height, topBorder, columnSpecs } = React.useMemo(
-        () => tabularLayout(props, columns, rows),
+        () =>
+            // The cells core sends the attributes as written, with its
+            // columns'; the JavaScript core, its layout resolved.
+            "columns" in props
+                ? tabularLayout(props, columns, rows)
+                : (props as unknown as Resolved),
         [props, columns, rows],
     );
     const context = React.useMemo(
@@ -161,14 +178,15 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
             <table
                 id={htmlId}
                 style={{
-                    width: sizeToCSS(width),
+                    width: sizeToCSS(width ?? undefined),
                     height: sizeToCSS(height ?? undefined),
                 }}
                 className={classNames({
-                    [`border-top-${topBorder}`]: topBorder !== "none",
+                    [`border-top-${topBorder}`]:
+                        !!topBorder && topBorder !== "none",
                 })}
             >
-                {columnSpecs.length ? (
+                {columnSpecs?.length ? (
                     <colgroup>
                         {columnSpecs.map((spec, i) => (
                             <col

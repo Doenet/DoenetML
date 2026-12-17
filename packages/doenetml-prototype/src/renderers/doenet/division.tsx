@@ -92,12 +92,17 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     const displayName = `${xrefLabel?.label ?? ""}${
         codeNumber ? ` ${codeNumber}.` : ""
     }`;
+    // The cells core sends `boxed` as written, with its cascade's
+    // `boxAll`; the JavaScript core, whether it is boxed.
+    const boxedProp: unknown = node.data.props.boxed;
     const boxed =
-        divisionBoxed(
-            node.data.props.divisionType ?? elmType,
-            node.data.props.boxed,
-            node.data.props.cascadeBoxAll,
-        ) || node.data.props.collapsible;
+        (typeof boxedProp === "boolean"
+            ? boxedProp
+            : divisionBoxed(
+                  node.data.props.divisionType ?? elmType,
+                  node.data.props.boxed,
+                  node.data.props.cascadeBoxAll,
+              )) || node.data.props.collapsible;
 
     const title =
         titleElmId != null ? (
