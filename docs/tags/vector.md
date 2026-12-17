@@ -142,6 +142,35 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an x giving two components and a head with three give no value, and a tail that isn't coordinates gives only its own warning
+doenetML: |
+    <vector name="a" x="3" head="(5,6,7)"/>
+    <vector name="b" x="3" tail="[1,2]"/>
+expect:
+    shows: "＿ ( 3, 0 )"
+    diagnostics:
+        - level: warning
+          marks: <vector name="a" x="3" head="(5,6,7)"/>
+          quotes: ["`x`", "`head`", "`z`"]
+          code: doenet-w0008
+        - level: warning
+          marks: tail="[1,2]"
+expectedFailures:
+    js:
+        ref: "#3426"
+        reason: "with x written, the vector shows (3, 0), though the warning says it has no value"
+        fails:
+            - 'after the load: shows'
+    cells:
+        ref: "#2989"
+        reason: "a vector has two coordinates: three are an error, cells-bad-math"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no warning at'
+            - 'after the load: unexpected error cells-bad-math at'
+```
+
+```yaml case
 name: a part written from another of the vector's own parts follows it
 doenetML: |
     <graph>
@@ -992,6 +1021,46 @@ expectedFailures:
             - 'after step 4 (drag): renders v: head is'
 ```
 
+```yaml case
+name: a z written on a vector of a point in the plane stays its own when dragged, and a vector of one dimension drags along its axis
+doenetML: |
+    <graph>
+      <point name="Q">(1,2)</point>
+      <vector name="v" z="7">$Q</vector>
+      <vector name="w">(7)</vector>
+    </graph>
+expect:
+    references:
+        - { ref: $v.displacement, value: "(1,2,7)" }
+        - { ref: $w.x, value: 7 }
+steps:
+    - do: drag
+      name: v
+      to: [4, 5]
+      expect:
+          renders:
+              Q: { coords: [4, 5] }
+          references:
+              - { ref: $v.displacement, value: "(4,5,7)" }
+    - do: drag
+      name: w
+      to: [3, 6]
+      expect:
+          references:
+              - { ref: $w.x, value: 3 }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a vector has two coordinates: z is refused, and one coordinate is an error, cells-bad-math"
+        fails:
+            - '$v.displacement is'
+            - 'unexpected error cells-unsupported-attribute at'
+            - 'unexpected error cells-bad-math at'
+            - '$w.x is'
+            - 'after step 2 (drag): Error: no drag for a <_error>'
+```
+
+
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end
 
 **Statement.** `draggable="false"` refuses the reader's drag of the whole vector, and
@@ -1260,6 +1329,37 @@ expectedFailures:
         fails:
             - 'after the load: $v.xs[1] is'
             - 'after the load: $v.xs[2] is'
+```
+
+```yaml case
+name: xs gives a function the components, and a change to an item of xs changes the displacement
+doenetML: |
+    <function name="f" variables="x y">x+y</function>
+    <graph><vector name="v" xs="3 4" tail="(1,1)"/></graph>
+    <p name="p"><m>$$f($v.xs)</m> <m>$$f($v.x, $v.y)</m></p>
+    <updateValue name="u" target="$v.xs[1]" newValue="5"/>
+expect:
+    shows: "[graph: vector] 7 7"
+    renders:
+        v: { tail: [1, 1], head: [4, 5] }
+steps:
+    - do: click
+      name: u
+      expect:
+          renders:
+              v: { tail: [1, 1], head: [6, 5] }
+          references:
+              - { ref: $v.displacement, value: "(5,4)" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a vector has no xs property: an error box, and the updateValue changes nothing"
+        fails:
+            - 'after the load: shows'
+            - 'cells-unknown-prop at'
+            - 'after step 1 (click): renders v: head is'
+            - 'after step 1 (click): $v.displacement is'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at'
 ```
 
 ```yaml case
