@@ -235,7 +235,7 @@ function hasIndexBelowOne(path: any[] | null | undefined): boolean {
  * warnings, as it may name something as the document runs
  * (`refResolutionDependencies.ts`).
  */
-function unresolvedReferenceError(
+export function unresolvedReferenceError(
     node: {
         code?: string;
         unresolvedPath?: any[] | null;
@@ -290,7 +290,7 @@ function unresolvedReferenceError(
  * and which has an index in that part or a later one (`$s.g[1]` of a section
  * `s` holding that group), is not proved to name nothing.
  */
-function mayNameSomething(
+export function mayNameSomething(
     node: { code?: string; unresolvedPath?: any[] | null },
     documentNames: () => Set<string>,
 ): boolean {
@@ -312,7 +312,7 @@ function mayNameSomething(
  * (`mayNameSomething`): `doenet-w0104`, quoting the whole reference, as the
  * worker quotes one it fails to resolve itself.
  */
-function unresolvedReferenceWarning(
+export function unresolvedReferenceWarning(
     node: {
         unresolvedPath?: any[] | null;
         position?: any;
