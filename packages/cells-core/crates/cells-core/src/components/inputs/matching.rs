@@ -365,7 +365,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         let as_math: Vec<Port> = response_order
             .iter()
-            .map(|&p| wiring.hidden(Source::computed(OpSpec::Sym(SymKind::NumberAsMath), vec![p])))
+            .map(|&p| {
+                wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::NumberAsMath),
+                    vec![p],
+                ))
+            })
             .collect();
         Source::computed(
             OpSpec::Sym(SymKind::ListOf {

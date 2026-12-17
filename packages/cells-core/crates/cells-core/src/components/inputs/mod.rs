@@ -12,8 +12,8 @@ pub mod text_input;
 pub(crate) mod trigger_set;
 pub mod update_value;
 // parsons group
-pub(crate) mod parsons;
 pub(crate) mod matching;
+pub(crate) mod parsons;
 pub(crate) mod pretzel;
 // structure-pages group
 pub(crate) mod animate_from_sequence;
