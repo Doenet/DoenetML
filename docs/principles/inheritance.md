@@ -847,6 +847,7 @@ authors ask for one.
 | `<group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>` | shows `x y x, y 3 2` |
 | `<list hide="false"><math hide>1</math><math>2</math></list>` | shows `2` |
 | `<graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>` | shows `[graph] (1, 2) [graph] 2 3` |
+| `<setup><styleDefinition styleNumber="2" textColor="green"/></setup><mathInput name="sn" prefill="1"/><p><math name="a">x</math> <math name="b" styleNumber="$sn">y</math></p>` | `$a.textColor` is `black`, and `$b.textStyleDescription` is style 1's, `blue`, until `2` is typed in `sn`: `green` |
 
 **Exceptions.** `fixed` and `fixLocation` through a reference: INHERITANCE-1.6. Each attribute
 through a reference: INHERITANCE-2.4. What a style draws: INHERITANCE-1.11. Display settings and a value: INHERITANCE-1.8. Values that are
@@ -1488,6 +1489,39 @@ expectedFailures:
             - "after step 1 (typeMath): $P.backgroundColor is"
             - "after step 1 (typeMath): $P.textStyleDescription is"
             - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
+```
+
+```yaml case
+name: a math reports the text color of its style, one defined in setup, and of a styleNumber that changes
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/></setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><math name="a">x</math>|<math name="b" styleNumber="$sn">y</math></p>
+expect:
+    shows: "[1] x|y"
+    references:
+        - { ref: $a.textColor, value: black }
+        - { ref: $b.textStyleDescription, value: blue }
+steps:
+    - do: typeMath
+      name: sn
+      value: "2"
+      expect:
+          shows: "[2] x|y"
+          references:
+              - { ref: $a.textColor, value: black }
+              - { ref: $b.textColor, value: green }
+              - { ref: $b.textStyleDescription, value: green }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor and textStyleDescription have no value"
+        fails:
+            - "after the load: $a.textColor is"
+            - "after the load: $b.textStyleDescription is"
+            - "after step 1 (typeMath): $a.textColor is"
+            - "after step 1 (typeMath): $b.textColor is"
+            - "after step 1 (typeMath): $b.textStyleDescription is"
 ```
 
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
@@ -2244,6 +2278,7 @@ reference sits in.
 | `<number name="n" displayDigits="2">3.14159</number><p>$n</p><number extend="$n"/><p>$n.value</p>` | shows `3.1 3.1 3.1 3.1` |
 | `<number name="n" displayDigits="2">3.14159</number><number displayDigits="4">$n+1</number>` | shows `3.1 4.142` |
 | `<section displayDigits="3"><number name="n">3.14159</number><number name="m" displayDigits="2">2.71828</number><p>$m</p></section>` | shows `3.14 2.7 2.7` |
+| `<math name="m" displayDigits="2">8.5203</math><p><math extend="$m"/> <math extend="$m.value"/> <math extend="$m.value" displayDigits="5"/> $m <math>$m</math></p>` | shows `8.5 8.5 8.5 8.5203 8.5 8.5` |
 
 **Exceptions.** What a property keeps: PROPERTIES-1.1. A component whose whole content is one value
 takes that value's settings: VALUES-2.1.
@@ -2304,6 +2339,14 @@ expectedFailures:
         fails:
             - 'after the load: p1 shows'
             - 'after the load: p3 shows'
+```
+
+```yaml case
+name: a math's display settings follow an extend, its value and a reference
+doenetML: |
+    <math name="m" displayDigits="2">8.5203</math>
+    <p><math extend="$m"/>|<math extend="$m.value"/>|<math extend="$m.value" displayDigits="5"/>|$m|<math>$m</math></p>
+expect: { shows: "8.5 8.5|8.5|8.5203|8.5|8.5" }
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it

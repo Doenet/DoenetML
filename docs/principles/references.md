@@ -2202,6 +2202,7 @@ content. An extend of a property is the property's value.
 | Written | Result |
 |---|---|
 | `<math name="m" simplify>x+x</math><p><math extend="$m" simplify="none"/> <math extend="$m.value" simplify="none"/></p>` | shows `2x x + x 2x` |
+| `<math name="m" splitSymbols="false" functionSymbols="h">xy + h(x)</math><p><math extend="$m"/> <math extend="$m" splitSymbols="true"/> <math extend="$m" functionSymbols="g"/> <math extend="$m.value"/></p>` | shows `xy + h(x) xy + h(x) x y + h(x) xy + h x xy + h(x)`: `xy` one symbol where `splitSymbols` is false |
 
 **Why.** An extend means "the same definition, my attributes"; a property means "that value".
 
@@ -2215,6 +2216,20 @@ content. An extend of a property is the property's value.
 name: an extend reads the source's content with its own simplify; a property's extend is its value
 doenetML: <math name="m" simplify>x+x</math><p><math extend="$m" simplify="none"/> <math extend="$m.value" simplify="none"/></p>
 expect: { shows: 2x x + x 2x }
+```
+
+```yaml case
+name: an extend of a math reads its content again with its own splitSymbols and functionSymbols; a property doesn't
+doenetML: |
+    <math name="m" splitSymbols="false" functionSymbols="h">xy + h(x)</math>
+    <p><math extend="$m"/>|<math extend="$m" splitSymbols="true"/>|<math extend="$m" functionSymbols="g"/>|<math extend="$m.value"/></p>
+expect: { shows: '\operatorname{xy} + h(x) \operatorname{xy} + h(x)|x y + h(x)|\operatorname{xy} + h x|\operatorname{xy} + h(x)' }
+expectedFailures:
+    cells:
+        ref: "#3472"
+        reason: "an extend keeps the source's reading, whatever splitSymbols it writes"
+        fails:
+            - "after the load: shows"
 ```
 
 ---

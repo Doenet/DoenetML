@@ -620,6 +620,7 @@ settings the value showed, and attributes written on the copy still apply.
 | `<graph><point name="P">(1,2)</point></graph><p><math copy="$P.x"/></p>` | shows `[graph] 1` |
 | `<list name="l" type="number" displayDigits="2">3.14159 2.71828</list><p><number copy="$l[2]"/></p>` | shows `3.1, 2.7 2.7` |
 | `<number name="n">3.14159</number><p><number copy="$n.value" displayDigits="2"/></p>` | shows `3.14 3.1` |
+| `<math name="m" simplify>x+x</math><p><math name="c" copy="$m.value"/></p>` | shows `2x 2x` |
 
 **Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
 
@@ -650,6 +651,25 @@ expect: { shows: "3.1, 2.7 2.7" }
 name: an attribute written on a copy of a property applies
 doenetML: <number name="n">3.14159</number><p><number copy="$n.value" displayDigits="2"/></p>
 expect: { shows: 3.14 3.1 }
+```
+
+```yaml case
+name: a math copy of a math's value holds the value
+doenetML: |
+    <math name="m" simplify>x+x</math>
+    <p><math name="c" copy="$m.value"/></p>
+expect:
+    shows: "2 x 2 x"
+    references:
+        - { ref: $c, value: 2x }
+expectedFailures:
+    cells:
+        ref: "#3477"
+        reason: "a copy of a math's value as a math is unsupported"
+        fails:
+            - "after the load: shows"
+            - "after the load: $c is"
+            - 'after the load: unexpected error cells-unsupported at "<math name=\"c\" copy=\"$m.value\"/>"'
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag

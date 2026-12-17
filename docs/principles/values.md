@@ -33,6 +33,7 @@ coordinates, and a vector its displacement, shown as a tuple.
 | `<point name="P">(1,2)</point><text>$P</text>` | shows `(1, 2) (1, 2)` |
 | `<vector name="v" tail="(1,1)" head="(2,4)"/><text>$v</text>` | shows `(1, 3) (1, 3)`: its displacement |
 | `<number name="n">2</number><sequence length="$n"/>` | shows `2 1, 2` |
+| `<number name="n">3</number><p><math>$n+1</math></p>` | shows `3 3 + 1` |
 
 **Exceptions.** A value of a type the place can't read (a boolean in a math, a text in a boolean)
 is a type mix: VALUES-1.4. A text's notation, read as math: VALUES-2.7. How it is displayed:
@@ -94,6 +95,18 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0107 at "<text>$v</text>"'
+```
+
+```yaml case
+name: a number reference in a math is one operand, not added up
+doenetML: <number name="n">3</number><p><math>$n+1</math></p>
+expect: { shows: "3 3 + 1" }
+expectedFailures:
+    cells:
+        ref: "#3471"
+        reason: "a math of numbers is added up, as a number would be"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-1.5: what is written inside a value component is part of its value

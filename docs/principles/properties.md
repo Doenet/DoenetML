@@ -155,6 +155,7 @@ way.
 | `<point name="P">(1,2)</point><math extend="$P.x" name="x"/><mathInput name="mi" bindValueTo="$x"/>` | shows `(1, 2) 1 [1]`; typing `5` into `mi` shows `(5, 2) 5 [5]` |
 | `<point name="P" fixed>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>` | shows `(1, 2) [1]`; typing `5` into `mi` changes nothing |
 | `<point name="P" fixLocation>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>` | shows `(1, 2) [1]`; typing `5` into `mi` changes nothing |
+| `<math name="w">(x,y)</math><mathInput name="mi" bindValueTo="$w.x"/>` | shows `(x, y) [x]`; clearing `mi` shows `(＿, y) []`, and typing `q` into it `(q, y) [q]` |
 
 **Exceptions.**
 - What refuses a change (`fixed`, `fixLocation`): INTERACTION-1.5, INHERITANCE-1.1, INHERITANCE-1.2.
@@ -231,6 +232,25 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
+```
+
+```yaml case
+name: an input bound to an entry of a math changes that entry, to a blank too
+doenetML: |
+    <math name="w">(x,y)</math>
+    <math extend="$w.value"/>
+    <math extend="$w"/>
+    <mathInput name="i" bindValueTo="$w.x"/>
+expect: { shows: "( x, y ) ( x, y ) ( x, y ) [x]" }
+steps:
+    - do: typeMath
+      name: i
+      value: ""
+      expect: { shows: "( ＿, y ) ( ＿, y ) ( ＿, y ) []" }
+    - do: typeMath
+      name: i
+      value: "q"
+      expect: { shows: "( q, y ) ( q, y ) ( q, y ) [q]" }
 ```
 
 ### PROPERTIES-1.3: a property after a property is a property of the value so far
