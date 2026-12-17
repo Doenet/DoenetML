@@ -139,6 +139,9 @@ pub struct Built {
     /// The answer whose credit each input shows (`Document::input_answer`),
     /// by input, made on first use.
     input_answers: std::sync::OnceLock<Vec<Option<CompIdx>>>,
+    /// The inputs that keep an edit apart from their value (an
+    /// `immediateBase`, SAVING-2.4), made on first use.
+    pub(crate) edit_inputs: std::sync::OnceLock<Vec<CompIdx>>,
 }
 
 impl std::ops::Deref for Document {
@@ -226,6 +229,7 @@ impl Built {
             pressed: Vec::new(),
             watches: std::sync::OnceLock::new(),
             input_answers: std::sync::OnceLock::new(),
+            edit_inputs: std::sync::OnceLock::new(),
         };
         built.sticky = built.sticky_tables();
         built.interactive = built.interactive_bits();

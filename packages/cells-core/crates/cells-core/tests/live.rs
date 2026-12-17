@@ -259,8 +259,12 @@ fn census() {
     // A value list's `maxNumber` and a repeat's `numItems` are props
     // (#2866): 1 more, dead.
     // An input's `hide`, a display setting (ADR 0071), which a choice's
-    // interface stand-in chooses among the cases' too: 1 more, dead.
-    assert!(golden[0] <= 200 && golden[1] == 349, "{golden:?}");
+    // interface stand-in chooses among the cases' too: 1 more, dead. A
+    // text input and a math input keep the edit being typed apart from
+    // their value (#3277): the edit, the value it was typed over, whether
+    // they typed, and `immediateValue` with its two operators, 27 more in
+    // all, a text input's live since its renderer draws it.
+    assert!(golden[0] <= 200 && golden[1] == 376, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
