@@ -1,7 +1,8 @@
 /**
  * The cells core behind the `HeadlessCore` interface (`./headless.ts`): what
- * the principle cases rely on beyond the cases themselves, which run it on
- * every case (`doenetml-worker-javascript/src/test/principles`).
+ * a headless caller relies on beyond what a document shows. The principle
+ * cases don't run this `HeadlessCore`: they run the cells core through the
+ * core API (`doenetml-core/src/headless.ts`).
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";

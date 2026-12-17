@@ -185,16 +185,39 @@ fn every_gap_from_the_current_core_is_listed() {
             ));
         }
     }
-    for l in &listed {
-        if !gaps.iter().any(|g| covers(&l.entry, g)) {
+    let stale: Vec<&Listed> = listed
+        .iter()
+        .filter(|l| !gaps.iter().any(|g| covers(&l.entry, g)))
+        .collect();
+    if std::env::var_os("SCHEMA_GAPS_PRUNE").is_some() {
+        // Drop the lines that are no gap any more, and keep every other.
+        let path = repo_root().join("schema-gaps.txt");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let kept: String = text
+            .lines()
+            .enumerate()
+            .filter(|(i, _)| !stale.iter().any(|l| l.line == i + 1))
+            .map(|(_, line)| format!("{line}\n"))
+            .collect();
+        std::fs::write(path, kept).unwrap();
+    } else {
+        for l in &stale {
             problems.push(format!(
                 "schema-gaps.txt:{}: `{}` is no gap any more: remove the line",
                 l.line, l.entry
             ));
         }
+        if !stale.is_empty() {
+            problems.push(PRUNE_HINT.to_string());
+        }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+/// How to drop every line that is no gap any more in one step.
+const PRUNE_HINT: &str = "To remove every line that is no gap any more, run \
+    `SCHEMA_GAPS_PRUNE=1 cargo test -p cells-core --features testing --test schema` \
+    in packages/cells-core and commit schema-gaps.txt.";
 
 #[test]
 fn every_tag_an_author_writes_is_an_element() {
