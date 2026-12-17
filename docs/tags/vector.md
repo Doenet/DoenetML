@@ -416,8 +416,8 @@ steps:
               - { level: info, marks: '<vector name="v" x="3">$ml[$i]</vector>', code: doenet-w0202 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a vector's content of unknown size beside x is an error (arity mismatch)"
+        ref: "#3444"
+        reason: "a vector's content of unknown size is an error (arity mismatch)"
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error cells-arity-mismatch at'
@@ -436,7 +436,7 @@ expect:
         - { level: warning, marks: '<list name="lv" type="vector">(1,2) [5,6]</list>' }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3445"
         reason: 'unsupported: a <list type="vector">'
         fails:
             - "after the load: shows"
