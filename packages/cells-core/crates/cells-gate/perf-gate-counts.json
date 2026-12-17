@@ -144,20 +144,20 @@
       "cells": 3029,
       "changed": 1003,
       "instructions": 2002,
-      "kept_bytes": 3472839,
-      "load_allocs": 381262,
-      "load_bytes": 40766258,
-      "load_peak_bytes": 3238697,
+      "kept_bytes": 3472925,
+      "load_allocs": 381270,
+      "load_bytes": 40767013,
+      "load_peak_bytes": 3238847,
       "tick_bytes": 47966944
     },
     "symrepeat-10000": {
       "cells": 30028,
       "changed": 10003,
       "instructions": 20002,
-      "kept_bytes": 34780088,
-      "load_allocs": 3801795,
-      "load_bytes": 411448887,
-      "load_peak_bytes": 33636152,
+      "kept_bytes": 34780174,
+      "load_allocs": 3801803,
+      "load_bytes": 411449642,
+      "load_peak_bytes": 33636302,
       "tick_bytes": 479946823
     }
   }
