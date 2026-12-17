@@ -226,6 +226,14 @@ pub enum Error {
         "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
     )]
     MathListInList(String),
+    /// An item of a list, a sort or a shuffle that would make a list of
+    /// lists (`cells-list-of-lists`, LISTS-2.11): a `<group>` holding a list
+    /// or a collection, or a `<group>` of several where the entries are
+    /// values. The item shows the blank.
+    #[error(
+        "Lists of lists aren't supported yet: this `<group>` holds several values, so it can't be one item of the list. Write the list, or the values, without the `<group>`."
+    )]
+    ListOfLists,
     /// A comma outside brackets in a type's one math value, its content or
     /// an attribute (`doenet-e0098`, LISTS-1.7): the message says what to write
     /// instead (`one_value::comma_message`).

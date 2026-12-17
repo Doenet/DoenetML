@@ -267,6 +267,7 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
+            ListOfLists => "cells-list-of-lists",
             ListTypeUnknown(_) => "doenet-e0099",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",

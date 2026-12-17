@@ -176,6 +176,16 @@ impl Document {
                 c = p;
             }
             place = BoxPlace::Before;
+            // A list of values shows its entries, not the children they
+            // are read from: the box of an error at an item follows the
+            // list (DIAGNOSTICS-2.5, LISTS-2.11).
+            if let Some(p) = self.parent(c)
+                && rendered[p.index()]
+                && self.component_type(p).list_entry().is_some()
+            {
+                c = p;
+                place = BoxPlace::After;
+            }
         }
         let mut up = self.parent(c);
         while let Some(g) = up {
