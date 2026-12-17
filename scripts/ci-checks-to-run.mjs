@@ -1,26 +1,32 @@
 #!/usr/bin/env node
 // Which of CI's path-filtered checks a change can affect (the `Checks` job of
-// .github/workflows/ci.yml). Reads the changed files as a JSON array from the
-// environment variable CHANGED_FILES (dorny/paths-filter's `list-files:
-// json`), and writes `<check>=true|false` lines to $GITHUB_OUTPUT, or to
-// stdout without it.
+// .github/workflows/ci.yml). Lists the changed files itself, with `git diff
+// --name-only BASE HEAD` (BASE from the environment, `HEAD^1` by default: a
+// pull request's checkout is its merge commit, whose first parent is the
+// base), and writes `<check>=true|false` lines to $GITHUB_OUTPUT, or to
+// stdout without it. CHANGED_FILES, a JSON array, replaces the diff (for
+// trying it out).
 //
 // A check runs when a changed file is in a package its build reaches. That
-// set is the package's wireit dependencies, followed across packages
-// (`../utils:build`) from every script the package declares, so it follows
-// the build as packages change rather than a list kept by hand. It is meant
-// to be conservative: when in doubt, a check runs.
+// set is the package's wireit inputs, followed across packages from every
+// script the package declares: its dependencies (`../utils:build`) and the
+// files it reads from other packages (`../doenetml-iframe/src/...`). So it
+// follows the build as packages change rather than a list kept by hand. It
+// is meant to be conservative: when in doubt, a check runs.
 //
 // - Not a pull request (a push to main, a manual run): every check runs.
 // - A file outside `packages/` runs every check, unless it is documentation
 //   (`docs/`, a top-level Markdown file) or a changeset. The root
 //   `package.json`, the lockfile, `scripts/`, `.github/` and the Rust
 //   toolchain all reach every build.
-// - CHANGED_FILES missing or unreadable: every check runs.
+// - Any error (no git, a base it can't diff against, a package.json it can't
+//   read): every check runs, and the step still succeeds.
 //
-// Usage: CHANGED_FILES='["packages/lsp/src/x.ts"]' node scripts/ci-checks-to-run.mjs
+// Usage: node scripts/ci-checks-to-run.mjs            (in a PR's checkout)
+//        CHANGED_FILES='["packages/lsp/src/x.ts"]' EVENT_NAME=pull_request node scripts/ci-checks-to-run.mjs
 //        node scripts/ci-checks-to-run.mjs --self-test
 
+import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,6 +63,15 @@ function readGraph() {
                 const spec = typeof dep === "string" ? dep : dep.script;
                 // `../other:script` is another package; `:script` is this one.
                 const m = /^\.\.\/([^:/]+):/.exec(spec ?? "");
+                if (m) deps.add(m[1]);
+            }
+            // A file of another package the script reads directly
+            // (`../doenetml-iframe/src/shared-core-pool.ts`, imported by the
+            // standalone coordinator) makes that package an input too.
+            // `../../scripts/...` is outside packages/, which runs every
+            // check anyway.
+            for (const file of script.files ?? []) {
+                const m = /^!?\.\.\/([^/.][^/]*)\//.exec(file);
                 if (m) deps.add(m[1]);
             }
         }
@@ -104,6 +119,27 @@ export function checksToRun(files, graph = readGraph()) {
     return out;
 }
 
+/** The changed files of this pull request, or null (every check runs). */
+function changedFiles() {
+    if (process.env.EVENT_NAME !== "pull_request") return null;
+    try {
+        if (process.env.CHANGED_FILES) {
+            const files = JSON.parse(process.env.CHANGED_FILES);
+            return Array.isArray(files) ? files : null;
+        }
+        const base = process.env.BASE || "HEAD^1";
+        const out = execFileSync(
+            "git",
+            ["diff", "--name-only", "--no-renames", base, "HEAD"],
+            { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+        );
+        return out.split("\n").filter(Boolean);
+    } catch (e) {
+        console.error(`ci-checks-to-run: every check runs (${e.message})`);
+        return null;
+    }
+}
+
 function selfTest() {
     const graph = readGraph();
     const expect = (files, want) => {
@@ -135,12 +171,16 @@ function selfTest() {
     });
     expect(["packages/lsp/src/server.ts"], {
         size_lsp: true,
-        size_cells_worker: false,
         wasm_session: false,
     });
     expect(["packages/doenetml-worker/src/index.ts"], {
         size_cells_worker: true,
         wasm_session: true,
+    });
+    // The standalone coordinator reads a file of doenetml-iframe (a wireit
+    // `files` entry, not a dependency).
+    expect(["packages/doenetml-iframe/src/shared-core-pool.ts"], {
+        size_standalone: true,
     });
     expect(["packages/docs-nextra/pages/index.mdx"], {
         size_cells_worker: false,
@@ -154,15 +194,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--self-test")) {
         selfTest();
     } else {
-        let files = null;
-        if (process.env.EVENT_NAME === "pull_request") {
-            try {
-                files = JSON.parse(process.env.CHANGED_FILES ?? "");
-            } catch {
-                files = null;
-            }
+        let run;
+        try {
+            run = checksToRun(changedFiles());
+        } catch (e) {
+            console.error(`ci-checks-to-run: every check runs (${e.message})`);
+            run = checksToRun(null, new Map());
         }
-        const lines = Object.entries(checksToRun(files))
+        const lines = Object.entries(run)
             .map(([k, v]) => `${k}=${v}`)
             .join("\n");
         if (process.env.GITHUB_OUTPUT) {

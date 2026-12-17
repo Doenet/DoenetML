@@ -46,36 +46,34 @@ jobs:
             size_lsp: ${{ steps.checks.outputs.size_lsp }}
             wasm_session: ${{ steps.checks.outputs.wasm_session }}
         steps:
+            # Two commits deep: a pull request's checkout is its merge commit,
+            # and the Checks job's filters diff it against its first parent,
+            # the base.
             - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 2
             - uses: dorny/paths-filter@v4
               id: filter
               with:
                   # A file counts for a filter only if it matches every pattern
                   # in it, so `beyond_cells` matches any file outside cells-core.
                   predicate-quantifier: "every"
-                  # `all_files`, every changed file, is what the Checks job's
-                  # filters are computed from.
-                  list-files: json
                   filters: |
                       prefigure:
                         - 'packages/prefigure/**'
                       beyond_cells:
                         - '**'
                         - '!packages/cells-core/**'
-                      all:
-                        - '**'
             # Each check runs when a changed file is in a package its build
-            # reaches, by the packages' wireit dependencies; a change outside
+            # reaches, by the packages' wireit inputs; a change outside
             # packages/ (but docs and changesets) runs them all, as does any
-            # run that isn't a pull request. The file list comes through the
-            # environment, not the script, so no file name is ever run.
-            - name: Self-test the Checks job's filters
-              run: node scripts/ci-checks-to-run.mjs --self-test
+            # run that isn't a pull request. The script lists the changed
+            # files with git (no size limit, no file name ever in a shell),
+            # and on any error it runs every check and still succeeds.
             - name: Choose the Checks job's checks
               id: checks
               env:
                   EVENT_NAME: ${{ github.event_name }}
-                  CHANGED_FILES: ${{ steps.filter.outputs.all_files }}
               run: node scripts/ci-checks-to-run.mjs
             # Test Worker JS's groups for this run: all of them, or only
             # docs-examples (which loads every docs example on the cells core
@@ -146,6 +144,11 @@ jobs:
         name: Checks
         runs-on: ubuntu-latest
         needs: [build, changes]
+        # Runs whenever Build succeeded, even if Detect Changed Paths failed:
+        # a skipped job reads as passing, and the type check and the i18n
+        # scan must never be skipped. A filtered step runs unless its output
+        # is exactly `false`, so a missing output runs the check.
+        if: always() && needs.build.result == 'success'
         strategy:
             matrix:
                 node-version: [24.x]
@@ -187,7 +190,7 @@ jobs:
             # nothing failed. Checked here rather than in a test job because
             # this is where the bundles exist.
             - name: Check standalone bundle size
-              if: needs.changes.outputs.size_standalone == 'true'
+              if: needs.changes.outputs.size_standalone != 'false'
               run: npm run check:size -w packages/standalone
 
             # The cells core's worker (dist-cells/: its wasm and script) is
@@ -195,7 +198,7 @@ jobs:
             # standalone budgets do not see it. Each file is held raw and at
             # brotli 11 to 8% above its last observation.
             - name: Check cells worker size
-              if: needs.changes.outputs.size_cells_worker == 'true'
+              if: needs.changes.outputs.size_cells_worker != 'false'
               run: npm run check:size -w packages/doenetml-worker
 
             # The language server ships embedded in the code editor as well as
@@ -203,7 +206,7 @@ jobs:
             # also has no locale, so a message catalog reaching it is always a
             # tree-shaking leak — one nearly arrived this way in #1557.
             - name: Check language server bundle
-              if: needs.changes.outputs.size_lsp == 'true'
+              if: needs.changes.outputs.size_lsp != 'false'
               run: npm run check:size -w packages/lsp
 
             # A bundle holding two copies of @doenet/i18n installs its locale
@@ -223,8 +226,19 @@ jobs:
             # runtime strings' bytes must equal it, and the 100th reload must
             # hold what the 10th does. A few seconds.
             - name: Check cells core long-session memory
-              if: needs.changes.outputs.wasm_session == 'true'
+              if: needs.changes.outputs.wasm_session != 'false'
               run: node packages/cells-core/scripts/wasm-memory.mjs --session --check
+
+    # The Checks job's filter script tests itself here, in a job nothing
+    # needs, so a failing self-test (a new dependency it should be taught)
+    # fails the PR without skipping anything.
+    check-ci-filters:
+        name: Check CI filters
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+            - name: Self-test the Checks job's filters
+              run: node scripts/ci-checks-to-run.mjs --self-test
 
     test-main:
         name: Test Main
