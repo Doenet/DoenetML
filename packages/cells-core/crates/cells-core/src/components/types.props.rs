@@ -476,6 +476,7 @@ impl ComponentType {
                 ("immediateValueChanged", Is(Boolean)),
                 ("resultsLocation", Is(Text)),
                 ("initialOpenTab", Is(Text)),
+                ("prefill", Is(Text)),
             ],
             SubsetOfRealsInput => &[
                 ("subsetValue", Is(SubsetOfReals)),

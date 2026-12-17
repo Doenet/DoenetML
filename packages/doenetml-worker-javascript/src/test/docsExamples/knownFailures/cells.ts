@@ -49,14 +49,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2a.mdx#11fe8d127e": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceSmallCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#13f4169fcd": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceFullCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer2a.mdx#628537f9b4": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
@@ -77,17 +69,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#348da65e1a": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'forceFullCheckWorkButton' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer2b.mdx#352d29a931": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2b.mdx#39640313e1": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'submitLabel' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/answer2b.mdx#58fdb52773": {
         ref: "#2991",
@@ -118,8 +102,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'name' is not supported on <attractTo> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/attractToConstraint.mdx#58d3fe7cb8": {
-        ref: "#2962",
-        reason: "doenet-e0002: unsupported tag <attractToConstraint>",
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'name' is not supported on <attractToConstraint> in this core: a constraint is no component a reference reaches ($snap.threshold)",
     },
     "reference/attractToGrid.mdx#20164906e6": {
         ref: "#3163",
@@ -256,10 +240,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/circle.mdx#5bc83fa1c7": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <circle> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/cobwebPolyline.mdx#bbddcc5df5": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
     },
     "reference/collect.mdx#3e0ddd8ea4": {
         ref: "#3163",
@@ -1884,8 +1864,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
     "reference/odeSystem.mdx#7d79b86cbd": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
+        ref: "#3394",
+        reason: "cells-unsupported: unsupported: a <evaluate> inside an <answer>",
     },
     "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
         ref: "#2678",
@@ -1944,20 +1924,20 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, a function with '…': name an <…> and write its value as a reference (4)
     "reference/odeSystem.mdx#9255265986": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
+        ref: "#3394",
+        reason: "cells-unsupported: an evaluation inside math of $thetaFn, a function with 'extend'",
     },
     "reference/odeSystem.mdx#980a2e4ad1": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
+        ref: "#3394",
+        reason: "cells-unsupported: an evaluation inside math of $thetaFn, a function with 'extend'",
     },
     "reference/odeSystem.mdx#9f76e23ff5": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
+        ref: "#3394",
+        reason: "cells-unsupported: an evaluation inside math of $thetaFn, a function with 'extend'",
     },
     "reference/odeSystem.mdx#d0c6f03386": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <odeSystem>",
+        ref: "#3394",
+        reason: "cells-unsupported: an evaluation inside math of $thetaFn, a function with 'extend'",
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)
     "reference/case.mdx#b7c3ecbf9d": {
@@ -2138,13 +2118,13 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: <repeat for> takes a list, a sequence, a sampler or a <…>' allIteratesWithInitial or iterates (1)
     "reference/cobwebPolyline.mdx#7e577296fd": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
+        ref: "#3394",
+        reason: "cells-unsupported: <repeat for> over a cobweb's iterateValues",
     },
     // error cells-unsupported: unsupported: a <…> naming other than an input or a point, number, boolean or math (1)
     "reference/cobwebPolyline.mdx#5c36382bf6": {
-        ref: "#2961",
-        reason: "doenet-e0002: unsupported tag <cobwebPolyline>",
+        ref: "#3394",
+        reason: "cells-unsupported: a <considerAsResponses> naming a cobweb's vertices",
     },
     // error cells-unsupported: unsupported: a list's new value of text and references: write the list it is and reference it (1)
     "reference/updateValue.mdx#14b019e0c6": {

@@ -57,6 +57,21 @@ spec! {
         expect { "l.point2" = (4, 3), "l.slope" = 0 }
     }
 
+    case "a point and a slope: both points dragged together keep the slope" {
+        doenet r#"<graph><line name="l" through="(1, 2)" slope="2"/></graph>"#;
+        // The whole line translated by (1, 0): the second point keeps its
+        // place a unit along the slope from the first.
+        request {
+            "l.point1" = (2, 2),
+            "l.point2" = (2.0 + 1.0 / 5f64.sqrt(), 2.0 + 2.0 / 5f64.sqrt()),
+        }
+        expect {
+            "l.point1" = (2, 2),
+            "l.point2" = (2.0 + 1.0 / 5f64.sqrt(), 2.0 + 2.0 / 5f64.sqrt()),
+            "l.slope" = 2,
+        }
+    }
+
     case "a slope alone: through the origin" {
         doenet r#"<graph><line name="l" slope="1"/></graph>"#;
         expect { "l.point1" = (0, 0), "l.slope" = 1, "l.yintercept" = 0 }

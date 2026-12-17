@@ -71,8 +71,8 @@ fn a_point_list_shows_its_points_and_its_entries_are_rows() {
 #[test]
 fn as_list_false_joins_the_entries() {
     let doc = load(
-        r#"<p name="p"><list type="number" asList="false">1 2 3</list></p>
-           <p name="q"><cumulativeSum asList="false">1 2 3</cumulativeSum></p>"#,
+        r#"<p name="p"><list type="number" displayWithCommas="false">1 2 3</list></p>
+           <p name="q"><cumulativeSum displayWithCommas="false">1 2 3</cumulativeSum></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "123");
