@@ -2994,6 +2994,18 @@ describe("a number line and a code editor", () => {
                 { left: 0, right: 5, inSubset: true },
                 { left: 5, right: Infinity, inSubset: false },
             ],
+            // The line as the core holds it, for `numberLineEdit`.
+            line: {
+                points: [
+                    { value: 0, inSubset: false },
+                    { value: 5, inSubset: false },
+                ],
+                intervals: [[0, 5]],
+                additionalPoints: [],
+                dx: 0.5,
+                xMin: -4,
+                xMax: 6,
+            },
         });
         // A point inside the interval is an additional point, shown.
         act("addPoint", { value: 2.2 });
@@ -3002,6 +3014,7 @@ describe("a number line and a code editor", () => {
             { value: 2, inSubset: true },
             { value: 5, inSubset: false },
         ]);
+        expect(element().data.props.line.additionalPoints).toEqual([2]);
         // Toggled out, it splits the interval.
         act("togglePoint", { pointInd: 1 });
         expect(value()).toBe("(0, 2) ∪ (2, 5)");
