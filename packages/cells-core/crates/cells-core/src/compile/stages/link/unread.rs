@@ -18,7 +18,7 @@ impl Linking<'_, '_> {
     /// be boxed, since every other one is inside it: there the refusal is
     /// reported and the document goes on (DIAGNOSTICS-2.5).
     pub(super) fn box_unread_attributes(&mut self) -> Vec<Diagnostic> {
-        let mut found = Vec::new();
+        let mut found = renamed_attributes(self.rd.dast, &self.boxes.all());
         let unread = unread_attributes(self.rd.dast, &self.boxes.all());
         if unread.is_empty() {
             return found;
@@ -132,7 +132,7 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
             .iter()
             .chain(of_type)
             .chain(of_anchor)
-            .any(|p| p.eq_ignore_ascii_case(name))
+            .any(|p| crate::dast::same_attr(p, name))
     };
     let mut out = Vec::new();
     let mut stack = vec![Dast::ROOT];
@@ -170,7 +170,10 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
             }
             for a in dast.attrs(n).filter(|&a| {
                 let name = dast.attr_name(a);
-                !dast.attr_read(a) && !name.starts_with('_') && !presentation(tag, name)
+                !dast.attr_read(a)
+                    && !name.starts_with('_')
+                    && !presentation(tag, name)
+                    && !old_beside_new(dast, n, name)
             }) {
                 out.push((
                     n,
@@ -192,6 +195,83 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
             && ComponentType::from_tag(dast.str(n)).is_some_and(|t| t.def().flags.shows_source)
         {
             continue;
+        }
+        stack.extend(dast.children(n).iter().rev().copied());
+    }
+    out
+}
+
+/// Whether `name` is the old spelling of a renamed attribute that element
+/// `n` also writes by its new one: ignored, with its own warning
+/// ([`renamed_attributes`]), not unsupported.
+fn old_beside_new(dast: &Dast, n: NodeId, name: &str) -> bool {
+    crate::dast::renamed(name).is_some_and(|&(new, old)| {
+        name.eq_ignore_ascii_case(old)
+            && dast
+                .attrs(n)
+                .any(|a| dast.attr_name(a).eq_ignore_ascii_case(new))
+    })
+}
+
+/// The deprecation warnings of the elements, outside every boxed element,
+/// that write a renamed attribute by its old name ([`RENAMED_ATTRS`],
+/// LISTS-1.1): `doenet-w0108` where it is read as the new one, or
+/// `doenet-w0109` where the element also writes the new one, which wins.
+/// One no type reads is unsupported instead ([`unread_attributes`]).
+///
+/// [`RENAMED_ATTRS`]: crate::dast::RENAMED_ATTRS
+fn renamed_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let mut stack = vec![Dast::ROOT];
+    while let Some(n) = stack.pop() {
+        if boxed.contains(&n) {
+            continue;
+        }
+        if dast.kind(n) == NodeKind::Element && !dast.str(n).starts_with('_') {
+            let tag = dast.str(n);
+            for a in dast.attrs(n) {
+                let name = dast.attr_name(a);
+                let Some(&(new, old)) = crate::dast::renamed(name) else {
+                    continue;
+                };
+                if !name.eq_ignore_ascii_case(old) {
+                    continue;
+                }
+                let both = old_beside_new(dast, n, name);
+                let (code, message) = if both {
+                    (
+                        "doenet-w0109",
+                        format!(
+                            "Attribute `{old}` on `<{tag}>` is deprecated and ignored because `{new}` is also specified."
+                        ),
+                    )
+                } else if dast.attr_read(a)
+                    || ComponentType::from_tag(tag).is_some_and(|ty| {
+                        ty.def()
+                            .presentation
+                            .iter()
+                            .any(|p| crate::dast::same_attr(p, name))
+                    })
+                {
+                    (
+                        "doenet-w0108",
+                        format!(
+                            "Attribute `{old}` on `<{tag}>` is deprecated; use `{new}` instead."
+                        ),
+                    )
+                } else {
+                    continue;
+                };
+                let mut d = Diagnostic::warning(code, Some(n), message);
+                d.args = [
+                    ("from", old.to_string()),
+                    ("to", new.to_string()),
+                    ("component", tag.to_string()),
+                ]
+                .into_iter()
+                .collect();
+                out.push(d);
+            }
         }
         stack.extend(dast.children(n).iter().rev().copied());
     }

@@ -657,7 +657,7 @@ impl Document {
                     .prop_index("hide")
                     .and_then(value)
                     .is_some_and(|h| h != 0.0 && !h.is_nan()) => {}
-            // `<group asList>`: its children are a list (LISTS-1.1), as the
+            // `<group displayWithCommas>`: its children are a list (LISTS-1.1), as the
             // bridge draws it.
             None if matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
                 && self
@@ -761,7 +761,7 @@ impl Document {
         }
     }
 
-    /// The text of a container that lists its children (`<group asList>`),
+    /// The text of a container that lists its children (`<group displayWithCommas>`),
     /// as the current core joins a composite's replacements: each text
     /// child and each component one part, a blank one (whitespace, or a
     /// component that shows nothing) no item; with more than one item and

@@ -108,10 +108,9 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas=\"false\""'
     cells:
         ref: "#3163"
-        reason: "displayWithCommas is not supported"
+        reason: "the math shows 2, 3: the brackets around the sequence are dropped"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<sequence from=\"2\" to=\"3\"'
 ```
 
 ```yaml case
@@ -125,12 +124,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0004 at "displayWithCommas"'
-    cells:
-        ref: "#3163"
-        reason: "displayWithCommas is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<group displayWithCommas><text>a</text>'
 ```
 
 ```yaml case

@@ -231,7 +231,7 @@ pub(crate) mod group {
             /// `<group>`: what a repeat is over the items of (its role). The
             /// prototype renders `<label>` (`label.rs`) the same way.
             "group",
-            /// `<asList>`: a `<group asList>`, its children shown separated
+            /// `<asList>`: a `<group displayWithCommas>`, its children shown separated
             /// by commas; its text is theirs, so separated; no repeat is over
             /// its items.
             "asList" => .roles(&[]).text(TextKind::Separated(", ")),
