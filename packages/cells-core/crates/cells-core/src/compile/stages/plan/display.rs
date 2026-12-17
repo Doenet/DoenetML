@@ -30,7 +30,7 @@ impl Planning<'_> {
         // A presentation setting written as a text (ADR 0089); one no
         // element writes (an input an answer makes) its default.
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
-            let Some(choices) = def.choices else {
+            let Some(choices) = def.choices.filter(|_| def.echo.is_none()) else {
                 continue;
             };
             let plan = &self.tables[t.index()].plans[e.index()];
@@ -50,6 +50,8 @@ impl Planning<'_> {
         }
         // An attribute echoed as a prop (ADR 0122): what the element
         // writes, else what its extend's referent gave, else the default.
+        // Peeked, not read: an echo is no reading of the attribute, so one
+        // the type's planner does not act on is still refused (ADR 0021).
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             let Some(default) = def.echo else {
                 continue;
@@ -57,7 +59,7 @@ impl Planning<'_> {
             let written = if node == NodeId::NONE {
                 None
             } else {
-                d.attr(node, def.name)
+                d.attr_peek(node, def.name)
             };
             let plan = &self.tables[t.index()].plans[e.index()];
             if written.is_none() && !plan.props.get(pi).is_some_and(is_absent) {
@@ -68,6 +70,11 @@ impl Planning<'_> {
                 .and_then(|ty| ty.value_kind());
             let source = match written {
                 Some(a) => match self.rd.attr_text(a) {
+                    Some(text) if def.choices.is_some() => {
+                        let picked =
+                            pick_choice(def.choices.unwrap_or(&[]), &text).unwrap_or(default);
+                        self.choice_text(picked)
+                    }
                     Some(text) => self.echo_literal(kind, &text),
                     None => self.echo_reference(t, e, a, def.name, kind)?,
                 },
@@ -270,6 +277,20 @@ fn literal_setting(name: &str, text: &str) -> f64 {
         "false" => 0.0,
         _ => text.parse().unwrap_or(f64::NAN),
     }
+}
+
+/// The value literal `text` names among `choices`, as a presentation
+/// setting is read (ADR 0089): trimmed and lower-cased, `written=value`
+/// read as `value`; None for one it names none of.
+fn pick_choice(choices: &'static [&'static str], text: &str) -> Option<&'static str> {
+    let written = text.trim().to_ascii_lowercase();
+    choices
+        .iter()
+        .filter(|&&c| !c.starts_with('#'))
+        .find_map(|&c| match c.split_once('=') {
+            Some((k, v)) => (k == written).then_some(v),
+            None => (c == written).then_some(c),
+        })
 }
 
 /// An echoed attribute written as a literal `text`, read as the current

@@ -75,9 +75,9 @@ component! {
         createIntervals: echo("false"),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
-        simplify: choice(crate::components::values::math::SIMPLIFY),
-        format: choice(&["text", "latex"]),
-        renderMode: choice(&["inline", "display"]),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
+        format: echo_choice(&["text", "latex"]),
+        renderMode: echo_choice(&["inline", "display"]),
         ..anchor
     }
     attributes {

@@ -109,6 +109,33 @@ pub(super) const fn echo(name: &'static str, default: &'static str) -> Prop {
     p
 }
 
+/// A keyword attribute echoed as a prop ([`PropDef::echo`], ADR 0122): a
+/// literal read among `choices` as [`choice`] reads one (trimmed, lower-
+/// cased, `written=value`), else the first; a reference to a text as it
+/// is. Peeked, as every echo is, so the attribute is still refused where
+/// its type does not act on it (ADR 0021).
+pub(super) const fn echo_choice(name: &'static str, choices: &'static [&'static str]) -> Prop {
+    let mut p = prop_from(name, f64::NAN, DeclaredSource::Display);
+    p.def.echo = Some(choice_value(choices[0]));
+    p.def.choices = Some(choices);
+    p.def.text = true;
+    p
+}
+
+/// The value a choice stands for: `written=value`'s `value`.
+const fn choice_value(c: &'static str) -> &'static str {
+    let b = c.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'=' {
+            let (_, v) = c.split_at(i + 1);
+            return v;
+        }
+        i += 1;
+    }
+    c
+}
+
 /// Whether `a` and `b` are the same text, in a `const fn`.
 const fn same(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
@@ -1646,6 +1673,9 @@ macro_rules! component {
     (@planned [$($acc:ident)*] echo $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
+    (@planned [$($acc:ident)*] echo_choice $name:ident $($rest:ident)*) => {
+        $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
+    };
     (@planned [$($acc:ident)*] list_len $name:ident $($rest:ident)*) => {
         $crate::components::define::component!(@planned [$($acc)*] $($rest)*);
     };
@@ -2139,6 +2169,9 @@ macro_rules! component {
     };
     (@prop echo $name:ident ($default:expr)) => {
         $crate::components::define::echo(stringify!($name), $default)
+    };
+    (@prop echo_choice $name:ident ($choices:expr)) => {
+        $crate::components::define::echo_choice(stringify!($name), $choices)
     };
     (@prop anchor $name:ident ($coord:expr)) => {
         $crate::components::define::anchor(stringify!($name), $coord)
