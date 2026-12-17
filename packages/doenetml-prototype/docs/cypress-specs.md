@@ -282,8 +282,14 @@ Estimates count ported tests after dropping the state-variable-only assertions a
 reload/host cases, which move to family 7.
 
 1. **Math input typing**, about 55 tests.
+   - **Started** in `test-cypress/cypress/e2e/prototype/mathInputTag.cy.js`: natural input,
+     `prefillLatex` brackets, the two commit/blur cases, and the fraction input's typing,
+     prefill and `bindValueTo`. The spec's header lists what is not ported yet and why: the
+     preview, `minWidth`, a description, function names, the virtual keyboard (#2928), and the
+     given-bar cases, which read the LaTeX the input holds (#3359).
    - Precondition: a MathQuill `mathInput` in the prototype (#2928), plus contract items 1
-     to 3 (#3352). The prototype's `mathInput` is a plain text field until then.
+     to 3 (#3352). The prototype's `mathInput` is now a MathQuill field, and name-based ids are
+     in (#3352); the preview and the virtual keyboard are not.
    - Specs:
      - `tagSpecific/mathinput.cy.js`, about 30: natural input, preview lifecycle, Escape and
        focus, minWidth
