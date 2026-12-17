@@ -29,7 +29,8 @@ when neither it nor the tail and the head together give it. So `<vector/>` goes 
 (1, 0), `<vector head="(2,3)"/>` from the origin, and `<vector tail="(3,4)"/>` to (4, 4). Given all
 three, the head is ignored, with a warning at `head` (DIAGNOSTICS-2.2). When what is written gives
 different numbers of coordinates (`tail="(3,4,5)"` with `head="(1,2)"`), the vector has no value,
-with a warning at the vector that names both.
+with a warning at the vector that names both. One part may be written from another of the
+vector's own (`head="$(v.tail)"`): it is that part, and follows it.
 
 ```yaml case
 name: nothing written is from the origin to (1,0)
@@ -140,6 +141,43 @@ expectedFailures:
             - 'after the load: unexpected error cells-bad-math at'
 ```
 
+```yaml case
+name: a part written from another of the vector's own parts follows it
+doenetML: |
+    <graph>
+      <vector name="v1" head="$(v1.tail)" tail="(3,4)"/>
+      <vector name="v2" head="$(v2.displacement)" displacement="(3,4)"/>
+      <vector name="v4" tail="$(v4.displacement)" displacement="(3,4)"/>
+    </graph>
+expect:
+    renders:
+        v1: { tail: [3, 4], head: [3, 4] }
+        v2: { tail: [0, 0], head: [3, 4] }
+        v4: { tail: [3, 4], head: [6, 8] }
+steps:
+    - do: drag
+      name: v1
+      part: head
+      to: [1, 2]
+      expect:
+          renders:
+              v1: { tail: [1, 2], head: [1, 2] }
+    - do: drag
+      name: v2
+      part: head
+      to: [1, 2]
+      expect:
+          renders:
+              v2: { tail: [0, 0], head: [1, 2] }
+expectedFailures:
+    cells:
+        ref: "#3433"
+        reason: "the drag of a head written from its own tail is refused"
+        fails:
+            - 'after step 1 (drag): renders v1: tail is'
+            - 'after step 1 (drag): renders v1: head is'
+```
+
 ### vector.displacement: its displacement is one value, written as its content or in its attributes
 
 **Statement.** A vector's displacement is one value, a tuple or a vector in brackets, written as
@@ -166,6 +204,7 @@ doenetML: |
       <vector name="f"><coords extend="$c"/></vector>
       <vector name="g" xs="-4 2"/>
       <vector name="h" x="-4" y="2"/>
+      <vector name="i" y="2"/>
     </graph>
 expect:
     renders:
@@ -176,6 +215,7 @@ expect:
         f: { tail: [0, 0], head: [-4, 2] }
         g: { tail: [0, 0], head: [-4, 2] }
         h: { tail: [0, 0], head: [-4, 2] }
+        i: { tail: [0, 0], head: [0, 2] }
 expectedFailures:
     cells:
         ref: "#3429"
@@ -654,6 +694,76 @@ steps:
               w: { tail: [-1, 7], head: [4, -7] }
 ```
 
+```yaml case
+name: a vector extending another's displacement, dragged whole, keeps its own tail and changes the displacement
+doenetML: |
+    <graph>
+      <vector name="vt" tail="(1,2)"/>
+      <vector name="vh" head="(-3,4)"/>
+      <vector name="vd" displacement="(-5,-6)"/>
+      <vector name="vth" tail="(7,-8)" head="(-1,-2)"/>
+      <vector name="vtd" tail="(3,-4)" displacement="(5,6)"/>
+      <vector name="vhd" head="(-7,8)" displacement="(9,10)"/>
+    </graph>
+    <graph>
+      <vector extend="$vt.displacement" name="dvt"/>
+      <vector extend="$vh.displacement" name="dvh"/>
+      <vector extend="$vd.displacement" name="dvd"/>
+      <vector extend="$vth.displacement" name="dvth"/>
+      <vector extend="$vtd.displacement" name="dvtd"/>
+      <vector extend="$vhd.displacement" name="dvhd"/>
+    </graph>
+expect:
+    renders:
+        dvt: { tail: [0, 0], head: [1, 0] }
+        dvhd: { tail: [0, 0], head: [9, 10] }
+steps:
+    - do: drag
+      name: dvt
+      part: whole
+      to: [[-4, -5], [-2, -8]]
+      expect:
+          renders:
+              dvt: { tail: [-4, -5], head: [-2, -8] }
+              vt: { tail: [1, 2], head: [3, -1] }
+    - do: drag
+      name: dvh
+      part: whole
+      to: [[-4, -5], [-2, -8]]
+      expect:
+          renders:
+              vh: { tail: [0, 0], head: [2, -3] }
+    - do: drag
+      name: dvd
+      part: whole
+      to: [[-4, -5], [-2, -8]]
+      expect:
+          renders:
+              vd: { tail: [0, 0], head: [2, -3] }
+    - do: drag
+      name: dvth
+      part: whole
+      to: [[-4, -5], [-2, -8]]
+      expect:
+          renders:
+              vth: { tail: [7, -8], head: [9, -11] }
+    - do: drag
+      name: dvtd
+      part: whole
+      to: [[-4, -5], [-2, -8]]
+      expect:
+          renders:
+              vtd: { tail: [3, -4], head: [5, -7] }
+    - do: drag
+      name: dvhd
+      part: whole
+      to: [[-4, -5], [-2, -8]]
+      expect:
+          renders:
+              dvhd: { tail: [-4, -5], head: [-2, -8] }
+              vhd: { tail: [-9, 11], head: [-7, 8] }
+```
+
 ## Dragging
 
 ### vector.drag: a reader drags the whole vector, or its head or its tail alone
@@ -664,7 +774,9 @@ by its head alone, the head moves and the tail stays where it is; by its tail al
 moves and the head stays, whatever the vector is written with. Where the change lands is what
 every change does (INTERACTION-1.2): a tail or a head written from a point moves that point, and a
 displacement written as content passes the change back to it. A whole vector moves rigidly, or
-not at all (INTERACTION-1.4). Which parts a reader may drag: vector.drag-parts.
+not at all (INTERACTION-1.4). A whole vector one of whose ends is constrained (written from a
+point constrained to a grid, say) moves by where that end lands: the other end moves by the same
+amount, so the vector keeps its displacement. Which parts a reader may drag: vector.drag-parts.
 
 ```yaml case
 name: by the arrow, by the head and by the tail
@@ -775,6 +887,58 @@ steps:
           renders:
               A: { coords: [-1, 3] }
               B: { coords: [0, 0] }
+```
+
+```yaml case
+name: a whole vector with a constrained end moves by where that end lands
+doenetML: |
+    <graph>
+      <point name="P">(4,1)<constrainToGrid dx="5" dy="3"/></point>
+      <point name="Q">(-4,2)</point>
+      <vector name="v" tail="$P" head="$Q"/>
+      <point name="R">(-4,2)<constrainToGrid dx="5" dy="3"/></point>
+      <point name="S">(4,1)</point>
+      <vector name="w" tail="$S" head="$R"/>
+    </graph>
+expect:
+    renders:
+        v: { tail: [5, 0], head: [-4, 2] }
+        w: { tail: [4, 1], head: [-5, 3] }
+steps:
+    - do: drag
+      name: v
+      part: whole
+      to: [[8, 2], [-1, 4]]
+      expect:
+          renders:
+              v: { tail: [10, 3], head: [1, 5] }
+    - do: drag
+      name: w
+      part: whole
+      to: [[7, 3], [-2, 5]]
+      expect:
+          renders:
+              w: { tail: [9, 4], head: [0, 6] }
+    - do: drag
+      name: v
+      part: head
+      to: [-5, 7]
+      expect:
+          renders:
+              v: { tail: [10, 3], head: [-5, 7] }
+    - do: drag
+      name: v
+      part: tail
+      to: [-3, -9]
+      expect:
+          renders:
+              v: { tail: [-5, -9], head: [-5, 7] }
+expectedFailures:
+    cells:
+        ref: "#3434"
+        reason: "a drag of the constrained tail alone moves the head by the correction"
+        fails:
+            - 'after step 4 (drag): renders v: head is'
 ```
 
 ### vector.drag-parts: `draggable` holds the whole vector; `headDraggable` and `tailDraggable` hold an end
@@ -1097,6 +1261,33 @@ expectedFailures:
             - 'after step 3 (typeMath): $v.magnitude is'
 ```
 
+```yaml case
+name: its components follow what its tail and head are written from
+doenetML: |
+    <vector name="v" tail="(3,$b)" head="($a,4)"/>
+    <mathInput name="a" prefill="1"/>
+    <mathInput name="b" prefill="2"/>
+expect:
+    references:
+        - { ref: $v.x, value: -2 }
+        - { ref: $v.y, value: 2 }
+steps:
+    - do: typeMath
+      name: a
+      value: "7"
+      expect:
+          references:
+              - { ref: $v.x, value: 4 }
+              - { ref: $v.y, value: 2 }
+    - do: typeMath
+      name: b
+      value: "-1"
+      expect:
+          references:
+              - { ref: $v.x, value: 4 }
+              - { ref: $v.y, value: 5 }
+```
+
 ## Its value
 
 ### vector.value: a vector's value is its displacement, shown as a tuple
@@ -1104,7 +1295,7 @@ expectedFailures:
 **Statement.** A vector's value is its displacement: `$v` where a math is read, in a `<math>` or
 in arithmetic, is its displacement, and follows it as the vector changes. Outside a graph a
 vector shows its displacement, as a math shows a tuple, with its display settings
-(INHERITANCE-1.8); with `displayWithAngleBrackets`, in angle brackets, `⟨1, 2⟩`. An extend of
+(INHERITANCE-1.8), and with `avoidScientificNotation` its components in full; with `displayWithAngleBrackets`, in angle brackets, `⟨1, 2⟩`. An extend of
 the vector or of its displacement shows the same way, unless it writes
 `displayWithAngleBrackets` itself (REFERENCES-1.5). Vectors add, subtract and scale as math.
 
@@ -1188,6 +1379,21 @@ expectedFailures:
             - 'p2d shows'
             - 'p3d shows'
             - 'unexpected error cells-unsupported-attribute at'
+```
+
+```yaml case
+name: avoidScientificNotation shows a component in full
+doenetML: |
+    <vector name="v1" displacement="(0.000000000007,2000000000000000000000)"/>
+    <vector name="v2" displacement="(0.000000000007,2000000000000000000000)" avoidScientificNotation/>
+expect:
+    shows: "(7 10^{-12},2 10^{21}) (0.000000000007,2000000000000000000000)"
+expectedFailures:
+    cells:
+        ref: "#3435"
+        reason: "a vector shows its displacement in scientific notation, whatever avoidScientificNotation says"
+        fails:
+            - 'after the load: shows'
 ```
 
 ## Label

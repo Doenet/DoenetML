@@ -535,6 +535,77 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
 ```
 
+```yaml case
+name: a vector of three dimensions dragged by two coordinates keeps its third
+doenetML: |
+    <graph>
+      <vector name="v1">(1,2,3)</vector>
+      <vector name="v3" tail="(1,1,1)">(1,2,a)</vector>
+    </graph>
+    <graph><point name="free">(0,0)</point></graph>
+expect:
+    references:
+        - { ref: $v1.head, value: "(1,2,3)" }
+steps:
+    - do: drag
+      name: v1
+      to: [4, 5]
+      expect:
+          references:
+              - { ref: $v1.head, value: "(4,5,3)" }
+    - do: drag
+      name: v3
+      to: [4, 5]
+      expect:
+          references:
+              - { ref: $v3.head, value: "(4,5,1+a)" }
+              - { ref: $v3.tail, value: "(1,1,1)" }
+    - do: drag
+      name: free
+      to: [1, 1]
+      expect:
+          renders:
+              free: { coords: [1, 1] }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a vector has two coordinates: three are an error, cells-bad-math"
+        fails:
+            - 'after the load: $v1.head is'
+            - 'after the load: unexpected error cells-bad-math at'
+            - 'after step 1 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
+name: an input bound to a vector's head, tail or displacement can't change its number of coordinates
+doenetML: |
+    <vector name="v"/>
+    <mathInput bindValueTo="$v.head" name="mivh"/>
+    <mathInput bindValueTo="$v.displacement" name="mivd"/>
+expect:
+    references:
+        - { ref: $v.head, value: "(1,0)" }
+steps:
+    - do: typeMath
+      name: mivh
+      value: "(3,4,5)"
+      expect:
+          references:
+              - { ref: $v.head, value: "(1,0)" }
+    - do: typeMath
+      name: mivd
+      value: "7"
+      expect:
+          references:
+              - { ref: $v.head, value: "(1,0)" }
+    - do: typeMath
+      name: mivd
+      value: "(7,8)"
+      expect:
+          references:
+              - { ref: $v.head, value: "(7,8)" }
+```
+
 ### INTERACTION-1.2: a change travels back to what the author or reader set
 
 **Rule.** A change to a value computed from others is passed back, through each formula and
@@ -912,6 +983,77 @@ expectedFailures:
             - "after step 2 (drag): renders M2: coords"
 ```
 
+```yaml case
+name: a vector of vector arithmetic drags through it
+doenetML: |
+    <math name="m" fixed>(6,3)</math>
+    <graph><vector name="v">(3,4) + 2(1,-1)</vector><vector name="w">2$m - 3$v</vector></graph>
+expect:
+    renders:
+        v: { tail: [0, 0], head: [5, 2] }
+        w: { tail: [0, 0], head: [-3, 0] }
+steps:
+    - do: drag
+      name: v
+      to: [1, 4]
+      expect:
+          renders:
+              v: { head: [1, 4] }
+              w: { head: [9, -6] }
+    - do: drag
+      name: w
+      to: [-9, 9]
+      expect:
+          renders:
+              v: { head: [7, -1] }
+              w: { head: [-9, 9] }
+```
+
+```yaml case
+name: a vector's head scaled by a fixed value runs backward to the vector it is written from
+doenetML: |
+    <point name="zero" fixed>(0,0)</point>
+    <mathInput name="a" prefill="2"/>
+    <math name="aFixed" fixed>$a</math>
+    <graph>
+      <vector name="original" tail="$zero" head="(1,3)"/>
+      <vector name="multiplied" tail="$zero" head="($aFixed $original.head.x, $aFixed $original.head.y)"/>
+    </graph>
+expect:
+    renders:
+        original: { tail: [0, 0], head: [1, 3] }
+        multiplied: { tail: [0, 0], head: [2, 6] }
+steps:
+    - do: drag
+      name: multiplied
+      to: [5, -4]
+      expect:
+          renders:
+              original: { head: [2.5, -2] }
+              multiplied: { head: [5, -4] }
+    - do: typeMath
+      name: a
+      value: "-1"
+      expect:
+          renders:
+              original: { head: [2.5, -2] }
+              multiplied: { head: [-2.5, 2] }
+    - do: drag
+      name: multiplied
+      to: [6, 3]
+      expect:
+          renders:
+              original: { head: [-6, -3] }
+              multiplied: { head: [6, 3] }
+expectedFailures:
+    cells:
+        ref: "#3431"
+        reason: "the fixed math holds the input it is written from, so typing into it is refused"
+        fails:
+            - 'after step 2 (typeMath): renders multiplied: head is'
+            - 'after step 3 (drag): renders original: head is'
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
@@ -1269,8 +1411,8 @@ expectedFailures:
 
 ### INTERACTION-1.4: dragging a whole object moves it rigidly, or not at all
 
-**Rule.** Dragging a whole circle, line, segment or polygon moves it without deforming it, when it
-can. If a point of it can't move (it is `fixed`, or isn't a number), the whole object stays where
+**Rule.** Dragging a whole circle, line, segment, vector or polygon moves it without deforming it,
+when it can. If a point of it can't move (it is `fixed`, or isn't a number), the whole object stays where
 it was.
 - **When its points' writes disagree, it moves and deforms.** An object whose points read one value
   in different ways (`<lineSegment endpoints="($x, 1) (2$x, 3)"/>`) takes what the writes give
@@ -1394,6 +1536,38 @@ expectedFailures:
         reason: "the drag moves B to (2, 1), the fixed point that isn't a number left behind"
         fails:
             - "after step 1 (drag): shows"
+```
+
+```yaml case
+name: a whole vector with a fixed end doesn't move
+doenetML: |
+    <graph>
+      <point name="A" fixed>(1,2)</point>
+      <point name="B">(3,4)</point>
+      <vector name="v" tail="$A" head="$B"/>
+      <vector name="w" tail="(1,2)" head="$B"/>
+    </graph>
+expect:
+    renders:
+        v: { tail: [1, 2], head: [3, 4] }
+steps:
+    - do: drag
+      name: v
+      part: whole
+      to: [[2, 2], [4, 4]]
+      expect:
+          renders:
+              A: { coords: [1, 2] }
+              B: { coords: [3, 4] }
+              v: { tail: [1, 2], head: [3, 4] }
+    - do: drag
+      name: w
+      part: whole
+      to: [[2, 2], [4, 4]]
+      expect:
+          renders:
+              B: { coords: [4, 4] }
+              w: { tail: [2, 2], head: [4, 4] }
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows

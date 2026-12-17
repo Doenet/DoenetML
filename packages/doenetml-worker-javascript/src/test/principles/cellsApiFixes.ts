@@ -28,6 +28,14 @@ export type CellsApiFix = { ref: string; why: string };
  * the gap.
  */
 export const CELLS_API_GAPS: Record<string, NamedFailure> = {
+    "principles/interaction.md: a whole vector with a fixed end doesn't move": {
+        ref: "#3369",
+        reason: "a whole drag writes the head where the tail, written from a fixed point, is refused, so the vector deforms",
+        fails: [
+            "after step 1 (drag): renders B: coords is",
+            "after step 1 (drag): renders v: head is",
+        ],
+    },
     "tags/vector.md: vectors written from each other's parts": {
         ref: "#3369",
         reason: "a drag of one end of a vector written with its tail and displacement keeps the displacement, not the other end",
@@ -51,6 +59,16 @@ export const CELLS_API_FIXES: Record<string, CellsApiFix> = {
         {
             ref: "#3163",
             why: "a request on a held cell is refused whole, so the segment's drag through the fixed point A moves nothing, where the bridge's point group moves B",
+        },
+    "tags/vector.md: a part written from another of the vector's own parts follows it":
+        {
+            ref: "#3433",
+            why: "a request on the head writes the head, which is the tail, where the bridge's drag is refused",
+        },
+    "tags/vector.md: a whole vector with a constrained end moves by where that end lands":
+        {
+            ref: "#3434",
+            why: "a drag of the tail alone writes the tail and nothing else, where the bridge moves the head by the constraint's correction",
         },
 };
 
