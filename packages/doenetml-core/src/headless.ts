@@ -1,9 +1,9 @@
 /**
  * The cells core's `HeadlessCore` (`@doenet/utils`) as a thin adapter over
  * the core API (ADR 0120, migration step 4): the principle cases and the
- * docs examples run through it beside the JavaScript core and the cells
- * worker's `HeadlessCore` (`doenetml-worker/src/cells/headless.ts`), which
- * it replaces in step 7.
+ * docs examples run the cells core only through it, beside the JavaScript
+ * core. The cells worker's `HeadlessCore` (`doenetml-worker/src/cells/
+ * headless.ts`), which it replaces in step 7, is no longer run by them.
  *
  * Every call goes through a `DoenetDocument` made with `render: false`, so
  * every property is computed and read. A renderer action becomes the
