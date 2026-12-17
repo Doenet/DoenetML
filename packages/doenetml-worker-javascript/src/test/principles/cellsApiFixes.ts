@@ -28,6 +28,33 @@ export type CellsApiFix = { ref: string; why: string };
  * the gap.
  */
 export const CELLS_API_GAPS: Record<string, NamedFailure> = {
+    "principles/inheritance.md: an authored list is not fixed": {
+        ref: "#3462",
+        reason: "the list item the drag changed is lost when the API's saved state is reloaded, so the list shows 1, 2 again",
+        fails: [
+            "after the load: shows",
+            "after step 1 (drag): shows",
+            "after a save and reload: <document>",
+            "after a save and reload: it saves",
+        ],
+    },
+    // Not a gap of the API's: the cells worker leaves the edit unentered
+    // at step 2 (#3163), so its reload enters it (SAVING-2.4) and the
+    // round trip differs; the API enters it at step 2. The cells core's
+    // list names the round trip, and this one doesn't. Both go with #3305,
+    // which supports `disabled` and removes the marker.
+    "principles/saving.md: an edit not entered is entered when its input is disabled":
+        {
+            ref: "#3163",
+            reason: "disabled on a <textInput> is an unsupported attribute: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"ti\\" disabled=\\"$b\\"/',
+                'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\\"ti\\" disabled=\\"$b\\"/',
+                "after step 2 (setBoolean): shows",
+                'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\\"ti\\" disabled=\\"$b\\"/',
+            ],
+        },
     "principles/interaction.md: a whole vector with a fixed end doesn't move": {
         ref: "#3369",
         reason: "a whole drag writes the head where the tail, written from a fixed point, is refused, so the vector deforms",
