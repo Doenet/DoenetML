@@ -545,7 +545,8 @@ with `<list name="nl" type="number">{:dn}` and an index `i` past its end,
 and a `<circle>$pl[$i]</circle>{:dn}` isn't drawn. So is a `<point>{:dn}` or
 `<vector>{:dn}` whose content is a reference that names nothing for now, such
 as `<point>$pl[$i]</point>{:dn}` past the end of a `<list name="pl" type="point">{:dn}`
-or `<point>$ml[3]</point>{:dn}` of a two-entry `<list name="ml">{:dn}`, a
+or `<point>$ml[3]</point>{:dn}` while `<list name="ml" maxNumber="$n">{:dn}`
+holds two entries, a
 blank entry of a list, or a missing point (`<point>$Q</point>{:dn}` of a
 missing `Q`), and so is one holding such a reference beside other content
 (`<ray through="(1,2) $pl[$i]"/>{:dn}`). A blank inside one coordinate takes
@@ -585,10 +586,10 @@ has none, is missing too, and so is a tag of it while it has none, though it
 had a value when the tag was made: `<math extend="$im.aspectRatio"/>{:dn}` is
 `＿` once the image's aspect ratio is cleared.
 
-In a list, a missing entry is a blank entry: where `l` has fewer than five
-entries, `<list>$l[5] 2</list>{:dn}` holds two entries, `＿, 2`, and so
-does `<list>$ml[$i] 2</list>{:dn}`. A reference to that entry, or a tag
-of it, is missing, and a list tag of an index that names nothing, such as
+In a list, a missing entry is a blank entry: where `l` is a list whose number
+of entries can change, and has fewer than five now,
+`<list>$l[5] 2</list>{:dn}` holds two entries, `＿, 2`, and so does
+`<list>$ml[$i] 2</list>{:dn}`. A reference to that entry, or a tag of it, is missing, and a list tag of an index that names nothing, such as
 `<list extend="$l[$i]"/>{:dn}` past the end of `l`, holds one blank entry
 (none if it is written with `removeEmptyArrayEntries`). A `copy` of a blank
 entry is missing for good, and one made before the entry was blank keeps the
@@ -638,8 +639,9 @@ a while, shown as `＿`, with an info, and none changes its type:
   shows `＿` too, and while `i` is below 1 it gives an info, as `$l[$i]` of a
   list does, which goes away once `i` names an entry. That is when `i` can
   change, as an input can. A literal index below 1, such as `$l[0]`, never
-  names anything, and is an error in either form, as is an index from a
-  number written as one, such as `$l[$i]` with `<number name="i">0</number>{:dn}`.
+  names anything, and is an error in either form. An index from a number
+  nothing can change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`,
+  is a warning, as the DoenetML decides it (below).
 * **A composite that holds nothing.** `<math extend="$cc"/>{:dn}` of a
   `<conditionalContent>` with no `<else>` is missing while no case is true,
   and so is one whose chosen case holds nothing, or holds another
@@ -924,8 +926,13 @@ show an error, such as a `<math>{:dn}`, the tag is a blank and the error is
 shown after the `<math>{:dn}`.
 
 Where what a property follows is decided only as the document runs, such as a
-property after a `<group>{:dn}` or an iteration of a `<repeat>{:dn}`, one that
-none of what it reaches has is a warning instead, and shows `＿`.
+property after a `<conditionalContent>{:dn}` or a `<select>{:dn}` that picks one,
+a property that what some case (or option) holds lacks is a warning instead, decided
+when the document loads, and shows `＿` while that case is shown. After a
+`<group>{:dn}` or an iteration of a `<repeat>{:dn}`, what a property follows is
+decided when the document loads: a property the one component it holds doesn't
+have is an error, as is a property after one holding several (see
+[Referencing repeated content](#referencing-repeated-content)).
 
 ## Warnings and infos from values
 
@@ -937,8 +944,12 @@ value is written in the document, or comes from a reference to something that
 can't change, so `bins="$edges"` of `<list name="edges" type="number">0 5 2</list>{:dn}`
 gives the same warning as `bins="0 5 2"`. It is an **info** when the value can
 change as the document is used, and the info lasts only while the value causes
-it. An index the DoenetML proves can never name anything is not such a warning:
-it is an error, as any reference that can never name anything is (above).
+it. An index that names nothing is such a warning when it comes from a value
+that can't change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`;
+one the DoenetML proves can never name anything, a literal index below 1 or
+past an end the DoenetML fixes, such as `$l[0]`, or an index into a value with
+no entries, is an error, as any reference that can never name anything is
+(above).
 
 A value can change when it comes from an input, an `<answer>{:dn}`, a random
 choice, which case of a `<conditionalContent>{:dn}` is shown when its condition
