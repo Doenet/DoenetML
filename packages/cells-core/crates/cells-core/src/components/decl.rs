@@ -103,6 +103,11 @@ pub struct ComponentDef {
     /// ADR 0078): the pieces of its record it counts, each reference to a
     /// static sequence among them its entries, and its count from theirs.
     pub(crate) counted_entries: Option<CountedEntries>,
+    /// When a component of the type next wants to hear the host's time,
+    /// in ms (ADR 0120, Decision 1): missing for never, `-inf` for at once.
+    /// `Some` for a type the host's clock drives, whose `animateTo` takes
+    /// the time.
+    pub(crate) clock: Option<fn(&crate::document::Document, crate::index::CompIdx) -> f64>,
     /// What an answer's response is, for what reads an answer's responses
     /// (not for its submit, which is an action).
     pub submit: Option<Submit>,
