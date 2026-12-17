@@ -13,10 +13,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
-    "guides/accessible-interactive-graphs.mdx#547dc4e9db": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
     "guides/accessible-interactive-graphs.mdx#ae7fb47451": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'addControls' is not supported on <graph> in this core: nothing reads it, so the tag is made without it",
@@ -48,30 +44,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/angle.mdx#09bd9b8b8b": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'displayClosedSwatches' is not supported on <legend> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/annotation.mdx#3d7c77f246": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotation.mdx#9290893b04": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotation.mdx#b14c250138": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotation.mdx#f3a68b8f28": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotations.mdx#66953496d6": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
-    "reference/annotations.mdx#d5927f6e68": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
     },
     "reference/answer1.mdx#2ef530d298": {
         ref: "#2991",
@@ -845,10 +817,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2997",
         reason: "cells-unsupported-attribute: attribute 'type' is not supported on <slider> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/slopeField.mdx#361fc51913": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
-    },
     "reference/spreadsheet.mdx#894386426c": {
         ref: "#3367",
         reason: "cells-unknown-prop: component 'foods' has no prop 'cellA2'",
@@ -960,10 +928,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/vector.mdx#a1435fd05c": {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <vector> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/vectorField.mdx#f0cfcba2dc": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
     },
     "reference/video.mdx#64a2320135": {
         ref: "#3002",
@@ -2012,10 +1976,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/animateFromSequence.mdx#40eafafb42": {
         ref: "#2977",
         reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/annotation.mdx#ece8b16b0b": {
-        ref: "#2963",
-        reason: "doenet-e0002: unsupported tag <annotations>",
     },
     "reference/graph.mdx#835840dcd3": {
         ref: "#3163",

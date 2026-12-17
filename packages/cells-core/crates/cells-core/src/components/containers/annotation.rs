@@ -9,8 +9,9 @@ component! {
     /// `<annotation ref="$P" text="a point" speech="..." sonify
     /// circular>`, inside a graph's `<annotations>` or another annotation:
     /// what a screen reader reads as it walks the graph, the walk being
-    /// the nesting of the annotations. `text` and `speech` are literal
-    /// texts (empty by default), `sonify` and `circular` 0 or 1; `ref`
+    /// the nesting of the annotations. `text` and `speech` are texts as a
+    /// `<text>`'s content is, which may hold references (`text="P is at
+    /// $P.x"`), empty by default; `sonify` and `circular` 0 or 1; `ref`
     /// names the component it is attached to, or is text. Nothing is
     /// drawn: the walk is the renderer's, which reads the attributes as
     /// written and the props.
@@ -25,8 +26,8 @@ component! {
     }
     attributes {
         r#ref: Link,
-        text: Text,
-        speech: Text,
+        text: Content,
+        speech: Content,
         sonify: Flag(false),
         circular: Flag(false),
     }
@@ -40,16 +41,39 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // checked, as the current core's `ref` creates references; the
     // renderer reads it as written.
     let _ = attrs.r#ref;
-    let text = ctx.intern(attrs.text.as_deref().unwrap_or(""));
-    let speech = ctx.intern(attrs.speech.as_deref().unwrap_or(""));
     let mut wiring = ElemWiring::of(ctx.component_type());
+    let text = text_attr(ctx, &mut wiring, attrs.text, attr::text)?;
+    let speech = text_attr(ctx, &mut wiring, attrs.speech, attr::speech)?;
     wiring.set_planned(Planned {
-        text: Wire::given_text(GivenId::Attr(attr::text, 0), text),
-        speech: Wire::given_text(GivenId::Attr(attr::speech, 0), speech),
+        text,
+        speech,
         sonify: Wire::scalar(attrs.sonify, GivenId::Attr(attr::sonify, 0)),
         circular: Wire::scalar(attrs.circular, GivenId::Attr(attr::circular, 0)),
     });
     Ok(wiring)
+}
+
+/// Text attribute `a` as a `<text>`'s content is read: text as written,
+/// one reference's text, or text and references joined, which follow
+/// what they read (`text="P is at $P.x"`); empty when absent.
+fn text_attr(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    written: Option<ValueChildren>,
+    a: Attr,
+) -> Result<Wire> {
+    match written {
+        Some(v) => crate::components::values::text::text_of_children(
+            ctx,
+            wiring,
+            &v,
+            Some(GivenId::Attr(a, 0)),
+        ),
+        None => {
+            let empty = ctx.intern("");
+            Ok(Wire::given_text(GivenId::Attr(a, 0), empty))
+        }
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]
