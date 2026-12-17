@@ -1903,10 +1903,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, a function with '…': name an <…> and write its value as a reference (4)
-    "reference/odeSystem.mdx#9255265986": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/odeSystem.mdx#980a2e4ad1": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
