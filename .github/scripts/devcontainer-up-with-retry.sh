@@ -20,12 +20,12 @@
 #
 # Configuration (environment variables):
 #   DEVCONTAINER_UP_MAX_ATTEMPTS   total attempts before giving up (default 3)
-#   DEVCONTAINER_UP_RETRY_DELAY    base backoff delay in seconds (default 30)
+#   DEVCONTAINER_UP_RETRY_DELAY    base backoff delay in seconds (default 60)
 
 set -euo pipefail
 
 max_attempts="${DEVCONTAINER_UP_MAX_ATTEMPTS:-3}"
-base_delay="${DEVCONTAINER_UP_RETRY_DELAY:-30}"
+base_delay="${DEVCONTAINER_UP_RETRY_DELAY:-60}"
 
 attempt=1
 while true; do

@@ -17,6 +17,13 @@
 #
 # The date is the feature's `date` option in devcontainer.json; the weekly
 # workflow `devcontainer-apt-snapshot.yml` proposes a newer one.
+#
+# It also makes apt retry a download that fails. snapshot.ubuntu.com can
+# answer 500 or 502 for a few minutes (it did for gnupg2's debs on 17 Dec
+# 2026, failing every image build for longer than the build's own retries
+# lasted). apt waits longer between each retry, up to 30 seconds, so eight
+# of them ride out about two and a half minutes for each file. The setting
+# stays in the container too.
 
 set -euo pipefail
 
@@ -35,6 +42,10 @@ if [ ! -f "${sources}" ]; then
     echo "apt-snapshot: ${sources} not found" >&2
     exit 1
 fi
+
+retries=/etc/apt/apt.conf.d/80-retries
+echo 'Acquire::Retries "8";' >"${retries}"
+echo "apt-snapshot: a failed download is retried 8 times (${retries})"
 
 sed -i '/^Snapshot:/d' "${sources}"
 sed -i "/^Types:/a Snapshot: ${date}" "${sources}"
