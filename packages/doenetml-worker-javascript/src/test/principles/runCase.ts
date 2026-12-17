@@ -78,9 +78,7 @@ function clickAction(componentType: string): string {
 }
 
 /** What a text input's renderer sends on both cores: the text typed, then
- * its commit. The cells core keeps no separate immediate value, so it takes
- * the text as entered at once and the commit as nothing: a known gap,
- * #3277, which `editText` cases list as expected failures on it. */
+ * its commit. */
 function typeText(componentIdx: number, value: string): HeadlessAction[] {
     return [
         {

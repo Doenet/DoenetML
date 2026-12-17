@@ -904,6 +904,14 @@ impl ComponentType {
     /// list's point by its parts, then where `prop_at` finds it, then a
     /// table list as a whole. None when the type has no such prop.
     pub fn resolve_prop(self, name: &str) -> Option<PropSel> {
+        // A private prop is no prop a reference names; the core reads it
+        // by position ([`PropDef::private`]).
+        if self
+            .prop_index(name)
+            .is_some_and(|i| self.prop_defs()[i].private)
+        {
+            return None;
+        }
         if let Some(parts) = self.combined_prop(name) {
             return Some(self.parts_sel(parts));
         }
