@@ -60,6 +60,7 @@ import type {
     FlatDastContent,
     FlatDastDiff,
     FlatDastElement,
+    WritableProp,
     FlatDastRoot,
     FlatPath,
     Flags,
@@ -867,9 +868,10 @@ export class CellsDocument implements DoenetDocument {
 
     /** The props of component `c` a consumer may request now: its type's
      * public props whose cells are all interactive and none held, and
-     * whose drag flags let the whole prop, or one item of it, move; none
-     * on a read-only document. */
-    _writable(bridge: CellsBridge, c: number): string[] {
+     * whose drag flags let them move; none on a read-only document. Of a
+     * list whose items differ, the entry says which items may be written
+     * alone (`items`) and whether the whole may (`whole: false`, #3369). */
+    _writable(bridge: CellsBridge, c: number): WritableProp[] {
         if (this._readOnly()) return [];
         let candidates = this._writableCache.get(c);
         const core = bridge.core;
@@ -890,19 +892,38 @@ export class CellsDocument implements DoenetDocument {
             this._writableCache.set(c, candidates);
         }
         const properties = propertiesOf(bridge.table.componentType(c));
-        return candidates.filter((name) => {
-            if (
-                core.is_drag_refused(c, name, false, true) &&
-                (core.item_prop(c, name, 1) === undefined ||
-                    core.is_drag_refused(c, name, true, true))
-            ) {
-                return false;
-            }
-            const target = targetProp(bridge, c, name, properties.get(name)!);
-            return !Array.from(core.prop_cells(c, target) as Uint32Array).some(
-                (k) => core.is_held(k),
+        const free = (prop: string) =>
+            !Array.from(core.prop_cells(c, prop) as Uint32Array).some((k) =>
+                core.is_held(k),
             );
-        });
+        const out: WritableProp[] = [];
+        for (const name of candidates) {
+            const target = targetProp(bridge, c, name, properties.get(name)!);
+            const whole =
+                !core.is_drag_refused(c, name, false, true) && free(target);
+            // A list's items, each written alone.
+            const items: number[] = [];
+            let count = 0;
+            for (let k = 1; ; k++) {
+                const item = core.item_prop(c, name, k);
+                if (item === undefined) break;
+                count = k;
+                if (
+                    core.is_writable_prop(c, item) &&
+                    !core.is_drag_refused(c, name, true, true) &&
+                    free(item)
+                ) {
+                    items.push(k);
+                }
+            }
+            if (!whole && items.length === 0) continue;
+            out.push({
+                prop: name,
+                ...(items.length < count ? { items } : {}),
+                ...(whole ? {} : { whole: false as const }),
+            });
+        }
+        return out;
     }
 
     /** An element as the API returns it, with its `writable` props. */

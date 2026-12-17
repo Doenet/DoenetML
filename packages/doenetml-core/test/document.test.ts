@@ -22,6 +22,11 @@ beforeAll(async () => {
     core = await loadCore({ wasm: fs.readFileSync(WASM) });
 });
 
+/** The props a `writable` names. */
+function names(writable: { prop: string }[]): string[] {
+    return writable.map(({ prop }) => prop);
+}
+
 /** The elements of a result's diff, by name. */
 function named(result: CallResult, name: string): FlatDastElement[] {
     return Object.values(result.diff?.elements ?? {}).flatMap((u) =>
@@ -304,7 +309,7 @@ describe("property requests", () => {
         const [mi, ti, bi, m] = ["mi", "ti", "bi", "m"].map((p) =>
             idOf(doc, p),
         );
-        expect(element(doc, mi).data.writable).toContain("value");
+        expect(names(element(doc, mi).data.writable)).toContain("value");
         expect(element(doc, m).data.writable).toEqual([]);
         const result = doc.request([
             { component: mi, prop: "value", value: "x+1" },
@@ -326,10 +331,10 @@ describe("property requests", () => {
             source: `<math name="m">x</math><mathInput name="mi"/><graph><point name="p" fixed>(1,2)</point><point name="q">(3,4)</point></graph>`,
         });
         const [m, mi, p, q] = ["m", "mi", "p", "q"].map((n) => idOf(doc, n));
-        expect(element(doc, q).data.writable).toEqual(
+        expect(names(element(doc, q).data.writable)).toEqual(
             expect.arrayContaining(["x", "y"]),
         );
-        expect(element(doc, p).data.writable).not.toContain("x");
+        expect(names(element(doc, p).data.writable)).not.toContain("x");
         const result = doc.request([
             { component: m, prop: "value", value: "y" },
             { component: mi, prop: "nonsense", value: 1 },
@@ -381,14 +386,14 @@ describe("property requests", () => {
             source: `<booleanInput name="b"/><graph><point name="q" fixed="$b">(3,4)</point></graph>`,
         });
         const [b, q] = ["b", "q"].map((n) => idOf(doc, n));
-        expect(element(doc, q).data.writable).toContain("x");
+        expect(names(element(doc, q).data.writable)).toContain("x");
         const result = doc.request([
             { component: b, prop: "value", value: true },
         ]);
         const update = result.diff?.elements[q]?.newFlatDastElement;
-        expect(update?.type === "element" && update.data.writable).toEqual(
-            expect.not.arrayContaining(["x"]),
-        );
+        expect(
+            update?.type === "element" && names(update.data.writable),
+        ).toEqual(expect.not.arrayContaining(["x"]));
         doc.dispose();
     });
     it("keeps an edit typed apart from the value until it is entered", () => {
@@ -397,8 +402,12 @@ describe("property requests", () => {
             source: `<textInput name="ti"/><mathInput name="mi"/><text name="t">$ti</text>`,
         });
         const [ti, mi, t] = ["ti", "mi", "t"].map((p) => idOf(doc, p));
-        expect(element(doc, ti).data.writable).toContain("immediateValue");
-        expect(element(doc, mi).data.writable).toContain("immediateValue");
+        expect(names(element(doc, ti).data.writable)).toContain(
+            "immediateValue",
+        );
+        expect(names(element(doc, mi).data.writable)).toContain(
+            "immediateValue",
+        );
         const typed = doc.request([
             { component: ti, prop: "immediateValue", value: "hel" },
             { component: mi, prop: "immediateValue", value: "x+" },
@@ -441,8 +450,10 @@ describe("property requests", () => {
         expect(element(doc, p).data.writable).toEqual([]);
         // A whole polygon may not move, one vertex may; `center` moves the
         // whole.
-        expect(element(doc, g).data.writable).toEqual(["vertices"]);
-        expect(element(doc, v).data.writable).toEqual(["tail"]);
+        expect(element(doc, g).data.writable).toEqual([
+            { prop: "vertices", whole: false },
+        ]);
+        expect(element(doc, v).data.writable).toEqual([{ prop: "tail" }]);
         const result = doc.request([
             { component: p, prop: "coords", value: [5, 5] },
             {
@@ -479,6 +490,28 @@ describe("property requests", () => {
         // it shows still moves with the one it copies.
         doc.request([{ component: q, prop: "coords", value: [3, 4] }]);
         expect(doc.readProperties(p, ["x", "y"])).toEqual({ x: 3, y: 4 });
+        doc.dispose();
+    });
+
+    it("says per item what may be written where a list's items differ", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph>
+                <polygon name="g" verticesDraggable="false" vertices="(0,0) (2,0) (0,2)"/>
+                <point name="A" fixed>(0,0)</point>
+                <polygon name="h" vertices="$A (2,0) (0,2)"/>
+            </graph>`,
+        });
+        const [g, h] = ["g", "h"].map((n) => idOf(doc, n));
+        // The whole moves, no vertex alone.
+        expect(
+            element(doc, g).data.writable.find((w) => w.prop === "vertices"),
+        ).toEqual({ prop: "vertices", items: [] });
+        // A vertex written from a fixed point can't move: the others can,
+        // alone, and the whole can't.
+        expect(
+            element(doc, h).data.writable.find((w) => w.prop === "vertices"),
+        ).toEqual({ prop: "vertices", items: [2, 3], whole: false });
         doc.dispose();
     });
 
@@ -530,9 +563,9 @@ describe("property requests", () => {
             { component: b, prop: "value", value: true },
         ]);
         const update = result.diff?.elements[q]?.newFlatDastElement;
-        expect(update?.type === "element" && update.data.writable).toEqual(
-            expect.arrayContaining(["x", "y"]),
-        );
+        expect(
+            update?.type === "element" && names(update.data.writable),
+        ).toEqual(expect.arrayContaining(["x", "y"]));
         expect(
             doc.request([{ component: q, prop: "x", value: 5 }]).refusedChanges,
         ).toEqual([]);

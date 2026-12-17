@@ -587,22 +587,30 @@ non-draggable point's coordinates, credit) is refused and listed in
 `refusedChanges` with the reason.
 
 **Which properties are writable.** Each element of the flat DAST carries
-`writable`, the list of its properties a consumer may request now. It
-replaces today's `action_names`, and a diff updates it when it changes (a
-point made `fixed` loses its coordinates). The schema says which properties
-of a type are ever writable, for tools that need to know before loading.
-A property is writable when its component's definition marks each of its
-cells interactive, no `fixed`, `fixLocation` or `fixAxes` holds it now,
-and its drag flag lets it move; a read-only document has none. The drag
-flag is the one the current core's move actions read: a vertex or an end
-written alone (`index`) its parts' flag (`verticesDraggable`,
-`endpointsDraggable`), a vector's `head` and `tail` their own, anything
-else `draggable`. A change a false flag forbids is refused as
-`notWritable`; `writable` lists a list prop when the whole or one item
-may move. Unlike a hold, a flag governs only requests on its own
-component, so an input bound to a non-draggable point still moves it.
-Where the items of a list differ (a polygon only some of whose vertices
-may be dragged), `writable` will say so per item (#3369). A
+`writable`, the list of its properties a consumer may request now, each an
+entry `{ prop, items?, whole?: false }`. It replaces today's `action_names`,
+and a diff updates it when it changes (a point made `fixed` loses its
+coordinates). The schema says which properties of a type are ever writable,
+for tools that need to know before loading. A property is writable when its
+component's definition marks each of its cells interactive, no `fixed`,
+`fixLocation` or `fixAxes` holds it now, and its drag flag lets it move; a
+read-only document has none. The drag flag is the one the current core's
+move actions read: one part moved alone (a vertex or an end written with
+`index`, a vector's `head` or `tail`) its own flag (`verticesDraggable`,
+`endpointsDraggable`, `headDraggable`, `tailDraggable`); more than one part
+of a component in one request, or a whole prop, `draggable`. A change a
+false flag forbids is refused as `notWritable`. Unlike a hold, a flag
+governs only requests on its own component, so an input bound to a
+non-draggable point still moves it.
+
+An entry `{ prop }` alone means the whole prop and each of its items may
+be written. Where a list's items differ, `items` lists those that may be
+written alone (from 1; `[]` for none), and `whole: false` says the whole
+may not be: a polygon with `verticesDraggable="false"` is
+`{ prop: "vertices", items: [] }`; one with `draggable="false"
+verticesDraggable` is `{ prop: "vertices", whole: false }`; one whose first
+vertex is a fixed point is `{ prop: "vertices", items: [2, 3], whole:
+false }` (#3369). A
 solution's `open` is writable only to
 close it: opening it is `revealSolution`, for its permission. A refused
 change's reason is `notWritable`, `fixed`, `fixLocation`, `readOnly` or
