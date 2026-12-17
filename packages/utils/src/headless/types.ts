@@ -95,6 +95,31 @@ export interface HeadlessCore {
      */
     getDocumentCredit(): Promise<HeadlessDocumentCredit>;
 
+    /**
+     * What the reference `ref` (`$P.x`, `$m.x[3].y`, `$l[2]`: one reference,
+     * with literal indices) shows and is now, as if an author had written it
+     * as the last child of the component `at` names: `at` is a path from the
+     * root, as `resolvePath` takes it (`$sec2`, `$r[2]`, `$g.p`), and the
+     * document's root when left out. The reference is in `at`'s scope, and
+     * in the iteration or pick `at` names, and reads the live document,
+     * after the load and every action since.
+     *
+     * Asking changes nothing in the document: no component is added, and
+     * what it shows (`getFlatDast`), saves (`serializeState`) and reports
+     * (`getDiagnostics`) is the same after as before, even when `at` names
+     * a component made from its content (a `<math>`, a `<text>`, a
+     * self-closing `<point>`), which the reference is not made part of.
+     *
+     * A core may need the references declared when it is created
+     * (`HeadlessCoreOptions.references`): on such a core, asking about a
+     * reference and place not declared rejects, saying so. A reference that
+     * names nothing is not a rejection: it resolves to what the core makes
+     * of it, with its diagnostics. Rejects if `at` does not name one
+     * component, if `ref` is not one reference with literal indices, and,
+     * saying so, on a core whose `capabilities.showReference` is `false`.
+     */
+    showReference(ref: string, at?: string): Promise<HeadlessReferenceShown>;
+
     /** Every diagnostic the document has reported so far, of every type. */
     getDiagnostics(): Promise<DiagnosticRecord[]>;
 
@@ -125,6 +150,12 @@ export type HeadlessCoreCapabilities = {
      * the core does not support them.
      */
     readonly grading: boolean;
+    /**
+     * Whether `showReference` is supported. A core without it still has
+     * `showReference`, and it rejects with an error that says the core does
+     * not support it.
+     */
+    readonly showReference: boolean;
 };
 
 export type HeadlessCoreOptions = {
@@ -140,6 +171,70 @@ export type HeadlessCoreOptions = {
      * belongs to this document and variant is the caller's job.
      */
     savedState?: HeadlessSavedState | null;
+    /**
+     * The references the caller will ask about with `showReference`, each
+     * with its place. A core that resolves references only when it compiles
+     * the document compiles these with it, still apart from the document:
+     * not in its source or saved state, drawing nothing, reporting nothing
+     * in its diagnostics and changing no component. A core that resolves a
+     * reference when asked may ignore them. On a core that needs them,
+     * `showReference` rejects a reference and place not declared here.
+     */
+    references?: HeadlessReferenceSite[];
+};
+
+/** A reference and its place, as `showReference` takes them. */
+export type HeadlessReferenceSite = {
+    /** The reference, as an author writes it: `$P.x`, `$l[2]`. */
+    ref: string;
+    /** A path from the root to the component it is written in, as
+     * `resolvePath` takes it; the document's root when left out. */
+    at?: string;
+};
+
+/** What `showReference` gives: what the reference shows, what it is, and
+ * the diagnostics it causes. */
+export type HeadlessReferenceShown = {
+    /**
+     * What the reference shows: the flat DAST it is drawn as, read as
+     * `getFlatDast`'s is, its root's children being what the reference
+     * draws, in order. An element's `data.id` is the core's own, made for
+     * the call; nothing else in the document has it.
+     */
+    flatDast: HeadlessFlatDast;
+    /**
+     * What the reference makes, in order: each component, with its `value`
+     * property, or its `coords` where it has no `value` (a point's), as
+     * `readProperties` reads them (each core writes a math its own way). A
+     * component with neither that holds others (a list) stands for what it
+     * holds; one with neither that holds nothing has no `value`.
+     */
+    value: HeadlessReferenceValue[];
+    /**
+     * The diagnostics the reference causes where it is written, as the
+     * document would report them if it had the reference (an error for a
+     * reference that names nothing). None of them is among the document's
+     * diagnostics.
+     */
+    diagnostics: HeadlessReferenceDiagnostic[];
+};
+
+/** A diagnostic a reference causes (`HeadlessReferenceShown.diagnostics`). */
+export type HeadlessReferenceDiagnostic = DiagnosticRecord & {
+    /**
+     * Whether it is marked in the reference: its `position` is then in
+     * `ref`, and its `sourceDoc` means nothing. Otherwise it is marked in
+     * the document's source, as `getDiagnostics`' are.
+     */
+    inReference: boolean;
+};
+
+/** One component a reference makes (`HeadlessReferenceShown.value`). */
+export type HeadlessReferenceValue = {
+    /** Its type as an author knows it. */
+    componentType: string;
+    /** Its `value` property, or its `coords`; absent with neither. */
+    value?: unknown;
 };
 
 /** Creates cores. Each core implementation provides one. */

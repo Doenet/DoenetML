@@ -380,9 +380,23 @@ async function resolve(
     return resolved.component;
 }
 
+/** Take `step`, one that acts on a component (not a `reload` or a
+ * `load`), on `core`, as `coreName`'s renderer would. */
+export async function takeStep(
+    core: HeadlessCore,
+    coreName: CoreName,
+    step: Exclude<Step, { do: "reload" } | { do: "load" }>,
+): Promise<void> {
+    const { componentIdx: idx, componentType } = await resolve(core, step.name);
+    const actions = stepActions(coreName, step, idx, componentType);
+    for (const action of actions) {
+        await core.dispatchAction(action);
+    }
+}
+
 /** The reference checks made while each DoenetML is loaded: the case's
  * from the start, then a new one at each `load` step. */
-function referenceSites(c: RunnableCase): ReferenceSite[][] {
+export function referenceSites(c: RunnableCase): ReferenceSite[][] {
     const segments: ReferenceSite[][] = [[...(c.expect.references ?? [])]];
     for (const step of c.steps ?? []) {
         if (step.do === "load") segments.push([]);
@@ -469,17 +483,7 @@ export async function runCase(
                             variantIndex: (current = step.variant ?? current),
                         });
                     } else {
-                        const { componentIdx: idx, componentType } =
-                            await resolve(core, step.name);
-                        const actions = stepActions(
-                            coreName,
-                            step,
-                            idx,
-                            componentType,
-                        );
-                        for (const action of actions) {
-                            await core.dispatchAction(action);
-                        }
+                        await takeStep(core, coreName, step);
                     }
                 } catch (e) {
                     failures.push(`${when}: ${e}`);
