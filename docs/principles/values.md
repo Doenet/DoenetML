@@ -292,6 +292,12 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a whole-content reference to a number in a number, a math and an m keeps its padding and small-as-zero
+doenetML: <number name="n" displayDigits="4" padZeros>22</number><p><number>$n</number>|<math>$n</math>|<m>$n</m>|<number name="s" displaySmallAsZero="false">0.000000000000005</number>|<number>$s</number>|<math>$s</math></p>
+expect: { shows: "22.00 22.00|22.00|22.00|5 * 10^(-15)|5 * 10^(-15)|5 10^{-15}" }
+```
+
+```yaml case
 name: a value component written as the whole content shows its display settings; the outer's own wins
 doenetML: |
     <p><math><math displayDigits="5">8.5203845251</math></math>|<math><number displayDigits="5">8.5203845251</number></math>|<math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>|<number><number displayDigits="5">8.5203845251</number></number>|<number><math displayDigits="5">8.5203845251</math></number>|<text><number displayDigits="5">8.5203845251</number></text></p>
