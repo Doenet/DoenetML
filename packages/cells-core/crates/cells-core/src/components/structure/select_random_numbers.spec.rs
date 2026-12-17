@@ -10,7 +10,7 @@ spec! {
     case "one uniform number, between from and to" {
         doenet r#"<selectRandomNumbers name="s" from="3" to="5"/>
                   <isBetween name="in" limits="3 5">$s</isBetween>"#;
-        expect { "s.numComponents" = 1, "in.value" = 1 }
+        expect { "s.numItems" = 1, "in.value" = 1 }
     }
 
     case "uniform by default, from 0 to 1" {
@@ -18,7 +18,7 @@ spec! {
                   <isBetween name="a" limits="0 1">$s[1]</isBetween>
                   <isBetween name="b" limits="0 1">$s[2]</isBetween>
                   <isBetween name="c" limits="0 1">$s[3]</isBetween>"#;
-        expect { "s.numComponents" = 3, "a.value" = 1, "b.value" = 1, "c.value" = 1 }
+        expect { "s.numItems" = 3, "a.value" = 1, "b.value" = 1, "c.value" = 1 }
     }
 
     case "discrete uniform: values of the sequence, less what it excludes" {
@@ -73,7 +73,7 @@ spec! {
 
     case "the distribution's moments: discrete, less what it excludes" {
         doenet r#"<selectRandomNumbers name="s" type="discreteUniform" from="1" to="5" exclude="2" numToSelect="0"/>"#;
-        expect { "s.mean" = 3.25, "s.variance" = 2.1875, "s.standardDeviation" = 2.1875f64.sqrt(), "s.numComponents" = 0 }
+        expect { "s.mean" = 3.25, "s.variance" = 2.1875, "s.standardDeviation" = 2.1875f64.sqrt(), "s.numItems" = 0 }
     }
 
     case "a gaussian by its variance" {

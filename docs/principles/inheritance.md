@@ -252,12 +252,6 @@ steps:
       name: ti
       value: B
       expect: { shows: "[graph] [B]" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: the input binds to nothing, and keeps A"
-        fails:
-            - "after step 1 (typeText): shows"
 ```
 
 ```yaml case
