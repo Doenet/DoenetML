@@ -15,6 +15,9 @@ import {
     expandExternalReferencesSync,
     lezerToDast,
     normalizeDocumentDast,
+    isDastElement,
+    visit,
+    type DastElement,
     type DastRoot,
 } from "@doenet/parser";
 import { savedStateMismatch } from "@doenet/utils/saved-state";
@@ -197,8 +200,6 @@ export class CellsDocument implements DoenetDocument {
 
     load(input: LoadInput): CallResult {
         this._fatal = undefined;
-        const unsupported = this._unsupportedFlags(input.flags ?? {});
-        if (unsupported) return refused(unsupported);
         this._source = input.source;
         this._externals = { ...(input.externals ?? {}) };
         this._flags = { ...(input.flags ?? {}) };
@@ -268,12 +269,10 @@ export class CellsDocument implements DoenetDocument {
 
     setFlags(flags: Flags): CallResult {
         if (this._fatal) return this._fatal;
-        const unsupported = this._unsupportedFlags(flags);
-        if (unsupported) return refused(unsupported);
         const bridge = this._loaded();
-        const before = JSON.stringify(this._display());
+        const before = JSON.stringify([this._display(), this._drawFlags()]);
         this._flags = { ...this._flags, ...stripUndefined(flags) };
-        if (JSON.stringify(this._display()) !== before) {
+        if (JSON.stringify([this._display(), this._drawFlags()]) !== before) {
             // The bridge withholds what the display flags hide as it
             // computes each element, so a change of them is a new load, at
             // the state the document is in.
@@ -936,7 +935,7 @@ export class CellsDocument implements DoenetDocument {
         state: string | undefined,
         { refuseUnrestorable = false } = {},
     ): void {
-        const dast = this._dast!;
+        const dast = drawnAs(this._dast!, this._drawFlags());
         const words = cellsWords(dast, this._locale);
         const options: CellsLoadOptions = {
             variant: this._variantIndex,
@@ -1014,15 +1013,14 @@ export class CellsDocument implements DoenetDocument {
         };
     }
 
-    /** The two flags whose support comes with the flat DAST in Rust
-     * (migration step 5), for PreTeXt export (step 10). */
-    _unsupportedFlags(flags: Flags): string | undefined {
-        const named = (["graphRenderer", "revealCascades"] as const).filter(
-            (f) => flags[f] !== undefined && flags[f] !== null,
-        );
-        return named.length > 0
-            ? `The cells document does not take ${named.map((f) => `\`${f}\``).join(" or ")} yet: it comes with the flat DAST in Rust (ADR 0120, migration step 5).`
-            : undefined;
+    /** The flags that say how the source is drawn (`graphRenderer`,
+     * `revealCascades`), which the document applies to the source it
+     * loads (`drawnAs`). */
+    _drawFlags() {
+        return {
+            graphRenderer: this._flags.graphRenderer ?? null,
+            revealCascades: this._flags.revealCascades ?? false,
+        };
     }
 
     _stateMismatch(savedState: SavedState): string | undefined {
@@ -1205,6 +1203,38 @@ function targetProp(
         }
     }
     return name;
+}
+
+/** `dast` as the draw flags say to draw it (ADR 0120, migration step 10):
+ * with `graphRenderer`, every `<graph>` drawn by that renderer, whatever
+ * its `renderer` attribute says; with `revealCascades`, every `<cascade>`
+ * showing every step (`revealAll`). A copy; `dast` itself is unchanged.
+ * PreTeXt export sets both, in place of rewriting the source. */
+function drawnAs(
+    dast: DastRoot,
+    {
+        graphRenderer,
+        revealCascades,
+    }: { graphRenderer: string | null; revealCascades: boolean },
+): DastRoot {
+    if (graphRenderer === null && !revealCascades) return dast;
+    const set = (node: DastElement, name: string, value: string) => {
+        node.attributes[name] = {
+            type: "attribute",
+            name,
+            children: [{ type: "text", value }],
+        };
+    };
+    const copy = structuredClone(dast);
+    visit(copy, (node) => {
+        if (!isDastElement(node)) return;
+        if (node.name === "graph" && graphRenderer !== null) {
+            set(node, "renderer", graphRenderer);
+        } else if (node.name === "cascade" && revealCascades) {
+            set(node, "revealAll", "true");
+        }
+    });
+    return copy;
 }
 
 /** Whether a property's value is an array, as `readProperty` reads it. */
