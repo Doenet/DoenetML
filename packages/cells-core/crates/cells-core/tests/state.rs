@@ -484,3 +484,30 @@ fn bounds_given_by_an_input_are_the_students_work() {
     assert_eq!(v(&doc, "n", "value"), -4.0);
     assert_eq!(v(&doc, "g", "xmin"), -4.0);
 }
+
+/// A math cell takes only a handle of a value. A handle is an index into
+/// the engine's store, which also holds templates whose leaves name cells
+/// (`$k + 1` is `cellN<i> + 1`); asked of an input, such a handle was kept,
+/// saved as the text `cellN<i>`, and refused on restore (a fuzz crash,
+/// #3281). Every handle the store holds is asked; what is kept saves and
+/// restores.
+#[test]
+fn a_math_cell_refuses_a_handle_of_a_template() {
+    const SRC: &str = r#"<mathInput name="mi" prefill="x"/><math name="m">$mi + 1</math>
+<mathInput name="k">$m</mathInput>"#;
+    let doc = load(SRC).unwrap();
+    let cell = doc.cell("mi", "expr").unwrap();
+    // More handles than the store holds: those past it are refused too.
+    for h in 0..200 {
+        let mut doc = load(SRC).unwrap();
+        doc.request(&[Request {
+            cell,
+            value: h as f64,
+        }]);
+        let state = doc.save_state();
+        let mut fresh = load(SRC).unwrap();
+        fresh
+            .restore_state(&state)
+            .unwrap_or_else(|e| panic!("handle {h}: the state doesn't restore: {e}"));
+    }
+}
