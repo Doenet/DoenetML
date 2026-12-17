@@ -2,11 +2,10 @@ import React from "react";
 import { BasicComponent } from "../types";
 import { useCore } from "./_core";
 import {
-    type OrbitalEdit,
-    type OrbitalState,
-    orbitalEdit,
-    orbitalRename,
-} from "./_orbital-edits";
+    type OrbitalDiagram,
+    type OrbitalDiagramEdit,
+    orbitalDiagramEdit,
+} from "@doenet/doenetml-core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { OrbitalBox, OrbitalRow, describeOrbitalBox } from "./orbital-diagram";
 import "./orbital-diagram.css";
@@ -26,7 +25,7 @@ type OrbitalDiagramInputData = {
 /** The buttons, each the edit of its name, on the selected row (else the
  * top one) and the selected box (else the last one), as the current
  * viewer's. */
-const CONTROLS: [edit: OrbitalEdit, label: string][] = [
+const CONTROLS: [edit: OrbitalDiagramEdit["kind"], label: string][] = [
     ["addRow", "Add Row"],
     ["removeRow", "Remove Row"],
     ["addBox", "Add Box"],
@@ -58,14 +57,14 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
     const id = node.data.id;
     // Its value is its rows the bottom one first; they are drawn the top
     // one first.
-    const state: OrbitalState = {
+    const state: OrbitalDiagram = {
         rows: [...rows].reverse(),
         selectedRowIndex,
         selectedBoxIndex,
     };
     /** Ask for the diagram `next`, and the selection it has where that
      * changed (ADR 0120's table: the whole value). */
-    const ask = (next: OrbitalState) => {
+    const ask = (next: OrbitalDiagram) => {
         core.request([
             { component: id, prop: "value", value: next.rows },
             ...(next.selectedRowIndex !== selectedRowIndex
@@ -122,7 +121,13 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
                         key={edit}
                         type="button"
                         className="orbital-control"
-                        onClick={() => ask(orbitalEdit(state, edit))}
+                        onClick={() =>
+                            ask(
+                                orbitalDiagramEdit(state, {
+                                    kind: edit,
+                                } as OrbitalDiagramEdit),
+                            )
+                        }
                     >
                         {text}
                     </button>
@@ -147,9 +152,9 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
                         }}
                         rename={(newValue) =>
                             ask(
-                                orbitalRename(
+                                orbitalDiagramEdit(
                                     { ...state, selectedRowIndex: index },
-                                    newValue,
+                                    { kind: "updateRowText", text: newValue },
                                 ),
                             )
                         }
