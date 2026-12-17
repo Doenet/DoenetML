@@ -545,8 +545,8 @@ with `<list name="nl" type="number">{:dn}` and an index `i` past its end,
 and a `<circle>$pl[$i]</circle>{:dn}` isn't drawn. So is a `<point>{:dn}` or
 `<vector>{:dn}` whose content is a reference that names nothing for now, such
 as `<point>$pl[$i]</point>{:dn}` past the end of a `<list name="pl" type="point">{:dn}`
-or `<point>$ml[3]</point>{:dn}` while `<list name="ml" maxNumber="$n">{:dn}`
-holds two entries, a
+or `<point>$sl[3]</point>{:dn}` while `<list name="sl"><sequence length="$n"/></list>{:dn}`,
+with `n` from an input, holds two entries, a
 blank entry of a list, or a missing point (`<point>$Q</point>{:dn}` of a
 missing `Q`), and so is one holding such a reference beside other content
 (`<ray through="(1,2) $pl[$i]"/>{:dn}`). A blank inside one coordinate takes
