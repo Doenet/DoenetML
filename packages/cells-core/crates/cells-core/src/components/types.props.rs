@@ -1101,6 +1101,9 @@ impl ComponentType {
                 ("minIndex", Is(Number)),
                 ("maxIndex", Is(Number)),
                 ("redundantOffsets", Is(Boolean)),
+                ("asList", Is(Math)),
+                ("minIndexAsList", Is(Integer)),
+                ("maxIndexAsList", Is(Integer)),
             ],
             Chart => &[
                 ("values", ListOf(Number)),
