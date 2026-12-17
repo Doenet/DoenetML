@@ -38,6 +38,11 @@ impl SlotCells {
                 }
             }
         }
+        // The elided slot is named: it stays dead whatever reads it, so
+        // emit refuses a live reader of it (ADR 0123).
+        if let Some(e) = x.elided {
+            named[self.cell_of(e).index()] = true;
+        }
         let mut stack = self.live_roots(x);
         stack.extend(SlotId::below(n).filter(|&c| live[c.index()] && self.def(c) == c));
         // The missing value (a reference whose referent this build does
@@ -60,7 +65,6 @@ impl SlotCells {
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
-            let base = x.slot_base[c.index()].index();
             // Snapping reads a sticky group's settings and every point of
             // its members (`document/sticky.rs`); a member is rendered, so
             // in a sticky group is in a rendered one.
@@ -71,7 +75,7 @@ impl SlotCells {
                     || ty.is_root_prop(np, pi)
                     || (rendered[c.index()] && ty.is_rendered_prop(np, pi))
                 {
-                    stack.push(self.cell_of(SlotId::from_index(base + pi)));
+                    stack.push(self.cell_of(x.slots().slot(c, pi)));
                 }
             }
         }
