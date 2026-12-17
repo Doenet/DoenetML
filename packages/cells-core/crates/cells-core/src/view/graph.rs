@@ -6,8 +6,8 @@
 
 use serde_json::{Map, Value, json};
 
+use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::SAMPLES;
-use crate::document::{Child, CellIdx, CompIdx, Document};
 
 use super::elements::{Contract, Props};
 use super::inputs::{label, label_has_latex};
@@ -233,11 +233,7 @@ pub(crate) fn line_equation_latex(
     if ![x1, y1, x2, y2].iter().all(|v| v.is_finite()) || (x1 == x2 && y1 == y2) {
         return BLANK.into();
     }
-    let terms = [
-        (y1 - y2, vx),
-        (x2 - x1, vy),
-        (x1 * y2 - y1 * x2, ""),
-    ];
+    let terms = [(y1 - y2, vx), (x2 - x1, vy), (x1 * y2 - y1 * x2, "")];
     let mut rhs = String::new();
     for (k, v) in terms {
         if k == 0.0 {
@@ -289,7 +285,7 @@ fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 
 /// `n` consecutive cells from the prop `name` of `c` on (a curve's
 /// samples), recorded.
-fn run(r: &mut Reader<'_>, c: CompIdx, name: &str, n: usize) -> Vec<f64> {
+pub(crate) fn run(r: &mut Reader<'_>, c: CompIdx, name: &str, n: usize) -> Vec<f64> {
     let Some(first) = prop_cell(r.doc, c, name) else {
         return Vec::new();
     };
@@ -300,7 +296,7 @@ fn run(r: &mut Reader<'_>, c: CompIdx, name: &str, n: usize) -> Vec<f64> {
 
 /// A function's or a derivative's curve: in a graph, a polyline through
 /// its samples; none when it has no curve. In text it has no view yet.
-fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if !r.in_graph {
         return Props::new();
     }
@@ -360,7 +356,11 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .into_iter()
         .map(|cell| {
             let v = r.cell(cell);
-            let i = if v.fract() == 0.0 && v >= 0.0 { v as usize } else { usize::MAX };
+            let i = if v.fract() == 0.0 && v >= 0.0 {
+                v as usize
+            } else {
+                usize::MAX
+            };
             CONTROL_DIRECTIONS.get(i).copied().unwrap_or("none").into()
         })
         .collect();
@@ -400,7 +400,10 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // the core holds them (ADR 0107).
         let radius = r.num(c, "radius");
         return props([
-            ("numericalFirstPoint", json!([r.num(c, "x1"), r.num(c, "y1")])),
+            (
+                "numericalFirstPoint",
+                json!([r.num(c, "x1"), r.num(c, "y1")]),
+            ),
             ("numericalVertex", json!([r.num(c, "x2"), r.num(c, "y2")])),
             ("radians", r.num(c, "radians").into()),
             (
@@ -420,7 +423,11 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     let decimals = r.doc.attr_through(c, "displayDecimals");
     let in_degrees = flag(r.doc, c, "inDegrees");
-    let expr_prop = if in_degrees { "degreesExpr" } else { "radiansExpr" };
+    let expr_prop = if in_degrees {
+        "degreesExpr"
+    } else {
+        "radiansExpr"
+    };
     let measure = match prop_cell(r.doc, c, expr_prop) {
         Some(cell) if !r.cell(cell).is_nan() => r.doc.math_latex(cell),
         _ => {
@@ -655,4 +662,30 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             }),
         ),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_equation_is_written_from_its_two_points() {
+        assert_eq!(
+            line_equation_latex([0.0, 0.0], [1.0, 1.0], None),
+            "0 = -x + y"
+        );
+        assert_eq!(
+            line_equation_latex([0.0, 2.0], [1.0, 2.0], Some("s, t")),
+            "0 = t - 2"
+        );
+        assert_eq!(
+            line_equation_latex([1.0, 1.0], [1.0, 1.0], None),
+            BLANK,
+            "two equal points make no line"
+        );
+        assert_eq!(
+            line_equation_latex([0.0, 0.0], [3.0, 1.5], None),
+            "0 = -1.5 x + 3 y"
+        );
+    }
 }

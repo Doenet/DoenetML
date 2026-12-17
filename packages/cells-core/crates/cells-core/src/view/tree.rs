@@ -285,6 +285,12 @@ impl View {
         {
             return;
         }
+        if let Some(exclude) =
+            contract(doc.component_type(owner)).and_then(|c| c.exclude_child_read)
+            && exclude(r, owner, k)
+        {
+            return;
+        }
         if hidden_by_hide(r, k) {
             return;
         }

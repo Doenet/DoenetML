@@ -17,6 +17,7 @@ mod layout;
 mod math;
 mod permission;
 mod read;
+mod rest;
 mod tree;
 mod values;
 

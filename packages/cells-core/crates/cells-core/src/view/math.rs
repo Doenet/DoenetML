@@ -9,8 +9,8 @@ use crate::document::{Child, CompIdx, Document};
 use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
-use super::read::{BLANK, Reader, children_of_type, prop_cell};
 use super::graph::math_number;
+use super::read::{BLANK, Reader, children_of_type, prop_cell};
 use super::values::{format_number_decimals, group_digits, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
@@ -86,7 +86,7 @@ fn latex_text(r: &mut Reader<'_>, c: CompIdx) -> String {
 /// An atom's `electronConfiguration` referred to by prop: math whose
 /// products are spaces, as the current core's `ElectronConfiguration`
 /// writes its LaTeX.
-fn electron_configuration(r: &mut Reader<'_>, c: CompIdx) -> Props {
+pub(crate) fn electron_configuration(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let latex = match prop_cell(r.doc, c, "value") {
         Some(cell) if !r.cell(cell).is_nan() => r.doc.math_latex(cell),
         _ => BLANK.to_string(),
