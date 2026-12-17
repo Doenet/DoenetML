@@ -122,6 +122,20 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "hint",
                 Contract {
                     props: Some(|r, c| props([("open", (r.num(c, "open") == 1.0).into())])),
+                    // Of several titles, the last one written is drawn
+                    // (REFERENCES-1.7), as the current core draws a hint.
+                    exclude_child: Some(|doc, k| {
+                        is_tag(doc, k, "title")
+                            && doc.parent(k).is_some_and(|p| {
+                                doc.children(p)
+                                    .filter_map(|ch| match ch {
+                                        Child::Component(t) if is_tag(doc, t, "title") => Some(t),
+                                        _ => None,
+                                    })
+                                    .last()
+                                    != Some(k)
+                            })
+                    }),
                     ..Contract::default()
                 },
             ),
