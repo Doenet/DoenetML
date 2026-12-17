@@ -331,7 +331,7 @@ An index selects:
 - **what a tag makes:** the entries of a list, the iterations of a repeat, and the picks of a
   selection, `<shuffle>`, `<sort>` or `<collect>`;
 - **the entries of a value:** the coordinates of a point or vector, the entries of a tuple, and the
-  rows (each a tuple) and entries of a matrix. An input's value is indexed the same way, so
+  rows (each a vector) and entries of a matrix. An input's value is indexed the same way, so
   `$mi[2]` is `$mi.value[2]`. An index after any property selects the entries of the property's
   value: `$P.coords[1]` is P's first coordinate, and `$P.x[2]` names nothing, since one coordinate
   has no entries. A change through such an index changes that entry;
@@ -379,7 +379,7 @@ CHOICES-1.8, DIAGNOSTICS-2.7.
 error), #1499 (an index past the end of a list whose length can change is silent), #2853 (an
 action's target with an index after a property, an index then a property, a vector's value),
 #2854 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix
-is a 1×n matrix, not a tuple).
+is a 1×n matrix, not a vector).
 
 **Cases.**
 

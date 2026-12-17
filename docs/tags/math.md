@@ -296,10 +296,12 @@ terms; `numbersPreserveOrder` does the same and keeps the order written; `normal
 reorders. The keyword is read in any
 case. Tuples, vectors and matrices are added, subtracted and multiplied by a number entry by entry
 (math.expand for products of matrices); a matrix and a tuple, or matrices of different sizes, are
-left as a sum. `createVectors` changes nothing a reader sees: a vector and a tuple show, compare and
-add the same. An interval (`createIntervals`) is left as it is in arithmetic: an interval plus a
-tuple stays a sum, a number times an interval stays a product, and an interval plus itself is `2`
-times it.
+left as a sum. `createVectors` and `createIntervals` change nothing about how a tuple is shown or
+how it adds, but they change what it means. A tuple written plainly, `(1,2)`, says neither, so in a
+comparison it equals a vector or an interval. With `createVectors`, `(1,2)` is a vector; with
+`createIntervals`, `(1,2)` is an open interval and `[1,2]` a closed one; and a vector doesn't equal
+an interval. An interval is left as it is in arithmetic: an interval plus a tuple stays a sum, a
+number times an interval stays a product, and an interval plus itself is `2` times it.
 
 ```yaml case
 name: the levels of simplify
@@ -338,7 +340,21 @@ expectedFailures:
 ```
 
 ```yaml case
-name: createVectors changes nothing a reader sees, and an interval is left as it is in arithmetic
+name: a plain tuple equals a vector or an interval; a vector doesn't equal an interval
+doenetML: |
+    <math name="t">(1,2)</math><math name="v" createVectors>(1,2)</math><math name="o" createIntervals>(1,2)</math><math name="c" createIntervals>[1,2]</math>
+    <p><boolean>$t = $v</boolean>|<boolean>$t = $o</boolean>|<boolean>$v = $o</boolean>|<boolean>$o = $c</boolean>|<boolean>$v = ⟨1,2⟩</boolean>|<boolean>$o = (1,2)</boolean>|<boolean>$v = $t</boolean>|<boolean>$o = $v</boolean>|<boolean>$c = $v</boolean></p>
+expect: { shows: "( 1, 2 ) ( 1, 2 ) ( 1, 2 ) [ 1, 2 ] true|true|false|false|true|true|true|false|false" }
+expectedFailures:
+    cells:
+        ref: "#3483"
+        reason: "a vector equals an open interval: true"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: createVectors and createIntervals change no display or arithmetic, and an interval is left as it is
 doenetML: |
     <math name="t">(a,b)</math><math name="v" createVectors>(c,d)</math><math name="i" createIntervals>(e,f)</math>
     <p><math simplify>$t+$v</math>|<math simplify>$t+$i</math>|<math simplify>3$i</math>|<math simplify>$i+$i</math>|<boolean>$v = (c,d)</boolean>|<boolean>$v = $t</boolean></p>
@@ -414,7 +430,8 @@ significant digits, and `displayDecimals` alone to that many decimals; written t
 that keeps more digits wins. `displayDecimals` may be negative, rounding to tens, hundreds and so on:
 `-3` shows `35203423.02` as `35203000`. A setting whose value isn't a number counts as not written
 where the other one is a number. Where neither is a number, a number is rounded by default, as if
-neither were written, with a warning at the setting that isn't a number (DIAGNOSTICS-2.8). They are
+neither were written, with a warning at each setting written that isn't a number, two when both are
+(DIAGNOSTICS-2.8, DIAGNOSTICS-2.4). They are
 display settings: they travel with the value and pass down from a container (INHERITANCE-1.8,
 VALUES-2.1), and may follow a value. A math whose whole content is one math or number, written
 there or a reference, takes its settings unless it writes its own (VALUES-2.1).
@@ -481,6 +498,25 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "displayDigits=\"$d\""'
+```
+
+```yaml case
+name: two settings that aren't numbers round by default, with a warning at each
+doenetML: |
+    <math name="n">35203423.02352343201</math>
+    <mathInput name="d" prefill="x"/>
+    <mathInput name="e" prefill="y"/>
+    <p><math extend="$n" displayDigits="$d" displayDecimals="$e"/></p>
+expect:
+    shows: "35203423.02 [x] [y] 35203423.02"
+    diagnostics:
+        - { level: warning, marks: displayDigits="$d" }
+        - { level: warning, marks: displayDecimals="$e" }
+steps:
+    - do: typeMath
+      name: e
+      value: "-3"
+      expect: { shows: "35203423.02 [x] [-3] 35203000" }
 ```
 
 ### math.pad-zeros: `padZeros` writes the zeros rounding leaves off
@@ -737,9 +773,11 @@ expectedFailures:
 **Statement.** A math holding a tuple or a vector has entries: `$m.numDimensions` counts them,
 `$m[i]` is the `i`th, and `$m.x`, `$m.y` and `$m.z` the first
 three (NAMES-1.3; on a math that isn't a tuple or a vector: #3241). A math holding a matrix has
-`$M.numRows` and `$M.numColumns`, `$M[i]` is its `i`th row as a tuple, and `$M[i][j]` the entry
+`$M.numRows` and `$M.numColumns`, `$M[i]` is its `i`th row as a vector, and `$M[i][j]` the entry
 in row `i` and column `j`, whatever the matrix's shape. A row or column matrix is a matrix, not a
-vector: `$A[1]` of a 1×n matrix is its only row, and `$A[1][j]` an entry.
+vector: `$A[1]` of a 1×n matrix is its only row, `$A[1][j]` an entry, and `$A[2]` names nothing, an
+error (NAMES-1.3). `$M.rows[i]` and `$M.columns[j]` are vectors too, and `$M.rows` and
+`$M.columns` lists of them (#3495; checked in the `<matrix>` spec).
 
 ```yaml case
 name: the entries of a tuple
@@ -789,19 +827,49 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a row of a matrix is a tuple, and a row matrix's only row is its first
+name: a row of a matrix is a vector, and a row matrix's only row is its first
 doenetML: |
     <math name="M" format="latex">\begin{bmatrix}1&amp;2\\3&amp;4\\5&amp;6\end{bmatrix}</math>
     <math name="A" format="latex">\begin{bmatrix}7&amp;8&amp;9\end{bmatrix}</math>
-    <p>$M[2]|$A[1]</p>
+    <math name="i" createIntervals>(3,4)</math>
+    <p><boolean>$M[2] = (3,4)</boolean>|<boolean>$M[2] = ⟨3,4⟩</boolean>|<boolean>$M[2] = $i</boolean>|<boolean>$A[1] = ⟨7,8,9⟩</boolean></p>
 expect:
-    shows: '\begin{bmatrix} 1 & 2 \ 3 & 4 \ 5 & 6 \end{bmatrix} \begin{bmatrix} 7 & 8 & 9 \end{bmatrix} ( 3, 4 )|( 7, 8, 9 )'
+    shows: '\begin{bmatrix} 1 & 2 \ 3 & 4 \ 5 & 6 \end{bmatrix} \begin{bmatrix} 7 & 8 & 9 \end{bmatrix} ( 3, 4 ) true|true|false|true'
 expectedFailures:
     js:
         ref: "#3241"
-        reason: "a row is a 1×n matrix"
+        reason: "a row is a 1×n matrix, equal to neither a tuple nor a vector: false|false|false|false"
         fails:
             - "after the load: shows"
+    cells:
+        ref: "#3241"
+        reason: "a row is a tuple, so it equals an interval: true"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an index past a row matrix's only row is an error
+doenetML: |
+    <math name="A" format="latex">\begin{bmatrix}7&amp;8&amp;9\end{bmatrix}</math>
+    <p>$A[2]</p>
+expect:
+    shows: '\begin{bmatrix} 7 & 8 & 9 \end{bmatrix} ⟦⟧'
+    diagnostics:
+        - { level: error, marks: "$A[2]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a blank, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$A[2]"'
+    cells:
+        ref: "#3496"
+        reason: "a blank, with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$A[2]"'
 ```
 
 ### math.unordered: `unordered` compares a tuple's entries in any order
