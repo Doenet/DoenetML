@@ -104,8 +104,11 @@ fn census() {
     // (#2970) are read from its content and its row: where those are
     // literal they are given values no student's action writes, eleven
     // in `sir.doenet`'s twelve cells, here.
-    assert_eq!(golden.0, 474, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1912, "sir.doenet as Context counted it");
+    // An attribute echoed as a prop (ADR 0122) is an author's value, a
+    // given value no student's action writes: the golden set's 207 and
+    // `sir.doenet`'s 3115 count here and never below.
+    assert_eq!(golden.0, 681, "the golden set as Context counted it");
+    assert_eq!(sir.0, 5027, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each.

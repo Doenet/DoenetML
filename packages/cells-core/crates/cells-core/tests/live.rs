@@ -255,8 +255,10 @@ fn census() {
     // two and `sticky.doenet`'s two have 4 more, the sticky group's live
     // since it reads its members whole.
     // An input's `hide`, a display setting (ADR 0071), which a choice's
-    // interface stand-in chooses among the cases' too: 1 more, dead.
-    assert!(golden[0] <= 200 && golden[1] == 347, "{golden:?}");
+    // interface stand-in chooses among the cases' too: 1 more, dead. An
+    // attribute echoed as a prop (ADR 0122) that a choice's interface
+    // stand-in chooses among its cases': 4 more, dead.
+    assert!(golden[0] <= 200 && golden[1] == 351, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
