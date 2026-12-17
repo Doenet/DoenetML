@@ -262,8 +262,15 @@ fn write_in(w: &mut DastWriter, node: Node, doc: u32) -> NodeId {
     }
 }
 
+/// A plain loop, not an iterator chain: an unoptimized build gives each
+/// adapter a frame, and the wire tests write a tree 1000 deep on a test
+/// thread's stack.
 fn write_all_in(w: &mut DastWriter, nodes: Vec<Node>, doc: u32) -> Vec<NodeId> {
-    nodes.into_iter().map(|n| write_in(w, n, doc)).collect()
+    let mut ids = Vec::with_capacity(nodes.len());
+    for n in nodes {
+        ids.push(write_in(w, n, doc));
+    }
+    ids
 }
 
 #[cfg(feature = "testing")]
