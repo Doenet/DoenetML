@@ -35,6 +35,10 @@ component! {
         equation: by_planner { expr_of: equation },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // Attributes read back as the current core shows them (ADR 0122).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
     }
     list {
         names: [points, endpoints],
@@ -195,6 +199,9 @@ pub(super) fn plan_as(
                 equation,
                 // Planned after (`plan_display`).
                 labelPosition: Wire::absent(),
+                labelIsName: Wire::absent(),
+                applyStyleToLabel: Wire::absent(),
+                maskLabel: Wire::absent(),
             }
             .into_iter()
             .enumerate()
@@ -273,6 +280,9 @@ pub(super) fn plan_as(
             basedOnDirection: based_on_direction,
             equation,
             labelPosition: Wire::absent(),
+            labelIsName: Wire::absent(),
+            applyStyleToLabel: Wire::absent(),
+            maskLabel: Wire::absent(),
         }
         .into_iter()
         .enumerate()

@@ -38,6 +38,8 @@ component! {
         numDraws: by_planner,
         numTrials: by_planner,
         probability: by_planner,
+        // Attributes read back as the current core shows them (ADR 0122).
+        r#type: echo_choice(&["uniform", "discreteuniform=discreteUniform", "gaussian", "lognormal=logNormal", "normalmixture=normalMixture", "hypergeometric", "binomial", "poisson"]),
     }
     list {
         names: [numbers, values],

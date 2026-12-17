@@ -28,6 +28,19 @@ component! {
         maxIndex: by_planner,
         // 1 when two offsets differ by a multiple of the period.
         redundantOffsets: by_planner { boolean },
+        // Attributes read back as the current core shows them (ADR 0122).
+        format: echo_choice(&["text", "latex"]),
+        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        expand: echo("false"),
+        renderMode: echo_choice(&["inline", "display"]),
+        createVectors: echo("false"),
+        createIntervals: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
+        displayBlanks: echo("true"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        minIndexAsList: echo("-1"),
+        maxIndexAsList: echo("1"),
         ..anchor
     }
     attributes {

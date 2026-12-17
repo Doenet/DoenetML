@@ -388,6 +388,17 @@ pub(crate) mod set_small_to_zero {
             expr: by_planner { rendered, expr_of: expr },
             threshold: by_planner,
             value: by_planner { rendered, expr_of: expr },
+            // Attributes read back as the current core shows them (ADR 0122).
+            format: echo_choice(&["text", "latex"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            expand: echo("false"),
+            renderMode: echo_choice(&["inline", "display"]),
+            createVectors: echo("false"),
+            createIntervals: echo("false"),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            displayBlanks: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
@@ -445,6 +456,17 @@ pub(crate) mod wrap_number_periodic {
             lowerValue: attr(0.0),
             upperValue: attr(1.0),
             value: computed(OpSpec::Vec(VecOp::Wrap), [operand, lowerValue, upperValue]) { rendered },
+            // Attributes read back as the current core shows them (ADR 0122).
+            format: echo_choice(&["text", "latex"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            expand: echo("false"),
+            renderMode: echo_choice(&["inline", "display"]),
+            createVectors: echo("false"),
+            createIntervals: echo("false"),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            displayBlanks: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         children: Value,
@@ -464,6 +486,19 @@ pub(crate) mod is_integer {
         props {
             operand: children,
             value: computed(OpSpec::IsInteger, [operand]) { rendered },
+            // Attributes read back as the current core shows them (ADR 0122).
+            symbolicEquality: echo("false"),
+            expandOnCompare: echo("false"),
+            simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            unorderedCompare: echo("false"),
+            matchByExactPositions: echo("false"),
+            allowedErrorInNumbers: echo("0"),
+            includeErrorInNumberExponents: echo("false"),
+            allowedErrorIsAbsolute: echo("false"),
+            numSignErrorsMatched: echo("0"),
+            numPeriodicSetMatchesRequired: echo("3"),
+            caseInsensitiveMatch: echo("false"),
+            matchBlanks: echo("false"),
         }
         children: Value,
         planner: Props,
@@ -482,6 +517,19 @@ pub(crate) mod is_number {
         props {
             operand: children,
             value: computed(OpSpec::IsFinite, [operand]) { rendered },
+            // Attributes read back as the current core shows them (ADR 0122).
+            symbolicEquality: echo("false"),
+            expandOnCompare: echo("false"),
+            simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            unorderedCompare: echo("false"),
+            matchByExactPositions: echo("false"),
+            allowedErrorInNumbers: echo("0"),
+            includeErrorInNumberExponents: echo("false"),
+            allowedErrorIsAbsolute: echo("false"),
+            numSignErrorsMatched: echo("0"),
+            numPeriodicSetMatchesRequired: echo("3"),
+            caseInsensitiveMatch: echo("false"),
+            matchBlanks: echo("false"),
         }
         children: Value,
         planner: Props,

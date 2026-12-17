@@ -18,6 +18,9 @@ component! {
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // Attributes read back as the current core shows them (ADR 0122).
+        isLatex: echo("false"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         ..anchor
     }
     attributes {

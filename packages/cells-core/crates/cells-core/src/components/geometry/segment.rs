@@ -38,6 +38,13 @@ component! {
         basedOnSlopeOrMidpoint: by_planner { rendered },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // Attributes read back as the current core shows them (ADR 0122).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        addControls: echo_choice(&["endpoints", "none", "true", "false"]),
+        showCoordsWhenDragging: echo("true"),
+        controlOrder: echo("0"),
     }
     combined_props {
         midpoint: [mx, my],

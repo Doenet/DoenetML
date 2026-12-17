@@ -46,6 +46,10 @@ component! {
         initialOpenTab: choice(&[
             "first", "none", "errors", "warnings", "info", "accessibility", "responses", "help",
         ]) { rendered },
+        // Attributes read back as the current core shows them (ADR 0122).
+        showResults: echo("false"),
+        showFormatter: echo("false"),
+        readOnly: echo("false"),
     }
     presentation {
         width, height, viewerRatio, showResults, showFormatter, readOnly, renderedName, staticName

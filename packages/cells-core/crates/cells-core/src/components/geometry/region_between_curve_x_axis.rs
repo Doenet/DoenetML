@@ -32,6 +32,10 @@ component! {
         // from its lower end to its upper: what a renderer shades down to
         // the axis.
         samples1: by_planner { rendered, sampled: curve },
+        // Attributes read back as the current core shows them (ADR 0122).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
     }
     combined_props {
         boundaryValues: [boundaryValue1, boundaryValue2],

@@ -76,6 +76,8 @@ component! {
         // when it has one.
         target: by_planner { written_by_action, read_by_action },
         hasTarget: by_planner { read_by_action },
+        // Attributes read back as the current core shows them (ADR 0122).
+        animationMode: echo_choice(&["increase", "decrease", "increase once", "decrease once", "oscillate"]),
     }
     attributes {
         target: Value,

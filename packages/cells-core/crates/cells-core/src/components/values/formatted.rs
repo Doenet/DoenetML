@@ -28,6 +28,9 @@ mod integer {
         props {
             valuePreRound: children,
             value: computed(OpSpec::Round, [valuePreRound]) { rendered },
+            // Attributes read back as the current core shows them (ADR 0122).
+            renderAsMath: echo("false"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
@@ -51,6 +54,9 @@ mod int_comma {
         value: Grouped,
         props {
             value: children { rendered },
+            // Attributes read back as the current core shows them (ADR 0122).
+            isLatex: echo("false"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         children: Value,

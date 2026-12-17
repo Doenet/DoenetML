@@ -28,6 +28,10 @@ component! {
         valueChanged: by_planner { interactive },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Attributes read back as the current core shows them (ADR 0122).
+        labelIsName: echo("false"),
+        expanded: echo("false"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     alternate_names {
         immediateValueChanged: valueChanged,

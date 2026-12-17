@@ -21,6 +21,10 @@ component! {
         math: by_planner,
         number: by_planner,
         inHeader: by_planner { boolean },
+        // Attributes read back as the current core shows them (ADR 0122).
+        rowNum: echo(""),
+        colNum: echo(""),
+        colSpan: echo("1"),
     }
     presentation { rowNum, colNum, halign, bottomBorder, endBorder, colSpan, prefill }
     planner: Plan(plan),

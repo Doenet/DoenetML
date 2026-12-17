@@ -32,6 +32,22 @@ component! {
         centerX: by_planner,
         centerY: by_planner,
         numThroughPoints: by_planner,
+        // Attributes read back as the current core shows them (ADR 0122).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        flipFunction: echo("false"),
+        numDiscretizationPoints: echo("1000"),
+        periodic: echo("false"),
+        splineTension: echo("0.8"),
+        extrapolateBackward: echo("false"),
+        extrapolateForward: echo("false"),
+        splineForm: echo_choice(&["centripetal", "uniform"]),
+        showCoordsWhenDragging: echo("true"),
+        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
+        filled: echo("false"),
+        controlOrder: echo("0"),
     }
     combined_props {
         center: [centerX, centerY],

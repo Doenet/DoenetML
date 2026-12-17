@@ -270,6 +270,11 @@ pub mod sticky_group {
         props {
             threshold: attr(NO_VALUE),
             relativeToGraphScales: attr(0.0),
+            // Attributes read back as the current core shows them (ADR 0122).
+            labelIsName: echo("false"),
+            applyStyleToLabel: echo("false"),
+            maskLabel: echo("false"),
+            angleThreshold: echo("0.09425"),
         }
         planner: Props,
     }

@@ -28,6 +28,18 @@ component! {
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
         draggable: by_planner { rendered },
         verticesDraggable: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0122).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        rigid: echo("false"),
+        allowRotation: echo("true"),
+        allowTranslation: echo("true"),
+        allowReflection: echo("true"),
+        addControls: echo_choice(&["centerwidthandheight=centerWidthAndHeight", "center", "widthandheight=widthAndHeight", "none", "true", "false"]),
+        filled: echo("false"),
+        controlOrder: echo("0"),
     }
     combined_props {
         center: [cx, cy],

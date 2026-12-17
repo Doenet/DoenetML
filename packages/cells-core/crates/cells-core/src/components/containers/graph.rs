@@ -60,6 +60,13 @@ component! {
         // A grid's spacings, when given as two positive numbers (ADR 0100).
         xGridSpacing: by_planner { rendered },
         yGridSpacing: by_planner { rendered },
+        // Attributes read back as the current core shows them (ADR 0122).
+        identicalAxisScales: echo("false"),
+        addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true", "false"]),
+        controlsPosition: echo_choice(&["left", "bottom", "right", "top"]),
+        hideOffGraphIndicators: echo("false"),
+        decorative: echo("false"),
+        renderer: echo_choice(&["doenet", "prefigure"]),
     }
     // The current core's names of the ranges (`$g.yMax`).
     alternate_names {

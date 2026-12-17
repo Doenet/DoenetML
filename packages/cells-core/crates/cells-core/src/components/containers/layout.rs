@@ -83,6 +83,9 @@ mod latex {
         tags: ["latex"],
         flags: [container],
         props {
+            // Attributes read back as the current core shows them (ADR 0122).
+            isLatex: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         planner: Props,

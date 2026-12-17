@@ -29,6 +29,14 @@ component! {
         length: by_planner,
         // Whether its reflect action may reflect it (ADR 0107).
         allowReflection: by_planner { boolean },
+        // Attributes read back as the current core shows them (ADR 0122).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        rigid: echo("false"),
+        allowRotation: echo("true"),
+        allowTranslation: echo("true"),
     }
     combined_props {
         center: [cx, cy],

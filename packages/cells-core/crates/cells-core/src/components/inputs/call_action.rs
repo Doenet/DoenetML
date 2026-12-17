@@ -23,6 +23,10 @@ component! {
         hide: by_planner { rendered },
         // The number it passes its target's action (a paginator's page).
         number: by_planner { read_by_action },
+        // Attributes read back as the current core shows them (ADR 0122).
+        actionName: echo(""),
+        labelIsName: echo("false"),
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
     }
     attributes {
         target: Component,
