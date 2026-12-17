@@ -4,7 +4,7 @@
 import type { KnownFailure } from "./knownFailure";
 
 export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
-    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (261)
+    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (221)
     "concepts/references.mdx#7860ba108f": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it",
@@ -20,10 +20,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "guides/accessible-interactive-graphs.mdx#ccdd8e0032": {
         ref: "#2969",
         reason: "doenet-e0002: unsupported tag <description>",
-    },
-    "guides/multiple-choice-questions.mdx#2c63a9db06": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "guides/multiple-choice-questions.mdx#62c9a8ae9c": {
         ref: "#2991",
@@ -61,17 +57,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2a.mdx#d40db3d543": {
-        ref: "#2982",
-        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/answer2a.mdx#f16e2051ae": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2b.mdx#352d29a931": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/answer2b.mdx#58fdb52773": {
         ref: "#2991",
@@ -84,14 +72,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/answer2b.mdx#b975f26c65": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer3.mdx#72315f3549": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer3.mdx#e85e7d8e35": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/aside.mdx#6885738138": {
         ref: "#3163",
@@ -160,10 +140,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/callAction.mdx#dab26697d0": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/cell.mdx#bd0fbda5f0": {
-        ref: "#2866",
-        reason: "cells-unknown-prop: component 'c1' has no prop 'colSpan': presentation read as a prop waits on the attribute echo",
     },
     "reference/chart.mdx#07e56601a4": {
         ref: "#2960",
@@ -332,10 +308,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/eigenDecomposition.mdx#0404b53d78": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/else.mdx#9a263d06be": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'submitLabel' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/endpoint.mdx#160f71a404": {
         ref: "#2985",
@@ -789,10 +761,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2997",
         reason: "cells-unsupported-attribute: attribute 'type' is not supported on <slider> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/spreadsheet.mdx#894386426c": {
-        ref: "#3367",
-        reason: "cells-unknown-prop: component 'foods' has no prop 'cellA2'",
-    },
     "reference/stickyGroup.mdx#11ec70a085": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'angleThreshold' is not supported on <stickyGroup> in this core: nothing reads it, so the tag is made without it",
@@ -869,25 +837,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <triangle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/triggerSet.mdx#46aa0b040a": {
-        ref: "#2982",
-        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <triggerSet> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/triggerSet.mdx#b168da38c0": {
-        ref: "#2982",
-        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <triggerSet> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/ul.mdx#e4c8bddeb9": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'level' is not supported on <ul> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/updateValue.mdx#26876ad457": {
-        ref: "#2982",
-        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <updateValue> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/updateValue.mdx#82bfcbc907": {
-        ref: "#2982",
-        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <updateValue> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/vector.mdx#4955ff319b": {
         ref: "#3163",
@@ -937,7 +889,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (155)
+    // error cells-unknown-prop: component '…' has no prop '…' (154)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -977,6 +929,14 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/answer3.mdx#3df1acec3f": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer3.mdx#72315f3549": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer3.mdx#e85e7d8e35": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/answer4.mdx#0e5abc8a4b": {
         ref: "#2983",
@@ -1070,6 +1030,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'p' has no prop 'styleDescriptionWithNoun'",
     },
+    "reference/cell.mdx#bd0fbda5f0": {
+        ref: "#2866",
+        reason: "cells-unknown-prop: component 'c1' has no prop 'colSpan': presentation read as a prop waits on the attribute echo",
+    },
     "reference/choice.mdx#3c7f5483e4": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'c1' has no prop 'math'",
@@ -1113,6 +1077,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/column_matrix.mdx#7432aaa0db": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'I3' has no prop 'columns'",
+    },
+    "reference/column_table.mdx#2dbb3e34ef": {
+        ref: "#2866",
+        reason: "cells-unknown-prop: component 'col1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/constrainTo.mdx#6c8caea6ca": {
         ref: "#2983",
@@ -1446,6 +1414,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'n' has no prop 'numItems'",
     },
+    "reference/spreadsheet.mdx#894386426c": {
+        ref: "#3367",
+        reason: "cells-unknown-prop: component 'foods' has no prop 'cellA2'",
+    },
     "reference/styleDefinition.mdx#3b9dfe50b3": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'redCircle' has no prop 'styleDescriptionWithNoun'",
@@ -1534,7 +1506,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line2' has no prop 'points'",
     },
-    // error cells-no-default-prop: '…' has no default prop, so a bare reference to it cannot supply a value (23)
+    // error cells-no-default-prop: '…' has no default prop, so a bare reference to it cannot supply a value (24)
     "guides/charting-a-simulation.mdx#5b1ba133eb": {
         ref: "#3163",
         reason: "cells-no-default-prop: '<repeat>#5' has no default prop, so a bare reference to it cannot supply a value",
@@ -1595,6 +1567,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2960",
         reason: "doenet-e0002: unsupported tag <chart>",
     },
+    "reference/else.mdx#9a263d06be": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'submitLabel' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
     "reference/gcd.mdx#d6d9f69e55": {
         ref: "#3163",
         reason: "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value",
@@ -1627,7 +1603,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-no-default-prop: 'abSum' has no default prop, so a bare reference to it cannot supply a value",
     },
-    // error cells-arity-mismatch: prop '…' of <…> expects N cell(s) but the reference supplies N (20)
+    // error cells-arity-mismatch: prop '…' of <…> expects N cell(s) but the reference supplies N (11)
     "guides/charting-a-simulation.mdx#c10eea1402": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 60",
@@ -1656,10 +1632,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2969",
         reason: "doenet-e0002: unsupported tag <paginator>",
     },
-    "reference/paginator.mdx#efad351523": {
-        ref: "#3163",
-        reason: "cells-boxed-referent: '$steps' names a component with an error of its own, so this cannot be planned from it",
-    },
     "reference/searchSorted.mdx#702718f5cc": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 20",
@@ -1675,31 +1647,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "tutorials/intermediateTutorial/iT2-2-points.mdx#e8d9f18728": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
-    },
-    // error doenet-e0002: unsupported tag <…> (15)
-    "reference/cardSort.mdx#6b38745eac": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <cardSort>",
-    },
-    "reference/cardSort.mdx#e6d8379b69": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <cardSort>",
-    },
-    "reference/column_table.mdx#2dbb3e34ef": {
-        ref: "#2866",
-        reason: "cells-unknown-prop: component 'col1' has no prop 'width': presentation read as a prop waits on the attribute echo",
-    },
-    "reference/matching.mdx#3411bfa0c4": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/matching.mdx#d35433b019": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/matching.mdx#dfd7d674c5": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
     },
     // error cells-uncopyable-type: cannot copy a <…> (9)
     "reference/collect.mdx#40f693b6eb": {
@@ -1863,6 +1810,27 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2678",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
+    // error doenet-e0002: unsupported tag <…> (5)
+    "reference/cardSort.mdx#6b38745eac": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <cardSort>",
+    },
+    "reference/cardSort.mdx#e6d8379b69": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <cardSort>",
+    },
+    "reference/matching.mdx#3411bfa0c4": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
+    },
+    "reference/matching.mdx#d35433b019": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
+    },
+    "reference/matching.mdx#dfd7d674c5": {
+        ref: "#3163",
+        reason: "doenet-e0002: unsupported tag <matching>",
+    },
     // error cells-not-indexable: '…' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed (4)
     "concepts/references.mdx#30d80f2a14": {
         ref: "#3163",
@@ -1944,15 +1912,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell",
     },
-    // error cells-banned: not allowed: '…' must be written as a literal value, not with a reference (3)
-    "reference/animateFromSequence.mdx#40eafafb42": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/graph.mdx#835840dcd3": {
-        ref: "#3163",
-        reason: "cells-banned: not allowed: 'width' must be written as a literal value, not with a reference",
-    },
     // error cells-banned: not allowed: copying a whole <…>: reference its interface names instead (3)
     "reference/fractionInput.mdx#3c107768de": {
         ref: "#3015",
@@ -2019,6 +1978,15 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-banned: not allowed: 'hide' must be true, false or one reference, not an expression",
     },
+    // error cells-banned: not allowed: '…' must be written as a literal value, not with a reference (2)
+    "reference/animateFromSequence.mdx#40eafafb42": {
+        ref: "#2977",
+        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
+    },
+    "reference/graph.mdx#835840dcd3": {
+        ref: "#3163",
+        reason: "cells-banned: not allowed: 'width' must be written as a literal value, not with a reference",
+    },
     // error cells-banned: not allowed: '…' needs an index: the select picks N options (2)
     "reference/select.mdx#4598856c95": {
         ref: "#3163",
@@ -2079,7 +2047,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math '2 <= $n <= 7': unexpected Op('<')",
     },
-    // error cells-banned: not allowed: '…' must be a literal number: it is read before any value is computed (1)
+    // error cells-banned: not allowed: '…' must be a number written, or a reference to a component whose content is one: a count computed from a value is read before any value is computed (1)
     "reference/sort.mdx#ae40cf201b": {
         ref: "#3163",
         reason: "cells-banned: not allowed: 'sortByComponent' must be a literal number: it is read before any value is computed",
