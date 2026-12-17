@@ -140,13 +140,19 @@ expect: { shows: "3 [3]" }
 
 ```yaml case
 name: "a number refuses an entry that isn't a number: the input snaps back"
-doenetML: <number name="n">3</number><mathInput name="mi">$n</mathInput>
-expect: { shows: "3 [3]" }
+doenetML: <number name="n">3</number><mathInput name="mi">$n</mathInput><mathInput name="free"/>
+expect: { shows: "3 [3] []" }
 steps:
     - do: typeMath
       name: mi
       value: x
-      expect: { shows: "3 [3]" }
+      expect: { shows: "3 [3] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
 expectedFailures:
     js:
         ref: "#3202"
@@ -157,13 +163,19 @@ expectedFailures:
 
 ```yaml case
 name: "a number refuses a blank entry: the input snaps back"
-doenetML: <number name="n">3</number><mathInput name="mi">$n</mathInput>
-expect: { shows: "3 [3]" }
+doenetML: <number name="n">3</number><mathInput name="mi">$n</mathInput><mathInput name="free"/>
+expect: { shows: "3 [3] []" }
 steps:
     - do: typeMath
       name: mi
       value: ""
-      expect: { shows: "3 [3]" }
+      expect: { shows: "3 [3] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
 expectedFailures:
     js:
         ref: "#3202"
@@ -192,9 +204,9 @@ steps:
 
 ```yaml case
 name: a binding to a fixed value is a warning, and typing snaps back
-doenetML: <math name="m" fixed>1</math><mathInput name="mi">$m</mathInput>
+doenetML: <math name="m" fixed>1</math><mathInput name="mi">$m</mathInput><mathInput name="free"/>
 expect:
-    shows: 1 [1]
+    shows: "1 [1] []"
     diagnostics:
         - level: warning
           marks: <mathInput name="mi">$m</mathInput>
@@ -204,11 +216,19 @@ steps:
       name: mi
       value: "5"
       expect:
-          shows: 1 [1]
+          shows: "1 [1] []"
           diagnostics:
               - level: warning
                 marks: <mathInput name="mi">$m</mathInput>
                 quotes: [$m]
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$m</mathInput>', quotes: ["$m"] }
 expectedFailures:
     js:
         ref: "#3178"
@@ -216,12 +236,14 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
     cells:
         ref: "#3178"
         reason: "no warning: the input snaps back silently"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -316,13 +338,19 @@ expectedFailures:
 
 ```yaml case
 name: past maxNumber an edit snaps back
-doenetML: <list name="l" type="math" maxNumber="3">1 2</list><mathInput name="mi" list>$l</mathInput>
-expect: { shows: "1, 2 [1, 2]" }
+doenetML: <list name="l" type="math" maxNumber="3">1 2</list><mathInput name="mi" list>$l</mathInput><mathInput name="free"/>
+expect: { shows: "1, 2 [1, 2] []" }
 steps:
     - do: typeMath
       name: mi
       value: 1,2,3,4
-      expect: { shows: "1, 2 [1, 2]" }
+      expect: { shows: "1, 2 [1, 2] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -406,16 +434,61 @@ steps:
 
 ```yaml case
 name: "an updateValue can't change a point's dimension: a warning when clicked"
-doenetML: <point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/>
-expect: { shows: "(1,2)" }
+doenetML: <point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect: { shows: "(1,2) 0" }
 steps:
     - do: click
       name: uv
       expect:
-          shows: (1,2)
+          shows: "(1,2) 0"
           diagnostics:
               - level: warning
                 marks: <updateValue name="uv" target="$P" newValue="(4,5,6)"/>
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$P" newValue="(4,5,6)"/>' }
+```
+
+```yaml case
+name: "an updateValue can't change a vector's dimension: a warning when clicked"
+doenetML: |
+    <vector name="v" tail="(1,1)">(1,2)</vector>
+    <updateValue name="uvd" target="$v" newValue="(4,5,6)"/>
+    <updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>
+    <updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>
+expect:
+    references:
+        - { ref: $v.head, value: "(2,3)" }
+steps:
+    - do: click
+      name: uvd
+      expect:
+          references:
+              - { ref: $v.head, value: "(2,3)" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+    - do: click
+      name: uvh
+      expect:
+          references:
+              - { ref: $v.head, value: "(2,3)" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+              - { level: warning, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
+    - do: click
+      name: uvt
+      expect:
+          references:
+              - { ref: $v.head, value: "(2,3)" }
+              - { ref: $v.tail, value: "(1,1)" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uvd" target="$v" newValue="(4,5,6)"/>' }
+              - { level: warning, marks: '<updateValue name="uvh" target="$v.head" newValue="(4,5,6)"/>' }
+              - { level: warning, marks: '<updateValue name="uvt" target="$v.tail" newValue="(4,5,6)"/>' }
 ```
 
 ```yaml case
@@ -432,6 +505,143 @@ expectedFailures:
         reason: "each entry keeps its dimension, cut to two coordinates: (1, 2), (4, 5)"
         fails:
             - "after step 1 (click): shows"
+```
+
+```yaml case
+name: a drag keeps a point's third coordinate
+doenetML: <graph><point name="A" z="7" xs="1"/><point name="B" z="7">(1)</point></graph>
+expect:
+    references:
+        - { ref: $A, value: "(1,0,7)" }
+        - { ref: $B, value: "(1,0,7)" }
+steps:
+    - do: drag
+      name: A
+      to: [-1, -2]
+      expect:
+          references:
+              - { ref: $A, value: "(-1,-2,7)" }
+              - { ref: $B, value: "(1,0,7)" }
+    - do: drag
+      name: B
+      to: [-1, -2]
+      expect:
+          references:
+              - { ref: $A, value: "(-1,-2,7)" }
+              - { ref: $B, value: "(-1,-2,7)" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point has two coordinates: z is refused"
+        fails:
+            - "after the load: $A is"
+            - "after the load: $B is"
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\" z=\"7\" xs=\"1\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<point name=\"B\" z=\"7\">(1)</point>"'
+            - "after step 1 (drag): Error: no drag for a <_error>"
+```
+
+```yaml case
+name: a point follows its source through one, two and three coordinates, and so do its extends
+doenetML: <mathInput name="m" prefill="(1,2)"/><point name="P" coords="$m"/><point name="Q" extend="$P"/><p name="n">$P.numDimensions $Q.numDimensions</p>
+expect: { shows: "[(1,2)] (1,2) (1,2) 2 2" }
+steps:
+    - do: typeMath
+      name: m
+      value: "5"
+      expect: { shows: "[5] 5 5 1 1" }
+    - do: typeMath
+      name: m
+      value: (1,2,3)
+      expect: { shows: "[(1,2,3)] (1,2,3) (1,2,3) 3 3" }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a point's dimension is set at the load: coords from a math input is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
+            - 'after the load: unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
+            - 'after the load: unexpected error cells-unknown-prop at "$Q.numDimensions"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$m\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-boxed-referent at "<point name=\"Q\" extend=\"$P\"/>"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$Q.numDimensions"'
+```
+
+```yaml case
+name: a vector of three dimensions dragged by two coordinates keeps its third
+doenetML: |
+    <graph>
+      <vector name="v1">(1,2,3)</vector>
+      <vector name="v3" tail="(1,1,1)">(1,2,a)</vector>
+    </graph>
+    <graph><point name="free">(0,0)</point></graph>
+expect:
+    references:
+        - { ref: $v1.head, value: "(1,2,3)" }
+steps:
+    - do: drag
+      name: v1
+      to: [4, 5]
+      expect:
+          references:
+              - { ref: $v1.head, value: "(4,5,3)" }
+    - do: drag
+      name: v3
+      to: [4, 5]
+      expect:
+          references:
+              - { ref: $v3.head, value: "(4,5,1+a)" }
+              - { ref: $v3.tail, value: "(1,1,1)" }
+    - do: drag
+      name: free
+      to: [1, 1]
+      expect:
+          renders:
+              free: { coords: [1, 1] }
+expectedFailures:
+    cells:
+        ref: "#2989"
+        reason: "a vector has two coordinates: three are an error, cells-bad-math"
+        fails:
+            - 'after the load: $v1.head is'
+            - 'after the load: unexpected error cells-bad-math at'
+            - 'after step 1 (drag): Error: no drag for a <_error>'
+```
+
+```yaml case
+name: an input bound to a vector's head, tail or displacement can't change its number of coordinates
+doenetML: |
+    <vector name="v"/>
+    <mathInput bindValueTo="$v.head" name="mivh"/>
+    <mathInput bindValueTo="$v.displacement" name="mivd"/>
+expect:
+    references:
+        - { ref: $v.head, value: "(1,0)" }
+steps:
+    - do: typeMath
+      name: mivh
+      value: "(3,4,5)"
+      expect:
+          references:
+              - { ref: $v.head, value: "(1,0)" }
+    - do: typeMath
+      name: mivd
+      value: "7"
+      expect:
+          references:
+              - { ref: $v.head, value: "(1,0)" }
+    - do: typeMath
+      name: mivd
+      value: "(7,8)"
+      expect:
+          references:
+              - { ref: $v.head, value: "(7,8)" }
 ```
 
 ### INTERACTION-1.2: a change travels back to what the author or reader set
@@ -477,6 +687,123 @@ steps:
       expect: { shows: "[x] [x] [x] x" }
     - do: reload
       expect: { shows: "[x] [x] [x] x" }
+```
+
+```yaml case
+name: a point's coordinates written in attributes take its drag
+doenetML: <graph><point name="A" coords="(1,2)"/><point name="B" xs="3 4"/><point name="C" x="5" y="6"/></graph>
+expect:
+    shows: "[graph: point, point, point]"
+    renders:
+        A: { coords: [1, 2] }
+        B: { coords: [3, 4] }
+        C: { coords: [5, 6] }
+steps:
+    - do: drag
+      name: A
+      to: [-1, -2]
+      expect:
+          renders:
+              A: { coords: [-1, -2] }
+              B: { coords: [3, 4] }
+              C: { coords: [5, 6] }
+    - do: drag
+      name: B
+      to: [-3, -4]
+      expect:
+          renders:
+              A: { coords: [-1, -2] }
+              B: { coords: [-3, -4] }
+              C: { coords: [5, 6] }
+    - do: drag
+      name: C
+      to: [-5, -6]
+      expect:
+          renders:
+              A: { coords: [-1, -2] }
+              B: { coords: [-3, -4] }
+              C: { coords: [-5, -6] }
+```
+
+```yaml case
+name: a drag of a point written from another point moves the other
+doenetML: <graph><point name="A">(1,2)</point><point name="P" x="$A.y" y="$A.x"/></graph>
+expect:
+    renders:
+        A: { coords: [1, 2] }
+        P: { coords: [2, 1] }
+steps:
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect:
+          renders:
+              A: { coords: [6, 5] }
+              P: { coords: [5, 6] }
+```
+
+```yaml case
+name: a coordinate copied from another point passes a drag back to it
+doenetML: <graph><point name="P1">(5,6)</point><point name="P2">(1, $P1.y)</point></graph>
+expect:
+    renders:
+        P1: { coords: [5, 6] }
+        P2: { coords: [1, 6] }
+steps:
+    - do: drag
+      name: P1
+      to: [-1, -7]
+      expect:
+          renders:
+              P1: { coords: [-1, -7] }
+              P2: { coords: [1, -7] }
+    - do: drag
+      name: P2
+      to: [9, 8]
+      expect:
+          renders:
+              P1: { coords: [-1, 8] }
+              P2: { coords: [9, 8] }
+```
+
+```yaml case
+name: a drag of an extend that writes a coordinate keeps that coordinate its own, the rest land on the source
+doenetML: |
+    <graph>
+      <point name="P">(1,2)</point>
+      <point name="Q" extend="$P" x="5"/>
+      <point name="R" extend="$Q" y="7"/>
+    </graph>
+expect:
+    renders:
+        P: { coords: [1, 2] }
+        Q: { coords: [5, 2] }
+        R: { coords: [5, 7] }
+steps:
+    - do: drag
+      name: Q
+      to: [3, 4]
+      expect:
+          renders:
+              P: { coords: [1, 4] }
+              Q: { coords: [3, 4] }
+              R: { coords: [3, 7] }
+    - do: drag
+      name: R
+      to: [-1, -2]
+      expect:
+          renders:
+              P: { coords: [1, 4] }
+              Q: { coords: [-1, 4] }
+              R: { coords: [-1, -2] }
+    - do: drag
+      name: P
+      to: [6, 0]
+      expect:
+          renders:
+              P: { coords: [6, 0] }
+              Q: { coords: [-1, 0] }
+              R: { coords: [-1, -2] }
 ```
 
 ### INTERACTION-2.1: derived values are never stored
@@ -607,6 +934,164 @@ steps:
       expect: { shows: "3 7 [graph]" }
 ```
 
+```yaml case
+name: a point whose coordinates are a formula of one value runs backward
+doenetML: |
+    <math name="d">5</math>
+    <graph><point name="P">($d, 3-$d)</point></graph>
+expect:
+    shows: "5 [graph: point]"
+    renders:
+        P: { coords: [5, -2] }
+steps:
+    - do: drag
+      name: P
+      to: [2, 1]
+      expect:
+          shows: "2 [graph: point]"
+          renders:
+              P: { coords: [2, 1] }
+```
+
+```yaml case
+name: a point of vector arithmetic drags through it
+doenetML: |
+    <math name="m" fixed>(6,3)</math>
+    <graph><point name="P">(3,4) + 2(1,-1)</point><point name="Q">2$m - 3$P</point></graph>
+expect:
+    shows: "(6,3) [graph: point, point]"
+    renders:
+        P: { coords: [5, 2] }
+        Q: { coords: [-3, 0] }
+steps:
+    - do: drag
+      name: P
+      to: [1, 4]
+      expect:
+          renders:
+              P: { coords: [1, 4] }
+              Q: { coords: [9, -6] }
+    - do: drag
+      name: Q
+      to: [-9, 9]
+      expect:
+          renders:
+              P: { coords: [7, -1] }
+              Q: { coords: [-9, 9] }
+```
+
+```yaml case
+name: a midpoint drags through a location-fixed point as through a constant, and not through one only draggable="false"
+doenetML: |
+    <graph>
+      <point name="P" fixLocation>(1,2)</point>
+      <point name="Q">(3,4)</point>
+      <point name="M">($P+$Q)/2</point>
+      <point name="P2" draggable="false">(1,2)</point>
+      <point name="Q2">(3,4)</point>
+      <point name="M2">($P2+$Q2)/2</point>
+    </graph>
+expect:
+    renders:
+        M: { coords: [2, 3] }
+        M2: { coords: [2, 3] }
+steps:
+    - do: drag
+      name: M
+      to: [5, 5]
+      expect:
+          renders:
+              P: { coords: [1, 2] }
+              Q: { coords: [9, 8] }
+              M: { coords: [5, 5] }
+    - do: drag
+      name: M2
+      to: [5, 5]
+      expect:
+          renders:
+              P2: { coords: [1, 2] }
+              Q2: { coords: [3, 4] }
+              M2: { coords: [2, 3] }
+expectedFailures:
+    cells:
+        ref: "#3374"
+        reason: "the drag is passed back to the point that is only draggable=\"false\""
+        fails:
+            - "after step 2 (drag): renders P2: coords"
+            - "after step 2 (drag): renders M2: coords"
+```
+
+```yaml case
+name: a vector of vector arithmetic drags through it
+doenetML: |
+    <math name="m" fixed>(6,3)</math>
+    <graph><vector name="v">(3,4) + 2(1,-1)</vector><vector name="w">2$m - 3$v</vector></graph>
+expect:
+    renders:
+        v: { tail: [0, 0], head: [5, 2] }
+        w: { tail: [0, 0], head: [-3, 0] }
+steps:
+    - do: drag
+      name: v
+      to: [1, 4]
+      expect:
+          renders:
+              v: { head: [1, 4] }
+              w: { head: [9, -6] }
+    - do: drag
+      name: w
+      to: [-9, 9]
+      expect:
+          renders:
+              v: { head: [7, -1] }
+              w: { head: [-9, 9] }
+```
+
+```yaml case
+name: a vector's head scaled by a fixed value runs backward to the vector it is written from
+doenetML: |
+    <point name="zero" fixed>(0,0)</point>
+    <mathInput name="a" prefill="2"/>
+    <math name="aFixed" fixed>$a</math>
+    <graph>
+      <vector name="original" tail="$zero" head="(1,3)"/>
+      <vector name="multiplied" tail="$zero" head="($aFixed $original.head.x, $aFixed $original.head.y)"/>
+    </graph>
+expect:
+    renders:
+        original: { tail: [0, 0], head: [1, 3] }
+        multiplied: { tail: [0, 0], head: [2, 6] }
+steps:
+    - do: drag
+      name: multiplied
+      to: [5, -4]
+      expect:
+          renders:
+              original: { head: [2.5, -2] }
+              multiplied: { head: [5, -4] }
+    - do: typeMath
+      name: a
+      value: "-1"
+      expect:
+          renders:
+              original: { head: [2.5, -2] }
+              multiplied: { head: [-2.5, 2] }
+    - do: drag
+      name: multiplied
+      to: [6, 3]
+      expect:
+          renders:
+              original: { head: [-6, -3] }
+              multiplied: { head: [6, 3] }
+expectedFailures:
+    cells:
+        ref: "#3431"
+        reason: "the fixed math holds the input it is written from, so typing into it is refused"
+        fails:
+            - 'after step 2 (typeMath): renders multiplied: head is'
+            - 'after step 3 (drag): renders original: head is'
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
@@ -646,9 +1131,9 @@ guess; snapping back shows the reader the value didn't change. A boolean that re
 
 ```yaml case
 name: "a square doesn't run backward: a warning, and typing snaps back"
-doenetML: <number name="n">3</number><number name="m">$n^2</number><mathInput name="mi">$m</mathInput>
+doenetML: <number name="n">3</number><number name="m">$n^2</number><mathInput name="mi">$m</mathInput><mathInput name="free"/>
 expect:
-    shows: 3 9 [9]
+    shows: "3 9 [9] []"
     diagnostics:
         - level: warning
           marks: <mathInput name="mi">$m</mathInput>
@@ -658,11 +1143,19 @@ steps:
       name: mi
       value: "16"
       expect:
-          shows: 3 9 [9]
+          shows: "3 9 [9] []"
           diagnostics:
               - level: warning
                 marks: <mathInput name="mi">$m</mathInput>
                 quotes: [$m]
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$m</mathInput>', quotes: ["$m"] }
 expectedFailures:
     js:
         ref: "#3178"
@@ -670,6 +1163,7 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
     cells:
         ref: "#3178"
         reason: "an info at the input, not a warning"
@@ -678,13 +1172,15 @@ expectedFailures:
             - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 2 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
 name: a sum of two changeable values doesn't run backward
-doenetML: <number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><mathInput name="mi">$m</mathInput>
+doenetML: <number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><mathInput name="mi">$m</mathInput><mathInput name="free"/>
 expect:
-    shows: 1 2 3 [3]
+    shows: "1 2 3 [3] []"
     diagnostics:
         - level: warning
           marks: <mathInput name="mi">$m</mathInput>
@@ -694,11 +1190,19 @@ steps:
       name: mi
       value: "10"
       expect:
-          shows: 1 2 3 [3]
+          shows: "1 2 3 [3] []"
           diagnostics:
               - level: warning
                 marks: <mathInput name="mi">$m</mathInput>
                 quotes: [$m]
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$m</mathInput>', quotes: ["$m"] }
 expectedFailures:
     js:
         ref: "#3178"
@@ -706,6 +1210,7 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
     cells:
         ref: "#3178"
         reason: "no warning, and typing writes a: a becomes 8"
@@ -713,13 +1218,14 @@ expectedFailures:
             - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
 name: a text of several pieces doesn't run backward
-doenetML: <text name="t">world</text><text name="h">Hello $t</text><textInput name="ti">$h</textInput>
+doenetML: <text name="t">world</text><text name="h">Hello $t</text><textInput name="ti">$h</textInput><textInput name="free"/>
 expect:
-    shows: world Hello world [Hello world]
+    shows: "world Hello world [Hello world] []"
     diagnostics:
         - level: warning
           marks: <textInput name="ti">$h</textInput>
@@ -729,11 +1235,19 @@ steps:
       name: ti
       value: Hi
       expect:
-          shows: world Hello world [Hello world]
+          shows: "world Hello world [Hello world] []"
           diagnostics:
               - level: warning
                 marks: <textInput name="ti">$h</textInput>
                 quotes: [$h]
+    - do: typeText
+      name: free
+      value: a
+      expect:
+          showsOf:
+              - { name: free, shows: "[a]" }
+          diagnostics:
+              - { level: warning, marks: '<textInput name="ti">$h</textInput>', quotes: ["$h"] }
 expectedFailures:
     js:
         ref: "#3178"
@@ -741,12 +1255,14 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<textInput name=\"ti\">$h</textInput>"'
             - 'after step 1 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
     cells:
         ref: "#3178"
         reason: "no warning: the input snaps back silently"
         fails:
             - 'after the load: no warning at "<textInput name=\"ti\">$h</textInput>"'
             - 'after step 1 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
+            - 'after step 2 (typeText): no warning at "<textInput name=\"ti\">$h</textInput>"'
 ```
 
 ```yaml case
@@ -803,9 +1319,9 @@ expectedFailures:
 
 ```yaml case
 name: "two changeable booleans under xor don't run backward: a warning, and the input snaps back"
-doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><boolean name="x">$a xor $b</boolean><booleanInput name="bi">$x</booleanInput>
+doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><boolean name="x">$a xor $b</boolean><booleanInput name="bi">$x</booleanInput><booleanInput name="free"/>
 expect:
-    shows: false false false [false]
+    shows: "false false false [false] [false]"
     diagnostics:
         - level: warning
           marks: <booleanInput name="bi">$x</booleanInput>
@@ -815,28 +1331,63 @@ steps:
       name: bi
       value: true
       expect:
-          shows: false false false [false]
+          shows: "false false false [false] [false]"
           diagnostics:
               - level: warning
                 marks: <booleanInput name="bi">$x</booleanInput>
                 quotes: [$x]
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          showsOf:
+              - { name: free, shows: "[true]" }
+          diagnostics:
+              - { level: warning, marks: '<booleanInput name="bi">$x</booleanInput>', quotes: ["$x"] }
 expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning: the input snaps back silently"
         fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</'
+            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
+            - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
     cells:
         ref: "#3178, #3211"
         reason: "an info at the input, not a warning; xor in an expression isn't read as an operator, a warning at $a"
         fails:
-            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</'
+            - 'after the load: no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after the load: unexpected warning doenet-w0203 at "$a"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
-            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</'
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanInput>"'
+            - 'after step 1 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$a"'
-            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</'
+            - 'after step 1 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanInput>"'
+            - 'after step 2 (setBoolean): no warning at "<booleanInput name=\"bi\">$x</booleanInput>"'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "$a"'
+            - 'after step 2 (setBoolean): unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\">$x</booleanInput>"'
+```
+
+```yaml case
+name: a point coordinate that is a formula of the other coordinate keeps it, and follows it
+doenetML: <graph><point name="P">($y^2/10, <math name="y">1</math>)</point></graph>
+expect:
+    references:
+        - { ref: $P.x, value: 0.1 }
+steps:
+    - do: drag
+      name: P
+      to: [-9, 6]
+      expect:
+          references:
+              - { ref: $P.x, value: 3.6 }
+              - { ref: $P.y, value: 6 }
+expectedFailures:
+    cells:
+        ref: "#3178"
+        reason: "an info at the point, at the load and at the drag: the request on x meets no inverse"
+        fails:
+            - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
+            - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
@@ -898,8 +1449,8 @@ expectedFailures:
 
 ### INTERACTION-1.4: dragging a whole object moves it rigidly, or not at all
 
-**Rule.** Dragging a whole circle, line, segment or polygon moves it without deforming it, when it
-can. If a point of it can't move (it is `fixed`, or isn't a number), the whole object stays where
+**Rule.** Dragging a whole circle, line, segment, vector or polygon moves it without deforming it,
+when it can. If a point of it can't move (it is `fixed`, or isn't a number), the whole object stays where
 it was.
 - **When its points' writes disagree, it moves and deforms.** An object whose points read one value
   in different ways (`<lineSegment endpoints="($x, 1) (2$x, 3)"/>`) takes what the writes give
@@ -953,13 +1504,19 @@ steps:
 
 ```yaml case
 name: a whole line with a fixed point doesn't move
-doenetML: <graph><point name="A">(1,2)</point><point name="B" fixed>(3,4)</point><line name="l" through="$A $B"/></graph><p>$A $B</p>
-expect: { shows: "[graph] (1,2) (3,4)" }
+doenetML: <graph><point name="A">(1,2)</point><point name="B" fixed>(3,4)</point><line name="l" through="$A $B"/></graph><p>$A $B</p><graph><point name="free">(0,0)</point></graph>
+expect: { shows: "[graph] (1,2) (3,4) [graph]" }
 steps:
     - do: drag
       name: l
       to: [[2, 2], [4, 4]]
-      expect: { shows: "[graph] (1,2) (3,4)" }
+      expect: { shows: "[graph] (1,2) (3,4) [graph]" }
+    - do: drag
+      name: free
+      to: [1, 1]
+      expect:
+          renders:
+              free: { coords: [1, 1] }
 ```
 
 ```yaml case
@@ -981,30 +1538,74 @@ expectedFailures:
 
 ```yaml case
 name: a rigid polygon whose vertices' writes disagree doesn't move
-doenetML: <number name="x">1</number><graph><polygon name="pg" rigid vertices="($x,0) (2$x,0) (0,1)"/></graph>
-expect: { shows: "1 [graph]" }
+doenetML: <number name="x">1</number><graph><polygon name="pg" rigid vertices="($x,0) (2$x,0) (0,1)"/></graph><graph><point name="free">(0,0)</point></graph>
+expect: { shows: "1 [graph] [graph]" }
 steps:
     - do: drag
       name: pg
       to: [[2, 0], [3, 0], [1, 1]]
-      expect: { shows: "1 [graph]" }
+      expect: { shows: "1 [graph] [graph]" }
+    - do: drag
+      name: free
+      to: [1, 1]
+      expect:
+          renders:
+              free: { coords: [1, 1] }
 ```
 
 ```yaml case
 name: a drag never leaves a value that isn't a number
-doenetML: <graph><point name="A" fixed>(x,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph><p>$B</p>
-expect: { shows: "[graph] (1,1)" }
+doenetML: <graph><point name="A" fixed>(x,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph><p>$B</p><graph><point name="free">(0,0)</point></graph>
+expect: { shows: "[graph] (1,1) [graph]" }
 steps:
     - do: drag
       name: s
       to: [[1, 0], [2, 1]]
-      expect: { shows: "[graph] (1,1)" }
+      expect: { shows: "[graph] (1,1) [graph]" }
+    - do: drag
+      name: free
+      to: [1, 1]
+      expect:
+          renders:
+              free: { coords: [1, 1] }
 expectedFailures:
     cells:
         ref: "#3163"
         reason: "the drag moves B to (2, 1), the fixed point that isn't a number left behind"
         fails:
             - "after step 1 (drag): shows"
+```
+
+```yaml case
+name: a whole vector with a fixed end doesn't move
+doenetML: |
+    <graph>
+      <point name="A" fixed>(1,2)</point>
+      <point name="B">(3,4)</point>
+      <vector name="v" tail="$A" head="$B"/>
+      <vector name="w" tail="(1,2)" head="$B"/>
+    </graph>
+expect:
+    renders:
+        v: { tail: [1, 2], head: [3, 4] }
+steps:
+    - do: drag
+      name: v
+      part: whole
+      to: [[2, 2], [4, 4]]
+      expect:
+          renders:
+              A: { coords: [1, 2] }
+              B: { coords: [3, 4] }
+              v: { tail: [1, 2], head: [3, 4] }
+    - do: drag
+      name: w
+      part: whole
+      to: [[2, 2], [4, 4]]
+      expect:
+          renders:
+              B: { coords: [4, 4] }
+              w: { tail: [2, 2], head: [4, 4] }
 ```
 
 ### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
@@ -1140,6 +1741,14 @@ values, not to which children a container holds: `addChildren` and `deleteChildr
 `<graph>` or section, and the children added inherit `fixed`. Children added get the checks written
 ones get, as if written there: one the target doesn't take is a warning at the `<callAction>`'s
 child, at load when the target is known (DIAGNOSTICS-2.1), otherwise when the action runs.
+- **Nothing else refuses a drag.** A reader's drag of a graphical object, whole or by a part, isn't
+  refused unless something written holds what the drag would move (`fixed`, `fixLocation`,
+  `draggable="false"`, a part's own flag such as a vector's `headDraggable="false"`), or the logic
+  of the object's own definition fixes it: a formula that doesn't run backward (INTERACTION-2.2); a
+  move that would leave a value that isn't a number, or that a `rigid` shape's attributes and
+  constraints don't allow (INTERACTION-1.4); the tail of a vector whose head is written from its
+  own displacement, which is always the origin. Otherwise the object moves. Where it lands may be
+  left unspecified, as for a vector written from its own displacement (vector.drag).
 
 **Examples.**
 | Written | Result |
@@ -1160,13 +1769,19 @@ for a reference: INHERITANCE-1.1 to INHERITANCE-1.6. A binding to a fixed value:
 
 ```yaml case
 name: a fixed point can't be dragged
-doenetML: <graph><point name="P" fixed>(1,2)</point></graph><p>$P</p>
-expect: { shows: "[graph] (1,2)" }
+doenetML: <graph><point name="P" fixed>(1,2)</point></graph><p>$P</p><graph><point name="free">(0,0)</point></graph>
+expect: { shows: "[graph] (1,2) [graph]" }
 steps:
     - do: drag
       name: P
       to: [3, 4]
-      expect: { shows: "[graph] (1,2)" }
+      expect: { shows: "[graph] (1,2) [graph]" }
+    - do: drag
+      name: free
+      to: [1, 1]
+      expect:
+          renders:
+              free: { coords: [1, 1] }
 ```
 
 ```yaml case
@@ -1237,7 +1852,7 @@ as a black-box test:
 
 - **Reload after typing or dragging:** not tested for most input types (math, text, boolean,
   choice, matrix, fraction), nor for a dragged circle, line, polygon or vector.
-- **Formulas run backward:** not tested beyond point and math (vector, line, circle and polygon
+- **Formulas run backward:** not tested beyond point, vector and math (line, circle and polygon
   formulas).
 - **Refusals:** no test that a write cannot reach a fixed source through *any* form of reference.
 - **Ordering:** chained actions that hit the same target.

@@ -1,0 +1,374 @@
+// @vitest-environment jsdom
+/**
+ * An answer's check-work button (#3342), as `DoenetViewer`'s: a compact
+ * button beside the one input it delegates its check work to, else a
+ * labelled one; its verdict once submitted, back to its label once the
+ * response changes; the attempts left, disabled when none are; "Response
+ * Saved" when correctness is hidden; a spinner while a slow submission is
+ * checked.
+ */
+import "../src/index";
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Provider } from "react-redux";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    test,
+    vi,
+} from "vitest";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { store } from "../src/state/store";
+import { _dastReducerActions } from "../src/state/redux-slices/dast";
+import { Element } from "../src/renderers";
+import { Answer } from "../src/renderers/doenet/answer";
+import { PENDING_DELAY_MS } from "../src/renderers/doenet/_check-work";
+import {
+    initCellsCore,
+    loadCellsDocument,
+} from "../../doenetml-worker/src/cells/loadCellsCore";
+
+// The thunk sending an action to the worker becomes a plain action the
+// test store hands to the bridge.
+vi.mock("../src/state/redux-slices/core", async (original) => {
+    const actual = (await original()) as any;
+    return {
+        ...actual,
+        coreActions: {
+            ...actual.coreActions,
+            dispatchAction: (action: unknown) => ({
+                type: "test/dispatchAction",
+                payload: action,
+            }),
+        },
+    };
+});
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has none; a section watches whether it is seen.
+(globalThis as any).IntersectionObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+};
+
+const packages = resolve(__dirname, "../..");
+
+beforeAll(async () => {
+    await initCellsCore(
+        readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
+    );
+});
+
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+    container = document.createElement("div");
+    container.className = "doenet-document";
+    document.body.appendChild(container);
+    root = createRoot(container);
+});
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+});
+
+type Flat = {
+    children: { id: number }[];
+    elements: ({
+        name: string;
+        data: { id: number; htmlId?: string };
+    } | null)[];
+};
+
+/** Draw `source` through the cells core, its actions sent to the bridge. */
+async function open(source: string) {
+    const bridge = await loadCellsDocument(
+        normalizeDocumentDast(lezerToDast(source)),
+    );
+    const flat = bridge.flatDast() as unknown as Flat;
+    store.dispatch(_dastReducerActions._setFlatDastRoot(flat as any));
+    const send = (action: any) => {
+        const response = bridge.dispatch(action);
+        store.dispatch(
+            _dastReducerActions.processElementUpdates(response.payload as any),
+        );
+    };
+    const testStore = {
+        ...store,
+        // A page in a browser.
+        getState: () => {
+            const state = store.getState();
+            return {
+                ...state,
+                global: { ...state.global, renderingOnServer: false },
+            };
+        },
+        dispatch: (a: any) => {
+            if (a?.type === "test/dispatchAction") {
+                send(a.payload);
+                return Promise.resolve();
+            }
+            return store.dispatch(a);
+        },
+    };
+    act(() =>
+        root.render(
+            <Provider store={testStore as any}>
+                <Element
+                    id={flat.children[0].id}
+                    ancestors=""
+                    annotation="original"
+                />
+            </Provider>,
+        ),
+    );
+    const idOf = (name: string, nth = 0) =>
+        flat.elements.filter((e) => e?.name === name)[nth]!.data.id;
+    return {
+        /** Type `text` into the `nth` math input, as a commit sends it. */
+        type: (text: string, nth = 0) =>
+            act(() =>
+                send({
+                    component: "mathInput",
+                    componentIdx: idOf("mathInput", nth),
+                    actionName: "updateValue",
+                    args: { text },
+                }),
+            ),
+        choose: (index: number) =>
+            act(() =>
+                send({
+                    component: "choiceInput",
+                    componentIdx: idOf("choiceInput"),
+                    actionName: "updateSelectedIndices",
+                    args: { selectedIndices: [index] },
+                }),
+            ),
+    };
+}
+
+function button(id: string) {
+    const found = container.querySelector<HTMLButtonElement>(`#${id}`);
+    expect(found, `#${id}`).not.toBeNull();
+    return found!;
+}
+
+/** What a sighted reader sees on the button. */
+const shown = (b: HTMLButtonElement) =>
+    b
+        .querySelector('[aria-hidden="true"]')!
+        .textContent!.replace(/\s+/g, " ")
+        .trim();
+/** What a screen reader is told as the button changes. */
+const announced = (b: HTMLButtonElement) =>
+    b.querySelector('[aria-live="polite"]')!.textContent;
+
+async function click(b: HTMLButtonElement) {
+    await act(async () => {
+        b.click();
+    });
+}
+
+describe("an answer's check-work button", () => {
+    test("sits compact beside its one input, as the input's, and reports its verdict", async () => {
+        const doc = await open(
+            `<answer name="ans"><mathInput name="mi"/><award><math>x</math></award></answer>`,
+        );
+        expect(container.querySelector("#ans_button")).toBeNull();
+        const b = button("mi_button");
+        expect(b.className).toBe("check-work check-work-unvalidated");
+        // The icon alone; its label only for a screen reader.
+        expect(shown(b)).toBe("");
+        expect(b.querySelector(".visually-hidden")!.textContent).toBe(
+            "Check Work",
+        );
+
+        doc.type("y");
+        await click(b);
+        expect(b.className).toBe("check-work check-work-incorrect");
+        expect(announced(b)).toBe("Incorrect");
+
+        doc.type("x");
+        // A changed response is not the one checked.
+        expect(b.className).toBe("check-work check-work-unvalidated");
+        await click(b);
+        expect(b.className).toBe("check-work check-work-correct");
+        expect(announced(b)).toBe("Correct");
+        expect(shown(b)).toBe("");
+    });
+
+    test("is labelled, as the answer's, with several inputs, and gives partial credit as a percent", async () => {
+        const doc = await open(
+            `<answer name="ans"><mathInput name="a"/><mathInput name="b"/>
+<award><when>$a = x and $b = y</when></award>
+<award credit="0.5"><when>$a = x</when></award></answer>`,
+        );
+        expect(container.querySelector("#a_button")).toBeNull();
+        const b = button("ans_button");
+        expect(shown(b)).toBe("Check Work");
+        doc.type("x", 0);
+        await click(b);
+        expect(b.className).toBe("check-work check-work-partialcorrect");
+        expect(shown(b)).toBe("50% Correct");
+        expect(announced(b)).toBe("50% Correct");
+        doc.type("y", 1);
+        await click(b);
+        expect(shown(b)).toBe("Correct");
+    });
+
+    test("counts down the attempts left, and is disabled once none are", async () => {
+        const doc = await open(
+            `<answer name="ans" maxNumAttempts="2"><mathInput name="mi"/><award><math>x</math></award></answer>`,
+        );
+        const b = button("mi_button");
+        const attempts = () =>
+            container.querySelector('[data-test="attempts-remaining"]')
+                ?.textContent;
+        expect(attempts()).toBe("(2 attempts remaining)");
+        doc.type("y");
+        await click(b);
+        expect(attempts()).toBe("(1 attempt remaining)");
+        expect(b.disabled).toBe(false);
+        doc.type("z");
+        await click(b);
+        expect(attempts()).toBe("(no attempts remaining)");
+        expect(b.disabled).toBe(true);
+        // Its last verdict stays, though the response changes.
+        doc.type("x");
+        expect(b.className).toBe("check-work check-work-incorrect");
+    });
+
+    test("is labelled beneath a choice input that takes a block, and small beside an inline one", async () => {
+        const doc = await open(
+            `<answer name="ans"><choiceInput name="ci"><choice credit="1">yes</choice><choice>no</choice></choiceInput></answer>
+<answer name="ans2"><choiceInput inline name="ci2"><choice credit="1">yes</choice><choice>no</choice></choiceInput></answer>`,
+        );
+        const b = button("ci_button");
+        expect(shown(b)).toBe("Check Work");
+        expect(shown(button("ci2_button"))).toBe("");
+        doc.choose(1);
+        await click(b);
+        expect(shown(b)).toBe("Correct");
+    });
+
+    test("takes its label and size from the answer's attributes", async () => {
+        await open(
+            `<answer name="ans" submitLabel="Go" forceFullCheckWorkButton><mathInput name="mi"/><award><math>x</math></award></answer>
+<answer name="ans2" forceSmallCheckWorkButton><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = $m2</when></award></answer>`,
+        );
+        expect(shown(button("mi_button"))).toBe("Go");
+        expect(shown(button("ans2_button"))).toBe("");
+    });
+
+    test("is none of the answer's under a section-wide check work", async () => {
+        await open(
+            `<section name="sec" sectionWideCheckWork><answer name="ans"><mathInput name="mi"/><award><math>x</math></award></answer></section>`,
+        );
+        expect(container.querySelector("#mi_button")).toBeNull();
+        expect(container.querySelector("#ans_button")).toBeNull();
+        expect(shown(button("sec_button"))).toBe("Check Work");
+    });
+});
+
+/** An answer of one input, drawn without a core. */
+function answerNode(props: Record<string, unknown>) {
+    return {
+        type: "element",
+        name: "answer",
+        attributes: {},
+        children: [],
+        data: {
+            id: 1,
+            props: {
+                creditAchieved: 0,
+                numSubmissions: 0,
+                justSubmitted: false,
+                numAttemptsLeft: null,
+                disabled: false,
+                delegateCheckWork: false,
+                submitLabel: "Check Work",
+                submitLabelNoCorrectness: "Submit Response",
+                ...props,
+            },
+        },
+    } as any;
+}
+
+/** A store of a page in a browser, whose every dispatch waits to be
+ * answered. */
+function waitingStore() {
+    const waiting: (() => void)[] = [];
+    return {
+        store: {
+            getState: () => ({
+                global: { renderingOnServer: false },
+                dast: { elements: [] },
+            }),
+            subscribe: () => () => {},
+            dispatch: () =>
+                new Promise<void>((resolve) => waiting.push(resolve)),
+        } as any,
+        sent: () => waiting.length,
+        answer: () => act(async () => waiting.shift()!()),
+    };
+}
+
+describe("the check-work button without a core", () => {
+    test("says the response was saved, not how it did, when correctness is hidden", () => {
+        const { store: s } = waitingStore();
+        const draw = (props: Record<string, unknown>) =>
+            act(() =>
+                root.render(
+                    <Provider store={s}>
+                        <Answer
+                            node={answerNode({
+                                showCorrectness: false,
+                                creditAchieved: undefined,
+                                ...props,
+                            })}
+                            htmlId="ans"
+                            ancestors=""
+                        />
+                    </Provider>,
+                ),
+            );
+        draw({});
+        expect(shown(button("ans_button"))).toBe("Submit Response");
+        draw({ numSubmissions: 1, justSubmitted: true });
+        const b = button("ans_button");
+        expect(b.className).toBe("check-work check-work-response-saved");
+        expect(announced(b)).toBe("Response Saved");
+    });
+
+    test("shows a slow submission pending, and sends it once", async () => {
+        vi.useFakeTimers();
+        const core = waitingStore();
+        act(() =>
+            root.render(
+                <Provider store={core.store}>
+                    <Answer node={answerNode({})} htmlId="ans" ancestors="" />
+                </Provider>,
+            ),
+        );
+        const b = button("ans_button");
+        await click(b);
+        await click(b);
+        expect(core.sent()).toBe(1);
+        // Not before the delay, so a quick answer does not flicker.
+        act(() => vi.advanceTimersByTime(PENDING_DELAY_MS - 1));
+        expect(b.className).toBe("check-work check-work-unvalidated");
+        act(() => vi.advanceTimersByTime(1));
+        expect(b.className).toBe("check-work check-work-pending");
+        expect(shown(b)).toBe("Checking...");
+        expect(announced(b)).toBe("Checking answer");
+        await core.answer();
+        expect(b.className).toBe("check-work check-work-unvalidated");
+    });
+});

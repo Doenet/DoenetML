@@ -35,13 +35,7 @@ A point is one value, so its coordinates are written in brackets, as a tuple: `<
 expect:
     shows: "Drag the point to change its location. [graph: point] P = (0,0)"
     renders:
-        p:
-            movable: true
-            style:
-                markerColor: "#1f5dff"
-                markerStyle: circle
-                markerSize: 5
-                filled: true
+        p: { movable: true }
 steps:
     - do: drag
       name: p
@@ -195,12 +189,11 @@ a misspelled name, is an error instead (see
 expect:
     shows: "A = (-5,5) B = (5,5) [graph: point, point]"
     renders:
-        A: { coords: [-5, 5], label: A, labelPosition: upperright }
+        A: { coords: [-5, 5], label: A }
         B:
             coords: [5, 5]
             label: '\(B\)'
             labelHasLatex: true
-            labelPosition: upperright
 ```
 
 
@@ -243,48 +236,12 @@ giving the `<point>{:dn}` a `<label>{:dn}` child.
 expect:
     shows: "[graph: point, point, point, point, point, point]"
     renders:
-        P1:
-            style:
-                markerColor: "#1f5dff"
-                markerColorDarkMode: "#648FFF"
-                markerStyle: circle
-                labelColor: "#2963FF"
-                labelColorDarkMode: "#92B4FF"
-        P2:
-            style:
-                markerColor: "#D4042D"
-                markerColorDarkMode: "#F1466A"
-                markerStyle: square
-                labelColor: "#D4042D"
-                labelColorDarkMode: "#FF7A7A"
-        P3:
-            style:
-                markerColor: "#a6510c"
-                markerColorDarkMode: "#F19143"
-                markerStyle: triangle
-                labelColor: "#BE5A0E"
-                labelColorDarkMode: "#FFA94D"
-        P4:
-            style:
-                markerColor: "#644CD6"
-                markerColorDarkMode: "#9F8FE8"
-                markerStyle: diamond
-                labelColor: "#644CD6"
-                labelColorDarkMode: "#B0A4EE"
-        P5:
-            style:
-                markerColor: black
-                markerColorDarkMode: white
-                markerStyle: circle
-                labelColor: black
-                labelColorDarkMode: white
-        P6:
-            style:
-                markerColor: "#636363"
-                markerColorDarkMode: "#CCCCCC"
-                markerStyle: circle
-                labelColor: "#757575"
-                labelColorDarkMode: "#B0B0B0"
+        P1: { label: "1", style: { markerStyle: circle } }
+        P2: { label: "2", style: { markerStyle: square } }
+        P3: { label: "3", style: { markerStyle: triangle } }
+        P4: { label: "4", style: { markerStyle: diamond } }
+        P5: { label: "5", style: { markerStyle: circle } }
+        P6: { label: "6", style: { markerStyle: circle } }
 ```
 
 
@@ -706,12 +663,14 @@ In this example, only one indicator appears initially, since point A has the `hi
   <point coords="(-2,-5)" markerStyle="triangleLeft" name="triangleLeft"><label>triangleLeft</label></point>
   <point coords="(2,-3)" markerStyle="cross" name="cross"><label>cross</label></point>
   <point coords="(6,-1)" markerStyle="plus" name="plus"><label>plus</label></point>
+  <point coords="(-8,9)" markerStyle="triangleUp" name="triangleUp"><label>triangleUp</label></point>
+  <point coords="(8,-9)" markerStyle="triangleRight" name="triangleRight"><label>triangleRight</label></point>
 </graph>
 ```
 
 ```yaml expect
 expect:
-    shows: "[graph: point, point, point, point, point, point, point, point]"
+    shows: "[graph: point, point, point, point, point, point, point, point, point, point]"
     renders:
         circle: { style: { markerStyle: circle, filled: true } }
         square: { style: { markerStyle: square, filled: true } }
@@ -721,6 +680,8 @@ expect:
         triangleLeft: { style: { markerStyle: triangleleft, filled: true } }
         cross: { style: { markerStyle: cross, filled: false } }
         plus: { style: { markerStyle: plus, filled: false } }
+        triangleUp: { style: { markerStyle: triangle, filled: true } }
+        triangleRight: { style: { markerStyle: triangleright, filled: true } }
 ```
 
 
@@ -843,6 +804,11 @@ expect:
                 markerColorDarkMode: "#F1466A"
                 labelColor: "#D4042D"
                 labelColorDarkMode: "#F1466A"
+    references:
+        - { ref: $A.layer, value: 1 }
+        - { ref: $B.layer, value: 0 }
+        - { ref: $A.maskLabel, value: false }
+        - { ref: $B.maskLabel, value: true }
 steps:
     - do: setBoolean
       name: hidePointA

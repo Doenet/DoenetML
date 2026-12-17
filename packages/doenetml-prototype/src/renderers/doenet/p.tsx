@@ -9,7 +9,7 @@ export const P: BasicComponentWithPassthroughChildren<{
     return (
         <div className="para" id={htmlId}>
             {children}
-            <SubmitAllButton node={node as any} />
+            <SubmitAllButton node={node as any} htmlId={htmlId} />
         </div>
     );
 };
