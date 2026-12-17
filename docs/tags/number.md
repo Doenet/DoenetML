@@ -172,12 +172,12 @@ steps:
       expect: { shows: "35203423.02 [12] [-10] 35203423.0235" }
     - do: typeMath
       name: d
-      value: "-3"
-      expect: { shows: "35203423.02 [-3] [-10] 0" }
+      value: "1"
+      expect: { shows: "35203423.02 [1] [-10] 40000000" }
     - do: typeMath
       name: e
       value: "-3"
-      expect: { shows: "35203423.02 [-3] [-3] 35203000" }
+      expect: { shows: "35203423.02 [1] [-3] 35203000" }
 ```
 
 ```yaml case
