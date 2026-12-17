@@ -423,6 +423,34 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("moves a circle by its center, as a drag of it does", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><circle name="c" center="(0,0)" radius="1"/></graph>`,
+        });
+        const c = idOf(doc, "c");
+        const result = doc.request([
+            { component: c, prop: "center", value: [2, 2] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(c, ["center"])).toEqual({ center: [2, 2] });
+        doc.dispose();
+    });
+
+    it("holds a ray's other point where it is when one point moves", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><ray name="r" endpoint="(0,0)" direction="(1,1)"/></graph>`,
+        });
+        const r = idOf(doc, "r");
+        doc.request([{ component: r, prop: "endpoint", value: [2, 0] }]);
+        expect(doc.readProperties(r, ["endpoint", "through"])).toEqual({
+            endpoint: [2, 0],
+            through: [1, 1],
+        });
+        doc.dispose();
+    });
+
     it("moves points and plain values in one tick", () => {
         const doc = core.createDocument({ render: false });
         doc.load({

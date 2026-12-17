@@ -9,7 +9,7 @@ spec! {
 
     case "one prime from 2 to 6" {
         doenet r#"<selectPrimeNumbers name="s" from="2" to="6"/>"#;
-        expect { "s.numComponents" = 1, "s.number1" = 5 }
+        expect { "s.numItems" = 1, "s.number1" = 5 }
     }
 
     case "every prime up to 5, sorted" {

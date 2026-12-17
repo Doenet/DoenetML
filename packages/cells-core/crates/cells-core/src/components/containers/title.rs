@@ -13,7 +13,7 @@ component! {
     /// child's value as a join writes it; blank with an element child that
     /// has no value (an `<m>`).
     tags: ["title"],
-    flags: [container],
+    flags: [container, copyable],
     list_item: Title,
     props {
         value: by_planner { text },

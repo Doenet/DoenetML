@@ -185,8 +185,8 @@ const OMITTED_TAGS: &[&str] = &[
     "xLabel",
     // The values an answer records as responses (ADR 0098).
     "considerAsResponses",
-    // A tabular's `<col>`: the tabular reads its settings (ADR 0089).
-    "col",
+    // A tabular's `<column>`: the tabular reads its settings (ADR 0089).
+    "column",
     // What style numbers mean, settled at load (ADR 0084).
     "styleDefinition",
     "styleDefinitions",
