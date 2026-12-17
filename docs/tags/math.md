@@ -85,9 +85,9 @@ doenetML: |
     <p><math>$5</math>|<math>25%</math>|<math>60 deg</math>|<math>sin(90 deg)</math></p>
     <p><math>vec a</math>|<math>linesegment(A,B)</math>|<math>v perp u</math>|<math>v^perp</math>|<math>v parallel u</math>|<math>int_a^b f(x) dx</math></p>
     <p><math>not a</math>|<math>!a</math>|<math>a implies b</math>|<math>a impliedby b</math>|<math>a iff b</math></p>
-    <p><math>4!</math>|<math>⟨1,2⟩</math></p>
+    <p><math>4!</math>|<math>⟨1,2⟩</math>|<math>x = y</math>|<math>x > y</math>|<math>x >= y</math>|<math>int f(x) dx</math></p>
 expect:
-    shows: '\pm \sqrt{x}|a \pm b|x < y|x < y|x \le y \$ 5|25 \%|60^{\circ}|\sin(90^{\circ}) \vec{a}|\overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int_{a}^{b} f(x) dx \lnot a|\lnot a|a \implies b|a \impliedby b|a \iff b 4!|\langle 1, 2 \rangle'
+    shows: '\pm \sqrt{x}|a \pm b|x < y|x < y|x \le y \$ 5|25 \%|60^{\circ}|\sin(90^{\circ}) \vec{a}|\overline{A B}|v \perp u|v^{\perp}|v \parallel u|\int_{a}^{b} f(x) dx \lnot a|\lnot a|a \implies b|a \impliedby b|a \iff b 4!|\langle 1, 2 \rangle|x = y|x > y|x \ge y|\int f(x) dx'
 ```
 
 ### math.format: `format="latex"` reads the content as LaTeX
