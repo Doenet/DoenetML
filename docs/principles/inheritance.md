@@ -1850,13 +1850,6 @@ in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input).
 name: a reference shows its source's label
 doenetML: <graph><point name="P"><label>A</label>(1,2)</point><point name="Q" extend="$P"/></graph><p>$Q.label</p>
 expect: { shows: "[graph] A" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: $Q.label is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$Q.label"'
 ```
 
 ```yaml case
@@ -1869,14 +1862,6 @@ expect: { shows: "[graph] A B" }
 name: a copy shows the label its source showed, labelIsName included
 doenetML: <graph><point name="Pt" labelIsName/><point name="R" copy="$Pt" labelIsName="false"/></graph><text>$Pt.label</text> <text>$R.label</text>
 expect: { shows: "[graph] Pt Pt" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: $Pt.label is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$Pt.label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$R.label"'
 ```
 
 ```yaml case
@@ -1889,12 +1874,6 @@ expectedFailures:
         reason: "the <p> shows nothing"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: $Pt.label is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$Pt.label"'
 ```
 
 ```yaml case
@@ -1906,15 +1885,6 @@ steps:
       name: ti
       value: Q
       expect: { shows: "[graph] [Q]" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "label isn't a property: the input binds to nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.label"'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$P.label"'
 ```
 
 ```yaml case
