@@ -120,7 +120,8 @@ pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let n = children_of_type(r.doc, c, "choice").len();
+    let choices = children_of_type(r.doc, c, "choice");
+    let n = choices.len();
     let mut out = Props::new();
     presentation(r, c, &mut out);
     let selected = selected_places(r, c, n);
@@ -130,6 +131,19 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         (r.num(c, "selectMultiple") == 1.0).into(),
     );
     out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    // An inline one is a dropdown: its choices' text names them (a
+    // screen reader's announcements, typing to find one), and its
+    // placeholder shows while none is chosen. The core's text of each,
+    // as the bridge reads it, until a choice's `text` is rendered.
+    let texts: Vec<String> = choices
+        .iter()
+        .map(|&k| r.doc.rendered_text(k).trim().to_string())
+        .collect();
+    out.insert("choiceTexts".into(), texts.into());
+    out.insert(
+        "placeHolder".into(),
+        r.doc.attr_text(c, "placeHolder").unwrap_or_default().into(),
+    );
     // Its choices are sent as shown (`shown_items`, #3307), so the order
     // drawn is theirs; `selectedIndices` are places as shown.
     out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());

@@ -1621,18 +1621,29 @@ export const CONTRACTS: Record<string, Contract> = {
     },
     choiceInput: {
         props: (r, c) => {
-            const n = r.table
+            const choices = r.table
                 .children(c)
-                .filter(
-                    (child) =>
-                        "component" in child &&
-                        r.table.componentType(child.component) === "choice",
-                ).length;
+                .flatMap((child) =>
+                    "component" in child &&
+                    r.table.componentType(child.component) === "choice"
+                        ? [child.component]
+                        : [],
+                );
+            const n = choices.length;
             return {
                 ...inputPresentation(r, c),
                 selectedIndices: selectedPlaces(r, c, n),
                 selectMultiple: r.num(c, "selectMultiple") === 1,
                 inline: flag(r.table, c, "inline"),
+                // An inline one is a dropdown: its choices' text names
+                // them (a screen reader's announcements, typing to find
+                // one), and its placeholder shows while none is chosen.
+                // The core's text of each, until it marks a choice's
+                // `text` rendered for the bridge to read.
+                choiceTexts: choices.map((k) =>
+                    r.table.core.component_text(k).trim(),
+                ),
+                placeHolder: r.table.attr(c, "placeHolder") ?? "",
                 // Its choices are sent as shown (`shownItems`, #3307), so
                 // the order drawn is theirs; `selectedIndices` are places
                 // as shown.
