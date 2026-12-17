@@ -4,7 +4,6 @@ import { useAppDispatch, useAppSelector } from "../state/hooks";
 import { dastActions, errorsSelector } from "../state/redux-slices/dast";
 import { Element } from "../renderers";
 import { globalActions } from "../state/redux-slices/global";
-import type { CoreType } from "../state/redux-slices/core/slice";
 import type { Attempt } from "../state/redux-slices/core/thunks";
 import { setHost } from "../host";
 import type { HostSettings } from "../host";
@@ -13,14 +12,12 @@ export function PageViewer({
     source,
     flags,
     darkMode,
-    coreType = "rust",
     attempt = {},
     host,
 }: {
     source: string;
     flags: DoenetMLFlags;
     darkMode: string;
-    coreType?: CoreType;
     /** The attempt to load; the document reloads when it names another. */
     attempt?: Attempt;
     /** The host's attempt and callbacks; the latest are used. */
@@ -47,7 +44,6 @@ export function PageViewer({
             dastActions.setSourceAndStartWorker({
                 source,
                 flags,
-                coreType,
                 attempt,
             }),
         );
@@ -55,7 +51,7 @@ export function PageViewer({
         // should only restart when their values change, so depend on their
         // serialized values (`flagsKey`, `attemptKey`).
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [source, coreType, flagsKey, attemptKey]);
+    }, [source, flagsKey, attemptKey]);
 
     if (isInErrorState) {
         return `Error: ${JSON.stringify(errors)}`;

@@ -27,7 +27,6 @@ function loadPrototype(doenetML) {
             {
                 doenetML,
                 usePrototype: true,
-                prototypeCoreType: "cells",
             },
             "*",
         );
