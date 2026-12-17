@@ -2091,11 +2091,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <answer caseInsensitiveMatch>",
     },
-    // error cells-unsupported: unsupported: <repeat for> takes a list, a sequence, a sampler or a <…>' allIteratesWithInitial or iterates (1)
-    "reference/cobwebPolyline.mdx#7e577296fd": {
-        ref: "#3413",
-        reason: "cells-bad-math: cannot parse math 'x.coords': a reference inside math must name one cell",
-    },
     // error cells-unsupported: unsupported: a <…> naming other than an input or a point, number, boolean or math (1)
     "reference/cobwebPolyline.mdx#5c36382bf6": {
         ref: "#3412",
