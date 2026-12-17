@@ -222,8 +222,9 @@ function snapshotDiagnostics(core: Core) {
 /**
  * What `span` holds, as the runner reads a reference check's span
  * (`readReference`): each component, with its `value` property, or its
- * `coords` where it has no `value`; one with neither that holds others (a
- * list) stands for what it holds.
+ * `coords` (a point's) or `displacement` (a vector's) where it has no
+ * `value`; one with none of them that holds others (a list) stands for
+ * what it holds.
  */
 async function valueOf(span: any): Promise<HeadlessReferenceValue[]> {
     const made: HeadlessReferenceValue[] = [];
@@ -231,7 +232,7 @@ async function valueOf(span: any): Promise<HeadlessReferenceValue[]> {
         for (const child of children) {
             if (typeof child !== "object" || !child) continue;
             let value: unknown = undefined;
-            for (const name of ["value", "coords"]) {
+            for (const name of ["value", "coords", "displacement"]) {
                 if (isProperty(child, name)) {
                     value = await propertyValue(child, name);
                     if (value !== undefined) break;

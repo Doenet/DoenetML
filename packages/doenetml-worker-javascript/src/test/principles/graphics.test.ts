@@ -8,6 +8,7 @@ import type { HeadlessFlatDast, HeadlessFlatDastElement } from "@doenet/utils";
 import {
     describe as describeDrawn,
     describePoint,
+    describeVector,
     elementInGraph,
     kindOf,
     rendersDifferences,
@@ -123,6 +124,136 @@ describe("describePoint", () => {
     });
 });
 
+const lineStyle1 = {
+    lineColor: "#648FFF",
+    lineColorDarkMode: "#648FFF",
+    lineWidth: 4,
+    lineStyle: "solid",
+    lineOpacity: 0.7,
+};
+
+describe("describeVector", () => {
+    it("describes a vector from the JavaScript core's props", () => {
+        expect(
+            describeVector({
+                numericalEndpoints: [
+                    [1, 2],
+                    [3, 4],
+                ],
+                labelForGraph: "\\(\\vec{v}\\)",
+                labelHasLatex: true,
+                labelPosition: "upperLeft",
+                draggable: true,
+                headDraggable: true,
+                tailDraggable: false,
+                fixed: false,
+                fixLocation: false,
+                selectedStyle: { ...lineStyle1, lineStyle: "dashed" },
+                labelTextStyle: {
+                    textColor: "#2963FF",
+                    textColorDarkMode: "#92B4FF",
+                },
+            }),
+        ).toEqual({
+            kind: "vector",
+            tail: [1, 2],
+            head: [3, 4],
+            label: "\\(\\vec{v}\\)",
+            labelHasLatex: true,
+            labelPosition: "upperleft",
+            movable: true,
+            headMovable: true,
+            tailMovable: false,
+            style: {
+                lineColor: "#648FFF",
+                lineColorDarkMode: "#648FFF",
+                lineWidth: 4,
+                lineStyle: "dashed",
+                lineOpacity: 0.7,
+                labelColor: "#2963FF",
+                labelColorDarkMode: "#92B4FF",
+            },
+        });
+    });
+
+    it("holds every part still with fixed or fixLocation, and the whole with draggable false", () => {
+        const parts = (props: Record<string, unknown>) => {
+            const d = describeVector({
+                numericalEndpoints: [
+                    [0, 0],
+                    [1, 0],
+                ],
+                draggable: true,
+                headDraggable: true,
+                tailDraggable: true,
+                ...props,
+            });
+            return [d.movable, d.headMovable, d.tailMovable];
+        };
+        expect(parts({})).toEqual([true, true, true]);
+        expect(parts({ fixed: true })).toEqual([false, false, false]);
+        expect(parts({ fixLocation: true })).toEqual([false, false, false]);
+        // the ends have their own flags: the renderer reads them alone
+        expect(parts({ draggable: false })).toEqual([false, true, true]);
+        expect(parts({ headDraggable: false, tailDraggable: false })).toEqual([
+            true,
+            false,
+            false,
+        ]);
+    });
+
+    it("draws the label in the line's color with applyStyleToLabel; a line style it doesn't draw is solid", () => {
+        const d = describeVector({
+            numericalEndpoints: [
+                [0, 0],
+                [1, 0],
+            ],
+            labelForGraph: "v",
+            applyStyleToLabel: true,
+            selectedStyle: {
+                ...lineStyle1,
+                lineColor: "#D4042D",
+                lineStyle: "wavy",
+            },
+        });
+        expect(d.style.labelColor).toBe("#D4042D");
+        expect(d.style.lineStyle).toBe("solid");
+        expect(
+            "labelColor" in describeVector({ selectedStyle: lineStyle1 }).style,
+        ).toBe(false);
+    });
+
+    it("describes a vector from the cells core's props: no label, the default label position, no style", () => {
+        expect(
+            describeVector({
+                numericalEndpoints: [
+                    [0, 0],
+                    [NaN, 2],
+                ],
+                draggable: true,
+                headDraggable: true,
+                tailDraggable: true,
+            }),
+        ).toEqual({
+            kind: "vector",
+            tail: [0, 0],
+            head: [null, 2],
+            label: "",
+            labelHasLatex: false,
+            labelPosition: "center",
+            movable: true,
+            headMovable: true,
+            tailMovable: true,
+            style: {},
+        });
+        // a vector of one dimension sends a number for each end
+        expect(describeVector({ numericalEndpoints: [0, 1] })).toMatchObject({
+            tail: [0],
+            head: [1],
+        });
+    });
+});
+
 describe("kindOf", () => {
     function element(name: string): HeadlessFlatDastElement {
         return {
@@ -222,6 +353,29 @@ describe("rendersDifferences", () => {
         ).toEqual([
             "coords is [1000000,0.3], expected [1000000.01,0.30000001]",
             "style.markerOpacity is 0.7, expected 0.71",
+        ]);
+    });
+
+    it("says when a field or a style field isn't one of what is drawn", () => {
+        const vector = describeVector({
+            numericalEndpoints: [
+                [0, 0],
+                [1, 0],
+            ],
+            selectedStyle: lineStyle1,
+        });
+        expect(
+            rendersDifferences(
+                { coords: [0, 0], style: { markerColor: "#1f5dff" } },
+                vector,
+            ),
+        ).toEqual([
+            "it is drawn as a vector, which has no coords",
+            "it is drawn as a vector, whose style has no markerColor",
+        ]);
+        expect(rendersDifferences({ head: [1, 0] }, vector)).toEqual([]);
+        expect(rendersDifferences({ head: [0, 1] }, point)).toEqual([
+            "it is drawn as a point, which has no head",
         ]);
     });
 

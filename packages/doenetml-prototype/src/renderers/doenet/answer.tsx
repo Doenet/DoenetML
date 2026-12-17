@@ -4,28 +4,93 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
+import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { AnswerJustSubmittedContext } from "./_input-credit";
+import {
+    CheckWorkButton,
+    useSubmitWithPending,
+    validationState,
+} from "./_check-work";
 import { suffixedId } from "../utils";
 
 type AnswerData = {
     props: {
-        /** The credit the last submission earned, from 0 to 1. */
-        creditAchieved: number;
+        /** The credit the last submission earned, from 0 to 1; absent
+         * when the host hides correctness. */
+        creditAchieved?: number;
         numSubmissions: number;
         /** Whether what it was last submitted with is still what it
          * holds (ADR 0097). */
         justSubmitted?: boolean;
         numAttemptsLeft?: number | null;
         disabled?: boolean;
-        /** Under a container's section-wide check work (ADR 0097): that
-         * container's button submits it, so it shows none. */
+        /** Its button sits elsewhere: with a container's section-wide
+         * check work (ADR 0097), which then shows none here, or with its
+         * one input. */
         delegateCheckWork?: boolean;
+        /** Its button sits with its one input, as the input's. */
+        delegateCheckWorkToInput?: boolean;
+        submitLabel?: string;
+        submitLabelNoCorrectness?: string;
+        forceFullCheckWorkButton?: boolean;
+        forceSmallCheckWorkButton?: boolean;
+        /** False when the host hides correctness. */
+        showCorrectness?: boolean;
     };
 };
 
+/** What an answer's button needs of the one input it sits with: its HTML
+ * id, and whether it takes a block of its own (a choice input that is
+ * not inline, an expanded text input). */
+type InputChild = { htmlId: string; block: boolean };
+
+type StoredElement = {
+    type?: string;
+    name?: string;
+    data?: { htmlId?: string; props?: Record<string, unknown> };
+};
+
+/** The first input among an answer's children, by the flat DAST; none
+ * unless `wanted`. */
+function useInputChild(
+    children: readonly unknown[],
+    wanted: boolean,
+): InputChild | null {
+    return useAppSelector(
+        (state) => {
+            if (!wanted) return null;
+            const elements = elementsArraySelector(state) as unknown[];
+            for (const child of children) {
+                if (typeof child !== "object" || child === null) continue;
+                const id = (child as { id?: unknown }).id;
+                if (typeof id !== "number") continue;
+                const element = elements[id] as StoredElement | undefined;
+                if (
+                    element?.type !== "element" ||
+                    !element.name?.endsWith("Input")
+                ) {
+                    continue;
+                }
+                const props = element.data?.props ?? {};
+                return {
+                    htmlId: element.data?.htmlId ?? `doenet-id-${id}`,
+                    block:
+                        (element.name === "choiceInput" && !props.inline) ||
+                        (element.name === "textInput" &&
+                            Boolean(props.expanded)),
+                };
+            }
+            return null;
+        },
+        (a, b) => a?.htmlId === b?.htmlId && a?.block === b?.block,
+    );
+}
+
 /**
- * Answer renders its inputs, a Submit button, and the credit the last
- * submission earned.
+ * Answer renders its inputs and its check-work button, as `DoenetViewer`'s
+ * answer: a labelled button on a line of its own, or a compact one beside
+ * the one input it delegates its check work to. None when a container's
+ * section-wide check work submits it.
  */
 export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     node,
@@ -41,8 +106,13 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         numAttemptsLeft,
         disabled,
         delegateCheckWork,
+        delegateCheckWorkToInput,
+        submitLabel,
+        submitLabelNoCorrectness,
+        forceFullCheckWorkButton,
+        forceSmallCheckWorkButton,
+        showCorrectness = true,
     } = node.data.props;
-    const credit = Number.isNaN(creditAchieved) ? 0 : creditAchieved;
 
     const dispatch = useAppDispatch();
 
@@ -53,19 +123,24 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
             actionName: "submitAnswer",
             args: {},
         };
-        dispatch(coreActions.dispatchAction(action));
+        return dispatch(coreActions.dispatchAction(action));
     }, [dispatch, id]);
+    const { pending, submitWithPending } = useSubmitWithPending(submitAnswer);
+
+    const toInput = Boolean(delegateCheckWorkToInput);
+    const input = useInputChild(node.children, toInput);
 
     // Its inputs show their credit while what it was submitted with is
     // what they hold (ADR 0077, ADR 0097).
-    const showCredit = numSubmissions > 0 && justSubmitted !== false;
+    const submitted = numSubmissions > 0 && justSubmitted !== false;
     const inputs = (
-        <AnswerJustSubmittedContext.Provider value={!onServer && showCredit}>
+        <AnswerJustSubmittedContext.Provider value={!onServer && submitted}>
             {children}
         </AnswerJustSubmittedContext.Provider>
     );
 
-    if (onServer || delegateCheckWork) {
+    // A container's section-wide check work submits it.
+    if (onServer || (delegateCheckWork && !toInput)) {
         return (
             <span className="answer-input" id={htmlId}>
                 {inputs}
@@ -73,37 +148,37 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         );
     }
 
+    // Beside a word-sized input, the compact button; on a line of its
+    // own (no input to sit with, or one taking a block), the labelled
+    // one. Forcing the full button wins over forcing the small one.
+    const fullByDefault = !toInput || Boolean(input?.block);
+    const showText = fullByDefault
+        ? Boolean(forceFullCheckWorkButton) || !forceSmallCheckWorkButton
+        : Boolean(forceFullCheckWorkButton);
+    const label =
+        (showCorrectness ? submitLabel : submitLabelNoCorrectness) ??
+        (showCorrectness ? "Check Work" : "Submit Response");
+
     return (
         <span className="answer-input" id={htmlId}>
             {inputs}
-            <button
-                type="button"
-                id={suffixedId(htmlId, "_button")}
-                className="answer-submit"
-                onClick={submitAnswer}
-                disabled={
-                    disabled ||
-                    // None left; infinitely many arrive as null.
-                    (typeof numAttemptsLeft === "number" &&
-                        numAttemptsLeft <= 0)
-                }
-            >
-                Submit
-            </button>
-            {showCredit ? (
-                <span
-                    className={
-                        credit >= 1
-                            ? "answer-correct"
-                            : credit > 0
-                              ? "answer-partial"
-                              : "answer-incorrect"
-                    }
-                >
-                    {" "}
-                    {Math.round(credit * 100)}%
-                </span>
-            ) : null}
+            <CheckWorkButton
+                // The input's own when it sits with one, as `DoenetViewer`.
+                id={suffixedId(input ? input.htmlId : htmlId, "_button")}
+                state={validationState({
+                    justSubmitted: submitted,
+                    numAttemptsLeft,
+                    creditAchieved,
+                })}
+                creditAchieved={creditAchieved}
+                showCorrectness={showCorrectness}
+                label={label}
+                showText={showText}
+                disabled={disabled}
+                numAttemptsLeft={numAttemptsLeft}
+                pending={pending}
+                onSubmit={submitWithPending}
+            />
         </span>
     );
 };

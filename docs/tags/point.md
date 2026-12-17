@@ -441,7 +441,7 @@ setting rounds what it shows, not what it is. A point shows its coordinates as a
 settings: `avoidScientificNotation` shows `7 10^{-12}` in full.
 
 The names `$P.x1`, `$P.x2`, `$P.x3` are not part of this statement: entry names like these are
-proposed for retirement in favor of the index form (#3284).
+deprecated in favor of the index form (#3284).
 
 ```yaml case
 name: the coordinates as properties

@@ -150,7 +150,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
             </summary>
             <div className="content">
                 {children}
-                <SubmitAllButton node={node as any} />
+                <SubmitAllButton node={node as any} htmlId={htmlId} />
             </div>
         </ContainerElement>
     );

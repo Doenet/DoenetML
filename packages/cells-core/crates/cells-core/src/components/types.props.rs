@@ -470,8 +470,6 @@ impl ComponentType {
             CodeEditor => &[
                 ("value", Is(Text)),
                 ("immediateValue", Is(Text)),
-                ("immediateEdit", Is(Text)),
-                ("immediateBase", Code),
                 ("valueChanged", Is(Boolean)),
                 ("immediateValueChanged", Is(Boolean)),
                 ("resultsLocation", Is(Text)),
@@ -604,6 +602,7 @@ impl ComponentType {
                 ("x7", Is(Number)),
                 ("x8", Is(Number)),
                 ("coords", Is(Math)),
+                ("value", Is(Math)),
             ],
             MathValue => &[("value", Is(Math))],
             OverValueMathList | OverValueNumberList | OverValuePointList => &[("value", Is(Math))],
@@ -630,8 +629,18 @@ impl ComponentType {
             ],
             // Whether a student changed it (ADR 0094).
             BooleanInput => &[("value", Is(Boolean)), ("valueChanged", Is(Boolean))],
-            TextInput => &[("value", Is(Text)), ("valueChanged", Is(Boolean))],
-            MathInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
+            TextInput => &[
+                ("value", Is(Text)),
+                ("immediateValue", Is(Text)),
+                ("valueChanged", Is(Boolean)),
+                ("immediateValueChanged", Is(Boolean)),
+            ],
+            MathInput => &[
+                ("value", Is(Math)),
+                ("immediateValue", Is(Math)),
+                ("valueChanged", Is(Boolean)),
+                ("immediateValueChanged", Is(Boolean)),
+            ],
             MatrixInputCell | FractionInputPart => &[("value", Is(Math))],
             FractionInput => &[
                 ("value", Is(Math)),
@@ -1016,6 +1025,7 @@ impl ComponentType {
                 ("numValues", Is(Integer)),
                 ("animationOn", Is(Boolean)),
                 ("animationInterval", Is(Number)),
+                ("lastStepAt", Is(Number)),
                 ("allowAdjustmentsWhileRunning", Is(Boolean)),
                 ("target", Code),
                 ("from", Is(Number)),
