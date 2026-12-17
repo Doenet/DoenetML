@@ -74,6 +74,20 @@ describe("the layout containers", () => {
         expect(c.marginInlineEnd).toBe("15%");
     });
 
+    it("finds a group's side-by-sides through a group and a repeat", async () => {
+        const page = await render(`<sbsGroup widths="30% 70%">
+<group><sideBySide><p>a</p><p>b</p></sideBySide></group>
+<repeatForSequence length="1"><sideBySide><p>c</p><p>d</p></sideBySide></repeatForSequence>
+</sbsGroup>`);
+        const rows = [...page.querySelectorAll(".side-by-side")];
+        expect(rows).toHaveLength(2);
+        for (const row of rows) {
+            expect(
+                [...row.children].map((p) => (p as HTMLElement).style.flex),
+            ).toEqual(["0 0 30%", "0 0 70%"]);
+        }
+    });
+
     it("hands a tabular's alignment and borders to its rows and cells", async () => {
         const page =
             await render(`<tabular width="80%" halign="end" topBorder="minor" bottomBorder="medium">

@@ -33,6 +33,9 @@ type TabularData = {
     };
 };
 
+/** A tabular with no `<column>`s, the same array each draw. */
+const NO_COLUMNS: ColumnAttributes[] = [];
+
 /** What a tabular's rows and cells fall back on: its attributes and its
  * columns'. */
 export const TabularContext = React.createContext<{
@@ -143,7 +146,7 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     htmlId,
 }) => {
     const props = node.data.props;
-    const columns = props.columns ?? [];
+    const columns = props.columns ?? NO_COLUMNS;
     const rows = useRowCells(elementChildren(node));
     const { width, height, topBorder, columnSpecs } = React.useMemo(
         () => tabularLayout(props, columns, rows),

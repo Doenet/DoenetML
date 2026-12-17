@@ -61,6 +61,8 @@ export const SideBySide: BasicComponentWithPassthroughChildren<
     const panels = React.Children.toArray(children).filter(
         (child) => typeof child !== "string" || child.trim(),
     );
+    // Its panels are its element children: text beside them is no panel,
+    // as the core counts its component children.
     const numPanels = elementChildren(node).length;
     const { widths, margins, gapWidth, valigns } = React.useMemo(
         () =>
@@ -68,7 +70,8 @@ export const SideBySide: BasicComponentWithPassthroughChildren<
                 node.data.props,
                 numPanels,
                 group.attributes,
-                group.panels,
+                // At least its own: the group's widest side-by-side.
+                Math.max(numPanels, group.panels),
             ),
         [node.data.props, numPanels, group.attributes, group.panels],
     );
