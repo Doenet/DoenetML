@@ -4,7 +4,8 @@
  * after each step (`check`). Shared by the case runner (`./cases.test.ts`),
  * which runs the cases of the spec files, and the docs-example runner
  * (`../docsExamples/docsExamples.ts`), which runs the expectations of the
- * docs examples, so that both check the same way on both cores.
+ * docs examples, so that both check the same way on both cores. The cells
+ * core is run through the core API (`../utils/headless-cores.ts`).
  *
  * What a check reads is what `HeadlessCore` gives any caller: the flat DAST
  * a renderer would hold (`getFlatDast`, turned into `shows` by `./shows.ts`,
@@ -13,12 +14,9 @@
  * (`showsOf`: its element's part of the flat DAST, by `./shows.ts`), what
  * one component drawn in a graph renders (`renders`: its element's props,
  * described the same way for every core by `./graphics.ts`), and what a
- * reference is, written where the document doesn't have it: before the
- * load, each reference check is written into the source in a `<setup>`
- * (`./referenceChecks.ts`), and a check reads the values of what its span
- * holds (`getChildren`, `readProperties`), compared by `./values.ts`. The
- * diagnostics the injected text causes are left out, and the others are
- * marked in the case's own source. A reload saves the state
+ * reference is, written where the document doesn't have it: each reference
+ * check is declared to the core at the load (`references`) and read with
+ * `showReference`, its value compared by `./values.ts`. A reload saves the state
  * (`serializeState`) and creates a new core from it; a load creates a new
  * core with no saved state, from the case's DoenetML or the one the step
  * gives.
@@ -33,12 +31,7 @@ import type {
     HeadlessCore,
     HeadlessFlatDast,
 } from "@doenet/utils";
-import {
-    headlessFactory,
-    judgedAs,
-    type CoreName,
-    type RunCore,
-} from "../utils/headless-cores";
+import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { shows, showsMatch, showsOf } from "./shows";
 import {
     describe as describeDrawn,
@@ -273,12 +266,12 @@ const DRIVERS: Record<
  * the element `componentIdx` of type `componentType` (not `load` or
  * `reload`). */
 export function stepActions(
-    coreName: RunCore,
+    coreName: CoreName,
     step: Exclude<Step, { do: "load" } | { do: "reload" }>,
     componentIdx: number,
     componentType: string,
 ): HeadlessAction[] {
-    const driver = DRIVERS[judgedAs(coreName)];
+    const driver = DRIVERS[coreName];
     switch (step.do) {
         case "typeMath":
             return driver.typeMath(componentIdx, step.value);
@@ -591,7 +584,7 @@ function asWritten(doenetML: string): InjectedSource {
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
 export async function runCase(
     c: RunnableCase,
-    coreName: RunCore,
+    coreName: CoreName,
 ): Promise<string[]> {
     const made = await headlessFactory(coreName);
     const failures: string[] = [];
@@ -688,7 +681,7 @@ export async function runCase(
                     )),
                 );
             }
-            if (completed && judgedAs(coreName) === "cells") {
+            if (completed && coreName === "cells") {
                 const when = `after a save and reload${v}`;
                 try {
                     const savedState = await core.serializeState();
