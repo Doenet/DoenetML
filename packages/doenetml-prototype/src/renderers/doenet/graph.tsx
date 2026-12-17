@@ -1,4 +1,5 @@
 import React from "react";
+import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
     VscChevronDown,
     VscChevronLeft,
@@ -49,7 +50,19 @@ export const LAYER_OFFSETS = {
     text: 6,
 };
 
-type GraphData = { props: GraphPropsInText };
+type GraphData = {
+    props: GraphPropsInText & {
+        /** Its axes' labels (#3344): their text, `""` for none, whether
+         * it holds LaTeX, and where each sits; the current core's names. */
+        xLabel?: string;
+        xLabelHasLatex?: boolean;
+        xLabelPosition?: string;
+        yLabel?: string;
+        yLabelHasLatex?: boolean;
+        yLabelPosition?: string;
+        yLabelAlignment?: string;
+    };
+};
 type BoundingBox = [x1: number, y1: number, x2: number, y2: number];
 
 export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
@@ -181,6 +194,38 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
 
         previousBoundingBox.current = boundingBox;
     }
+
+    // Its axes' labels, drawn once the axes are made and again whenever
+    // they change.
+    const xDrawn = React.useRef<DrawnLabel>({ key: null });
+    const yDrawn = React.useRef<DrawnLabel>({ key: null });
+    const props = node.data.props;
+    React.useEffect(() => {
+        if (!board || !xaxis || !yaxis) return;
+        syncAxisLabel(xaxis, xDrawn.current, "x", {
+            text: props.xLabel ?? "",
+            hasLatex: Boolean(props.xLabelHasLatex),
+            position: props.xLabelPosition,
+        });
+        syncAxisLabel(yaxis, yDrawn.current, "y", {
+            text: props.yLabel ?? "",
+            hasLatex: Boolean(props.yLabelHasLatex),
+            position: props.yLabelPosition,
+            alignment: props.yLabelAlignment,
+        });
+        board.update();
+    }, [
+        board,
+        xaxis,
+        yaxis,
+        props.xLabel,
+        props.xLabelHasLatex,
+        props.xLabelPosition,
+        props.yLabel,
+        props.yLabelHasLatex,
+        props.yLabelPosition,
+        props.yLabelAlignment,
+    ]);
 
     const elementChildrenIds = React.useMemo(
         () =>

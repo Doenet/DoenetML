@@ -31,6 +31,14 @@ function byName(root: ReturnType<CellsBridge["flatDast"]>, name: string) {
     );
 }
 
+/** What a graphical object in a graph sends of a label it doesn't have
+ * (#3344): no text, and where its label would sit, its default. */
+const noLabel = (labelPosition?: string) => ({
+    labelForGraph: "",
+    labelHasLatex: false,
+    ...(labelPosition ? { labelPosition } : {}),
+});
+
 describe("flat DAST", () => {
     /** The children of each `<p>`, each element as `<name>` and the text
      * its props show. */
@@ -998,6 +1006,28 @@ describe("step 3 components", () => {
         return { bridge, root, all, props, send, changed };
     }
 
+    // #3344: each graphical object's label.
+    it("sends a graph's objects' labels", async () => {
+        const { props } = await open(`<graph>
+<line through="(0,0) (1,1)" labelPosition="upperLeft"><label>ℓ</label></line>
+<circle center="(1,2)" radius="3" label="C" applyStyleToLabel/>
+<polygon vertices="(0,0) (1,0) (0,1)"><label><m>\\triangle</m></label></polygon>
+</graph>`);
+        expect(props("line")).toMatchObject({
+            labelForGraph: "ℓ",
+            labelHasLatex: false,
+            labelPosition: "upperleft",
+        });
+        expect(props("circle")).toMatchObject({
+            labelForGraph: "C",
+            applyStyleToLabel: true,
+        });
+        expect(props("polygon")).toMatchObject({
+            labelForGraph: "\\(\\triangle\\)",
+            labelHasLatex: true,
+        });
+    });
+
     it("draws and moves lines, segments, circles and polygons", async () => {
         const { props, send, changed } = await open(`<graph>
 <line through="(0,0) (1,1)"/>
@@ -1006,6 +1036,7 @@ describe("step 3 components", () => {
 <polygon vertices="(0,0) (1,0) (0,1)"/>
 </graph>`);
         expect(props("line")).toEqual({
+            ...noLabel("center"),
             numericalPoints: [
                 [0, 0],
                 [1, 1],
@@ -1016,6 +1047,7 @@ describe("step 3 components", () => {
             [2, 0],
         ]);
         expect(props("circle")).toEqual({
+            ...noLabel(),
             numericalCenter: [1, 2],
             numericalRadius: 3,
         });
@@ -1651,12 +1683,14 @@ describe("step 3 components", () => {
 <p><ray/><vector>(3, 4)</vector></p>
 <p><angle through="(1,0) (0,0) (0,1)"/> <angle degrees="45" inDegrees/></p>`);
         expect(props("ray")).toEqual({
+            ...noLabel("center"),
             numericalEndpoint: [1, 2],
             numericalThroughpoint: [3, 2],
         });
         // Outside a graph a ray sends nothing, a vector its displacement.
         expect(props("ray", 1)).toEqual({});
         expect(props("vector")).toEqual({
+            ...noLabel("center"),
             numericalEndpoints: [
                 [0, 0],
                 [1, 2],
@@ -2359,6 +2393,7 @@ describe("function operators and triangles", () => {
 </graph>`);
         const [triangle] = all("triangle");
         expect((triangle.data as any).props).toEqual({
+            ...noLabel(),
             numericalVertices: [
                 [1, 1],
                 [3, 1],
@@ -3162,6 +3197,7 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
         expect(axis[199]).toEqual([3, 3]);
         expect(axis[200]).toEqual([3, 0]);
         expect(props("regionBetweenCurveXAxis", 1)).toEqual({
+            ...noLabel(),
             numericalOutline: [],
         });
         // Outside a graph it is drawn nowhere.
