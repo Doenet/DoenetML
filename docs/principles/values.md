@@ -319,6 +319,16 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a math whose whole content is a reference keeps its unordered, unless it writes its own
+doenetML: |
+    <math name="u" unordered>(2,3)</math>
+    <math name="r">$u</math>
+    <math name="o" unordered="false">$u</math>
+    <p><boolean>$r = (3,2)</boolean>|<boolean>$o = (3,2)</boolean></p>
+expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false" }
+```
+
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
 
 **Rule.** `hide` applies to what is drawn. A value read inside a `<math>`, `<text>`, `<number>`, an
