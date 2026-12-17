@@ -46,8 +46,10 @@ component! {
         pointsClosed: by_planner { rendered },
         intervals: by_planner { rendered },
         isolatedPoints: by_planner { rendered },
-        // The points the line shows that are no end of the subset, a list.
-        additionalPoints: by_planner { written_by_action, rendered, read_by_action },
+        // The points the line shows that are no end of the subset, a list:
+        // a student's, which the core API's request writes with the subset
+        // (ADR 0120, Decision 4), as the actions do.
+        additionalPoints: by_planner { interactive, written_by_action, rendered, read_by_action },
         xMin: by_planner { rendered, read_by_action },
         xMax: by_planner { rendered, read_by_action },
         dx: by_planner { read_by_action },

@@ -393,6 +393,360 @@ describe("property requests", () => {
     });
 });
 
+describe("widget edits (ADR 0120, Decision 4)", () => {
+    function idOf(doc: DoenetDocument, path: string): number {
+        const r = doc.resolvePath(path);
+        if (r.status !== "resolved") throw Error(`${path} ${r.status}`);
+        return r.component.component;
+    }
+
+    function writable(doc: DoenetDocument, id: number): string[] {
+        const e = doc.getFlatDast().elements[id];
+        if (e?.type !== "element") throw Error(`${id} is no element`);
+        return e.data.writable ?? [];
+    }
+
+    it("types into a text input, then enters it", () => {
+        const doc = core.createDocument();
+        doc.load({ source: `<textInput name="ti"/><text name="t">$ti</text>` });
+        const [ti, t] = ["ti", "t"].map((n) => idOf(doc, n));
+        expect(writable(doc, ti)).toEqual(
+            expect.arrayContaining(["value", "immediateValue"]),
+        );
+        const typed = doc.request([
+            { component: ti, prop: "immediateValue", value: "hel" },
+        ]);
+        expect(typed.refusedChanges).toEqual([]);
+        expect(typed.stateChanged).toBe(true);
+        expect(doc.readProperties(ti, ["immediateValue", "value"])).toEqual({
+            immediateValue: "hel",
+            value: "",
+        });
+        doc.request([{ component: ti, prop: "value", value: "hel" }]);
+        expect(doc.readProperties(t, ["value"])).toEqual({ value: "hel" });
+        doc.dispose();
+    });
+
+    it("refuses typing into a fixed text input, and a value that is no text", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<textInput name="f" fixed/><textInput name="ti"/>`,
+        });
+        const [f, ti] = ["f", "ti"].map((n) => idOf(doc, n));
+        expect(writable(doc, f)).not.toContain("immediateValue");
+        expect(
+            doc.request([
+                { component: f, prop: "immediateValue", value: "a" },
+                { component: ti, prop: "immediateValue", value: 3 },
+                { component: ti, prop: "immediateValue", index: 1, value: "a" },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: f, prop: "immediateValue", reason: "fixed" },
+            { component: ti, prop: "immediateValue", reason: "invalidValue" },
+            {
+                component: ti,
+                prop: "immediateValue",
+                index: 1,
+                reason: "notWritable",
+            },
+        ]);
+        doc.dispose();
+    });
+
+    it("chooses one place, or several in the order chosen", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<choiceInput name="one"><choice>a</choice><choice>b</choice></choiceInput>
+<choiceInput name="many" selectMultiple><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>`,
+        });
+        const [one, many] = ["one", "many"].map((n) => idOf(doc, n));
+        expect(writable(doc, many)).toContain("selectedIndices");
+        doc.request([
+            { component: one, prop: "selectedIndices", value: [2] },
+            { component: many, prop: "selectedIndices", value: [3, 1] },
+        ]);
+        expect(doc.readProperties(one, ["selectedIndex"])).toEqual({
+            selectedIndex: 2,
+        });
+        // The read has a cell per choice, the ones not chosen missing
+        // (`null`), so only the places chosen are compared.
+        const chosen = doc.readProperties(many, ["selectedIndices"])
+            .selectedIndices as (number | null)[];
+        expect(chosen.filter((k) => k !== null)).toEqual([3, 1]);
+        expect(
+            doc.request([
+                { component: one, prop: "selectedIndices", value: [0] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: one, prop: "selectedIndices", reason: "invalidValue" },
+        ]);
+        doc.dispose();
+    });
+
+    it("enters a number, and empties it", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<numberInput name="ni"/><number name="n">$ni</number>`,
+        });
+        const [ni, n] = ["ni", "n"].map((p) => idOf(doc, p));
+        expect(writable(doc, ni)).toContain("value");
+        doc.request([{ component: ni, prop: "value", value: 7 }]);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 7 });
+        doc.request([{ component: ni, prop: "value", value: null }]);
+        expect(Number.isNaN(doc.readProperties(n, ["value"]).value)).toBe(true);
+        doc.dispose();
+    });
+
+    it("opens and closes a collapsible section", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<section name="s" collapsible><p>z</p></section>`,
+        });
+        const s = idOf(doc, "s");
+        expect(writable(doc, s)).toContain("open");
+        doc.request([{ component: s, prop: "open", value: false }]);
+        expect(doc.readProperties(s, ["open"])).toEqual({ open: false });
+        doc.request([{ component: s, prop: "open", value: true }]);
+        expect(doc.readProperties(s, ["open"])).toEqual({ open: true });
+        doc.dispose();
+    });
+
+    it("turns a page, held to the pages there are", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<paginator name="pg"><page>a</page><page>b</page></paginator>`,
+        });
+        const pg = idOf(doc, "pg");
+        expect(writable(doc, pg)).toContain("currentPage");
+        doc.request([{ component: pg, prop: "currentPage", value: 2 }]);
+        expect(doc.readProperties(pg, ["currentPage"])).toEqual({
+            currentPage: 2,
+        });
+        doc.request([{ component: pg, prop: "currentPage", value: 5 }]);
+        expect(doc.readProperties(pg, ["currentPage"])).toEqual({
+            currentPage: 2,
+        });
+        doc.dispose();
+    });
+
+    it("turns an animation on and off", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<animateFromSequence name="an" from="1" to="5"/>`,
+        });
+        const an = idOf(doc, "an");
+        expect(writable(doc, an)).toContain("animationOn");
+        doc.request([{ component: an, prop: "animationOn", value: true }]);
+        expect(doc.readProperties(an, ["animationOn"])).toEqual({
+            animationOn: true,
+        });
+        doc.request([{ component: an, prop: "animationOn", value: false }]);
+        expect(doc.readProperties(an, ["animationOn"])).toEqual({
+            animationOn: false,
+        });
+        doc.dispose();
+    });
+
+    it("drags a value in a graph by its anchor, and a point it is anchored at", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<graph><text name="t" anchor="(1,2)">hi</text><point name="P">(3,4)</point><text name="l" anchor="$P">at P</text></graph>
+<text name="out" anchor="(1,2)">no graph</text>`,
+        });
+        const [t, P, l, out] = ["t", "P", "l", "out"].map((n) => idOf(doc, n));
+        expect(writable(doc, t)).toContain("anchor");
+        expect(writable(doc, out)).not.toContain("anchor");
+        doc.request([
+            { component: t, prop: "anchor", value: [5, -1] },
+            { component: l, prop: "anchor", value: [0, 6] },
+        ]);
+        expect(doc.readProperties(t, ["anchor"])).toEqual({
+            anchor: [5, -1],
+        });
+        expect(doc.readProperties(P, ["x", "y"])).toEqual({ x: 0, y: 6 });
+        expect(
+            doc.request([
+                { component: out, prop: "anchor", value: [1, 1] },
+                { component: t, prop: "anchor", value: [1] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: out, prop: "anchor", reason: "notWritable" },
+            { component: t, prop: "anchor", reason: "invalidValue" },
+        ]);
+        doc.dispose();
+    });
+
+    it("selects an orbital diagram's row and box", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<orbitalDiagramInput name="od" prefill="(u,d) (u)" />`,
+        });
+        const od = idOf(doc, "od");
+        expect(writable(doc, od)).toEqual(
+            expect.arrayContaining(["selectedRowIndex", "selectedBoxIndex"]),
+        );
+        doc.request([
+            { component: od, prop: "selectedRowIndex", value: 1 },
+            { component: od, prop: "selectedBoxIndex", value: 2 },
+        ]);
+        expect(
+            doc.readProperties(od, ["selectedRowIndex", "selectedBoxIndex"]),
+        ).toEqual({ selectedRowIndex: 1, selectedBoxIndex: 2 });
+        doc.request([{ component: od, prop: "selectedRowIndex", value: 0 }]);
+        expect(doc.readProperties(od, ["selectedRowIndex"])).toEqual({
+            selectedRowIndex: 0,
+        });
+        doc.dispose();
+    });
+
+    it("arranges a Parsons problem's blocks, in the places they are shown", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<parsons name="pa" shuffle="false" maxIndent="3"><block>a</block><block>b</block><block>c</block></parsons>`,
+        });
+        const pa = idOf(doc, "pa");
+        expect(writable(doc, pa)).toEqual(
+            expect.arrayContaining(["solutionOrder", "solutionIndents"]),
+        );
+        doc.request([
+            { component: pa, prop: "solutionOrder", value: [2, 0, 1] },
+        ]);
+        const read = () =>
+            doc.readProperties(pa, ["solutionOrder", "solutionIndents"]);
+        const nonNull = (xs: unknown) =>
+            (xs as (number | null)[]).filter((x) => x !== null);
+        // The read lists the blocks placed, the empty row left out.
+        expect(nonNull(read().solutionOrder)).toEqual([2, 1]);
+        // The indents of the rows as they are; each block keeps its own when
+        // the rows change.
+        doc.request([
+            { component: pa, prop: "solutionIndents", value: [1, 0, 2] },
+        ]);
+        doc.request([{ component: pa, prop: "solutionOrder", value: [1, 2] }]);
+        expect(nonNull(read().solutionOrder)).toEqual([1, 2]);
+        expect(nonNull(read().solutionIndents).slice(0, 2)).toEqual([2, 1]);
+        expect(
+            doc.request([
+                { component: pa, prop: "solutionOrder", value: [4] },
+                { component: pa, prop: "solutionIndents", value: ["x"] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: pa, prop: "solutionOrder", reason: "invalidValue" },
+            { component: pa, prop: "solutionIndents", reason: "invalidValue" },
+        ]);
+        doc.dispose();
+    });
+
+    it("writes a number line's subset and its shown points as whole values", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: `<subsetOfRealsInput name="sr"/>` });
+        const sr = idOf(doc, "sr");
+        expect(writable(doc, sr)).toEqual(
+            expect.arrayContaining(["subsetValue", "additionalPoints"]),
+        );
+        doc.request([
+            { component: sr, prop: "subsetValue", value: "(0, 1] ∪ {3}" },
+            { component: sr, prop: "additionalPoints", value: [5] },
+        ]);
+        expect(doc.readProperties(sr, ["subsetValue"])).toEqual({
+            subsetValue: "(0, 1] ∪ {3}",
+        });
+        // A point toggled out of the subset, still shown.
+        doc.request([
+            { component: sr, prop: "subsetValue", value: "(0, 1]" },
+            { component: sr, prop: "additionalPoints", value: [3, 5] },
+        ]);
+        expect(doc.readProperties(sr, ["subsetValue"])).toEqual({
+            subsetValue: "(0, 1]",
+        });
+        doc.request([{ component: sr, prop: "subsetValue", value: "" }]);
+        expect(doc.readProperties(sr, ["subsetValue"])).toEqual({
+            subsetValue: "∅",
+        });
+        expect(
+            doc.request([
+                { component: sr, prop: "subsetValue", value: "(0," },
+                { component: sr, prop: "additionalPoints", value: ["a"] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: sr, prop: "subsetValue", reason: "invalidValue" },
+            {
+                component: sr,
+                prop: "additionalPoints",
+                reason: "invalidValue",
+            },
+        ]);
+        doc.dispose();
+    });
+
+    it("writes an orbital diagram as a whole value, normalized, and refuses one that is no diagram", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({ source: `<orbitalDiagramInput name="od"/>` });
+        const od = idOf(doc, "od");
+        expect(writable(doc, od)).toContain("value");
+        doc.request([
+            {
+                component: od,
+                prop: "value",
+                value: [
+                    { orbitalText: "1s", boxes: ["ud"] },
+                    { orbitalText: "2p", boxes: ["U", "", "d"] },
+                ],
+            },
+        ]);
+        const diagram = [
+            { orbitalText: "1s", boxes: ["UD"] },
+            { orbitalText: "2p", boxes: ["U", "", "D"] },
+        ];
+        expect(
+            JSON.parse(doc.readProperties(od, ["value"]).value as string),
+        ).toEqual(diagram);
+        // Its JSON, as `readProperties` reads it, is the same value.
+        doc.request([
+            {
+                component: od,
+                prop: "value",
+                value: JSON.stringify([{ orbitalText: "", boxes: [] }]),
+            },
+        ]);
+        expect(doc.readProperties(od, ["numRows"])).toEqual({ numRows: 1 });
+        expect(
+            doc.request([
+                { component: od, prop: "value", value: [] },
+                {
+                    component: od,
+                    prop: "value",
+                    value: [{ orbitalText: "", boxes: ["UDUD"] }],
+                },
+                { component: od, prop: "value", value: "not json" },
+            ]).refusedChanges,
+        ).toEqual(
+            [1, 2, 3].map(() => ({
+                component: od,
+                prop: "value",
+                reason: "invalidValue",
+            })),
+        );
+        doc.dispose();
+    });
+
+    it("lists no widget edit on a read-only document", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<textInput name="ti"/><paginator name="pg"><page>a</page></paginator>`,
+            flags: { readOnly: true },
+        });
+        const [ti, pg] = ["ti", "pg"].map((n) => idOf(doc, n));
+        expect(writable(doc, ti)).toEqual([]);
+        expect(writable(doc, pg)).toEqual([]);
+        expect(
+            doc.request([{ component: pg, prop: "currentPage", value: 1 }])
+                .refusedChanges,
+        ).toEqual([{ component: pg, prop: "currentPage", reason: "readOnly" }]);
+        doc.dispose();
+    });
+});
+
 describe("points and items", () => {
     function idOf(doc: DoenetDocument, path: string): number {
         const r = doc.resolvePath(path);
