@@ -4,7 +4,7 @@
 import type { KnownFailure } from "./knownFailure";
 
 export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
-    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (237)
+    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (238)
     "concepts/references.mdx#7860ba108f": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it",
@@ -600,6 +600,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/odeSystem.mdx#205ffc96aa": {
         ref: "#2996",
         reason: "cells-unsupported-attribute: attribute 'parseScientificNotation' is not supported on <mathInput> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/odeSystem.mdx#9f76e23ff5": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/odeSystem.mdx#a7b26bc8a9": {
         ref: "#2996",
@@ -1768,27 +1772,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: a <matrixInput> prefill other than literal math",
     },
-    // error cells-unsupported: unsupported: <repeat for> takes a list, a sequence, a sampler or a <…>' allIteratesWithInitial or iterates (5)
-    "guides/advanced-mathematical-questions.mdx#ccc2802bb7": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'input' has no prop 'value'",
-    },
-    "reference/cobwebPolyline.mdx#7e577296fd": {
-        ref: "#3394",
-        reason: "cells-unsupported: <repeat for> over a cobweb's iterateValues",
-    },
-    "reference/collect.mdx#072c6f0eb2": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'c' has no prop 'radius'",
-    },
-    "reference/collect.mdx#f97b8f1e44": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'word' has no prop 'value'",
-    },
-    "reference/repeat.mdx#78943a734d": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'd' has no prop 'P'",
-    },
     // error cells-unsupported: unsupported: <…> among the constraints (5)
     "reference/animateFromSequence.mdx#7928e1ff84": {
         ref: "#3163",
@@ -1810,22 +1793,26 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: <evaluate> among the constraints",
     },
-    // error cells-unsupported: unsupported: a <…> inside an <…> (5)
-    "reference/answer2a.mdx#c5e91cb0d7": {
-        ref: "#2678",
-        reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
+    // error cells-unsupported: unsupported: <…> without a reference (5)
+    "reference/odeSystem.mdx#980a2e4ad1": {
+        ref: "#3163",
+        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/award2a.mdx#fd48b19594": {
-        ref: "#2678",
-        reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
+    "reference/regionHalfPlane.mdx#92b338886c": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
-    "reference/feedback.mdx#15f46f188e": {
-        ref: "#2678",
-        reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
+    "reference/regionHalfPlane.mdx#a329e494c6": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
-    "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
-        ref: "#2678",
-        reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
+    "reference/regionHalfPlane.mdx#aa5307ed56": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
+    },
+    "reference/regionHalfPlane.mdx#e3bc5bf2dc": {
+        ref: "#3163",
+        reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
     },
     // error doenet-e0002: unsupported tag <…> (5)
     "reference/cardSort.mdx#6b38745eac": {
@@ -1865,6 +1852,23 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-not-indexable: '$intPoints' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed",
     },
+    // error cells-unsupported: unsupported: <repeat for> takes a list, a sequence, a sampler or a <…>' allIteratesWithInitial or iterates (4)
+    "guides/advanced-mathematical-questions.mdx#ccc2802bb7": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'input' has no prop 'value'",
+    },
+    "reference/collect.mdx#072c6f0eb2": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'c' has no prop 'radius'",
+    },
+    "reference/collect.mdx#f97b8f1e44": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'word' has no prop 'value'",
+    },
+    "reference/repeat.mdx#78943a734d": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'd' has no prop 'P'",
+    },
     // error cells-unsupported: unsupported: <…> of more than N cut points and operands together (4)
     "guides/charting-a-simulation.mdx#1fc7dcb9a7": {
         ref: "#3163",
@@ -1882,35 +1886,22 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together",
     },
-    // error cells-unsupported: unsupported: <…> without a reference (4)
-    "reference/regionHalfPlane.mdx#92b338886c": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
+    // error cells-unsupported: unsupported: a <…> inside an <…> (4)
+    "reference/answer2a.mdx#c5e91cb0d7": {
+        ref: "#2678",
+        reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
-    "reference/regionHalfPlane.mdx#a329e494c6": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
+    "reference/award2a.mdx#fd48b19594": {
+        ref: "#2678",
+        reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
-    "reference/regionHalfPlane.mdx#aa5307ed56": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
+    "reference/feedback.mdx#15f46f188e": {
+        ref: "#2678",
+        reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
-    "reference/regionHalfPlane.mdx#e3bc5bf2dc": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: <constrainTo> without a reference",
-    },
-    // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, a function with '…': name an <…> and write its value as a reference (4)
-    "reference/odeSystem.mdx#9255265986": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/odeSystem.mdx#980a2e4ad1": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/odeSystem.mdx#9f76e23ff5": {
-        ref: "#3163",
-        reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <animateFromSequence> in this core: nothing reads it, so the tag is made without it",
+    "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
+        ref: "#2678",
+        reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)
     "reference/case.mdx#b7c3ecbf9d": {
@@ -2113,7 +2104,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: an <answer> with nothing to check",
     },
-    // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, which is no <…> written with a formula: name an <…> and write its value as a reference (1)
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, whose formula reads <…>, which is no number: name an <…> and write its value as a reference (1)
     "reference/constrainTo.mdx#77ff239bc9": {
         ref: "#3163",
