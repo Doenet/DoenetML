@@ -517,6 +517,20 @@ steps:
       name: e
       value: "-3"
       expect: { shows: "35203423.02 [x] [-3] 35203000" }
+expectedFailures:
+    js:
+        ref: "#3494"
+        reason: "every digit is shown, 35203423.02352343201, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "displayDigits=\"$d\""'
+            - 'after the load: no warning at "displayDecimals=\"$e\""'
+    cells:
+        ref: "#3494"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "displayDigits=\"$d\""'
+            - 'after the load: no warning at "displayDecimals=\"$e\""'
 ```
 
 ### math.pad-zeros: `padZeros` writes the zeros rounding leaves off
