@@ -197,9 +197,42 @@ export class CellsBridge {
     display: DisplayFlags = SHOW_EVERYTHING;
 
     /** Whether the display flags withhold component `c` of `type`, with
-     * all it holds. A `<feedback>` is a `<conditionalContent>` written as
-     * one; a `<givenAnswer>` outside a pretzel is a solution. */
+     * all it holds: one they withhold itself, or a reference into what
+     * they withhold, as `$h.title` is into a hint while hints are off
+     * (#3307). A reference drawn outside withheld content would otherwise
+     * send it. */
     _withholds(c: number, type: string): boolean {
+        return this._withholdsItself(c, type) || this._refersIntoWithheld(c);
+    }
+
+    /** Whether `c` reaches, through its chain of referents, a component
+     * the display flags withhold or one inside such a component. */
+    _refersIntoWithheld(c: number): boolean {
+        let seen = 0;
+        for (
+            let r = this.table.referent(c);
+            r !== null;
+            r = this.table.referent(r)
+        ) {
+            for (
+                let a: number | null = r;
+                a !== null;
+                a = this.table.parent(a)
+            ) {
+                if (this._withholdsItself(a, this.table.componentType(a))) {
+                    return true;
+                }
+            }
+            // A chain of references is acyclic; the bound only guards it.
+            if (++seen > this.table.cols.referent.length) return false;
+        }
+        return false;
+    }
+
+    /** Whether the display flags withhold component `c` of `type` itself.
+     * A `<feedback>` is a `<conditionalContent>` written as one; a
+     * `<givenAnswer>` outside a pretzel is a solution. */
+    _withholdsItself(c: number, type: string): boolean {
         if (revealsOnRequest(this.table, c, type)) {
             return this.display.solutionDisplayMode === "none";
         }
