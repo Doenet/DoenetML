@@ -1,9 +1,7 @@
 # A drag is a prop request, and the core declares what it holds
 
-Status: proposed 2026-12-17, revised the same day (anchors resolved
-after the asked change; no new refusal reason; the vector and polygon
-cases measured). A draft for #2862 (the core API, ADR 0120),
-not implemented. It refines ADR 0120's Decision 4 ("What a drag means is
+Status: proposed 2026-12-17; its questions decided by the user the same
+day (see Decided). Not implemented. For #2862 (the core API, ADR 0120). It refines ADR 0120's Decision 4 ("What a drag means is
 the core's") and #3369's move of the bridge's geometry rules into the
 core, extends ADR 0006 (point groups and their lookahead) to the shapes
 that turn, and would close #3433, #3434 and #3443.
@@ -195,6 +193,19 @@ rigid limit), each about a tenth of a tick at 160,000 cells (ADR 0006).
 A fixed vertex is the case where the only candidate is no motion, so the
 shape stays, which fixes the deforming rows above. The equal-shift rule
 becomes step 3 for a translation.
+
+**Measured cost.** A one-vertex drag of a rigid polygon of 30 vertices
+(a regular 30-gon), as one tick today, natively in a release build: 6.3
+µs with no vertex constrained, 6.6 µs with one vertex on a grid, 10.9 µs
+with all 30 on a grid (3 vertices: 1.7 µs). A candidate is one lookahead
+of the same request, which does less than a tick (no writes kept, no
+diff), so a tick bounds it. With one vertex constrained, at most one
+candidate is formed: the drag costs at most about 2 ticks, 13 µs. In the
+worst case, every vertex constrained and every one landing elsewhere, 30
+candidates: at most about 31 ticks, 340 µs, well inside one frame
+(16 ms) even if WebAssembly is several times slower. A drag of a shape that
+isn't `rigid` or `preserveSimilarity`, or that lands as asked, costs
+nothing more.
 
 A whole write of every vertex of such a shape (not a drag: a renderer's
 reflect button, or a host) is projected onto the motions the shape
@@ -471,28 +482,38 @@ before they are written as cases.
    `allowReflection` reflected by its button flips; without it, nothing
    changes.
 
-## Open questions
+## Decided
 
-Each with the recommended answer.
+The user decided these on 2026-12-17, each as recommended:
 
 1. **Where a vector's definition ties its ends, the dragged end lands
    where asked whenever the definition allows** (the `v4` row), rather
-   than the current core's place. Recommended: yes. The specification
-   leaves it unspecified, and it is the simpler rule to state.
-2. **Should a rigid one-vertex drag the constraints reject be refused
-   whole (no motion), or fall back to letting the shape deform?**
-   Recommended: refused, as INTERACTION-1.4 says. It is the rule that
-   costs the core least (no partial results to reason about). It means a
-   rigid shape with a vertex on a curve turns only rarely (see above).
-3. **The requested props always in the diff.** Recommended: yes; the
-   alternative is a renderer convention (resync after every result), which
-   the prototype half-follows today.
-4. **Reflection as a whole write, not a verb.** Recommended: yes, with
-   the best-fit projection (4). If the best fit proves fragile for a
-   nearly symmetric shape, a `trigger` on the polygon is the fallback,
-   since ADR 0120's `trigger` already takes one component.
-5. **The number of this ADR.** 0124 is taken on another branch; renumber
-   at merge if 0125 is too.
+   than at the current core's place. The specification leaves it
+   unspecified.
+2. **A rigid or similar one-vertex drag the constraints reject is
+   refused whole**: no vertex moves, as INTERACTION-1.4 says. A rigid
+   shape with a vertex on a curve therefore turns only rarely (above).
+3. **The requested props are always in the diff.** No new refusal
+   reason: a change that moved nothing shows in the echoed values.
+4. **Reflection is a whole write of the vertices**, projected by best
+   fit (4), with no verb. If the best fit proves fragile for a nearly
+   symmetric shape, a `trigger` on the polygon is the fallback.
+5. **The number** is settled at merge (0124 is taken on another branch).
+
+## Not covered
+
+Each stays open; none changes the API.
+
+- **A turned copy dragged**: `($P.x cos t − $P.y sin t, …)`. Each
+  coordinate reaches `P` by two paths, so ADR 0026 refuses the drag; it
+  would need a linear-map vector operator.
+- **A rigid shape's pivot across ticks**: the current core keeps the
+  unconstrained vertices across ticks, so a shape turned through a
+  constraint keeps its pivot; this core keeps no history, so it may
+  translate (ADR 0007).
+- **Sticky snapping of a rigid one-vertex drag** (ADR 0007's gap).
+- **A rigid vertex on a curve**: refused unless the curve's nearest point
+  is at the vertex's distance from the pivot (4, "Where it falls short").
 
 ## Migration
 
