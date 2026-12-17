@@ -16,9 +16,12 @@ import { data_format_version } from "@doenet/utils";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore } from "./loadCellsCore";
-import type { CellsScoreAndState, CellsStateReport } from "./stateReport";
-import type { CellsEvent } from "./events";
+import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
+import type {
+    CellsScoreAndState,
+    CellsStateReport,
+} from "../../doenetml-worker/src/cells/stateReport";
+import type { CellsEvent } from "../../doenetml-worker/src/cells/events";
 import { createJavascriptHeadlessCore } from "@doenet/doenetml-worker-javascript/headless";
 
 vi.hoisted(() => {
@@ -34,15 +37,12 @@ const {
     attemptsCap,
     displayFlags,
     localStateStore,
-} = await import("./worker");
+} = await import("../src/cells/worker");
 
 beforeAll(async () => {
     await initCellsCore(
         fs.readFileSync(
-            path.resolve(
-                __dirname,
-                "../../../cells-core/pkg/cells_wasm_bg.wasm",
-            ),
+            path.resolve(__dirname, "../../cells-core/pkg/cells_wasm_bg.wasm"),
         ),
     );
 });
@@ -93,11 +93,13 @@ describe("initializing the cells worker", () => {
         expect(worker._cells.variant()?.index).toBe(1);
     });
 
-    it("loads at a seed when no variant is requested", async () => {
+    // Every consumer of the core API loads the first variant when it names
+    // none (ADR 0120, drift 3), where this worker loaded at seed 0.
+    it("loads the first variant when no variant is requested", async () => {
         const worker = await start(SELECT);
         await worker.initialize({ flags: FLAGS });
         await worker.returnDast();
-        expect(worker._cells.variant()).toBeNull();
+        expect(worker._cells.variant()?.index).toBe(1);
     });
 
     it("restores in one load the state reported from another", async () => {
@@ -298,7 +300,7 @@ describe("score reports", () => {
             wasm: fs.readFileSync(
                 path.resolve(
                     __dirname,
-                    "../../../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+                    "../../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
                 ),
             ),
         });
@@ -897,14 +899,19 @@ describe("variant information for a host", () => {
         expect((generated!.variantInfo as any).subvariants).toHaveLength(1);
     });
 
-    it("lists the variants of a load at a seed, which names none", async () => {
+    it("lists the variants of a load that names none, as the first", async () => {
         const worker = await start(SOURCE);
         await worker.initialize({ flags: FLAGS });
         await worker.returnDast();
         expect(
             (await worker.documentStructure())!.args.allPossibleVariants,
         ).toEqual(["x", "y", "z"]);
-        expect(await worker.generatedVariant()).toBeNull();
+        // ADR 0120, drift 3: the first variant, as every consumer loads it.
+        expect((await worker.generatedVariant())!.allPossibleVariants).toEqual([
+            "x",
+            "y",
+            "z",
+        ]);
     });
 });
 

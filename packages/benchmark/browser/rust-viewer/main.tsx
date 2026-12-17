@@ -24,7 +24,7 @@ import {
 import { useAppSelector } from "../../../doenetml-prototype/src/state/hooks";
 import { numberFromSerializedAst } from "../../../doenetml-prototype/src/utils/math/math-expression-utils";
 import type { Remote } from "comlink";
-import type { CellsSession } from "../../../doenetml-worker/src/cells/session";
+import type { CellsSession } from "../../../doenetml-core/src/cells/session";
 
 type CellsTimings = NonNullable<ReturnType<CellsSession["timings"]>>;
 

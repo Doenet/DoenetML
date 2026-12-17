@@ -36,7 +36,7 @@ export default defineConfig({
         minify: true,
         sourcemap: true,
         lib: {
-            entry: "src/cells/worker.ts",
+            entry: "../doenetml-core/src/cells/worker.ts",
             fileName: () => "cells-worker.js",
             formats: ["iife"],
             name: "doenetmlCellsWorker",

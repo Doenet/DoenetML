@@ -20,17 +20,16 @@ import type {
     CoreInitializeOptions,
     CoreType,
     DoenetCoreWorker,
-} from "../coreWorkerInterface";
+} from "../../../doenetml-worker/src/coreWorkerInterface";
 import { CellsSession } from "./session";
-import type { DisplayFlags } from "./bridge";
+import type { DisplayFlags } from "../../../doenetml-worker/src/cells/bridge";
 import {
     type CellsEvent,
     type EventBody,
     eventPayload,
     interactedEvent,
-    submissionCounts,
-    submittedEvents,
-} from "./events";
+} from "../../../doenetml-worker/src/cells/events";
+import type { CallResult } from "../index";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import {
     type CellsAttempt,
@@ -39,7 +38,7 @@ import {
     type StateRefusal,
     readInitialState,
     stateReport,
-} from "./stateReport";
+} from "../../../doenetml-worker/src/cells/stateReport";
 
 /** How long after a tick its state is reported, unless another tick comes
  * first: as the JavaScript core debounces its saves. */
@@ -331,8 +330,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             if (reveal && !(await this._solutionViewAllowed(action))) {
                 return { payload: {} };
             }
-            const before = this._submissionsBefore();
-            const response = this._cells.dispatch(action, current);
+            const { response, result } = this._cells.dispatch(action, current);
             if (reveal) {
                 this._recordEvent({
                     verb: "viewed",
@@ -343,12 +341,12 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     result: {},
                 });
             }
-            this._afterTick(this._cells.bridge?.lastActionSubmitted ?? false);
+            const submitted = this._recordSubmissions(result);
+            this._afterTick(submitted);
             if (current()) {
                 const interacted = interactedEvent(action);
                 if (interacted) this._recordEvent(interacted);
             }
-            this._recordSubmissions(before);
             return response;
         });
     }
@@ -408,32 +406,40 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         }
     }
 
-    /** Each answer's submissions before a tick, when events are sent. */
-    _submissionsBefore(): Map<number, number> | null {
-        const bridge = this._cells.bridge;
-        if (!this._eventsWanted() || !bridge) return null;
-        return submissionCounts(bridge);
-    }
-
     _eventsWanted(): boolean {
         return (
             this._sendEvent !== undefined &&
             this._saveEvents &&
-            !this._cells.bridge?.readOnly
+            !this._cells._readOnly
         );
     }
 
-    /** The `submitted` event of each answer the tick submitted. */
-    _recordSubmissions(before: Map<number, number> | null) {
-        const bridge = this._cells.bridge;
-        if (!before || !bridge) return;
-        for (const event of submittedEvents(
-            bridge,
-            before,
-            this._cells.answerNumbers(),
-        )) {
-            this._recordEvent(event);
+    /**
+     * The `submitted` event of each answer a call submitted, from what its
+     * result says each answer submitted (`AnswerChange.submitted`), in the
+     * current core's shape (`Answer.js`'s `submitAnswer`); whether any was.
+     */
+    _recordSubmissions(result: CallResult | undefined): boolean {
+        const submitted = (result?.answers ?? []).filter((a) => a.submitted);
+        for (const answer of submitted) {
+            this._recordEvent({
+                verb: "submitted",
+                object: {
+                    componentIdx: answer.component,
+                    componentType: "answer",
+                    answerNumber: answer.answerNumber,
+                    rootName: answer.name ?? null,
+                },
+                result: {
+                    ...answer.submitted,
+                    creditAchieved: answer.creditAchieved,
+                    numSubmissions: answer.numSubmissions,
+                    maxNumAttempts: answer.maxNumAttempts ?? null,
+                    numAttemptsLeft: answer.numAttemptsLeft ?? null,
+                },
+            });
         }
+        return submitted.length > 0;
     }
 
     _recordEvent(body: EventBody) {
@@ -517,11 +523,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     submitAllAnswers() {
         return this._run(() => {
-            const before = this._submissionsBefore();
-            const response = this._cells.submitAllAnswers();
-            this._recordSubmissions(before);
-            this._report(!this._cells.bridge?.readOnly);
-            return response;
+            const call = this._cells.submitAllAnswers();
+            this._recordSubmissions(call?.result);
+            this._report(!this._cells._readOnly);
+            return call?.response;
         });
     }
 

@@ -25,7 +25,7 @@ import { dastActions } from "../src/state/redux-slices/dast";
 import { PageViewer } from "../src/viewer/page-viewer";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-worker/src/cells/loadCellsCore";
-import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
+import { CellsCoreWorker } from "../../doenetml-core/src/cells/worker";
 
 beforeAll(async () => {
     await initCellsCore(

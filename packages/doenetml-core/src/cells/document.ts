@@ -43,6 +43,7 @@ import {
 } from "../../../doenetml-worker/src/cells/showReference";
 import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
 import { NONE } from "../../../doenetml-worker/src/cells/table";
+import { resolveRendererAction } from "../../../doenetml-worker/src/cells/actions";
 import { cellsWords } from "../../../doenetml-worker/src/cells/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
@@ -163,6 +164,13 @@ export class CellsDocument implements DoenetDocument {
     /** Each element as last returned in a diff, as JSON, by id. */
     _sent = new Map<number, string>();
     _sentRoot = "";
+    /** Whether the next result's diff is whole elements compared with
+     * `_sent`: after a load (`_sent` empty, so every element) or a reload
+     * (`_sent` the elements as the viewer holds them). Otherwise a diff is
+     * the core's own (ADR 0120, step 5), with `writable` added. */
+    _wholeDiff = true;
+    /** Each element's `writable` as last returned, joined, by id. */
+    _sentWritable = new Map<number, string>();
     /** The diagnostics as last returned, as JSON. */
     _sentDiagnostics = "";
     /** The fatal result every call returns until the next load. */
@@ -201,6 +209,28 @@ export class CellsDocument implements DoenetDocument {
     // --- Changes --------------------------------------------------------
 
     load(input: LoadInput): CallResult {
+        return this._loadFrom(input);
+    }
+
+    /**
+     * `load`, of `dast` as given in place of `input.source` parsed: for the
+     * cells worker, whose host may have expanded its external references
+     * itself (`expandExternalReferences`) and normalized it. Not part of
+     * `DoenetDocument`; `input.source` still places what diagnostics point
+     * at.
+     */
+    _loadDast(dast: DastRoot, input: LoadInput, state?: string): CallResult {
+        return this._loadFrom(input, dast, state);
+    }
+
+    /** A load, of `parsed` when given, and restoring `rawState`, the
+     * core's own state (`save_state`) that the caller checked, when given
+     * in place of `input.savedState`. */
+    _loadFrom(
+        input: LoadInput,
+        parsed?: DastRoot,
+        rawState?: string,
+    ): CallResult {
         this._fatal = undefined;
         const unsupported = this._unsupportedFlags(input.flags ?? {});
         if (unsupported) return refused(unsupported);
@@ -218,12 +248,14 @@ export class CellsDocument implements DoenetDocument {
         this._variantIndex = input.variantIndex ?? DEFAULT_VARIANT;
         // The source, parsed and normalized as the viewer does, with each
         // external reference the caller supplied expanded.
-        const { dast, missing } = expandExternalReferencesSync(
-            lezerToDast(input.source),
-            this._externals,
-        );
-        this._dast = normalizeDocumentDast(dast);
-        let state: string | undefined;
+        const { dast, missing } = parsed
+            ? { dast: parsed, missing: [] }
+            : expandExternalReferencesSync(
+                  lezerToDast(input.source),
+                  this._externals,
+              );
+        this._dast = parsed ?? normalizeDocumentDast(dast);
+        let state: string | undefined = rawState;
         let stateDiagnostic: DiagnosticRecord | undefined;
         if (input.savedState !== undefined) {
             const why = this._stateMismatch(input.savedState);
@@ -240,6 +272,8 @@ export class CellsDocument implements DoenetDocument {
         this._sent.clear();
         this._sentRoot = "";
         this._sentDiagnostics = "";
+        this._sentWritable.clear();
+        this._wholeDiff = true;
         this._answerNumbers = answerNumbers(this._dast);
         const loaded = this._run(() => this._loadDocument(state));
         if (loaded) return loaded;
@@ -533,6 +567,94 @@ export class CellsDocument implements DoenetDocument {
         if (failed) return failed;
         return this._result({ stateChanged: stepped });
     }
+
+    /**
+     * A renderer action, translated as the prototype's actions have been
+     * (`cells/actions.ts`), for the cells worker while the prototype sends
+     * them, until it makes property requests and the verbs (ADR 0120,
+     * migration step 9). Not part of `DoenetDocument`. An action on no
+     * element, or one no entry translates, changes nothing.
+     */
+    _rendererAction(action: {
+        componentIdx: number;
+        actionName: string;
+        args?: Record<string, unknown>;
+    }): CallResult {
+        if (this._fatal) return this._fatal;
+        const bridge = this._loaded();
+        let ticked = false;
+        const start = performance.now();
+        const failed = this._run(() => {
+            bridge.table.sync();
+            const c = bridge._componentById.get(action.componentIdx);
+            if (c === undefined || c === NONE) {
+                console.warn(
+                    `the cells document: no element ${action.componentIdx} for ${action.actionName}`,
+                );
+                return;
+            }
+            const effect = resolveRendererAction(
+                bridge.table,
+                c,
+                action.actionName,
+                action.args ?? {},
+            );
+            if (effect === null) {
+                console.warn(
+                    `the cells document has no renderer action ${bridge.table.componentType(c)}.${action.actionName}`,
+                );
+                return;
+            }
+            const core = bridge.core;
+            let changed: Uint32Array;
+            switch (effect.kind) {
+                case "none":
+                    return;
+                case "request":
+                case "points": {
+                    const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
+                    const values = Float64Array.from(effect.pairs, (p) => p[1]);
+                    changed =
+                        effect.kind === "points"
+                            ? core.request_points(cells, values)
+                            : core.request(cells, values);
+                    break;
+                }
+                case "submit":
+                    changed = core.submit(effect.answer);
+                    break;
+                case "trigger":
+                    changed = core.trigger(effect.component);
+                    break;
+                case "act":
+                    changed = effect.args
+                        ? core.act_with(
+                              effect.component,
+                              effect.action,
+                              new Float64Array(effect.args),
+                          )
+                        : core.act_by_name(effect.component, effect.action);
+                    break;
+            }
+            this._tick(bridge, changed);
+            ticked = true;
+        });
+        if (failed) return failed;
+        const tickedAt = performance.now();
+        const result = this._result({ stateChanged: ticked });
+        if (ticked) {
+            this._lastTickTiming = {
+                core: tickedAt - start,
+                bridge: performance.now() - tickedAt,
+            };
+        }
+        return result;
+    }
+
+    /** For the benchmark: the last renderer action's time in the core's
+     * tick and in making its result (the column the bridge's flat DAST
+     * had), when it ticked. */
+    _lastTickTiming: { core: number; bridge: number } | undefined;
 
     // --- Reads ----------------------------------------------------------
 
@@ -1091,8 +1213,27 @@ export class CellsDocument implements DoenetDocument {
         state: string | undefined,
         options: { refuseUnrestorable?: boolean } = {},
     ): CallResult {
-        const failed = this._run(() => this._loadDocument(state, options));
+        const failed = this._run(() => {
+            // What the viewer holds, to compare the new load with.
+            if (this._render && this._bridge) this._holdSent(this._bridge);
+            this._loadDocument(state, options);
+        });
         return failed ?? this._result({ stateChanged: true });
+    }
+
+    /** Keep the elements as the viewer holds them, whole, in `_sent`, for
+     * the next diff to compare a new load with. */
+    _holdSent(bridge: CellsBridge) {
+        const flat = this._coreFlatDast(bridge);
+        this._sent.clear();
+        for (const e of Object.values(flat.elements)) {
+            this._sent.set(
+                e.data.id,
+                JSON.stringify(this._withWritable(bridge, e)),
+            );
+        }
+        this._sentRoot = JSON.stringify(flat.children);
+        this._wholeDiff = true;
     }
 
     _applyFlags(bridge: CellsBridge) {
@@ -1206,12 +1347,50 @@ export class CellsDocument implements DoenetDocument {
         return failed ?? result;
     }
 
-    /** The flat DAST's elements that differ from what was last returned,
-     * whole, and the root's children when they changed. */
+    /** What changed in the flat DAST since the last result: after a load
+     * or a reload, whole elements that differ from what was returned (every
+     * one after a load), and the root's children when they changed; else
+     * the core's own diff of the ticks since, each new element with its
+     * `writable`, and the `writable` of every other that changed. */
     _diff(bridge: CellsBridge): FlatDastDiff {
+        if (this._wholeDiff) return this._wholeElementsDiff(bridge);
+        const json = bridge.core.view_take_diff_json();
+        const diff: FlatDastDiff = json
+            ? (JSON.parse(json) as FlatDastDiff)
+            : { elements: {} };
+        if (diff.root) {
+            const root = JSON.stringify(diff.root);
+            if (root === this._sentRoot) delete diff.root;
+            else this._sentRoot = root;
+        }
+        for (const update of Object.values(diff.elements)) {
+            const e = update.newFlatDastElement;
+            if (!e) continue;
+            this._withWritable(bridge, e);
+            if (e.type === "element") {
+                this._sentWritable.set(e.data.id, e.data.writable.join(","));
+            }
+        }
+        // What a request may change follows what holds it (`fixed="$b"`),
+        // which any tick may change.
+        for (const [id, before] of this._sentWritable) {
+            if (diff.elements[id]?.newFlatDastElement) continue;
+            const c = bridge._componentById.get(id);
+            if (c === undefined || c === NONE) continue;
+            const writable = this._writable(bridge, c);
+            const now = writable.join(",");
+            if (now === before) continue;
+            this._sentWritable.set(id, now);
+            (diff.elements[id] ??= {}).writable = writable;
+        }
+        return diff;
+    }
+
+    /** Whole elements that differ from `_sent`, the root's children when
+     * they differ from `_sentRoot`; `_sent` is let go after. */
+    _wholeElementsDiff(bridge: CellsBridge): FlatDastDiff {
         const flat = this._coreFlatDast(bridge);
-        // The document compares whole elements with what it last returned,
-        // so the core's own diff, kept since the last call, is let go.
+        // The core's own diff, kept since the last call, is let go.
         bridge.core.view_take_diff_json();
         const diff: FlatDastDiff = { elements: {} };
         const root = JSON.stringify(flat.children);
@@ -1219,14 +1398,18 @@ export class CellsDocument implements DoenetDocument {
             diff.root = flat.children;
             this._sentRoot = root;
         }
+        this._sentWritable.clear();
         for (const element of Object.values(flat.elements)) {
             const e = this._withWritable(bridge, element);
-            const json = JSON.stringify(e);
-            if (this._sent.get(e.data.id) !== json) {
+            if (e.type === "element") {
+                this._sentWritable.set(e.data.id, e.data.writable.join(","));
+            }
+            if (this._sent.get(e.data.id) !== JSON.stringify(e)) {
                 diff.elements[e.data.id] = { newFlatDastElement: e };
-                this._sent.set(e.data.id, json);
             }
         }
+        this._sent.clear();
+        this._wholeDiff = false;
         return diff;
     }
 
