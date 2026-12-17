@@ -2245,7 +2245,7 @@ doenetML: <point name="P">(3,4)</point><list type="vector">$P</list>
 expect: { shows: "(3, 4) (3, 4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3445"
         reason: 'unsupported: a <list type="vector">'
         fails:
             - "after the load: shows"

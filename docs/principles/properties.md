@@ -368,10 +368,11 @@ expectedFailures:
 point's second coordinate, `$g.vertices[2]` a polygon's second vertex, and `$f.maxima[1]` a
 function's first maximum. A point's coordinates are also `$P[2]` and `$P.x`, `$P.y`, `$P.z`. The
 names made for each entry by rule, a word and the entry's number (`$P.x2`, `$g.vertex2`,
-`$f.maximum1`), are deprecated: they are still read, as the entry the index names, with a warning
-that suggests the index form. A tag may still define a name with a number in it on purpose; it is
-then a deliberate exception, stated in that tag's spec and listed with its properties in the
-schema, not an entry name.
+`$f.maximum1`), are deprecated: the JavaScript core still reads them, for existing documents, as
+the entry the index names, with a warning that suggests the index form; the cells core may drop
+them, or read them the same way, with the same warning. A tag may still define a name with a
+number in it on purpose; it is then a deliberate exception, stated in that tag's spec and listed
+with its properties in the schema, not an entry name.
 
 **Examples.**
 | Written | Result |
@@ -379,7 +380,7 @@ schema, not an entry name.
 | `<point name="P">(2,3)</point><p>$P.xs[2] $P[2] $P.y</p>` | shows `(2, 3) 3 3 3` |
 | `<graph><polygon name="g" vertices="(1,2) (3,4) (5,0)"/></graph><p>$g.vertices[2]</p>` | shows `[graph] (3, 4)` |
 | `<function name="f">x^2-2x</function><p>$f.minima[1]</p>` | shows `(1, -1)` |
-| `<point name="P">(2,3)</point><p>$P.x1 $P.x2</p>` | shows `(2, 3) 2 3`, with a warning at `$P.x1` and one at `$P.x2`, each suggesting the index form |
+| `<point name="P">(2,3)</point><p>$P.x1 $P.x2</p>` | on the JavaScript core, shows `(2, 3) 2 3`, with a warning at `$P.x1` and one at `$P.x2`, each suggesting the index form |
 
 **Exceptions.**
 - What an index selects, and what it gives when it names nothing: NAMES-1.3.
