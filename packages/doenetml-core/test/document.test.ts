@@ -599,6 +599,44 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         doc.dispose();
     });
 
+    it("arranges a Parsons problem's blocks, in the places they are shown", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<parsons name="pa" shuffle="false" maxIndent="3"><block>a</block><block>b</block><block>c</block></parsons>`,
+        });
+        const pa = idOf(doc, "pa");
+        expect(writable(doc, pa)).toEqual(
+            expect.arrayContaining(["solutionOrder", "solutionIndents"]),
+        );
+        doc.request([
+            { component: pa, prop: "solutionOrder", value: [2, 0, 1] },
+        ]);
+        const read = () =>
+            doc.readProperties(pa, ["solutionOrder", "solutionIndents"]);
+        const nonNull = (xs: unknown) =>
+            (xs as (number | null)[]).filter((x) => x !== null);
+        // The read lists the blocks placed, the empty row left out.
+        expect(nonNull(read().solutionOrder)).toEqual([2, 1]);
+        // The indents of the rows as they are; each block keeps its own when
+        // the rows change.
+        doc.request([
+            { component: pa, prop: "solutionIndents", value: [1, 0, 2] },
+        ]);
+        doc.request([{ component: pa, prop: "solutionOrder", value: [1, 2] }]);
+        expect(nonNull(read().solutionOrder)).toEqual([1, 2]);
+        expect(nonNull(read().solutionIndents).slice(0, 2)).toEqual([2, 1]);
+        expect(
+            doc.request([
+                { component: pa, prop: "solutionOrder", value: [4] },
+                { component: pa, prop: "solutionIndents", value: ["x"] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: pa, prop: "solutionOrder", reason: "invalidValue" },
+            { component: pa, prop: "solutionIndents", reason: "invalidValue" },
+        ]);
+        doc.dispose();
+    });
+
     it("lists no widget edit on a read-only document", () => {
         const doc = core.createDocument({ render: false });
         doc.load({

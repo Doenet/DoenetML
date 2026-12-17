@@ -13,6 +13,10 @@
  * actions, which it replaces.
  */
 import type { CellsBridge } from "../../../doenetml-worker/src/cells/bridge";
+import {
+    parsonsAuthoredPlace,
+    parsonsBlocks,
+} from "../../../doenetml-worker/src/cells/contracts";
 import type { RefusalReason } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** What a request for one widget property does. */
@@ -117,6 +121,81 @@ function selects(action: string): Widget {
     };
 }
 
+/** A Parsons problem's blocks, in the order written, each with the row of
+ * the solution column it sits in (from 1; 0 for none) and its indent. */
+function parsonsState(bridge: CellsBridge, c: number) {
+    const value = (b: number, prop: string) =>
+        bridge.table.value(cellOf(bridge, b, prop));
+    return parsonsBlocks(bridge.table, c).map((b) => ({
+        row: value(b, "solutionRow"),
+        indent: value(b, "solutionIndent"),
+    }));
+}
+
+/** A list of whole numbers, each at least 0. */
+function places(value: unknown): number[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const out = value.map(placeOrNone);
+    return out.every((p) => p !== undefined) ? (out as number[]) : undefined;
+}
+
+/**
+ * A student's arrangement of a Parsons problem's solution column, as the
+ * core's `updateArrangement` takes it: its rows top to bottom, then as many
+ * indents (the core ignores one that is no arrangement, and holds each
+ * indent from 0 to `maxIndent`).
+ *
+ * `solutionOrder` is written in the places the blocks are shown in, from
+ * 1 (0 for a row left empty), not the places they were written in, which
+ * `readProperties` reads: the blocks are shuffled, and the viewer may not
+ * learn the solution's order (ADR 0120, the visibility boundary). Each
+ * block keeps its indent. `solutionIndents` writes the indents of the rows
+ * as they are.
+ */
+const PARSONS: Record<string, Widget> = {
+    solutionOrder: {
+        write: (bridge, c, value) => {
+            const shown = places(value);
+            if (shown === undefined) return invalid;
+            const authored = parsonsAuthoredPlace(bridge.table, c);
+            const blocks = parsonsState(bridge, c);
+            const order = shown.map((p) => (p === 0 ? 0 : authored(p)));
+            // A place that names no block is no arrangement.
+            if (order.some((k, i) => shown[i] !== 0 && k === 0)) {
+                return invalid;
+            }
+            const indents = order.map((k) =>
+                k === 0 ? 0 : blocks[k - 1].indent,
+            );
+            return {
+                kind: "act",
+                action: "updateArrangement",
+                args: [...order, ...indents],
+            };
+        },
+    },
+    solutionIndents: {
+        write: (bridge, c, value) => {
+            if (
+                !Array.isArray(value) ||
+                !value.every((x) => typeof x === "number" && Number.isFinite(x))
+            ) {
+                return invalid;
+            }
+            const blocks = parsonsState(bridge, c);
+            const order: number[] = value.map(() => 0);
+            blocks.forEach(({ row }, k) => {
+                if (row >= 1 && row <= order.length) order[row - 1] = k + 1;
+            });
+            return {
+                kind: "act",
+                action: "updateArrangement",
+                args: [...order, ...(value as number[])],
+            };
+        },
+    },
+};
+
 /** A division a reader opens and closes (ADR 0084): its `open` is its own
  * open state, which shows while it is collapsible. */
 const DIVISION: Record<string, Widget> = { open: flagIn("openState") };
@@ -201,6 +280,7 @@ const WIDGETS: Record<string, Record<string, Widget>> = {
         selectedRowIndex: selects("selectRow"),
         selectedBoxIndex: selects("selectBox"),
     },
+    parsons: PARSONS,
     section: DIVISION,
     aside: DIVISION,
     proof: DIVISION,
