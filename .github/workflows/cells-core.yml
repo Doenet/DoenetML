@@ -11,6 +11,9 @@ on:
         paths:
             - "packages/cells-core/**"
             - "packages/parser/**"
+            # The current core's schema, which tests/schema.rs diffs the
+            # cells core's against (#2956, #2876).
+            - "packages/static-assets/src/generated/doenet-schema.json"
             - ".github/workflows/cells-core.yml"
     pull_request:
         # `**`, not `*`: `*` does not match a `/`, so a PR stacked on a branch
@@ -19,6 +22,9 @@ on:
         paths:
             - "packages/cells-core/**"
             - "packages/parser/**"
+            # The current core's schema, which tests/schema.rs diffs the
+            # cells core's against (#2956, #2876).
+            - "packages/static-assets/src/generated/doenet-schema.json"
             - ".github/workflows/cells-core.yml"
     workflow_dispatch:
 

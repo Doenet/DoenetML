@@ -18,9 +18,10 @@ impl SourceReader<'_> {
     /// none of the groups the owner reads beside it. An input's is what
     /// it is bound to, as a reference child is. A type that joins its
     /// elements (a `<text>`, ADR 0053) reads them as they show in text.
-    /// An evaluation is inlined (ADR 0088), and a composite (a `<group>`,
-    /// a repeat, a choice) or a type with no default prop has no value of
-    /// its own.
+    /// An evaluation is inlined (ADR 0088) when it names a plain function
+    /// by syntax ([`Self::evaluation_inlines`]), else built as one whose
+    /// value is read; a composite (a `<group>`, a repeat, a choice) or a
+    /// type with no default prop has no value of its own.
     pub(in crate::compile) fn is_value_element(&self, owner: ComponentType, n: NodeId) -> bool {
         let def = owner.def();
         matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
@@ -58,11 +59,74 @@ impl SourceReader<'_> {
             // A tag no type has is outlined, and reported, all the same.
             return true;
         };
-        !matches!(tag, "evaluate" | "setup" | "module")
+        if tag == "evaluate" {
+            return !self.evaluation_inlines(n);
+        }
+        !matches!(tag, "setup" | "module")
             && !ty.is_input()
             && ty.structure_kind().is_none()
             && ty.def().machinery.is_none()
             && ty.def().default_prop.is_some()
+    }
+
+    /// Whether evaluation `n` (an `<evaluate>`, as `$$f(x)` is read) names,
+    /// by its syntax alone, a function an evaluation in math inlines (ADR
+    /// 0088, amended): its attributes only `function` and `input`, its
+    /// function one name with no prop or index, and every element of that
+    /// name a `<function>` with none of the attributes that make one other
+    /// than a plain formula, symbolic, its variables written out. Any other evaluation in a value position is
+    /// built as an `<evaluate>`, its value read as a leaf: right for any
+    /// function, so a plain one judged otherwise costs only a component.
+    pub(in crate::compile) fn evaluation_inlines(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        if d.attrs(n)
+            .any(|a| !matches!(d.attr_name(a), "function" | "input"))
+        {
+            return false;
+        }
+        let Some(m) = d.attr(n, "function").and_then(|a| self.single_macro(a)) else {
+            return false;
+        };
+        let &[name] = d.macro_path(m) else {
+            return false;
+        };
+        if d.macro_has_index(m) {
+            return false;
+        }
+        let name = d.strings.get(name);
+        let mut found = false;
+        for k in NodeId::below(d.len()) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            let Some(a) = d.attr_peek(k, "name") else {
+                continue;
+            };
+            if self.attr_text(a).as_deref() != Some(name) {
+                continue;
+            }
+            if d.str(k) != "function"
+                || super::maths::NOT_PLAIN_ATTRS
+                    .iter()
+                    .any(|x| d.attr_peek(k, x).is_some())
+            {
+                return false;
+            }
+            // Symbolic, and its variables written out.
+            let symbolic = d.attr_peek(k, "symbolic").is_none_or(|a| {
+                self.attr_text(a)
+                    .is_some_and(|s| matches!(s.trim().to_ascii_lowercase().as_str(), "" | "true"))
+            });
+            let literal_variables = ["variables", "variable"]
+                .iter()
+                .filter_map(|v| d.attr_peek(k, v))
+                .all(|a| self.attr_text(a).is_some());
+            if !symbolic || !literal_variables {
+                return false;
+            }
+            found = true;
+        }
+        found
     }
 
     /// The element outlining built for node `n`, an element in a value

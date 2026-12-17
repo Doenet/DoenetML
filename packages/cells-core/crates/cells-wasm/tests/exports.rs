@@ -43,6 +43,7 @@ fn core() -> Core {
         None,
         None,
         None,
+        None,
     )
     .unwrap_or_else(|_| panic!("loads"))
 }
@@ -59,6 +60,7 @@ fn words_reach_the_load_and_a_refused_one_is_reported() {
         None,
         None,
         Some(words.into()),
+        None,
     )
     .unwrap_or_else(|_| panic!("loads"));
     assert_eq!(loaded.refused_words_json(), r#"["section-name.section"]"#);
@@ -163,6 +165,10 @@ fn every_action_takes_any_index() {
         let _ = core.act_by_name(idx, "nope");
         let _ = core.act_with(idx, "updateSelectedIndices", vec![1.0]);
         let _ = core.act_with(idx, "updateSelectedIndices", vec![f64::NAN, 1e300, -1.0]);
+        let _ = core.next_wake_at();
+        let _ = core.animation_due(f64::NAN);
+        let _ = core.act_with(idx, "animateTo", vec![]);
+        let _ = core.act_with(idx, "animateTo", vec![f64::NAN, f64::INFINITY]);
     }
     for cell in cells(&core) {
         for value in [0.0, 1.0, -1.0, f64::NAN, f64::INFINITY, 1e300, 1e9] {
@@ -245,6 +251,7 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
 </repeatForSequence>"#;
     let mut core = Core::new(
         dast_json(src).into_bytes(),
+        None,
         None,
         None,
         None,

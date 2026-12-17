@@ -35,6 +35,7 @@ import type {
     PathResolution,
     Position,
     PropChange,
+    ReferenceShown,
     SavedState,
     SourceNodeIdx,
     Variant,
@@ -73,6 +74,10 @@ export type {
     Point,
     Position,
     PropChange,
+    ReferenceDiagnostic,
+    ReferenceShown,
+    ReferenceSite,
+    ReferenceValue,
     RefusalReason,
     RefusedChange,
     SavedState,
@@ -160,6 +165,17 @@ export interface DoenetDocument {
     getDocumentCredit(): DocumentCredit;
     /** Every diagnostic so far. */
     getDiagnostics(): DiagnosticRecord[];
+    /**
+     * What reference `ref` (`$P.x`, one reference with literal indices)
+     * shows and is now, as if written as the last child of the component
+     * the path `at` names (the root when left out), in its scope and
+     * iteration: one of the references the load declared
+     * (`LoadInput.references`), which change nothing the document shows,
+     * saves or reports. A reference that names nothing gives its
+     * diagnostics; one not declared, a malformed one, or an `at` that
+     * names no one component throws.
+     */
+    showReference(ref: string, at?: string): ReferenceShown;
     /** The variants and component counts a host records. */
     getDocumentStructure(): DocumentStructure;
     /** The state to save, in the envelope every core writes. */

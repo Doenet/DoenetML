@@ -224,6 +224,9 @@ impl Document {
             self.rebuild()?;
         }
         self.reseed_restored_copies();
+        // Nothing is being edited after a reload: an edit saved typed and
+        // not entered is entered (SAVING-2.4).
+        self.enter_edits(&mut crate::tick::TickOutcome::default(), true);
         Ok(())
     }
 
