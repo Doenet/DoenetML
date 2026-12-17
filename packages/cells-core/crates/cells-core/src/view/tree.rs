@@ -55,6 +55,7 @@ impl View {
         let ty = doc.component_type(c);
         let tag = ty.tag();
         let mut r = Reader::new(doc, self.ids.clone(), self.words.clone());
+        r.in_graph = in_graph;
         let mut children = Vec::new();
         let element = if tag == "_error" {
             let node = doc.components.dast_node[c.index()];
@@ -83,12 +84,14 @@ impl View {
                 .unwrap_or_default();
             check_work_props(&mut r, c, &mut props);
             self.display_props(doc, c, &mut props);
-            // A value in a graph is drawn at its anchor: those props come
-            // with the graph types.
+            // A value in a graph is drawn at its anchor, whatever its type.
+            if in_graph {
+                props.extend(super::graph::anchor_props(&mut r, c));
+            }
             self.children(&mut r, c, &mut children, c);
             FlatDastElement::Element {
                 name: contract
-                    .and_then(|k| k.name_of.and_then(|f| f(doc, c)).or(k.name))
+                    .and_then(|k| k.name_of.and_then(|f| f(doc, c, in_graph)).or(k.name))
                     .unwrap_or(tag)
                     .to_string(),
                 children: children.clone(),

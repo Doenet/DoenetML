@@ -25,7 +25,7 @@ pub(crate) struct Contract {
     /// The element's name; the component's tag by default.
     pub(crate) name: Option<&'static str>,
     /// The element's name when it depends on the component.
-    pub(crate) name_of: Option<fn(&Document, CompIdx) -> Option<&'static str>>,
+    pub(crate) name_of: Option<fn(&Document, CompIdx, bool) -> Option<&'static str>>,
     /// Its props.
     pub(crate) props: Option<fn(&mut Reader<'_>, CompIdx) -> Props>,
     /// Leave this child out of the element's children (a title drawn from
@@ -96,7 +96,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             ("clickTarget", r.doc.click_target(c).into()),
                         ])
                     }),
-                    name_of: Some(atom_prop_name),
+                    name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
                     no_children: true,
                     ..Contract::default()
                 },
@@ -376,6 +376,8 @@ fn contracts() -> &'static [(&'static str, Contract)] {
         ];
         // Values and math (step 5, PR 4).
         all.extend(super::math::contracts());
+        // Graphs and what is drawn in them (step 5, PR 5).
+        all.extend(super::graph::contracts());
         all
     })
 }
