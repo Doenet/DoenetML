@@ -99,13 +99,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/point.mdx#61d7f73106": {
             ref: "#2985, #3379",
-            reason: "applyStyleToLabel and maskLabel on B are unsupported attributes, so maskLabel is no property; layer is no property",
+            reason: "applyStyleToLabel and maskLabel on B are unsupported attributes; layer is no property",
             fails: [
                 "after the load: shows",
                 "after the load: $A.layer is",
                 "after the load: $B.layer is",
-                "after the load: $A.maskLabel is",
-                "after the load: $B.maskLabel is",
                 'after the load: unexpected error cells-unsupported-attribute at "<point \\n    name=\\"B\\" \\n    applyStyleToLabel \\n',
                 "after step 1 (setBoolean): shows",
                 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<point \\n    name=\\"B\\" \\n    applyStyleToLabel \\n',
