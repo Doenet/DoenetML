@@ -165,6 +165,10 @@ fn every_action_takes_any_index() {
         let _ = core.act_by_name(idx, "nope");
         let _ = core.act_with(idx, "updateSelectedIndices", vec![1.0]);
         let _ = core.act_with(idx, "updateSelectedIndices", vec![f64::NAN, 1e300, -1.0]);
+        let _ = core.next_wake_at();
+        let _ = core.animation_due(f64::NAN);
+        let _ = core.act_with(idx, "animateTo", vec![]);
+        let _ = core.act_with(idx, "animateTo", vec![f64::NAN, f64::INFINITY]);
     }
     for cell in cells(&core) {
         for value in [0.0, 1.0, -1.0, f64::NAN, f64::INFINITY, 1e300, 1e9] {

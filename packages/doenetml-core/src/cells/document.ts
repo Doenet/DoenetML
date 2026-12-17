@@ -8,8 +8,7 @@
  * cut-over moves them here (ADR 0120, "While both exist").
  *
  * It has the load, the reads, the state, the host's calls, property
- * requests with `writable`, the verbs and credit. Time (`setTime`) comes in
- * a later part of step 3.
+ * requests with `writable`, the verbs, credit and time (`setTime`).
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import {
@@ -186,6 +185,8 @@ export class CellsDocument implements DoenetDocument {
     /** The warnings the ticks since the load reported, as the core
      * reports them (`last_warnings`). */
     _tickWarnings: Parameters<typeof cellsDiagnosticRecords>[0] = [];
+    /** The time the host last told it, in ms (`setTime`). */
+    _now: number | undefined;
 
     constructor(core: CellsCoreHandle, render: boolean) {
         this._core = core;
@@ -473,8 +474,34 @@ export class CellsDocument implements DoenetDocument {
         });
     }
 
-    setTime(_now: number): CallResult {
-        return notYet("setTime", "3f");
+    setTime(now: number): CallResult {
+        if (this._fatal) return this._fatal;
+        if (!Number.isFinite(now)) {
+            return refused(`The time is a number of ms, not ${now}.`);
+        }
+        const bridge = this._loaded();
+        this._now = now;
+        // A read-only document drops every tick, so nothing on it is due.
+        let stepped = false;
+        const failed = this._run(() => {
+            bridge.table.sync();
+            // Each animation the time steps, one step a tick, until none is
+            // due: each step moves its last step on by its interval, and
+            // the core catches up at most a bounded number of steps, so
+            // this ends; the bound here only guards against a core that
+            // would not.
+            for (let n = 0; n < MAX_TIME_STEPS; n++) {
+                const c = bridge.core.animation_due(now);
+                if (c === NONE) break;
+                this._tick(
+                    bridge,
+                    bridge.core.act_with(c, "animateTo", Float64Array.of(now)),
+                );
+                stepped = true;
+            }
+        });
+        if (failed) return failed;
+        return this._result({ stateChanged: stepped });
     }
 
     // --- Reads ----------------------------------------------------------
@@ -1063,6 +1090,13 @@ export class CellsDocument implements DoenetDocument {
         const failed = this._run(() => {
             if (stateChanged) this._reportCredit(bridge, result);
             if (this._render) result.diff = this._diff(bridge);
+            // When the host next calls `setTime`: at once (the last time it
+            // said, which has passed) while an animation waits to learn it.
+            const wake = bridge.core.next_wake_at();
+            if (!Number.isNaN(wake)) {
+                result.nextWakeAt =
+                    wake === -Infinity ? (this._now ?? 0) : wake;
+            }
             const diagnostics = this._diagnostics(bridge);
             const json = JSON.stringify(diagnostics);
             if (alwaysDiagnostics || json !== this._sentDiagnostics) {
@@ -1272,12 +1306,5 @@ function hasAny(o: object): boolean {
     return Object.values(o).some((v) => v !== undefined);
 }
 
-function notYetError(call: string, part: string): Error {
-    return Error(
-        `\`${call}\` is not implemented yet: it comes in migration step ${part} (ADR 0120).`,
-    );
-}
-
-function notYet(call: string, part: string): CallResult {
-    return refused(notYetError(call, part).message);
-}
+/** The most animation steps one `setTime` takes. */
+const MAX_TIME_STEPS = 1_000_000;
