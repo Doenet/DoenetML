@@ -433,7 +433,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` |
-| `drag` | `name`, `to` | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its head to `to`; a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
+| `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]`; a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
 
@@ -445,7 +445,7 @@ both; for `editText`, `updateImmediateValue` with the text alone on both; for `s
 `updateBoolean` on both; for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
 both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
-`moveVector` with `headcoords`, `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
+`moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
 end of a drag. `reload` is `serializeState`, then a new core created with that as its
 `savedState`; `load` is a new core created with no `savedState`.
@@ -511,11 +511,28 @@ An `expect` has any of:
       a `plus`), `markerOpacity`, and, when it has a label, `labelColor` and
       `labelColorDarkMode`, the label's text color. A color is compared without case.
 
+  A `<vector>`'s fields:
+    - `kind`: `vector`.
+    - `tail` and `head`: the coordinates of its ends, numbers, as a point's `coords` are.
+    - `label`, `labelHasLatex`: as a point's.
+    - `labelPosition`: where the label is drawn along the arrow, in lowercase (`center`, the
+      default, `upperright`, `upperleft`, `lowerright`, `lowerleft`).
+    - `movable`: whether a reader can drag the whole vector, by the arrow: not when
+      `draggable="false"`, `fixLocation` or `fixed` holds it. `headMovable` and `tailMovable`:
+      whether a reader can drag the head or the tail alone: not when `headDraggable="false"`
+      (`tailDraggable="false"`), `fixLocation` or `fixed` holds it.
+    - `style`: its line's style as resolved: `lineColor` and `lineColorDarkMode`, `lineWidth`,
+      `lineStyle` (`solid`, `dashed` or `dotted`; any other is drawn `solid`), `lineOpacity`, and,
+      when it has a label, `labelColor` and `labelColorDarkMode`, the label's text color (the
+      line's color with `applyStyleToLabel`).
+
   A component not drawn in a graph (hidden, or outside one) fails the check, and so does a style a
-  core doesn't send (`style.markerColor is not sent, expected "#D4042D"`): a mismatch names the
-  field that differs. What else a core doesn't send is read as its renderer draws it without it:
-  no label (`label: ""`), `labelPosition` `upperright`, and `movable` from `draggable`. Every other kind (a `circle`, a `line`) has no description yet: `renders`
-  can check only its `kind`.
+  core doesn't send (`style.markerColor is not sent, expected "#D4042D"`), and a field its kind
+  doesn't have (`coords` of a vector): a mismatch names the field that differs. What else a core
+  doesn't send is read as its renderer draws it without it: no label (`label: ""`), the default
+  `labelPosition` (a point's `upperright`, a vector's `center`), and `movable`, `headMovable` and
+  `tailMovable` from `draggable`, `headDraggable` and `tailDraggable`. Every other kind (a
+  `circle`, a `line`) has no description yet: `renders` can check only its `kind`.
 
 - `references`: what references are, written where the document doesn't have them, each
   `{ ref, at, value }`:

@@ -13,7 +13,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CoreName } from "../utils/headless-cores";
 import { runCase, type RunnableCase } from "./runCase";
-import type { Expectation, Step } from "./specCases";
+import type { DragPart, Expectation, Step } from "./specCases";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -69,6 +69,22 @@ function submitted(typed: string, claim: Expectation): RunnableCase {
             '<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>',
         expect: {},
         steps,
+    };
+}
+
+const VECTOR = '<graph><vector name="v" tail="(1,2)" head="(3,4)"/></graph>';
+
+/** The vector `v`, from (1,2) to (3,4), dragged by `part` to `to`, claimed
+ * by `claim`. */
+function dragV(
+    part: DragPart | undefined,
+    to: number[] | number[][],
+    claim: Expectation,
+): RunnableCase {
+    return {
+        doenetML: VECTOR,
+        expect: { renders: { v: { tail: [1, 2], head: [3, 4] } } },
+        steps: [{ do: "drag", name: "v", to, part, expect: claim }],
     };
 }
 
@@ -181,6 +197,146 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(await movable(REFUSES, false)).eq("");
                 expect(await movable(REFUSES, true)).toMatch(
                     /^after the load: renders P: movable is false, expected true$/,
+                );
+            });
+
+            it("a vector dragged by its head, its tail, or whole", async () => {
+                const ends = (tail: number[], head: number[]): Expectation => ({
+                    renders: { v: { tail, head } },
+                });
+                // by its head, the default, and the tail stays
+                expect(
+                    await failures(
+                        dragV(undefined, [5, 6], ends([1, 2], [5, 6])),
+                        core,
+                    ),
+                ).eq("");
+                expect(
+                    await failures(
+                        dragV("head", [5, 6], ends([1, 2], [5, 6])),
+                        core,
+                    ),
+                ).eq("");
+                // claimed to stay
+                expect(
+                    await failures(
+                        dragV("head", [5, 6], ends([1, 2], [3, 4])),
+                        core,
+                    ),
+                ).toMatch(/^after step 1 \(drag\): renders v: head is /);
+                // by its tail, and the head stays
+                expect(
+                    await failures(
+                        dragV("tail", [0, -1], ends([0, -1], [3, 4])),
+                        core,
+                    ),
+                ).eq("");
+                // claimed to stay, or claimed to have moved the head
+                expect(
+                    await failures(
+                        dragV("tail", [0, -1], ends([1, 2], [3, 4])),
+                        core,
+                    ),
+                ).toMatch(/^after step 1 \(drag\): renders v: tail is /);
+                expect(
+                    await failures(
+                        dragV("tail", [0, -1], ends([0, -1], [2, 1])),
+                        core,
+                    ),
+                ).toMatch(/^after step 1 \(drag\): renders v: head is /);
+                // whole: both ends
+                expect(
+                    await failures(
+                        dragV(
+                            "whole",
+                            [
+                                [2, 2],
+                                [4, 4],
+                            ],
+                            ends([2, 2], [4, 4]),
+                        ),
+                        core,
+                    ),
+                ).eq("");
+                // claimed to stay
+                expect(
+                    await failures(
+                        dragV(
+                            "whole",
+                            [
+                                [2, 2],
+                                [4, 4],
+                            ],
+                            ends([1, 2], [3, 4]),
+                        ),
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): renders v: tail is [^\n]*\nafter step 1 \(drag\): renders v: head is /,
+                );
+                // a whole drag is to two points, and a point has no parts
+                expect(
+                    await failures(
+                        dragV("whole", [2, 2], ends([2, 2], [4, 4])),
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a whole vector is dragged to its tail and head/,
+                );
+                expect(
+                    await failures(
+                        {
+                            doenetML: MOVABLE,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "P",
+                                    to: [3, 4],
+                                    part: "tail",
+                                    expect: {},
+                                },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(
+                    /^after step 1 \(drag\): Error: a <point> has no part tail to drag$/,
+                );
+            });
+
+            it("a vector part that refuses a drag, beside one that moves", async () => {
+                const doenetML =
+                    '<graph><vector name="v" tail="(1,2)" head="(3,4)" headDraggable="false"/></graph>';
+                const run = (claim: number[]) =>
+                    failures(
+                        {
+                            doenetML,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "drag",
+                                    name: "v",
+                                    part: "head",
+                                    to: [5, 6],
+                                    expect: { renders: { v: { head: claim } } },
+                                },
+                                {
+                                    do: "drag",
+                                    name: "v",
+                                    part: "tail",
+                                    to: [0, 0],
+                                    expect: {
+                                        renders: { v: { tail: [0, 0] } },
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await run([3, 4])).eq("");
+                expect(await run([5, 6])).toMatch(
+                    /^after step 1 \(drag\): renders v: head is [^\n]*$/,
                 );
             });
 

@@ -46,7 +46,13 @@ import {
     type ReferenceSite,
 } from "./referenceChecks";
 import { describeMade, describeValue, valueMatches } from "./values";
-import type { Case, ExpectedDiagnostic, Expectation, Step } from "./specCases";
+import type {
+    Case,
+    DragPart,
+    ExpectedDiagnostic,
+    Expectation,
+    Step,
+} from "./specCases";
 
 /** What running a case needs: its document, what must hold after the load,
  * its steps and its variants. A spec file's case has these (`Case`), and so
@@ -104,26 +110,55 @@ function editText(componentIdx: number, value: string): HeadlessAction[] {
     ];
 }
 
+/** What a vector's renderer (`vector.tsx`) sends at the end of a drag of
+ * `part`: a handle's drag gives that end alone (`headcoords` or
+ * `tailcoords`), the arrow's gives both. */
+function vectorDragArgs(
+    part: DragPart,
+    to: number[] | number[][],
+): Record<string, unknown> {
+    switch (part) {
+        case "head":
+            return { headcoords: to };
+        case "tail":
+            return { tailcoords: to };
+        case "whole": {
+            const [tail, head] = to as number[][];
+            if (!Array.isArray(tail) || !Array.isArray(head)) {
+                throw Error(
+                    "a whole vector is dragged to its tail and head, [[x1, y1], [x2, y2]]",
+                );
+            }
+            return { tailcoords: tail, headcoords: head };
+        }
+    }
+}
+
 /** A drag of a graphical object, released where it ends: the action each
  * core's renderer sends at the end of the drag, the same on both cores but
  * for a point's (`movePoint` in the JavaScript core, `move` in the cells
- * core). `to` is where it ends: a point's coordinates, a vector's head, a
- * circle's center, a line's or a segment's two points, or a polygon's
- * vertices, every one. */
+ * core). `to` is where it ends: a point's coordinates, a vector's head or
+ * tail (or both, for the whole vector, `part`), a circle's center, a
+ * line's or a segment's two points, or a polygon's vertices, every one.
+ * Only a vector has parts to drag. */
 function drag(
     pointAction: string,
 ): (
     componentIdx: number,
     componentType: string,
     to: number[] | number[][],
+    part: DragPart | undefined,
 ) => HeadlessAction[] {
-    return (componentIdx, componentType, to) => {
+    return (componentIdx, componentType, to, part) => {
+        if (part !== undefined && componentType !== "vector") {
+            throw Error(`a <${componentType}> has no part ${part} to drag`);
+        }
         const [first, second] = to as number[][];
         const args: Record<string, unknown> =
             componentType === "point"
                 ? { x: to[0], y: to[1] }
                 : componentType === "vector"
-                  ? { headcoords: to }
+                  ? vectorDragArgs(part ?? "head", to)
                   : componentType === "circle"
                     ? { center: to }
                     : componentType === "line" ||
@@ -172,6 +207,7 @@ const DRIVERS: Record<
             componentIdx: number,
             componentType: string,
             to: number[] | number[][],
+            part: DragPart | undefined,
         ): HeadlessAction[];
     }
 > = {
@@ -252,7 +288,7 @@ export function stepActions(
         case "submit":
             return driver.submit(componentIdx);
         case "drag":
-            return driver.drag(componentIdx, componentType, step.to);
+            return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
             return driver.click(componentIdx, componentType);
     }

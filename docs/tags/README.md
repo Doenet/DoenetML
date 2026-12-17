@@ -138,7 +138,11 @@ a blank): check its `value` with a reference check, or what it `renders`, instea
 description the case is about: the others aren't compared. A point's are `kind`, `coords`,
 `label`, `labelHasLatex`, `labelPosition`, `movable` and `style` (its resolved colors, marker shape
 and size, whether it is filled, its opacity and its label's color), described in the principles'
-README ([Checks](../principles/README.md#checks)):
+README ([Checks](../principles/README.md#checks)). A vector's are `kind`, `tail`, `head`,
+`label`, `labelHasLatex`, `labelPosition`, `movable`, `headMovable`, `tailMovable` and `style`
+(its line's resolved colors, width, dash and opacity, and its label's color). A `drag` step takes
+a vector by its `part`: `head` (the default), `tail`, or `whole`, by the arrow, to a tail and a
+head (`to: [[1, 2], [3, 4]]`):
 
 ```yaml
 expect:
@@ -198,11 +202,11 @@ source.
 - A math shown as LaTeX the comparison can't read (a `\frac`) and a label held only in a property
   (`labelIsName`) aren't seen by `shows`: check a `value` instead. A label that holds a math has
   LaTeX as its `value` (`\(1\)`): check what it shows instead.
-- A point's `value` is its coordinates (`coords`), and a list's value is read entry by entry, so
+- A point's `value` is its coordinates (`coords`), a vector's its displacement, and a list's value is read entry by entry, so
   a list property with no value of its own (the JavaScript core's `$P.xs`) is checked through
   its entries (`$P.xs[1]`, `$P.xs[2]`), or by what it shows.
-- What is rendered is checked, through `renders`, only for a `<point>`: another graphical
-  object has no description yet, and an off-graph indicator isn't described. Grading isn't
+- What is rendered is checked, through `renders`, only for a `<point>` and a `<vector>`: another
+  graphical object has no description yet, and an off-graph indicator isn't described. Grading isn't
   checked yet.
 
 ## Running them
