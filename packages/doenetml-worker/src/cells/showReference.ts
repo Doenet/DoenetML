@@ -14,7 +14,6 @@
  * its values as `readProperties` reads them, and the diagnostics it causes.
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import { lezerToDast } from "@doenet/parser";
 import type {
     DiagnosticRecord,
     HeadlessFlatDast,
@@ -30,8 +29,13 @@ import { NONE } from "./table";
 
 /** The macro node a reference is written as, or why it is not one
  * reference with literal indices. */
-export function referenceMacro(ref: string): any {
-    const root = lezerToDast(ref) as any;
+/** DoenetML text as a DAST (`lezerToDast`): given by the caller, so a
+ * consumer that declares no reference (the cells worker) carries no
+ * parser. */
+export type ParseText = (text: string) => unknown;
+
+export function referenceMacro(ref: string, parse: ParseText): any {
+    const root = parse(ref) as any;
     const nodes = (root.children ?? []).filter(
         (n: any) => !(n.type === "text" && n.value.trim() === ""),
     );
@@ -80,6 +84,7 @@ export type ReferenceSites = {
  * literal indices is left out: asking about it rejects, saying why. */
 export function referenceSites(
     references: HeadlessReferenceSite[] | undefined,
+    parse: ParseText,
 ): ReferenceSites {
     const sites: [unknown, unknown | null][] = [];
     const byKey = new Map<string, { index: number; macro: any }>();
@@ -89,9 +94,9 @@ export function referenceSites(
         let macro: any;
         let place: any = null;
         try {
-            macro = referenceMacro(ref);
+            macro = referenceMacro(ref, parse);
             const p = placeOf(at);
-            if (p !== undefined) place = referenceMacro(`$${p}`);
+            if (p !== undefined) place = referenceMacro(`$${p}`, parse);
         } catch {
             continue;
         }
@@ -114,9 +119,10 @@ export function showReference(
     ref: string,
     at: string | undefined,
     resolve: (path: string) => number | undefined,
+    parse: ParseText,
 ): HeadlessReferenceShown {
     // The reference is checked first: a malformed one is never declared.
-    referenceMacro(ref);
+    referenceMacro(ref, parse);
     const place = placeOf(at);
     let atComponent = bridge.table.root();
     if (place !== undefined) {
