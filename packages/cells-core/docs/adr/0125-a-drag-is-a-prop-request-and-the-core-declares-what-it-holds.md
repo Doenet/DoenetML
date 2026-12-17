@@ -1,6 +1,8 @@
 # A drag is a prop request, and the core declares what it holds
 
-Status: proposed 2026-12-17. A draft for #2862 (the core API, ADR 0120),
+Status: proposed 2026-12-17, revised the same day (anchors resolved
+after the asked change; no new refusal reason; the vector and polygon
+cases measured). A draft for #2862 (the core API, ADR 0120),
 not implemented. It refines ADR 0120's Decision 4 ("What a drag means is
 the core's") and #3369's move of the bridge's geometry rules into the
 core, extends ADR 0006 (point groups and their lookahead) to the shapes
@@ -41,7 +43,7 @@ uses (`request_points`; scratch tests, not committed):
 
 | Document | Drag | Today | Specified |
 | --- | --- | --- | --- |
-| `<vector name="v1" head="$(v1.tail)" tail="(3,4)"/>` | head to (1,2), tail held where it is (the bridge's and the API adapter's rule) | **refused**: the two writes to the tail disagree, so the group is dropped | both at (1,2) (`vector.head-tail`, #3433) |
+| `<vector name="v1" head="$(v1.tail)" tail="(3,4)"/>` | head to (1,2), tail held where it is (the bridge's rule; `held_with` does the same for a ray) | **refused**: the two writes to the tail disagree, so the group is dropped | both at (1,2) (`vector.head-tail`, #3433) |
 | the same | head to (1,2) alone | both at (1,2) | the same |
 | `tail="$P"` on a grid, `head="$Q"` | tail to (−3,−9), head held | tail (−5,−9), **head (−6,2)**: the held head joins the point group, so it moves by the grid's correction | head stays at (−4,2) (`vector.drag`, #3434) |
 | `<vector name="t" tail="$(t.displacement)" displacement="(3,4)"/>` | tail to (1,1), head held | **refused** (the writes disagree) | the vector moves; where is unspecified (#3443) |
@@ -64,7 +66,7 @@ at ADR 0120's migration step 9. The API adapter has started moving them
 into the core as two lookups in `document/table.rs`: `write_prop` (a
 circle's `center` is written as `numericalCenter`) and `held_with` (one
 point of a ray held where it is, added to the request's point group).
-`held_with` is the rule that breaks the first rows above: a held point is
+That rule (the bridge's, and `held_with`'s for a ray) breaks the first rows above: a held point is
 an ordinary member of the point group, with the same priority as what was
 dragged.
 
@@ -102,37 +104,67 @@ and replaces the `write_prop` and `held_with` matches:
   first point only; a regular polygon's whole drag writes its center (the
   mean of the asked vertices) and its first vertex. Today there are two.
 
-Anchors are unconditional. On a part nothing ties to the dragged one, an
-anchor writes the value it already has, which changes nothing; a held
-value that is a projection asks for what it shows, which is idempotent
-(ADR 0003).
+Anchors are unconditional: a vector's head anchors its tail however the
+vector is written. Which definitions the hold matters for is not
+declared. It follows from where the anchor's write lands (section 3; it
+is checked against every vector case of the specification in "Checking
+the claim" below):
 
-### 3. An anchor yields: what was asked wins, and anchors keep no shape
+- **The other part is its own stored value** (`tail` and `head` both
+  written, or both from points): the asked change doesn't touch it, and
+  the anchor writes the value it already has. The anchor changes nothing.
+- **The other part is derived through the displacement** (a vector
+  written with its displacement, or with neither end): the asked change
+  alone would move it, since a change keeps the displacement
+  (`vector.change`). The anchor writes the displacement back so the part
+  stays. This is where a drag differs from a change, and the anchor is
+  what makes it differ.
+- **The other part is written from the dragged one, or both from one
+  value** (`head="$(v.tail)"`, `tail="$P" head="$P+(2,1)"`): the anchor's
+  write lands on a value the asked change already wrote, so it is
+  dropped, and the vector moves as its definition says.
 
-Anchors are added to the request with a lower priority than what the
-renderer asked for:
+A held value that is a projection (a point on a grid) asks for what it
+shows, which is idempotent (ADR 0003).
 
-1. **Per essential cell, an asked write wins.** The inversion engine
-   already tracks each write's origin (`RequestEngine::origin`). A write
-   that comes only from an anchor does not replace one that comes from
-   an asked change, and their disagreeing does not count as a conflict
-   (ADR 0006's amendment of 2026-12-09 drops a group whose *asked* writes
-   disagree, as now).
-2. **An anchor is not a member of the point group.** It takes no part in
+### 3. An anchor yields: it is resolved after what was asked, and may not undo it
+
+Anchors are resolved in a second step of the same tick, after the asked
+change:
+
+1. **The asked change first.** The renderer's requests are inverted and
+   realized on a copy of the cells, as a point group's lookahead already
+   is (ADR 0006, `tick::invert::realize`). This gives their essential
+   writes, and where every point lands, constraints applied.
+2. **Then the anchors, against that result.** Each anchor is inverted
+   from the realized cells, not the current ones. It may not write an
+   essential cell that step 1 wrote: such a write is dropped. So an anchor
+   holds a part where the part is independent of what was dragged, and
+   yields where the part is written from it, or both from one value.
+3. **An anchor is not a member of the point group.** It takes no part in
    the equal-shift rule (ADR 0006) or in the sticky pre-pass (ADR 0007):
    it is held, not dragged.
-3. **An anchor refused is silent.** A held anchor (`fixed`, a hold flag)
-   drops only itself; it never makes the drag refused or appear in
-   `refusedChanges`.
+4. **An anchor refused is silent.** An anchor dropped by step 2, or by a
+   hold (`fixed`, a hold flag), never makes the drag refused.
 
-That gives every vector row of the table: `head="$(v1.tail)"` moves both
-(the asked head's write to the tail beats the anchor's); a constrained
-tail lands on its grid and the head stays; `tail="$(t.displacement)"`
-moves to (1,1) and (2,2), as the API adapter already gives; `tail="$P"
-head="$P+(2,1)"` moves whole to (1,1) and (3,2). Plain "later write wins"
-is not enough: sent as plain requests beside the group, the anchor beat
-the drag in the last of these and lost in the first, by the order the
-engine happened to visit them.
+The writes of both steps are then applied as one tick. The cost is one
+lookahead and a second inversion, both over the few cells of one shape,
+on a drag of a part only (a whole drag has no anchors).
+
+**Why the order and not a priority.** A first draft gave each write a
+priority instead (per essential cell, an asked write beats an anchor's,
+in one inversion). Measured, it fails where both parts are outputs of one
+vector operator (a vector given by an end and its displacement is one
+`Pair`): the operator receives the asked end and the anchored end
+together and writes the displacement from the *requested* end, before a
+constraint moves it. With `head="$Q"` on a grid and a displacement, a
+head drag then moves the tail by the grid's correction, which is #3434
+again by another path, and the same holds for a grid-constrained tail
+with a displacement. The priority also landed `tail="$(v.displacement)"`
+only by the coincidence that its writes happened in a favorable order.
+Resolving the anchor after the asked change is realized needs no
+knowledge of how any operator combines its outputs, and gives every row
+of the table below.
 
 ### 4. A shape that turns is corrected by the motions its vertices accept
 
@@ -174,24 +206,23 @@ verb.
 
 ### 5. What a renderer gets back
 
-The `CallResult` of ADR 0120, with two additions:
+The `CallResult` of ADR 0120, with one addition: **the requested props
+are always in the diff.** A request's diff carries every prop it named,
+changed or not. A renderer that moved its own drawing under the pointer
+(JSXGraph does) then always learns where the core put it, including
+"where it was" when nothing moved, without waiting for the pointer's
+release. The prototype's renderers resync on release today
+(`graph-vector.tsx`, `resync`); this makes that a contract and covers
+mid-drag. Cost: a few values per drag event.
 
-- **The requested props are always in the diff.** A request's diff
-  carries every prop it named, changed or not. A renderer that moved its
-  own drawing under the pointer (JSXGraph does) then always learns where
-  the core put it, including "where it was" when nothing moved, without
-  waiting for the pointer's release. The prototype's renderers resync on
-  release today (`graph-vector.tsx`, `resync`); this makes that a contract
-  and covers mid-drag. Cost: a few values per drag event.
-- **A change that wrote nothing is reported.** A request the core
-  accepted but resolved to no write (a formula that doesn't run backward,
-  INTERACTION-2.2; a whole object with a point that can't move,
-  INTERACTION-1.4; a rigid shape no candidate fits; a group whose asked
-  writes disagree) is listed in `refusedChanges` with a new reason,
-  `unchanged`. A change that landed somewhere other than asked (projected
-  onto a curve, snapped to a grid, a turn corrected) is not a refusal:
-  the diff says where it went. So the wrapper that builds `interacted`
-  statements can skip a drag that did nothing, from the result alone.
+A change the core accepted but that moved nothing (a formula that doesn't
+run backward, INTERACTION-2.2; a whole object with a point that can't
+move, INTERACTION-1.4; a rigid shape no candidate fits) is **not** a
+refusal, and adds nothing to `refusedChanges`: the core accepted it, and
+the echoed props show that nothing moved. `refusedChanges` stays for
+writes the consumer may not make (ADR 0120). The wrapper that builds
+`interacted` statements, if it wants to skip a drag that did nothing,
+compares the echoed values with the ones before.
 
 ### 6. `writable` and the gates
 
@@ -203,6 +234,114 @@ gated by `draggable`; one part, by the part's flag (`headDraggable`,
 `verticesDraggable`, …), with the refusal reason #3369 settles. A
 whole-drag refusal names every requested prop.
 
+## Checking the claim: every vector case, and the shapes that turn
+
+Measured on `main` (55d325c) with scratch tests that are not committed.
+**Bridge** is today's renderer-action rule (the other end held as a member
+of the point group, `actions.ts`'s `moveBoth`). **Asked alone** is what
+the API adapter sends today (only the dragged end). **Proposal** is the
+asked end, then the other end anchored after it, as in section 3; it was
+run by inverting the asked end in one tick, then the anchor in a second
+tick that may not write an essential cell the first wrote. **First draft**
+is the priority rule section 3 rejects, shown where it differs. Each
+vector is dragged by its head to (2,3) and by its tail to (−3,−9); results
+read tail → head. ✓ meets the specification, ✗ doesn't.
+
+| Vector, at load | Part | Specification | Bridge | Asked alone | Proposal | Why (where the writes land) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `tail="(1,2)"`: (1,2)→(2,2) | head | tail stays | ✓ | ✓ | ✓ | the head writes the displacement; the tail is stored |
+| | tail | head stays | ✓ (−3,−9)→(2,2) | ✗ (−3,−9)→(−2,−9) | ✓ | a change keeps the displacement, so the head follows; the anchor writes the displacement back from the new tail |
+| `head="(-3,4)"`: (0,0)→(−3,4) | head, tail | the other stays | ✓ | ✓ | ✓ | the head is stored; a tail drag writes the displacement |
+| `displacement="(-5,-6)"`, `<vector/>`, `<vector>(3,4)</vector>` | head | tail stays | ✓ | ✓ | ✓ | the head writes the displacement |
+| | tail | head stays | ✓ | ✗ head moves with the tail | ✓ | as for `tail` alone: the anchor writes the displacement |
+| `tail="(7,-8)" head="(-1,-2)"`, and `tail="$A" head="$B"` | head, tail | the other stays | ✓ | ✓ | ✓ | both ends stored; the anchor writes the value it has |
+| `tail="(3,-4)" displacement="(5,6)"`, and `tail="(1,2)"` with content | head | tail stays | ✓ | ✓ | ✓ | the head writes the displacement |
+| | tail | head stays | ✓ | ✗ head moves | ✓ | the anchor writes the displacement |
+| `head="(-7,8)" displacement="(9,10)"`: (−16,−2)→(−7,8) | head | tail stays | ✓ | ✗ (−7,−7)→(2,3) | ✓ | a head change keeps the displacement (`vector.change`); the anchor writes it back |
+| | tail | head stays | ✓ | ✓ | ✓ | the tail writes the displacement |
+| displacement a point as content, `<vector><point name="P">(-4,2)</point></vector>` | head | the head passes back to `P` | ✓ | ✓ | ✓ | the head writes `P` |
+| | tail | head stays | ✓ | ✗ head moves | ✓ | the anchor writes `P`, the displacement |
+| `head="$(v1.tail)" tail="(3,4)"` | head | both move: (2,3)→(2,3) | ✗ refused (#3433) | ✓ | ✓ | the asked head writes the tail; the anchor's write to the tail is dropped |
+| | tail | (not in the specification) | ✗ refused | (−3,−9)→(−3,−9) | the same | as above |
+| `tail="$(v5.head)" head="(3,4)"` | head, tail | (not in the specification) | ✗ refused | both move | the same | the mirror of `v1` |
+| `head="$(v2.displacement)" displacement="(3,4)"` | head | tail stays at the origin | ✓ | ✓ | ✓ | the head is the displacement |
+| | tail | not refused; the tail is the origin, and the vector changes | (0,0)→(6,13) | the same | the same | the tail writes the displacement; the anchor's write to it is dropped. The head can't stay: the definition fixes the tail. |
+| `tail="$(v4.displacement)" displacement="(3,4)"` | head | not refused; where is unspecified | (−1,−1)→(−2,−2) | the same | the same | the head writes the displacement |
+| | tail | not refused; where is unspecified | ✗ refused (#3443) | (−3,−9)→(−6,−18) | the same | the tail is the displacement; the anchor's write is dropped. The current core gives another place (it writes the head's displacement last); both meet the specification. First draft: (9,17)→(18,34), the tail not where dragged. |
+| `tail="$P" head="$P+(2,1)"` | head | (not in the specification) | ✗ refused | (0,2)→(2,3) | the same | both ends write `P`; the anchor's write is dropped, so the vector moves whole, as in the current core |
+| | tail | (not in the specification) | ✗ refused | (−3,−9)→(−1,−8) | the same | as above |
+| `tail="$P"` on a 5×3 grid, `head="$Q"`: (5,0)→(−4,2) | tail | tail snaps, head stays (`vector.drag`) | ✗ (−5,−9)→(−6,2) (#3434) | ✓ | ✓ | the anchor is outside the group, so the grid's correction isn't shared |
+| | head | tail stays | ✓ | ✓ | ✓ | |
+| `tail="$S"`, `head="$R"` on the grid: (4,1)→(−5,3) | head | head snaps, tail stays | ✗ tail to (2,1) | ✓ | ✓ | the mirror of the row above |
+| `tail="$P"` on the grid, `displacement="(1,1)"`: (5,0)→(6,1) | tail | tail snaps to (−5,−9), head stays | ✗ head to (4,1) | ✗ (−5,−9)→(−4,−8) | ✓ head (6,1) | the anchor writes the displacement from where the tail *landed*. First draft: ✗ head (4,1), the displacement written from the unsnapped tail. |
+| `head="$Q"` on the grid, `displacement="(1,1)"`: (4,−1)→(5,0) | head | head snaps to (0,3), tail stays | ✗ tail to (2,−1) | ✗ (−1,2)→(0,3) | ✓ tail (4,−1) | as above. First draft: ✗ tail (2,−1). |
+
+**A whole drag has no anchors**, so the three columns are the same for
+it, and it is not changed by this ADR. Measured with a shift of (3,2):
+every definition translates; an end on a grid moves the vector rigidly
+by where that end lands (`vector.drag`); `head="$(v2.displacement)"`
+doesn't move and `tail="$(v4.displacement)"` deforms, both of which the
+specification leaves unspecified.
+
+**A change is not a drag**, so it gets no anchors: the three
+`vector.change` cases (a point that extends the tail, the head or the
+displacement of each of the six definitions), the `<updateValue>` case,
+the case of a point that extends the tail of a vector written with its
+displacement (`vector.drag`), and `vector.displacement`'s content written
+back are resolved exactly as today. The draggable flags
+(`vector.drag-parts`) are gates (section 6, #3369), not anchors.
+
+**The answer to "do unconditional anchors account for the setups".** For
+every vector definition in the specification, and the extra ones above,
+yes: no anchor needs a condition, and none of the right answers depends
+on the order in which the core happens to write. What decides each row is
+where the anchor's write lands, by the three cases of section 2. Two
+caveats, stated plainly:
+
+- **The first draft's rule did depend on coincidence.** A priority inside
+  one inversion is right only where the two ends reach their stored
+  values through separate operators. It fails for an end on a grid with a
+  displacement, and lands `tail="$(v4.displacement)"` by write order.
+  That is why section 3 orders the steps instead.
+- **"The other end stays" is a request, not a guarantee.** Where the
+  definition ties the ends (the `v1`, `v2`, `v4`, `v5` and `$P+(2,1)`
+  rows), it doesn't stay, by design. Where the specification says where
+  such a vector lands, the proposal meets it; where it says "unspecified",
+  the proposal's answer (the dragged end lands where asked whenever the
+  definition allows) differs from the current core's in one row (`v4`).
+
+### The shapes that turn
+
+A `rigid` triangle `$A (4,0) (0,3)` (`A` at the origin), dragged by vertex
+2 to (0,4) (vertex 3 to (1,4) where vertex 2 is written from `A`; the
+centroid is the pivot). **Corrected** is section 4's rule, simulated by
+requesting each candidate turn on a fresh document and checking every
+vertex.
+
+| `A` is | Today | Corrected | Why |
+| --- | --- | --- | --- |
+| free | turns: (2.98,0.75) (0.18,3.6) (0.84,−1.35) | the same | every vertex lands where the turn puts it |
+| on an integer grid | ✗ deforms: `A` (3,1), the others turned | ✓ turns to (3,1) (−0.2,3.4) (1.2,−1.4) | the turn that takes `A` to (3,1) is exact, since (3,1) is as far from the centroid as `A` |
+| on a grid of spacing 10 | ✗ deforms: `A` stays, the others turn | ✓ stays | `A` snaps back; the only candidate is no motion |
+| `fixed` | ✗ deforms (`A`'s write dropped, the others applied) | ✓ stays | the same |
+| free, vertex 2 written `($A.x+4, $A.y)` | ✗ deforms | ✓ stays (refused) | vertex 2 can only move with `A`, horizontally from it, so no turn fits |
+| constrained to the unit circle (triangle (1,0) (3,0) (2,2)) | ✗ deforms | stays (refused) | see below |
+| `preserveSimilarity`, on an integer grid, vertex 2 to (0,5) | ✗ deforms | ✓ turns and scales to (4,0) (0.32,5.76) (−0.32,−2.76) | with a scale allowed, any landing point is reached by one similarity |
+
+**Where it falls short.** A candidate is made from where a constrained
+vertex landed. A rigid turn keeps each vertex's distance from the pivot,
+so the candidate fits only if the landing point happens to be at that
+distance: a grid point that is (the integer-grid row), or the vertex not
+moving (the spacing-10 row). A vertex constrained to a curve lands at the
+curve's nearest point, which is rarely at that distance, so the drag is
+refused even when some turn would put the vertex on the curve. Finding
+that turn needs the intersection of the vertex's circle with the curve, a
+solver per constraint, which is out of scope here. The current core
+builds its candidates the same way (`_keepSimilar`), so it is expected to
+refuse the same drags; to be measured. With `preserveSimilarity`, a
+scale lets the candidate reach any landing point, so these drags are
+corrected.
+
 ## Scenarios
 
 What a renderer sends is in every row a request for the part or parts
@@ -212,6 +351,7 @@ dragged; the column says which mechanism gives the intuitive result.
 | --- | --- | --- | --- |
 | A vector's head dragged; head written from its own tail | both ends move together | anchor yields (3) | fixes #3433 |
 | A vector's tail dragged; tail constrained to a grid | tail snaps, head stays | anchor outside the group (3) | fixes #3434 |
+| A vector's end dragged; that end on a grid, the vector written with its displacement | the end snaps, the other stays | anchor after the asked change (3) | fixes a case the bridge and the adapter both get wrong |
 | A vector's tail dragged; tail written from its own displacement | the vector moves; where is unspecified | anchor yields (3) | fixes #3443 |
 | A vector's tail dragged; head `$P+(2,1)`, tail `$P` | moves whole | anchor yields (3) | new case |
 | A whole vector, one end on a grid | rigid, by where that end lands | ADR 0006 | holds |
@@ -220,17 +360,18 @@ dragged; the column says which mechanism gives the intuitive result.
 | A line by a point and a direction, dragged whole | translates by its first point | rule function (2) | moves from `actions.ts` |
 | A regular polygon's vertex or whole | turns and scales about its center; or translates | rule function (2) | moves from `actions.ts`; #3369 |
 | A circle by center, radius from a through point, dragged | translates, through point with it | rename (2) and `CircleCenterPoint` | holds |
-| A rigid polygon's vertex, another vertex constrained | a turn every vertex accepts, else none | correction (4) | new |
+| A rigid polygon's vertex, another vertex on a grid | a turn every vertex accepts, else none | correction (4) | new |
 | A rigid polygon's vertex, another vertex `fixed` | stays | correction (4) | fixes a deformation |
+| A rigid polygon's vertex, another vertex on a curve | a turn that keeps it on the curve | **not covered**: refused (4) | see above |
 | `preserveSimilarity`, one vertex, another constrained | a turn and scale the vertices accept | correction (4) | new |
 | A rigid polygon reflected (a reflect button) | flips if `allowReflection` | best-fit projection (4) | replaces `reflectPolygon` |
 | A point constrained to a curve or grid, or attracted | lands on it | inversion's projection (ADR 0080, 0003) | holds; the diff says where |
 | A point whose x is written from its y | the first coordinate's write wins | INTERACTION-2.4 | holds |
-| A segment dragged by its body, an end `fixed` | stays | ADR 0006 | holds, `unchanged` reported |
+| A segment dragged by its body, an end `fixed` | stays | ADR 0006 | holds; the echo shows it didn't move |
 | A segment whose ends' writes disagree, dragged whole | moves and deforms (INTERACTION-1.4) | not this ADR | #3163 |
 | A point on a vertex shared by a polygon and a segment | both follow | inversion | holds |
 | A slider bound to a sequence | its index moves | inversion | holds |
-| A `mathInput` bound to a formula that doesn't run backward | snaps back | INTERACTION-2.2, `unchanged` reported | holds |
+| A `mathInput` bound to a formula that doesn't run backward | snaps back | INTERACTION-2.2 | holds; the echo shows the value |
 | A point drawn as a turned copy, `($P.x cos t − $P.y sin t, …)`, dragged | `P` turns back | **not covered**: each coordinate reaches `P` by two paths, so ADR 0026 refuses it; it would need a linear-map vector operator. The API is unaffected. | refused |
 | A rigid shape turned through a constraint and released | keeps its pivot | **not covered**: the current core keeps the unconstrained vertices across ticks so the pivot doesn't drift; this core keeps no history (ADR 0007) | may translate |
 | A rigid shape's one-vertex drag in a sticky group | snaps | **not covered** (ADR 0007's gap) | not snapped |
@@ -239,16 +380,24 @@ dragged; the column says which mechanism gives the intuitive result.
 
 - **The core resolves a prop request by declared per-type rules
   (chosen).** Nothing on the wire changes; the rules are data beside the
-  props, plus two small functions; the yield (3) and the correction (4)
-  are general mechanisms in the request engine, not code per component.
-  Cost: about 80 lines for the yield (a priority on an origin, anchors
-  kept out of the group), about 150 for the correction (candidates and
-  their lookaheads, beside `invert_rigid`), about 60 for the best-fit
-  projection, and moving `actions.ts`'s rules into the declarations
-  (#3369 does that in any case).
+  props, plus two small functions; the ordered anchors (3) and the
+  correction (4) are general mechanisms in the request engine, not code
+  per component. Cost: about 80 lines for the anchors (a lookahead of the
+  asked change, then a second inversion that may not write what the first
+  wrote, anchors kept out of the group), about 150 for the correction
+  (candidates and their lookaheads, beside `invert_rigid`), about 60 for
+  the best-fit projection, and moving `actions.ts`'s rules into the
+  declarations (#3369 does that in any case).
 - **Hold the partner as an ordinary point-group member** (today's
-  `held_with`). Rejected: measured above, it refuses or misplaces four of
-  the vector rows.
+  `held_with` and the bridge). Rejected: measured above, it refuses or
+  misplaces ten of the vector rows.
+- **A priority per essential cell, in one inversion** (this ADR's first
+  draft). Rejected: measured above, it misplaces the two rows of an end
+  on a grid with a displacement, and lands one row only by write order.
+- **Conditional anchors** (declared per definition: hold the tail only
+  when the vector is written with its displacement). Not needed: the
+  ordered anchors give every row without a condition, and a condition per
+  definition would have to list the self-referencing forms too.
 - **A priority on the wire**: the renderer sends the dragged part and the
   parts to hold, ranked. It works, but the renderer must then know each
   type's rule, which is what the user asked to avoid, and every consumer
@@ -275,11 +424,13 @@ dragged; the column says which mechanism gives the intuitive result.
   differ for the same cells (anchors apply only to the first). That is
   the specification's distinction (a drag of the tail against a point
   that extends the tail) and ADR 0070's.
+- A drag of one part costs one lookahead and a second inversion more
+  than today; a whole drag costs the same.
 - The `Shape` operator's several-points inverse changes from "the
   smallest requested shift" to a best fit. For a translation, which is
   every whole drag, the result is the same.
-- `RefusalReason` gains `unchanged`; the diff of a request always names
-  the requested props.
+- The diff of a request always names the requested props.
+  `RefusalReason` is unchanged.
 
 ## Proposed specification cases
 
@@ -291,10 +442,18 @@ before they are written as cases.
    the vector whole":
    `<graph><point name="P">(0,0)</point><vector name="h" tail="$P"
    head="$P+(2,1)"/></graph>`; drag `h` by its tail to (1,1): tail (1,1),
-   head (3,2); by its head to (5,5): tail (3,4), head (5,5).
-2. **`vector.drag`**: the three existing expected failures (#3433, #3434,
+   head (3,2); then by its head to (5,5): tail (3,4), head (5,5).
+2. **`vector.drag`**: "an end on a grid, in a vector written with its
+   displacement, snaps, and the other end stays":
+   `<graph><point name="Q">(4,1)<constrainToGrid dx="5" dy="3"/></point>
+   <vector name="v" head="$Q" displacement="(1,1)"/></graph>`; at load
+   tail (4,−1), head (5,0); drag `v` by its head to (2,3): head (0,3),
+   tail (4,−1). And the tail form: `tail="$P"` with `P` on the grid,
+   (5,0)→(6,1); drag the tail to (−3,−9): tail (−5,−9), head (6,1). To be
+   measured.
+3. **`vector.drag`**: the three existing expected failures (#3433, #3434,
    #3443) pass; no new case.
-3. **INTERACTION-1.4**: "a rigid polygon dragged by one vertex, another
+4. **INTERACTION-1.4**: "a rigid polygon dragged by one vertex, another
    on a grid, ends in a turn the grid accepts":
    `<graph><point name="A">(0,0)<constrainToGrid dx="1" dy="1"/></point>
    <polygon name="pg" rigid vertices="$A (4,0) (0,3)"/></graph>`; drag
@@ -302,13 +461,13 @@ before they are written as cases.
    to the grid point (3,1) it lands on is exact (both are 5/3 from the
    centroid), so the vertices end at (3,1), (−0.2,3.4), (1.2,−1.4). To be
    measured against the JavaScript core.
-4. **INTERACTION-1.4**: "a rigid polygon with a fixed vertex doesn't turn":
+5. **INTERACTION-1.4**: "a rigid polygon with a fixed vertex doesn't turn":
    the same with `<point name="A" fixed>(0,0)</point>`; drag vertex 2 to
    (0,4): the vertices stay.
-5. **INTERACTION-1.4**: "a rigid polygon whose constraints accept no turn
+6. **INTERACTION-1.4**: "a rigid polygon whose constraints accept no turn
    doesn't move": `A` on a grid of spacing 10, the same drag; the vertices
    stay. To be measured.
-6. **INTERACTION-1.4** (or a new `polygon.reflect`): a rigid polygon with
+7. **INTERACTION-1.4** (or a new `polygon.reflect`): a rigid polygon with
    `allowReflection` reflected by its button flips; without it, nothing
    changes.
 
@@ -316,39 +475,37 @@ before they are written as cases.
 
 Each with the recommended answer.
 
-1. **Is the yield rule (an asked write beats an anchor's, per essential
-   cell) the behavior wanted, rather than the current core's first write
-   wins?** Recommended: yes. Where they differ (a tail written from its
-   own displacement) the specification leaves the result unspecified,
-   and "what the reader dragged lands" is the simpler rule to state.
+1. **Where a vector's definition ties its ends, the dragged end lands
+   where asked whenever the definition allows** (the `v4` row), rather
+   than the current core's place. Recommended: yes. The specification
+   leaves it unspecified, and it is the simpler rule to state.
 2. **Should a rigid one-vertex drag the constraints reject be refused
    whole (no motion), or fall back to letting the shape deform?**
    Recommended: refused, as INTERACTION-1.4 says. It is the rule that
-   costs the core least (no partial results to reason about).
-3. **A new refusal reason `unchanged` for a change the core accepted but
-   resolved to no write.** Recommended: yes, one reason for every such
-   cause; the diagnostics, not the reason, say which.
-4. **The requested props always in the diff.** Recommended: yes; the
+   costs the core least (no partial results to reason about). It means a
+   rigid shape with a vertex on a curve turns only rarely (see above).
+3. **The requested props always in the diff.** Recommended: yes; the
    alternative is a renderer convention (resync after every result), which
    the prototype half-follows today.
-5. **Reflection as a whole write, not a verb.** Recommended: yes, with
+4. **Reflection as a whole write, not a verb.** Recommended: yes, with
    the best-fit projection (4). If the best fit proves fragile for a
    nearly symmetric shape, a `trigger` on the polygon is the fallback,
    since ADR 0120's `trigger` already takes one component.
-6. **The number of this ADR.** 0124 is taken on another branch; renumber
+5. **The number of this ADR.** 0124 is taken on another branch; renumber
    at merge if 0125 is too.
 
 ## Migration
 
 1. Replace `write_prop` and `held_with` with a per-type declaration of
    anchors, renames and rule functions, beside the props.
-2. Give the inversion engine's origin a priority; keep anchors out of the
-   point group and the sticky pre-pass; make an anchor's drop silent. The
-   three `vector.md` expected failures should then pass.
-3. The rigid correction (4), with the polygon cases above, and the
-   best-fit projection for a whole write.
-4. `unchanged` in `RefusalReason`, and the requested props echoed in the
-   diff (`doenetml-core`'s `request`).
+2. Resolve anchors after the asked change: realize it, then invert the
+   anchors against the result, dropping any write to an essential cell it
+   wrote; keep anchors out of the point group and the sticky pre-pass;
+   make an anchor's drop silent. The three `vector.md` expected failures
+   should then pass, with the vector rows above as tests.
+3. The rigid correction (4), with the polygon rows above as tests, and
+   the best-fit projection for a whole write.
+4. The requested props echoed in the diff (`doenetml-core`'s `request`).
 5. With #3369: move `actions.ts`'s remaining rules (line by direction,
    regular polygon, rectangle) into the declarations, then delete it at
    ADR 0120's step 9.
