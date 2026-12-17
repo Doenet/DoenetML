@@ -16,7 +16,12 @@ import type {
 } from "@doenet/doenetml-worker-rust";
 import type { FlatDastRootWithErrors } from "../../../doenetml-worker/src/CoreWorker";
 import type { DiagnosticRecord } from "@doenet/utils";
-import type { CallResult, FlatDastElementUpdate, Flags } from "../index";
+import type {
+    CallResult,
+    FlatDastElementUpdate,
+    FlatDastRoot,
+    Flags,
+} from "../index";
 import { CellsDocument, FATAL_PREFIX } from "./document";
 import { type CellsCoreHandle, cellsCoreHandle } from "./handle";
 import {
@@ -209,6 +214,7 @@ export class CellsSession {
         );
         this._throwIfFailed(result);
         this.doc = doc;
+        this.loadResult = result;
         this._generation = cellsCoreGeneration();
         // A state the core cannot restore (a document changed in a way it
         // cannot follow, ADR 0017) is never applied: the document loaded
@@ -240,6 +246,22 @@ export class CellsSession {
                 .map((d) => ({ type: "warning" as const, message: d.message })),
             diagnostics,
         };
+    }
+
+    /** The loaded document's flat DAST, as the API returns it. */
+    flatDast(): FlatDastRoot {
+        return this._loaded("read the flat DAST").getFlatDast();
+    }
+
+    /** What the last load returned. */
+    loadResult: CallResult | undefined = undefined;
+
+    /** A call on the loaded document (ADR 0120's verbs and requests), its
+     * fatal result thrown as `_throwIfFailed` throws it. */
+    call(what: string, act: (doc: CellsDocument) => CallResult): CallResult {
+        const result = act(this._loaded(what));
+        this._throwIfFailed(result, { load: false });
+        return result;
     }
 
     /** The instance the loaded document belongs to (`cellsCoreGeneration`). */
