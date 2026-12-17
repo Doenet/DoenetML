@@ -1123,6 +1123,11 @@ pub struct ListProp {
     /// `written_by_action` is: an answer's `submittedIndices`, the list
     /// its submit records (ADR 0077, amended).
     pub written: &'static [&'static str],
+    /// A named sequence with a live length of its own, shorter than the
+    /// list's: (the sequence, the table prop holding its length). A
+    /// cobweb's `iterateValues` counts `numIterateValues`, not its
+    /// vertices; a `<repeat for>` over it iterates that many times.
+    pub sequence_lives: &'static [(&'static str, &'static str)],
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer

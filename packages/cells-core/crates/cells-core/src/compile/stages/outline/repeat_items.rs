@@ -77,20 +77,38 @@ impl Outlining<'_> {
                 }
                 continue;
             }
+            // Over a named sequence with a live length of its own (a
+            // cobweb's `iterateValues`), a number per entry.
+            let live_sequence = match self.ar.refs[p.index()].prop {
+                Some(rp) if rp.of == ty && self.ar.refs[p.index()].entries.is_empty() => {
+                    match (rp.sel, ty.def().list.as_ref()) {
+                        (PropSel::At(PropAt::Sequence(k)), Some(list)) => list
+                            .sequences
+                            .get(k)
+                            .is_some_and(|name| list.sequence_lives.iter().any(|(s, _)| s == name)),
+                        _ => false,
+                    }
+                }
+                _ => false,
+            };
             let names_list = match self.ar.refs[p.index()].prop {
                 None => true,
                 Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
             };
-            if !names_list {
+            if !names_list && !live_sequence {
                 continue;
             }
             // Over the value a math or a math input holds, a math value
             // per entry (ADR 0041, decision 2: inside the handle).
-            let item = match ty.def().item {
-                Some(item) => Some(item.ty),
-                None => ty
-                    .entry_row()
-                    .or_else(|| ty.handle_sel().map(|_| Role::MathValue.ty())),
+            let item = if live_sequence {
+                Some(crate::compile::stages::plan::item_type(EntryKind::Number))
+            } else {
+                match ty.def().item {
+                    Some(item) => Some(item.ty),
+                    None => ty
+                        .entry_row()
+                        .or_else(|| ty.handle_sel().map(|_| Role::MathValue.ty())),
+                }
             };
             if let Some(item) = item {
                 crate::compile::read::record_read(&mut self.work.reads, t, e, p);

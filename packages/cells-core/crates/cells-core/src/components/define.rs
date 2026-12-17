@@ -882,6 +882,7 @@ pub(crate) const fn sequence_only(
         live: None,
         quiet,
         written,
+        sequence_lives: &[],
     }
 }
 
@@ -1283,7 +1284,8 @@ macro_rules! component {
             $(capped: [$qx:ident, $qy:ident], live: $qlive:ident
                 $(, interactive: $qinteractive:literal)?
                 $(, rendered: $qrendered:literal)?
-                $(, sequences: [$($qseq:ident),+ $(,)?])? $(,)?)?
+                $(, sequences: [$($qseq:ident),+ $(,)?])?
+                $(, sequence_live: [$($qslseq:ident : $qsllive:ident),+ $(,)?])? $(,)?)?
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
@@ -1418,6 +1420,9 @@ macro_rules! component {
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
                     quiet: &[],
                     written: &[],
+                    sequence_lives: &[
+                        $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
+                    ],
                 }))?
                 $(.alternate_names(&[$((stringify!($afrom), stringify!($ato))),*]))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
