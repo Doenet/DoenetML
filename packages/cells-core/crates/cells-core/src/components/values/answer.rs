@@ -76,7 +76,17 @@ component! {
     }
     // Whether its inputs show and color correctness, which a renderer
     // reads from the answer (ADR 0094: inputs it reads by `forAnswer` too).
-    presentation { showCorrectness, colorCorrectness }
+    // How it shows its correctness and its check-work button, which a
+    // renderer reads (the current core's answer attributes).
+    presentation {
+        showCorrectness,
+        colorCorrectness,
+        colorInputsSeparately,
+        submitLabel,
+        submitLabelNoCorrectness,
+        forceFullCheckWorkButton,
+        forceSmallCheckWorkButton
+    }
     actions { submitAnswer: submit }
     machinery: Answer,
 }

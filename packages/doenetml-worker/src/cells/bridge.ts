@@ -240,12 +240,13 @@ export class CellsBridge {
 
     /** An element's props under the display flags: with `showCorrectness`
      * false, no credit (an answer's, an input's or a check work's), and
-     * nothing just submitted to color; a solution (or a given answer drawn
+     * `justSubmitted` kept, so a submission shows as saved; a solution (or a given answer drawn
      * as one) open for good under `"displayed"`. */
     _displayProps(type: string, c: number, props: Record<string, unknown>) {
+        // With showCorrectness false, no credit; `justSubmitted` stays, so
+        // a submission still shows as saved, as on the current core.
         if (!this.display.showCorrectness && "creditAchieved" in props) {
             delete props.creditAchieved;
-            if ("justSubmitted" in props) props.justSubmitted = false;
             props.showCorrectness = false;
         }
         if (

@@ -41,13 +41,12 @@ impl View {
     }
 
     /// An element's props under the flags: with `show_correctness` false,
-    /// no credit, and nothing just submitted to color; a solution open for
-    /// good under `Displayed`, as is a given answer drawn as one.
+    /// no credit, while `justSubmitted` stays, so a submission still shows
+    /// as saved, as on the current core (nothing is colored: the credit is
+    /// withheld); a solution open for good under `Displayed`, as is a given
+    /// answer drawn as one.
     pub(super) fn display_props(&self, doc: &Document, c: CompIdx, props: &mut Props) {
         if !self.flags.show_correctness && props.remove("creditAchieved").is_some() {
-            if props.contains_key("justSubmitted") {
-                props.insert("justSubmitted".into(), false.into());
-            }
             props.insert("showCorrectness".into(), false.into());
         }
         if reveals_on_request(doc, c)
