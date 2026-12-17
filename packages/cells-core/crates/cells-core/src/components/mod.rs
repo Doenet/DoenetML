@@ -1829,8 +1829,10 @@ mod tests {
         // added `content_nodes`, `content_math`, `written_attr_nodes`,
         // `written_attr_text` and `parent_flag`: a `<cell>`'s content read
         // as text, math and a number, its `prefill` read when it holds
-        // nothing, and whether its row is a header.
-        const PLAN_CTX_METHODS: usize = 79;
+        // nothing, and whether its row is a header. #2866 added
+        // `sole_literal_text`, a label written as one literal text, a
+        // given value a change through `$P.label` sets.
+        const PLAN_CTX_METHODS: usize = 80;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
