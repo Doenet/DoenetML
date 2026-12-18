@@ -36,9 +36,7 @@ their cases; a statement here names the principle:
   that can change (DIAGNOSTICS-2.2).
 
 Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
-`NaN`, of infinities or of complex numbers gives (#3501); and whether plain text that reads as an
-expression, written beside a text, is the characters as written or a math turned into text
-(`<text>2x</text> = 2x`, `2x ∈ <text>a2xb</text>`), on which the cores differ (#3560).
+`NaN`, of infinities or of complex numbers gives (#3501).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean is the
 word `true` or `false`, and a reference check is a reference's exact `value`.
@@ -190,10 +188,9 @@ expect: { shows: "true|true|false|true|true" }
 ### boolean.compare-text: a text compares as text, exactly
 
 **Statement.** In a comparison with a text on one side, the other side is read as a text too: plain
-text written there is a text, so `$t = 1` holds when the text `t` is `1`, and
-`<text>true</text> = true` holds. Whether plain text that reads as an expression (`2x`, `x+1`) is
-its characters as written or a math turned into text is open (#3560), and the cases here use words
-and numbers. Two texts are equal when they are the same characters, letter
+text written there is a text of its characters as written, even where it reads as an expression, so
+`$t = 1` holds when the text `t` is `1`, `<text>true</text> = true` and `<text>2x</text> = 2x`
+hold, and `<text>2 x</text> = 2x` and `<text>x+1</text> = x + 1` don't. Two texts are equal when they are the same characters, letter
 case included, compared by their trimmed values with each run of spaces one space (VALUES-2.10); `!=`
 holds when `=` doesn't. Ordering a text against a number never holds (VALUES-1.4). Texts written side
 by side on one side of a comparison are one text, joined as written, as a `<text>`'s content is:
@@ -202,7 +199,8 @@ is `hellothere`. A text is one value, never split at commas: it equals a list of
 list has exactly one entry, that text, so `<text>a, b</text>` doesn't equal a list of `a` and `b`.
 `∈` with a text on the right holds when what is on the left occurs in the text, as a run of its
 characters, and `∉` when it doesn't: with `abc` a text, `b ∈ abc` and `ab ∈ abc` hold, and `ac ∈ abc`
-and `d ∈ abc` don't. Letter case counts unless `caseInsensitiveMatch` (boolean.case-insensitive):
+and `d ∈ abc` don't; plain text on the left is its characters as written, so `2x ∈ <text>a2xb</text>`
+holds and `2x ∈ <text>a2 xb</text>` doesn't. Letter case counts unless `caseInsensitiveMatch` (boolean.case-insensitive):
 `B ∈ abc` holds only with it. This stands in for a way to ask whether a text holds a word, until
 there is one (#3555). With `⊂` or `⊃`, a text stays one entry, never split into its characters or
 words: `<text>b</text> ⊂ <text>abc</text>` and `<text>abc</text> ⊃ <text>b</text>` don't hold,
@@ -222,6 +220,47 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "false|false|true|false" }
+```
+
+```yaml case
+name: plain text beside a text is a text of its characters as written, even where it reads as an expression
+doenetML: |
+    <textInput name="ti" prefill="2x"/><p name="p"><boolean>$ti = 2x</boolean>|<boolean>2x = $ti</boolean></p>
+    <p><boolean><text>2x</text> = 2x</boolean>|<boolean><text>2 x</text> = 2x</boolean>|<boolean>2x = <text>2x</text></boolean>|<boolean><text>x+1</text> = x+1</boolean>|<boolean><text>x+1</text> = x + 1</boolean>|<boolean><text>1/2</text> = 1/2</boolean>|<boolean><text>2x</text> != 2x</boolean>|<boolean><text>2x</text> = 2y</boolean></p>
+expect: { shows: "[2x] true|true true|false|true|true|false|true|false|false" }
+steps:
+    - do: typeText
+      name: ti
+      value: "2 x"
+      expect:
+          showsOf:
+              - { name: p, shows: "false|false" }
+expectedFailures:
+    js:
+        ref: "#3560"
+        reason: "plain text that reads as an expression is a math turned into text, 2 x: false|false false|true|false|false|false|false|true|false, and true|true once 2 x is typed"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeText): p shows"
+```
+
+```yaml case
+name: plain text on the left of a membership in a text is its characters as written
+doenetML: |
+    <p><boolean>2x elementof <text>a2xb</text></boolean>|<boolean>2x elementof <text>a2 xb</text></boolean>|<boolean>2x notelementof <text>a2xb</text></boolean>|<boolean>x+1 elementof <text>(x+1)^2</text></boolean>|<boolean>2 x elementof <text>a2 xb</text></boolean></p>
+expect: { shows: "true|false|false|true|true" }
+expectedFailures:
+    js:
+        ref: "#3560"
+        reason: "plain text that reads as an expression is a math turned into text: false|true|true|false|true"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3541"
+        reason: "a text in a membership is unsupported: an error"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case

@@ -422,10 +422,10 @@ blanks will allow the `<boolean>{:dn}` to evaluate to `true`.
 
 
 ```doenet-example
-<p><mathInput name="mi1"><label>Enter a number within <m>1\%</m> of <m>100</m></label></mathInput></p>
+<p><mathInput name="mi1"><label>Enter a number that differs from <m>100</m> by at most <m>1\%</m> of the larger of the two</label></mathInput></p>
   <boolean allowedErrorInNumbers="0.01">$mi1 = 100</boolean>
 
-<p><mathInput name="mi2"><label>Enter a number within <m>10\%</m> of <m>100</m></label></mathInput></p>
+<p><mathInput name="mi2"><label>Enter a number that differs from <m>100</m> by at most <m>10\%</m> of the larger of the two</label></mathInput></p>
   <boolean allowedErrorInNumbers="0.1">$mi2 = 100</boolean>
 ```
 

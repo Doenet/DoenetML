@@ -24,7 +24,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     Record<string, NamedFailure>
 > = {
     js: {
-        "reference/boolean.mdx#2625b59e0e": {
+        "reference/boolean.mdx#a123486f81": {
             ref: "#374",
             reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
             fails: ["after step 3 (typeMath): shows"],
@@ -62,7 +62,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "unexpected error cells-unsupported at",
             ],
         },
-        "reference/boolean.mdx#2625b59e0e": {
+        "reference/boolean.mdx#a123486f81": {
             ref: "#374",
             reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
             fails: ["after step 3 (typeMath): shows"],
