@@ -61,12 +61,6 @@ an attribute in error).
 name: a number attribute written as text is read as math
 doenetML: <number displayDigits="2+2">1.23456</number>
 expect: { shows: "1.235" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'displayDigits="2+2" is not read as 4: shows the default digits'
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
