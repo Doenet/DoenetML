@@ -941,17 +941,11 @@ expectedFailures:
             - "after step 8 (typeText): shows"
     cells:
         ref: "#3552"
-        reason: "the input shows the boolean as nothing or as document, and takes 1 and 0, not the words"
+        reason: "a boolean bound into a text input is not converted, so the input is refused"
         fails:
             - "after the load: shows"
-            - "after step 1 (typeText): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
-            - "after step 5 (typeText): shows"
-            - "after step 6 (typeText): shows"
-            - "after step 7 (typeText): shows"
-            - "after step 8 (typeText): shows"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -987,9 +981,9 @@ expectedFailures:
             - "after step 1 (typeText): $b is"
     cells:
         ref: "#3552"
-        reason: "the input takes no words (#3552), and lang is not read on a document (#3537)"
+        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552), and lang is not read on a document (#3537)"
         fails:
-            - "after step 1 (typeText): $b is"
-            - "after step 3 (typeText): $b is"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
             - "unexpected error cells-unsupported-attribute"
 ```

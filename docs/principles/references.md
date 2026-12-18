@@ -532,7 +532,7 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<text>$g</text>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$g</text>"'
 ```
 
 ```yaml case
@@ -2011,11 +2011,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a bare reference to a line in a text is an error, no default prop"
+        reason: "a bare reference to a line in a text is refused: a line is not a text"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<text>$l</text>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$l</text>"'
 ```
 
 ```yaml case
