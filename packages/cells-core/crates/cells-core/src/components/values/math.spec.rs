@@ -114,7 +114,7 @@ spec! {
     case "a reading attribute bound to a reference is refused" {
         doenet r#"<booleanInput name="s"><label>s</label></booleanInput>
                   <math name="m" splitSymbols="$s">xyz</math>"#;
-        diagnostics["cells-banned"]
+        diagnostics["doenet-e0090"]
     }
 
     case "text the compile does not read is the engine's" {

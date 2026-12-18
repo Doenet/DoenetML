@@ -360,9 +360,10 @@ steps:
 **Rule.** An attribute that says what type a component's values are (`type` on `<select>`,
 `<sequence>`, `<repeat>`, `<sort>`, `<list>`, `<answer>`, `<updateValue>`, …), which tag to take
 (`<collect componentType>`, `<dataFrame columnTypes>`), which property to read
-(`<sort sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`),
-or how a `<math>` reads its content (`format`, `splitSymbols`, `functionSymbols`) is read when the
-document loads, before any reference. A reference there is an error at the
+(`<sort sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`,
+`<mathInput list>`), or how a `<math>` reads its content (`format`, `splitSymbols`,
+`functionSymbols`), and a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
+`parseScientificNotation`, `unionFromU`), is read when the document loads, before any reference. A reference there is an error at the
 attribute: `type="$t"` and `componentType="$t"` are errors alike, and the tag is made without
 the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched exactly
 (NAMES-1.1): `type="Text"` is applied as `text` with a warning for one release, as
@@ -391,7 +392,7 @@ type is named.
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take
 a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
 takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols` and `functionSymbols` take a
-reference).
+reference), #3629 (a `<mathInput>`'s reading settings take a reference).
 
 **Cases.**
 
@@ -401,12 +402,6 @@ doenetML: <text name="t">text</text><select type="$t">a b</select>
 expect:
     diagnostics:
         - { level: error, marks: type="$t", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no error: the reference is read"
-        fails:
-            - 'after the load: no error at "type=\"$t\""'
 ```
 
 ```yaml case
@@ -415,13 +410,6 @@ doenetML: <text name="p">x</text><sort sortByProp="$p"><point>(2,1)</point><poin
 expect:
     diagnostics:
         - { level: error, marks: sortByProp="$p", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the error is at the whole tag, not the attribute"
-        fails:
-            - 'after the load: no error at "sortByProp=\"$p\""'
-            - 'after the load: unexpected error cells-banned at "<sort sortByProp=\"$p\"><point>(2,1)</'
 ```
 
 ```yaml case
@@ -437,7 +425,7 @@ expectedFailures:
         fails:
             - 'after the load: no error at "componentType=\"$t\""'
     cells:
-        ref: "#3163"
+        ref: "#3625"
         reason: "the error is at the whole tag, not the attribute"
         fails:
             - 'after the load: no error at "componentType=\"$t\""'
@@ -456,12 +444,6 @@ expectedFailures:
         reason: "selectMultiple takes a reference"
         fails:
             - 'after the load: no error at "selectMultiple=\"$b\""'
-    cells:
-        ref: "#3163"
-        reason: "the error is at the whole tag, not the attribute"
-        fails:
-            - 'after the load: no error at "selectMultiple=\"$b\""'
-            - 'after the load: unexpected error cells-banned at "<choiceInput selectMultiple=\"$b\"><'
 ```
 
 ```yaml case
@@ -486,15 +468,9 @@ expectedFailures:
             - 'after the load: no error at "functionSymbols=\"$f\""'
     cells:
         ref: "#3482"
-        reason: "the error is at the whole tag, and the math isn't made"
+        reason: "the math isn't made: its error box stands in its place"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "format=\"$t\""'
-            - 'after the load: no error at "splitSymbols=\"$b\""'
-            - 'after the load: no error at "functionSymbols=\"$f\""'
-            - 'after the load: unexpected error cells-banned at "<math format=\"$t\">'
-            - 'after the load: unexpected error cells-banned at "<math splitSymbols=\"$b\">'
-            - 'after the load: unexpected error cells-banned at "<math functionSymbols=\"$f\">'
 ```
 
 ```yaml case
