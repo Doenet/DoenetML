@@ -138,7 +138,7 @@ describe("reads", () => {
     });
 
     it("refuses a property a pruned document does not compute, and reads it unpruned", () => {
-        const source = `<math name="n">5</math>`;
+        const source = `<number name="n">5</number>`;
         const rendering = core.createDocument();
         rendering.load({ source });
         const n = rendering.resolvePath("n");
@@ -146,15 +146,17 @@ describe("reads", () => {
         const idx = n.component.component;
         // What a renderer reads is computed.
         expect(rendering.readProperties(idx, ["value"])).toEqual({ value: 5 });
-        // A property no renderer reads is not, and is refused by name: a
-        // `<math>`'s `numDimensions`.
-        expect(() => rendering.readProperties(idx, ["numDimensions"])).toThrow(
+        // Some property no renderer reads is not, and is refused by name.
+        // A `<number>`'s `fixed` and `fixLocation` are, outside a graph.
+        const names = ["fixed", "fixLocation"];
+        expect(() => rendering.readProperties(idx, names)).toThrow(
             /pruned[^]*render: false/,
         );
         const reading = core.createDocument({ render: false });
         reading.load({ source });
-        expect(reading.readProperties(idx, ["numDimensions"])).toEqual({
-            numDimensions: 1,
+        expect(reading.readProperties(idx, names)).toEqual({
+            fixed: false,
+            fixLocation: false,
         });
         rendering.dispose();
         reading.dispose();
@@ -427,17 +429,19 @@ describe("property requests", () => {
         doc.dispose();
     });
     it("keeps an edit typed apart from the value until it is entered", () => {
-        const doc = core.createDocument();
-        doc.load({
-            source: `<textInput name="ti"/><mathInput name="mi"/><text name="t">$ti</text>`,
-        });
+        const source = `<textInput name="ti"/><mathInput name="mi"/><text name="t">$ti</text>`;
+        const shown = core.createDocument();
+        shown.load({ source });
+        const doc = core.createDocument({ render: false });
+        doc.load({ source });
         const [ti, mi, t] = ["ti", "mi", "t"].map((p) => idOf(doc, p));
-        expect(names(element(doc, ti).data.writable)).toContain(
+        expect(names(element(shown, ti).data.writable)).toContain(
             "immediateValue",
         );
-        expect(names(element(doc, mi).data.writable)).toContain(
+        expect(names(element(shown, mi).data.writable)).toContain(
             "immediateValue",
         );
+        shown.dispose();
         const typed = doc.request([
             { component: ti, prop: "immediateValue", value: "hel" },
             { component: mi, prop: "immediateValue", value: "x+" },

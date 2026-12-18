@@ -209,9 +209,13 @@ export class CellsDocument implements DoenetDocument {
      * document, so a reload keeps the ids the viewer holds. */
     readonly _salt = Math.random();
 
-    constructor(core: CellsCoreHandle, render: boolean) {
+    /** Whether it computes only what its renderers and graders read. */
+    readonly _prune: boolean;
+
+    constructor(core: CellsCoreHandle, render: boolean, prune = render) {
         this._core = core;
         this._render = render;
+        this._prune = render && prune;
     }
 
     // --- Changes --------------------------------------------------------
@@ -660,7 +664,7 @@ export class CellsDocument implements DoenetDocument {
             // A document that renders computes only what its renderers and
             // graders read: a property nothing reads is not computed, and is
             // refused rather than read stale.
-            if (this._render && !this._computed(bridge, c, name)) {
+            if (this._prune && !this._computed(bridge, c, name)) {
                 pruned.push(name);
                 continue;
             }
@@ -1134,7 +1138,7 @@ export class CellsDocument implements DoenetDocument {
             // computes every prop.
             // and so does one with references to show, which read cells
             // nothing of the document reads.
-            prune: this._render && this._references.sites.length === 0,
+            prune: this._prune && this._references.sites.length === 0,
             words: words.core,
             sites: this._references.sites,
         };

@@ -1,5 +1,5 @@
 a logistic cobweb, vertices placed, attracted and graded: cells 434 · essential 41 · constant 41 · instrs 133 · components 24
-a bad initial point, locked to the solution: cells 342 · essential 9 · constant 76 · instrs 57 · components 23
+a bad initial point, locked to the solution: cells 339 · essential 9 · constant 76 · instrs 54 · components 23
 more points than a cobweb holds: cells 330 · essential 6 · constant 76 · instrs 48 · components 22
 a vertex with no numeric value is never marked correct: cells 257 · essential 10 · constant 31 · instrs 14 · components 7
 without an initial point, the first vertex is its own: cells 261 · essential 10 · constant 31 · instrs 18 · components 7

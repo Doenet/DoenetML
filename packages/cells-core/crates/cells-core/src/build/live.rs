@@ -73,7 +73,7 @@ impl SlotCells {
             for pi in 0..np {
                 if sticky
                     || ty.is_root_prop(np, pi)
-                    || (rendered[c.index()] && ty.is_read_when_rendered(np, pi))
+                    || (rendered[c.index()] && ty.is_rendered_prop(np, pi))
                 {
                     stack.push(self.cell_of(x.slots().slot(c, pi)));
                 }

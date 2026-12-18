@@ -1138,17 +1138,6 @@ impl ComponentType {
         self.is_marked(n_props, pi, |d| d.rendered, |l| l.rendered) && !self.is_quiet(n_props, pi)
     }
 
-    /// Whether prop `pi` is computed for a rendered element: a rendered
-    /// prop, or the `fixed` or `fixLocation` of a graphical object or of
-    /// one a reader changes (an input, a graph's axes), which the core's
-    /// view reads for whether a drag may move it (`movable`) and the core
-    /// API for why a request is refused.
-    pub fn is_read_when_rendered(self, n_props: usize, pi: usize) -> bool {
-        self.is_rendered_prop(n_props, pi)
-            || ((self.hold_prop(0) == Some(pi) || self.hold_prop(1) == Some(pi))
-                && (self.is_graphical() || (0..n_props).any(|p| self.is_input_prop(n_props, p))))
-    }
-
     /// Whether prop `pi` of an element with `n_props` public props is in
     /// a named sequence of its list that no renderer reads
     /// ([`ListProp::quiet`]).
