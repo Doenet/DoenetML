@@ -1,0 +1,512 @@
+# `<boolean>`
+
+What a `<boolean>` does: how its content becomes `true` or `false`, how it compares maths, texts,
+booleans and lists, what its comparison settings do, what its properties are, and how it takes a
+change. This is a tag spec ([README](README.md)): each statement has an id from what it says,
+`boolean.compare`, and under it the cases that check it, run on the JavaScript core and the cells
+core. What every value shares is stated by the principles, and checked there, with booleans among
+their cases; a statement here names the principle:
+
+- a boolean is `true` or `false`, never blank; a comparison with a blank operand is `false`, each
+  negated relation the negation of its relation, and a blank operand of `not`, `and` or `or` isn't
+  true (VALUES-1.3); `isblank()` (VALUES-2.5);
+- a number, a math, a text, a point or a vector is not a boolean, nor a boolean a number: where one
+  is read as the other it is a type mix, a blank with a warning, so the boolean is `false`
+  (VALUES-1.4); `true`, `false`, the operator words and the tests `isblank()`, `isnumber()` and
+  `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6); `isnumber()` reads the
+  expression as written (VALUES-2.9);
+- a reference read in its content acts as its value written there (VALUES-1.1), and what is written
+  inside it is part of its value (VALUES-1.5);
+- membership and containment, and sets compared as sets, with a lone value never a set
+  (ANSWERS-1.6);
+- a text is compared by its trimmed value, its runs of spaces one space (VALUES-2.10); an empty
+  text is the empty string, which equals itself (VALUES-2.4);
+- an extend of a boolean is the same boolean, and an attribute written on it replaces the source's
+  (REFERENCES-1.2, REFERENCES-1.5); a boolean made from a number or a text by `extend` is an error,
+  and a text made from a boolean is its word (REFERENCES-2.2);
+- a property with an attribute's name is the attribute's value (PROPERTIES-2.1);
+- an input bound to a boolean shows it and changes it (INTERACTION-1.1), a condition runs backward
+  only as INTERACTION-2.2 says, and an `<updateValue>` sets it as an input would (ACTIONS-1.2,
+  ACTIONS-1.3); a reload keeps the change (SAVING-2.1).
+
+Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
+`NaN`, of infinities or of complex numbers gives (#3501); what a boolean is whose content is a word,
+a symbol or a blank, or doesn't parse (`<boolean>x</boolean>`, `<boolean>ture</boolean>`,
+`<boolean>2+ = 3</boolean>`: #3540); how texts written side by side, a text against a list, and
+membership in a text compare (#3541); whether an interval is a set in a membership or a containment
+(#3542); and which texts a boolean takes when a text is written to it (#3543).
+
+A result reads as the principle cases do: `shows` is what the document shows, where a boolean is the
+word `true` or `false`, and a reference check is a reference's exact `value`.
+
+## The value
+
+### boolean.content: `true` or `false` in any case, a condition, or nothing, which is `false`
+
+**Statement.** The content of a `<boolean>` is `true` or `false`, written in any case and with any
+spaces around it (VALUES-1.4: they are keywords), or a condition: a comparison (boolean.compare) or
+logic over booleans (boolean.logic). A `<boolean>` with no content, or only spaces, is `false`. A
+`<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1).
+
+```yaml case
+name: true and false in any case, with spaces around them
+doenetML: |
+    <p><boolean name="a">true</boolean>|<boolean name="b">trUe</boolean>|<boolean>  true    </boolean>|<boolean name="d">FALSE</boolean>|<boolean>false</boolean></p>
+expect:
+    shows: "true|true|true|false|false"
+    references:
+        - { ref: $a, value: true }
+        - { ref: $b, value: true }
+        - { ref: $d, value: false }
+```
+
+```yaml case
+name: a boolean with no content is false, and one written as the whole content is its value
+doenetML: |
+    <p><boolean name="e"/>|<boolean></boolean>|<boolean> </boolean>|<boolean name="w"><boolean>true</boolean></boolean>|<boolean><boolean>false</boolean></boolean></p>
+expect:
+    shows: "false|false|false|true|false"
+    references:
+        - { ref: $e, value: false }
+        - { ref: $w, value: true }
+```
+
+### boolean.logic: `not`, `and` and `or`, with brackets; `not` binds first, then `and`, then `or`
+
+**Statement.** A condition combines booleans with `not`, `and` and `or`, which mean what they mean in
+logic, and brackets group them. Without brackets, `not` applies to what follows it first, then
+`and` joins, then `or`: `not true or true` is `(not true) or true`, `true`, and
+`false and false or true` is `(false and false) or true`, `true`. The words are keywords, in any
+case (VALUES-1.6); a blank operand isn't true (VALUES-1.3).
+
+```yaml case
+name: not, and, or and brackets
+doenetML: |
+    <p><boolean>not false</boolean>|<boolean>true and not false</boolean>|<boolean>not true or not false</boolean>|<boolean>not not true</boolean>|<boolean>not(true and false)</boolean>|<boolean>not(not true and not false)</boolean>|<boolean>true and false</boolean>|<boolean>not true or false</boolean></p>
+expect: { shows: "true|true|true|true|true|true|false|false" }
+```
+
+```yaml case
+name: not binds first, then and, then or
+doenetML: |
+    <p><boolean>not true or true</boolean>|<boolean>not (true or true)</boolean>|<boolean>true or false and false</boolean>|<boolean>(true or false) and false</boolean>|<boolean>false and false or true</boolean>|<boolean>false and (false or true)</boolean></p>
+expect: { shows: "true|false|true|false|true|false" }
+```
+
+## Comparisons
+
+### boolean.compare: a comparison compares maths as maths, and booleans as booleans
+
+**Statement.** `=`, `!=`, `<`, `>`, `<=` and `>=` between maths compare them as mathematical
+expressions: `=` holds when they are equal as expressions, whatever the form they are written in
+(`xy = x*y`, `x+x = 2x`, `(x+1)^2 = x^2+2x+1`, a relation and an equivalent one), and `!=` when `=`
+doesn't. Functions in them are evaluated (`mod`, `floor`, `abs`, `cos`), and a symbol written with
+arguments is a function of them, so `(f(a)-g(b))(x)` equals `(g(b)-f(a))(-x)`. A math or a number
+written in the content, or read by reference, is an operand (VALUES-1.5, VALUES-1.1), and a number
+compares with a math by its value: `<number>5</number> = <math>5</math>` holds. A comparison follows
+the values it reads as they change. Booleans compare as booleans:
+`<boolean>false</boolean> != true` holds. Sets: ANSWERS-1.6; texts: boolean.compare-text; lists:
+boolean.lists.
+
+```yaml case
+name: maths are equal when they are equal as expressions
+doenetML: |
+    <p><boolean>3+1 > 1</boolean>|<boolean>xy = x*y</boolean>|<boolean><math>xy</math> = xy</boolean>|<boolean>x+x = 2x</boolean>|<boolean>(x+1)^2 = x^2+2x+1</boolean>|<boolean>x = y</boolean>|<boolean>x != y</boolean>|<boolean><math>1</math> &lt; <math>3</math></boolean>|<boolean>1 &lt;= 1</boolean>|<boolean>2 >= 3</boolean>|<boolean><math>1 > 2</math> = <math>2 &lt; 1</math></boolean></p>
+    <p><boolean><number>5</number> = <math>5</math></boolean>|<boolean><number>3</number> != 1 and <boolean>true</boolean></boolean>|<boolean><number>3</number> != 1 and <boolean>true</boolean> and <number>4</number> = <math>4</math></boolean></p>
+expect: { shows: "true|true|true|true|true|false|true|true|true|false|true true|true|true" }
+```
+
+```yaml case
+name: a comparison follows the values it reads
+doenetML: |
+    <mathInput prefill="1" name="i"/><p><boolean>mod($i,2) = 1</boolean>|<boolean>abs(cos(pi*$i/2)) &lt; 10^(-12)</boolean>|<boolean>(-1)^$i = 1</boolean>|<boolean>floor(($i+1)/2) = ceil(($i-1)/2)</boolean></p>
+expect: { shows: "[1] true|true|false|false" }
+steps:
+    - do: typeMath
+      name: i
+      value: "4"
+      expect: { shows: "[4] false|false|true|true" }
+    - do: typeMath
+      name: i
+      value: "-7"
+      expect: { shows: "[-7] true|true|false|false" }
+```
+
+```yaml case
+name: a symbol written with arguments is a function
+doenetML: |
+    <p><boolean><math>(f(a)-g(b))(x)</math> = <math>(g(b)-f(a))(-x)</math></boolean>|<boolean><math>(f(a)-g(f))(x)</math> = <math>(g(f)-f(a))(-x)</math></boolean>|<boolean><math>(f_3(a)-g_2(b))(x)</math> = <math>(g_2(b)-f_3(a))(-x)</math></boolean>|<boolean><math>(f^3(a)-g^2(b))(x)</math> = <math>(g^2(b)-f^3(a))(-x)</math></boolean></p>
+    <p><boolean><math>(f(a)-g(b))(x)</math> = <math>(f(b)-g(a))(-x)</math></boolean>|<boolean><math>(f(a)-g(f))(x)</math> = <math>(f(g)-g(a))(-x)</math></boolean>|<boolean><math>(f_3(a)-g_2(b))(x)</math> = <math>(g_3(b)-f_2(a))(-x)</math></boolean>|<boolean><math>(f^3(a)-g^2(b))(x)</math> = <math>(g^3(b)-f^2(a))(-x)</math></boolean></p>
+expect: { shows: "true|true|true|true false|false|false|false" }
+```
+
+```yaml case
+name: booleans compare as booleans
+doenetML: |
+    <p><boolean><boolean>true</boolean> = true</boolean>|<boolean><boolean>false</boolean> != true</boolean>|<boolean>true = false</boolean>|<boolean>true = true</boolean>|<boolean><boolean>false</boolean> = false</boolean></p>
+expect: { shows: "true|true|false|true|true" }
+```
+
+### boolean.compare-text: a text compares as text, exactly
+
+**Statement.** In a comparison with a text on one side, the other side is read as a text too: plain
+text written there is the text as written, so `$t = 1` holds when the text `t` is `1`, and
+`<text>true</text> = true` holds. Two texts are equal when they are the same characters, letter
+case included, compared by their trimmed values with each run of spaces one space (VALUES-2.10); `!=`
+holds when `=` doesn't. Ordering a text against a number never holds (VALUES-1.4). How texts written
+side by side, a text against a list of texts, and membership in a text compare is open (#3541).
+
+```yaml case
+name: a text compares as text, and plain text beside it is a text
+doenetML: |
+    <textInput name="ti" prefill="1"/><p name="p"><boolean>$ti = 1</boolean>|<boolean>$ti = <text>1</text></boolean>|<boolean>$ti != 1</boolean>|<boolean>1 = $ti</boolean></p>
+    <p><boolean><text>hello</text> = hello</boolean>|<boolean><text>hello there</text> = hellothere</boolean>|<boolean><text>one Word</text> = <text>One word</text></boolean>|<boolean><text>hello</text> != hello</boolean>|<boolean><text>true</text> = true</boolean></p>
+expect: { shows: "[1] true|true|false|true true|false|false|false|true" }
+steps:
+    - do: typeText
+      name: ti
+      value: three
+      expect:
+          showsOf:
+              - { name: p, shows: "false|false|true|false" }
+```
+
+### boolean.symbolic-equality: `symbolicEquality` compares as written, and `simplifyOnCompare` and `expandOnCompare` say what is done first
+
+**Statement.** With `symbolicEquality`, two maths are equal only when they are written the same, so
+`x+x = 2x` and `y+x = x+y` don't hold; a reference read in one is its value written there
+(VALUES-1.1), so `-$n` where `n` is `-5` is `-(-5)`, not `5`. `simplifyOnCompare` says what is
+simplified on both sides first: `full` (also written as the attribute alone, or `true`) simplifies
+them, `numbers` combines their numbers and puts their terms in order, `numbersPreserveOrder`
+combines numbers and keeps the order, `normalizeOrder` only puts their terms in order, and `none`
+(or `false`, the default) does nothing. Under `symbolicEquality`, `expandOnCompare` expands both
+sides first, so `(x+1)^2 = x^2+2x+1` holds. An attribute written on an extend replaces the source's (REFERENCES-1.5),
+and `$b.simplifyOnCompare` is the level, as text (PROPERTIES-2.1, boolean.properties).
+
+```yaml case
+name: symbolicEquality compares as written, and simplifyOnCompare simplifies first
+doenetML: |
+    <p><boolean symbolicEquality>x+x = 2x</boolean>|<boolean symbolicEquality simplifyOnCompare>x+x = 2x</boolean>|<boolean symbolicEquality simplifyOnCompare="full">x+x = 2x</boolean>|<boolean symbolicEquality simplifyOnCompare="true">x+x = 2x</boolean>|<boolean symbolicEquality simplifyOnCompare="false">x+x = 2x</boolean>|<boolean symbolicEquality simplifyOnCompare="none">x+x = 2x</boolean>|<boolean>x+x = 2x</boolean></p>
+expect: { shows: "false|true|true|true|false|false|true" }
+```
+
+```yaml case
+name: the levels of simplifyOnCompare
+doenetML: |
+    <p><boolean symbolicEquality>x+1+2 = x+3</boolean>|<boolean symbolicEquality simplifyOnCompare="numbers">x+1+2 = x+3</boolean>|<boolean symbolicEquality simplifyOnCompare="numbersPreserveOrder">x+1+2 = x+3</boolean>|<boolean symbolicEquality simplifyOnCompare="normalizeOrder">x+1+2 = x+3</boolean>|<boolean symbolicEquality simplifyOnCompare="numbers">x+x = 2x</boolean></p>
+    <p><boolean symbolicEquality>y+x = x+y</boolean>|<boolean symbolicEquality simplifyOnCompare="normalizeOrder">y+x = x+y</boolean>|<boolean symbolicEquality simplifyOnCompare="numbers">y+x = x+y</boolean>|<boolean symbolicEquality simplifyOnCompare="numbersPreserveOrder">y+x = x+y</boolean>|<boolean symbolicEquality simplifyOnCompare="normalizeOrder">x+x = 2x</boolean></p>
+expect: { shows: "false|true|true|false|false false|true|true|false|false" }
+```
+
+```yaml case
+name: expandOnCompare expands first
+doenetML: |
+    <p><boolean symbolicEquality>(x+1)^2 = x^2+2x+1</boolean>|<boolean symbolicEquality simplifyOnCompare>(x+1)^2 = x^2+2x+1</boolean>|<boolean symbolicEquality expandOnCompare>(x+1)^2 = x^2+2x+1</boolean>|<boolean symbolicEquality expandOnCompare>(x+1)(x+2) = x^2+3x+2</boolean>|<boolean symbolicEquality expandOnCompare>(x+1)^2 = x^2+2x+2</boolean>|<boolean symbolicEquality simplifyOnCompare>x^2+x+x+1 = x^2+2x+1</boolean></p>
+expect: { shows: "false|false|true|true|false|true" }
+```
+
+```yaml case
+name: simplifyOnCompare compares a math with its simplified copy
+doenetML: |
+    <p><boolean simplifyOnCompare symbolicEquality><math>-5e^(-t)</math> = <math simplify>-5e^(-t)</math></boolean>|<boolean simplifyOnCompare symbolicEquality><math name="orig">-5e^(-t)</math> = <math extend="$orig.value" simplify/></boolean>|<boolean symbolicEquality><math>-5e^(-t)</math> = <math simplify>-5e^(-t)</math></boolean></p>
+expect: { shows: "true|true|false" }
+```
+
+```yaml case
+name: under symbolicEquality a reference is its value written there, signs included
+doenetML: |
+    <setup><math name="p5">5</math><math name="p5x">5x</math><math name="n5">-5</math><math name="n5b">-$p5</math><math name="nn5">-$n5</math><math name="nn5b">-$n5b</math><math name="n5x">-5x</math><math name="n5xb">-$p5x</math><math name="n5xc">$n5 x</math><math name="nn5x">-$n5x</math><math name="nn5xc">-$n5xc</math></setup>
+    <p><boolean symbolicEquality>$n5 = -5</boolean>|<boolean symbolicEquality>$n5b = -5</boolean>|<boolean symbolicEquality>$n5 = $n5b</boolean>|<boolean symbolicEquality>$nn5 = $nn5b</boolean>|<boolean symbolicEquality>$n5xb = -5x</boolean>|<boolean symbolicEquality>$n5xc = -5x</boolean>|<boolean symbolicEquality>7-$p5-$p5x = 7-5-5x</boolean>|<boolean symbolicEquality>7+$n5+$n5x = 7-5-5x</boolean></p>
+    <p><boolean symbolicEquality>$nn5 = 5</boolean>|<boolean symbolicEquality>$nn5 = $p5</boolean>|<boolean symbolicEquality>$nn5x = 5x</boolean>|<boolean symbolicEquality>$nn5xc = 5x</boolean>|<boolean symbolicEquality>7-$n5-$n5x = 7+5+5x</boolean>|<boolean symbolicEquality>7-$p5x-$p5 = 7-5-5x</boolean></p>
+expect: { shows: "true|true|true|true|true|true|true|true false|false|false|false|false|false" }
+expectedFailures:
+    cells:
+        ref: "#3471"
+        reason: "-$n5 is the number 5, so $nn5 = 5 and $nn5 = $p5 hold"
+        fails:
+            - "after the load: shows"
+```
+
+### boolean.case-insensitive: `caseInsensitiveMatch` ignores letter case
+
+**Statement.** With `caseInsensitiveMatch`, a comparison ignores letter case: in maths, a symbol
+matches the same letter in the other case (`a/B = A/b`, and `2x` is an element of `{x+X, y/2}`), and
+in texts, a letter matches it in either case. Without it, case counts.
+
+```yaml case
+name: caseInsensitiveMatch ignores letter case in maths and texts
+doenetML: |
+    <p><boolean>a/B = A/b</boolean>|<boolean caseInsensitiveMatch>a/B = A/b</boolean>|<boolean><math>a/B</math> = <math>A/b</math></boolean>|<boolean caseInsensitiveMatch><math>a/B</math> = <math>A/b</math></boolean>|<boolean><text>one Word</text> = <text>One word</text></boolean>|<boolean caseInsensitiveMatch><text>one Word</text> = <text>One word</text></boolean>|<boolean>2x elementof {x+X, y/2}</boolean>|<boolean caseInsensitiveMatch>2x elementof {x+X, y/2}</boolean></p>
+expect: { shows: "false|true|false|true|false|true|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3535"
+        reason: "caseInsensitiveMatch is not read on a boolean: an error, and case counts"
+        fails:
+            - "after the load: shows"
+            - "unexpected error cells-unsupported-attribute"
+```
+
+### boolean.match-blanks: `matchBlanks` lets a blank match a blank
+
+**Statement.** With `matchBlanks`, a blank matches a blank in the same place: two wholly blank
+values are equal, and so are two maths with the same blanks in the same places (`＿/a` and `＿/a`).
+Without it, a blank equals nothing, itself included (VALUES-1.3). It works with `symbolicEquality`
+too.
+
+```yaml case
+name: matchBlanks lets a blank match a blank
+doenetML: <mathInput name="mi"/><mathInput name="mj"/><p name="p"><boolean>$mi = $mj</boolean>|<boolean matchBlanks>$mi = $mj</boolean>|<boolean matchBlanks symbolicEquality>$mi = $mj</boolean></p>
+expect: { shows: "[] [] false|true|true" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "/a"
+      expect:
+          showsOf:
+              - { name: p, shows: "false|false|false" }
+    - do: typeMath
+      name: mj
+      value: "/a"
+      expect:
+          showsOf:
+              - { name: p, shows: "false|true|true" }
+    - do: typeMath
+      name: mj
+      value: "/b"
+      expect:
+          showsOf:
+              - { name: p, shows: "false|false|false" }
+```
+
+### boolean.allowed-error: `allowedErrorInNumbers` lets numbers differ a little
+
+**Statement.** With `allowedErrorInNumbers`, two numbers match when they differ by at most that part
+of the larger, so with `0.01`, `1.005 = 1` and `100.5 = 100` hold and `1.02 = 1` doesn't; with
+`allowedErrorIsAbsolute`, the allowed error is that amount, so `100.5 = 100` holds with `1` and not
+with `0.01`. The numbers in an expression match the same way (`1.005x = x`), but not the numbers in
+an exponent, unless `includeErrorInNumberExponents`: `x^2.01 = x^2` holds only with it.
+
+```yaml case
+name: allowedErrorInNumbers, relative or absolute, and in exponents
+doenetML: |
+    <p><boolean>1.005 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">1.005 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">1.02 = 1</boolean>|<boolean allowedErrorInNumbers="0.01">100.5 = 100</boolean>|<boolean allowedErrorInNumbers="0.01" allowedErrorIsAbsolute>100.5 = 100</boolean>|<boolean allowedErrorInNumbers="1" allowedErrorIsAbsolute>100.5 = 100</boolean></p>
+    <p><boolean allowedErrorInNumbers="0.01">1.005x = x</boolean>|<boolean allowedErrorInNumbers="0.01">x^2.01 = x^2</boolean>|<boolean allowedErrorInNumbers="0.01" includeErrorInNumberExponents>x^2.01 = x^2</boolean></p>
+expect: { shows: "false|true|false|true|false|true true|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3535"
+        reason: "allowedErrorInNumbers is ignored between numbers: false|false|false|false|false|false"
+        fails:
+            - "after the load: shows"
+```
+
+### boolean.sign-errors: `numSignErrorsMatched` forgives that many sign errors
+
+**Statement.** With `numSignErrorsMatched`, two maths match when they differ only by at most that
+many signs: `x-y = y-x` holds with `1`.
+
+```yaml case
+name: numSignErrorsMatched forgives a sign error
+doenetML: <p><boolean>x-y = y-x</boolean>|<boolean numSignErrorsMatched="1">x-y = y-x</boolean></p>
+expect: { shows: "false|true" }
+expectedFailures:
+    cells:
+        ref: "#3535"
+        reason: "numSignErrorsMatched is not read on a boolean: an error, and the sign error counts"
+        fails:
+            - "after the load: shows"
+            - "unexpected error cells-unsupported-attribute"
+```
+
+### boolean.lists: lists compare entry by entry, in order unless told otherwise
+
+**Statement.** Two lists are equal when they have the same number of entries and each entry equals
+the one in its place, compared as its type compares (maths as maths, texts as texts, booleans as
+booleans): `<list>1 2</list>` equals `<list>1, 2</list>` and a `<sequence>` from 1 to 2, not
+`<list>2 1</list>`, and an empty list doesn't equal a list of one. Order doesn't count when one of the
+lists is `unordered`, or the boolean has `unorderedCompare`, which also compares a tuple's entries
+in any order: `(1,2) = (2,1)` holds with it. This is how an answer compares a list (ANSWERS-1.8).
+
+```yaml case
+name: lists compare entry by entry, in order unless one is unordered
+doenetML: |
+    <p><boolean><list>1 2</list> = <list>1, 2</list></boolean>|<boolean><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list unordered>1 2</list> = <list>2 1</list></boolean>|<boolean unorderedCompare><list>1 2</list> = <list>2 1</list></boolean>|<boolean><list></list> = <list>1</list></boolean>|<boolean><list>1 2</list> = <sequence from="1" to="2"/></boolean></p>
+    <p><boolean><list type="text">a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="text" unordered>a b</list> = <list type="text">b a</list></boolean>|<boolean><list type="boolean">true false</list> = <list type="boolean">true false</list></boolean></p>
+expect: { shows: "true|false|true|true|false|true false|true|true" }
+expectedFailures:
+    cells:
+        ref: "#3536"
+        reason: "a list in a boolean is unsupported: each boolean is an error"
+        fails:
+            - "after the load: shows"
+            - "unexpected error cells-unsupported at"
+```
+
+```yaml case
+name: unorderedCompare compares a tuple's entries in any order
+doenetML: <p><boolean>(1,2) = (2,1)</boolean>|<boolean unorderedCompare>(1,2) = (2,1)</boolean>|<boolean unorderedCompare>(1,2) = (2,3)</boolean></p>
+expect: { shows: "false|true|false" }
+```
+
+## Properties
+
+### boolean.properties: `value`, `text`, and the comparison settings
+
+**Statement.** `$b.value` is the boolean, `true` or `false`. `$b.text` is the word it is shown with,
+a text (boolean.text). Each comparison setting is a property with its value (PROPERTIES-2.1), its
+default where it isn't written: `symbolicEquality`, `expandOnCompare`, `unorderedCompare`,
+`matchByExactPositions`, `allowedErrorIsAbsolute`, `includeErrorInNumberExponents`,
+`caseInsensitiveMatch` and `matchBlanks` are booleans, `false` by default; `simplifyOnCompare` is
+its level, a text, `none` by default and `full` when written alone; `allowedErrorInNumbers` and
+`numSignErrorsMatched` are numbers, `0` by default.
+
+```yaml case
+name: the value is the boolean
+doenetML: <boolean name="b">true</boolean><boolean name="f">false</boolean><p name="p">$b.value $f.value</p>
+expect:
+    showsOf:
+        - { name: p, shows: "true false" }
+    references:
+        - { ref: $b.value, value: true }
+        - { ref: $f.value, value: false }
+expectedFailures:
+    cells:
+        ref: "#3544"
+        reason: "the value property is the number 1 or 0, and shows as 1 or 0"
+        fails:
+            - "after the load: p shows"
+            - "after the load: $b.value is [1]"
+            - "after the load: $f.value is [0]"
+```
+
+```yaml case
+name: the text is the word the boolean is shown with
+doenetML: <boolean name="b">true</boolean><boolean name="f">false</boolean><p name="p"><text extend="$b.text"/>|<text extend="$f.text"/></p>
+expect:
+    showsOf:
+        - { name: p, shows: "true|false" }
+    references:
+        - { ref: $b.text, value: "true" }
+        - { ref: $f.text, value: "false" }
+expectedFailures:
+    cells:
+        ref: "#3535"
+        reason: "a boolean has no text property"
+        fails:
+            - "after the load: p shows"
+            - "after the load: $b.text is [null]"
+            - "after the load: $f.text is [null]"
+            - "unexpected error cells-unknown-prop"
+```
+
+```yaml case
+name: each comparison setting is a property, with its default where it isn't written
+doenetML: |
+    <boolean name="b" symbolicEquality simplifyOnCompare>x+x = 2x</boolean><boolean name="f">false</boolean>
+    <boolean name="c" allowedErrorInNumbers="0.1" allowedErrorIsAbsolute caseInsensitiveMatch matchBlanks unorderedCompare numSignErrorsMatched="1">x = y</boolean>
+expect:
+    shows: "true false false"
+    references:
+        - { ref: $b.symbolicEquality, value: true }
+        - { ref: $f.symbolicEquality, value: false }
+        - { ref: $b.simplifyOnCompare, value: full }
+        - { ref: $f.simplifyOnCompare, value: none }
+        - { ref: $f.expandOnCompare, value: false }
+        - { ref: $c.allowedErrorInNumbers, value: 0.1 }
+        - { ref: $f.allowedErrorInNumbers, value: 0 }
+        - { ref: $c.allowedErrorIsAbsolute, value: true }
+        - { ref: $c.caseInsensitiveMatch, value: true }
+        - { ref: $c.matchBlanks, value: true }
+        - { ref: $c.unorderedCompare, value: true }
+        - { ref: $f.matchByExactPositions, value: false }
+        - { ref: $c.numSignErrorsMatched, value: 1 }
+        - { ref: $f.numSignErrorsMatched, value: 0 }
+        - { ref: $f.includeErrorInNumberExponents, value: false }
+expectedFailures:
+    cells:
+        ref: "#3535"
+        reason: "a boolean has no comparison-setting properties, and caseInsensitiveMatch and numSignErrorsMatched are not read"
+        fails:
+            - "after the load: shows"
+            - "is [null]"
+            - "unexpected error cells-unsupported-attribute"
+```
+
+### boolean.text: a boolean is shown as `true` or `false`, and its `text` is in the document's language
+
+**Statement.** A boolean is shown as the word `true` or `false`, and so is it in a text (VALUES-1.4).
+Its `text` is that word in the language of the document it is in: `verdadero` or `falso` in a
+`<document lang="es">`. Its value doesn't change with the language: `true` and `false` are what it
+is, as written in DoenetML.
+
+```yaml case
+name: a boolean's text is in the document's language, and its value isn't
+doenetML: <document lang="es"><boolean name="t">true</boolean><boolean name="f">false</boolean><p name="p">$t.text $f.text</p></document>
+expect:
+    showsOf:
+        - { name: p, shows: "verdadero falso" }
+    references:
+        - { ref: $t, value: true }
+        - { ref: $f, value: false }
+expectedFailures:
+    js:
+        ref: "#3537"
+        reason: "the words stay true and false in a document whose lang is es"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#3537"
+        reason: "lang is not read on a document; the boolean also has no text property (#3535)"
+        fails:
+            - "after the load: p shows"
+            - "unexpected error cells-unsupported-attribute"
+            - "unexpected error cells-unknown-prop"
+```
+
+## Changes
+
+### boolean.change: a boolean written as a word or nothing takes a change; one that is a reference passes it on
+
+**Statement.** A boolean whose content is `true`, `false` or nothing takes a change: an input bound
+to it sets it (INTERACTION-1.1), as an `<updateValue>` does (ACTIONS-1.2), and a reload keeps it
+(SAVING-2.1). One whose whole content is one boolean, or a reference to one, passes the change on to
+it (INTERACTION-1.2). A condition takes a change only as INTERACTION-2.2 says (`not $b`, a constant
+`xor`); any other, a comparison of numbers among them, snaps back, with a warning at a binding to it
+(INTERACTION-1.1) and at an `<updateValue>` aimed at it (ACTIONS-1.2). Which texts a boolean takes
+when a text is written to it is open (#3543).
+
+```yaml case
+name: a boolean written as a word or as nothing takes a change, and a reload keeps it
+doenetML: <boolean name="b">true</boolean><boolean name="e"/><booleanInput name="bi">$b</booleanInput><booleanInput name="ei">$e</booleanInput>
+expect: { shows: "true false [true] [false]" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "false false [false] [false]" }
+    - do: setBoolean
+      name: ei
+      value: true
+      expect: { shows: "false true [false] [true]" }
+    - do: reload
+      expect: { shows: "false true [false] [true]" }
+```
+
+```yaml case
+name: a boolean that is a reference, or one boolean, passes the change on
+doenetML: <booleanInput name="src"/><boolean name="r">$src</boolean><booleanInput name="ri">$r</booleanInput><boolean name="w"><boolean name="inner">true</boolean></boolean><booleanInput name="wi">$w</booleanInput>
+expect: { shows: "[false] false [false] true [true]" }
+steps:
+    - do: setBoolean
+      name: ri
+      value: true
+      expect: { shows: "[true] true [true] true [true]" }
+    - do: setBoolean
+      name: wi
+      value: false
+      expect:
+          shows: "[true] true [true] false [false]"
+          references:
+              - { ref: $inner, value: false }
+```
