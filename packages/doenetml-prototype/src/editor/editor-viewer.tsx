@@ -17,7 +17,6 @@ import { Alert } from "./components/ui/alert";
 import { Button } from "./components/ui/button";
 import { ButtonGroup } from "./components/ui/button-group";
 import { Dropdown } from "./components/ui/dropdown";
-import type { CoreType } from "../state/redux-slices/core/slice";
 import { isSaveShortcutKeydown, isMacPlatform } from "@doenet/utils";
 import { doenetGlobalConfig } from "../global-config";
 
@@ -26,12 +25,6 @@ declare const DOENETML_VERSION: string;
 
 export type EditorViewerProps = {
     doenetML: string;
-    /**
-     * Which core backs the rendered viewer panel. The editor-only features
-     * (PreTeXt/Markdown export) operate on the FlatDast in the store and are not
-     * intended to work with the JavaScript core.
-     */
-    coreType?: CoreType;
     /** Called whenever the source in the editor changes. */
     onChange?: (source: string) => void;
     /** Renders a diagnostic in the language of the editor's chrome: a
@@ -46,7 +39,6 @@ export type EditorViewerProps = {
  */
 export function EditorViewer({
     doenetML = "",
-    coreType = "rust",
     onChange,
     diagnosticFormatter,
 }: EditorViewerProps) {
@@ -242,12 +234,7 @@ export function EditorViewer({
                                 </div>
                             </div>
                         }
-                        panelB={
-                            <DoenetML
-                                doenetML={sourceForRender}
-                                coreType={coreType}
-                            />
-                        }
+                        panelB={<DoenetML doenetML={sourceForRender} />}
                     />
                 </div>
             </div>

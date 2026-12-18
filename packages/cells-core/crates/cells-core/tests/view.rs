@@ -79,6 +79,34 @@ fn the_flags_withhold_hints_and_solutions() {
     assert_eq!(shown(&withheld), ["document", "p"]);
 }
 
+/// A reference into withheld content is withheld with it (#3307): a
+/// hint's title read as `$h.title`, a copy of the hint, and a reference to
+/// what a solution holds are sent only when what they refer into is.
+#[test]
+fn a_reference_into_withheld_content_is_withheld() {
+    let doc = load(
+        r#"<hint name="h"><title>A</title><title>B</title><p>x</p></hint>
+           <p>$h.title</p><p>$h</p>
+           <solution><p name="sp">A solution</p></solution><p>$sp</p>"#,
+    )
+    .unwrap();
+    let (_, all) = view(&doc, DisplayFlags::default());
+    let everything = shown(&all);
+    assert_eq!(
+        everything.iter().filter(|t| **t == "hint").count(),
+        2,
+        "{everything:?}"
+    );
+    assert!(everything.iter().any(|t| t == "title"), "{everything:?}");
+    let exam = DisplayFlags {
+        show_hints: false,
+        solution_display_mode: SolutionDisplayMode::None,
+        ..DisplayFlags::default()
+    };
+    let (_, withheld) = view(&doc, exam);
+    assert_eq!(shown(&withheld), ["document", "p", "p", "p"]);
+}
+
 #[test]
 fn a_solution_sends_what_it_holds_once_open() {
     let mut doc = load(HIDDEN).unwrap();
@@ -286,5 +314,85 @@ fn without_correctness_a_submission_still_shows_as_saved() {
         section.get("justSubmitted"),
         Some(&Value::from(true)),
         "{section:?}"
+    );
+}
+
+/// Values and math (step 5, PR 4): each value is sent as the text or the
+/// LaTeX the renderer draws, a boolean as its value, an operator with no
+/// children (its operands are never drawn).
+#[test]
+fn values_and_math_are_sent_as_drawn() {
+    let doc = load(
+        r#"<p><number name="n" displayDecimals="2">1.23456</number>
+<integer name="i" displayDecimals="1">7</integer>
+<intComma name="ic">1234567</intComma>
+<boolean name="b">true</boolean>
+<math name="mt">x+1</math>
+<m name="m">\frac{1}{2} $n</m>
+<sum name="s"><number>1</number><number>2</number></sum>
+<and name="a"><boolean>true</boolean><boolean>false</boolean></and>
+<latex name="lx">\alpha <text>beta</text></latex>
+</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
+    assert_eq!(prop("n", "text"), "1.23");
+    assert_eq!(prop("n", "clickTarget"), false);
+    assert_eq!(prop("i", "text"), "7.0");
+    assert_eq!(prop("ic", "text"), "1,234,567");
+    assert_eq!(prop("b", "value"), true);
+    assert_eq!(prop("mt", "latex"), "x + 1");
+    assert_eq!(prop("mt", "renderMode"), "inline");
+    assert_eq!(prop("m", "latex"), "\\frac{1}{2} 1.23");
+    assert_eq!(prop("s", "latex"), "3");
+    assert_eq!(prop("a", "value"), false);
+    assert_eq!(prop("lx", "text"), "\\alpha beta");
+    for name in ["s", "a", "m"] {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("an error box");
+        };
+        assert!(children.is_empty(), "{name} draws no children");
+    }
+}
+
+/// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
+/// their LaTeX in text; a function in a graph is a polyline through its
+/// samples; a value in a graph sends its anchor.
+#[test]
+fn a_graph_draws_what_is_in_it() {
+    let doc = load(
+        r#"<graph name="g">
+<point name="p">(1, 2)</point>
+<function name="f">x^2</function>
+<number name="n" anchor="(3, 4)">5</number>
+</graph>
+<p><point name="q">(1, 2)</point></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("g", "xMin"), Some(serde_json::json!(-10.0)));
+    assert_eq!(
+        prop("p", "x"),
+        Some(serde_json::json!({ "math_object": "1" }))
+    );
+    assert_eq!(
+        prop("q", "coordsLatex"),
+        Some("\\left( 1, 2 \\right)".into())
+    );
+    assert_eq!(prop("q", "x"), None, "outside a graph a point is its LaTeX");
+    let FlatDastElement::Element { name, data, .. } = element(&root, &view, &doc, "f") else {
+        panic!("an error box");
+    };
+    assert_eq!(name, "polyline");
+    assert!(
+        data.props["numericalVertices"]
+            .as_array()
+            .is_some_and(|v| v.len() > 2)
+    );
+    assert_eq!(
+        prop("n", "numericalAnchor"),
+        Some(serde_json::json!([3.0, 4.0]))
     );
 }

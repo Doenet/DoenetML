@@ -3,7 +3,6 @@ import { MathJaxContext } from "better-react-mathjax";
 import { PageViewer } from "./viewer/page-viewer";
 import { Provider } from "react-redux";
 import { store } from "./state/store";
-import type { CoreType } from "./state/redux-slices/core/slice";
 import type {
     DocumentStructure,
     GeneratedVariant,
@@ -70,7 +69,6 @@ export type DoenetMLProps = {
     initializedCallback?: (data: { activityId: string; docId: string }) => void;
     darkMode?: string;
     apiURLs?: {};
-    coreType?: CoreType;
     /** The language of the document's words ("Problema 2"), unless its
      * `<document lang>` names another (#2945). */
     documentLocale?: string | null;
@@ -109,7 +107,6 @@ export function DoenetML({
     documentStructureCallback,
     initializedCallback,
     darkMode,
-    coreType = "rust",
     documentLocale,
     localeResources,
 }: DoenetMLProps) {
@@ -122,7 +119,6 @@ export function DoenetML({
                     source={doenetML}
                     flags={flags}
                     darkMode={darkMode || "auto"}
-                    coreType={coreType}
                     attempt={{
                         activityId,
                         docId,

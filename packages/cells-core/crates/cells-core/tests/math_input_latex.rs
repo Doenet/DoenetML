@@ -1,0 +1,88 @@
+//! LaTeX typed into a `<mathInput>` (#3359): MathQuill writes LaTeX, and
+//! the core parses it with the input's options as the current core does
+//! (`splitSymbols`, `functionSymbols`, `removeStrings`, `unionFromU`,
+//! `parseScientificNotation`, `list`).
+//!
+//! Why it earns CI time: the prototype's math inputs send only LaTeX, so a
+//! student's answer is what this reads; it runs in well under a second.
+
+use cells_core::Document;
+use cells_core::testing::test_utils::load;
+
+/// `latex` typed into `name` and entered: the input's value as text.
+fn entered(doc: &mut Document, name: &str, latex: &str) -> Result<String, String> {
+    let c = doc.resolve_path(name).unwrap();
+    let h = doc.parse_math_latex_for(c, latex)?;
+    doc.act(c, "updateImmediateValue", &[h]);
+    doc.act(c, "updateValue", &[]);
+    Ok(doc.rendered_text(doc.resolve_path("shown").unwrap()))
+}
+
+/// `text` typed into `name` as text and entered: the input's value as
+/// shown, the reading the LaTeX is held to.
+fn entered_text(doc: &mut Document, name: &str, text: &str) -> String {
+    let c = doc.resolve_path(name).unwrap();
+    let h = doc.parse_math_for(c, text).unwrap();
+    doc.act(c, "updateImmediateValue", &[h]);
+    doc.act(c, "updateValue", &[]);
+    doc.rendered_text(doc.resolve_path("shown").unwrap())
+}
+
+/// Each LaTeX reads as the text a student would type for it.
+#[test]
+fn what_mathquill_writes_is_read() {
+    let mut doc = load(r#"<mathInput name="mi"/><p name="shown">$mi</p>"#).unwrap();
+    for (latex, text) in [
+        (r"\frac{1}{2}", "1/2"),
+        ("x^{2}", "x^2"),
+        (r"\sin\left(x\right)", "sin(x)"),
+        (r"\alpha", "alpha"),
+        ("xy", "xy"),
+        ("x2", "x2"),
+        ("\u{03C0}r^{2}", "pi r^2"),
+        (r"2\cdot3", "2*3"),
+        (r"\sqrt{x}", "sqrt(x)"),
+    ] {
+        let from_text = entered_text(&mut doc, "mi", text);
+        assert_eq!(
+            entered(&mut doc, "mi", latex).unwrap(),
+            from_text,
+            "{latex}"
+        );
+    }
+}
+
+#[test]
+fn the_inputs_options_are_honored() {
+    let mut doc = load(
+        r#"<mathInput name="mi" splitSymbols="false" functionSymbols="h" removeStrings="$"/>
+           <p name="shown">$mi</p>"#,
+    )
+    .unwrap();
+    for (latex, text) in [("xy", "xy"), (r"\$5", "5")] {
+        let from_text = entered_text(&mut doc, "mi", text);
+        assert_eq!(
+            entered(&mut doc, "mi", latex).unwrap(),
+            from_text,
+            "{latex}"
+        );
+    }
+    // `h` is a function here, and `f` is not: what each applies to is its
+    // argument, or a product.
+    assert_eq!(entered(&mut doc, "mi", "h(x)").unwrap(), "h(x)");
+    assert_eq!(entered(&mut doc, "mi", "f(x)").unwrap(), "f x");
+}
+
+#[test]
+fn a_list_is_refused_where_the_input_holds_one_value() {
+    let mut doc = load(r#"<mathInput name="mi"/><p name="shown">$mi</p>"#).unwrap();
+    assert!(entered(&mut doc, "mi", "1,2").is_err());
+    let mut doc = load(r#"<mathInput name="mi" list/><p name="shown">$mi</p>"#).unwrap();
+    assert_eq!(entered(&mut doc, "mi", "1,2").unwrap(), "1, 2");
+}
+
+#[test]
+fn empty_latex_is_the_blank() {
+    let mut doc = load(r#"<mathInput name="mi" prefill="x"/><p name="shown">$mi</p>"#).unwrap();
+    assert_eq!(entered(&mut doc, "mi", "").unwrap(), "＿");
+}

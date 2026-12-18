@@ -330,9 +330,11 @@ impl<'s, 'a> Types<'s, 'a> {
             Source::Flow(flow) => match flow {
                 // Credit, a number, a count; an operator's value, numeric
                 // or evaluated.
-                // A matrix input's grid of boxes, a matrix (ADR 0045).
+                // A matrix input's grid of boxes, a matrix (ADR 0045); a
+                // list of iterations' values.
                 Flow::Aggregate(crate::components::Aggregate {
-                    op: crate::components::AggOp::Grid { .. },
+                    op:
+                        crate::components::AggOp::Grid { .. } | crate::components::AggOp::Values { .. },
                     ..
                 }) => PortType::Math,
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,

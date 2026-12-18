@@ -5,5 +5,5 @@ bound to a number it stays numeric: cells 18 · essential 10 · constant 8 · in
 a reference child binds it as bindValueTo does: cells 13 · essential 5 · constant 8 · instrs 0 · components 4
 bound to a math list's entry, typing writes an expression there: cells 19 · essential 10 · constant 9 · instrs 0 · components 8
 bound to a symbolic math, it shows and writes its expression: cells 25 · essential 14 · constant 8 · instrs 3 · components 9
-bound to a point, typing a pair writes its coordinates: cells 42 · essential 21 · constant 16 · instrs 5 · components 8
+bound to a point, typing a pair writes its coordinates: cells 46 · essential 21 · constant 20 · instrs 5 · components 8
 splitSymbols written with a reference is refused: cells 10 · essential 2 · constant 8 · instrs 0 · components 3

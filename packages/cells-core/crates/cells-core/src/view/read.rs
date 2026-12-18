@@ -31,6 +31,9 @@ pub(crate) struct Reader<'d> {
     seen: HashSet<CellIdx>,
     /// The components a prop names as an element.
     pub(crate) refs: Vec<CompIdx>,
+    /// Whether the element is drawn in a graph: it takes its in-graph
+    /// props (the bridge's `inGraph`).
+    pub(crate) in_graph: bool,
 }
 
 impl<'d> Reader<'d> {
@@ -46,6 +49,7 @@ impl<'d> Reader<'d> {
             deps: Vec::new(),
             seen: HashSet::new(),
             refs: Vec::new(),
+            in_graph: false,
         }
     }
 

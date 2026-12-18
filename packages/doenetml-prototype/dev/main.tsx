@@ -1,7 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { EditorViewer } from "../src/index";
-import type { CoreType } from "../src/index";
 import { store } from "../src/state/store";
 import { getWorker } from "../src/state/redux-slices/core/thunks";
 import "./main.css";
@@ -36,21 +35,12 @@ function resetSource() {
 }
 
 /**
- * Read the selected core from the `?core=` query param so the choice survives
- * the page reload that switching cores triggers (see `selectCore`).
- */
-function getInitialCoreType(): CoreType {
-    const param = new URLSearchParams(window.location.search).get("core");
-    return param === "javascript" || param === "cells" ? param : "rust";
-}
-
-/**
  * Every component and its values, from the worker's
  * `returnAllStateVariables` (#2948): with "every prop", the cells core
  * computes the props nothing reads too. A value with no JSON form (NaN, an
  * infinity) is written as its name.
  */
-function StateVariables({ coreType }: { coreType: CoreType }) {
+function StateVariables() {
     const [dump, setDump] = React.useState<string | null>(null);
     const [unpruned, setUnpruned] = React.useState(false);
 
@@ -82,16 +72,14 @@ function StateVariables({ coreType }: { coreType: CoreType }) {
             <summary>State variables</summary>
             <div className="dev-state-variables-toolbar">
                 <button onClick={refresh}>Refresh</button>
-                {coreType === "cells" ? (
-                    <label>
-                        <input
-                            type="checkbox"
-                            checked={unpruned}
-                            onChange={(e) => setUnpruned(e.target.checked)}
-                        />
-                        every prop
-                    </label>
-                ) : null}
+                <label>
+                    <input
+                        type="checkbox"
+                        checked={unpruned}
+                        onChange={(e) => setUnpruned(e.target.checked)}
+                    />
+                    every prop
+                </label>
             </div>
             {dump !== null ? <pre>{dump}</pre> : null}
         </details>
@@ -102,21 +90,8 @@ const root = createRoot(document.getElementById("root")!);
 root.render(<App />);
 
 function App() {
-    const coreType = getInitialCoreType();
     const [initialSource] = React.useState(getInitialSource);
     const [resetKey, setResetKey] = React.useState(0);
-
-    function selectCore(next: CoreType) {
-        if (next === coreType) {
-            return;
-        }
-        // The worker is created once and cached for the lifetime of the page,
-        // so a full reload is the reliable way to spin up a fresh worker
-        // initialized with the newly chosen core.
-        const url = new URL(window.location.href);
-        url.searchParams.set("core", next);
-        window.location.href = url.href;
-    }
 
     function handleReset() {
         resetSource();
@@ -126,22 +101,7 @@ function App() {
     return (
         <div className="dev-app">
             <div className="dev-core-toolbar">
-                <span className="dev-core-toolbar-label">Core:</span>
-                {(["rust", "javascript", "cells"] as CoreType[]).map((ct) => (
-                    <label key={ct} className="dev-core-option">
-                        <input
-                            type="radio"
-                            name="coreType"
-                            value={ct}
-                            checked={coreType === ct}
-                            onChange={() => selectCore(ct)}
-                        />
-                        {ct}
-                    </label>
-                ))}
-                <span className="dev-core-status">
-                    Using <strong>{coreType}</strong> core
-                </span>
+                <span className="dev-core-status">The cells core</span>
                 <button
                     className="dev-reset-button"
                     title="Clear saved DoenetML source from local storage and reset to default."
@@ -154,11 +114,10 @@ function App() {
                 <EditorViewer
                     key={resetKey}
                     doenetML={resetKey === 0 ? initialSource : doenetMLstring}
-                    coreType={coreType}
                     onChange={saveSource}
                 />
             </div>
-            <StateVariables coreType={coreType} />
+            <StateVariables />
         </div>
     );
 }
