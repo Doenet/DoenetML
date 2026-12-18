@@ -24,3 +24,4 @@ refused: constrained to a curve through points: cells 442 · essential 8 · cons
 refused: three coordinates: cells 19 · essential 4 · constant 15 · instrs 0 · components 3
 attracted to a line: projected onto it only when near it: cells 38 · essential 12 · constant 20 · instrs 2 · components 5
 attracted to a point: lands on it only when near it: cells 30 · essential 8 · constant 19 · instrs 1 · components 4
+a point's entry name is read, with a warning: cells 10 · essential 2 · constant 8 · instrs 0 · components 5

@@ -240,4 +240,12 @@ spec! {
         request { "a.x" = -3.7, "a.y" = 7 }
         expect { "a.coords" = (-3.7, 7) }
     }
+
+    // PROPERTIES-1.5 (#3284): a point's entry names are older names of its
+    // coordinates, still read, with a warning at each reference.
+    case "a point's entry name is read, with a warning" {
+        doenet r#"<point name="P">(2,3)</point><number name="a">$P.x1</number><number name="b">$P.x2</number><number name="c">$P.x</number>"#;
+        diagnostics["cells-deprecated-entry-name", "cells-deprecated-entry-name"]
+        expect { "a.value" = 2, "b.value" = 3, "c.value" = 2 }
+    }
 }

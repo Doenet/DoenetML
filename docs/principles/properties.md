@@ -476,12 +476,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$P.x1"'
             - 'after the load: no warning at "$P.x2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$P.x1"'
-            - 'after the load: no warning at "$P.x2"'
 ```
 
 ### PROPERTIES-2.1: a property with an attribute's name is the attribute's value

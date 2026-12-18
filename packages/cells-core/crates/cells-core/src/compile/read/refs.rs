@@ -1021,6 +1021,24 @@ impl<'a> SourceReader<'a> {
                                 prop: component_type.canonical_prop(name).into(),
                             });
                         };
+                        // A point's entry names, the alternate names of its
+                        // coordinates, are older names: still read, with a
+                        // warning (PROPERTIES-1.5, #3284).
+                        if let Some((k, now)) = point_entry_name(name)
+                            && component_type
+                                .def()
+                                .alternate_names
+                                .iter()
+                                .any(|&(from, to)| from == name && to == now)
+                        {
+                            ar.warn(
+                                m,
+                                "cells-deprecated-entry-name",
+                                &format!(
+                                    "'{name}' is an older name of a point's coordinate {k}: write '{now}' or 'xs[{k}]'"
+                                ),
+                            );
+                        }
                         prop = Some(prop_of(sel));
                         break;
                     }
@@ -1954,6 +1972,16 @@ impl SourceReader<'_> {
             return prop_of(e);
         }
         Err(none())
+    }
+}
+
+/// A point's entry name (`x1`, `x2`), an older name of its coordinate:
+/// the coordinate's place and the name to write now.
+fn point_entry_name(name: &str) -> Option<(usize, &'static str)> {
+    match name {
+        "x1" => Some((1, "x")),
+        "x2" => Some((2, "y")),
+        _ => None,
     }
 }
 
