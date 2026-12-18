@@ -408,8 +408,10 @@ it is reported, not by its code.
 - state a reader sets by an action (opening a hint, a solution or a section; playing a video);
 - what a composite makes, when its choice can change (a case's `condition`, a repeat's `for`).
 
-What is written in place is the author's, even when a reader can drag it: only what a reference
-reaches is judged by what can change. Only the attributes of the value decide the level: a style,
+Content written in place that an input or an action writes to is a value that can change, as
+what a reference reaches is: a `<math name="m">` written inside a `<number>`, with
+`<mathInput>$m</mathInput>` elsewhere, can change. Only being dragged leaves what is written in
+place the author's. Only the attributes of the value decide the level: a style,
 display or rounding attribute, `hide` or `fixed` written with a changing value
 (`<number displayDigits="$n">`) leaves a warning a warning.
 
@@ -420,6 +422,7 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
 | `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | shows `＿`; **info** `w0104` at `$l[$i]` |
 | `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing, so shows `＿` (one `＿` for each of `numSamples`); **warning** `w0126` at the tag |
 | `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | shows `＿`; **info** `w0126` at the tag |
+| `<math name="m">8/</math><updateValue target="$m" newValue="3"/>` | shows `\frac{8}{＿}`; **info** at the `<math>` (math.display-blanks: a warning when nothing writes to it); click the button: `3`, no diagnostic |
 
 **Exceptions.**
 - **A condition the DoenetML decides can't be an info**, even inside a case, option or iteration:
@@ -528,6 +531,38 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no info at "<sampleRandomNumbers type=\"gaussian\"'
             - 'after the load: unexpected error cells-choice-not-constant at "<sampleRandomNumbers type=\"gaussian\"'
+```
+
+```yaml case
+name: content written in place that an action writes to is a value that can change, so its condition is an info
+doenetML: <p><math name="m">8/</math>|<math>8/</math></p><updateValue name="uv" target="$m" newValue="3"/>
+expect:
+    shows: '\frac{8}{＿}|\frac{8}{＿}'
+    diagnostics:
+        - { level: info, marks: <math name="m">8/</math> }
+        - { level: warning, marks: <math>8/</math> }
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: '3|\frac{8}{＿}'
+          diagnostics:
+              - { level: warning, marks: <math>8/</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no info at "<math name=\"m\">8/</math>"'
+            - 'after the load: no warning at "<math>8/</math>"'
+            - 'after step 1 (click): no warning at "<math>8/</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no info at "<math name=\"m\">8/</math>"'
+            - 'after the load: no warning at "<math>8/</math>"'
+            - 'after step 1 (click): no warning at "<math>8/</math>"'
 ```
 
 ---

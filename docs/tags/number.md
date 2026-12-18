@@ -54,7 +54,13 @@ with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A missin
 number is a blank, `＿` (VALUES-2.3). Any blank written in a number's content in the DoenetML is a
 warning at the number, since a number's value can't hold a blank (DIAGNOSTICS-2.2). This differs
 from a `<math>`, which warns only at an operator with nothing on one side and takes empty brackets
-as a blank written on purpose (math.display-blanks). A blank typed by a reader into an input the
+as a blank written on purpose (math.display-blanks). A blank in a `<math>` written in the number's
+content is written in its content too: `<number><math>2+()</math></number>` and
+`<number><math>8/</math></number>` are each a blank and a warning at the number, while the inner
+math follows the math rule, so `<math>8/</math>` also warns at the math and `<math>2+()</math>`
+doesn't. When an input or an action writes to that math, its value can change (DIAGNOSTICS-2.2), so the
+blank gives an info at the number instead: `<number><math name="m">2+()</math></number>` with
+`<mathInput>$m</mathInput>` elsewhere. A blank typed by a reader into an input the
 number reads gives no diagnostic: the reader's entry decided it. A `<number>` written inside a
 `<math>` is one operand of it, its value (VALUES-1.5): `<math>x+<number>3</number></math>` is
 `x + 3`. An extend of a number is the same number (REFERENCES-1.2).
@@ -123,6 +129,68 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<number>2+()+5</number>"'
             - 'after the load: no warning at "<number>()</number>"'
+```
+
+```yaml case
+name: a blank in a math written in a number is a warning at the number
+doenetML: <p><number><math>2+()</math></number>|<number><math>8/</math></number>|<number><math>2+5</math></number></p>
+expect:
+    shows: "＿|＿|7"
+    diagnostics:
+        - { level: warning, marks: "<number><math>2+()</math></number>" }
+        - { level: warning, marks: "<number><math>8/</math></number>" }
+        - { level: warning, marks: <math>8/</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "NaN (#3210), with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<number><math>2+()</math></number>"'
+            - 'after the load: no warning at "<number><math>8/</math></number>"'
+            - 'after the load: no warning at "<math>8/</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<number><math>2+()</math></number>"'
+            - 'after the load: no warning at "<number><math>8/</math></number>"'
+            - 'after the load: no warning at "<math>8/</math>"'
+```
+
+```yaml case
+name: a blank in a math written in a number that an input writes to is an info at the number
+doenetML: <p><number><math name="m">2+()</math></number>|<number><math>2+()</math></number></p><mathInput name="mi">$m</mathInput>
+expect:
+    shows: "＿|＿ [2 + ＿]"
+    diagnostics:
+        - { level: info, marks: "<number><math name=\"m\">2+()</math></number>" }
+        - { level: warning, marks: "<number><math>2+()</math></number>" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect:
+          shows: "3|＿ [3]"
+          diagnostics:
+              - { level: warning, marks: "<number><math>2+()</math></number>" }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "NaN (#3210), with no diagnostic"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<number><math name=\"m\">2+()</math></number>"'
+            - 'after the load: no warning at "<number><math>2+()</math></number>"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no warning at "<number><math>2+()</math></number>"'
+    cells:
+        ref: "#3509"
+        reason: "no diagnostic"
+        fails:
+            - 'after the load: no info at "<number><math name=\"m\">2+()</math></number>"'
+            - 'after the load: no warning at "<number><math>2+()</math></number>"'
+            - 'after step 1 (typeMath): no warning at "<number><math>2+()</math></number>"'
 ```
 
 ```yaml case
