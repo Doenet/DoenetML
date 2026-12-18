@@ -658,12 +658,12 @@ expectedFailures:
 or leaving the input), or what it is bound to (INTERACTION-1.1); `immediateValue` is what is typed
 now, entered or not, and is the value again once it is entered or the value changes. A bound input
 writes what is entered, not what is typed (INTERACTION-1.1), and an action triggered with the input
-(`triggerWith="$mi"`) runs on an entry, not on a keystroke. An index reaches an entry of the value
+(`triggerWith="$mi"`) runs on an entry, not on a keystroke (ACTIONS-1.1). An index reaches an entry of the value
 (`$mi[2]`, NAMES-1.3), and the value's properties are a math's (`numDimensions`, `x`, `y`,
 `vector`, `matrix`, `list`; math.entries). An empty entry makes the value a blank,
 and an entry may be a tuple of another size than the last. An input bound to another input's value
 takes what is entered there; one bound to its `immediateValue` takes what is typed there as it is
-typed, and an entry in it is written back to that input's value.
+typed, and an entry in it is written back to that input's value (INTERACTION-1.8).
 
 ```yaml case
 name: the value is the last entry; an empty entry is a blank
@@ -1574,13 +1574,14 @@ expectedFailures:
 
 ### mathInput.changed: `valueChanged` and `immediateValueChanged` say whether the reader changed it
 
-**Statement.** `valueChanged` is `true` once the reader has entered a value in the input,
-`immediateValueChanged` once they have typed in it; both start `false`, and a prefill isn't a
-change, nor is an entry the same as the value, the same expression as written: an input holding
-`x+1` entered `x+1` again isn't changed, while `1+x` is a change, and the value becomes `1+x`
-(#3617). Only the input the reader entered a value in is
-changed (#3617): an input whose value changes because what it is bound to changed isn't, nor is the
-input an entry is written back to through a binding, nor an input an `<updateValue>` sets. A reload
+**Statement.** As for every input typed into (INTERACTION-1.8), `valueChanged` is `true` once the
+reader has entered a value in the input, `immediateValueChanged` once they have typed in it; both
+start `false`, and a prefill isn't a change, nor is an entry the same as the value, which for a math
+input is the same expression as written: an input holding `x+1` entered `x+1` again isn't changed,
+while `1+x` is a change, and the value becomes `1+x` (INTERACTION-1.8). Only the input the reader
+entered a value in is changed (INTERACTION-1.8): an input whose value changes because what it is
+bound to changed isn't, nor is the input an entry is written back to through a binding, nor an
+input an `<updateValue>` sets. A reload
 keeps them. An untouched prefill is the value an answer grades (ANSWERS-1.2).
 
 ```yaml case
@@ -1650,6 +1651,7 @@ expectedFailures:
 
 ```yaml case
 name: an entry is a change unless it is the same expression as written
+principle: INTERACTION-1.8
 doenetML: <mathInput name="mi" prefill="x+1"/><p name="p">$mi.valueChanged $mi</p>
 expect: { shows: "[x + 1] false x + 1" }
 steps:
