@@ -148,23 +148,6 @@ const CLICKED = new Set(["point", "text", "number", "label", "image"]);
  * them, never open them. */
 const SOLUTIONS = new Set(["solution", "givenAnswer"]);
 
-/** An element as the cells bridge sends it: what `showReference` builds
- * of a reference site (#3409), compiled apart from the document. */
-type BridgeElement =
-    | {
-          type: "element";
-          name: string;
-          children: FlatDastContent[];
-          data: { id: number; props?: Record<string, unknown> };
-      }
-    | {
-          type: "error";
-          message: string;
-          error_type?: "error" | "warning";
-          children?: FlatDastContent[];
-          data: { id: number };
-      };
-
 /** A call refused before it reached the core, with why. */
 function refused(message: string): CallResult {
     return {
@@ -889,19 +872,8 @@ export class CellsDocument implements DoenetDocument {
             },
             this._parseText(),
         );
-        const elements: Record<ComponentIdx, FlatDastElement> = {};
-        shown.flatDast.elements.forEach((element, id) => {
-            if (element) {
-                elements[id] = toApiElement(
-                    element as unknown as BridgeElement,
-                );
-            }
-        });
         return {
-            flatDast: {
-                children: shown.flatDast.children as FlatDastContent[],
-                elements,
-            },
+            flatDast: shown.flatDast,
             value: shown.value,
             diagnostics:
                 shown.diagnostics as unknown as ReferenceShown["diagnostics"],
@@ -1517,7 +1489,10 @@ export class CellsDocument implements DoenetDocument {
             if (!e) continue;
             this._withWritable(bridge, e);
             if (e.type === "element") {
-                this._sentWritable.set(e.data.id, JSON.stringify(e.data.writable));
+                this._sentWritable.set(
+                    e.data.id,
+                    JSON.stringify(e.data.writable),
+                );
             }
         }
         // What a request may change follows what holds it (`fixed="$b"`),
@@ -1551,7 +1526,10 @@ export class CellsDocument implements DoenetDocument {
         for (const element of Object.values(flat.elements)) {
             const e = this._withWritable(bridge, element);
             if (e.type === "element") {
-                this._sentWritable.set(e.data.id, JSON.stringify(e.data.writable));
+                this._sentWritable.set(
+                    e.data.id,
+                    JSON.stringify(e.data.writable),
+                );
             }
             if (this._sent.get(e.data.id) !== JSON.stringify(e)) {
                 diff.elements[e.data.id] = { newFlatDastElement: e };
@@ -1787,42 +1765,6 @@ function encodeValue(
         return Number.isNaN(n) ? undefined : n;
     }
     return undefined;
-}
-
-/** An element as the API returns it: the bridge's, with no `attributes`
- * (always empty), its `writable` props set by the document. */
-function toApiElement(element: BridgeElement): FlatDastElement {
-    if (element.type === "error") {
-        return {
-            type: "error",
-            message: element.message,
-            ...(element.error_type ? { error_type: element.error_type } : {}),
-            ...(element.children && element.children.length > 0
-                ? { children: element.children }
-                : {}),
-            data: { id: element.data.id },
-        };
-    }
-    return {
-        type: "element",
-        name: element.name,
-        children: element.children,
-        data: {
-            id: element.data.id,
-            // The bridge's interim html id (#3354), until step 5 sends the
-            // core's own (ADR 0120).
-            ...(htmlIdOf(element) !== undefined
-                ? { htmlId: htmlIdOf(element) }
-                : {}),
-            props: element.data.props ?? {},
-            writable: [],
-        },
-    };
-}
-
-/** The html id the bridge gave an element, if any. */
-function htmlIdOf(element: BridgeElement): string | undefined {
-    return (element.data as { htmlId?: string }).htmlId;
 }
 
 /** A `@doenet/utils` record as the API's: the same fields. */
