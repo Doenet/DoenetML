@@ -99,7 +99,10 @@ impl Seal<'_> {
         // many made elements, it has so far.
         // A base is (template, the element whose key it is, or ROOT_SCOPE
         // for the template's prefix).
-        let mut unnamed: HashMap<(TemplateId, ElemId, ComponentType), u32> = HashMap::new();
+        // Counted by tag, which the key spells, not by type: two types
+        // may share a tag (a `<list>` holding items is planned as a
+        // `<group>`'s item list), and each needs a key of its own.
+        let mut unnamed: HashMap<(TemplateId, ElemId, &'static str), u32> = HashMap::new();
         let mut made: HashMap<(TemplateId, ElemId), u32> = HashMap::new();
         let mut elem_keys: Vec<Vec<ElemKey>> = Vec::with_capacity(self.templates.len());
         // Templates are made after the template of the element that owns
@@ -169,7 +172,9 @@ impl Seal<'_> {
                     match name {
                         Some(name) => join(base, name),
                         None => {
-                            let k = unnamed.entry((t, anchor, el.component_type)).or_insert(0);
+                            let k = unnamed
+                                .entry((t, anchor, el.component_type.tag()))
+                                .or_insert(0);
                             *k += 1;
                             let mut text = join(base, el.component_type.tag());
                             text.push('#');

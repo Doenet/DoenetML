@@ -137,3 +137,26 @@ fn an_extend_whose_port_does_not_fit_is_refused_at_load() {
         assert!(codes.contains(&"doenet-e0065"), "{src}: {codes:?}");
     }
 }
+
+/// A copy (`copy=`) holds the value its referent has when it is made, as
+/// that value is held: a text's copy of a number, or a number's of a text,
+/// would read one as the other, so it is refused until a seed of the
+/// converted value is made. A copy of the same type is unchanged.
+#[test]
+fn a_copy_of_another_kind_is_refused() {
+    for src in [
+        r#"<number name="n">3</number><text copy="$n"/>"#,
+        r#"<math name="m">1</math><text copy="$m"/>"#,
+        r#"<text name="t">3</text><number copy="$t"/>"#,
+    ] {
+        let codes = codes(src);
+        assert!(codes.contains(&"cells-unsupported"), "{src}: {codes:?}");
+    }
+    for src in [
+        r#"<number name="n">3</number><number copy="$n"/>"#,
+        r#"<text name="t">a</text><text copy="$t"/>"#,
+    ] {
+        let codes = codes(src);
+        assert!(!codes.contains(&"cells-unsupported"), "{src}: {codes:?}");
+    }
+}

@@ -1074,9 +1074,10 @@ expect: { shows: 3 3 }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: 'a text copy of a number shows "name"'
+        reason: "a text copy of a number is refused: its seed would be the number, not its text"
         fails:
             - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported"
 ```
 
 ```yaml case
