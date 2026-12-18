@@ -385,7 +385,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/textInput.mdx#089a6f3eb8": {
-            ref: "#2985, #3163",
+            ref: "#2985, #TBD-polygon-filled",
             reason: "anchor on a text input and filled on a regular polygon are unsupported attributes: the input has no anchor",
             fails: [
                 "after the load: $shape.anchor is",
@@ -416,7 +416,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/textInput.mdx#56c274d99f": {
-            ref: "#2984, #3163",
+            ref: "#2984, #TBD-polygon-filled",
             reason: "no label property from labelIsName; filled on a regular polygon is an unsupported attribute",
             fails: [
                 "after the load: $shape.label is",
