@@ -24,7 +24,7 @@ import { Element } from "../src/renderers";
 import {
     initCellsCore,
     loadCellsDocument,
-} from "../../doenetml-worker/src/cells/loadCellsCore";
+} from "./cellsDocument";
 
 const packages = resolve(__dirname, "../..");
 
