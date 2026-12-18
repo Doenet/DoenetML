@@ -72,8 +72,8 @@ REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
-#3543 (the JavaScript core refuses `FALSE` in capitals, and a word with spaces around it, written to
-a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a text input as nothing, or `document`,
+#3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
+it, written to a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a text input as nothing, or `document`,
 and takes `1` and `0`, not the words).
 
 **Cases.**
