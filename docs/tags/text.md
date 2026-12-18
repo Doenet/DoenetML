@@ -335,8 +335,10 @@ together: `(a, b), c` has two items, `(a, b)` and `c`. Spaces never separate ite
 `0` (#3583, #3585). Each entry is reached by its index (PROPERTIES-1.5), the list shows as a list
 does (LISTS-1.1), and a `<list>` of texts that reads it has its items as entries. A text's `list`
 is the only way to split a text at its commas: a comma in a reference's value never separates the
-entries of a list it is read in (LISTS-1.6). What brackets that don't match do, and what an empty
-item between two commas is, is stated nowhere.
+entries of a list it is read in (LISTS-1.6). Brackets that don't balance are ignored for the whole
+text, so every comma in it separates items: `(a, b` has the items `(a` and `b`, and `(a, b), c)` has
+three, `(a`, `b)` and `c)`. An empty item between two commas is an item: `a,,b` has three, the
+middle one empty. Reading `list` or `numListItems` gives no diagnostic.
 
 ```yaml case
 name: the list items of a text
@@ -417,6 +419,43 @@ expectedFailures:
             - "after the load: $o.numListItems is"
             - "after the load: $o.list[1] is"
             - "after the load: $e.numListItems is"
+```
+
+```yaml case
+name: brackets that don't balance are ignored for the whole text, and an empty item is an item
+doenetML: |
+    <text name="u">(a, b</text><text name="w">(a, b), c)</text><text name="a">a,,b</text>
+    <p name="p">[$a.list]</p>
+expect:
+    shows: "(a, b(a, b), c)a,,b [a, , b]"
+    references:
+        - { ref: $u.numListItems, value: 2 }
+        - { ref: "$u.list[1]", value: "(a" }
+        - { ref: "$u.list[2]", value: b }
+        - { ref: $w.numListItems, value: 3 }
+        - { ref: "$w.list[1]", value: "(a" }
+        - { ref: "$w.list[2]", value: b) }
+        - { ref: "$w.list[3]", value: c) }
+        - { ref: $a.numListItems, value: 3 }
+        - { ref: "$a.list[2]", value: "" }
+        - { ref: "$a.list[3]", value: b }
+expectedFailures:
+    cells:
+        ref: "#2988"
+        reason: "a text has no numListItems or list property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$a.list"'
+            - "after the load: $u.numListItems is"
+            - "after the load: $u.list[1] is"
+            - "after the load: $u.list[2] is"
+            - "after the load: $w.numListItems is"
+            - "after the load: $w.list[1] is"
+            - "after the load: $w.list[2] is"
+            - "after the load: $w.list[3] is"
+            - "after the load: $a.numListItems is"
+            - "after the load: $a.list[2] is"
+            - "after the load: $a.list[3] is"
 ```
 
 ## In a graph

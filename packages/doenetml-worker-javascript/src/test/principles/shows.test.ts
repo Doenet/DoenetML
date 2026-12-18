@@ -81,6 +81,27 @@ describe("shows", () => {
         ).toBe("a (x) t 3 false");
     });
 
+    it("shows an operator's value as a value's: a math, a boolean, a text", () => {
+        expect(
+            shows(
+                flat({
+                    name: "p",
+                    children: [
+                        { name: "variance", props: { latex: "1.67" } },
+                        " ",
+                        { name: "and", props: { value: false } },
+                        " ",
+                        { name: "or", props: { text: "true" } },
+                        " ",
+                        { name: "pluralize", props: { text: "apples" } },
+                        " ",
+                        { name: "derivative", props: {} },
+                    ],
+                }),
+            ),
+        ).toBe("1.67 false true apples ＿");
+    });
+
     it("shows a blank as ＿: a value with nothing to draw, a missing reference, a LaTeX blank", () => {
         expect(
             shows(

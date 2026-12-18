@@ -80,13 +80,13 @@ The `<variance>{:dn}` component renders the variance of a named `<list>{:dn}` of
 
 ```yaml expect
 expect:
-    shows: "[] You've entered: ＿ The variance of your list of numbers is ="
+    shows: "[] You've entered: ＿ The variance of your list of numbers is = ＿"
 steps:
     - do: typeMath
       name: mi
       value: 1,3,5
       expect:
-          shows: "[1,3,5] You've entered: 1, 3, 5 The variance of your list of numbers is ="
+          shows: "[1,3,5] You've entered: 1, 3, 5 The variance of your list of numbers is = 4"
           references:
               - { ref: $userList.numItems, value: 3 }
               - { ref: $var, value: 4 }

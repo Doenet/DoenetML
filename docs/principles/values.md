@@ -1593,6 +1593,12 @@ expect: { shows: 0.5 3.14 }
 ```
 
 ```yaml case
+name: a number reads a text, written in it or a reference, as math does
+doenetML: <text name="t">1/2</text><p><number><text>4/2</text></number> <number>$t</number> <number><text>pi</text></number></p>
+expect: { shows: 1/2 2 0.5 3.14 }
+```
+
+```yaml case
 name: a number has no JavaScript literals
 doenetML: <p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>
 expect: { shows: NaN NaN NaN }
@@ -1630,7 +1636,7 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>` | shows `false true` |
+| `<isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>` | shows `false true false true` |
 | `<p><boolean>isnumber(x-x)</boolean> <boolean>isnumber(2+3)</boolean></p>` | shows `false true` |
 
 **Why.** The tag and the test are two spellings of one question, so they must agree.
@@ -1644,7 +1650,7 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 ```yaml case
 name: isNumber reads the expression as written
 doenetML: <isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>
-expect: { shows: false true }
+expect: { shows: false true false true }
 expectedFailures:
     cells:
         ref: "#3163"

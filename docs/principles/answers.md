@@ -1163,5 +1163,6 @@ expectedFailures:
 
 - **The check-work button has one label,** `submitLabel`, whose default depends on
   `showCorrectness`; `submitLabelNoCorrectness` is retired.
-- **Counting a set's elements** (`numListItems` is 1 for a set) waits until authors need it.
+- **Counting a set's elements** (a math holding a set has `numDimensions` 1, whatever its
+  elements) waits until authors need it.
 - **A `"submitted"` event's `timestamp`** is ISO 8601 UTC, and the event `version` is `0.2.0`.

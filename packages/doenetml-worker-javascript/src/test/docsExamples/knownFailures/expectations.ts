@@ -321,6 +321,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$b.draggable"',
             ],
         },
+        "reference/variance.mdx#64a1f98073": {
+            ref: "#3589",
+            reason: "the variance of a list from a <mathInput list> shows its formula, not its value",
+            fails: ["after the load: shows", "after step 1 (typeMath): shows"],
+        },
         "reference/vector.mdx#6229994fe1": {
             ref: "#3320",
             reason: "the vector is missing from <m>v = $v</m>",

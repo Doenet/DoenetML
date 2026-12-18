@@ -2856,12 +2856,6 @@ target, with no warning).
 name: searchSorted and indexOf count places from 1
 doenetML: <p><searchSorted target="4">1 3 5</searchSorted> <indexOf target="3">1 3 5</indexOf></p>
 expect: { shows: 3 2 }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "<searchSorted> and <indexOf> show nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2890,12 +2884,6 @@ expectedFailures:
 name: an indexOf target that isn't among the items gives 0
 doenetML: <p><indexOf target="x">1 3 5</indexOf></p>
 expect: { shows: "0" }
-expectedFailures:
-    cells:
-        ref: "#3005"
-        reason: "<indexOf> shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ---
