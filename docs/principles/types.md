@@ -362,8 +362,8 @@ steps:
 (`<collect componentType>`, `<dataFrame columnTypes>`), which property to read
 (`<sort sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`,
 `<mathInput list>`), or how a `<math>` reads its content (`format`, `splitSymbols`,
-`functionSymbols`), and a `<mathInput>` its entry (those and `parseScientificNotation`,
-`unionFromU`), is read when the document loads, before any reference. A reference there is an error at the
+`functionSymbols`), and a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
+`parseScientificNotation`, `unionFromU`), is read when the document loads, before any reference. A reference there is an error at the
 attribute: `type="$t"` and `componentType="$t"` are errors alike, and the tag is made without
 the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched exactly
 (NAMES-1.1): `type="Text"` is applied as `text` with a warning for one release, as

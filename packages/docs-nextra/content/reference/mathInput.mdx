@@ -519,8 +519,11 @@ input. So does a list that is only a [`<conditionalContent>{:dn}`](conditionalCo
 `<list>$cc</list>{:dn}`: the entry goes to the list shown now. When its items come from elsewhere, such as `<list>$a $b</list>{:dn}`, `<list>1 $mi</list>{:dn}`
 or `$P.xs{:dn}`, an entry with the same number of items is written to each of them, and an entry with
 another number is not taken: the input goes back to the list's items. A
-[`<sequence>{:dn}`](sequence.mdx), a [`<collect>{:dn}`](collect.mdx) or a `fixed{:dn}` list takes no
-entry, nor does a list that is only one of them.
+[`<sequence>{:dn}`](sequence.mdx), a [`<collect>{:dn}`](collect.mdx), a [`<sort>{:dn}`](sort.mdx), a
+[`<shuffle>{:dn}`](shuffle.mdx) or a `fixed{:dn}` list takes no entry, nor does a list that is only
+one of them. Since nothing the reader enters can be written there, binding a `<mathInput list>{:dn}`
+to one of them gives a warning when the document loads, except to a `<sequence fixed="false">{:dn}`,
+whose items can each be changed on their own, though not by a list input.
 
 An [`<answer>{:dn}`](answer1.mdx) whose award is a list, such as `<answer>2, -5</answer>{:dn}` or
 `<answer><list>2 -5</list></answer>{:dn}`, adds a `<mathInput list>{:dn}` for the reader to enter it.

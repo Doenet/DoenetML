@@ -518,6 +518,8 @@ doenetML: |
     <shuffle name="sh">$l</shuffle><mathInput name="msh" list bindValueTo="$sh"/>
     <mathInput name="free"/>
 expect:
+    showsOf:
+        - { name: msh, shows: "[«o»]" }
     diagnostics:
         - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
         - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
@@ -538,7 +540,7 @@ steps:
       value: 5,6
       expect:
           showsOf:
-              - { name: msh, shows: "[1, 2]" }
+              - { name: msh, shows: "[«o»]" }
           diagnostics:
               - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
               - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
@@ -549,6 +551,16 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
+    - do: typeMath
+      name: mc
+      value: 5,6
+      expect:
+          showsOf:
+              - { name: mc, shows: "[1, 2]" }
           diagnostics:
               - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
               - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
@@ -570,6 +582,7 @@ expectedFailures:
             - 'unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mso\"'
             - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
+            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
 ```yaml case

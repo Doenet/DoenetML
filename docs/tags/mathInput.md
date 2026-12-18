@@ -551,8 +551,8 @@ steps:
       name: mi2
       value: '\$45.23'
       expect:
-          references:
-              - { ref: $mi2, value: 45.23 }
+          showsOf:
+              - { name: p, shows: "45.23" }
     - do: typeMath
       name: mi2
       value: 78%
@@ -581,7 +581,7 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" removeStrings'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi3\" removeStrings'
             - "after step 1 (typeMath): $mi1 is"
-            - "after step 2 (typeMath): $mi2 is"
+            - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): $mi2 is"
             - "after step 4 (typeMath): $mi3 is"
             - "after step 5 (typeMath): p shows"
@@ -615,9 +615,9 @@ expectedFailures:
 
 ```yaml case
 name: removeStrings applies to a prefillLatex, which is shown as written
-doenetML: <mathInput name="mi1" prefillLatex="\$10,000" removeStrings="$ ,"/><mathInput name="mi3" prefillLatex="12\%" removeStrings="%"/>
+doenetML: <mathInput name="mi1" prefillLatex="\$10,000" removeStrings="$ ,"/><mathInput name="mi3" prefillLatex="12\%" removeStrings="%"/><p name="p">$mi1|$mi3</p>
 expect:
-    shows: '[$ 10,000] [12\%]'
+    shows: '[$ 10,000] [12\%] 10000|12'
     references:
         - { ref: $mi1, value: 10000 }
         - { ref: $mi3, value: 12 }
