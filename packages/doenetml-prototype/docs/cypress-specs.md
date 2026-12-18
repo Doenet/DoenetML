@@ -302,6 +302,12 @@ reload/host cases, which move to family 7.
      - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
    - Needs contract item 4 (inputs an answer creates for itself).
 3. **Keyboard, focus and choice controls**, about 75 tests.
+   - **Started** in `test-cypress/cypress/e2e/prototype/disclosureTag.cy.js`: five cases of
+     `accessibility/disclosureToggleAccessibility.cy.js` (a collapsible section, its heading box,
+     an aside, a solution, a host page's button styles). Their toggles are native buttons with
+     `aria-expanded` and `aria-controls`, as in `DoenetViewer`. The hint's cases follow its title
+     (#3594); a collapsible list item and MathJax out of a control's tab order are not in the
+     prototype yet.
    - Specs:
      - `tagSpecific/booleaninput.cy.js`, about 8
      - `tagSpecific/choiceinput.cy.js`, about 20
