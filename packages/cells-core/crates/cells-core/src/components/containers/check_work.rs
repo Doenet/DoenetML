@@ -227,6 +227,17 @@ pub(crate) fn aggregates(
 /// `numSubmissions` are at `left` and `count`: with an attempt left, each
 /// answer under it (nested containers' too) that was not just submitted
 /// submits, and the submission is counted, in one tick (ADR 0042).
+/// A `weight` the container writes while it does not aggregate scores is
+/// ignored: a warning at it (`doenet-w0254`), as the current core's.
+pub(crate) fn warn_unused_weight(ctx: &mut PlanCtx<'_, '_>, aggregate: bool) {
+    if !aggregate && ctx.written_attr_nodes("weight").is_some() {
+        ctx.warn(
+            "doenet-w0254",
+            "This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.",
+        );
+    }
+}
+
 pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Vec<Request> {
     if view.value(left) < 1.0 {
         return Vec::new();
@@ -326,6 +337,7 @@ macro_rules! scored_container {
                     attrs.maxNumAttempts,
                 );
                 let aggregate = aggregates(ctx.component_type().tag(), attrs.aggregateScores, false, w.literal)?;
+                warn_unused_weight(ctx, aggregate);
                 wiring.set_planned(Planned {
                     weight: attrs.weight.map_or(Wire::constant(1.0), Wire::from),
                     aggregateScores: Wire::constant(f64::from(aggregate)),
