@@ -3007,7 +3007,7 @@ expect: { shows: "2 1, 2" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a hidden entry is drawn"
+        reason: "$l[1] of a hidden entry is placed as a value, which shows"
         fails:
             - "after the load: shows"
 ```
@@ -3027,7 +3027,7 @@ expect: { shows: "y y (x, y)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a hidden entry is drawn; brackets are dropped"
+        reason: "the brackets around the list are dropped: ($l) shows x, y"
         fails:
             - "after the load: shows"
 ```
