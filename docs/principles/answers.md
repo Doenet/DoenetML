@@ -950,6 +950,36 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an empty text input is nothing entered, unless the answer has matchBlanks
+doenetML: |
+    <answer name="a"><textInput name="ti"/><award><when>$ti != hello</when></award></answer>
+    <answer name="b" matchBlanks><textInput name="tb"/><award><when>$tb != hello</when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 0 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] 0 1" }
+    - do: typeText
+      name: ti
+      value: bye
+      expect: { shows: "[answer] [answer] 0 1" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3009"
+        reason: "credit is derived, not recorded: 1 for the matchBlanks answer before it is submitted"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (submit): shows"
+```
+
+```yaml case
 name: a response partly blank earns credit only from a condition true of it
 doenetML: <answer name="a"><mathInput name="x"/><mathInput name="y"/><award><when>$x = 1 or $y = 1</when></award></answer><answer name="b"><mathInput name="t"/><award><when>$t != 1</when></award></answer><answer name="c"><mathInput name="u"/><award><when>$u = (1,2)</when></award></answer><p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
 expect: { shows: "[answer] [answer] [answer] 0 0 0" }
@@ -1118,5 +1148,6 @@ expectedFailures:
 
 - **The check-work button has one label,** `submitLabel`, whose default depends on
   `showCorrectness`; `submitLabelNoCorrectness` is retired.
-- **Counting a set's elements** (`numListItems` is 1 for a set) waits until authors need it.
+- **Counting a set's elements** (a math holding a set has `numDimensions` 1, whatever its
+  elements) waits until authors need it.
 - **A `"submitted"` event's `timestamp`** is ISO 8601 UTC, and the event `version` is `0.2.0`.

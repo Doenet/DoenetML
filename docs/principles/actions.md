@@ -486,8 +486,8 @@ steps:
       expect: { shows: "[bye now]" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "the text input is left empty: []"
+        ref: "#3592"
+        reason: "newValue isn't read as a text: the text input is left empty, []"
         fails:
             - "after step 1 (click): shows"
 ```
@@ -502,8 +502,8 @@ steps:
       expect: { shows: x + 1 x + 1 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "the text becomes empty"
+        ref: "#3592"
+        reason: "a math newValue isn't written as its text: the text becomes empty"
         fails:
             - "after step 1 (click): shows"
 ```
