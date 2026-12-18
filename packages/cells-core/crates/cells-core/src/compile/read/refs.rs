@@ -268,18 +268,7 @@ impl<'a> SourceReader<'a> {
                     ty = if id.is_empty() {
                         self.branches_type(&self.choice(cid).branches)
                     } else {
-                        let types: Vec<ComponentType> = self
-                            .choice(cid)
-                            .branches
-                            .iter()
-                            .filter_map(|&b| match self.iface_hit(b, &id) {
-                                NameHit::One(x) => {
-                                    Some(self.outlined(b).elems[x.index()].component_type)
-                                }
-                                _ => None,
-                            })
-                            .collect();
-                        crate::components::types::join(&types)
+                        self.iface_join(cid, &id)
                             .or(Some(self.outlined(bt).elems[be.index()].component_type))
                     };
                 }
@@ -519,30 +508,12 @@ impl<'a> SourceReader<'a> {
         let mut responses_from: Option<(TemplateId, ElemId, bool, usize)> = None;
         // `$x` naming a component inside a choice's branches, which the
         // name table registers at the choice (CHOICES-1.5): `$cc.x`.
-        let el0 = &self.outlined(cur_t).elems[e0.index()];
-        if let Body::Choice(cid) = el0.body
-            && (el0.name == StrId::NONE
-                || self.names().id_of(d, el0.name) != self.names().id_of(d, names[0]))
+        if let Some((tpl, x)) =
+            self.bare_iface(cur_t, e0, names[0], parts[0], &display, &mut steps)?
         {
-            let name = d.strings.get(names[0]);
-            if !self.choice(cid).reactive {
-                steps.push(Step::Item(
-                    Collection::Picks,
-                    IndexPlan {
-                        terms: vec![IndexTerm::Const(1)],
-                    },
-                ));
-            }
-            let (step, tpl, x) = self.iface_step(cid, name, display)?;
-            steps.push(step);
             cur_t = tpl;
             at = At::Elem(x);
             after_iface = true;
-            if d.part_indices(parts[0]).next().is_some() {
-                return Err(Error::Banned(format!(
-                    "'${display}': an index after an interface name"
-                )));
-            }
         }
         for (i, &part) in parts.iter().enumerate() {
             // An element outlined as a box (an earlier compile's, or one
@@ -1381,31 +1352,8 @@ impl<'a> SourceReader<'a> {
         }
         drop(path);
         // The interface name a path ends at is read through a stand-in of
-        // its type: a type none can be made for is refused at the
-        // reference, which the choice outlives (sealing refuses the
-        // planned type).
-        if let Some(Step::Iface(cid, id)) = steps.last()
-            && !id.is_empty()
-        {
-            let types: Vec<ComponentType> = self
-                .choice(*cid)
-                .branches
-                .iter()
-                .filter_map(|&b| match self.iface_hit(b, id) {
-                    NameHit::One(x) => Some(self.outlined(b).elems[x.index()].component_type),
-                    _ => None,
-                })
-                .collect();
-            if let Some(ty) = crate::components::types::join(&types)
-                && (!ty.copyable() || ty.symbolic())
-            {
-                return Err(Error::Unsupported(format!(
-                    "a <{}> in a branch interface ('{}')",
-                    ty.tag(),
-                    self.names().path_text(id)
-                )));
-            }
-        }
+        // its type: one none can be made for is refused here.
+        self.iface_stand_in(&steps)?;
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
         // settled: the path planned to the input is planned to the copy,
@@ -1838,6 +1786,72 @@ impl<'a> SourceReader<'a> {
         let id = self.names().id(name).expect("a name a branch carries");
         self.iface_names_one(cid, name, id)?;
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
+    }
+
+    /// A bare `$x` (first name `name`, first part `part`) whose lookup
+    /// found choice `e0` of template `t` by a name of its branches: the
+    /// steps into the interface, pushed on `steps`, and where it lands.
+    fn bare_iface(
+        &self,
+        t: TemplateId,
+        e0: ElemId,
+        name: StrId,
+        part: crate::dast::PathPart,
+        display: &dyn std::fmt::Display,
+        steps: &mut Vec<Step>,
+    ) -> Result<Option<(TemplateId, ElemId)>> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e0.index()];
+        let Body::Choice(cid) = el.body else {
+            return Ok(None);
+        };
+        if el.name != StrId::NONE && self.names().id_of(d, el.name) == self.names().id_of(d, name) {
+            return Ok(None);
+        }
+        if !self.choice(cid).reactive {
+            steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+        }
+        let (step, tpl, x) = self.iface_step(cid, d.strings.get(name), display)?;
+        steps.push(step);
+        if d.part_indices(part).next().is_some() {
+            return Err(Error::Banned(format!(
+                "'${display}': an index after an interface name"
+            )));
+        }
+        Ok(Some((tpl, x)))
+    }
+
+    /// The type interface path `id` of choice `cid` joins at over the
+    /// branches that have it, a number beside a math a math (CHOICES-1.5).
+    fn iface_join(&self, cid: ChoiceId, id: &[NameId]) -> Option<ComponentType> {
+        let types: Vec<ComponentType> = self
+            .choice(cid)
+            .branches
+            .iter()
+            .filter_map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => Some(self.outlined(b).elems[x.index()].component_type),
+                _ => None,
+            })
+            .collect();
+        crate::components::types::join(&types)
+    }
+
+    /// A path ending at an interface name is read through a stand-in of
+    /// its type: a type none can be made for is refused at the reference,
+    /// which the choice outlives (sealing refuses the planned type).
+    fn iface_stand_in(&self, steps: &[Step]) -> Result<()> {
+        if let Some(Step::Iface(cid, id)) = steps.last()
+            && !id.is_empty()
+            && let Some(ty) = self.iface_join(*cid, id)
+            && (!ty.copyable() || ty.symbolic())
+        {
+            return Err(Error::Unsupported(format!(
+                "a <{}> in a branch interface ('{}')",
+                ty.tag(),
+                self.names().path_text(id)
+            )));
+        }
+        Ok(())
     }
 
     /// That every branch of choice `cid` declares interface name `name`
