@@ -1,0 +1,70 @@
+name: Devcontainer image
+
+# Builds the devcontainer image from main and pushes it to
+# ghcr.io/doenet/doenetml-devcontainer, for CI's devcontainer jobs to use as
+# layer cache (`--cache-from` in ci.yml). Without it every one of those jobs
+# builds the image from scratch, which takes 7-20 minutes, nearly all of it
+# downloads (Chrome, Playwright's Chromium, Rust, the Ubuntu package lists),
+# and on a slow runner that alone used up most of their 25-minute timeout.
+#
+# The image carries its own cache metadata (the devcontainer CLI builds with
+# BUILDKIT_INLINE_CACHE), so a pull request that changes nothing in
+# .devcontainer reuses every layer, and one that does rebuilds from the first
+# changed feature on. Nobody runs this image: developers' containers still
+# build from .devcontainer.
+#
+# Daily, so that an update to the base image or to a feature that tracks
+# "latest" or "lts" reaches the cache within a day; when nothing changed, the
+# build is all cache hits and takes a couple of minutes.
+#
+# The package must be public, so that pull requests from forks, whose token
+# can't read this organization's private packages, can pull it.
+
+on:
+    push:
+        branches: ["main"]
+        paths:
+            - ".devcontainer/**"
+            - ".github/workflows/devcontainer-image.yml"
+    schedule:
+        - cron: "17 4 * * *"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    packages: write
+
+concurrency:
+    group: ${{ github.workflow }}
+    cancel-in-progress: true
+
+env:
+    IMAGE: ghcr.io/doenet/doenetml-devcontainer
+
+jobs:
+    publish:
+        name: Build and push the devcontainer image
+        # Forks have no access to the package.
+        if: github.repository == 'Doenet/DoenetML'
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v6
+
+            - name: Log in to the GitHub Container Registry
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+            - name: Install devcontainer CLI
+              run: npm install -g @devcontainers/cli@0
+
+            - name: Build the image
+              run: |
+                  devcontainer build --workspace-folder . \
+                      --image-name "$IMAGE:latest" \
+                      --cache-from "$IMAGE:latest" \
+                      --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+
+            - name: Push the image
+              run: docker push "$IMAGE:latest"
