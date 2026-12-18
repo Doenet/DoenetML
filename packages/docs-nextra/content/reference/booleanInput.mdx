@@ -198,6 +198,10 @@ steps:
       name: textOn
       value: "on please"
       expect: { shows: "[false] OFF Type ON if you want the light on, (anything else will turn it off!) [on please]" }
+    - do: setBoolean
+      name: lightOn
+      value: true
+      expect: { shows: "[false] OFF Type ON if you want the light on, (anything else will turn it off!) [on please]" }
 ```
 
 A `<booleanInput>{:dn}` is used to simulate a light switch using the `bindValueTo` attribute. 

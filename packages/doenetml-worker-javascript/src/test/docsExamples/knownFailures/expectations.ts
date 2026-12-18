@@ -160,6 +160,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
                 "after step 2 (typeText): shows",
                 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
+                "after step 3 (setBoolean): shows",
+                'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
             ],
         },
         "reference/booleanInput.mdx#14f05fad20": {
