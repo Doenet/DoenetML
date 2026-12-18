@@ -63,6 +63,18 @@ const COMPARED_AT_LEAST = 2856;
  */
 const ALLOWED: Map<string, NamedFailure> = new Map([
     [
+        "tags/mathInput.md: rawRendererValue is the LaTeX the box holds; text is the value, rounded",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: [
+                "after step 1 (editMath): /elements/1/data/props/text",
+                "after step 2 (typeMath): /elements/1/data/props/text",
+                "after step 3 (typeMath): /elements/1/data/props/text",
+            ],
+        },
+    ],
+    [
         "principles/saving.md: an edit typed in one place of an input shown twice shows in the other before it is entered",
         {
             ref: "#3627",
