@@ -71,6 +71,23 @@ fn a_text_input_bound_to_a_component_or_a_list_is_refused() {
     ]);
 }
 
+/// A text extending a list (a repeat, a collect, a sequence) is refused:
+/// a list is not one text (ADR 0076 §5). Before, the text read one of
+/// the list's ports as it was held, and a debug build panicked.
+#[test]
+fn a_text_extending_a_list_is_refused() {
+    refused(&[
+        r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><text extend="$g"/>"#,
+        r#"<p name="q"><text>a</text><text>b</text></p><collect name="g" from="$q" componentType="text"/><text extend="$g"/>"#,
+        r#"<sequence name="g" from="1" to="3"/><text extend="$g"/>"#,
+        r#"<sequence name="g" type="letters" from="a" to="c"/><text extend="$g"/>"#,
+    ]);
+    accepted(&[
+        r#"<text name="g">x</text><text extend="$g"/>"#,
+        r#"<boolean name="b">true</boolean><conditionalContent name="g"><case condition="$b"><text>yes</text></case><else><text>no</text></else></conditionalContent><text extend="$g"/>"#,
+    ]);
+}
+
 /// A math answer's response is not a text.
 #[test]
 fn a_math_answer_in_a_text_place_is_refused() {

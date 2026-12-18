@@ -8,7 +8,8 @@
 //! after its planner, so each type's planner needs nothing of its own.
 //!
 //! A bound prop (`bindValueTo`) is a two-way binding, which a conversion
-//! does not give: it is left for the alias-fit check, which refuses it.
+//! does not give: it is left for the alias-fit check, which refuses it. A
+//! prop an action writes, and a code, are left as they are.
 
 use super::Planning;
 use crate::compile::*;
@@ -27,14 +28,21 @@ impl Planning<'_> {
         {
             let props = &self.tables[t.index()].plans[e.index()].props;
             for (pi, def) in ty.prop_defs().iter().enumerate() {
-                if def.bind.is_some() {
+                // A binding, or a prop an action writes (an
+                // `<updateValue>`'s target), writes back through the alias.
+                if def.bind.is_some() || def.written_by_action {
                     continue;
                 }
                 let Some(&Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))) = props.get(pi)
                 else {
                     continue;
                 };
-                let op = match ty.prop_type(def.name).and_then(PropType::value_kind) {
+                // A type an author names: not a code, which may be held
+                // as anything, nor one the element decides.
+                let Some(want @ PropType::Is(_)) = ty.prop_type(def.name) else {
+                    continue;
+                };
+                let op = match want.value_kind() {
                     Some(K::Number) => SymKind::TextAsNumber,
                     Some(K::Math) => SymKind::TextAsMath,
                     _ => continue,

@@ -63,17 +63,25 @@ impl Linking<'_, '_> {
         let plan = &self.tables[t.index()].plans[e.index()];
         for (pi, def) in ty.prop_defs().iter().enumerate() {
             let src = plan.props.get(pi)?;
-            let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = src else {
-                continue;
-            };
             let Some(want) = ty.prop_type(def.name) else {
                 continue;
             };
-            // A repeat or a collect named whole is a list, which one text
-            // is not (ADR 0076 §5).
-            if want.held_as_text() == Some(true)
+            // A list where one text is wanted (ADR 0076 §5): a repeat or a
+            // collect named whole, or a value list (a `<sequence>`), given
+            // whole or extended (`<text extend="$r"/>`, whose value reads
+            // one of the referent's ports).
+            // A list type's own text (a `<mathList>`'s `text`) is the text
+            // of a list, which a list gives.
+            let one_text = want.held_as_text() == Some(true)
                 && matches!(want, PropType::Is(_))
-                && self.rd.ref_names_a_list(self.ar, t, *p)
+                && ty.list().is_none();
+            if one_text
+                && let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole | Sel::Port(_)))) = src
+                && (self.rd.ref_names_a_list(self.ar, t, *p)
+                    || matches!(
+                        self.rd.ref_type(self.ar, t, *p),
+                        Typed::Is(PropType::ListOf(_))
+                    ))
             {
                 return Some(Error::ValueDoesNotFit {
                     referent: self.ar.ref_display(self.rd.dast, *p),
@@ -82,6 +90,9 @@ impl Linking<'_, '_> {
                     want: want.described(),
                 });
             }
+            let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = src else {
+                continue;
+            };
             // The missing value is a value of every type (ADR 0046), and a
             // type the templates do not tell is not judged here.
             let Typed::Is(have) = self.rd.ref_type(self.ar, t, *p) else {
