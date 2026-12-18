@@ -233,6 +233,12 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
+            Error::UnknownName(name) | Error::AmbiguousName(name) => {
+                BTreeMap::from([("reference", format!("${name}"))])
+            }
+            Error::UnsupportedTag(tag) | Error::RetiredListTag { tag, .. } => {
+                BTreeMap::from([("componentType", tag.clone())])
+            }
             _ => BTreeMap::new(),
         }
     }

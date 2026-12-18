@@ -25,8 +25,6 @@ import { formatEnglishDiagnostic } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { allComponentClasses } from "../../../doenetml-worker-javascript/src/ComponentTypes";
 import {
-    ARGS_FROM_MESSAGE,
-    argsOf,
     type CellsDiagnostic,
     cellsDiagnosticRecord,
     dastNodes,
@@ -181,8 +179,14 @@ export class CellsDiagnostics {
         if (d.code === "cells-unsupported-attribute")
             return invalidAttribute(d, this._node(d.node)) === null;
         if (GAP_CODES.has(d.code)) return true;
-        if (d.code !== "doenet-e0002") return false;
-        const tag = ARGS_FROM_MESSAGE[d.code](d.message)?.componentType;
+        // A retired list tag (`<mathList>`) shares e0002 but is no gap: the
+        // current core still has its class, and the cells core retires it.
+        if (
+            d.code !== "doenet-e0002" ||
+            !d.message.startsWith("unsupported tag ")
+        )
+            return false;
+        const tag = d.args?.componentType;
         return tag !== undefined && javascriptClass(tag) !== undefined;
     }
 
@@ -192,7 +196,7 @@ export class CellsDiagnostics {
     _record(d: CellsDiagnostic): DiagnosticRecord {
         const invalid = invalidAttribute(d, this._node(d.node));
         if (invalid) d = { ...d, code: "doenet-e0004", args: invalid };
-        const args = argsOf(d);
+        const args = d.args;
         const message =
             args && d.code.startsWith("doenet-")
                 ? formatEnglishDiagnostic(d.code as any, args)
