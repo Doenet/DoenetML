@@ -8,7 +8,7 @@
       "load_allocs": 63194,
       "load_bytes": 13833722,
       "load_peak_bytes": 2558740,
-      "tick_bytes": 8788
+      "tick_bytes": 8804
     },
     "breadth-10000": {
       "cells": 20019,
@@ -18,7 +18,7 @@
       "load_allocs": 612775,
       "load_bytes": 139250212,
       "load_peak_bytes": 25821020,
-      "tick_bytes": 131668
+      "tick_bytes": 131684
     },
     "coords-1000": {
       "cells": 2022,
@@ -28,7 +28,7 @@
       "load_allocs": 106373,
       "load_bytes": 19624329,
       "load_peak_bytes": 3272306,
-      "tick_bytes": 8788
+      "tick_bytes": 8804
     },
     "coords-10000": {
       "cells": 20022,
@@ -38,7 +38,7 @@
       "load_allocs": 1042883,
       "load_bytes": 200882799,
       "load_peak_bytes": 33355730,
-      "tick_bytes": 131668
+      "tick_bytes": 131684
     },
     "depth-1000": {
       "cells": 1022,
@@ -48,7 +48,7 @@
       "load_allocs": 62385,
       "load_bytes": 13487339,
       "load_peak_bytes": 2600163,
-      "tick_bytes": 8788
+      "tick_bytes": 8804
     },
     "depth-10000": {
       "cells": 10022,
@@ -58,7 +58,7 @@
       "load_allocs": 602620,
       "load_bytes": 134991512,
       "load_peak_bytes": 25821053,
-      "tick_bytes": 131668
+      "tick_bytes": 131684
     },
     "depth-40000": {
       "cells": 40022,
@@ -68,7 +68,7 @@
       "load_allocs": 2403722,
       "load_bytes": 540021066,
       "load_peak_bytes": 103226861,
-      "tick_bytes": 524884
+      "tick_bytes": 524900
     },
     "poly-1000": {
       "cells": 5024,
@@ -78,7 +78,7 @@
       "load_allocs": 110393,
       "load_bytes": 22577981,
       "load_peak_bytes": 3530958,
-      "tick_bytes": 66132
+      "tick_bytes": 66148
     },
     "poly-10000": {
       "cells": 50024,
@@ -88,7 +88,7 @@
       "load_allocs": 1082892,
       "load_bytes": 228347263,
       "load_peak_bytes": 35434815,
-      "tick_bytes": 524884
+      "tick_bytes": 524900
     },
     "refs-1000": {
       "cells": 1519,
@@ -98,7 +98,7 @@
       "load_allocs": 102952,
       "load_bytes": 22173203,
       "load_peak_bytes": 4532397,
-      "tick_bytes": 8788
+      "tick_bytes": 8804
     },
     "refs-10000": {
       "cells": 15019,
@@ -108,7 +108,7 @@
       "load_allocs": 1008312,
       "load_bytes": 215581903,
       "load_peak_bytes": 44334273,
-      "tick_bytes": 131668
+      "tick_bytes": 131684
     },
     "refs-40000": {
       "cells": 60019,
@@ -118,7 +118,7 @@
       "load_allocs": 4055223,
       "load_bytes": 863425007,
       "load_peak_bytes": 177300985,
-      "tick_bytes": 524884
+      "tick_bytes": 524900
     },
     "symbolic-1000": {
       "cells": 2027,
@@ -128,7 +128,7 @@
       "load_allocs": 588678,
       "load_bytes": 61501238,
       "load_peak_bytes": 3945133,
-      "tick_bytes": 51509035
+      "tick_bytes": 51509051
     },
     "symbolic-10000": {
       "cells": 20027,
@@ -138,7 +138,7 @@
       "load_allocs": 5934895,
       "load_bytes": 620166193,
       "load_peak_bytes": 39533624,
-      "tick_bytes": 515173013
+      "tick_bytes": 515173029
     },
     "symrepeat-1000": {
       "cells": 3033,
@@ -148,7 +148,7 @@
       "load_allocs": 381279,
       "load_bytes": 40769893,
       "load_peak_bytes": 3239831,
-      "tick_bytes": 47966998
+      "tick_bytes": 47967014
     },
     "symrepeat-10000": {
       "cells": 30032,
@@ -158,7 +158,7 @@
       "load_allocs": 3801819,
       "load_bytes": 411453401,
       "load_peak_bytes": 33637746,
-      "tick_bytes": 479946880
+      "tick_bytes": 479946896
     }
   }
 }

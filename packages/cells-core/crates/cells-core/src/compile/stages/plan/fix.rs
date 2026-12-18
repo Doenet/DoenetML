@@ -349,19 +349,18 @@ impl<'a> Planning<'a> {
                     if source.extend.is_some() {
                         return None;
                     }
-                    match (source.node != NodeId::NONE)
+                    (source.node != NodeId::NONE)
                         .then(|| self.rd.dast.attr(source.node, name))
                         .flatten()
-                    {
-                        Some(attr) => Some(literal(Giver {
-                            t: rt,
-                            e: re,
-                            row: source,
-                            attr,
-                            hops: 0,
-                        })),
-                        None => None,
-                    }
+                        .map(|attr| {
+                            literal(Giver {
+                                t: rt,
+                                e: re,
+                                row: source,
+                                attr,
+                                hops: 0,
+                            })
+                        })
                 }
             }
             Some(p) if depth < 32 && !names_a_flag(&self.ar.refs[p.index()]) => {
