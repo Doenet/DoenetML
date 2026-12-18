@@ -504,10 +504,8 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$g"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
@@ -563,13 +561,6 @@ expectedFailures:
 name: a wrapper of one input, as an item of a list, is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><list>$g 1</list>
 expect: { shows: "[2] 2, 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$g 1</list>"'
 ```
 
 ```yaml case
@@ -582,12 +573,6 @@ expectedFailures:
         reason: "the input is sorted as a linked input, shown as an input: `[2]1, [2]`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "an error at the <sort>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$g 1</sort>"'
 ```
 
 ```yaml case
@@ -720,12 +705,6 @@ expectedFailures:
         reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "shows `＿, 3`, with no error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -762,6 +741,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an input written in a math input's content is an error at the input
+doenetML: <mathInput name="mi"><mathInput/></mathInput><p>c</p>
+expect:
+    shows: ⟦e0100⟧ c
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "an error at the outer <mathInput>"
+        fails:
+            - 'after the load: no error at "<mathInput/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\"><mathInput/>'
+```
+
+```yaml case
 name: a wrapper of several under a tag that shows its items is content, inputs and all
 doenetML: <shuffle><group><mathInput/> text</group></shuffle>
 expect: { shows: "[] text" }
@@ -794,12 +789,6 @@ doenetML: <boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</ch
 expect:
     diagnostics:
         - { level: error, marks: inline="$b", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "inline=\"$b\""'
 ```
 
 ```yaml case
@@ -1080,6 +1069,20 @@ steps:
               v6: { tail: [1, 3], head: [6, 2] }
 ```
 
+```yaml case
+name: along a chain of extends of a boolean each link's own comparison setting wins
+doenetML: |
+    <boolean name="b">x+x = 2x</boolean>
+    <p><boolean name="b1" extend="$b" symbolicEquality/>|<boolean name="b2" extend="$b1" symbolicEquality="false"/>|<boolean name="b3" extend="$b2" symbolicEquality="true"/>|<boolean name="b4" extend="$b1" simplifyOnCompare/>|<boolean name="b5" extend="$b4" simplifyOnCompare="false"/>|<boolean name="b6" extend="$b5" simplifyOnCompare="true"/></p>
+expect: { shows: "true false|true|false|true|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3535"
+        reason: "simplifyOnCompare=\"false\" on an extend doesn't replace the source's: b5 is true"
+        fails:
+            - "after the load: shows"
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -1101,6 +1104,12 @@ both of the source's.
 name: either spelling of an attribute replaces both of the source's
 doenetML: <math name="m" displayDecimals="1">1.23456</math><p><math extend="$m" displayDigits="3"/></p>
 expect: { shows: 1.2 1.23 }
+```
+
+```yaml case
+name: either spelling written on an extend of a number replaces both of the source's
+doenetML: <p><number name="a" displayDecimals="3">5.4285023408250342</number>|<number extend="$a" displayDigits="2"/>|<number name="b" displayDigits="12">234234823.34235235324</number>|<number extend="$b" displayDecimals="0"/></p>
+expect: { shows: "5.429|5.4|234234823.342|234234823" }
 ```
 
 ### REFERENCES-1.6: children written inside an extend come after the source's
@@ -1840,12 +1849,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the bridge reads a cell no component marks rendered (math.hide)"
-        fails:
-            - "after the load: Error: the cells bridge read cell 35 (math.hide), which no"
 ```
 
 ```yaml case

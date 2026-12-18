@@ -1212,12 +1212,6 @@ expect:
     shows: hi
     diagnostics:
         - { level: error, marks: variantsToInclude="", code: doenet-e0072 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the cells core ignores <variantControl>: no error"
-        fails:
-            - 'after the load: no error at "variantsToInclude=\"\""'
 ```
 
 ```yaml case
@@ -1227,12 +1221,6 @@ expect:
     shows: hi
     diagnostics:
         - { level: error, marks: variantNames="a b a", code: doenet-e0086 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the cells core ignores <variantControl>: no error"
-        fails:
-            - 'after the load: no error at "variantNames=\"a b a\""'
 ```
 
 ```yaml case
@@ -1242,12 +1230,6 @@ expect:
     shows: 3 hi
     diagnostics:
         - { level: error, marks: numVariants="$n", code: doenet-e0085 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the cells core ignores <variantControl>: no error"
-        fails:
-            - 'after the load: no error at "numVariants=\"$n\""'
 ```
 
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
