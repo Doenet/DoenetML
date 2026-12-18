@@ -42,7 +42,7 @@ component! {
     flags: [container, style_scope],
     list_item: Section,
     scored: Aggregates(weight, aggregateScores),
-    numbered: Titled(includeParentNumber, label, title_word, listItem, asList),
+    numbered: Titled(includeParentNumber, label, title_word, listItem, asList, is_block),
     props {
         // `creditAchieved`, `percentCreditAchieved` and `number` are
         // aggregates over the tree; the flags are literals the builder
@@ -141,6 +141,23 @@ fn submit_all(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
 /// The word a section's title shows for its `label` ("Problem").
 fn title_word(label: usize) -> &'static str {
     SECTION_TAGS[label].title
+}
+
+/// Whether the tag at `label` is a titled block, numbered on the blocks'
+/// counter (PROPERTIES-2.2): not a section at some depth, not `<paragraphs>`
+/// or a list of problems, not a list item.
+fn is_block(label: usize) -> bool {
+    !matches!(
+        SECTION_TAGS[label].tag,
+        "section"
+            | "subsection"
+            | "subsubsection"
+            | "paragraphs"
+            | "problems"
+            | "exercises"
+            | "part"
+            | "task"
+    )
 }
 
 /// A tag that makes a `Section`, and its defaults.
@@ -404,6 +421,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         section_tag.aggregates_scores,
         check.literal,
     )?;
+    check_work::warn_unused_weight(ctx, aggregate);
     let include = flag(
         "includeParentNumber",
         attrs.includeParentNumber,

@@ -364,12 +364,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <math>2</math>, code: doenet-w0205 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math>2</math>"'
 ```
 
 ```yaml case
@@ -382,12 +376,6 @@ expect:
           marks: $t
           quotes: [$t]
           code: doenet-w0205
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "$t"'
 ```
 
 ```yaml case
@@ -694,12 +682,6 @@ expect:
         - level: warning
           marks: <section weight="2"><answer><mathInput/><award><when>true</when></award></answer></section>
           code: doenet-w0254
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<section weight=\"2\"><answer><'
 ```
 
 ```yaml case
@@ -789,6 +771,12 @@ steps:
       expect: { shows: "[answer] [answer] 1 0" }
 ```
 
+```yaml case
+name: a boolean compares sets as sets, and a lone value never as a set
+doenetML: <p><boolean>{1, 2, 2} = {2, 1}</boolean>|<boolean symbolicEquality>{1, 2, 2} = {2, 1}</boolean>|<boolean>x = {x}</boolean>|<boolean>x != {x}</boolean>|<boolean>(x) = x</boolean>|<boolean>(x) = {x}</boolean>|<boolean>[x] = x</boolean></p>
+expect: { shows: "true|false|false|true|true|false|true" }
+```
+
 ### ANSWERS-1.7: an answer's `<label>` labels its one written input
 
 **Rule.** A `<label>` written in an answer labels the one input written in it, when that input has
@@ -816,12 +804,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ```yaml case
@@ -831,12 +813,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise
@@ -947,6 +923,64 @@ expectedFailures:
         reason: "credit is derived, not recorded: 1 before any submission"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: an empty text input is nothing entered, unless the answer has matchBlanks
+doenetML: |
+    <answer name="a"><textInput name="ti"/><award><when>$ti != hello</when></award></answer>
+    <answer name="b" matchBlanks><textInput name="tb"/><award><when>$tb != hello</when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 0 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] 0 1" }
+    - do: typeText
+      name: ti
+      value: bye
+      expect: { shows: "[answer] [answer] 0 1" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3009"
+        reason: "credit is derived, not recorded: 1 for the matchBlanks answer before it is submitted"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (submit): shows"
+```
+
+```yaml case
+name: a response partly blank earns credit only from a condition true of it
+doenetML: <answer name="a"><mathInput name="x"/><mathInput name="y"/><award><when>$x = 1 or $y = 1</when></award></answer><answer name="b"><mathInput name="t"/><award><when>$t != 1</when></award></answer><answer name="c"><mathInput name="u"/><award><when>$u = (1,2)</when></award></answer><p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] 0 0 0" }
+steps:
+    - do: typeMath
+      name: x
+      value: "1"
+      expect: { shows: "[answer] [answer] [answer] 0 0 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] [answer] 1 0 0" }
+    - do: typeMath
+      name: t
+      value: "(1,)"
+      expect: { shows: "[answer] [answer] [answer] 1 0 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] [answer] 1 1 0" }
+    - do: typeMath
+      name: u
+      value: "(1,)"
+      expect: { shows: "[answer] [answer] [answer] 1 1 0" }
+    - do: submit
+      name: c
+      expect: { shows: "[answer] [answer] [answer] 1 1 0" }
 ```
 
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
@@ -1090,5 +1124,6 @@ expectedFailures:
 
 - **The check-work button has one label,** `submitLabel`, whose default depends on
   `showCorrectness`; `submitLabelNoCorrectness` is retired.
-- **Counting a set's elements** (`numListItems` is 1 for a set) waits until authors need it.
+- **Counting a set's elements** (a math holding a set has `numDimensions` 1, whatever its
+  elements) waits until authors need it.
 - **A `"submitted"` event's `timestamp`** is ISO 8601 UTC, and the event `version` is `0.2.0`.

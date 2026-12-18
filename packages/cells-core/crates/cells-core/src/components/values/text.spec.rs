@@ -6,6 +6,13 @@ use crate::spec;
 spec! {
     text;
 
+    case "a copy of a number as a text is the number's text (COPIES-1.8)" {
+        doenet r#"<numberInput name="n" value="3"/><text name="t" copy="$n"/>"#;
+        // It reads the number as an extend does, so a later change to
+        // the number reaches it too, which COPIES-1.1 says it shouldn't.
+        expect { "t.value" = "3" }
+    }
+
     case "literal text is its value, no text the empty one" {
         doenet r#"<text name="t">hello there</text><text name="e"/>"#;
         expect { "t.value" = "hello there", "e.value" = "" }

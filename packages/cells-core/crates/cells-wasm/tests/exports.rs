@@ -287,3 +287,25 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
     assert_eq!(core.last_rebuild_diagnostic_json(), None);
     assert_eq!(core.last_rebuild_failure_box_json(), None);
 }
+
+/// An analysis takes any node, inside the source or past it.
+#[test]
+fn an_analysis_takes_any_node() {
+    let a = cells_wasm::Analysis::new(dast_json(SOURCE).as_bytes())
+        .unwrap_or_else(|_| panic!("analyzes"));
+    let paths = [
+        r#"[]"#,
+        r#"[{"name":"s","index":[]},{"name":"g","index":["2"]},{"name":"P","index":[]}]"#,
+        r#"[{"name":"r","index":["0"]}]"#,
+        r#"[{"name":"","index":["1","x"]}]"#,
+    ];
+    let n = a.dast_len();
+    for node in (0..n).chain([n, u32::MAX - 1, u32::MAX]) {
+        a.names_under(node);
+        for path in paths {
+            for skip in [false, true] {
+                assert!(a.resolve_path_json(path, node, skip).is_ok());
+            }
+        }
+    }
+}

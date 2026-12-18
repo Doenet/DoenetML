@@ -664,14 +664,6 @@ expect:
     diagnostics:
         - { level: error, marks: $b, code: doenet-e0005 }
         - { level: error, marks: $a, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the first `<math>`, not at each reference"
-        fails:
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\">$b</math>"'
 ```
 
 ```yaml case
@@ -764,15 +756,6 @@ expect:
     diagnostics:
         - { level: error, marks: $b, code: doenet-e0005 }
         - { level: error, marks: $a, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error and one box; the other math shows `＿`"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"a\">$b</math>"'
 ```
 
 ```yaml case

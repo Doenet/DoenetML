@@ -8,6 +8,7 @@ import {
 import "@doenet/ui-components/mathquill.css";
 import me from "math-expressions";
 import { BasicComponent } from "../types";
+import { AnswerSubmitContext } from "./_input-credit";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, LabeledInput, ariaProps } from "./_labeled-input";
@@ -64,6 +65,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const { text, latex, ...labelProps } = node.data.props;
     const fromCore = latex ?? text ?? "";
     const mathField = React.useRef<MathField | null>(null);
+    // Read when Enter is pressed: MathQuill keeps the handlers it was
+    // made with.
+    const submit = React.useContext(AnswerSubmitContext);
+    const submitRef = React.useRef(submit);
+    submitRef.current = submit;
     // What the field held when the core's value last reached it, so a
     // commit that changed nothing sends nothing.
     const shown = React.useRef(fromCore);
@@ -99,7 +105,13 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                 config={{
                     autoCommands: AUTO_COMMANDS,
                     autoOperatorNames: AUTO_OPERATOR_NAMES,
-                    handlers: { enter: commit },
+                    handlers: {
+                        enter: () => {
+                            commit();
+                            // Enter submits the answer it sits in.
+                            submitRef.current?.();
+                        },
+                    },
                     substituteTextarea: () => {
                         const textarea = document.createElement("textarea");
                         // Its field, as `DoenetViewer` names it.

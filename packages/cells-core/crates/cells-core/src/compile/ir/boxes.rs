@@ -67,7 +67,15 @@ impl<'a> Boxes<'a> {
 
     /// Records `node` as boxed here, with its error.
     pub(in crate::compile) fn record(&mut self, node: NodeId, error: &Error) {
-        self.errors.push(Diagnostic::error(Some(node), error));
+        // A cycle is marked at each reference written on it (NAMES-1.7).
+        match error {
+            Error::CycleAt { marks, .. } if !marks.is_empty() => {
+                for &m in marks {
+                    self.errors.push(Diagnostic::error(Some(m), error));
+                }
+            }
+            _ => self.errors.push(Diagnostic::error(Some(node), error)),
+        }
         self.here.insert(node);
     }
 
