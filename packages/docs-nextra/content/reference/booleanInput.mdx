@@ -159,13 +159,21 @@ from a checkbox to a toggle button.
 <booleanInput name="CheckMe" labelIsName/>
 ```
 
-The `labelIsName` attribute can be used as a shortcut to adding a `<label>{:dn}` child.
+```yaml expect
+expect:
+    shows: "[false]"
+    references:
+        - { ref: $CheckMe.label, value: Check Me }
+```
+
+The `labelIsName` attribute can be used as a shortcut to adding a `<label>{:dn}` child. The
+name is split into words: `CheckMe` is labeled `Check Me`.
 
 ---
 
 ### Attribute Example: bindValueTo
 ```doenet-editor-horiz
-<booleanInput bindValueTo="$onBoolean" name="lightOn"/>
+<booleanInput bindValueTo="$onBoolean" name="lightOn" disabled/>
 <p hide="!$lightOn">ON</p>
 <p hide="$lightOn">OFF</p>
 
@@ -196,7 +204,12 @@ A `<booleanInput>{:dn}` is used to simulate a light switch using the `bindValueT
 The behavior of the `<booleanInput>{:dn}` checkbox is tied to the `<boolean>{:dn}` that is named 
 `onBoolean` within the `bindValueTo` specification. When the user's `<textInput/>{:dn}` has value ON, 
 the condition inside the `<boolean>{:dn}` becomes true, which in turn causes the `<booleanInput>{:dn}` to 
-take on the value true, and the checkbox, or "lightbulb" becomes checked.
+take on the value true, and the checkbox, or "lightbulb" becomes checked. The checkbox is `disabled`:
+it only shows the condition, which a reader can't change by clicking it.
+
+The same binding is more often written as a reference inside the input,
+`<booleanInput name="lightOn" disabled>$onBoolean</booleanInput>`, which is the form we suggest;
+`bindValueTo` does the same thing.
 
 ## Property Examples
 
@@ -255,6 +268,7 @@ expect:
         - { ref: $CheckMe.prefill, value: true }
         - { ref: $CheckMe.asToggleButton, value: true }
         - { ref: $CheckMe.labelIsName, value: true }
+        - { ref: $CheckMe.label, value: Check Me }
 ```
 
 The above listed attributes of a `<booleanInput>{:dn}` are also available as properties.

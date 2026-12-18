@@ -145,6 +145,23 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"bool2\\" asToggleButton',
             ],
         },
+        "reference/booleanInput.mdx#b44ef20e69": {
+            ref: "#2984",
+            reason: "no label property from labelIsName",
+            fails: ["after the load: $CheckMe.label is"],
+        },
+        "reference/booleanInput.mdx#680eddf878": {
+            ref: "#2982",
+            reason: "disabled is an unsupported attribute on a boolean input: an error box beside it",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
+                "after step 1 (typeText): shows",
+                'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
+                "after step 2 (typeText): shows",
+                'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
+            ],
+        },
         "reference/booleanInput.mdx#14f05fad20": {
             ref: "#3611",
             reason: "a boolean input's value property is 1 or 0, and shows as 1 or 0",
@@ -170,6 +187,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: $CheckMe.prefill is",
                 "after the load: $CheckMe.asToggleButton is",
                 "after the load: $CheckMe.labelIsName is",
+                "after the load: $CheckMe.label is",
                 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\\"CheckMe\\"',
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.prefill"',
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.asToggleButton"',

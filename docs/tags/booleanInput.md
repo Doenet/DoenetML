@@ -6,7 +6,8 @@ changes. This is a tag spec ([README](README.md)): each statement has an id from
 cells core. What every input shares is stated by the principles, and checked there, with boolean
 inputs among their cases; a statement here names the principle:
 
-- an input shows the value it is bound to, by a reference child or `bindValueTo` (a child wins),
+- an input shows the value it is bound to, by a reference child or `bindValueTo` (both work; a child
+  wins), or by `true` or `false` written as its content, a value written in place (#3620),
   and checking it asks that value to change; a bound input's `prefill` isn't used; a binding that
   can never write is a warning at the input (INTERACTION-1.1); a change travels back to what the
   author or reader set (INTERACTION-1.2); a condition runs backward only as INTERACTION-2.2 says,
@@ -15,7 +16,7 @@ inputs among their cases; a statement here names the principle:
 - checking or unchecking it enters its value, and `valueChanged` says whether the reader did
   (INTERACTION-1.8);
 - a number, a math or a text is not a boolean: a boolean input bound to one is bound to a type mix,
-  with a warning (VALUES-1.4);
+  with a warning (VALUES-1.4), and checking it snaps back (INTERACTION-1.1, #3623);
 - a bare reference to it is its value, and `<booleanInput extend="$bi"/>` is the input again
   (REFERENCES-1.3);
 - `disabled` and `fixed` take nothing the reader enters (INHERITANCE-1.4), and pass down from
@@ -24,9 +25,6 @@ inputs among their cases; a statement here names the principle:
 - an `<updateValue>` sets it as an input would (ACTIONS-1.2, ACTIONS-1.3), and `triggerWhen` reads
   it as any boolean (ACTIONS-1.1); a reload keeps what was checked (SAVING-2.1);
 - in an answer, it makes a boolean answer (ANSWERS-1.3).
-
-Open, and stated nowhere here: what a `<booleanInput>` written with `true` or `false` as its
-content (`<booleanInput>true</booleanInput>`) holds (#3620); whether it has `immediateValueChanged` (#3622); and what checking one bound to a type mix does (#3623).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean input
 shows as `[true]` when it is checked and `[false]` when it isn't, whatever form it is drawn in, and a
@@ -76,7 +74,9 @@ with in a text, in the language of the document, as a `<boolean>`'s `text` is (b
 `true` or `false`, and `verdadero` or `falso` in a `<document lang="es">`; its value doesn't change
 with the language. `$bi.prefill` is its `prefill`, `false` where it isn't written
 (PROPERTIES-2.1), whatever the reader checks. `valueChanged` is INTERACTION-1.8's; `label` is
-INHERITANCE-1.9's.
+INHERITANCE-1.9's. A boolean input has no edit (INTERACTION-1.8), so it has neither `immediateValue`
+nor `immediateValueChanged` (#3622): a reference to either is a property it doesn't have, an error
+at the reference (DIAGNOSTICS-2.7).
 
 ```yaml case
 name: the value is the boolean, the text its word, and prefill stays what was written
@@ -148,6 +148,23 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
             - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
+```
+
+```yaml case
+name: a boolean input has no immediateValue and no immediateValueChanged
+doenetML: <booleanInput name="bi"/><p name="p">$bi.immediateValue|$bi.immediateValueChanged</p>
+expect:
+    shows: "[false] ⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: $bi.immediateValue }
+        - { level: error, marks: $bi.immediateValueChanged }
+expectedFailures:
+    cells:
+        ref: "#TBD-cells-boolean-immediate-alias"
+        reason: "immediateValueChanged is another name of valueChanged: it shows 0, with no error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$bi.immediateValueChanged"'
 ```
 
 ## Forms

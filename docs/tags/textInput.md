@@ -7,7 +7,8 @@ among them. This is a tag spec ([README](README.md)): each statement has an id f
 core. What every input shares is stated by the principles, and checked there, with text inputs
 among their cases; a statement here names the principle:
 
-- an input shows the value it is bound to, by a reference child or `bindValueTo` (a child wins),
+- an input shows the value it is bound to, by a reference child or `bindValueTo` (both work; a child
+  wins), or by text written as its content, a value written in place (#3620),
   and what the reader enters asks that value to change; a bound input's `prefill` isn't used; a
   binding that can never write is a warning at the input; a value refuses an entry it can't hold,
   and the input snaps back with no diagnostic (INTERACTION-1.1); a change travels back to what the
@@ -28,12 +29,7 @@ among their cases; a statement here names the principle:
 - in an answer, it makes a text answer (ANSWERS-1.3), and nothing entered earns no credit
   (ANSWERS-1.9).
 
-Open, and stated nowhere here: what a `<textInput>` written with text as its content
-(`<textInput>hello</textInput>`) holds (#3620); whether a text input bound to a number takes an entry that
-is an expression (`2/4`); whether a text input bound to a math takes an entry that doesn't parse
-(`(1,2`) or one in LaTeX (`\frac{a}{b}`); and whether the spaces in what a reader types are kept
-in the value, where a `<text>`'s are trimmed (VALUES-2.10) (#3624). What a number is beyond the clear cases
-is open too (#3501).
+Open, and stated nowhere here: what a number is beyond the clear cases (#3501).
 
 A result reads as the principle cases do: `shows` is what the document shows, where an input shows
 its value in brackets, `[hello]`, and spaces aren't compared, and a reference check is a reference's
@@ -46,7 +42,9 @@ exact `value`, a text compared character by character.
 **Statement.** A `<textInput>` bound to nothing holds a text: what the reader entered, starting
 from its `prefill`, or the empty text when it has none (VALUES-2.4). `$ti` and `$ti.value` are that
 text (REFERENCES-1.3). What the reader types is held as a text, so characters DoenetML would read
-as markup (`<`, `&`) are only characters, and a reload keeps what was entered (SAVING-2.1). A text input bound to a value shows that value instead
+as markup (`<`, `&`) are only characters. The spaces the reader types are kept, at its ends and in
+runs: they are what was typed, and a `<text>`'s trimming is of what an author writes (VALUES-2.10,
+#3624). A reload keeps what was entered (SAVING-2.1). A text input bound to a value shows that value instead
 (INTERACTION-1.1, textInput.bound).
 
 ```yaml case
@@ -78,19 +76,43 @@ steps:
           shows: "[#1 & 2 <a>] [Hi, there!] #1 & 2 <a>|Hi, there!|"
 ```
 
+```yaml case
+name: the spaces a reader types are kept in the value
+doenetML: <textInput name="ti"/><p name="p">$ti.numCharacters</p>
+expect: { shows: "[] 0" }
+steps:
+    - do: typeText
+      name: ti
+      value: "  a   b  "
+      expect:
+          shows: "[a b] 9"
+          references:
+              - { ref: $ti, value: "  a   b  " }
+expectedFailures:
+    cells:
+        ref: "#2988"
+        reason: "a text input has no numCharacters property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$ti.numCharacters"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numCharacters"'
+```
+
 ### textInput.bound: bound to a number, a math or a boolean, it shows the value as a text and writes what is entered back as that type
 
 **Statement.** A text input bound to a text shows it and changes it (INTERACTION-1.1). Bound to a
-`<number>` or an `<integer>`, it shows the number as a text, and an entry that is a number sets it;
-an `<integer>` takes a number that isn't an integer rounded to the nearest integer, and the input
-shows it rounded; an entry that isn't a number, the empty entry among them, is refused: the input
-snaps back, with no diagnostic (INTERACTION-1.1). Bound to a `<math>`, it shows the math as its
-`text` (math.latex-text), and an entry is read as the math's content is, in text notation
-(math.notation). Bound to a `<boolean>`, it shows the word `true` or `false`, and takes the texts a
+`<number>` or an `<integer>`, it shows the number as a text, and an entry is read as the number's
+content would be written (#3624): one that is a number sets it, `2/4` as `0.5`; an `<integer>` takes
+a number that isn't an integer rounded to the nearest integer, and the input shows it rounded; an
+entry that isn't a number, the empty entry, one that doesn't parse and one in LaTeX among them, is
+refused: the input snaps back, with no diagnostic (INTERACTION-1.1). Bound to a `<math>`, it shows
+the math as its `text` (math.latex-text), and an entry is read as the math's content is, in text
+notation (math.notation); one that doesn't parse, or is LaTeX, a math input's notation, is refused. Bound to a `<boolean>`, it shows the word `true` or `false`, and takes the texts a
 boolean takes (boolean.change).
 
 ```yaml case
-name: bound to a number, it takes a number and refuses any other entry; an integer takes one rounded
+name: bound to a number, it takes an entry read as a number's content, and refuses any other; an integer takes one rounded
 doenetML: <number name="n">3</number><textInput name="ti">$n</textInput><integer name="k">3</integer><textInput name="tk">$k</textInput>
 expect: { shows: "3 [3] 3 [3]" }
 steps:
@@ -116,6 +138,21 @@ steps:
           shows: "5 [5] 6 [6]"
           references:
               - { ref: $k, value: 6 }
+    - do: typeText
+      name: ti
+      value: "2/4"
+      expect:
+          shows: "0.5 [0.5] 6 [6]"
+          references:
+              - { ref: $n, value: 0.5 }
+    - do: typeText
+      name: ti
+      value: "(1"
+      expect: { shows: "0.5 [0.5] 6 [6]" }
+    - do: typeText
+      name: ti
+      value: \frac{1}{4}
+      expect: { shows: "0.5 [0.5] 6 [6]" }
 expectedFailures:
     js:
         ref: "#3202"
@@ -134,11 +171,15 @@ expectedFailures:
             - "after step 3 (typeText): shows"
             - "after step 4 (typeText): shows"
             - "after step 4 (typeText): $k is"
-            - "after a save and reload: <document> (the document's child 1)'s child 4 is"
+            - "after step 5 (typeText): shows"
+            - "after step 5 (typeText): $n is"
+            - "after step 6 (typeText): shows"
+            - "after step 7 (typeText): shows"
+            - "after a save and reload: <document> (the document's child 1)'s child 2 is"
 ```
 
 ```yaml case
-name: bound to a math, it shows the math's text and an entry is read in text notation
+name: bound to a math, it shows the math's text, an entry is read in text notation, and one that doesn't parse or is LaTeX is refused
 doenetML: <math name="m">x+1</math><textInput name="ti">$m</textInput>
 expect:
     shows: "x + 1 [x + 1]"
@@ -152,6 +193,14 @@ steps:
           shows: "y + 2 z [y + 2 z]"
           references:
               - { ref: $m, value: y+2z }
+    - do: typeText
+      name: ti
+      value: "(1,2"
+      expect: { shows: "y + 2 z [y + 2 z]" }
+    - do: typeText
+      name: ti
+      value: \frac{a}{b}
+      expect: { shows: "y + 2 z [y + 2 z]" }
 expectedFailures:
     cells:
         ref: "#3613"
@@ -161,6 +210,8 @@ expectedFailures:
             - "after the load: $ti is"
             - "after step 1 (typeText): shows"
             - "after step 1 (typeText): $m is"
+            - "after step 2 (typeText): shows"
+            - "after step 3 (typeText): shows"
 ```
 
 ## Properties

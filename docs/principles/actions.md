@@ -19,7 +19,9 @@ today's (DIAGNOSTICS' Tier 3 note).
 **Rule.** An `<updateValue>`, a `<callAction>` and a `<triggerSet>` act when a reader clicks them,
 or when one of their triggers fires:
 - `triggerWhen` fires each time its condition changes from false to true, never at load;
-- `triggerWith="$a"` fires after the action `a` acts;
+- `triggerWith="$a"` fires after the action `a` acts; `triggerWith="$i"` naming an input fires each
+  time the reader enters a value in it (an edit typed and not entered doesn't fire), and setting an
+  input to the value it already has fires nothing (#3619);
 - `triggerWhenObjectsClicked` and `triggerWhenObjectsFocused` fire when a reader clicks or focuses
   one of the objects named.
 
@@ -39,6 +41,8 @@ shown does nothing, with an info at the action.
 | the same, with `prefill="true"` on `b` | `1`: true at load is not a change |
 | `<number name="n">1</number><number name="m">1</number><updateValue name="a" target="$n" newValue="$n+1"/><updateValue triggerWith="$a" target="$m" newValue="$m+10"/>` | click `a`: `2 11` |
 | the same, with `disabled` on `a` | click `a`: `1 1` |
+| `<textInput name="ti"/><number name="n">0</number><updateValue triggerWith="$ti" target="$n" newValue="$n+1"/>` | edit `ti` to `a`: `[a] 0`; enter it: `[a] 1`; enter `a` again: `[a] 1`; enter `b`: `[b] 2` |
+| `<booleanInput name="bi"/><number name="n">0</number><updateValue triggerWith="$bi" target="$n" newValue="$n+1"/>` | check `bi`: `[true] 1`; check it again: `[true] 1`; uncheck it: `[false] 2` |
 | `<graph><point name="P">(1,2)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"/>` | click `P`: `n` shows `1` |
 | `<booleanInput name="show" prefill="true"/><number name="n">1</number><updateValue name="a" target="$n" newValue="$n+1"/><conditionalContent><case condition="$show"><updateValue triggerWith="$a" target="$n" newValue="$n+10"/></case></conditionalContent>` | click `a`: `12`. Uncheck `show`, click `a`: `13`. Check `show`, click `a`: `24` |
 | `<booleanInput name="show" prefill="true"/><conditionalContent><case condition="$show"><number name="n">1</number></case></conditionalContent><updateValue name="uv" target="$n" newValue="$n+1"/>` | click `uv`: `2`. Uncheck `show`, click `uv`: nothing changes, an info at the `<updateValue>` (today `i0060`). Check `show`: `2` |
@@ -46,9 +50,11 @@ shown does nothing, with an info at the action.
 **Exceptions.** What a withheld component keeps while it isn't shown: SAVING-1.1. The order in
 which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.2.
 
-**Related.** ACTIONS-2.1, ACTIONS-2.2, SAVING-1.1, INTERACTION-1.5.
+**Related.** ACTIONS-2.1, ACTIONS-2.2, SAVING-1.1, INTERACTION-1.5, INTERACTION-1.8.
 
-**Status.** Holds.
+**Status.** Known violations: #3014 (the cells core fires on an edit not entered, and more than once
+for an entry); #TBD-js-trigger-same-value (the JavaScript core fires when a boolean input is set to
+the value it has).
 
 **Cases.**
 
@@ -88,6 +94,64 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
             - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
+```
+
+```yaml case
+name: triggerWith naming a text input fires each time a value is entered, not as it is typed
+doenetML: <textInput name="ti"/><number name="n">0</number><updateValue triggerWith="$ti" target="$n" newValue="$n+1" type="number"/>
+expect: { shows: "[] 0" }
+steps:
+    - do: editText
+      name: ti
+      value: a
+      expect: { shows: "[a] 0" }
+    - do: typeText
+      name: ti
+      value: a
+      expect: { shows: "[a] 1" }
+    - do: typeText
+      name: ti
+      value: a
+      expect: { shows: "[a] 1" }
+    - do: typeText
+      name: ti
+      value: b
+      expect: { shows: "[b] 2" }
+expectedFailures:
+    cells:
+        ref: "#3014"
+        reason: "it fires on the edit not entered, and several times for one entry"
+        fails:
+            - "after step 1 (editText): shows"
+            - "after step 2 (typeText): shows"
+            - "after step 3 (typeText): shows"
+            - "after step 4 (typeText): shows"
+```
+
+```yaml case
+name: triggerWith naming a boolean input fires each time it changes, not when set to the value it has
+doenetML: <booleanInput name="bi"/><number name="n">0</number><updateValue triggerWith="$bi" target="$n" newValue="$n+1" type="number"/>
+expect: { shows: "[false] 0" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] 1" }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] 1" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "[false] 2" }
+expectedFailures:
+    js:
+        ref: "#TBD-js-trigger-same-value"
+        reason: "setting the input to the value it has fires the trigger"
+        fails:
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case

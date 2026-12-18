@@ -1169,14 +1169,38 @@ expect:
 ```
 
 ```yaml case
-name: a boolean input bound to a number or a text is bound to a type mix, with a warning
-doenetML: <number name="n">1</number><booleanInput name="bi">$n</booleanInput><text name="t">true</text><booleanInput name="bt">$t</booleanInput>
+name: a boolean input bound to a number or a text is bound to a type mix, with a warning, and checking it snaps back
+principle: INTERACTION-1.1
+doenetML: <number name="n">1</number><booleanInput name="bi">$n</booleanInput><text name="t">true</text><booleanInput name="bt">$t</booleanInput><booleanInput name="free"/>
 expect:
-    shows: "1 [false] true [false]"
+    shows: "1 [false] true [false] [false]"
     diagnostics:
         - { level: warning, marks: $n }
         - { level: warning, marks: $t }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: "1 [false] true [false] [false]"
+          diagnostics:
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $t }
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          shows: "1 [false] true [false] [true]"
+          diagnostics:
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $t }
 expectedFailures:
+    js:
+        ref: "#TBD-js-type-mix-snap"
+        reason: "the input keeps the check, though the number stays 1"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
     cells:
         ref: "#3614"
         reason: "a number is read as a boolean, 1 as checked, with no warning; a text is an unsupported error"
@@ -1185,6 +1209,14 @@ expectedFailures:
             - 'after the load: no warning at "$n"'
             - 'after the load: no warning at "$t"'
             - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "$n"'
+            - 'after step 1 (setBoolean): no warning at "$t"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): no warning at "$n"'
+            - 'after step 2 (setBoolean): no warning at "$t"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
 ```
 
 ```yaml case
@@ -1675,6 +1707,9 @@ reference all read that value.
 |---|---|
 | `<text name="t">  a   b  </text><p>$t.numCharacters</p>` | shows `a b 3` |
 | `<text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>` | shows `a b a b true` |
+
+**Exceptions.** The trimming is of what an author writes: the spaces a reader types into a
+`<textInput>` are kept in its value, since they are what was typed (#3624).
 
 **Why.** A reader sees `a b`; a value that kept the spaces the layout of the DoenetML put there
 would compare and count differently from what is seen.

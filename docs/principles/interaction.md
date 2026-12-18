@@ -20,9 +20,14 @@ saved and loaded again from what was saved.
 **Rule.** An input written with a reference as its child, `<mathInput>$n</mathInput>`, shows that
 value, and what the reader enters asks the value to change. If it can change, it does, and
 everything that reads it follows; if it can't, the input snaps back to the value. `bindValueTo="$n"`
-binds the same way; the child is the form messages and the converter write, and `bindValueTo` stays
-for a `<choiceInput>`, whose children are its choices. An input bound to nothing keeps what the
-reader enters, starting from its `prefill`; a bound input's `prefill` isn't used.
+binds the same way: both forms work and do the same thing, on every input but a `<choiceInput>`,
+whose children are its choices, so it binds only with `bindValueTo`. Where an input has both, the
+child comes first. The child is the form messages, the docs and the converter suggest. A value
+written in place as the input's content, text in a `<textInput>hello</textInput>` or `true` in a
+`<booleanInput>true</booleanInput>`, is a value the input is bound to, as if it were written
+elsewhere and referenced: the input shows it, what the reader enters changes it, and a reload keeps
+the change (#3620). An input bound to nothing keeps what the reader enters, starting from its
+`prefill`; a bound input's `prefill` isn't used.
 - **A binding that can never write is a warning** at the input, when the DoenetML shows at load that
   no entry can ever change the value: a `fixed` value, a formula that doesn't run backward
   (INTERACTION-2.2), a property that never takes a change (`$m.latex`). The message quotes what was
@@ -38,7 +43,10 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
   the input snaps back, and nothing changes. A `<number>` or an `<integer>` refuses a blank entry
   too: a bound input writes a number or nothing. There is no diagnostic: the reader's entry decided
   it. An `<integer>` takes a number that isn't an integer rounded to the nearest integer, as it
-  rounds its content, and the input shows it rounded.
+  rounds its content, and the input shows it rounded. An entry is read as the value's content would
+  be written: a `<textInput>` bound to a number takes `2/4` as `0.5`, and refuses an entry that
+  doesn't parse, and one in LaTeX, which is a math input's notation (#3624). A `<booleanInput>` bound
+  to a type mix (a `<number>`, VALUES-1.4) can't write it, so checking it snaps back (#3623).
 - A blank coordinate (an array given as a point's coordinates) takes no write: a drag leaves it, and
   what it comes from, as it was.
 
@@ -51,6 +59,7 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
 | `<boolean name="b">false</boolean><booleanInput name="bi">$b</booleanInput>` | shows `false [false]`. Check `bi`: `true [true]` |
 | `<number name="n">3</number><number name="k">4</number><mathInput name="mi" bindValueTo="$k">$n</mathInput>` | shows `3 4 [3]`. Type `5` in `mi`: `5 4 [5]` |
 | `<number name="n">3</number><mathInput name="mi" prefill="7">$n</mathInput>` | shows `3 [3]` |
+| `<textInput name="ti">hello</textInput><p>$ti</p>` | shows `[hello] hello`. Type `bye` in `ti`: `[bye] bye`. A reload: the same |
 | `<number name="n">3</number><mathInput name="mi">$n</mathInput>` | type `x` in `mi`: `3 [3]`. Clear `mi` and enter the blank: `3 [3]` |
 | `<integer name="n">5</integer><mathInput name="mi">$n</mathInput>` | type `31.5` in `mi`: `32 [32]`. Type `31`: `31 [31]`. Type `-6.5`: `-6 [-6]`. Type `x`: `-6 [-6]` |
 | `<mathInput name="mi" prefill="2"/><p>$mi</p>` | shows `[2] 2`. Type `5` in `mi`: `[5] 5`. A reload: the same |
@@ -75,7 +84,9 @@ ACTIONS-1.2, REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3.
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
 #3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
 it, written to a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a text input as nothing, or `document`,
-and takes `1` and `0`, not the words).
+and takes `1` and `0`, not the words); #TBD-cells-input-content (the cells core refuses a value written
+in place as an input's content); #TBD-js-type-mix-snap (the JavaScript core keeps a check in a
+boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math).
 
 **Cases.**
 
@@ -187,6 +198,37 @@ steps:
       name: bi
       value: false
       expect: { shows: "bye ignore me [bye] false false [false]" }
+```
+
+```yaml case
+name: a value written in place as an input's content is what it is bound to, and comes before bindValueTo
+doenetML: <textInput name="ti">hello</textInput><booleanInput name="bi">true</booleanInput><text name="k">ignore</text><textInput name="tk" bindValueTo="$k">there</textInput><p name="p">$ti $bi $tk</p>
+expect: { shows: "[hello] [true] ignore [there] hello true there" }
+steps:
+    - do: typeText
+      name: ti
+      value: bye
+      expect: { shows: "[bye] [true] ignore [there] bye true there" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "[bye] [false] ignore [there] bye false there" }
+    - do: typeText
+      name: tk
+      value: now
+      expect: { shows: "[bye] [false] ignore [now] bye false now" }
+    - do: reload
+      expect: { shows: "[bye] [false] ignore [now] bye false now" }
+expectedFailures:
+    cells:
+        ref: "#TBD-cells-input-content"
+        reason: "an input with content other than one reference is unsupported: an error, and no input"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<textInput name=\"ti\">hello</textInput>"'
+            - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"bi\">true</booleanInput>"'
+            - 'after the load: unexpected error cells-unsupported at "<textInput name=\"tk\" bindValueTo=\"$k\">there</textInput>"'
+            - "after step 1 (typeText): Error"
 ```
 
 ```yaml case
@@ -382,25 +424,31 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
 ```
 
-### INTERACTION-1.8: what is typed into an input changes nothing until it is entered
+### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
 
 **Rule.** An input the reader types into, a `<textInput>` or a `<mathInput>`, has two values. Its
-`immediateValue` is what is in it as the reader types; its `value` is what the reader entered, by
-pressing Enter or leaving the input. Until it is entered, what is typed changes nothing else: the
-input's `value`, what the input is bound to (INTERACTION-1.1) and every reference to the input
-(REFERENCES-1.3) keep what they were; only `$ti.immediateValue`, and what reads it, follow each
-keystroke. Entering asks the value to change; if the value refuses the entry, what is typed snaps
-back to it too. While nothing is being typed, `immediateValue` is `value`, and an extend of the
-input, the same input again (REFERENCES-1.3), shows the same edit. `valueChanged` is `false` until
-the reader enters a value in the input, and `true` after; `immediateValueChanged` is `false` until
-the reader types in it. A `<booleanInput>` has no edit: checking or unchecking it is entering it,
-and it has `valueChanged`.
+`immediateValue` is what is in it as the reader types: it changes with each keystroke, and so does
+whatever reads `$ti.immediateValue`. Its `value` is what the reader entered, by pressing Enter or
+leaving the input. Only an entry changes the `value`, what the input is bound to (INTERACTION-1.1)
+and every reference to the input (REFERENCES-1.3); while the reader types, they keep what they were.
+Entering asks the value to change; if the value refuses the entry, `immediateValue` snaps back to it
+too. While nothing is being typed, `immediateValue` is `value`, and an extend of the input, the same
+input again (REFERENCES-1.3), shows the same edit. A write to an input's `immediateValue` from
+elsewhere, such as an entry in another input bound to `$ti.immediateValue`, enters it: the input's
+`value` becomes what was written (#3618). `valueChanged` is `false` until the reader enters a value in
+the input, and `true` after; `immediateValueChanged` is `false` until the reader types in it. They
+mark only the input the reader typed into and entered, or checked: an input the change is written
+back to through a binding isn't marked, and an `<updateValue>` marks nothing (#3617). A
+`<booleanInput>` has no edit: checking or unchecking it is entering it, and it has `valueChanged`,
+but neither `immediateValue` nor `immediateValueChanged` (#3622).
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<textInput name="ti" prefill="hello"/><textInput name="tc" extend="$ti"/><textInput name="tb" bindValueTo="$ti"/><p>$ti\|$ti.immediateValue</p>` | shows `[hello] [hello] [hello] hello\|hello`. Edit `ti` to `bye`: `[bye] [bye] [hello] hello\|bye`. Enter it: `[bye] [bye] [bye] bye\|bye` |
 | `<text name="t">can't <text>update</text> <text>me</text></text><textInput name="ti">$t</textInput>` | edit `ti` to `gone`: `can't update me [gone]`. Enter it: `can't update me [can't update me]` |
+| `<textInput name="a" prefill="hi"/><textInput name="b" bindValueTo="$a.immediateValue"/>` | type `yo` in `b` and enter it: `[yo] [yo]`, and `$a` is `yo` |
+| `<textInput name="a"/><textInput name="c" bindValueTo="$a"/>` | type `x` in `c` and enter it: `$c.valueChanged` is `true`, `$a.valueChanged` `false` |
 | `<textInput name="a"/><booleanInput name="c"/>` | `$a.valueChanged`, `$a.immediateValueChanged` and `$c.valueChanged` are `false`. Edit `a` to `x`: `$a.immediateValueChanged` is `true`, `$a.valueChanged` `false`. Enter it: `$a.valueChanged` is `true`. Check `c`: `$c.valueChanged` is `true` |
 
 **Exceptions.** An edit not entered, once the input can't be the one being edited: SAVING-2.4. What
@@ -412,17 +460,15 @@ check an answer or set off an action. An author who wants to follow each keystro
 
 **Related.** INTERACTION-1.1, SAVING-2.4, REFERENCES-1.3.
 
-**Status.** Known violations: #3611 (the cells core gives `valueChanged` and
-`immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`); #3460 (the
-cells core: a bound math input has no edit). Open: whether `valueChanged` is set on an input when an
-entry in another input changes it through a binding, or an `<updateValue>` does
-(#3617); what writing to an input's `immediateValue` from another input does
-(#3618).
+**Status.** Known violations: #3612 (the cells core gives `valueChanged` and
+`immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
+#TBD-js-value-changed (the JavaScript core marks an input a change is written back to through a
+binding, and an `<updateValue>`'s target); #3460 (the cells core: a bound math input has no edit).
 
 **Cases.**
 
 ```yaml case
-name: what is typed changes nothing until it is entered, and an extend shows the same edit
+name: what is typed is the immediate value, only an entry changes the value and what it is bound to, and an extend shows the same edit
 doenetML: <textInput name="ti" prefill="hello"/><textInput name="tc" extend="$ti"/><textInput name="tb" bindValueTo="$ti"/><p name="p">$ti|$ti.immediateValue</p>
 expect: { shows: "[hello] [hello] [hello] hello|hello" }
 steps:
@@ -592,6 +638,74 @@ expectedFailures:
             - "after step 4 (reload): $c.valueChanged is"
             - "after step 5 (load): $a.valueChanged is"
             - "after step 5 (load): $c.valueChanged is"
+```
+
+```yaml case
+name: only the input the reader entered a value in is marked changed, not one written back to, nor an updateValue's target
+doenetML: |
+    <textInput name="a"/><textInput name="c" bindValueTo="$a"/><booleanInput name="x"/><booleanInput name="y">$x</booleanInput>
+    <textInput name="t" prefill="a"/><updateValue name="u" target="$t" newValue="hello" type="text"/>
+expect: { shows: "[] [] [false] [false] [a]" }
+steps:
+    - do: typeText
+      name: c
+      value: yy
+      expect:
+          shows: "[yy] [yy] [false] [false] [a]"
+          references:
+              - { ref: $c.valueChanged, value: true }
+              - { ref: $a.valueChanged, value: false }
+    - do: setBoolean
+      name: y
+      value: true
+      expect:
+          shows: "[yy] [yy] [true] [true] [a]"
+          references:
+              - { ref: $y.valueChanged, value: true }
+              - { ref: $x.valueChanged, value: false }
+    - do: click
+      name: u
+      expect:
+          shows: "[yy] [yy] [true] [true] [hello]"
+          references:
+              - { ref: $t.valueChanged, value: false }
+              - { ref: $t.immediateValueChanged, value: false }
+expectedFailures:
+    js:
+        ref: "#TBD-js-value-changed"
+        reason: "the input a change is written back to, and an updateValue's target, are marked changed"
+        fails:
+            - "after step 1 (typeText): $a.valueChanged is"
+            - "after step 2 (setBoolean): $x.valueChanged is"
+            - "after step 3 (click): $t.valueChanged is"
+            - "after step 3 (click): $t.immediateValueChanged is"
+    cells:
+        ref: "#3612"
+        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
+        fails:
+            - "after step 1 (typeText): $c.valueChanged is"
+            - "after step 1 (typeText): $a.valueChanged is"
+            - "after step 2 (setBoolean): $y.valueChanged is"
+            - "after step 2 (setBoolean): $x.valueChanged is"
+            - "after step 3 (click): $t.valueChanged is"
+            - "after step 3 (click): $t.immediateValueChanged is"
+```
+
+```yaml case
+name: a write to an input's immediateValue from another input enters it
+doenetML: <textInput name="a" prefill="hi"/><textInput name="b" bindValueTo="$a.immediateValue"/><p name="p">$a</p>
+expect: { shows: "[hi] [hi] hi" }
+steps:
+    - do: typeText
+      name: b
+      value: yo
+      expect:
+          shows: "[yo] [yo] yo"
+          references:
+              - { ref: $a, value: yo }
+              - { ref: $a.value, value: yo }
+    - do: reload
+      expect: { shows: "[yo] [yo] yo" }
 ```
 
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole

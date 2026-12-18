@@ -145,6 +145,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <circle> in this core: nothing reads it, so the tag is made without it",
     },
+    "reference/booleanInput.mdx#680eddf878": {
+        ref: "#2982",
+        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <booleanInput> in this core: nothing reads it, so the tag is made without it",
+    },
     "reference/booleanInput.mdx#945052cfb5": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'asToggleButton' is not supported on <booleanInput> in this core: nothing reads it, so the tag is made without it",
