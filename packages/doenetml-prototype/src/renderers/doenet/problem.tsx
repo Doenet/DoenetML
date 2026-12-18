@@ -4,13 +4,13 @@ import { Element } from "../element";
 
 export const Problem: BasicComponentWithPassthroughChildren<{
     titleElmId?: number;
-}> = ({ children, node, visibilityRef }) => {
+}> = ({ children, node }) => {
     const titleElmId = node.data.titleElmId;
 
     const title = titleElmId != null ? <Element id={titleElmId} /> : "Problem";
 
     return (
-        <div className="problem" ref={visibilityRef}>
+        <div className="problem">
             <h3>{title}</h3>
             {children}
         </div>

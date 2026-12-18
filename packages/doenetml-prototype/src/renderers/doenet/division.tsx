@@ -73,7 +73,6 @@ type DivisionData = {
 export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     children,
     node,
-    visibilityRef,
     ancestors,
     htmlId,
 }) => {
@@ -100,7 +99,6 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     const ContainerElement: React.FC<
         React.HTMLAttributes<HTMLElement> & {
             open?: boolean;
-            ref?: typeof visibilityRef;
         }
     > = React.useCallback(
         (props) => {
@@ -123,7 +121,6 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
                 collapsible: node.data.props.collapsible,
                 boxed,
             })}
-            ref={visibilityRef}
             id={htmlId}
             open={open || !collapsible}
         >

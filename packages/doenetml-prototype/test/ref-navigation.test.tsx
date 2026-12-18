@@ -29,12 +29,6 @@ import {
 const packages = resolve(__dirname, "../..");
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-// jsdom has no IntersectionObserver, which the visibility sensor uses.
-(globalThis as any).IntersectionObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-};
 
 beforeAll(async () => {
     await initCellsCore(

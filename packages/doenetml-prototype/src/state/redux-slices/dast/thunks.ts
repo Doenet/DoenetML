@@ -39,7 +39,6 @@ export const dastThunks = {
             // We parse the source string to get the DAST tree.
             // This will get sent to the webworker
             const newDast = normalizeDocumentDast(lezerToDast(source));
-            dispatch(_dastReducerActions._setDastFromSource(newDast));
 
             const errors = extractDastErrors(newDast);
             dispatch(_dastReducerActions._setDastErrors(errors));
