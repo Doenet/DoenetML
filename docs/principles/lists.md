@@ -574,12 +574,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "`$l.text` is the list's text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l.text"'
 ```
 
 ```yaml case
@@ -644,12 +638,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "$l.numComponents is the count, 3, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l.numComponents"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
