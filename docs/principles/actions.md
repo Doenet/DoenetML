@@ -19,7 +19,10 @@ today's (DIAGNOSTICS' Tier 3 note).
 **Rule.** An `<updateValue>`, a `<callAction>` and a `<triggerSet>` act when a reader clicks them,
 or when one of their triggers fires:
 - `triggerWhen` fires each time its condition changes from false to true, never at load;
-- `triggerWith="$a"` fires after the action `a` acts;
+- `triggerWith="$a"` fires after the action `a` acts; `triggerWith="$i"` naming an input fires each
+  time the reader enters a value in it (an edit typed and not entered doesn't fire), after the entry,
+  so the action reads the value entered, and setting an input to the value it already has fires
+  nothing (#3619);
 - `triggerWhenObjectsClicked` and `triggerWhenObjectsFocused` fire when a reader clicks or focuses
   one of the objects named.
 
@@ -39,6 +42,8 @@ shown does nothing, with an info at the action.
 | the same, with `prefill="true"` on `b` | `1`: true at load is not a change |
 | `<number name="n">1</number><number name="m">1</number><updateValue name="a" target="$n" newValue="$n+1"/><updateValue triggerWith="$a" target="$m" newValue="$m+10"/>` | click `a`: `2 11` |
 | the same, with `disabled` on `a` | click `a`: `1 1` |
+| `<textInput name="ti"/><number name="n">0</number><updateValue triggerWith="$ti" target="$n" newValue="$n+1"/>` | edit `ti` to `a`: `[a] 0`; enter it: `[a] 1`; enter `a` again: `[a] 1`; enter `b`: `[b] 2` |
+| `<booleanInput name="bi"/><number name="n">0</number><updateValue triggerWith="$bi" target="$n" newValue="$n+1"/>` | check `bi`: `[true] 1`; check it again: `[true] 1`; uncheck it: `[false] 2` |
 | `<graph><point name="P">(1,2)</point></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$P" target="$n" newValue="$n+1"/>` | click `P`: `n` shows `1` |
 | `<booleanInput name="show" prefill="true"/><number name="n">1</number><updateValue name="a" target="$n" newValue="$n+1"/><conditionalContent><case condition="$show"><updateValue triggerWith="$a" target="$n" newValue="$n+10"/></case></conditionalContent>` | click `a`: `12`. Uncheck `show`, click `a`: `13`. Check `show`, click `a`: `24` |
 | `<booleanInput name="show" prefill="true"/><conditionalContent><case condition="$show"><number name="n">1</number></case></conditionalContent><updateValue name="uv" target="$n" newValue="$n+1"/>` | click `uv`: `2`. Uncheck `show`, click `uv`: nothing changes, an info at the `<updateValue>` (today `i0060`). Check `show`: `2` |
@@ -46,9 +51,11 @@ shown does nothing, with an info at the action.
 **Exceptions.** What a withheld component keeps while it isn't shown: SAVING-1.1. The order in
 which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.2.
 
-**Related.** ACTIONS-2.1, ACTIONS-2.2, SAVING-1.1, INTERACTION-1.5.
+**Related.** ACTIONS-2.1, ACTIONS-2.2, SAVING-1.1, INTERACTION-1.5, INTERACTION-1.8.
 
-**Status.** Holds.
+**Status.** Known violations: #3014 (the cells core fires on an edit not entered, and more than once
+for an entry); #3632 (the JavaScript core fires when a boolean input is set to
+the value it has).
 
 **Cases.**
 
@@ -88,6 +95,96 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
             - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
+```
+
+```yaml case
+name: triggerWith naming a text input fires each time a value is entered, not as it is typed
+doenetML: <textInput name="ti"/><number name="n">0</number><updateValue triggerWith="$ti" target="$n" newValue="$n+1" type="number"/>
+expect: { shows: "[] 0" }
+steps:
+    - do: editText
+      name: ti
+      value: a
+      expect: { shows: "[a] 0" }
+    - do: typeText
+      name: ti
+      value: a
+      expect: { shows: "[a] 1" }
+    - do: typeText
+      name: ti
+      value: a
+      expect: { shows: "[a] 1" }
+    - do: typeText
+      name: ti
+      value: b
+      expect: { shows: "[b] 2" }
+expectedFailures:
+    cells:
+        ref: "#3014"
+        reason: "it fires on the edit not entered, and several times for one entry"
+        fails:
+            - "after step 1 (editText): shows"
+            - "after step 2 (typeText): shows"
+            - "after step 3 (typeText): shows"
+            - "after step 4 (typeText): shows"
+```
+
+```yaml case
+name: an action triggered by an entry in a text input reads the value entered
+doenetML: <textInput name="ti"/><text name="h">hello</text><updateValue triggerWith="$ti" target="$h" newValue="$h$ti" type="text"/>
+expect: { shows: "[] hello" }
+steps:
+    - do: editText
+      name: ti
+      value: " bye"
+      expect: { shows: "[ bye] hello" }
+    - do: typeText
+      name: ti
+      value: " there"
+      expect:
+          shows: "[ there] hello there"
+          references:
+              - { ref: $h, value: hello there }
+    - do: typeText
+      name: ti
+      value: "!"
+      expect:
+          shows: "[!] hello there!"
+          references:
+              - { ref: $h, value: hello there! }
+expectedFailures:
+    cells:
+        ref: "#3014"
+        reason: "it fires several times for one entry: the text is added again each time"
+        fails:
+            - "after step 3 (typeText): shows"
+            - "after step 3 (typeText): $h is"
+```
+
+```yaml case
+name: triggerWith naming a boolean input fires each time it changes, not when set to the value it has
+doenetML: <booleanInput name="bi"/><number name="n">0</number><updateValue triggerWith="$bi" target="$n" newValue="$n+1" type="number"/>
+expect: { shows: "[false] 0" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] 1" }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] 1" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "[false] 2" }
+expectedFailures:
+    js:
+        ref: "#3632"
+        reason: "setting the input to the value it has fires the trigger"
+        fails:
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -396,6 +493,54 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
+```yaml case
+name: a comparison target can never take a change, a comparison of constants included
+doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><updateValue name="uc" target="$c" newValue="false"/><boolean name="k">x > 1</boolean><updateValue name="uk" target="$k" newValue="true"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    shows: "[5] true false 0"
+    diagnostics:
+        - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+        - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+steps:
+    - do: click
+      name: uc
+      expect:
+          shows: "[5] true false 0"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+              - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+    - do: click
+      name: uk
+      expect:
+          shows: "[5] true false 0"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+              - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="false"/>' }
+              - { level: warning, marks: '<updateValue name="uk" target="$k" newValue="true"/>' }
+expectedFailures:
+    js:
+        ref: "#3178, #3538"
+        reason: "no warning; clicking uk sets the comparison of constants to true"
+        fails:
+            - 'no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
+            - 'no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+            - "after step 2 (click): shows"
+    cells:
+        ref: "#3178"
+        reason: "no warning at load: each warns only once clicked"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
+            - 'after the load: no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+```
+
 ### ACTIONS-1.3: `newValue` is read as the target's type
 
 **Rule.** An `<updateValue>` sets its target to `newValue`, read as the target's type. The type is
@@ -403,10 +548,12 @@ decided at load, as for any reference (TYPES-1.1): a bare `$b` is `b`'s tag, an 
 holds, and a property has its type. Authors don't write `type`.
 - A `newValue` of a related type converts as REFERENCES-2.2 allows: a math written into a text
   target writes its text.
-- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a
-  non-integer for an `<integer>`, a math that doesn't parse for a `<math>`. There is a warning at the
-  `<updateValue>`, at load when the DoenetML settles it (a literal `newValue`), otherwise when it is
-  clicked, and nothing changes.
+- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a math
+  that doesn't parse for a `<math>`. There is a warning at the `<updateValue>`, at load when the
+  DoenetML settles it (a literal `newValue`), otherwise when it is clicked, and nothing changes.
+- An `<integer>` refuses only what a `<number>` refuses: a number that isn't an integer sets it to
+  that number rounded to the nearest integer, as it rounds its content, with no diagnostic, as a
+  reader's entry is (INTERACTION-1.1).
 - A target that may be of more than one type (a `<conditionalContent>` holding a `<number>` in one
   case and a `<boolean>` in another) is an error at load: `newValue` is one value, read one way,
   and nothing changes.
@@ -426,6 +573,7 @@ holds, and a property has its type. Authors don't write `type`.
 | `<textInput name="ti" prefill="hi"/><updateValue name="uv" target="$ti" newValue="bye now"/>` | click `uv`: the input holds `bye now` |
 | `<math name="m">x+1</math><text name="t">a</text><updateValue name="uv" target="$t" newValue="$m"/>` | click `uv`: `t` shows `x + 1` |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | shows `1`, a warning at the `<updateValue>` (today `w0203`); click `uv`: `1` |
+| `<integer name="j">5</integer><updateValue name="uv" target="$j" newValue="2.5"/>` | shows `5`, no diagnostic; click `uv`: `3` |
 | `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), an error box after it; click `uv`: nothing changes |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
 | the same, with `type="number"` | no diagnostic; click `uv`: `2` |
@@ -465,8 +613,8 @@ steps:
       expect: { shows: "[bye now]" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "the text input is left empty: []"
+        ref: "#3592"
+        reason: "newValue isn't read as a text: the text input is left empty, []"
         fails:
             - "after step 1 (click): shows"
 ```
@@ -481,8 +629,8 @@ steps:
       expect: { shows: x + 1 x + 1 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "the text becomes empty"
+        ref: "#3592"
+        reason: "a math newValue isn't written as its text: the text becomes empty"
         fails:
             - "after step 1 (click): shows"
 ```
@@ -525,6 +673,22 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
             - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
             - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
+```
+
+```yaml case
+name: "a non-integer newValue sets an integer target rounded, with no diagnostic"
+doenetML: <integer name="j">5</integer><updateValue name="uv" target="$j" newValue="2.5"/><number name="k">5</number><updateValue name="uvk" target="$k" newValue="2.5"/><integer name="m">5</integer><updateValue name="uvm" target="$m" newValue="-6.5"/>
+expect: { shows: "5 5 5" }
+steps:
+    - do: click
+      name: uvk
+      expect: { shows: "5 2.5 5" }
+    - do: click
+      name: uv
+      expect: { shows: "3 2.5 5" }
+    - do: click
+      name: uvm
+      expect: { shows: "3 2.5 -6" }
 ```
 
 ```yaml case
@@ -638,6 +802,46 @@ expectedFailures:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
             - 'after step 2 (click): no warning at "<updateValue name=\"uv2\"'
+```
+
+```yaml case
+name: "1 for a boolean target is refused: a warning, and nothing changes"
+doenetML: <boolean name="b">true</boolean><updateValue name="uv" target="$b" newValue="1"/><boolean name="free">false</boolean><updateValue name="freeClick" target="$free" newValue="not $free"/>
+expect:
+    shows: "true false"
+    diagnostics:
+        - level: warning
+          marks: <updateValue name="uv" target="$b" newValue="1"/>
+          code: doenet-w0203
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: "true false"
+          diagnostics:
+              - level: warning
+                marks: <updateValue name="uv" target="$b" newValue="1"/>
+                code: doenet-w0203
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "true" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$b" newValue="1"/>', code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3190"
+        reason: "the warning marks newValue, and the click sets the boolean to false"
+        fails:
+            - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "newValue=\"1\""'
+            - "after step 1 (click): shows"
+    cells:
+        ref: "#3190"
+        reason: "no warning: the click silently changes nothing"
+        fails:
+            - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole

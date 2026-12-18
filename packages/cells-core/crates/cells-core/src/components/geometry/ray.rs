@@ -45,6 +45,10 @@ component! {
     // Its style overrides (ADR 0084), over its style's.
     presentation { lineStyle, lineWidth }
     constrain_target { ports: [endpointX, endpointY, throughX, throughY], shape: Ray }
+    // One point dragged alone holds the other where it is, as the current
+    // core's `moveRay` does, so a ray given by a direction turns about the
+    // point not moved (ADR 0125).
+    drag { anchors { endpoint: [through], through: [endpoint] } }
     attributes {
         endpoint: Point,
         through: Point,

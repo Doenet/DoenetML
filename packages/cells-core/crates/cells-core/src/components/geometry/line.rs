@@ -50,6 +50,9 @@ component! {
     // Its style overrides (ADR 0084), over its style's.
     presentation { lineStyle, lineWidth }
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
+    // A whole drag of a line given by a point and a slope or direction
+    // moves its first point (ADR 0125).
+    drag { rule: drag_by_first_point }
     attributes {
         through: Points,
         slope: Scalar,
@@ -85,6 +88,28 @@ fn variables(attrs: &Attrs) -> (String, String) {
         Ok([vx, vy]) => (vx, vy),
         Err(_) => ("x".into(), "y".into()),
     }
+}
+
+/// A whole drag of a line given by a point and a slope or direction
+/// (`basedOnDirection`) writes its first point only, so the line translates
+/// and keeps its slope, as the current core's `moveLine` does (ADR 0125).
+/// A line through two points writes what is asked.
+fn drag_by_first_point(
+    prop: &dyn Fn(&str) -> Option<Vec<f64>>,
+    asked: &[crate::components::Asked],
+) -> Option<Vec<crate::components::Asked>> {
+    if prop("basedOnDirection")?.first() != Some(&1.0) {
+        return None;
+    }
+    let whole = asked
+        .iter()
+        .find(|a| a.index.is_none() && matches!(a.prop.as_str(), "points" | "endpoints"))?;
+    let first = whole.value.get(..2)?.to_vec();
+    Some(vec![crate::components::Asked {
+        prop: whole.prop.clone(),
+        index: Some(1),
+        value: first,
+    }])
 }
 
 /// Its equation from its two points, in its variables (REFERENCES-2.2): what it is

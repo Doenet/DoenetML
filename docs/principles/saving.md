@@ -297,6 +297,27 @@ steps:
       expect: { shows: "[y] [y] y" }
 ```
 
+```yaml case
+name: an edit typed in one place of an input shown twice shows in the other before it is entered
+doenetML: <mathInput name="mi" prefill="x+1"/><mathInput name="mi2" extend="$mi"/><p>$mi</p>
+expect: { shows: "[x + 1] [x + 1] x + 1" }
+steps:
+    - do: editMath
+      name: mi2
+      value: x+13
+      expect: { shows: "[x + 13] [x + 13] x + 1" }
+    - do: typeMath
+      name: mi
+      value: x+y
+      expect: { shows: "[x + y] [x + y] x + y" }
+expectedFailures:
+    cells:
+        ref: "#3597"
+        reason: "a keystroke, updateRawValue, is entered as the value"
+        fails:
+            - "after step 1 (editMath): shows"
+```
+
 ### SAVING-2.3: saved state is keyed by what is written, not by build order
 
 **Rule.** Each saved value is matched to its component by where the component is written: its name
@@ -374,12 +395,6 @@ steps:
       expect: { shows: "[hello]" }
     - do: reload
       expect: { shows: "[hello] hello" }
-expectedFailures:
-    cells:
-        ref: "#3456"
-        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
-        fails:
-            - "after step 1 (editText): shows"
 ```
 
 ```yaml case
@@ -399,12 +414,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [hello] hello" }
-expectedFailures:
-    cells:
-        ref: "#3456"
-        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
-        fails:
-            - "after step 1 (editText): shows"
 ```
 
 ```yaml case
@@ -430,6 +439,8 @@ expectedFailures:
             - 'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
+            - "after a save and reload: <p>"
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -456,11 +467,6 @@ expectedFailures:
         fails:
             - "after step 2 (setBoolean): shows"
             - "after step 3 (setBoolean): shows"
-    cells:
-        ref: "#3456"
-        reason: "through the core API an edit typed and not entered is already the value: $ti shows it at once"
-        fails:
-            - "after step 1 (editText): shows"
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load

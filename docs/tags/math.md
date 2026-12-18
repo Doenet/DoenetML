@@ -583,7 +583,13 @@ expect:
 
 **Statement.** A part of the expression that is missing (an empty exponent `x^()`, a missing
 operand `2+2+` or `x+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks="false"` shows nothing in
-its place. It may follow a value.
+its place. It may follow a value. An operator written in the DoenetML with nothing on one side, such
+as `<math>8/</math>`, `2+`, `x^` or `x+=`, is a warning at the math, as it is likely a typo; one typed
+by a reader into an input gives no diagnostic (DIAGNOSTICS-2.2), and neither does one in a
+`<mathInput>`'s `prefill` (`prefill="/x"`), which is the reader's starting entry, taken as if typed.
+An empty pair of brackets, the `()`
+in `2+()+5` or the empty entry in `(,]`, is a blank written on purpose: no diagnostic. A `<number>`
+warns at any blank written in it, as its value can't hold one (number.content).
 
 ```yaml case
 name: missing parts are shown as blanks, unless displayBlanks is false
@@ -591,23 +597,59 @@ doenetML: |
     <p><math>x^() + /2</math>|<math>2+2+</math>|<math>(,]</math>|<math>2+()+5</math>|<math displayBlanks="false">x^() + /2</math>|<math displayBlanks="false">2+()+5</math></p>
 expect:
     shows: 'x^{＿} + \frac{＿}{2}|2 + 2 + ＿|( ＿, ＿ ]|2 + ＿ + 5|x^{} + \frac{}{2}|2 + + 5'
+    diagnostics:
+        - { level: warning, marks: <math>x^() + /2</math> }
+        - { level: warning, marks: <math>2+2+</math> }
+        - { level: warning, marks: <math displayBlanks="false">x^() + /2</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>x^() + /2</math>"'
+            - 'after the load: no warning at "<math>2+2+</math>"'
+            - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>x^() + /2</math>"'
+            - 'after the load: no warning at "<math>2+2+</math>"'
+            - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
 ```
 
 ```yaml case
 name: a single term followed by an operator has a blank after it
 doenetML: <p><math>x+</math>|<math>2+</math>|<math>x-</math>|<math>2x+</math>|<math>x+y+</math></p>
-expect: { shows: 'x + ＿|2 + ＿|x - ＿|2 x + ＿|x + y + ＿' }
+expect:
+    shows: 'x + ＿|2 + ＿|x - ＿|2 x + ＿|x + y + ＿'
+    diagnostics:
+        - { level: warning, marks: <math>x+</math> }
+        - { level: warning, marks: <math>2+</math> }
+        - { level: warning, marks: <math>x-</math> }
+        - { level: warning, marks: <math>2x+</math> }
+        - { level: warning, marks: <math>x+y+</math> }
 expectedFailures:
     js:
         ref: "#3490"
-        reason: "x+ is read as one symbol, \\operatorname{x+}"
+        reason: "x+ is read as one symbol, \\operatorname{x+}; and no warning for a missing operand (#3509)"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "<math>x+</math>"'
+            - 'after the load: no warning at "<math>2+</math>"'
+            - 'after the load: no warning at "<math>x-</math>"'
+            - 'after the load: no warning at "<math>2x+</math>"'
+            - 'after the load: no warning at "<math>x+y+</math>"'
     cells:
         ref: "#3490"
-        reason: "x+ is read as one symbol, \\operatorname{x+}"
+        reason: "x+ is read as one symbol, \\operatorname{x+}; and no warning for a missing operand (#3509)"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "<math>x+</math>"'
+            - 'after the load: no warning at "<math>2+</math>"'
+            - 'after the load: no warning at "<math>x-</math>"'
+            - 'after the load: no warning at "<math>2x+</math>"'
+            - 'after the load: no warning at "<math>x+y+</math>"'
 ```
 
 ```yaml case
@@ -615,12 +657,84 @@ name: displayBlanks may follow a value
 doenetML: |
     <booleanInput name="b"/>
     <p><math displayBlanks="$b">x^() + /2</math></p>
-expect: { shows: '[false] x^{} + \frac{}{2}' }
+expect:
+    shows: '[false] x^{} + \frac{}{2}'
+    diagnostics:
+        - { level: warning, marks: <math displayBlanks="$b">x^() + /2</math> }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: '[true] x^{＿} + \frac{＿}{2}' }
+      expect:
+          shows: '[true] x^{＿} + \frac{＿}{2}'
+          diagnostics:
+              - { level: warning, marks: <math displayBlanks="$b">x^() + /2</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
+            - 'after step 1 (setBoolean): no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
+            - 'after step 1 (setBoolean): no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a missing operand written in a math is a warning
+doenetML: <p><math>8/</math>|<math>8/2</math></p>
+expect:
+    shows: '\frac{8}{＿}|\frac{8}{2}'
+    diagnostics:
+        - { level: warning, marks: <math>8/</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>8/</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>8/</math>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a missing operand typed into an input a math reads gives no diagnostic
+doenetML: <mathInput name="mi" prefill="4"/><p name="p"><math>$mi</math>|<math>$mi+1</math></p>
+expect: { shows: "[4] 4|4 + 1" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "8/"
+      expect:
+          showsOf:
+              - { name: p, shows: '\frac{8}{＿}|\frac{8}{＿} + 1' }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a blank in a mathInput's prefill gives no diagnostic
+doenetML: <mathInput name="a" prefill="/x"/><mathInput name="b" prefill="()/x"/><mathInput name="c" prefill="x^"/><mathInput name="d" prefill="()"/><p name="p">$a|$b|$c|$d</p>
+expect:
+    showsOf:
+        - { name: p, shows: '\frac{＿}{x}|\frac{＿}{x}|x^{＿}|＿' }
+expectedFailures:
+    cells:
+        ref: "#3557"
+        reason: "a warning cells-bad-math at each input, a missing operand"
+        fails:
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"a\" prefill=\"/x\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"b\" prefill=\"()/x\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"c\" prefill=\"x^\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"d\" prefill=\"()\"/>"'
 ```
 
 ### math.render-mode: `renderMode` typesets a math inline or as a display
@@ -894,6 +1008,77 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$A[2]"'
+```
+
+### math.list: `list` is a tuple's entries as a list; `numListItems` is retired
+
+**Statement.** `$m.list` is the entries of a math holding a tuple or a vector, as a list, so a
+`<list>` that reads it has them as its entries: `<list>$m.list</list>` of `(1,2,3)` has three. A
+math that isn't a tuple or a vector gives one entry, itself. It is how a tuple becomes a list, since
+`<list>$m</list>` keeps the tuple as one entry (LISTS-1.7), and the inverse of `($l)`, the tuple of
+a list's items (LISTS-2.9). A `<mathInput>` has it too, for the math it holds. `$m.numListItems`,
+another name for `numDimensions`, is retired (#3585): a use is still read as `numDimensions`, with
+a warning that suggests `numDimensions`, as an entry's name is phased out (PROPERTIES-1.5).
+
+```yaml case
+name: the list of a tuple's entries, and of a math that isn't a tuple
+doenetML: |
+    <math name="m">(1,2,3)</math><math name="v">⟨p,q⟩</math><math name="x">x+1</math>
+    <mathInput name="mi" prefill="(4,5)"/>
+    <list name="l">$m.list</list><list name="lx">$x.list</list><list name="lm">$m</list>
+expect:
+    shows: '( 1, 2, 3 ) \langle p, q \rangle x + 1 [( 4, 5 )] 1, 2, 3 x + 1 ( 1, 2, 3 )'
+    references:
+        - { ref: $l.numItems, value: 3 }
+        - { ref: "$l[3]", value: 3 }
+        - { ref: "$m.list[2]", value: 2 }
+        - { ref: "$v.list[2]", value: q }
+        - { ref: $lx.numItems, value: 1 }
+        - { ref: "$lx[1]", value: x+1 }
+        - { ref: $lm.numItems, value: 1 }
+        - { ref: "$mi.list[2]", value: 5 }
+expectedFailures:
+    cells:
+        ref: "#2987, #2996"
+        reason: "a math and a math input have no list property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$x.list"'
+            - "after the load: $l.numItems is"
+            - "after the load: $l[3] is"
+            - "after the load: $m.list[2] is"
+            - "after the load: $v.list[2] is"
+            - "after the load: $lx[1] is"
+            - "after the load: $mi.list[2] is"
+```
+
+```yaml case
+name: numListItems is still read, with a warning that suggests numDimensions
+doenetML: |
+    <math name="m">(1,2,3)</math><mathInput name="mi" prefill="(4,5)"/>
+    <p name="p">$m.numListItems $mi.numListItems|$m.numDimensions $mi.numDimensions</p>
+expect:
+    shows: "( 1, 2, 3 ) [( 4, 5 )] 3 2|3 2"
+    diagnostics:
+        - { level: warning, marks: $m.numListItems }
+        - { level: warning, marks: $mi.numListItems }
+expectedFailures:
+    js:
+        ref: "#3585"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$m.numListItems"'
+            - 'after the load: no warning at "$mi.numListItems"'
+    cells:
+        ref: "#3585"
+        reason: "no numListItems property: an error, not a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$m.numListItems"'
+            - 'after the load: no warning at "$mi.numListItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$m.numListItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$mi.numListItems"'
 ```
 
 ### math.unordered: `unordered` compares a tuple's entries in any order

@@ -200,6 +200,14 @@ source.
   an error.
 - A reference read in an error (`$P.nonexistent`) draws its error box at the setup's place, so
   the document's `shows` has it there too.
+- A math is compared as math-expressions reads text, a word as the product of its letters: `xy`
+  and `x y` compare equal. To check that a word is one symbol, check what it shows
+  (`\operatorname{xy}`) instead.
+- A math with a unit is compared through math-expressions too. On the cells core, which gives a
+  math as text, a unit is read and a number compares with its value: `$5` is `5`, and `5%` is
+  `0.05`, so a check of the number passes whether or not the unit is there. On the JavaScript
+  core, which gives a tree, a math with a unit isn't read, and no check of it passes. To check a
+  unit, or that one was taken out, check what the math shows (`\$ 5`, `5`) instead.
 - A math shown as LaTeX the comparison can't read (a `\frac`) and a label held only in a property
   (`labelIsName`) aren't seen by `shows`: check a `value` instead. A label that holds a math has
   LaTeX as its `value` (`\(1\)`): check what it shows instead.
@@ -297,12 +305,16 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step for <choiceInput>`: choosing a choice.
 - `typing into an answer's own input`: a step into an answer's unnamed input.
 - `a step that focuses a point`: a focus, which `triggerWhenObjectsFocused` counts.
+- `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
+- `accessibility diagnostics`: the `doenet-a…` diagnostics, which a case leaves out on both cores.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
   only a `<point>` and the other objects it lists.
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
 - `a drag of a drawn <math>`: a drag step for a `<math>` (or other text) drawn in a graph at its
   anchor, which today drags only a `<point>` and the other objects it lists.
+- `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
+  reads alike.
 
 ### The check
 
