@@ -7,10 +7,13 @@
 //! typing stage's types, never off how a port is held.
 //!
 //! A conversion between the two (a number shown as a text, a text parsed
-//! as a math) is not run in an alias, so it is refused too, for now.
+//! as a math) is not run in an alias, so it is refused too, for now. A
+//! repeat or a collect named whole, a list, is refused where one text is
+//! wanted.
 
 use super::Linking;
 use crate::compile::*;
+use crate::components::PropType;
 
 /// Linking, the alias-fit check.
 impl Linking<'_, '_> {
@@ -64,6 +67,19 @@ impl Linking<'_, '_> {
             let Some(want) = ty.prop_type(def.name) else {
                 continue;
             };
+            // A repeat or a collect named whole is a list, which one text
+            // is not (ADR 0076 §5).
+            if want.held_as_text() == Some(true)
+                && matches!(want, PropType::Is(_))
+                && self.rd.ref_names_a_list(self.ar, t, *p)
+            {
+                return Some(Error::ValueDoesNotFit {
+                    referent: self.ar.ref_display(self.rd.dast, *p),
+                    have: "a list".into(),
+                    place: format!("the `{}` of a <{}>", def.name, ty.tag()),
+                    want: want.described(),
+                });
+            }
             // The missing value is a value of every type (ADR 0046), and a
             // type the templates do not tell is not judged here.
             let Typed::Is(have) = self.rd.ref_type(self.ar, t, *p) else {

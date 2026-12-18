@@ -49,6 +49,18 @@ fn a_text_input_bound_to_a_value_that_is_not_a_text_is_refused() {
     ]);
 }
 
+/// A repeat or a collect named whole is a list, not one text (ADR 0076
+/// §5); a math answer's response is not a text.
+#[test]
+fn a_list_or_an_answer_that_is_not_a_text_in_a_text_place_is_refused() {
+    refused(&[
+        r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><textInput bindValueTo="$g"/>"#,
+        r#"<p name="q"><text>a</text></p><collect name="g" from="$q" componentType="text"/><textInput bindValueTo="$g"/>"#,
+        r#"<answer name="g">x</answer><textInput bindValueTo="$g"/>"#,
+        r#"<answer name="g">x</answer><p><text>$g</text></p>"#,
+    ]);
+}
+
 /// A math input bound to a text: a choice input's choice, a text input.
 #[test]
 fn a_math_input_bound_to_a_text_is_refused() {
@@ -68,5 +80,8 @@ fn a_binding_of_the_same_kind_is_accepted() {
         r#"<math name="g">x</math><mathInput bindValueTo="$g"/>"#,
         r#"<number name="g">3</number><p><text>$g</text></p>"#,
         r#"<number name="g">3</number><p><math>$g</math></p>"#,
+        r#"<answer name="g"><textInput name="ti"/><award><when>$ti = hi</when></award></answer><textInput bindValueTo="$g"/>"#,
+        r#"<answer name="g">x</answer><p><math>$g</math></p>"#,
+        r#"<answer name="g"><booleanInput name="b"/><award><when>$b</when></award></answer><p><text>$g</text></p>"#,
     ]);
 }
