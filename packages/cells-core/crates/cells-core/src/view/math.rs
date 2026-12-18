@@ -9,8 +9,9 @@ use crate::document::{Child, CompIdx, Document};
 use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
+use super::graph::math_number;
 use super::read::{BLANK, Reader, children_of_type, prop_cell};
-use super::values::{format_number_decimals, group_digits, js_number, number_latex};
+use super::values::{format_number_decimals, group_digits, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -59,16 +60,6 @@ fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) 
     number_latex(r.num(c, prop))
 }
 
-/// A number as a tuple's entry: six significant digits, as JavaScript
-/// writes `Number(v.toPrecision(6))`.
-fn math_number(v: f64) -> String {
-    if !v.is_finite() {
-        return js_number(v);
-    }
-    let rounded: f64 = format!("{v:.5e}").parse().unwrap_or(v);
-    js_number(rounded)
-}
-
 /// The text of a `<latex>`: its text as written and the LaTeX of the
 /// values inside it, each trimmed and the empty left out, joined by
 /// spaces. A text inside shows its text.
@@ -95,7 +86,7 @@ fn latex_text(r: &mut Reader<'_>, c: CompIdx) -> String {
 /// An atom's `electronConfiguration` referred to by prop: math whose
 /// products are spaces, as the current core's `ElectronConfiguration`
 /// writes its LaTeX.
-fn electron_configuration(r: &mut Reader<'_>, c: CompIdx) -> Props {
+pub(crate) fn electron_configuration(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let latex = match prop_cell(r.doc, c, "value") {
         Some(cell) if !r.cell(cell).is_nan() => r.doc.math_latex(cell),
         _ => BLANK.to_string(),
@@ -282,7 +273,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "substitute",
             Contract {
-                name_of: Some(|doc, c| {
+                name_of: Some(|doc, c, _| {
                     Some(if holds_text(doc, c, "value") {
                         "text"
                     } else {
@@ -333,7 +324,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "mathValue",
             Contract {
-                name_of: Some(|doc, c| {
+                name_of: Some(|doc, c, _| {
                     atom_prop_name(doc, c).or(Some(if holds_text(doc, c, "value") {
                         "text"
                     } else {
