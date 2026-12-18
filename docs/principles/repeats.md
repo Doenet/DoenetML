@@ -333,6 +333,7 @@ expectedFailures:
         ref: "#3163"
         reason: 'for="$g1 $g2", two references, is cells-unsupported: an error box'
         fails:
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$g1 $g2\" valueName=\"d\"'
 ```
 
