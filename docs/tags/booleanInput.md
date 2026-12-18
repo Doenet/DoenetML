@@ -160,7 +160,7 @@ expect:
         - { level: error, marks: $bi.immediateValueChanged }
 expectedFailures:
     cells:
-        ref: "#TBD-cells-boolean-immediate-alias"
+        ref: "#3635"
         reason: "immediateValueChanged is another name of valueChanged: it shows 0, with no error"
         fails:
             - "after the load: shows"

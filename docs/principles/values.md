@@ -1196,7 +1196,7 @@ steps:
               - { level: warning, marks: $t }
 expectedFailures:
     js:
-        ref: "#TBD-js-type-mix-snap"
+        ref: "#3633"
         reason: "the input keeps the check, though the number stays 1"
         fails:
             - "after step 1 (setBoolean): shows"

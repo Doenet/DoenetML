@@ -53,7 +53,7 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 **Related.** ACTIONS-2.1, ACTIONS-2.2, SAVING-1.1, INTERACTION-1.5, INTERACTION-1.8.
 
 **Status.** Known violations: #3014 (the cells core fires on an edit not entered, and more than once
-for an entry); #TBD-js-trigger-same-value (the JavaScript core fires when a boolean input is set to
+for an entry); #3632 (the JavaScript core fires when a boolean input is set to
 the value it has).
 
 **Cases.**
@@ -147,7 +147,7 @@ steps:
       expect: { shows: "[false] 2" }
 expectedFailures:
     js:
-        ref: "#TBD-js-trigger-same-value"
+        ref: "#3632"
         reason: "setting the input to the value it has fires the trigger"
         fails:
             - "after step 2 (setBoolean): shows"

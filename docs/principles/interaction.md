@@ -84,8 +84,8 @@ ACTIONS-1.2, REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3.
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
 #3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
 it, written to a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a text input as nothing, or `document`,
-and takes `1` and `0`, not the words); #TBD-cells-input-content (the cells core refuses a value written
-in place as an input's content); #TBD-js-type-mix-snap (the JavaScript core keeps a check in a
+and takes `1` and `0`, not the words); #3634 (the cells core refuses a value written
+in place as an input's content); #3633 (the JavaScript core keeps a check in a
 boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math).
 
 **Cases.**
@@ -221,7 +221,7 @@ steps:
       expect: { shows: "[bye] [false] ignore [now] bye false now" }
 expectedFailures:
     cells:
-        ref: "#TBD-cells-input-content"
+        ref: "#3634"
         reason: "an input with content other than one reference is unsupported: an error, and no input"
         fails:
             - "after the load: shows"
@@ -462,7 +462,7 @@ check an answer or set off an action. An author who wants to follow each keystro
 
 **Status.** Known violations: #3612 (the cells core gives `valueChanged` and
 `immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
-#TBD-js-value-changed (the JavaScript core marks an input a change is written back to through a
+#3631 (the JavaScript core marks an input a change is written back to through a
 binding, and an `<updateValue>`'s target); #3460 (the cells core: a bound math input has no edit).
 
 **Cases.**
@@ -672,7 +672,7 @@ steps:
               - { ref: $t.immediateValueChanged, value: false }
 expectedFailures:
     js:
-        ref: "#TBD-js-value-changed"
+        ref: "#3631"
         reason: "the input a change is written back to, and an updateValue's target, are marked changed"
         fails:
             - "after step 1 (typeText): $a.valueChanged is"
