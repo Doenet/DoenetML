@@ -143,6 +143,10 @@ pub struct ComponentDef {
     /// How a point is constrained to a component of the type: a type without
     /// one is no constraint target.
     pub constrain_target: Option<ConstrainTarget>,
+    /// What a reader's drag of the type's props holds and where it writes
+    /// (ADR 0125): read by the core API, which takes a drag as requests
+    /// on the props dragged.
+    pub drag: DragDecl,
     /// The parameters the type's planner introduces that no attribute gives:
     /// named given leaves a copy shares.
     pub params: &'static [&'static str],
@@ -1666,4 +1670,64 @@ pub(crate) struct CountedEntries {
     pub(crate) pieces: fn(&crate::compile::api::Record) -> Vec<crate::compile::api::ListPiece>,
     /// Its count, from the record and how many entries the pieces make.
     pub(crate) count: fn(&crate::compile::api::Record, usize) -> usize,
+}
+
+/// What a reader's drag of a type's props means (ADR 0125, section 2),
+/// declared beside the props: the core API reads it, and no consumer,
+/// adapter or renderer keeps such a rule.
+#[derive(Clone, Copy)]
+pub struct DragDecl {
+    /// The props a request on a prop asks to stay where they are, unless
+    /// the same request names them: one point of a ray its other.
+    pub anchors: &'static [(&'static str, &'static [&'static str])],
+    /// The prop a request on a prop writes: a circle's `center` its
+    /// `numericalCenter`.
+    pub renames: &'static [(&'static str, &'static str)],
+    /// Where the write depends on values: what the asked changes on one
+    /// component write instead, or `None` to write them as asked. It reads
+    /// the component's props by name.
+    pub rule: Option<DragRule>,
+}
+
+/// A drag rule (ADR 0125): the asked changes on one component, and a
+/// reader of its props by name, to what they write instead.
+pub type DragRule = fn(&dyn Fn(&str) -> Option<Vec<f64>>, &[Asked]) -> Option<Vec<Asked>>;
+
+/// One change a consumer asked for on a component: a prop, one item of it
+/// (`index`, from 1), and its value as numbers (a point's coordinates in
+/// order, a list's points one after another).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Asked {
+    /// The prop asked for.
+    pub prop: String,
+    /// The item of it asked for, from 1; none for the whole prop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<usize>,
+    /// Its value, as numbers.
+    pub value: Vec<f64>,
+}
+
+impl DragDecl {
+    /// A type a drag of which writes what it names, holding nothing else.
+    pub const NONE: DragDecl = DragDecl {
+        anchors: &[],
+        renames: &[],
+        rule: None,
+    };
+
+    /// The props a request on `prop` anchors.
+    pub fn anchors_of(&self, prop: &str) -> &'static [&'static str] {
+        self.anchors
+            .iter()
+            .find(|(p, _)| *p == prop)
+            .map_or(&[], |(_, held)| held)
+    }
+
+    /// The prop a request on `prop` writes.
+    pub fn rename<'p>(&self, prop: &'p str) -> &'p str {
+        self.renames
+            .iter()
+            .find(|(p, _)| *p == prop)
+            .map_or(prop, |(_, to)| to)
+    }
 }

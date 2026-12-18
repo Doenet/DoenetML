@@ -71,6 +71,9 @@ component! {
     // Whether the renderer fills it.
     presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
+    // A drag of its center, the center as a reference, moves the circle:
+    // its numerical center (ADR 0125).
+    drag { renames { center: numericalCenter } }
     attributes {
         center: Point,
         radius: Scalar,

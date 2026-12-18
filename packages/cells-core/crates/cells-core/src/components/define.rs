@@ -475,6 +475,7 @@ pub(super) const fn definition(
         list_item: None,
         scored: None,
         constrain_target: None,
+        drag: super::DragDecl::NONE,
         params: &[],
         planner_argument: None,
     }
@@ -508,6 +509,12 @@ impl ComponentDef {
     }
     pub(super) const fn machinery(mut self, machinery: super::Machinery) -> Self {
         self.machinery = Some(machinery);
+        self
+    }
+    /// What a reader's drag of its props means ([`super::DragDecl`], ADR
+    /// 0125).
+    pub(super) const fn drag(mut self, drag: super::DragDecl) -> Self {
+        self.drag = drag;
         self
     }
     pub(super) const fn constrain_target(mut self, target: super::ConstrainTarget) -> Self {
@@ -1379,6 +1386,11 @@ macro_rules! component {
             $(by_element: $ctby:ident)?
             $(polygon: $ctclosed:literal $(, vertices: $ctcount:literal)?)? $(,)?
         })?
+        $(drag {
+            $(anchors { $($anfrom:ident : [$($anto:ident),+ $(,)?]),* $(,)? })?
+            $(renames { $($rnfrom:ident : $rnto:ident),* $(,)? })?
+            $(rule: $drule:path)? $(,)?
+        })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(params { $($param:ident),* $(,)? })?
@@ -1510,6 +1522,11 @@ macro_rules! component {
                     $(by_element $ctby)?
                     $(polygon $ctclosed $($ctcount)?)?
                 )))?
+                $(.drag($crate::components::DragDecl {
+                    anchors: &[$($((stringify!($anfrom), &[$(stringify!($anto)),+])),*)?],
+                    renames: &[$($((stringify!($rnfrom), stringify!($rnto))),*)?],
+                    rule: $crate::components::define::component!(@drag_rule $($drule)?),
+                }))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
                     name: stringify!($actname),
@@ -1944,6 +1961,8 @@ macro_rules! component {
             }
         }
     };
+    (@drag_rule) => { None };
+    (@drag_rule $rule:path) => { Some($rule as $crate::components::DragRule) };
     (@constrain_target [$($port:ident),+] $op:ident) => {{
         $(
             const _: () = assert!(

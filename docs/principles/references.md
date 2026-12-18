@@ -762,6 +762,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an input written in a math input's content is an error at the input
+doenetML: <mathInput name="mi"><mathInput/></mathInput><p>c</p>
+expect:
+    shows: ⟦e0100⟧ c
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "an error at the outer <mathInput>"
+        fails:
+            - 'after the load: no error at "<mathInput/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\"><mathInput/>'
+```
+
+```yaml case
 name: a wrapper of several under a tag that shows its items is content, inputs and all
 doenetML: <shuffle><group><mathInput/> text</group></shuffle>
 expect: { shows: "[] text" }
@@ -1860,12 +1876,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the bridge reads a cell no component marks rendered (math.hide)"
-        fails:
-            - "after the load: Error: the cells bridge read cell 39 (math.hide), which no"
 ```
 
 ```yaml case
