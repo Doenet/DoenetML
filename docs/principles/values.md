@@ -896,6 +896,33 @@ doenetML: <text name="e"/><textInput name="ti"/><boolean>$e = $e</boolean><boole
 expect: { shows: "[] true true true" }
 ```
 
+```yaml case
+name: a text of a reference that names nothing now is a blank, which doesn't equal the empty text
+doenetML: |
+    <list type="text" name="l">dog</list><mathInput name="i" prefill="5"/>
+    <p><text name="x">$l[$i]</text>|<boolean>$x = <text></text></boolean>|<boolean>$x != <text></text></boolean>|<boolean><text></text> = <text/></boolean></p>
+expect:
+    shows: "dog [5] ＿|false|true|true"
+    diagnostics:
+        - { level: info, marks: "$l[$i]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect: { shows: "dog [1] dog|false|true|true" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past an end that can change has no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+```
+
 ### VALUES-2.5: `<isBlank>` and `valueOnBlank` act on a value that is wholly blank
 
 **Rule.** `<isBlank>` and `isblank()` are `true` for a value that is `＿`, or an empty text, and
@@ -1660,7 +1687,8 @@ would compare and count differently from what is seen.
 
 **Related.** VALUES-2.4, VALUES-1.1.
 
-**Status.** Known violations: #21 (a text keeps every space written: `$t.numCharacters` is 9).
+**Status.** Known violations: #21 (a text keeps every space written, in its value on both cores: on
+the JavaScript core `$t.numCharacters` is 9, and on the cells core a comparison reads the spaces).
 
 **Cases.**
 
@@ -1692,6 +1720,28 @@ expectedFailures:
         reason: "false: the spaces are kept"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a text's value is trimmed, its runs of spaces and line breaks one space
+doenetML: |
+    <text name="t">  a   b
+       c  </text>
+expect:
+    shows: a b c
+    references:
+        - { ref: $t, value: a b c }
+expectedFailures:
+    js:
+        ref: "#21"
+        reason: "the value keeps every space and line break written"
+        fails:
+            - "after the load: $t is"
+    cells:
+        ref: "#21"
+        reason: "the value keeps every space and line break written"
+        fails:
+            - "after the load: $t is"
 ```
 
 ---
