@@ -563,13 +563,6 @@ expectedFailures:
 name: a wrapper of one input, as an item of a list, is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><list>$g 1</list>
 expect: { shows: "[2] 2, 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$g 1</list>"'
 ```
 
 ```yaml case
@@ -582,12 +575,6 @@ expectedFailures:
         reason: "the input is sorted as a linked input, shown as an input: `[2]1, [2]`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "an error at the <sort>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$g 1</sort>"'
 ```
 
 ```yaml case

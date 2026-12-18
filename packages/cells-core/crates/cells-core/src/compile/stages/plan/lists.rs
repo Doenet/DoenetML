@@ -200,23 +200,161 @@ impl<'a> Planning<'a> {
     ) -> Result<Vec<ListEntry>> {
         let mut entries = Vec::with_capacity(pieces.len());
         for (k, piece) in pieces.into_iter().enumerate() {
+            let element = matches!(piece, ListPiece::Element(_));
             match piece {
                 ListPiece::Text(text) => entries.push(ListEntry::Text(k as u32, text)),
                 ListPiece::Math(frags) => entries.push(ListEntry::Math(self.piece_math(&frags)?)),
-                ListPiece::Reference(p) | ListPiece::Element(p) => match self.splice(t, e, p) {
-                    // Past the end, the reference reads the missing value:
-                    // a blank entry (ADR 0046).
-                    Splice::Value | Splice::Nothing => entries.push(ListEntry::Ref(p)),
-                    Splice::Entries(n) => {
-                        for k in 1..=n {
-                            entries.push(ListEntry::Ref(self.entry_ref(t, p, k)));
+                ListPiece::Reference(p) | ListPiece::Element(p) => {
+                    // A wrapper of one component is that component
+                    // (LISTS-2.5), before it is spliced.
+                    self.unwrap_sole(t, p);
+                    let splice = self.splice(t, e, p);
+                    match splice {
+                        // An item with no one value (a group of several, a
+                        // repeat): an error at the item, which is a blank
+                        // entry, while the rest of the list stands (LISTS-1).
+                        Splice::Value if self.refuse_valueless(t, e, p, element) => {
+                            entries.push(ListEntry::Ref(p))
+                        }
+                        // Past the end, the reference reads the missing value:
+                        // a blank entry (ADR 0046).
+                        Splice::Value | Splice::Nothing => entries.push(ListEntry::Ref(p)),
+                        Splice::Entries(n) => {
+                            for k in 1..=n {
+                                entries.push(ListEntry::Ref(self.entry_ref(t, p, k)));
+                            }
                         }
                     }
-                },
+                }
             }
         }
         entries.truncate(cut_at(entries.len(), max));
         Ok(entries)
+    }
+
+    /// Whether reference (or, with `element`, element child) `p`, planned
+    /// from template `t` and read for its value as an item of list `e`, names a component with no
+    /// default prop, so no one value (a group, a repeat): then it is
+    /// refused at the item with an error and reads the missing value, a
+    /// blank entry, as LISTS-1's cases say, rather than failing the list.
+    fn refuse_valueless(&mut self, t: TemplateId, e: ElemId, p: RefId, element: bool) -> bool {
+        if self.ar.refs[p.index()].prop.is_some() {
+            return false;
+        }
+        let Some((rt, x)) = self.rd.static_target(&self.ar, t, p) else {
+            return false;
+        };
+        let ty = self.rd.referent_row(rt, x).component_type;
+        let refused = if ty.plays(Role::Group) {
+            match self.sole_child(rt, x) {
+                // A group holding one collection (LISTS-2.11); a wrapper
+                // of any other one component is that component (LISTS-2.5,
+                // `unwrap_sole`).
+                Some(only) => is_collection(self.rd.referent_row(rt, only).component_type),
+                // A group of several is one content item, but in a list
+                // whose `type` converts its entries (LISTS-2.8).
+                None => self.converts_entries(t, e),
+            }
+        } else {
+            // A repeat by reference whose iterations each hold a
+            // collection; one written in the list is its items
+            // (PLACEMENT-1.1), and any other type with no value is read as
+            // it is read elsewhere (VALUES-1.4, LISTS-2.8).
+            !element && ty.default_prop().is_none() && self.iterations_hold_collections(rt, x)
+        };
+        if !refused {
+            return false;
+        }
+        let plan = &self.ar.refs[p.index()];
+        // An element child's plan names no node: the error marks the
+        // element as written.
+        let node = if element {
+            self.rd.referent_row(rt, x).node
+        } else {
+            plan.node
+        };
+        if node == NodeId::NONE {
+            return false;
+        }
+        let shown = if element {
+            format!("this <{}>", ty.tag())
+        } else {
+            format!("`${}`", display_of(self.rd.dast, plan))
+        };
+        self.ar.error_at(node, &Error::ListOfLists(shown));
+        let plan = self.ar.ref_mut(p);
+        plan.steps = vec![Step::Nothing];
+        plan.hops = 0;
+        true
+    }
+
+    /// Whether list `e` of template `t` writes a `type` that converts its
+    /// entries (a value type, `point`, `vector`, `interval`: LISTS-2.8),
+    /// where a group of several can't be one item (LISTS-2.11).
+    fn converts_entries(&self, t: TemplateId, e: ElemId) -> bool {
+        let node = self.rd.own_row(t, e).node;
+        node != NodeId::NONE
+            && self.rd.dast.attr(node, "type").is_some_and(|a| {
+                self.rd
+                    .attr_text(a)
+                    .is_some_and(|ty| !ty.trim().eq_ignore_ascii_case("content"))
+            })
+    }
+
+    /// Reference (or element child) `p` of template `t`, when it names a
+    /// `<group>` holding one component and nothing else, made to name that
+    /// component (LISTS-2.5: a wrapper of one is that component); a group
+    /// holding a collection is left, to be refused (LISTS-2.11).
+    fn unwrap_sole(&mut self, t: TemplateId, p: RefId) {
+        if self.ar.refs[p.index()].prop.is_some() {
+            return;
+        }
+        let Some((rt, mut x)) = self.rd.static_target(&self.ar, t, p) else {
+            return;
+        };
+        while self
+            .rd
+            .referent_row(rt, x)
+            .component_type
+            .plays(Role::Group)
+            && let Some(only) = self.sole_child(rt, x)
+            && !is_collection(self.rd.referent_row(rt, only).component_type)
+        {
+            self.ar.ref_mut(p).steps.push(Step::Elem(only));
+            x = only;
+        }
+    }
+
+    /// Whether element `e` of template `t` is a repeat whose iterations
+    /// hold a collection (a repeat or a list), so that its items would be
+    /// lists (LISTS-2.11).
+    fn iterations_hold_collections(&self, t: TemplateId, e: ElemId) -> bool {
+        let Ok(el) = self.rd.outlined_elem(t, e) else {
+            return false;
+        };
+        if !matches!(el.body, Body::Repeat { .. }) || el.node == NodeId::NONE {
+            return false;
+        }
+        let d = self.rd.dast;
+        d.children(el.node).iter().any(|&k| {
+            d.kind(k) == NodeKind::Element
+                && ComponentType::from_tag(d.str(k)).is_some_and(is_collection)
+        })
+    }
+
+    /// The one element child of element `e` of template `t`, when it has
+    /// nothing else under it but blank text: a wrapper of one component.
+    fn sole_child(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let el = self.rd.outlined_elem(t, e).ok()?;
+        let mut only = None;
+        for ch in &el.children {
+            match *ch {
+                Child::Elem(k) if only.is_none() => only = Some(k),
+                Child::Text(s) if self.rd.dast.strings.get(s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        only
     }
 
     /// The entries of value list `e` of template `t` that are its element
@@ -327,6 +465,7 @@ impl<'a> Planning<'a> {
     ) -> Result<Vec<GivenPoint>> {
         let mut out = Vec::with_capacity(pieces.len());
         for piece in pieces {
+            let element = matches!(piece, ListPiece::Element(_));
             match piece {
                 ListPiece::Text(text) => {
                     let mut toks = Vec::new();
@@ -364,6 +503,12 @@ impl<'a> Planning<'a> {
                         for k in 1..=n {
                             out.push(GivenPoint::Ref(self.entry_ref(t, p, k)));
                         }
+                    }
+                    // A composite with no one point (a group of several,
+                    // a repeat): an error at the item, a missing point
+                    // (LISTS-2.11).
+                    Splice::Value if self.refuse_valueless(t, e, p, element) => {
+                        out.push(GivenPoint::Ref(p))
                     }
                     Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
@@ -482,4 +627,15 @@ fn cut_at(n: usize, max: f64) -> usize {
     } else {
         max.floor() as usize
     }
+}
+
+/// Whether a component of type `ty` is a collection, which a list item
+/// can't be without making a list of lists (LISTS-2.11): a list, a
+/// repeat, a selection, a collect.
+fn is_collection(ty: ComponentType) -> bool {
+    !ty.plays(Role::Group)
+        && (ty.list_entry().is_some()
+            || ty.lists_items()
+            || ty.structure_kind().is_some()
+            || ty.tag().starts_with("select"))
 }
