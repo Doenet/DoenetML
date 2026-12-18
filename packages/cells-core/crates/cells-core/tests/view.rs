@@ -355,3 +355,44 @@ fn values_and_math_are_sent_as_drawn() {
         assert!(children.is_empty(), "{name} draws no children");
     }
 }
+
+/// Graphs (step 5, PR 5): a point sends its coordinates in a graph and
+/// their LaTeX in text; a function in a graph is a polyline through its
+/// samples; a value in a graph sends its anchor.
+#[test]
+fn a_graph_draws_what_is_in_it() {
+    let doc = load(
+        r#"<graph name="g">
+<point name="p">(1, 2)</point>
+<function name="f">x^2</function>
+<number name="n" anchor="(3, 4)">5</number>
+</graph>
+<p><point name="q">(1, 2)</point></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    assert_eq!(prop("g", "xMin"), Some(serde_json::json!(-10.0)));
+    assert_eq!(
+        prop("p", "x"),
+        Some(serde_json::json!({ "math_object": "1" }))
+    );
+    assert_eq!(
+        prop("q", "coordsLatex"),
+        Some("\\left( 1, 2 \\right)".into())
+    );
+    assert_eq!(prop("q", "x"), None, "outside a graph a point is its LaTeX");
+    let FlatDastElement::Element { name, data, .. } = element(&root, &view, &doc, "f") else {
+        panic!("an error box");
+    };
+    assert_eq!(name, "polyline");
+    assert!(
+        data.props["numericalVertices"]
+            .as_array()
+            .is_some_and(|v| v.len() > 2)
+    );
+    assert_eq!(
+        prop("n", "numericalAnchor"),
+        Some(serde_json::json!([3.0, 4.0]))
+    );
+}

@@ -53,8 +53,10 @@ fn three_cells_for_three_coordinates_plus_one_hide_per_point() {
 fn bare_component_reference_shares_every_cell() {
     let doc = load_ok(r#"<graph name="g"><point name="p1" x="1" y="2"/>$p1</graph>"#);
     // four graph bounds plus two coordinates, a hide and a draggable, and
-    // the document's two constant credit cells; the copy adds none
-    assert_eq!(doc.cells.len(), 18);
+    // the document's two constant credit cells, and the pooled constants
+    // the graph's layout and display settings read, which its renderer
+    // draws (#3345); the copy adds none
+    assert_eq!(doc.cells.len(), 22);
     let g = doc.resolve_path("g").unwrap();
     let kids: Vec<_> = doc
         .children(g)
@@ -187,7 +189,9 @@ fn graph_defaults_and_tree() {
     assert_eq!(doc.value("p", "x"), Some(0.0));
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.parent(p), doc.resolve_path("g"));
-    assert_eq!(doc.cells.len(), 18);
+    // With the pooled constants of the graph's layout and display
+    // settings, which its renderer draws (#3345).
+    assert_eq!(doc.cells.len(), 22);
 }
 
 #[test]

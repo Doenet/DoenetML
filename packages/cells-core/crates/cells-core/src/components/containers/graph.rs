@@ -30,26 +30,27 @@ component! {
         xScale: computed(OpSpec::Vec(VecOp::Span), [xmin, xmax]),
         yScale: computed(OpSpec::Vec(VecOp::Span), [ymin, ymax]),
         // Width over height.
-        aspectRatio: by_planner,
+        aspectRatio: by_planner { rendered },
         // Its layout, as an image's (ADR 0078, ADR 0100): a size preset,
-        // its width in pixels, and how it aligns and displays.
+        // its width in pixels, and how it aligns and displays. The
+        // renderer draws all but the preset (#3345).
         size: by_planner,
-        width: by_planner,
-        horizontalAlign: choice(&["center", "left", "right"]),
-        displayMode: choice(&["block", "inline"]),
+        width: by_planner { rendered },
+        horizontalAlign: choice(&["center", "left", "right"]) { rendered },
+        displayMode: choice(&["block", "inline"]) { rendered },
         // What it shows, each a 0/1 value a reference may give (ADR 0100):
         // a tick label shows as its axis's ticks do unless given.
-        displayXAxis: by_planner,
-        displayYAxis: by_planner,
-        displayXAxisTicks: by_planner,
-        displayYAxisTicks: by_planner,
-        displayXAxisTickLabels: by_planner,
-        displayYAxisTickLabels: by_planner,
-        showNavigation: by_planner,
-        showBorder: by_planner,
+        displayXAxis: by_planner { rendered },
+        displayYAxis: by_planner { rendered },
+        displayXAxisTicks: by_planner { rendered },
+        displayYAxisTicks: by_planner { rendered },
+        displayXAxisTickLabels: by_planner { rendered },
+        displayYAxisTickLabels: by_planner { rendered },
+        showNavigation: by_planner { rendered },
+        showBorder: by_planner { rendered },
         // Whether a pan or a zoom is refused: `fixAxes`, or `fixed`,
         // planned with what holds it (`plan/fix.rs`).
-        fixAxes: by_planner,
+        fixAxes: by_planner { rendered },
         // Where its axes' labels sit, and its grid, settings written as a
         // text (ADR 0089, ADR 0100). A grid may instead be two spacings,
         // held by `xGridSpacing` and `yGridSpacing` (missing otherwise).
