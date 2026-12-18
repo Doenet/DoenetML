@@ -257,6 +257,20 @@ impl Core {
             .map_err(|e| JsError::new(&e))
     }
 
+    /// Parse LaTeX typed into math input `input` (MathQuill's, #3359), as
+    /// the current core reads it, with the input's options: the value to
+    /// request on its `expr` cell, or to act on with
+    /// `updateImmediateValue`. LaTeX that does not parse, or a list where
+    /// the input holds one value, is refused.
+    pub fn parse_math_latex_for(&mut self, input: u32, latex: &str) -> Result<f64, JsError> {
+        if (input as usize) >= self.doc.n_components() {
+            return Err(JsError::new("no such component"));
+        }
+        self.doc
+            .parse_math_latex_for(CompIdx::new(input), latex)
+            .map_err(|e| JsError::new(&e))
+    }
+
     /// Whether what is typed into math input `input` has its multi-letter
     /// symbols split (a literal `splitSymbols="false"` keeps them whole,
     /// ADR 0098).
@@ -986,6 +1000,17 @@ impl Core {
     /// math; empty for a NaN handle.
     pub fn expr_latex(&self, cell: u32) -> String {
         self.doc.math_latex(CellIdx::new(cell))
+    }
+
+    /// Text of expression `h`, a value `parse_math_latex_for` returned:
+    /// what a math input shows while typed into (#3359).
+    pub fn handle_text(&self, h: f64) -> String {
+        self.doc.handle_text_latex(h).0
+    }
+
+    /// LaTeX of expression `h`, as [`handle_text`](Self::handle_text).
+    pub fn handle_latex(&self, h: f64) -> String {
+        self.doc.handle_text_latex(h).1
     }
 
     /// LaTeX of the expression a math cell holds, rounded and written as

@@ -1,11 +1,8 @@
 /**
- * Regression coverage for `<m>` rendered by the JavaScript core in the
- * prototype. The JS core (like production `@doenet/doenetml`) carries `<m>`'s
- * content in a `latex` prop with no children; the prototype `M` renderer was
- * originally written for the rust core's child-`<text>` representation and
- * rendered its (empty) children, so `<m>$ti</m>` showed nothing under the JS
- * core. The renderer now prefers the `latex` prop. The same document runs on
- * the cells core, whose `<m>` also carries a `latex` prop.
+ * Regression coverage for `<m>` in the prototype: the cells core carries
+ * `<m>`'s content in a `latex` prop with no children, and the `M` renderer
+ * typesets it. It once rendered only its (empty) children, so `<m>$ti</m>`
+ * showed nothing.
  *
  * MathJax renders letters as math-italic codepoints with invisible-times
  * separators; `normalizeMath` folds those back to plain ASCII so the assertions
@@ -26,12 +23,9 @@ function normalizeMath(text) {
     );
 }
 
-function loadPrototype(doenetML, coreType) {
+function loadPrototype(doenetML) {
     cy.window().then((win) => {
-        win.postMessage(
-            { doenetML, usePrototype: true, prototypeCoreType: coreType },
-            "*",
-        );
+        win.postMessage({ doenetML, usePrototype: true }, "*");
     });
 }
 
@@ -46,34 +40,31 @@ describe("Prototype <m> rendering Tests", { tags: ["@group1"] }, function () {
         });
     });
 
-    for (const coreType of ["javascript", "cells"]) {
-        it(`renders and updates \`<m>$ti</m>\` content with the ${coreType} core`, () => {
-            loadPrototype(
-                `<textInput name="ti" prefill="abc" />
+    it(`renders and updates \`<m>$ti</m>\` content`, () => {
+        loadPrototype(
+            `<textInput name="ti" prefill="abc" />
 <p>m: <m>$ti</m></p>`,
-                coreType,
-            );
+        );
 
-            // Initial render shows the prefill value (was empty before the fix).
-            cy.get(inputSelector).should("have.value", "abc");
-            cy.get(mSelector)
-                .first()
-                .invoke("text")
-                .should((text) => {
-                    const normalized = normalizeMath(text);
-                    expect(normalized).to.contain("abc");
-                    // The pre-fix failure modes were an empty math or "[object Object]".
-                    expect(normalized.toLowerCase()).to.not.contain("object");
-                });
+        // Initial render shows the prefill value (was empty before the fix).
+        cy.get(inputSelector).should("have.value", "abc");
+        cy.get(mSelector)
+            .first()
+            .invoke("text")
+            .should((text) => {
+                const normalized = normalizeMath(text);
+                expect(normalized).to.contain("abc");
+                // The pre-fix failure modes were an empty math or "[object Object]".
+                expect(normalized.toLowerCase()).to.not.contain("object");
+            });
 
-            // `<m>$ti</m>` references the committed value, so it updates on blur.
-            cy.get(inputSelector).type("{selectAll}xyz").blur();
-            cy.get(mSelector)
-                .first()
-                .invoke("text")
-                .should((text) => {
-                    expect(normalizeMath(text)).to.contain("xyz");
-                });
-        });
-    }
+        // `<m>$ti</m>` references the committed value, so it updates on blur.
+        cy.get(inputSelector).type("{selectAll}xyz").blur();
+        cy.get(mSelector)
+            .first()
+            .invoke("text")
+            .should((text) => {
+                expect(normalizeMath(text)).to.contain("xyz");
+            });
+    });
 });
