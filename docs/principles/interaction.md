@@ -28,14 +28,15 @@ written in place as the input's content, text in a `<textInput>hello</textInput>
 elsewhere and referenced: the input shows it, what the reader enters changes it, and a reload keeps
 the change (#3620). An input bound to nothing keeps what the reader enters, starting from its
 `prefill`; a bound input's `prefill` isn't used.
-- **A prefill is followed until the reader enters a value**, on every input (`<mathInput>`,
-  `<textInput>`, `<booleanInput>`). If the prefill changes before the reader enters a value, for
-  example because it refers to another input the reader changes, the input's value changes with it.
-  Once the reader enters a value, the entry stays, and the prefill no longer matters. A reload keeps
-  this: an input the reader hasn't entered a value in follows its prefill as it is now. This is
-  unlike `initialValue`, which is read once (COPIES-1.7): a prefill holds nothing of the reader's
-  until they enter a value, so following it loses nothing, and it carries an earlier answer
-  forward. With `<mathInput name="b" prefill="$a"/>`, part (b) starts from what the reader entered
+- **A prefill is followed until the reader enters a value**, on every input bound to nothing
+  (`<mathInput>`, `<textInput>`, `<booleanInput>`). If the prefill changes before the reader enters
+  a value, for example because it refers to another input the reader changes, the input's value
+  changes with it. That change isn't an entry: `valueChanged` stays `false` (INTERACTION-1.8).
+  Once the reader enters a value, the entry stays, and the prefill no longer matters, after a
+  reload too. A reload before an entry keeps following: an input the reader hasn't entered a value
+  in follows its prefill as it is now. This is unlike `initialValue`, which is read once
+  (COPIES-1.7): a prefill holds nothing of the reader's until they enter a value, so following it
+  loses nothing, and it carries an earlier answer forward. With `<mathInput name="b" prefill="$a"/>`, part (b) starts from what the reader entered
   in part (a), even when they enter it after the page loads. Binding `b` to `$a` can't do that,
   because it writes back: an entry in `b` would change `a`.
 - **A binding that can never write is a warning** at the input, when the DoenetML shows at load that
@@ -75,7 +76,7 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
 | `<number name="n">3</number><mathInput name="mi">$n</mathInput>` | type `x` in `mi`: `3 [3]`. Clear `mi` and enter the blank: `3 [3]` |
 | `<integer name="n">5</integer><mathInput name="mi">$n</mathInput>` | type `31.5` in `mi`: `32 [32]`. Type `31`: `31 [31]`. Type `-6.5`: `-6 [-6]`. Type `x`: `-6 [-6]` |
 | `<mathInput name="mi" prefill="2"/><p>$mi</p>` | shows `[2] 2`. Type `5` in `mi`: `[5] 5`. A reload: the same |
-| `<mathInput name="a" prefill="1"/><mathInput name="b" prefill="$a"/>` | shows `[1] [1]`. Type `2` in `a`: `[2] [2]`. Type `5` in `b`: `[2] [5]`. Type `3` in `a`: `[3] [5]` |
+| `<mathInput name="a" prefill="1"/><mathInput name="b" prefill="$a"/>` | shows `[1] [1]`. Type `2` in `a`: `[2] [2]`. Type `5` in `b`: `[2] [5]`. Type `3` in `a`: `[3] [5]`. A reload, then type `4` in `a`: `[4] [5]` |
 | `<textInput name="a" prefill="hi"/><textInput name="b" prefill="$a"/>` | shows `[hi] [hi]`. Type `hello` in `a`: `[hello] [hello]`. Type `mine` in `b`: `[hello] [mine]`. Type `bye` in `a`: `[bye] [mine]` |
 | `<booleanInput name="a"/><booleanInput name="b" prefill="$a"/>` | Check `a`: `[true] [true]`. Uncheck `b`: `[true] [false]`. Uncheck `a`, then check it: `[true] [false]` |
 | `<mathInput name="a" prefill="1"/><mathInput name="b" prefill="$a"/>` | type `2` in `a`: `[2] [2]`. A reload: the same. Type `3` in `a`: `[3] [3]`; the same for a text input and a boolean input |
@@ -365,6 +366,7 @@ steps:
 
 ```yaml case
 name: a math input follows a prefill that refers to another input until the reader enters a value
+principle: INTERACTION-1.8
 doenetML: <mathInput name="a" prefill="1"/><mathInput name="b" prefill="$a"/><p name="p">$b</p>
 expect:
     shows: "[1] [1] 1"
@@ -378,6 +380,7 @@ steps:
           shows: "[2] [2] 2"
           references:
               - { ref: $b, value: 2 }
+              - { ref: $b.valueChanged, value: false }
     - do: typeMath
       name: b
       value: "5"
@@ -385,11 +388,21 @@ steps:
           shows: "[2] [5] 5"
           references:
               - { ref: $b, value: 5 }
+              - { ref: $b.valueChanged, value: true }
     - do: typeMath
       name: a
       value: "3"
       expect:
           shows: "[3] [5] 5"
+          references:
+              - { ref: $b, value: 5 }
+    - do: reload
+      expect: { shows: "[3] [5] 5" }
+    - do: typeMath
+      name: a
+      value: "4"
+      expect:
+          shows: "[4] [5] 5"
           references:
               - { ref: $b, value: 5 }
 expectedFailures:
@@ -402,11 +415,13 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): $b is"
+            - "after step 1 (typeMath): $b.valueChanged is"
             - "after step 2 (typeMath): Error"
 ```
 
 ```yaml case
 name: a text input follows a prefill that refers to another input until the reader enters a value
+principle: INTERACTION-1.8
 doenetML: <textInput name="a" prefill="hi"/><textInput name="b" prefill="$a"/><p name="p">$b</p>
 expect:
     shows: "[hi] [hi] hi"
@@ -420,6 +435,7 @@ steps:
           shows: "[hello] [hello] hello"
           references:
               - { ref: $b, value: hello }
+              - { ref: $b.valueChanged, value: false }
     - do: typeText
       name: b
       value: mine
@@ -427,11 +443,21 @@ steps:
           shows: "[hello] [mine] mine"
           references:
               - { ref: $b, value: mine }
+              - { ref: $b.valueChanged, value: true }
     - do: typeText
       name: a
       value: bye
       expect:
           shows: "[bye] [mine] mine"
+          references:
+              - { ref: $b, value: mine }
+    - do: reload
+      expect: { shows: "[bye] [mine] mine" }
+    - do: typeText
+      name: a
+      value: later
+      expect:
+          shows: "[later] [mine] mine"
           references:
               - { ref: $b, value: mine }
 expectedFailures:
@@ -444,11 +470,13 @@ expectedFailures:
             - 'unexpected error cells-banned at "<textInput name=\"b\" prefill=\"$a\"/>"'
             - "after step 1 (typeText): shows"
             - "after step 1 (typeText): $b is"
+            - "after step 1 (typeText): $b.valueChanged is"
             - "after step 2 (typeText): Error"
 ```
 
 ```yaml case
 name: a boolean input follows a prefill that refers to another input until the reader enters a value
+principle: INTERACTION-1.8
 doenetML: <booleanInput name="a"/><booleanInput name="b" prefill="$a"/><p name="p">$b</p>
 expect:
     shows: "[false] [false] false"
@@ -462,6 +490,7 @@ steps:
           shows: "[true] [true] true"
           references:
               - { ref: $b, value: true }
+              - { ref: $b.valueChanged, value: false }
     - do: setBoolean
       name: b
       value: false
@@ -469,6 +498,7 @@ steps:
           shows: "[true] [false] false"
           references:
               - { ref: $b, value: false }
+              - { ref: $b.valueChanged, value: true }
     - do: setBoolean
       name: a
       value: false
@@ -481,14 +511,32 @@ steps:
           shows: "[true] [false] false"
           references:
               - { ref: $b, value: false }
+    - do: reload
+      expect: { shows: "[true] [false] false" }
+    - do: setBoolean
+      name: a
+      value: false
+      expect: { shows: "[false] [false] false" }
+    - do: setBoolean
+      name: a
+      value: true
+      expect:
+          shows: "[true] [false] false"
+          references:
+              - { ref: $b, value: false }
 expectedFailures:
     cells:
         ref: "#3649"
-        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a"
+        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too; valueChanged is 0 and never set (#3612)"
         fails:
+            - "after step 1 (setBoolean): $b.valueChanged is"
             - "after step 2 (setBoolean): shows"
+            - "after step 2 (setBoolean): $b.valueChanged is"
             - "after step 4 (setBoolean): shows"
             - "after step 4 (setBoolean): $b is"
+            - "after step 5 (reload): shows"
+            - "after step 7 (setBoolean): shows"
+            - "after step 7 (setBoolean): $b is"
 ```
 
 ```yaml case
@@ -664,7 +712,9 @@ but neither `immediateValue` nor `immediateValueChanged` (#3622).
 | `<textInput name="a"/><booleanInput name="c"/>` | `$a.valueChanged`, `$a.immediateValueChanged` and `$c.valueChanged` are `false`. Edit `a` to `x`: `$a.immediateValueChanged` is `true`, `$a.valueChanged` `false`. Enter it: `$a.valueChanged` is `true`. Check `c`: `$c.valueChanged` is `true` |
 
 **Exceptions.** An edit not entered, once the input can't be the one being edited: SAVING-2.4. What
-the bound value takes: INTERACTION-1.1, INTERACTION-2.2.
+the bound value takes: INTERACTION-1.1, INTERACTION-2.2. Before any entry, an input bound to nothing
+follows its `prefill` (INTERACTION-1.1): a change to the prefill changes the `value`, and isn't an
+entry, so `valueChanged` stays `false`.
 
 **Why.** A reader is still deciding while typing: a half-typed entry shouldn't change the document,
 check an answer or set off an action. An author who wants to follow each keystroke reads

@@ -642,23 +642,21 @@ name: "with removeStrings, a prefill with a removed string in the LaTeX it shows
 doenetML: <mathInput name="mi" prefill="$10" removeStrings="$"/><mathInput name="mj" prefill="10%" removeStrings="%"/><p name="p">$mi|$mj</p>
 expect:
     shows: '[\$ 10] [10 \%] 10|10'
-    references:
-        - { ref: $mi, value: 10 }
-        - { ref: $mj, value: 10 }
+    showsOf:
+        - { name: p, shows: "10|10" }
 expectedFailures:
     js:
         ref: "#3648"
         reason: "removeStrings isn't applied to a prefill: the values are the units $10 and 10%"
         fails:
             - "after the load: shows"
-            - "after the load: $mi is"
-            - "after the load: $mj is"
+            - "after the load: p shows"
     cells:
         ref: "#2996"
         reason: "removeStrings is an unsupported attribute on <mathInput>; a unit in a prefill is read, with a warning (#3639)"
         fails:
             - "after the load: shows"
-            - "after the load: $mj is"
+            - "after the load: p shows"
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" prefill=\"$10\" removeStrings'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mj\" prefill=\"10%\" removeStrings'
             - 'unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\"$10\"'
@@ -674,50 +672,50 @@ doenetML: |
     <p name="p">$mi|$mh</p>
 expect:
     shows: '[\$ 100] [\$ 100] h(x) [h(x)] 100|h(x)'
-    references:
-        - { ref: $mi, value: 100 }
+    showsOf:
+        - { name: p, shows: "100|h(x)" }
 steps:
     - do: typeMath
       name: pf
       value: '\$250'
       expect:
           shows: '[\$250] [\$ 250] h(x) [h(x)] 250|h(x)'
-          references:
-              - { ref: $mi, value: 250 }
+          showsOf:
+              - { name: p, shows: "250|h(x)" }
     - do: typeMath
       name: mi
       value: '\$300'
       expect:
           shows: '[\$250] [\$300] h(x) [h(x)] 300|h(x)'
-          references:
-              - { ref: $mi, value: 300 }
+          showsOf:
+              - { name: p, shows: "300|h(x)" }
     - do: typeMath
       name: pf
       value: '\$400'
       expect:
           shows: '[\$400] [\$300] h(x) [h(x)] 300|h(x)'
-          references:
-              - { ref: $mi, value: 300 }
+          showsOf:
+              - { name: p, shows: "300|h(x)" }
 expectedFailures:
     js:
         ref: "#3648"
         reason: "removeStrings isn't applied to a prefill: mi is the unit $100, then $250, until the reader enters a value"
         fails:
             - "after the load: shows"
-            - "after the load: $mi is"
+            - "after the load: p shows"
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $mi is"
+            - "after step 1 (typeMath): p shows"
     cells:
         ref: "#3602"
         reason: "a prefill naming another input or a computed math is unsupported: errors, and no inputs; a unit in a math input's content is a warning (#3639)"
         fails:
             - "after the load: shows"
-            - "after the load: $mi is"
+            - "after the load: p shows"
             - 'unexpected warning cells-bad-math at "<mathInput name=\"pf\">$100</mathInput>"'
             - 'unexpected error cells-unsupported at "<mathInput name=\"mi\" removeStrings=\"$\" prefill=\"$pf\"/>"'
             - 'unexpected error cells-unsupported at "<mathInput name=\"mh\" removeStrings=\"$\" prefill=\"$h\"/>"'
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $mi is"
+            - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): Error"
 ```
 
