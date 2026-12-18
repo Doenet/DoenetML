@@ -28,6 +28,11 @@ export type ApiFlatDast = {
  * elements carry, and without the API's `writable`, which nothing printed
  * reads. The renderers already read the element names and props the API
  * sends (the prototype viewer's).
+ *
+ * An error box, which the API sends as an entry of type `error`, becomes
+ * the `_error` element the current core sends in its place, which the
+ * export prints where it stands (`<_error />`); an entry of type `error`
+ * would stop the whole export.
  */
 export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
     const elements: unknown[] = [];
@@ -36,7 +41,16 @@ export function fromApiFlatDast(flat: ApiFlatDast): FlatDastRoot {
             const { writable: _writable, ...data } = element.data;
             elements[Number(id)] = { ...element, attributes: {}, data };
         } else {
-            elements[Number(id)] = element;
+            elements[Number(id)] = {
+                type: "element",
+                name: "_error",
+                attributes: {},
+                children: [],
+                data: {
+                    id: element.data.id,
+                    props: { message: element.message },
+                },
+            };
         }
     }
     return {
