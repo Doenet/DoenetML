@@ -19,18 +19,24 @@ use super::values::js_number;
 /// An element's props, by name.
 pub(crate) type Props = BTreeMap<String, Value>;
 
+/// The element's name by the component and whether it is in a graph.
+pub(crate) type NameOf = fn(&Document, CompIdx, bool) -> Option<&'static str>;
+
 /// What the viewer is sent of a component type.
 #[derive(Default)]
 pub(crate) struct Contract {
     /// The element's name; the component's tag by default.
     pub(crate) name: Option<&'static str>,
     /// The element's name when it depends on the component.
-    pub(crate) name_of: Option<fn(&Document, CompIdx) -> Option<&'static str>>,
+    pub(crate) name_of: Option<NameOf>,
     /// Its props.
     pub(crate) props: Option<fn(&mut Reader<'_>, CompIdx) -> Props>,
     /// Leave this child out of the element's children (a title drawn from
     /// a prop instead).
     pub(crate) exclude_child: Option<fn(&Document, CompIdx) -> bool>,
+    /// Leave this child out by what the element reads (a paginator's
+    /// page): the cells are recorded, so a change describes it again.
+    pub(crate) exclude_child_read: Option<fn(&mut Reader<'_>, CompIdx, CompIdx) -> bool>,
     /// Only the element's children are in its graph (a graph's own).
     pub(crate) graph: bool,
     /// No children at all, text included: all it shows is in its props.
@@ -81,7 +87,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             )
         };
         let not_title: fn(&Document, CompIdx) -> bool = |doc, k| is_tag(doc, k, "title");
-        vec![
+        let mut all = vec![
             plain("document"),
             plain("p"),
             plain("title"),
@@ -90,13 +96,19 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "text",
                 Contract {
-                    props: Some(|r, c| {
-                        props([
+                    props: Some(|r, c| match atom_prop_name(r.doc, c) {
+                        // An atom's diagram or configuration referred to
+                        // by prop, drawn as the atom draws it.
+                        Some("orbitalDiagram") => {
+                            props([("value", super::rest::diagram_rows(&r.text(c, "value")))])
+                        }
+                        Some(_) => super::math::electron_configuration(r, c),
+                        None => props([
                             ("value", r.text(c, "value").into()),
                             ("clickTarget", r.doc.click_target(c).into()),
-                        ])
+                        ]),
                     }),
-                    name_of: Some(atom_prop_name),
+                    name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
                     no_children: true,
                     ..Contract::default()
                 },
@@ -122,6 +134,20 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "hint",
                 Contract {
                     props: Some(|r, c| props([("open", (r.num(c, "open") == 1.0).into())])),
+                    // Of several titles, the last one written is drawn
+                    // (REFERENCES-1.7), as the current core draws a hint.
+                    exclude_child: Some(|doc, k| {
+                        is_tag(doc, k, "title")
+                            && doc.parent(k).is_some_and(|p| {
+                                doc.children(p)
+                                    .filter_map(|ch| match ch {
+                                        Child::Component(t) if is_tag(doc, t, "title") => Some(t),
+                                        _ => None,
+                                    })
+                                    .last()
+                                    != Some(k)
+                            })
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -373,7 +399,13 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     ..Contract::default()
                 },
             ),
-        ]
+        ];
+        // Values and math (step 5, PR 4).
+        all.extend(super::math::contracts());
+        // Graphs and what is drawn in them, and the rest (step 5, PR 5).
+        all.extend(super::graph::contracts());
+        all.extend(super::rest::contracts());
+        all
     })
 }
 
@@ -632,7 +664,7 @@ fn li_label(doc: &Document, c: CompIdx) -> String {
 /// `electronConfiguration` referred to by prop (`$o.orbitalDiagram`):
 /// the current core makes them an `<orbitalDiagram>` and an
 /// `<electronConfiguration>`, drawn as a diagram and as math.
-fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str> {
+pub(crate) fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str> {
     let owner = *doc.components.settings_from.get(&c)?;
     if !is_tag(doc, owner, "atom") {
         return None;

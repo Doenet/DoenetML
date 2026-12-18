@@ -23,8 +23,19 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     CoreName,
     Record<string, NamedFailure>
 > = {
-    js: {},
+    js: {
+        "reference/math.mdx#ff8fb21b36": {
+            ref: "#3490",
+            reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
+            fails: ["after step 1 (typeMath): shows"],
+        },
+    },
     cells: {
+        "reference/math.mdx#ff8fb21b36": {
+            ref: "#3490",
+            reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
+            fails: ["after step 1 (typeMath): shows"],
+        },
         "reference/point.mdx#1c0f86f0a1": {
             ref: "#3320",
             reason: "the point is missing from <m>P = $p</m>",

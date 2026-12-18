@@ -66,10 +66,11 @@ const NOT_DRAWN = new Set(["setup"]);
 type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
 
 /** The text form of LaTeX a renderer typesets: its blank as `＿`, its
- * spacing and `\left`/`\right` dropped. */
+ * spacing and `\left`/`\right` dropped (only as delimiter sizing, so
+ * `\rightarrow` and `\leftarrow` stay apart). */
 export function latexToText(latex: string): string {
     return latex
-        .replace(/\\left|\\right/g, "")
+        .replace(/\\(?:left|right)(?![a-zA-Z])/g, "")
         .replace(/\\[,;: !]/g, " ")
         .replace(/\\_/g, "_")
         .replace(/_{2,}/g, BLANK)

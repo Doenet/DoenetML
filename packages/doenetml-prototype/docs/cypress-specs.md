@@ -222,9 +222,10 @@ occur only in slider, graphicControls, cardSort and matching.
   The prototype has no virtual keyboard.
 - The prototype specs work around all this with structural selectors, such as
   `.doenet-document .text-input input` and `cy.contains(".para", ...)`.
-- The harness (`test-cypress/src/CypressTest.tsx`) accepts
-  `prototypeCoreType: "rust" | "javascript"`; PR #3340 adds `"cells"`. It
-  exposes no `returnAllStateVariables` or `callAction` hooks for the
+- The harness (`test-cypress/src/CypressTest.tsx`) took
+  `prototypeCoreType: "rust" | "javascript"`; PR #3340 added `"cells"`. Since
+  #3458 the prototype runs only the cells core, and the harness takes no core
+  type. It exposes no `returnAllStateVariables` or `callAction` hooks for the
   prototype.
 
 **Can an author-named element be found today? No.** Only structural or text selectors work.

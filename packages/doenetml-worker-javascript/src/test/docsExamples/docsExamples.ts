@@ -22,7 +22,7 @@ import {
     docsExpectationProblems,
     type DocsExpectation,
 } from "../principles/specCases";
-import { runCase } from "../principles/runCase";
+import { roundTrip, runCase } from "../principles/runCase";
 import {
     namedFailuresProblem,
     type NamedFailure,
@@ -606,6 +606,25 @@ export async function loadDocsExampleOnCells(example: DocsExample) {
                 );
             }
             throw e;
+        }
+
+        // A save and reload gives the same document (exit criterion 4).
+        const savedState = await core.serializeState();
+        const before = await core.getFlatDast();
+        await core.terminate();
+        core = await made.create({ doenetML: example.source, savedState });
+        const differences = await roundTrip(
+            core,
+            before,
+            savedState,
+            "after a save and reload",
+        );
+        if (differences.length > 0) {
+            throw new DocsExampleFailure(
+                "a save and reload changes it",
+                firstLine(differences[0]),
+                `The docs example at ${name} is not the same after a save and reload on the cells core:\n${differences.join("\n")}`,
+            );
         }
     } finally {
         await core.terminate();

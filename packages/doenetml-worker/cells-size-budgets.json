@@ -20,8 +20,8 @@
     ],
     "files": {
         "dist-cells/cells_wasm_bg.wasm": {
-            "maxBytes": 6406900,
-            "observedBytes": 5932300,
+            "maxBytes": 6983400,
+            "observedBytes": 6466100,
             "maxBrotliBytes": 1738200,
             "observedBrotliBytes": 1609400,
             "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined."
