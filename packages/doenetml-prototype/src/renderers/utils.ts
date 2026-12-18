@@ -36,7 +36,10 @@ export function generateHtmlId(
         annotation === "duplicate" ||
         (ancestorChain != null && ancestorChainHasDuplicate(ancestorChain));
     if (!shouldSkip) {
-        return node.data.htmlId ?? `doenet-id-${node.data.id}`;
+        return (
+            (node.data as { htmlId?: string }).htmlId ??
+            `doenet-id-${node.data.id}`
+        );
     }
     return undefined;
 }
