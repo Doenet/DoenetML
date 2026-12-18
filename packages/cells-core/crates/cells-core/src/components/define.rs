@@ -143,13 +143,9 @@ pub(super) const fn anchor(name: &'static str, coord: u8) -> Prop {
 
 /// A flag that holds the element ([`PropFrom::Hold`], ADR 0087), which
 /// every type has, last in its table: a 0/1 cell shown as a boolean.
-/// `rendered`, as the core's view reads it for whether a drag may move the
-/// element (`movable`), and the core API for why a request is refused, so
-/// a document that computes only what it renders computes it too.
 const fn hold_flag(name: &'static str) -> Prop {
     let mut p = prop_from(name, 0.0, DeclaredSource::Hold);
     p.def.boolean = true;
-    p.def.rendered = true;
     p
 }
 
