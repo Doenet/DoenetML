@@ -295,8 +295,9 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
 /// how its choices are made.
 fn read_as_written(component_type: ComponentType, attr: &str) -> bool {
     use ComponentType as C;
-    matches!(
-        (component_type, attr.to_ascii_lowercase().as_str()),
-        (C::Select, "type") | (C::ChoiceInput, "inline")
-    )
+    match component_type {
+        C::Select => attr.eq_ignore_ascii_case("type"),
+        C::ChoiceInput => attr.eq_ignore_ascii_case("inline"),
+        _ => false,
+    }
 }
