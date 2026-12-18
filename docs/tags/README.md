@@ -200,6 +200,9 @@ source.
   an error.
 - A reference read in an error (`$P.nonexistent`) draws its error box at the setup's place, so
   the document's `shows` has it there too.
+- A math is compared as math-expressions reads text, a word as the product of its letters: `xy`
+  and `x y` compare equal. To check that a word is one symbol, check what it shows
+  (`\operatorname{xy}`) instead.
 - A math shown as LaTeX the comparison can't read (a `\frac`) and a label held only in a property
   (`labelIsName`) aren't seen by `shows`: check a `value` instead. A label that holds a math has
   LaTeX as its `value` (`\(1\)`): check what it shows instead.

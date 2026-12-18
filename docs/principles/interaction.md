@@ -333,7 +333,9 @@ expectedFailures:
 any number of them; a list whose entries come from elsewhere takes the same number, writing each
 through to where it comes from; a list whose whole content is one list passes the entry to it. An
 entry the list can't take (another count where it is fixed, more than `maxNumber`, a `<sequence>`,
-`<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back whole, with no diagnostic. Bound to
+`<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back whole, with no diagnostic; a binding
+to a list that can never take one, a `fixed` list or a `<sequence>`, is the warning at load of a
+binding that can never write (INTERACTION-1.1). Bound to
 one math, the input sees a list of one entry: one entry is written to it, and more snap back.
 
 **Examples.**
@@ -349,7 +351,7 @@ INTERACTION-1.6.
 
 **Related.** INTERACTION-1.1, ACTIONS-1.4, LISTS-2.5.
 
-**Status.** Holds.
+**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
 
 **Cases.**
 
@@ -423,27 +425,67 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a fixed list and a sequence take no entry from a list input
+name: a fixed list and a sequence take no entry from a list input, a binding that can never write
 doenetML: |
     <list name="l" type="math" fixed>1 2</list><mathInput name="mi" list bindValueTo="$l"/>
     <sequence name="s" length="2"/><mathInput name="ms" list bindValueTo="$s"/>
     <mathInput name="free"/>
-expect: { shows: "1, 2 [1, 2] 1, 2 [1, 2] []" }
+expect:
+    shows: "1, 2 [1, 2] 1, 2 [1, 2] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+        - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
 steps:
     - do: typeMath
       name: mi
       value: 5,6
-      expect: { shows: "1, 2 [1, 2] 1, 2 [1, 2] []" }
+      expect:
+          shows: "1, 2 [1, 2] 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+              - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
     - do: typeMath
       name: ms
       value: 5,6
-      expect: { shows: "1, 2 [1, 2] 1, 2 [1, 2] []" }
+      expect:
+          shows: "1, 2 [1, 2] 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+              - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
     - do: typeMath
       name: free
       value: "1"
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+              - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+    cells:
+        ref: "#3178"
+        reason: "no warning: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
 ```
 
 ```yaml case

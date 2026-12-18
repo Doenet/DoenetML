@@ -13,7 +13,7 @@ When referenced, a named `<mathInput/>{:dn}` can be used in computations in the 
 as a `<math>{:dn}` component.
 An index selects an entry of the value entered, as for a [`<math>{:dn}`](math.mdx): `$x[2]{:dn}` is the second entry of a tuple, or the second row of a matrix.
 
-A `<mathInput/>{:dn}` takes one value, so what the reader enters with a comma outside brackets, such as `1, 2`, is refused as invalid input. A point or other tuple is one value: `(1, 2)`. To take several values, a list, write `<mathInput list/>{:dn}` (see [list](#attribute-example-list) below).
+A `<mathInput/>{:dn}` takes one value, so what the reader enters with a comma outside brackets, such as `1, 2`, is a blank, `＿`: the box keeps what was typed, and the document reports an info at the input. A point or other tuple is one value: `(1, 2)`. To take several values, a list, write `<mathInput list/>{:dn}` (see [list](#attribute-example-list) below).
 
 <AttrPropDisplay name='mathInput'/>
 

@@ -186,10 +186,10 @@ steps:
               - { ref: $b, value: y-z }
     - do: typeMath
       name: c
-      value: "u×v·w"
+      value: "u×v·w⋅t"
       expect:
           references:
-              - { ref: $c, value: u v w }
+              - { ref: $c, value: u v w t }
     - do: typeMath
       name: d
       value: "A∪B"
@@ -236,12 +236,22 @@ steps:
       name: mi
       value: ab+c
       expect: { shows: "[ab+c] a b + c" }
+    - do: typeMath
+      name: mi
+      value: x~
+      expect: { shows: "[x~] ＿" }
+    - do: typeMath
+      name: mi
+      value: '\bad{h}'
+      expect: { shows: '[\bad{h}] ＿' }
 expectedFailures:
     cells:
         ref: "#3597"
         reason: "the core API refuses an entry that can't be read: the input snaps back"
         fails:
             - "after step 2 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
@@ -279,34 +289,37 @@ reference, each is an error at the attribute, and the input is read without it (
 
 ```yaml case
 name: words split unless splitSymbols is false
-doenetML: <mathInput name="mis"/><mathInput name="mins" splitSymbols="false"/>
-expect: { shows: "[] []" }
+doenetML: <mathInput name="mis"/><mathInput name="mins" splitSymbols="false"/><p name="p">$mis|$mins</p>
+expect: { shows: "[] [] ＿|＿" }
 steps:
     - do: typeMath
       name: mis
       value: xy
       expect:
-          references:
-              - { ref: $mis, value: x y }
+          showsOf:
+              - { name: p, shows: "x y|＿" }
     - do: typeMath
       name: mins
       value: xy
       expect:
-          references:
-              - { ref: $mins, value: xy }
+          showsOf:
+              - { name: p, shows: 'x y|\operatorname{xy}' }
     - do: typeMath
       name: mis
       value: xy0
       expect:
-          references:
-              - { ref: $mis, value: xy0 }
+          showsOf:
+              - { name: p, shows: '\operatorname{xy0}|\operatorname{xy}' }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: '\operatorname{xy0}|\operatorname{xy}' }
 expectedFailures:
     cells:
         ref: "#3598"
-        reason: "after a save and reload, the unsplit entry is read split"
+        reason: "after a reload, the unsplit entry is read split"
         fails:
-            - "after a save and reload: <document>"
-            - "after a save and reload: it saves"
+            - "after step 4 (reload): p shows"
 ```
 
 ```yaml case
@@ -398,8 +411,8 @@ expectedFailures:
             - 'after the load: no error at "unionFromU=\"$b\""'
             - 'after the load: no error at "splitSymbols=\"$b\""'
     cells:
-        ref: "#3629"
-        reason: "unionFromU is unsupported (#2996), and splitSymbols written with a reference is an error at the whole input"
+        ref: "#3625"
+        reason: "splitSymbols written with a reference is an error at the whole input, and unionFromU is unsupported (#2996)"
         fails:
             - 'after the load: no error at "unionFromU=\"$b\""'
             - 'after the load: no error at "splitSymbols=\"$b\""'
@@ -625,6 +638,10 @@ steps:
       name: mi1
       value: x+5
       expect: { shows: "[x + 5] [x + 1] [x + 5]" }
+    - do: typeMath
+      name: mi2
+      value: z
+      expect: { shows: "[z] [z] [z]" }
     - do: typeMath
       name: mi1
       value: x+12
@@ -985,7 +1002,7 @@ expectedFailures:
             - "after the load: p shows"
             - 'unexpected error cells-unsupported at "<mathInput name=\"a\" prefill=\"$h\"/>"'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"c\" prefill=\"h(x)\" functionSymbols'
-            - "after step 1 (typeMath): Error"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
 ```yaml case
@@ -1100,10 +1117,22 @@ expect: { shows: "[1] 1" }
 steps:
     - do: typeMath
       name: mi
+      value: 2/3
+      expect:
+          references:
+              - { ref: $mi, value: 0.6666666666666666 }
+    - do: typeMath
+      name: mi
       value: "5"
       expect: { shows: "[5] 5" }
     - do: reload
       expect: { shows: "[5] 5" }
+expectedFailures:
+    cells:
+        ref: "#3600"
+        reason: "an entry that is a formula is refused"
+        fails:
+            - "after step 1 (typeMath): $mi is"
 ```
 
 ### mathInput.child-formula: content mixing text and references is a formula the input is bound to
@@ -1226,14 +1255,30 @@ steps:
               - { ref: "$mi[1]", value: "..." }
               - { ref: "$mi[2]", value: x }
               - { ref: "$mi[5]", value: "..." }
+    - do: typeMath
+      name: mi
+      value: '\ldots,a,b'
+      expect:
+          references:
+              - { ref: "$mi[1]", value: "..." }
+              - { ref: "$mi[2]", value: a }
+    - do: typeMath
+      name: mi
+      value: "a,b,..."
+      expect:
+          references:
+              - { ref: "$mi[3]", value: "..." }
 expectedFailures:
     cells:
         ref: "#3474"
-        reason: "a reference check of an item of a list input reads no value"
+        reason: "a reference check of an item of a list input reads no value; \\ldots is refused, read as text (#3597)"
         fails:
             - "after step 1 (typeMath): $mi[1] is"
             - "after step 1 (typeMath): $mi[2] is"
             - "after step 1 (typeMath): $mi[5] is"
+            - "after step 2 (typeMath): $mi[1] is"
+            - "after step 2 (typeMath): $mi[2] is"
+            - "after step 3 (typeMath): $mi[3] is"
 ```
 
 ```yaml case
@@ -1306,6 +1351,31 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (reload): shows"
             - "after step 3 (typeMath): shows"
+```
+
+```yaml case
+name: typing changes immediateValueChanged alone; an entry in a bound input changes the input it is bound to
+doenetML: |
+    <mathInput name="a" prefill="x"/><mathInput name="b" bindValueTo="$a"/>
+    <p name="p">$a.valueChanged $a.immediateValueChanged $b.valueChanged $b.immediateValueChanged</p>
+expect: { shows: "[x] [x] false false false false" }
+steps:
+    - do: editMath
+      name: a
+      value: y
+      expect: { shows: "[y] [x] false true false false" }
+    - do: typeMath
+      name: b
+      value: z
+      expect: { shows: "[z] [z] true true true true" }
+expectedFailures:
+    cells:
+        ref: "#3599"
+        reason: "valueChanged and immediateValueChanged are 0, and never change"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (editMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
