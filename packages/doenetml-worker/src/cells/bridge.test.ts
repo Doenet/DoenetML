@@ -1492,7 +1492,7 @@ describe("step 3 components", () => {
         const { props, send, changed } = await open(`
 <hint><p>Try harder</p></hint>
 <answer><mathInput name="mi"/><award><when>$mi = x</when></award></answer>`);
-        expect(props("hint")).toEqual({ open: false });
+        expect(props("hint")).toEqual({ open: false, title: null });
         let payload = send("hint", "toggle", { open: true });
         expect(changed(payload, "hint")).toEqual({ open: true });
 
