@@ -1397,6 +1397,29 @@ describe("step 3 components", () => {
         expect(changed(payload, "answer")).toMatchObject({ creditAchieved: 1 });
     });
 
+    // After a submit, the first keystroke in the answer's input makes it
+    // not just submitted, before the edit is entered, as the JS core's
+    // comparison of `immediateValue` does (ANSWERS-1.1).
+    it("an answer is not just submitted once its input is typed in", async () => {
+        const { send, changed } = await open(
+            `<answer type="text"><textInput/><award><text>hi</text></award></answer>`,
+        );
+        send("textInput", "updateImmediateValue", { text: "hi" });
+        send("textInput", "updateValue", {});
+        let payload = send("answer", "submitAnswer", {});
+        expect(changed(payload, "answer")).toMatchObject({
+            creditAchieved: 1,
+            justSubmitted: true,
+        });
+        // Entering the same text again changes nothing.
+        payload = send("textInput", "updateValue", {});
+        expect(changed(payload, "answer")?.justSubmitted).toBeUndefined();
+        payload = send("textInput", "updateImmediateValue", { text: "hiz" });
+        expect(changed(payload, "answer")).toMatchObject({
+            justSubmitted: false,
+        });
+    });
+
     // A matrix input (ADR 0045): its label and size, and its rows of math
     // inputs, typed into as any math input; its size controls rebuild the
     // grid.

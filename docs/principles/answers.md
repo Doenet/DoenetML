@@ -62,6 +62,24 @@ steps:
       expect: { shows: "[y] [answer] 1 false" }
 ```
 
+```yaml case
+name: a typed change not yet entered makes an answer not just submitted
+doenetML: <answer name="a" type="text"><textInput name="ti"/><award><text>hi</text></award></answer><p>$a.justSubmitted</p>
+expect: { shows: "[answer] false" }
+steps:
+    - do: typeText
+      name: ti
+      value: hi
+      expect: { shows: "[answer] false" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] true" }
+    - do: editText
+      name: ti
+      value: hiz
+      expect: { shows: "[answer] false" }
+```
+
 ### ANSWERS-1.2: an answer's responses are its inputs, reached by name
 
 **Rule.** An answer's responses are the inputs written in it, wherever something inside the answer
