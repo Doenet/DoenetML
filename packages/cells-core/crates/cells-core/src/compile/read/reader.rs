@@ -408,6 +408,25 @@ impl Arenas {
         Warned::raised()
     }
 
+    /// A warning about `node` under a code of the current core's infos
+    /// (`doenet-i…`), which it raises at either level: an unbalanced
+    /// bracket in a list that is no list of texts (`doenet-i0058`).
+    pub(in crate::compile) fn warn_as_warning(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+    ) {
+        let d = Diagnostic::warning(code, Some(node), message.into());
+        if !self
+            .warnings
+            .iter()
+            .any(|w| w.node == d.node && w.code == d.code && w.message == d.message)
+        {
+            self.warnings.push(d);
+        }
+    }
+
     /// An error about `node` that boxes nothing: what it names is built
     /// all the same, holding the blank where the cause is (DIAGNOSTICS-2.5), and
     /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported
