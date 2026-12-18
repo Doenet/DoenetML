@@ -942,8 +942,28 @@ impl<'a> SourceReader<'a> {
                             if i + 1 != parts.len() {
                                 return Err(Error::PathTooDeep(display.to_string()));
                             }
+                            // A number or a boolean is a sequence of one: a
+                            // literal index past it names nothing, an error
+                            // at load (NAMES-1.3, DIAGNOSTICS-2.7).
+                            let scalar = component_type
+                                .prop_type(name)
+                                .and_then(|pt| pt.value_kind())
+                                .is_some_and(|k| {
+                                    matches!(k, ValueKind::Number | ValueKind::Boolean)
+                                });
                             for expr in d.part_indices(part) {
                                 let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                                if scalar
+                                    && let Some(entry) = index.constant_value()
+                                    && index.entry_in(1).is_none()
+                                {
+                                    return Err(Error::NoEntry {
+                                        display: display.to_string(),
+                                        entry,
+                                        referent: format!("${}.{name}", self.elem_label(cur_t, e)),
+                                        has: "has 1 entry".into(),
+                                    });
+                                }
                                 entries.push(EntryIndex {
                                     index,
                                     width: EntryIndex::IN_HANDLE,
