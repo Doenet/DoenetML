@@ -91,6 +91,7 @@ impl<'a> Planning<'a> {
                 },
             }
         }
+        self.warn_answer_label(t, e, el, &inputs);
         let text_nodes = self.rd.answer_content(t, e, el);
         let refuse_considered = |considered: &[ElemId]| {
             if considered.is_empty() {
@@ -129,6 +130,11 @@ impl<'a> Planning<'a> {
             refuse_considered(&considered)?;
         }
         if text_answer {
+            let forms: Vec<_> = awards
+                .iter()
+                .filter_map(|&a| self.rd.award_form(&self.ar, t, a).ok())
+                .collect();
+            self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
             return self.plan_text_answer(t, e, el, text_child, &inputs, &awards);
         }
         if boolean_answer {
@@ -174,6 +180,7 @@ impl<'a> Planning<'a> {
         for &a in &awards {
             forms.push(self.rd.award_form(&self.ar, t, a)?);
         }
+        self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
         // An award comparing an expression needs a response to compare.
         let needs_input =
             nothing || !text_nodes.is_empty() || forms.iter().any(|f| f.when.is_none());
@@ -786,6 +793,147 @@ impl<'a> Planning<'a> {
         out
     }
 
+    /// An award whose content is a math where the answer's inputs give a
+    /// text, or a text where they give a math, can never earn credit: a
+    /// warning at the content (`doenet-w0205`), at the `<math>` or `<text>`
+    /// child, or at the one reference the content is.
+    fn warn_award_type_mix(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+        scope: ElemId,
+        inputs: &[ElemId],
+        forms: &[crate::compile::read::AwardForm],
+    ) {
+        use crate::compile::read::ValueKind;
+        let word = |k: ValueKind| match k {
+            ValueKind::Math => Some("math"),
+            ValueKind::Text => Some("text"),
+            _ => None,
+        };
+        let Some(input_kind) = self.rd.answer_inputs_kind(t, e, el) else {
+            return;
+        };
+        let Some(input_word) = word(input_kind) else {
+            return;
+        };
+        let d = self.rd.dast;
+        let Some(input) = inputs
+            .iter()
+            .map(|&k| self.rd.owned_row(t, e, k).node)
+            .find(|&n| n != NodeId::NONE)
+        else {
+            return;
+        };
+        let input_tag = d.str(input).to_string();
+        for form in forms.iter().filter(|f| f.when.is_none()) {
+            if form.content_el != form.el {
+                let tag = d.str(form.content_el);
+                let kind = match tag {
+                    "math" => ValueKind::Math,
+                    "text" => ValueKind::Text,
+                    _ => continue,
+                };
+                if kind == input_kind {
+                    continue;
+                }
+                let message = format!(
+                    "This `<{tag}>` is compared with the answer's `<{input_tag}>`, which gives a `{input_word}`, so it can never earn credit. Write it as a `{input_word}`, or use an input of its type."
+                );
+                let args = std::collections::BTreeMap::from([
+                    ("isReference", "false".to_string()),
+                    ("contentType", tag.to_string()),
+                    ("input", input_tag.clone()),
+                    ("inputType", input_word.to_string()),
+                ]);
+                self.ar
+                    .warn_with(form.content_el, "doenet-w0205", &message, args);
+                continue;
+            }
+            let content: Vec<NodeId> = form
+                .nodes
+                .iter()
+                .copied()
+                .filter(|&n| !self.rd.is_blank(n))
+                .collect();
+            let [m] = content.as_slice() else {
+                continue;
+            };
+            if d.kind(*m) != crate::dast::NodeKind::Macro {
+                continue;
+            }
+            let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, *m) else {
+                continue;
+            };
+            let Some(kind) = self.rd.ref_value_kind(&self.ar, t, p) else {
+                continue;
+            };
+            let Some(kind_word) = word(kind) else {
+                continue;
+            };
+            if kind == input_kind {
+                continue;
+            }
+            let shown = self.ar.ref_display(d, p).to_string();
+            let reference = if shown.starts_with('$') {
+                shown
+            } else {
+                format!("${shown}")
+            };
+            let message = format!(
+                "`{reference}` gives a `{kind_word}`, which is compared with the answer's `<{input_tag}>`, which gives a `{input_word}`, so it can never earn credit. Compare a `{input_word}`, or use an input that gives a `{kind_word}`."
+            );
+            let args = std::collections::BTreeMap::from([
+                ("isReference", "true".to_string()),
+                ("reference", reference),
+                ("type", kind_word.to_string()),
+                ("input", input_tag.clone()),
+                ("inputType", input_word.to_string()),
+            ]);
+            self.ar.warn_with(*m, "doenet-w0205", &message, args);
+        }
+    }
+
+    /// An answer's own `<label>` that labels none of its written `inputs`
+    /// (ADR 0077) is a warning at the label (`doenet-w0209`): with two or
+    /// more, it labels none of them; with one that has a `<label>` of its
+    /// own, that one is shown.
+    fn warn_answer_label(&mut self, t: TemplateId, e: ElemId, el: NodeId, inputs: &[ElemId]) {
+        let d = self.rd.dast;
+        let label_of = |n: NodeId| {
+            d.children(n)
+                .iter()
+                .copied()
+                .find(|&c| d.kind(c) == crate::dast::NodeKind::Element && d.str(c) == "label")
+        };
+        let Some(label) = label_of(el) else {
+            return;
+        };
+        let written: Vec<NodeId> = inputs
+            .iter()
+            .map(|&k| self.rd.owned_row(t, e, k).node)
+            .filter(|&n| n != NodeId::NONE)
+            .collect();
+        let message = match written.as_slice() {
+            [one] if label_of(*one).is_some() => format!(
+                "The `<{}>` in this `<answer>` has a `<label>` of its own, so the answer's `<label>` is not shown. Remove one of the two labels.",
+                d.str(*one)
+            ),
+            [] | [_] => return,
+            several => format!(
+                "This `<answer>` has {} inputs, so its `<label>` labels none of them; it is shown only beside the answer's own check-work button, if it has one. Give each input a `<label>` of its own.",
+                several.len()
+            ),
+        };
+        let mut args = std::collections::BTreeMap::new();
+        args.insert("numInputs", written.len().to_string());
+        if let [one] = written.as_slice() {
+            args.insert("input", d.str(*one).to_string());
+        }
+        self.ar.warn_with(label, "doenet-w0209", &message, args);
+    }
+
     /// An answer's `weight` (1 when omitted), its references looked up from
     /// the answer's scope like any other attribute's.
     fn plan_weight(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<Source> {
@@ -1148,6 +1296,7 @@ impl<'a> Planning<'a> {
                     els.push(el);
                     let compare = self.compare_attrs(&els)?;
                     self.plan_when(t, w, w_el, compare)?;
+                    self.plan_superseded_whens(t, &form.superseded);
                     award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
                 }
                 None => {
@@ -1356,6 +1505,18 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// The `<when>`s an award does not read, written before its last
+    /// (`AwardForm::superseded`): each a constant 0, never holding.
+    fn plan_superseded_whens(&mut self, t: TemplateId, whens: &[ElemId]) {
+        for &w in whens {
+            let mut wiring = ElemWiring::of(Role::When.ty());
+            wiring.set_public_sources(when::Props {
+                value: Source::constant(0.0),
+            });
+            self.tables[t.index()].plans[w.index()].props = wiring.finish().0;
+        }
+    }
+
     /// `<when>` `w` (at `w_el`): its condition, its value.
     fn plan_when(
         &mut self,
@@ -1419,6 +1580,7 @@ impl<'a> Planning<'a> {
                 // Each such `$mi` is planned as its response when the
                 // condition plans it (`Settled::submitted`).
                 self.plan_when(t, w, w_el, compare)?;
+                self.plan_superseded_whens(t, &form.superseded);
                 wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
             }
             None if form.from_text => {

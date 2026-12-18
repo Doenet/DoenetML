@@ -233,14 +233,28 @@ describe("state and the host's calls", () => {
         doc.dispose();
     });
 
-    it("refuses the flags that come with the flat DAST in Rust", () => {
+    it("draws as the draw flags say: every graph by its renderer, every cascade's steps", () => {
         const doc = core.createDocument();
-        const result = doc.load({
-            source: `<graph/>`,
-            flags: { graphRenderer: "prefigure" },
+        const source = `<graph name="g" renderer="doenet"/><cascade name="c"><section><answer>x</answer></section><section><p>two</p></section></cascade>`;
+        doc.load({ source });
+        const props = (name: string) => {
+            const r = doc.resolvePath(name);
+            if (r.status !== "resolved") throw Error(name);
+            const e = doc.getFlatDast().elements[r.component.component];
+            return e?.type === "element" ? e.data.props : undefined;
+        };
+        const hidden = JSON.stringify(doc.getFlatDast());
+        expect(hidden).not.toContain("two");
+        const result = doc.setFlags({
+            graphRenderer: "prefigure",
+            revealCascades: true,
         });
-        expect(result.ok).toBe(false);
-        expect(result.diagnostics?.[0].message).toContain("graphRenderer");
+        expect(result.ok).toBe(true);
+        // What a graph drawn by PreTeXt's renderer is sent (its
+        // `prefigureXML`) is #2952's; the flag is taken.
+        expect(props("g")).toBeDefined();
+        expect(JSON.stringify(doc.getFlatDast())).toContain("two");
+        doc.dispose();
     });
 
     it("loads another variant, and a new locale at the same state", () => {

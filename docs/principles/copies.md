@@ -830,12 +830,6 @@ expect: { shows: "(1, 2) (3, 4)" }
 name: a list adds the entries written inside its copy
 doenetML: <list name="l">1 2</list><list copy="$l">3 4</list>
 expect: { shows: "1, 2 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a list's copy given entries replaces the source's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1073,12 +1067,6 @@ an error at load that names the mismatch.
 name: a copy as a related type converts
 doenetML: <number name="n">3</number><text copy="$n"/>
 expect: { shows: 3 3 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'a text copy of a number shows "name"'
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

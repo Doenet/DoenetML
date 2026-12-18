@@ -15,10 +15,11 @@ import {
     useGraphObjects,
     xy,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type PolygonData = {
-    props: {
+    props: GraphLabelProps & {
         numericalVertices: [number, number][];
         /** Whether a drag may move the whole shape (ADR 0070); true when
          * a core does not say. */
@@ -145,6 +146,7 @@ function Shape({
             }
             refresh(polygon);
         },
+        label: { of: (made) => made.polygon, kind: "shape", color: LINE_COLOR },
     });
     return null;
 }

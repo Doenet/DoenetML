@@ -163,6 +163,8 @@ impl<N> Default for Items<N> {
 /// the divisions', and its list items' when it has any.
 pub(crate) struct Seq<N> {
     div: Counter<N>,
+    /// The titled blocks' counter, beside the divisions' (PROPERTIES-2.2).
+    blocks: Counter<N>,
     items: Option<Items<N>>,
     /// Its sectioning children are its list's items.
     as_list: bool,
@@ -193,6 +195,8 @@ pub(crate) trait AggregateTree {
     /// Whether prop `prop` of `c` is the constant 0/1 flag, on. A copy's
     /// is an alias, so it is not.
     fn flag_on(&self, c: Self::C, prop: usize) -> bool;
+    /// The constant prop `prop` of `c`, when it is one.
+    fn const_of(&self, c: Self::C, prop: usize) -> Option<f64>;
     /// Whether collect `c` follows the counts of the repeats it gathers
     /// from.
     fn follows_counts_of(&self, c: Self::C) -> bool;
@@ -863,6 +867,7 @@ pub(crate) trait AggregateTree {
         let as_list = self.numbered_flag(c, |n| n.as_list);
         Seq {
             div: Counter::default(),
+            blocks: Counter::default(),
             items: (as_list || self.has_list_item(c)).then(Items::default),
             as_list,
         }
@@ -875,6 +880,16 @@ pub(crate) trait AggregateTree {
             return false;
         };
         prop(&n).is_some_and(|p| self.flag_on(c, p))
+    }
+
+    /// Whether numbered `c` is a titled block by its `label`
+    /// (PROPERTIES-2.2).
+    fn is_block(&self, c: Self::C) -> bool {
+        let Some(n) = self.type_of(c).def().numbered else {
+            return false;
+        };
+        self.const_of(c, n.label)
+            .is_some_and(|l| l >= 0.0 && (n.block)(l as usize))
     }
 
     /// Whether a child of `c`, looked through the structure, is always a
@@ -924,6 +939,7 @@ pub(crate) trait AggregateTree {
                     // hold, and what follows them by how many they hold.
                     if self.picks_at_load(k) {
                         seq.div.varies = true;
+                        seq.blocks.varies = true;
                         if let Some(i) = seq.items.as_mut() {
                             i.counter.varies = true;
                         }
@@ -960,6 +976,19 @@ pub(crate) trait AggregateTree {
                     let number = ty.aggregate_prop(AggOp::Count, Collection::SectionsThrough);
                     let s = self.port(k, number.expect("a numbered section"));
                     let list_item = seq.as_list || self.numbered_flag(k, |n| n.list_item);
+                    // A titled block is numbered on the blocks' counter,
+                    // and takes no place among the divisions
+                    // (PROPERTIES-2.2).
+                    if !list_item && self.is_block(k) {
+                        self.take_number(&mut seq.blocks, s, gate, k);
+                        if let Some(i) = seq.items.as_mut() {
+                            let item_gate = i.gate;
+                            self.advance(&mut i.counter, item_gate, k);
+                        }
+                        let mut inner = self.fresh_seq(k);
+                        self.number_sections(k, None, &mut inner);
+                        continue;
+                    }
                     // A list item is numbered among the list items, and
                     // takes its place among the divisions all the same, as
                     // in the current core.
@@ -994,18 +1023,22 @@ pub(crate) trait AggregateTree {
     /// follows a count inside `r` makes every number inside `r` follow.
     fn number_through_repeat(&mut self, r: Self::C, gate: Option<Self::N>, seq: &mut Seq<Self::N>) {
         let div = Mark::of(&seq.div);
+        let blocks = Mark::of(&seq.blocks);
         let items = seq.items.as_ref().map(|i| Mark::of(&i.counter));
         let varies = std::mem::replace(&mut seq.div.varies, true);
+        let blocks_varies = std::mem::replace(&mut seq.blocks.varies, true);
         let items_varies = seq
             .items
             .as_mut()
             .map(|i| std::mem::replace(&mut i.counter.varies, true));
         self.number_sections(r, gate, seq);
         seq.div.varies = varies;
+        seq.blocks.varies = blocks_varies;
         if let (Some(i), Some(v)) = (seq.items.as_mut(), items_varies) {
             i.counter.varies = v;
         }
         self.settle(&mut seq.div, div);
+        self.settle(&mut seq.blocks, blocks);
         if let (Some(i), Some(mark)) = (seq.items.as_mut(), items) {
             self.settle(&mut i.counter, mark);
         }
