@@ -344,8 +344,12 @@ mod tests {
     }
 
     #[test]
-    fn a_group_of_one_stands_in_as_it() {
+    fn a_bare_group_in_prose_is_a_copy_not_a_reference() {
+        // `$g` among a `<p>`'s children is a container copy of the group
+        // (REFERENCES-1.3), as `$p` of a `<p>` is: no `$ref` child is left
+        // to type. Where a value is read, a group of one stands in as its
+        // component (`elem_author_type`).
         let src = r#"<group name="g"><text>hi</text></group><p>$g</p>"#;
-        assert_eq!(types(src), [Typed::Is(Is(C::Text))]);
+        assert_eq!(types(src), []);
     }
 }

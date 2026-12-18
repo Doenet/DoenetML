@@ -277,7 +277,7 @@ fn holds_components_of(ty: ComponentType) -> bool {
 
 /// The typed list whose entries are of type `entry`, or of a type it is
 /// (an integer is a number).
-fn of_entry(entry: ComponentType) -> Option<ComponentType> {
+pub(crate) fn of_entry(entry: ComponentType) -> Option<ComponentType> {
     crate::components::types::supertypes(entry)
         .into_iter()
         .find_map(|s| {

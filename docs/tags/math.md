@@ -1104,12 +1104,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#2986"
-        reason: "unordered written as a reference is refused, cells-banned"
+        reason: "unordered written as a reference is refused, doenet-e0090"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<math name=\"d\"'
+            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$b\""'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math name=\"d\"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$b\""'
 ```
 
 ## In a graph

@@ -741,13 +741,6 @@ expect: { shows: "(1, 2) (3, 4) 1" }
 name: an empty group shows nothing by reference
 doenetML: <group name="g"/><p>|$g|</p>
 expect: { shows: "||" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a group is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -1974,8 +1967,6 @@ expectedFailures:
         reason: "a group in a list of values: cells-no-default-prop"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<point>(1,2)</point>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"boolean\"><group><point>(1'
 ```
 
 ```yaml case
@@ -2368,14 +2359,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<group><list>a, b</list></group>"'
             - 'after the load: no error at "<group><list>c, d</list></group>"'
-    cells:
-        ref: "#3163"
-        reason: "one error at the <list>, not at each <group>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><list>a, b</list></group>"'
-            - 'after the load: no error at "<group><list>c, d</list></group>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list><group><list>a, b</list></group><'
 ```
 
 ```yaml case
@@ -2437,13 +2420,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group><select numToSelect=\"2\"><'
-    cells:
-        ref: "#3163"
-        reason: "one error at the <list>, for another reason: the group has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><select numToSelect=\"2\"><'
-            - 'after the load: unexpected error cells-no-default-prop at "<list><group><select numToSelect=\"2\">'
 ```
 
 ```yaml case
@@ -2595,13 +2571,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group><list>3 1</list></group>"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <sort>, for another reason: the group has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><list>3 1</list></group>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort><group><list>3 1</list></group></'
 ```
 
 ```yaml case
@@ -2620,14 +2589,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<group><list>1 2</list></group>"'
             - 'after the load: no error at "<group><list>3 4</list></group>"'
-    cells:
-        ref: "#3163"
-        reason: "one error at the <shuffle>, for another reason: the group has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><list>1 2</list></group>"'
-            - 'after the load: no error at "<group><list>3 4</list></group>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle><group><list>1 2</list></group'
 ```
 
 ```yaml case
@@ -2644,13 +2605,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group><math>1</math><math>x</math></'
-    cells:
-        ref: "#3163"
-        reason: "an error for another reason: the group has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><math>1</math><math>x</math></'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\"><group><math>1</'
 ```
 
 ```yaml case
