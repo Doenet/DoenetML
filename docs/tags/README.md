@@ -303,6 +303,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a renders field`: a field of a drawn component's description that `renders` doesn't compare yet.
 - `a drag of a drawn <math>`: a drag step for a `<math>` (or other text) drawn in a graph at its
   anchor, which today drags only a `<point>` and the other objects it lists.
+- `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
+  reads alike.
 
 ### The check
 

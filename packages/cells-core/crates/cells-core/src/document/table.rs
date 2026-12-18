@@ -367,30 +367,104 @@ impl Built {
     }
 
     /// The prop a consumer's request on prop `prop` of `comp` writes: the
-    /// prop itself, except where what a reader moves is another prop of
-    /// the same meaning (a circle's `center`, the center as a reference
-    /// that a point extending `$c.center` drags alone, moves as a drag of
-    /// the circle does: its numerical center). How the core API maps a
-    /// request (ADR 0120), so no consumer keeps the rule.
+    /// prop itself, or the one its type's drag declaration renames it to
+    /// (a circle's `center`, its `numericalCenter`; ADR 0125).
     pub fn write_prop<'p>(&self, comp: CompIdx, prop: &'p str) -> &'p str {
-        match (self.component_type(comp).tag(), prop) {
-            ("circle", "center") => "numericalCenter",
-            _ => prop,
-        }
+        self.component_type(comp).def().drag.rename(prop)
     }
 
     /// The props a consumer's request on prop `prop` of `comp` asks for
-    /// where they are, unless the same request writes them: one point of a
-    /// ray moved alone holds the other, as the current core's `moveRay`
-    /// does, so a ray given by a direction turns about the point not
-    /// moved. The core API adds them to the request's point group
-    /// (ADR 0120).
+    /// where they are, unless the same request writes them: its type's
+    /// drag anchors (one point of a ray, its other; ADR 0125). The core
+    /// API adds them to the request's point group.
     pub fn held_with(&self, comp: CompIdx, prop: &str) -> &'static [&'static str] {
-        match (self.component_type(comp).tag(), prop) {
-            ("ray", "endpoint") => &["through"],
-            ("ray", "through") => &["endpoint"],
+        self.component_type(comp).def().drag.anchors_of(prop)
+    }
+
+    /// What the changes `asked` on `comp` write instead, by its type's drag
+    /// rule (a whole drag of a line given by a slope, its first point; ADR
+    /// 0125), or `None` to write them as asked.
+    pub fn drag_rule(
+        &self,
+        comp: CompIdx,
+        asked: &[crate::components::Asked],
+    ) -> Option<Vec<crate::components::Asked>> {
+        let rule = self.component_type(comp).def().drag.rule?;
+        let prop = |name: &str| {
+            self.prop_cells(comp, name)
+                .map(|cells| cells.iter().map(|c| self.cells[c.index()]).collect())
+        };
+        rule(&prop, asked)
+    }
+
+    /// The actions a consumer's request on prop `prop` of `comp` runs in
+    /// place of a write, the first with the requested value as its
+    /// argument; none for a plain write. An input that keeps the edit being
+    /// typed apart from its value (#3277) takes a request for the edit,
+    /// `immediateValue`, as its `updateImmediateValue`. One whose edit is
+    /// entered into its `value` (a text input's, a code editor's) takes a
+    /// request for `value` as that edit entered (`updateValue`), so an
+    /// entry its value refuses snaps back, as Enter does; a math input's
+    /// `value` is a plain write of its `expr`, as the bridge writes what
+    /// is entered with its text. A request for the edit may be made when
+    /// one for `value` may (ADR 0120).
+    pub fn write_actions(&self, comp: CompIdx, prop: &str) -> &'static [&'static str] {
+        const TYPING: &str = "updateImmediateValue";
+        const ENTERING: &str = "updateValue";
+        let component_type = self.component_type(comp);
+        let actions = component_type.def().actions;
+        let has = |name: &str| actions.iter().any(|a| a.name == name);
+        if !has(TYPING) || !has(ENTERING) {
+            return &[];
+        }
+        match prop {
+            "immediateValue" => &[TYPING],
+            "value" if component_type.prop_index("expr").is_none() => &[TYPING, ENTERING],
             _ => &[],
         }
+    }
+
+    /// The flag of the part a consumer's request on prop `prop` of `comp`
+    /// moves, when it moves one part: one item of a list (`item`, a vertex
+    /// or an end) its parts' flag (`verticesDraggable`,
+    /// `endpointsDraggable`), a vector's `head` or `tail` its own.
+    pub fn drag_part(&self, comp: CompIdx, prop: &str, item: bool) -> Option<&'static str> {
+        let own = |flag: &'static str| self.prop_slots(comp, flag).map(|_| flag);
+        match (prop, item) {
+            ("vertices", true) => own("verticesDraggable"),
+            ("endpoints", true) => own("endpointsDraggable"),
+            ("head", _) => own("headDraggable"),
+            ("tail", _) => own("tailDraggable"),
+            _ => None,
+        }
+    }
+
+    /// The 0/1 flag of `comp` that says whether a consumer's request on its
+    /// prop `prop` may move it (ADR 0070, ADR 0120), as the current core's
+    /// move actions read them: a part moved alone (`alone`, the only part of
+    /// `comp` its request moves) its own ([`drag_part`](Self::drag_part)),
+    /// anything else, the whole or more than one part, `draggable`. A type
+    /// without the flag has none. Unlike a hold, it governs this
+    /// component's requests only: an input bound to the same cells still
+    /// writes them.
+    pub fn drag_flag(
+        &self,
+        comp: CompIdx,
+        prop: &str,
+        item: bool,
+        alone: bool,
+    ) -> Option<&'static str> {
+        let part = self.drag_part(comp, prop, item).filter(|_| alone);
+        part.or_else(|| self.prop_slots(comp, "draggable").map(|_| "draggable"))
+    }
+
+    /// Whether `comp`'s drag flag for a request on its prop `prop`
+    /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
+    /// refuses the request (ADR 0120, #3369).
+    pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
+        self.drag_flag(comp, prop, item, alone)
+            .and_then(|flag| self.prop_cells(comp, flag))
+            .is_some_and(|cells| cells.iter().any(|c| self.cells[c.index()] == 0.0))
     }
 
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold

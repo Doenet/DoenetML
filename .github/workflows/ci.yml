@@ -13,6 +13,17 @@ concurrency:
     group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
     cancel-in-progress: true
 
+# `npm ci` runs the install scripts of two Cypress versions and of
+# Playwright's Chromium (through @vscode/test-web), which download about
+# 2 GB of browsers: half of its time on a runner (52 s with them, 21 s
+# without, Dec 2026). No job here uses Playwright's browsers, and only the
+# Cypress jobs need Cypress's, so they are skipped everywhere and the
+# Cypress jobs set CYPRESS_INSTALL_BINARY back to empty, which installs it.
+# The devcontainer jobs install inside the container, without these.
+env:
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    CYPRESS_INSTALL_BINARY: "0"
+
 jobs:
     changes:
         name: Detect Changed Paths
@@ -74,6 +85,18 @@ jobs:
                 node-version: [24.x]
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
+        # The exact Node version of this build, such as 24.24.0. wireit puts
+        # it in every script's fingerprint, so a job that reuses
+        # `build-artifacts` under another Node rebuilds everything, the Rust
+        # included. `24.x` alone doesn't pin it: it takes the Node 24 of the
+        # runner image the job lands on, and while GitHub rolls out a new image
+        # two jobs of one run can get different ones (Dec 2026: 24.22.3 and
+        # 24.24.0, and a quarter of the jobs reusing the artifacts rebuilt).
+        # So every such job sets up this version, and the devcontainer job
+        # installs it with nvm.
+        outputs:
+            node-version: ${{ steps.node.outputs.version }}
+
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}
@@ -81,6 +104,8 @@ jobs:
               with:
                   node-version: ${{ matrix.node-version }}
                   cache: "npm"
+            - id: node
+              run: echo "version=$(node -p process.versions.node)" >> "$GITHUB_OUTPUT"
             - run: npm ci
 
             - name: Build
@@ -170,10 +195,10 @@ jobs:
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -233,10 +258,10 @@ jobs:
                 test-group: ${{ fromJSON(needs.changes.outputs.worker_js_groups) }}
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -272,10 +297,10 @@ jobs:
         needs: build
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js 24.x
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: 24.x
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -319,10 +344,10 @@ jobs:
         needs: build
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js 24.x
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: 24.x
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -376,12 +401,15 @@ jobs:
                         doenetml-cypress,
                         doenetml-iframe-cypress,
                     ]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -459,12 +487,15 @@ jobs:
         strategy:
             matrix:
                 node-version: [24.x]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
 
@@ -483,6 +514,17 @@ jobs:
             - name: Run browser runtime check
               run: npm run test:browser-runtime -w @doenet/prefigure
 
+    # Both devcontainer jobs build the image with the layers of the one
+    # `devcontainer-image.yml` publishes from main as cache, so only what a
+    # pull request changes in .devcontainer is rebuilt; with no cache the
+    # image build alone takes 5-20 minutes, almost all of it downloads. If the
+    # cache image can't be pulled, the build goes on without it. So these jobs
+    # don't notice when a feature's download breaks; the daily from-scratch
+    # build in `devcontainer-image.yml` does.
+    #
+    # `--skip-post-create` and running postCreateCommand.sh (or `npm ci`) in
+    # `devcontainer exec` instead installs the packages once, not twice, and a
+    # failure there fails the job rather than being retried as part of `up`.
     test-doenetml-to-pretext-devcontainer:
         name: Devcontainer Runs Tests
         runs-on: ubuntu-latest
@@ -501,10 +543,15 @@ jobs:
                   set -eu
                   # Retry only the image build (see the script for why); the
                   # tests below run once, so a real failure is never masked.
-                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder .
+                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder . \
+                      --cache-from ghcr.io/doenet/doenetml-devcontainer:latest \
+                      --skip-post-create
+                  # This job checks that a fresh checkout builds and runs in
+                  # the devcontainer, so it builds everything itself, as a
+                  # developer's does.
                   devcontainer exec --workspace-folder . /bin/bash -c '
                       set -eu
-                      bash .devcontainer/npm-install-with-rollup-check.sh npm ci
+                      bash .devcontainer/postCreateCommand.sh
                       # This package runs tests in a headless browser. If it can run, the other tests should too.
                       npm run build -w packages/doenetml-to-pretext
                       npm run test -w packages/doenetml-to-pretext
@@ -534,14 +581,42 @@ jobs:
             - name: Install devcontainer CLI
               run: npm install -g @devcontainers/cli@0
 
+            # The build artifacts are wireit caches, and wireit reuses one only
+            # when the script's fingerprint matches, which holds the absolute
+            # path of every input file and the exact Node version. So the
+            # checkout is mounted a second time at the path it has here, the
+            # path the Build job had, and the commands run there under the
+            # Build job's Node; otherwise every package is built again, which
+            # takes about 6 minutes, most of it Rust.
             - name: Build and test in devcontainer
+              env:
+                  BUILD_NODE_VERSION: ${{ needs.build.outputs.node-version }}
               run: |
                   set -eu
+                  # `nvm install ""` installs the newest Node, not an error.
+                  if [ -z "$BUILD_NODE_VERSION" ]; then
+                      echo "The Build job reported no Node version" >&2
+                      exit 1
+                  fi
                   # Retry only the image build (see the script for why); the
                   # tests below run once, so a real failure is never masked.
-                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder .
-                  devcontainer exec --workspace-folder . /bin/bash -c '
+                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder . \
+                      --cache-from ghcr.io/doenet/doenetml-devcontainer:latest \
+                      --skip-post-create \
+                      --mount "type=bind,source=$PWD,target=$PWD"
+                  devcontainer exec --workspace-folder . \
+                      --remote-env "BUILD_DIR=$PWD" \
+                      --remote-env "BUILD_NODE_VERSION=$BUILD_NODE_VERSION" \
+                      --remote-env "WIREIT_CACHE=local" \
+                      /bin/bash -c '
                       set -eu
+                      cd "$BUILD_DIR"
+                      # nvm.sh reads unset variables, so not under `set -u`.
+                      set +u
+                      . /usr/local/share/nvm/nvm.sh
+                      nvm install "$BUILD_NODE_VERSION"
+                      set -u
+                      node --version
                       bash .devcontainer/npm-install-with-rollup-check.sh npm ci
                       npm run build -w packages/doenetml-to-pretext
                       npm run test -w packages/doenetml-to-pretext
@@ -616,10 +691,10 @@ jobs:
               with:
                   fetch-depth: 0
                   filter: blob:none
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
 
@@ -664,6 +739,9 @@ jobs:
         strategy:
             matrix:
                 node-version: [24.x]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}
@@ -765,10 +843,10 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -837,10 +915,10 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts

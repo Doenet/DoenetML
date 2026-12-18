@@ -260,6 +260,7 @@ the component that holds the expression.
 | `<math><math displayDigits="5">8.5203845251</math></math><math><number displayDigits="5">8.5203845251</number></math><math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>` | shows `8.5204 8.5204 8.5` |
 | `<math name="u"><math unordered>(2,3)</math></math><math name="o" unordered="false"><math unordered>(2,3)</math></math><p><boolean>$u = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) true false` |
 | `<math name="u" unordered>(2,3)</math><math name="r">$u</math><math name="o" unordered="false">$u</math><p><boolean>$r = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) (2, 3) true false` |
+| `<number><number displayDigits="3" padZeros>8</number></number><number><math displayDigits="3" padZeros>8</math>2</number><number padZeros="false"><math displayDigits="3" padZeros>8</math></number>` | shows `8.00 16 8`: an operand takes the outer number's settings, and the outer's own wins |
 
 **Exceptions.** A property keeps its source's display settings: PROPERTIES-1.1.
 
@@ -288,6 +289,12 @@ expectedFailures:
         reason: "a text of a number reference shows every digit: 5.123456"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a whole-content reference to a number in a number, a math and an m keeps its padding and small-as-zero
+doenetML: <number name="n" displayDigits="4" padZeros>22</number><p><number>$n</number>|<math>$n</math>|<m>$n</m>|<number name="s" displaySmallAsZero="false">0.000000000000005</number>|<number>$s</number>|<math>$s</math></p>
+expect: { shows: "22.00 22.00|22.00|22.00|5 * 10^(-15)|5 * 10^(-15)|5 10^{-15}" }
 ```
 
 ```yaml case
@@ -328,6 +335,19 @@ doenetML: |
     <math name="o" unordered="false">$u</math>
     <p><boolean>$r = (3,2)</boolean>|<boolean>$o = (3,2)</boolean></p>
 expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false" }
+```
+
+```yaml case
+name: a number whose whole content is one math or number takes its rounding, small-as-zero and padding; an operand doesn't, and the number's own wins
+doenetML: |
+    <p><number><math displaySmallAsZero="false">0.000000000000000015382487</math></number>|<number><number displayDigits="3" padZeros>8</number></number>|<number><math displayDigits="3" padZeros>8</math>2</number>|<number padZeros="false"><math displayDigits="3" padZeros>8</math></number>|<number displayDecimals="8"><math displayDigits="2">8.5203845251</math></number>|<number displaySmallAsZero="false"><math displaySmallAsZero>0.000000000000000015382487</math></number></p>
+expect: { shows: "1.54 * 10^(-17)|8.00|16|8|8.52038453|1.54 * 10^(-17)" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "the number doesn't take the math's small-as-zero or the number's padding: 0 and 8"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
@@ -654,8 +674,8 @@ not true. A boolean is true or false, never blank, and a condition holding a bla
 | `<mathInput name="mi"/><conditionalContent><case condition="$mi < 2">small</case><else>other</else></conditionalContent>` | shows `[] other`. Type `1` in `mi`: `[1] small` |
 
 **Exceptions.** An answer with nothing entered earns no credit, whatever its awards say:
-ANSWERS-1.9. `matchBlanks` lets a blank match a blank in an answer: ANSWERS-1.9. An empty text is
-not a blank: VALUES-2.4.
+ANSWERS-1.9. `matchBlanks` lets a blank match a blank, in an answer (ANSWERS-1.9) or a `<boolean>`
+([its spec](../tags/boolean.md)). An empty text is not a blank: VALUES-2.4.
 
 **Why.** Every comparison with a blank in it could be meant either way; a blank never matching
 anything keeps a reader's unanswered question from earning credit or satisfying a condition, and a
@@ -687,6 +707,53 @@ steps:
       name: mi
       value: "1"
       expect: { shows: "[1] small" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: an empty math, or one that doesn't parse, equals nothing
+doenetML: <p><boolean><math></math> = <math></math></boolean>|<boolean><math></math> != <math></math></boolean>|<boolean><math>/</math> = <math>-</math></boolean>|<boolean><math>/</math> != <math>-</math></boolean></p>
+expect:
+    shows: "false|true|false|true"
+    diagnostics:
+        - { level: warning, marks: <math>/</math> }
+        - { level: warning, marks: <math>-</math> }
+        - { level: warning, marks: <math>/</math> }
+        - { level: warning, marks: <math>-</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning at a math written that doesn't parse"
+        fails:
+            - 'after the load: no warning at "<math>/</math>"'
+            - 'after the load: no warning at "<math>-</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning at a math written that doesn't parse"
+        fails:
+            - 'after the load: no warning at "<math>/</math>"'
+            - 'after the load: no warning at "<math>-</math>"'
+```
+
+```yaml case
+principle: VALUES-1.4
+name: every relation and logic over a blank
+doenetML: <mathInput name="mi"/><p><boolean>$mi != $mi</boolean>|<boolean>$mi elementof {1,2}</boolean>|<boolean>$mi notelementof {1,2}</boolean>|<boolean>$mi >= 2</boolean>|<boolean>$mi &lt;= 2</boolean>|<boolean>not $mi</boolean>|<boolean>$mi and true</boolean>|<boolean>$mi or true</boolean></p>
+expect:
+    shows: "[] true|false|true|false|false|true|false|true"
+    diagnostics:
+        - { level: warning, marks: $mi, code: doenet-w0203 }
+        - { level: warning, marks: $mi, code: doenet-w0203 }
+        - { level: warning, marks: $mi, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$mi"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>not $mi</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$mi and true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$mi or true</boolean>"'
 ```
 
 ### VALUES-2.3: what is computed from a blank: the result's type decides
@@ -865,6 +932,21 @@ steps:
 ```
 
 ```yaml case
+name: a number showing its valueOnBlank is an ordinary number, and an input bound to it changes what it reads
+doenetML: <mathInput name="mi"/><number name="n" valueOnBlank="0">$mi</number><boolean>isblank($n)</boolean><mathInput name="b">$n</mathInput>
+expect: { shows: "[] 0 false [0]" }
+steps:
+    - do: typeMath
+      name: b
+      value: "3"
+      expect: { shows: "[3] 3 false [3]" }
+    - do: typeMath
+      name: mi
+      value: ""
+      expect: { shows: "[] 0 false [0]" }
+```
+
+```yaml case
 name: valueOnBlank of an empty text input
 doenetML: <textInput name="ti"/><text valueOnBlank="(no answer)">$ti</text>
 expect: { shows: "[] (no answer)" }
@@ -1032,7 +1114,9 @@ expectedFailures:
 **Rule.** A boolean is not a number, and a number, a math, a text, a point or a vector is not a
 boolean. Where one is
 read as the other (in a tag's content, an operator, an attribute), it is a type mix: a blank in its
-place, with a warning at it that says how to ask. `<number convertBoolean>` counts every boolean
+place, with a warning at it that says how to ask. A word or a symbol written as a `<boolean>`'s
+content that isn't `true` or `false` (`hello`, `x`, `ture`) is read as a math, so it is a type mix
+too, `false`, with the warning at the `<boolean>`. `<number convertBoolean>` counts every boolean
 in its expression as `1` or `0`, and a comparison (`$n != 0`, `$t = true`) decides a boolean.
 Ordering a text against a number (`<`, `>`, `≤`, `≥`) can never hold: it is `false`, with a
 warning. `true` and `false` written in a boolean or a boolean attribute are keywords, in any case.
@@ -1047,6 +1131,7 @@ asks for the count: `true` is full credit and `false` none.
 | `<boolean name="b">true</boolean><number convertBoolean>$b + 1</number>` | shows `true 2` |
 | `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, a warning at `$n` |
 | `<boolean>1</boolean>` | shows `false`, a warning at the `<boolean>` |
+| `<boolean>hello</boolean>` | shows `false`, a warning at the `<boolean>` |
 | `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, a warning at `$P` |
 | `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
 | `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
@@ -1066,7 +1151,9 @@ programming notation, not math.
 
 **Status.** Known violations: #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
-`$b $c`, a group reached by reference).
+`$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
+warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
+when it isn't zero, with no warning).
 
 **Cases.**
 
@@ -1098,6 +1185,18 @@ expectedFailures:
 name: convertBoolean counts a boolean as 1 or 0
 doenetML: <boolean name="b">true</boolean><number convertBoolean>$b + 1</number>
 expect: { shows: true 2 }
+```
+
+```yaml case
+name: convertBoolean counts a comparison written in the number as 1 or 0
+doenetML: <p><number convertBoolean>2 = 1 + 1</number>|<number convertBoolean>1 + 1 = 1</number>|<number convertBoolean>(2 = 1 + 1) + 3</number></p>
+expect: { shows: "1|0|4" }
+expectedFailures:
+    cells:
+        ref: "#3511"
+        reason: "a comparison written in the number isn't counted: NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1144,6 +1243,71 @@ expect:
 ```
 
 ```yaml case
+name: a word or a symbol in a boolean is a type mix
+doenetML: <p><boolean>hello</boolean>|<boolean>x</boolean>|<boolean>ture</boolean>|<boolean>not x</boolean>|<boolean>x and true</boolean>|<boolean>true</boolean>|<boolean>x = x</boolean></p>
+expect:
+    shows: "false|false|false|true|false|true|true"
+    diagnostics:
+        - { level: warning, marks: <boolean>hello</boolean> }
+        - { level: warning, marks: <boolean>x</boolean> }
+        - { level: warning, marks: <boolean>ture</boolean> }
+        - { level: warning, marks: <boolean>not x</boolean> }
+        - { level: warning, marks: <boolean>x and true</boolean> }
+expectedFailures:
+    js:
+        ref: "#3540"
+        reason: "no warning: the word is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<boolean>hello</boolean>"'
+            - 'after the load: no warning at "<boolean>x</boolean>"'
+            - 'after the load: no warning at "<boolean>ture</boolean>"'
+            - 'after the load: no warning at "<boolean>not x</boolean>"'
+            - 'after the load: no warning at "<boolean>x and true</boolean>"'
+    cells:
+        ref: "#3540"
+        reason: "no warning: the word is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<boolean>hello</boolean>"'
+            - 'after the load: no warning at "<boolean>x</boolean>"'
+            - 'after the load: no warning at "<boolean>ture</boolean>"'
+            - 'after the load: no warning at "<boolean>not x</boolean>"'
+            - 'after the load: no warning at "<boolean>x and true</boolean>"'
+```
+
+```yaml case
+name: a number written as an expression in a boolean is a type mix
+doenetML: <p><boolean>abs(-2)</boolean>|<boolean>sqrt(4)</boolean>|<boolean>2*3</boolean>|<boolean>not abs(-2)</boolean>|<boolean>abs(-2) and true</boolean></p>
+expect:
+    shows: "false|false|false|true|false"
+    diagnostics:
+        - { level: warning, marks: <boolean>abs(-2)</boolean> }
+        - { level: warning, marks: <boolean>sqrt(4)</boolean> }
+        - { level: warning, marks: <boolean>2*3</boolean> }
+        - { level: warning, marks: <boolean>not abs(-2)</boolean> }
+        - { level: warning, marks: <boolean>abs(-2) and true</boolean> }
+expectedFailures:
+    js:
+        ref: "#3553"
+        reason: "a number made by a function is true when it isn't zero, with no warning: true|true|false|false|true"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
+            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
+            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
+            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
+    cells:
+        ref: "#3553"
+        reason: "a number made by a function or by arithmetic is true when it isn't zero, with no warning: true|true|true|false|true"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
+            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
+            - 'after the load: no warning at "<boolean>2*3</boolean>"'
+            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
+            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
+```
+
+```yaml case
 name: a text in a boolean is a type mix; a comparison decides one
 doenetML: <text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>
 expect:
@@ -1173,6 +1337,22 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$t"'
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$t\""'
+```
+
+```yaml case
+name: a number in a boolean attribute is a type mix
+doenetML: <number name="n">1</number><p hide="$n">hi</p>
+expect:
+    shows: 1 hi
+    diagnostics:
+        - { level: warning, marks: $n, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole attribute"
+        fails:
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
 ```
 
 ```yaml case
@@ -1223,6 +1403,55 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (submit): shows"
+```
+
+```yaml case
+name: a math in a boolean is a type mix; a comparison decides one
+doenetML: <mathInput name="mi" prefill="0"/><boolean>$mi</boolean><boolean>$mi != 0</boolean>
+expect:
+    shows: "[0] false false"
+    diagnostics:
+        - { level: warning, marks: $mi, code: doenet-w0203 }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect:
+          shows: "[3] false true"
+          diagnostics:
+              - { level: warning, marks: $mi, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'no warning at "$mi"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$mi</boolean>"'
+```
+
+```yaml case
+name: a boolean compared with a number is a type mix
+doenetML: <boolean name="b">true</boolean><number name="n">1</number><p><boolean>$b = 1</boolean>|<boolean>$n = true</boolean>|<boolean>$b = true</boolean>|<boolean>$n = 1</boolean></p>
+expect:
+    shows: "true 1 false|false|true|true"
+    diagnostics:
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $n, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n = true</boolean>"'
+    cells:
+        ref: "#3539"
+        reason: "a number compared with true is true, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$n"'
 ```
 
 ---
