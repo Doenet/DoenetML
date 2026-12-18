@@ -291,6 +291,10 @@ reload/host cases, which move to family 7.
      - `accessibility/mathInputAndroidKeyboard.cy.js`, about 20 (IME key sequences)
      - `prototype/mRendering.cy.js`, 1 (switch to name selectors)
 2. **Text input, answers and check work**, about 75 tests.
+   - **Started**: `test-cypress/cypress/e2e/prototype/textInputTag.cy.js` (a binding case) and
+     `prototype/answerTag.cy.js` (the two text-answer check-work cases; Enter in an answer's
+     input submits it, as in `DoenetViewer`). The math-answer cases wait on the prototype's
+     math input sending what is typed before it is committed (#2928, #2996).
    - Specs:
      - `prototype/textInput.cy.js`, 1
      - `prototype/sectionTitleUpdate.cy.js`, 1
