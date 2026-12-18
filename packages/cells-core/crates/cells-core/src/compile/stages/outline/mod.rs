@@ -360,12 +360,18 @@ impl<'a> Outlining<'a> {
                 return Err(Error::DuplicateName(s));
             }
             // Visible from every ancestor up to the template root (or `stop`).
+            // From outside an ancestor of the same name, the name is behind
+            // it: the ancestor keeps it (NAMES-1.2).
             let mut a = name_scope;
             loop {
                 names
                     .by_scope
                     .entry((t, a, id))
-                    .and_modify(|o| *o = AMBIGUOUS)
+                    .and_modify(|o| {
+                        if !is_ancestor(tpl, *o, name_scope) {
+                            *o = AMBIGUOUS;
+                        }
+                    })
                     .or_insert(ElemId::from_index(e));
                 if a == ROOT_SCOPE || a == stop {
                     break;
@@ -950,5 +956,21 @@ impl<'a> Outlining<'a> {
             }
         }
         kids
+    }
+}
+
+/// Whether element `o` of `tpl` is `scope` or one of its ancestors.
+fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
+    if o == AMBIGUOUS {
+        return false;
+    }
+    loop {
+        if scope == o {
+            return true;
+        }
+        if scope == ROOT_SCOPE {
+            return false;
+        }
+        scope = tpl.elems[scope.index()].name_scope;
     }
 }

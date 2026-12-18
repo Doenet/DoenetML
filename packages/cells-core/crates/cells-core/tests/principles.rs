@@ -1149,3 +1149,21 @@ fn lists_2_8_an_extend_of_a_type_in_another_case_warns_once() {
         .count();
     assert_eq!(warnings, 1, "{:?}", doc.diagnostics());
 }
+
+/// NAMES-1.2: from outside, a name inside a component of the same name is
+/// behind it; inside, the same-named child comes first.
+#[test]
+fn names_1_2_the_nearest_of_two_nested_names_wins() {
+    let doc = load(
+        r#"<group name="y"><number name="y">1</number><number>2</number></group><number name="a">$y.y</number>
+           <p name="P"><number name="P">3</number><number name="b">$P</number></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.value("a", "value"), Some(1.0));
+    assert_eq!(doc.value("b", "value"), Some(3.0));
+}

@@ -290,8 +290,8 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Find a name: from the referencing element `from` (or `ROOT_SCOPE`)
-    /// walk up the ancestors; at each, the ancestor's own name wins, then a
-    /// unique descendant with the name; several descendants are an
+    /// walk up the ancestors; at each, a unique descendant with the name
+    /// wins, then the ancestor's own name; several descendants are an
     /// ambiguity. Then continue in the enclosing template from the repeat
     /// or choice element. Returns (hops, element).
     pub(in crate::compile) fn lookup(
@@ -321,16 +321,18 @@ impl<'a> SourceReader<'a> {
             let tpl = self.outlined(t);
             let mut a = from;
             loop {
+                // Inside a component, a descendant of its name comes before
+                // it (NAMES-1.2).
+                match names.at_id(t, a, id) {
+                    NameHit::One(e) => return Ok(Some((hops, e))),
+                    NameHit::Ambiguous => return Err(()),
+                    NameHit::None => {}
+                }
                 if a != ROOT_SCOPE {
                     let own = tpl.elems[a.index()].name;
                     if own != StrId::NONE && names.id_of(self.dast, own) == Some(id) {
                         return Ok(Some((hops, a)));
                     }
-                }
-                match names.at_id(t, a, id) {
-                    NameHit::One(e) => return Ok(Some((hops, e))),
-                    NameHit::Ambiguous => return Err(()),
-                    NameHit::None => {}
                 }
                 if a == ROOT_SCOPE {
                     break;
