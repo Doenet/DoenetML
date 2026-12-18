@@ -8,7 +8,8 @@ inputs among their cases; a statement here names the principle:
 
 - an input shows the value it is bound to, by a reference child or `bindValueTo` (both work; a child
   wins), or by `true` or `false` written as its content, a value written in place (#3620),
-  and checking it asks that value to change; a bound input's `prefill` isn't used; a binding that
+  and checking it asks that value to change; an input bound to nothing follows its `prefill` until
+  the reader checks or unchecks it, and a bound input's `prefill` isn't used; a binding that
   can never write is a warning at the input (INTERACTION-1.1); a change travels back to what the
   author or reader set (INTERACTION-1.2); a condition runs backward only as INTERACTION-2.2 says,
   and otherwise the input snaps back; a `<boolean>` bound to it takes the change as boolean.change
@@ -37,7 +38,8 @@ reference check is a reference's exact `value`.
 
 **Statement.** A `<booleanInput>` bound to nothing holds a boolean: `true` while it is checked,
 `false` while it isn't. It starts unchecked, or checked when its `prefill` is `true`, and the reader
-checks and unchecks it. `$bi` and `$bi.value` are the boolean (REFERENCES-1.3), never blank. A reload
+checks and unchecks it. A `prefill` that changes before the reader checks or unchecks the input
+changes it too (INTERACTION-1.1). `$bi` and `$bi.value` are the boolean (REFERENCES-1.3), never blank. A reload
 keeps what was checked (SAVING-2.1). A boolean input bound to a value shows that value instead
 (INTERACTION-1.1).
 
