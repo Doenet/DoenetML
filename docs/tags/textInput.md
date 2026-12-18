@@ -371,13 +371,13 @@ expectedFailures:
 outside matching brackets in it separate, each with the spaces around it trimmed, and
 `$ti.numListItems` counts them: `black cat, green goblin` has the items `black cat` and
 `green goblin`. Brackets keep what is in them together: `(great, big) red dog` is one item. The
-brackets are LISTS-1.6's, any closer closing any opener. Spaces never separate items: `a b`, with no
+brackets are LISTS-1.6's, any closer closing any opener: `[1, 2), (3, 4]` has two items. Spaces never separate items: `a b`, with no
 comma, is one item. An empty input has no items: `numListItems` is `0` (#3583, #3585). They follow
 what the reader enters. Each entry is reached by its index (PROPERTIES-1.5), the list shows as a list
 does (LISTS-1.1), and a `<list>` of texts that reads it has its items as entries.
 
 ```yaml case
-name: the list items of what a text input holds, split at commas outside brackets, never at spaces
+name: the list items of what a text input holds, split at commas outside brackets, any closer closing any opener, never at spaces
 doenetML: |
     <textInput name="ti" prefill="black cat, green goblin, (great, big) red dog"/><textInput name="e"/>
     <p name="p">$ti.numListItems $e.numListItems</p><list type="text" name="l">$ti.list</list>
@@ -397,6 +397,15 @@ steps:
           references:
               - { ref: "$ti.list[1]", value: a b }
               - { ref: $l.numItems, value: 1 }
+    - do: typeText
+      name: ti
+      value: "[1, 2), (3, 4]"
+      expect:
+          shows: "[[1, 2), (3, 4]] [] 2 0 [1, 2), (3, 4]"
+          references:
+              - { ref: "$ti.list[1]", value: "[1, 2)" }
+              - { ref: "$ti.list[2]", value: "(3, 4]" }
+              - { ref: $l.numItems, value: 2 }
 expectedFailures:
     js:
         ref: "#3583"
@@ -406,6 +415,10 @@ expectedFailures:
             - "after the load: $ti.list[3] is"
             - "after the load: $l.numItems is"
             - "after step 1 (typeText): shows"
+            - "after step 2 (typeText): shows"
+            - "after step 2 (typeText): $ti.list[1] is"
+            - "after step 2 (typeText): $ti.list[2] is"
+            - "after step 2 (typeText): $l.numItems is"
     cells:
         ref: "#2988"
         reason: "a text input has no numListItems or list property"
@@ -423,4 +436,11 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
             - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
+            - "after step 2 (typeText): shows"
+            - "after step 2 (typeText): $ti.list[1] is"
+            - "after step 2 (typeText): $ti.list[2] is"
+            - "after step 2 (typeText): $l.numItems is"
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.numListItems"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$e.numListItems"'
+            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$ti.list"'
 ```
