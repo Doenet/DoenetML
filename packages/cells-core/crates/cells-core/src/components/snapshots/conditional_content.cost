@@ -1,6 +1,6 @@
-names through it follow the active case: cells 24 · essential 4 · constant 10 · instrs 10 · components 16
+names through it follow the active case: cells 25 · essential 4 · constant 10 · instrs 11 · components 16
 no comparison holds of NaN: the else: cells 13 · essential 1 · constant 8 · instrs 4 · components 7
-a request through it lands on the active case, which keeps it: cells 25 · essential 8 · constant 10 · instrs 7 · components 11
+a request through it lands on the active case, which keeps it: cells 26 · essential 8 · constant 10 · instrs 8 · components 11
 a request cannot choose a case: cells 18 · essential 5 · constant 9 · instrs 4 · components 8
 a condition on it is one case; none holding, nothing is chosen: cells 11 · essential 1 · constant 7 · instrs 3 · components 5
 a feedback shows while its condition holds: cells 21 · essential 5 · constant 12 · instrs 4 · components 5

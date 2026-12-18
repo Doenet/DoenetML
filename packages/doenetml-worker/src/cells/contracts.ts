@@ -571,6 +571,9 @@ function inputPresentation(r: Reads, c: number) {
         labelHasLatex: labelHasLatex(text),
         labelPosition: position === "start" ? "start" : "end",
         shortDescription: inputShortDescription(table, c),
+        // Whether it takes a reader's input (INHERITANCE-1.4, ADR 0122):
+        // the core refuses what a disabled input is sent.
+        disabled: r.bool(c, "disabled"),
     };
 }
 
@@ -1690,7 +1693,7 @@ export const CONTRACTS: Record<string, Contract> = {
             clickAction: "triggerActions",
             label: label(r.table, c),
             labelHasLatex: false,
-            disabled: false,
+            disabled: r.bool(c, "disabled"),
         }),
         noChildren: true,
     },
@@ -2189,7 +2192,7 @@ export const CONTRACTS: Record<string, Contract> = {
             clickAction: "callAction",
             label: label(r.table, c),
             labelHasLatex: false,
-            disabled: false,
+            disabled: r.bool(c, "disabled"),
         }),
         noChildren: true,
     },
@@ -2200,7 +2203,7 @@ export const CONTRACTS: Record<string, Contract> = {
             clickAction: "updateValue",
             label: label(r.table, c),
             labelHasLatex: false,
-            disabled: false,
+            disabled: r.bool(c, "disabled"),
         }),
         noChildren: true,
     },

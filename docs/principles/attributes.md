@@ -482,14 +482,6 @@ doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p n
 expect:
     shows: false false a [false]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`disabled` on a `<booleanInput>` is unsupported, an error, and the binding is an info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\"'
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
 ```
 
 ```yaml case
@@ -498,14 +490,6 @@ doenetML: <boolean name="a">false</boolean><boolean name="b">false</boolean><p n
 expect:
     shows: false false a [false]
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`disabled` on a `<p>` is unsupported, an error, and the binding is an info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"bi\"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<p disabled><booleanInput name=\"bi\"'
 ```
 
 ```yaml case

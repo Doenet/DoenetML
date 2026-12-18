@@ -475,6 +475,21 @@ impl Core {
         self.apply(&reqs, &[])
     }
 
+    /// `request`, made by a reader of component `comp`, an input: refused
+    /// while `comp` is disabled (ADR 0122), whichever cells it names.
+    pub fn request_from(&mut self, comp: u32, cells: &[u32], values: &[f64]) -> Vec<u32> {
+        let reqs: Vec<Request> = cells
+            .iter()
+            .zip(values)
+            .map(|(&cell, &value)| Request {
+                cell: CellIdx::new(cell),
+                value,
+            })
+            .collect();
+        let comp = CompIdx::new(comp);
+        self.act(|doc| doc.request_from(comp, &reqs))
+    }
+
     /// Points dragged together, as `x0, y0, x1, y1, ...`: one point group,
     /// so a constrained point carries the others with it.
     pub fn request_points(&mut self, cells: &[u32], values: &[f64]) -> Vec<u32> {
@@ -899,6 +914,12 @@ impl Core {
     /// `fixAxes` flag, so a request on it is refused: with
     /// `is_writable_prop`, whether a consumer may write it now (the core API's
     /// `writable`, ADR 0120).
+    /// Whether component `comp` is disabled now (ADR 0122): a consumer
+    /// may write none of its props, as a hold refuses a held cell.
+    pub fn comp_disabled(&self, comp: u32) -> bool {
+        (comp as usize) < self.doc.n_components() && self.doc.comp_disabled(CompIdx::new(comp))
+    }
+
     pub fn is_held(&self, cell: u32) -> bool {
         self.doc.is_held(CellIdx::new(cell))
     }

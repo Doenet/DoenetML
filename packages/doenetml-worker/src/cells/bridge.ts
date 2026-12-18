@@ -423,10 +423,12 @@ export class CellsBridge {
                 if (CellsBridge.strict) this._checkInteractive(effect.pairs);
                 const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
                 const values = Float64Array.from(effect.pairs, (p) => p[1]);
+                // A reader's entry names its component, so the core
+                // refuses it while that input is disabled (ADR 0122).
                 changed =
                     effect.kind === "points"
                         ? this.core.request_points(cells, values)
-                        : this.core.request(cells, values);
+                        : this.core.request_from(c, cells, values);
                 break;
             }
             case "submit":

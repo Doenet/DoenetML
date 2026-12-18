@@ -47,6 +47,74 @@ impl Built {
         bits
     }
 
+    /// Each interactive cell of a component whose `disabled` is not the
+    /// constant 0, with that `disabled` cell, sorted by cell (ADR 0122).
+    pub(crate) fn disabled_inputs(&self) -> Vec<(CellIdx, CellIdx)> {
+        let mut out = Vec::new();
+        for c in CompIdx::below(self.components.len()) {
+            let component_type = self.component_type(c);
+            let cells = self.comp_cells(c);
+            let Some(&flag) = component_type.disabled_prop().and_then(|pi| cells.get(pi)) else {
+                continue;
+            };
+            if flag.index() < self.n_const && self.cells[flag.index()] == 0.0 {
+                continue;
+            }
+            for (pi, &cell) in cells.iter().enumerate() {
+                if component_type.is_interactive_prop(cells.len(), pi) {
+                    out.push((cell, flag));
+                }
+            }
+        }
+        out.sort_unstable();
+        out
+    }
+
+    /// Whether a reader's request on `cell` is refused because every
+    /// component it is an input of is disabled (ADR 0122). A cell an
+    /// enabled copy shares (`<mathInput extend="$mi"/>` of a disabled
+    /// `mi`) takes the copy's entry.
+    pub(crate) fn is_disabled(&self, cell: CellIdx) -> bool {
+        let start = self.disabled_by.partition_point(|&(c, _)| c < cell);
+        let owners = &self.disabled_by[start..];
+        let owners = &owners[..owners.partition_point(|&(c, _)| c == cell)];
+        if owners.is_empty() {
+            return false;
+        }
+        // Every component the cell is interactive in: one not listed
+        // above is never disabled.
+        let mut n = 0;
+        for c in CompIdx::below(self.components.len()) {
+            let component_type = self.component_type(c);
+            let cells = self.comp_cells(c);
+            n += cells
+                .iter()
+                .enumerate()
+                .filter(|&(pi, &x)| {
+                    x == cell && component_type.is_interactive_prop(cells.len(), pi)
+                })
+                .count();
+        }
+        n == owners.len() && owners.iter().all(|&(_, flag)| self.flag_set(flag))
+    }
+
+    /// Whether component `c` is disabled: its `disabled` cell is set
+    /// (ADR 0122). A consumer may write no prop of it then.
+    pub fn comp_disabled(&self, c: CompIdx) -> bool {
+        let cells = self.comp_cells(c);
+        self.component_type(c)
+            .disabled_prop()
+            .and_then(|pi| cells.get(pi))
+            .is_some_and(|&flag| self.flag_set(flag))
+    }
+
+    /// Whether 0/1 cell `cell` is set: neither 0 nor missing.
+    fn flag_set(&self, cell: CellIdx) -> bool {
+        self.cells
+            .get(cell.index())
+            .is_some_and(|&v| v != 0.0 && !v.is_nan())
+    }
+
     /// Whether a request on `cell` is refused: its inverse would write a
     /// value that reaches it along more than one path.
     #[inline]

@@ -85,16 +85,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and the click acts"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case
@@ -200,16 +190,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on a <section> is an unsupported attribute: an error box, and the click acts"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
 ```
 
 ```yaml case
@@ -260,16 +240,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and both act"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case

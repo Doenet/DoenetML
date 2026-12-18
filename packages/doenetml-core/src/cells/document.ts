@@ -869,9 +869,12 @@ export class CellsDocument implements DoenetDocument {
         const target = item ?? targetProp(bridge, c, prop, property);
         // What its drag flags forbid a reader to move (`draggable`, or a
         // part's own: `verticesDraggable`, ...) is refused, as the current
-        // core's move actions drop such a drag (ADR 0120, #3369).
+        // core's move actions drop such a drag (ADR 0120, #3369). A disabled
+        // input takes no reader's change (INHERITANCE-1.4, ADR 0122),
+        // however its cells are shared.
         if (
             !core.is_writable_prop(c, target) ||
+            core.comp_disabled(c) ||
             core.is_drag_refused(c, prop, item !== undefined, alone)
         ) {
             return { reason: "notWritable" };
@@ -960,8 +963,9 @@ export class CellsDocument implements DoenetDocument {
      * alone (`items`) and whether the whole may (`whole: false`, #3369). */
     _writable(bridge: CellsBridge, c: number): WritableProp[] {
         if (this._readOnly()) return [];
-        let candidates = this._writableCache.get(c);
         const core = bridge.core;
+        if (core.comp_disabled(c)) return [];
+        let candidates = this._writableCache.get(c);
         if (candidates === undefined) {
             candidates = [];
             for (const [name, property] of propertiesOf(

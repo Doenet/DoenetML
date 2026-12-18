@@ -18,7 +18,7 @@ component! {
     /// (ADR 0118). An edit not entered is entered at a reload and at a
     /// rebuild (SAVING-2.4, `Document::enter_edits`).
     tags: ["textInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Text,
     roles: [ImplicitTextInput],
     response: Text(value),

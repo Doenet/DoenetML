@@ -36,7 +36,7 @@ component! {
     /// `responseIndices`). A bare `$ci` is the text of its
     /// choice, `selectedValue`, as the current core's `selectedValues`.
     tags: ["choiceInput"],
-    flags: [copyable],
+    flags: [copyable, worked],
     reads_as: Text,
     roles: [ImplicitChoiceInput],
     response: Index(selectedIndex),
