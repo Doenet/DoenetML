@@ -36,7 +36,9 @@ their cases; a statement here names the principle:
   that can change (DIAGNOSTICS-2.2).
 
 Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
-`NaN`, of infinities or of complex numbers gives (#3501).
+`NaN`, of infinities or of complex numbers gives (#3501); and whether plain text that reads as an
+expression, written beside a text, is the characters as written or a math turned into text
+(`<text>2x</text> = 2x`, `2x ∈ <text>a2xb</text>`), on which the cores differ (#3560).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean is the
 word `true` or `false`, and a reference check is a reference's exact `value`.
@@ -188,8 +190,10 @@ expect: { shows: "true|true|false|true|true" }
 ### boolean.compare-text: a text compares as text, exactly
 
 **Statement.** In a comparison with a text on one side, the other side is read as a text too: plain
-text written there is the text as written, so `$t = 1` holds when the text `t` is `1`, and
-`<text>true</text> = true` holds. Two texts are equal when they are the same characters, letter
+text written there is a text, so `$t = 1` holds when the text `t` is `1`, and
+`<text>true</text> = true` holds. Whether plain text that reads as an expression (`2x`, `x+1`) is
+its characters as written or a math turned into text is open (#3560), and the cases here use words
+and numbers. Two texts are equal when they are the same characters, letter
 case included, compared by their trimmed values with each run of spaces one space (VALUES-2.10); `!=`
 holds when `=` doesn't. Ordering a text against a number never holds (VALUES-1.4). Texts written side
 by side on one side of a comparison are one text, joined as written, as a `<text>`'s content is:

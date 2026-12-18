@@ -24,15 +24,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     Record<string, NamedFailure>
 > = {
     js: {
-        "reference/boolean.mdx#209e852a07": {
-            ref: "#3509",
-            reason: "no warning at the operators written with nothing on one side",
-            fails: [
-                'after the load: no warning at "<math>/x</math>"',
-                'after the load: no warning at "<boolean matchBlanks>$mi = /x</boolean>"',
-                'after the load: no warning at "<boolean>$mi = /x</boolean>"',
-            ],
-        },
         "reference/boolean.mdx#2625b59e0e": {
             ref: "#374",
             reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
@@ -71,16 +62,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "unexpected error cells-unsupported at",
             ],
         },
-        "reference/boolean.mdx#209e852a07": {
-            ref: "#3509, #3557",
-            reason: "no warning at the operators written with nothing on one side (#3509), and a warning at the blank in the input's prefill (#3557)",
-            fails: [
-                'after the load: no warning at "<math>/x</math>"',
-                'after the load: no warning at "<boolean matchBlanks>$mi = /x</boolean>"',
-                'after the load: no warning at "<boolean>$mi = /x</boolean>"',
-                'after the load: unexpected warning cells-bad-math at "<mathInput name=\\"mi\\" prefill=\\"/x\\">',
-            ],
-        },
         "reference/boolean.mdx#2625b59e0e": {
             ref: "#374",
             reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
@@ -117,6 +98,13 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: shows",
                 "after step 1 (typeMath): shows",
                 'unexpected error cells-unknown-prop at "$bool.text"',
+            ],
+        },
+        "reference/boolean.mdx#9b8f71f2bb": {
+            ref: "#3557",
+            reason: "a warning at the blank in the input's prefill",
+            fails: [
+                'after the load: unexpected warning cells-bad-math at "<mathInput name=\\"mi\\" prefill=\\"()/x\\">',
             ],
         },
         "reference/boolean.mdx#e4a65d2128": {

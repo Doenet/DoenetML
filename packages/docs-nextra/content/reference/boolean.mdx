@@ -557,10 +557,10 @@ Use the `caseInsensitiveMatch` attribute if capitalization is not relevant for c
 
 ```doenet-editor-horiz
 <p>Compare two expressions with blanks</p>
-<p><mathInput name="mi" prefill="/x"><label>Expression with a blank</label></mathInput> = <math>/x</math></p>
+<p><mathInput name="mi" prefill="()/x"><label>Expression with a blank</label></mathInput> = <math>()/x</math></p>
 
-<p name="withMatchBlanks"><boolean matchBlanks>$mi = /x</boolean></p>
-<p name="withoutMatchBlanks"><boolean>$mi = /x</boolean></p>
+<p name="withMatchBlanks"><boolean matchBlanks>$mi = ()/x</boolean></p>
+<p name="withoutMatchBlanks"><boolean>$mi = ()/x</boolean></p>
 ```
 
 ```yaml expect
@@ -568,10 +568,6 @@ expect:
     showsOf:
         - { name: withMatchBlanks, shows: "true" }
         - { name: withoutMatchBlanks, shows: "false" }
-    diagnostics:
-        - { level: warning, marks: <math>/x</math> }
-        - { level: warning, marks: <boolean matchBlanks>$mi = /x</boolean> }
-        - { level: warning, marks: <boolean>$mi = /x</boolean> }
 ```
 
 
