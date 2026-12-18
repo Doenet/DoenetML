@@ -22,7 +22,7 @@ value, and what the reader enters asks the value to change. If it can change, it
 everything that reads it follows; if it can't, the input snaps back to the value. `bindValueTo="$n"`
 binds the same way: both forms work and do the same thing, on every input but a `<choiceInput>`,
 whose children are its choices, so it binds only with `bindValueTo`. Where an input has both, the
-child comes first. The child is the form messages, the docs and the converter suggest. A value
+child comes first. The child is the form messages and the docs suggest, and the converter writes. A value
 written in place as the input's content, text in a `<textInput>hello</textInput>` or `true` in a
 `<booleanInput>true</booleanInput>`, is a value the input is bound to, as if it were written
 elsewhere and referenced: the input shows it, what the reader enters changes it, and a reload keeps
@@ -712,6 +712,46 @@ expectedFailures:
             - "after step 5 (typeText): $a.valueChanged is"
             - "after step 6 (setBoolean): $c.valueChanged is"
             - "after step 7 (setBoolean): $c.valueChanged is"
+```
+
+```yaml case
+name: a math input's valueChanged says whether the reader entered a value, and an entry the same as its value isn't a change
+doenetML: <mathInput name="m" prefill="2"/><mathInput name="k"/>
+expect:
+    references:
+        - { ref: $m.valueChanged, value: false }
+        - { ref: $k.valueChanged, value: false }
+steps:
+    - do: typeMath
+      name: m
+      value: "2"
+      expect:
+          references:
+              - { ref: $m.valueChanged, value: false }
+    - do: typeMath
+      name: m
+      value: "3"
+      expect:
+          references:
+              - { ref: $m.valueChanged, value: true }
+              - { ref: $k.valueChanged, value: false }
+    - do: reload
+      expect:
+          references:
+              - { ref: $m.valueChanged, value: true }
+              - { ref: $k.valueChanged, value: false }
+expectedFailures:
+    cells:
+        ref: "#3599"
+        reason: "a math input's valueChanged is 0, and never becomes true"
+        fails:
+            - "after the load: $m.valueChanged is"
+            - "after the load: $k.valueChanged is"
+            - "after step 1 (typeMath): $m.valueChanged is"
+            - "after step 2 (typeMath): $m.valueChanged is"
+            - "after step 2 (typeMath): $k.valueChanged is"
+            - "after step 3 (reload): $m.valueChanged is"
+            - "after step 3 (reload): $k.valueChanged is"
 ```
 
 ```yaml case
