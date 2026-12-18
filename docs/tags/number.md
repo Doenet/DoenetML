@@ -49,8 +49,10 @@ it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` 
 with no number, such as `x+1` or a relation `x>y`, is `NaN` (VALUES-2.8), and so is a `<number>`
 with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A missing operand, as in
 `<number>8/</number>`, is a blank in the expression, as in a math (math.display-blanks), so the
-number is a blank, `＿` (VALUES-2.3); written in the DoenetML it is a warning at the number, and
-typed by a reader into an input the number reads it gives no diagnostic (DIAGNOSTICS-2.2). A
+number is a blank, `＿` (VALUES-2.3). An operator with nothing on one side written in the DoenetML,
+as here, is a warning at the number; typed by a reader into an input the number reads, it gives no
+diagnostic (DIAGNOSTICS-2.2); and an empty pair of brackets, `<number>2+()+5</number>`, is a blank
+written on purpose, with no diagnostic. A
 `<number>` written inside
 a `<math>` is one operand of it, its value (VALUES-1.5): `<math>x+<number>3</number></math>` is
 `x + 3`. An extend of a number is the same number (REFERENCES-1.2).
@@ -101,6 +103,24 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<number>8/</number>"'
+```
+
+```yaml case
+name: empty brackets written in a number are a blank, with no diagnostic
+doenetML: <p><number>2+()+5</number>|<number>()</number></p>
+expect: { shows: "＿|＿" }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number computed from a blank is NaN"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3509"
+        reason: "a warning, cells-bad-math, at each number"
+        fails:
+            - 'after the load: unexpected warning cells-bad-math at "<number>2+()+5</number>"'
+            - 'after the load: unexpected warning cells-bad-math at "<number>()</number>"'
 ```
 
 ```yaml case

@@ -583,9 +583,10 @@ expect:
 
 **Statement.** A part of the expression that is missing (an empty exponent `x^()`, a missing
 operand `2+2+` or `x+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks="false"` shows nothing in
-its place. It may follow a value. A missing part written in the DoenetML, such as `<math>8/</math>`,
-is a warning at the math, as it is likely a typo; one typed by a reader into an input gives no
-diagnostic (DIAGNOSTICS-2.2).
+its place. It may follow a value. An operator written in the DoenetML with nothing on one side, such
+as `<math>8/</math>`, `2+`, `x^` or `x+=`, is a warning at the math, as it is likely a typo; one typed
+by a reader into an input gives no diagnostic (DIAGNOSTICS-2.2). An empty pair of brackets, the `()`
+in `2+()+5` or the empty entry in `(,]`, is a blank written on purpose: no diagnostic.
 
 ```yaml case
 name: missing parts are shown as blanks, unless displayBlanks is false
@@ -596,10 +597,7 @@ expect:
     diagnostics:
         - { level: warning, marks: <math>x^() + /2</math> }
         - { level: warning, marks: <math>2+2+</math> }
-        - { level: warning, marks: "<math>(,]</math>" }
-        - { level: warning, marks: <math>2+()+5</math> }
         - { level: warning, marks: <math displayBlanks="false">x^() + /2</math> }
-        - { level: warning, marks: <math displayBlanks="false">2+()+5</math> }
 expectedFailures:
     js:
         ref: "#3509"
@@ -607,20 +605,14 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<math>x^() + /2</math>"'
             - 'after the load: no warning at "<math>2+2+</math>"'
-            - 'after the load: no warning at "<math>(,]</math>"'
-            - 'after the load: no warning at "<math>2+()+5</math>"'
             - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
-            - 'after the load: no warning at "<math displayBlanks=\"false\">2+()+5</math>"'
     cells:
         ref: "#3509"
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<math>x^() + /2</math>"'
             - 'after the load: no warning at "<math>2+2+</math>"'
-            - 'after the load: no warning at "<math>(,]</math>"'
-            - 'after the load: no warning at "<math>2+()+5</math>"'
             - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
-            - 'after the load: no warning at "<math displayBlanks=\"false\">2+()+5</math>"'
 ```
 
 ```yaml case
