@@ -38,6 +38,21 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[e.index()].props = props;
             return Ok(());
         }
+        // A text can't be made from a point (TYPES-2.1): a point-valued
+        // prop (`$c.center`) is no text.
+        if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
+            && component_type
+                .prop_defs()
+                .get(value)
+                .is_some_and(|d| d.text)
+            && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
+        {
+            return Err(Error::ExtendTypeMismatch {
+                referent: self.ar.ref_display(self.rd.dast, p).to_string(),
+                referent_type: "point".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
         // A text made from a value that is no text (REFERENCES-2.2): planned as one
         // with the value written in it, which shows it.
         if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
