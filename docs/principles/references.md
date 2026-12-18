@@ -1080,6 +1080,20 @@ steps:
               v6: { tail: [1, 3], head: [6, 2] }
 ```
 
+```yaml case
+name: along a chain of extends of a boolean each link's own comparison setting wins
+doenetML: |
+    <boolean name="b">x+x = 2x</boolean>
+    <p><boolean name="b1" extend="$b" symbolicEquality/>|<boolean name="b2" extend="$b1" symbolicEquality="false"/>|<boolean name="b3" extend="$b2" symbolicEquality="true"/>|<boolean name="b4" extend="$b1" simplifyOnCompare/>|<boolean name="b5" extend="$b4" simplifyOnCompare="false"/>|<boolean name="b6" extend="$b5" simplifyOnCompare="true"/></p>
+expect: { shows: "true false|true|false|true|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3535"
+        reason: "simplifyOnCompare=\"false\" on an extend doesn't replace the source's: b5 is true"
+        fails:
+            - "after the load: shows"
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,

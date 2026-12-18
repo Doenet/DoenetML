@@ -585,7 +585,9 @@ expect:
 operand `2+2+` or `x+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks="false"` shows nothing in
 its place. It may follow a value. An operator written in the DoenetML with nothing on one side, such
 as `<math>8/</math>`, `2+`, `x^` or `x+=`, is a warning at the math, as it is likely a typo; one typed
-by a reader into an input gives no diagnostic (DIAGNOSTICS-2.2). An empty pair of brackets, the `()`
+by a reader into an input gives no diagnostic (DIAGNOSTICS-2.2), and neither does one in a
+`<mathInput>`'s `prefill` (`prefill="/x"`), which is the reader's starting entry, taken as if typed.
+An empty pair of brackets, the `()`
 in `2+()+5` or the empty entry in `(,]`, is a blank written on purpose: no diagnostic. A `<number>`
 warns at any blank written in it, as its value can't hold one (number.content).
 
@@ -715,6 +717,24 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: '\frac{8}{＿}|\frac{8}{＿} + 1' }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a blank in a mathInput's prefill gives no diagnostic
+doenetML: <mathInput name="a" prefill="/x"/><mathInput name="b" prefill="()/x"/><mathInput name="c" prefill="x^"/><mathInput name="d" prefill="()"/><p name="p">$a|$b|$c|$d</p>
+expect:
+    showsOf:
+        - { name: p, shows: '\frac{＿}{x}|\frac{＿}{x}|x^{＿}|＿' }
+expectedFailures:
+    cells:
+        ref: "#3557"
+        reason: "a warning cells-bad-math at each input, a missing operand"
+        fails:
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"a\" prefill=\"/x\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"b\" prefill=\"()/x\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"c\" prefill=\"x^\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"d\" prefill=\"()\"/>"'
 ```
 
 ### math.render-mode: `renderMode` typesets a math inline or as a display

@@ -396,6 +396,54 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
+```yaml case
+name: a comparison target can never take a change, a comparison of constants included
+doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><updateValue name="uc" target="$c" newValue="false"/><boolean name="k">x > 1</boolean><updateValue name="uk" target="$k" newValue="true"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    shows: "[5] true false 0"
+    diagnostics:
+        - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+        - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+steps:
+    - do: click
+      name: uc
+      expect:
+          shows: "[5] true false 0"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+              - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+    - do: click
+      name: uk
+      expect:
+          shows: "[5] true false 0"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+              - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="false"/>' }
+              - { level: warning, marks: '<updateValue name="uk" target="$k" newValue="true"/>' }
+expectedFailures:
+    js:
+        ref: "#3178, #3538"
+        reason: "no warning; clicking uk sets the comparison of constants to true"
+        fails:
+            - 'no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
+            - 'no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+            - "after step 2 (click): shows"
+    cells:
+        ref: "#3178"
+        reason: "no warning at load: each warns only once clicked"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
+            - 'after the load: no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+```
+
 ### ACTIONS-1.3: `newValue` is read as the target's type
 
 **Rule.** An `<updateValue>` sets its target to `newValue`, read as the target's type. The type is
@@ -657,6 +705,46 @@ expectedFailures:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
             - 'after step 2 (click): no warning at "<updateValue name=\"uv2\"'
+```
+
+```yaml case
+name: "1 for a boolean target is refused: a warning, and nothing changes"
+doenetML: <boolean name="b">true</boolean><updateValue name="uv" target="$b" newValue="1"/><boolean name="free">false</boolean><updateValue name="freeClick" target="$free" newValue="not $free"/>
+expect:
+    shows: "true false"
+    diagnostics:
+        - level: warning
+          marks: <updateValue name="uv" target="$b" newValue="1"/>
+          code: doenet-w0203
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: "true false"
+          diagnostics:
+              - level: warning
+                marks: <updateValue name="uv" target="$b" newValue="1"/>
+                code: doenet-w0203
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "true" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$b" newValue="1"/>', code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3190"
+        reason: "the warning marks newValue, and the click sets the boolean to false"
+        fails:
+            - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "newValue=\"1\""'
+            - "after step 1 (click): shows"
+    cells:
+        ref: "#3190"
+        reason: "no warning: the click silently changes nothing"
+        fails:
+            - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
