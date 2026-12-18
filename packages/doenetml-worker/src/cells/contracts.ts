@@ -2037,7 +2037,8 @@ export const CONTRACTS: Record<string, Contract> = {
                 };
             }
             const decimals = r.table.attrThrough(c, "displayDecimals");
-            const inDegrees = flag(r.table, c, "inDegrees");
+            // Read through a reference, so `$a` shows as its angle does.
+            const inDegrees = flagOr(r.table, c, "inDegrees", false);
             const exprProp = inDegrees ? "degreesExpr" : "radiansExpr";
             const expr = r.table.cell(c, exprProp);
             const measure =
