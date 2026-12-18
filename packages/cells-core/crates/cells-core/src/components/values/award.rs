@@ -28,7 +28,7 @@ component! {
         matchPartial: echo("false"),
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),
-        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),
         allowedErrorInNumbers: echo("0"),

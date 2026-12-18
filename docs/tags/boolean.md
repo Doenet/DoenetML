@@ -804,10 +804,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3535"
-        reason: "a boolean has no comparison-setting properties, and caseInsensitiveMatch and numSignErrorsMatched are not read"
+        reason: "caseInsensitiveMatch and numSignErrorsMatched are not read"
         fails:
             - "after the load: shows"
-            - "is [null]"
             - "unexpected error cells-unsupported-attribute"
 ```
 

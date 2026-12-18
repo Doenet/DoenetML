@@ -74,7 +74,7 @@ component! {
         symbolicEquality: echo("false"),
         forceFullCheckWorkButton: echo("false"),
         forceSmallCheckWorkButton: echo("false"),
-        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
         expandOnCompare: echo("false"),
         unorderedCompare: echo("false"),
         matchByExactPositions: echo("false"),

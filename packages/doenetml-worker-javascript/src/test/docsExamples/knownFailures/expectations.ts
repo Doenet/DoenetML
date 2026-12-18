@@ -83,14 +83,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unsupported-attribute at "<boolean caseInsensitiveMatch>',
             ],
         },
-        "reference/boolean.mdx#6c0999307b": {
-            ref: "#3535",
-            reason: "a boolean has no comparison-setting properties",
-            fails: [
-                "after the load: shows",
-                "unexpected error cells-unknown-prop",
-            ],
-        },
         "reference/boolean.mdx#97298e6268": {
             ref: "#3535",
             reason: "a boolean has no text property",
@@ -109,11 +101,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/boolean.mdx#e4a65d2128": {
             ref: "#3535",
-            reason: "a boolean has no comparison-setting properties, and allowedErrorInNumbers isn't read between two numbers: false",
-            fails: [
-                "after the load: shows",
-                "unexpected error cells-unknown-prop",
-            ],
+            reason: "allowedErrorInNumbers isn't read between two numbers: false",
+            fails: ["after the load: shows"],
         },
         "reference/math.mdx#ff8fb21b36": {
             ref: "#3490",
