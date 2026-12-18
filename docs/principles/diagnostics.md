@@ -1171,6 +1171,12 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
+    cells:
+        ref: "#3075"
+        reason: "the keyword's error is marked at the whole tag"
+        fails:
+            - 'after the load: no error at "type=\"banana\""'
+            - 'after the load: unexpected error doenet-e0099 at "<list type=\"banana\">1 2</list>"'
 ```
 
 ```yaml case

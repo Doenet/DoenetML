@@ -1486,8 +1486,7 @@ impl Reader<'_> {
             return Err(Error::Banned(format!(
                 "'{}' must be written as a literal value, not with a reference",
                 decl.name
-            ))
-            .at_attr(self.dast.attr_name(a)));
+            )));
         }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).

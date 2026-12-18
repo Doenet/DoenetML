@@ -1042,9 +1042,9 @@ expectedFailures:
         reason: "unordered written as a reference is refused, cells-banned"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "unordered=\"$b\""'
+            - 'after the load: unexpected error cells-banned at "<math name=\"d\"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "unordered=\"$b\""'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math name=\"d\"'
 ```
 
 ## In a graph

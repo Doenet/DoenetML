@@ -201,16 +201,6 @@ pub enum Error {
     /// component children, without naming which.
     #[error("'${0}' names an iteration with {1} component children, so it needs a child name")]
     AmbiguousIteration(String, usize),
-    /// `error`, about attribute `attr` of the element it is reported at:
-    /// a viewer marks that attribute (DIAGNOSTICS-1.1). Its code and its
-    /// message are `error`'s.
-    #[error("{error}")]
-    AtAttr {
-        /// The attribute's name, as written.
-        attr: String,
-        /// What is wrong with it.
-        error: Box<Error>,
-    },
     /// A `<collect>`'s `componentType` is not a known tag.
     #[error("<collect> componentType '{0}' is not a known tag")]
     BadCollectType(String),

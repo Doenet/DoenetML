@@ -415,6 +415,13 @@ doenetML: <text name="p">x</text><sort sortByProp="$p"><point>(2,1)</point><poin
 expect:
     diagnostics:
         - { level: error, marks: sortByProp="$p", code: doenet-e0090 }
+expectedFailures:
+    cells:
+        ref: "#3163"
+        reason: "the error is at the whole tag, not the attribute"
+        fails:
+            - 'after the load: no error at "sortByProp=\"$p\""'
+            - 'after the load: unexpected error cells-banned at "<sort sortByProp=\"$p\"><point>(2,1)</'
 ```
 
 ```yaml case
@@ -429,6 +436,12 @@ expectedFailures:
         reason: "componentType takes a reference, matched as the document runs"
         fails:
             - 'after the load: no error at "componentType=\"$t\""'
+    cells:
+        ref: "#3163"
+        reason: "the error is at the whole tag, not the attribute"
+        fails:
+            - 'after the load: no error at "componentType=\"$t\""'
+            - 'after the load: unexpected error cells-bad-collect at "<collect componentType=\"$t\"'
 ```
 
 ```yaml case
@@ -443,6 +456,12 @@ expectedFailures:
         reason: "selectMultiple takes a reference"
         fails:
             - 'after the load: no error at "selectMultiple=\"$b\""'
+    cells:
+        ref: "#3163"
+        reason: "the error is at the whole tag, not the attribute"
+        fails:
+            - 'after the load: no error at "selectMultiple=\"$b\""'
+            - 'after the load: unexpected error cells-banned at "<choiceInput selectMultiple=\"$b\"><'
 ```
 
 ```yaml case
@@ -467,9 +486,15 @@ expectedFailures:
             - 'after the load: no error at "functionSymbols=\"$f\""'
     cells:
         ref: "#3482"
-        reason: "the error is at the attribute, but the math isn't made"
+        reason: "the error is at the whole tag, and the math isn't made"
         fails:
             - "after the load: shows"
+            - 'after the load: no error at "format=\"$t\""'
+            - 'after the load: no error at "splitSymbols=\"$b\""'
+            - 'after the load: no error at "functionSymbols=\"$f\""'
+            - 'after the load: unexpected error cells-banned at "<math format=\"$t\">'
+            - 'after the load: unexpected error cells-banned at "<math splitSymbols=\"$b\">'
+            - 'after the load: unexpected error cells-banned at "<math functionSymbols=\"$f\">'
 ```
 
 ```yaml case

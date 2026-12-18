@@ -822,14 +822,10 @@ impl<'a> Outlining<'a> {
                 return Ok(());
             }
             Some(Settle::CollectsByAttr(attr, _)) => {
-                // Written with a reference, it is the attribute's error.
-                let text = match d.attr(el, attr) {
-                    Some(a) => self
-                        .rd()
-                        .attr_text(a)
-                        .ok_or_else(|| Error::BadCollect.at_attr(d.attr_name(a)))?,
-                    None => return Err(Error::BadCollect),
-                };
+                let text = d
+                    .attr(el, attr)
+                    .and_then(|a| self.rd().attr_text(a))
+                    .ok_or(Error::BadCollect)?;
                 ComponentType::from_tag(text.trim())
                     .filter(|k| k.copyable())
                     .ok_or_else(|| Error::BadCollectType(text.trim().into()))?

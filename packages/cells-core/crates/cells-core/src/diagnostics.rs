@@ -50,10 +50,6 @@ pub struct Diagnostic {
     /// document as a whole (a cycle).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub node: Option<NodeId>,
-    /// The attribute of the element at `node` the diagnostic is about,
-    /// by name (`type`): a viewer marks that attribute, not the whole tag.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub attr: Option<String>,
     /// The values that fill the coded message's blanks, for a caller that
     /// renders the code in another language.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -69,7 +65,6 @@ impl Diagnostic {
             code: error.code(),
             message: error.to_string(),
             node,
-            attr: error.attr().map(str::to_string),
             args: BTreeMap::new(),
         }
     }
@@ -82,7 +77,6 @@ impl Diagnostic {
             code,
             message,
             node,
-            attr: None,
             args: BTreeMap::new(),
         }
     }
@@ -95,7 +89,6 @@ impl Diagnostic {
             code,
             message,
             node,
-            attr: None,
             args: BTreeMap::new(),
         }
     }
@@ -115,7 +108,6 @@ impl Diagnostic {
             code,
             message,
             node: Some(node),
-            attr: None,
             args,
         }
     }
@@ -150,7 +142,6 @@ impl Diagnostic {
             code: code.unwrap_or("cells-parse-error"),
             message: e.message.clone(),
             node: Some(e.node),
-            attr: None,
             args,
         }
     }
@@ -217,29 +208,11 @@ pub(crate) fn sort(list: &mut [Diagnostic]) {
 }
 
 impl Error {
-    /// The attribute the error is about, when it names one
-    /// ([`Error::AtAttr`]).
-    pub fn attr(&self) -> Option<&str> {
-        match self {
-            Error::AtAttr { attr, .. } | Error::BadValue { attr, .. } => Some(attr),
-            _ => None,
-        }
-    }
-
-    /// `self`, about attribute `attr` ([`Error::AtAttr`]).
-    pub fn at_attr(self, attr: &str) -> Error {
-        Error::AtAttr {
-            attr: attr.to_string(),
-            error: Box::new(self),
-        }
-    }
-
     /// The code of the diagnostic an error becomes: a `doenet-` code where
     /// the registry names the same situation, a `cells-` code otherwise.
     pub fn code(&self) -> &'static str {
         use Error::*;
         match self {
-            AtAttr { error, .. } => error.code(),
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
             // component-type-invalid
