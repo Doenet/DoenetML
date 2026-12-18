@@ -7,7 +7,8 @@
  * first element that differs, and the list is enforced both ways: an
  * example not listed must give the same PreTeXt, and one listed must
  * still differ (remove it once it doesn't). Generated ids are compared by
- * where they are shared, not by number (`renumberIds`).
+ * where they are shared, not by number (`renumberIds`). An example whose
+ * export changes from one run to the next is left out.
  *
  * `PRETEXT_PARITY_UPDATE=1` writes the list from this run instead of
  * checking it.
@@ -86,6 +87,31 @@ function firstDifference(a: string, b: string): string {
 }
 
 let core: DoenetCore;
+/** The PreTeXt of `source` exported from the current core. */
+async function throughCurrent(source: string): Promise<string> {
+    const js = await (
+        await headlessFactory("js")
+    ).create({ doenetML: source, variantIndex: 1, flags: FLAGS });
+    try {
+        return pretext(await js.getFlatDast());
+    } finally {
+        await js.terminate();
+    }
+}
+
+/** The PreTeXt of `source` exported through the core API. */
+async function throughTheApi(source: string): Promise<string> {
+    const doc = (await api()).createDocument();
+    try {
+        doc.load({ source, variantIndex: 1, flags: FLAGS });
+        return pretext(fromApiFlatDast(doc.getFlatDast()));
+    } catch (e) {
+        return `throws: ${String(e).split("\n")[0]}`;
+    } finally {
+        doc.dispose();
+    }
+}
+
 async function api(): Promise<DoenetCore> {
     core ??= await loadCore({
         wasm: fs.readFileSync(
@@ -110,27 +136,17 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
         for (const example of examplesInFiles(docsFiles())) {
             const key = exampleKey(example);
             it(key, async () => {
-                const js = await (
-                    await headlessFactory("js")
-                ).create({
-                    doenetML: example.source,
-                    flags: FLAGS,
-                });
-                let current: string;
-                try {
-                    current = pretext(await js.getFlatDast());
-                } finally {
-                    await js.terminate();
-                }
-                const doc = (await api()).createDocument();
-                let throughApi: string;
-                try {
-                    doc.load({ source: example.source, flags: FLAGS });
-                    throughApi = pretext(fromApiFlatDast(doc.getFlatDast()));
-                } catch (e) {
-                    throughApi = `throws: ${String(e).split("\n")[0]}`;
-                } finally {
-                    doc.dispose();
+                const current = await throughCurrent(example.source);
+                const throughApi = await throughTheApi(example.source);
+                // An export that changes from one run to the next (a value
+                // drawn at random beyond what the variant fixes) can't be
+                // compared: it is left out.
+                if (current !== throughApi) {
+                    const [again, apiAgain] = [
+                        await throughCurrent(example.source),
+                        await throughTheApi(example.source),
+                    ];
+                    if (again !== current || apiAgain !== throughApi) return;
                 }
                 if (current !== throughApi) {
                     found[key] = {

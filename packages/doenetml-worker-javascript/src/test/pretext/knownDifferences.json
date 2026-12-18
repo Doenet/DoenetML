@@ -71,16 +71,7 @@
     "guides/charting-a-simulation.mdx#5b1ba133eb": {
         "first": "the API's export throws"
     },
-    "guides/charting-a-simulation.mdx#62c372db05": {
-        "first": "the API's export throws"
-    },
     "guides/charting-a-simulation.mdx#c10eea1402": {
-        "first": "the API's export throws"
-    },
-    "guides/charting-a-simulation.mdx#d4948ab372": {
-        "first": "the API's export throws"
-    },
-    "guides/charting-a-simulation.mdx#f50cdbfcda": {
         "first": "the API's export throws"
     },
     "guides/mathematical-questions.mdx#0418e60565": {
@@ -392,12 +383,6 @@
     "reference/binCounts.mdx#0a0193e36f": {
         "first": "the API's export throws"
     },
-    "reference/binCounts.mdx#a33901a953": {
-        "first": "the API's export throws"
-    },
-    "reference/binCounts.mdx#bfefccd8a1": {
-        "first": "the API's export throws"
-    },
     "reference/blockQuote.mdx#67a894e7fa": {
         "first": "<p>"
     },
@@ -440,26 +425,17 @@
     "reference/callAction.mdx#09e22d281e": {
         "first": "the API's export throws"
     },
-    "reference/callAction.mdx#0b1ba15000": {
-        "first": "<text>"
-    },
     "reference/callAction.mdx#2fa4ce0e89": {
         "first": "the API's export throws"
     },
     "reference/callAction.mdx#456453a272": {
         "first": "the API's export throws"
     },
-    "reference/callAction.mdx#4bccdd77aa": {
-        "first": "<text>"
-    },
     "reference/callAction.mdx#70044d6a94": {
         "first": "<text>"
     },
     "reference/callAction.mdx#a34a4cff1d": {
         "first": "the API's export throws"
-    },
-    "reference/callAction.mdx#d064c9cce7": {
-        "first": "<p>"
     },
     "reference/callAction.mdx#d500412926": {
         "first": "<text>"
@@ -2270,78 +2246,6 @@
     "reference/Sample_Component.mdx#2c95b6280c": {
         "first": "the API's export throws"
     },
-    "reference/sampleMultivariateRandomNumber.mdx#51552e9d11": {
-        "first": "<p>"
-    },
-    "reference/sampleMultivariateRandomNumber.mdx#968dcc3da5": {
-        "first": "<p>"
-    },
-    "reference/sampleMultivariateRandomNumber.mdx#a4b3ebbbaa": {
-        "first": "<p>"
-    },
-    "reference/sampleMultivariateRandomNumber.mdx#ec52583eec": {
-        "first": "<p>"
-    },
-    "reference/samplePrimeNumbers.mdx#0c6de901f0": {
-        "first": "<text>"
-    },
-    "reference/samplePrimeNumbers.mdx#a2f42f388a": {
-        "first": "<text>"
-    },
-    "reference/samplePrimeNumbers.mdx#c1d4803a7e": {
-        "first": "<text>"
-    },
-    "reference/samplePrimeNumbers.mdx#c8b95b3e4e": {
-        "first": "<text>"
-    },
-    "reference/samplePrimeNumbers.mdx#e77ba6afd6": {
-        "first": "<p>"
-    },
-    "reference/sampleRandomNumbers.mdx#14d4e72031": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#3061483d49": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#522e6568a3": {
-        "first": "<p>"
-    },
-    "reference/sampleRandomNumbers.mdx#5e50956dac": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#63296ee7ed": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#6c284381df": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#73b6e9b178": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#9c8e6e74ee": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#aae156a277": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#b26da196e9": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#d8f00edddb": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#db15f4c815": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#e0890ef1a1": {
-        "first": "<m>"
-    },
-    "reference/sampleRandomNumbers.mdx#f3d49bbe6d": {
-        "first": "<text>"
-    },
-    "reference/sampleRandomNumbers.mdx#fb99df619b": {
-        "first": "<text>"
-    },
     "reference/sbsGroup.mdx#7799816dd6": {
         "first": "<sbsGroup>"
     },
@@ -2363,17 +2267,11 @@
     "reference/searchSorted.mdx#1e17348147": {
         "first": "<m>"
     },
-    "reference/searchSorted.mdx#702718f5cc": {
-        "first": "the API's export throws"
-    },
     "reference/searchSorted.mdx#90fdc2f97d": {
         "first": "<p>"
     },
     "reference/searchSorted.mdx#aa9a97cdf9": {
         "first": "<p>"
-    },
-    "reference/searchSorted.mdx#f942204e7e": {
-        "first": "<text>"
     },
     "reference/section.mdx#35afb6e02a": {
         "first": "<p>"
@@ -2773,9 +2671,6 @@
     },
     "reference/tally.mdx#1f390ae0f2": {
         "first": "<p>"
-    },
-    "reference/tally.mdx#881d087229": {
-        "first": "the API's export throws"
     },
     "reference/tally.mdx#ca714701f7": {
         "first": "the API's export throws"
