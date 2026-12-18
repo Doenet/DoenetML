@@ -586,7 +586,8 @@ operand `2+2+` or `x+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks=
 its place. It may follow a value. An operator written in the DoenetML with nothing on one side, such
 as `<math>8/</math>`, `2+`, `x^` or `x+=`, is a warning at the math, as it is likely a typo; one typed
 by a reader into an input gives no diagnostic (DIAGNOSTICS-2.2). An empty pair of brackets, the `()`
-in `2+()+5` or the empty entry in `(,]`, is a blank written on purpose: no diagnostic.
+in `2+()+5` or the empty entry in `(,]`, is a blank written on purpose: no diagnostic. A `<number>`
+warns at any blank written in it, as its value can't hold one (number.content).
 
 ```yaml case
 name: missing parts are shown as blanks, unless displayBlanks is false

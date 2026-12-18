@@ -26,7 +26,8 @@ names the principle:
   (COPIES-1.5);
 - an input bound to a number shows it and changes it (INTERACTION-1.1), back through a formula
   (INTERACTION-1.3), or snaps back (INTERACTION-2.2); a number refuses an entry that isn't a number,
-  and an integer takes a number that isn't an integer rounded (INTERACTION-1.1);
+  and an integer takes a number that isn't an integer rounded, from an input (INTERACTION-1.1) or
+  an `<updateValue>` (ACTIONS-1.3);
 - a number in a graph is placed at its anchor as a math is (math.anchor).
 
 What a number is beyond the clear cases (complex values, infinities, exact rationals, and which
@@ -48,13 +49,15 @@ expression is, at full precision, so `<number>1+1</number>` is 2, `<number>2 3</
 it is an operand (VALUES-1.5): `<number><math>5+<math>3</math></math></number>` is 8. An expression
 with no number, such as `x+1` or a relation `x>y`, is `NaN` (VALUES-2.8), and so is a `<number>`
 with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A missing operand, as in
-`<number>8/</number>`, is a blank in the expression, as in a math (math.display-blanks), so the
-number is a blank, `＿` (VALUES-2.3). An operator with nothing on one side written in the DoenetML,
-as here, is a warning at the number; typed by a reader into an input the number reads, it gives no
-diagnostic (DIAGNOSTICS-2.2); and an empty pair of brackets, `<number>2+()+5</number>`, is a blank
-written on purpose, with no diagnostic. A `<number>` written inside a `<math>` is one operand of it,
-its value (VALUES-1.5): `<math>x+<number>3</number></math>` is `x + 3`. An extend of a number is the
-same number (REFERENCES-1.2).
+`<number>8/</number>`, or an empty pair of brackets, as in `<number>2+()+5</number>` or
+`<number>()</number>`, is a blank in the expression, as in a math (math.display-blanks), so the
+number is a blank, `＿` (VALUES-2.3). Any blank written in a number's content in the DoenetML is a
+warning at the number, since a number's value can't hold a blank (DIAGNOSTICS-2.2). This differs
+from a `<math>`, which warns only at an operator with nothing on one side and takes empty brackets
+as a blank written on purpose (math.display-blanks). A blank typed by a reader into an input the
+number reads gives no diagnostic: the reader's entry decided it. A `<number>` written inside a
+`<math>` is one operand of it, its value (VALUES-1.5): `<math>x+<number>3</number></math>` is
+`x + 3`. An extend of a number is the same number (REFERENCES-1.2).
 
 ```yaml case
 name: a number is its content evaluated
@@ -105,21 +108,21 @@ expectedFailures:
 ```
 
 ```yaml case
-name: empty brackets written in a number are a blank, with no diagnostic
-doenetML: <p><number>2+()+5</number>|<number>()</number></p>
-expect: { shows: "＿|＿" }
+name: empty brackets written in a number are a blank and a warning
+doenetML: <p><number>2+()+5</number>|<number>()</number>|<number>2+5</number></p>
+expect:
+    shows: "＿|＿|7"
+    diagnostics:
+        - { level: warning, marks: <number>2+()+5</number>, code: cells-bad-math }
+        - { level: warning, marks: <number>()</number>, code: cells-bad-math }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "a number computed from a blank is NaN"
+        ref: "#3509"
+        reason: "NaN (#3210), with no warning"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3509"
-        reason: "a warning, cells-bad-math, at each number"
-        fails:
-            - 'after the load: unexpected warning cells-bad-math at "<number>2+()+5</number>"'
-            - 'after the load: unexpected warning cells-bad-math at "<number>()</number>"'
+            - 'after the load: no warning at "<number>2+()+5</number>"'
+            - 'after the load: no warning at "<number>()</number>"'
 ```
 
 ```yaml case
@@ -448,20 +451,49 @@ name: an input bound to a number counting one boolean writes it back
 doenetML: |
     <boolean name="b">true</boolean><number name="n" convertBoolean>$b</number><mathInput name="mi">$n</mathInput>
     <number name="f" convertBoolean fixed>$b</number><mathInput name="mif">$f</mathInput>
-expect: { shows: "true 1 [1] 1 [1]" }
+expect:
+    shows: "true 1 [1] 1 [1]"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mif">$f</mathInput>', quotes: ["$f"] }
 steps:
     - do: typeMath
       name: mi
       value: "0"
-      expect: { shows: "false 0 [0] 0 [0]" }
+      expect:
+          shows: "false 0 [0] 0 [0]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mif">$f</mathInput>', quotes: ["$f"] }
     - do: typeMath
       name: mi
       value: "1"
-      expect: { shows: "true 1 [1] 1 [1]" }
+      expect:
+          shows: "true 1 [1] 1 [1]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mif">$f</mathInput>', quotes: ["$f"] }
     - do: typeMath
       name: mif
       value: "0"
-      expect: { shows: "true 1 [1] 1 [1]" }
+      expect:
+          shows: "true 1 [1] 1 [1]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mif">$f</mathInput>', quotes: ["$f"] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the input bound to the fixed number: it snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mif\">$f</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the input bound to the fixed number: it snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mif\">$f</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
 ```
 
 ```yaml case
@@ -567,7 +599,8 @@ a blank (VALUES-2.3). The value it takes for a blank with `valueOnBlank` is roun
 of it is the same integer. It has a number's display settings, meaning the same (number.display):
 `<integer displayDigits="2">12345</integer>` shows `12000`, and `displayDecimals="-2"` shows
 `12300`. An input bound to it takes a number that isn't an integer rounded, and shows it rounded
-(INTERACTION-1.1).
+(INTERACTION-1.1), and an `<updateValue>` with such a number as its `newValue` sets it rounded
+(ACTIONS-1.3).
 
 ```yaml case
 name: an integer rounds to the nearest whole number, a half up
