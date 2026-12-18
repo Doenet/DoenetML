@@ -145,11 +145,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"bool2\\" asToggleButton',
             ],
         },
-        "reference/booleanInput.mdx#b44ef20e69": {
-            ref: "#2984",
-            reason: "no label property from labelIsName",
-            fails: ["after the load: $CheckMe.label is"],
-        },
         "reference/booleanInput.mdx#680eddf878": {
             ref: "#2982",
             reason: "disabled is an unsupported attribute on a boolean input: an error box beside it",
@@ -183,18 +178,16 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/booleanInput.mdx#945052cfb5": {
-            ref: "#2995, #2984, #3611",
-            reason: "asToggleButton is unsupported, and a boolean input has no prefill, asToggleButton, labelIsName or label property",
+            ref: "#2995, #3611",
+            reason: "asToggleButton is unsupported, and a boolean input has no prefill, asToggleButton or labelIsName property",
             fails: [
                 "after the load: $CheckMe.prefill is",
                 "after the load: $CheckMe.asToggleButton is",
                 "after the load: $CheckMe.labelIsName is",
-                "after the load: $CheckMe.label is",
                 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\\"CheckMe\\"',
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.prefill"',
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.asToggleButton"',
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.labelIsName"',
-                'after the load: unexpected error cells-unknown-prop at "$CheckMe.label"',
             ],
         },
         "reference/math.mdx#ff8fb21b36": {
@@ -613,11 +606,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/textInput.mdx#56c274d99f": {
-            ref: "#2984, #3616",
-            reason: "no label property from labelIsName; filled on a regular polygon is an unsupported attribute",
+            ref: "#3616",
+            reason: "filled on a regular polygon is an unsupported attribute",
             fails: [
-                "after the load: $shape.label is",
-                "after the load: $Hi.label is",
                 'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon numSides=\\"3\\"',
             ],
         },

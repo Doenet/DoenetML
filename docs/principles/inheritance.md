@@ -2571,13 +2571,6 @@ expect:
         - { ref: $color.label, value: color }
         - { ref: $agree.label, value: I agree }
         - { ref: $again.label, value: I agree }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "no label property from labelIsName, nor on an extend"
-        fails:
-            - "after the load: $color.label is"
-            - "after the load: $again.label is"
 ```
 
 ```yaml case
@@ -2602,11 +2595,8 @@ expectedFailures:
             - "after the load: $x2Go.label is"
     cells:
         ref: "#2984"
-        reason: "no label property from labelIsName"
+        reason: "a run of capitals, and a digit, aren't split as the current core splits them"
         fails:
-            - "after the load: $AnInput.label is"
-            - "after the load: $my_input.label is"
-            - "after the load: $snake_Case_x.label is"
             - "after the load: $ABCdef.label is"
             - "after the load: $aBC.label is"
             - "after the load: $x2Go.label is"
