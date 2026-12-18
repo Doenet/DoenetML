@@ -86,6 +86,13 @@ spec! {
         expect { "t.numDimensions" = 3, "p.numDimensions" = 2, "s.numDimensions" = 1 }
     }
 
+    // LISTS-1.7: a list in brackets is its items, beside other entries.
+    case "a list in a tuple is its items" {
+        doenet r#"<list name="l">1 2</list><math name="a">($l, 7)</math>
+                  <math name="b">{$l}</math><math name="d">(0, $l)</math>"#;
+        expect { "a.expr" = "(1, 2, 7)", "b.expr" = "{1, 2}", "d.expr" = "(0, 1, 2)" }
+    }
+
     case "format=latex reads LaTeX" {
         doenet r#"<math name="m" format="latex">\frac{x}{z}</math>
                   <math name="h" format="latex">\frac{1}{2}</math>

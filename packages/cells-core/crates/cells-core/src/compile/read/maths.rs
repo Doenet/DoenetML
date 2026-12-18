@@ -593,6 +593,15 @@ impl SourceReader<'_> {
         }
         let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
         let parts = expr::tuple_entries(&toks).expect("a tuple's entries, resolved");
+        // An entry that is a whole list is its items, as many as it holds
+        // (LISTS-1.7, `($l, 7)`): one expression, not a cell per entry.
+        let spliced = parts.iter().any(|part| {
+            matches!(part.as_slice(), [Token::Cell(p)]
+                if self.ref_value_kind(ar, t, *p) == Some(ValueKind::List))
+        });
+        if spliced {
+            return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
+        }
         let mut entries = Vec::with_capacity(parts.len());
         for part in &parts {
             let id = self.parse_tokens(ar, part, mt.src())?;
