@@ -137,13 +137,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "[graph] [false] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -949,13 +942,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "[graph] [false] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
