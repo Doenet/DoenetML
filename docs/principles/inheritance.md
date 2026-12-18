@@ -2515,6 +2515,25 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: an input's label is its label child, or its name with labelIsName, and an extend shows its source's
+doenetML: <textInput name="ti"><label>Type something</label></textInput><textInput name="color" labelIsName/><booleanInput name="agree"><label>I agree</label></booleanInput><booleanInput name="again" extend="$agree"/>
+expect:
+    shows: "[] [] [false] [false]"
+    references:
+        - { ref: $ti.label, value: Type something }
+        - { ref: $color.label, value: color }
+        - { ref: $agree.label, value: I agree }
+        - { ref: $again.label, value: I agree }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "no label property from labelIsName, nor on an extend"
+        fails:
+            - "after the load: $color.label is"
+            - "after the load: $again.label is"
+```
+
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
 
 **Rule.** An answer that stops taking submissions (with `disableAfterCorrect`, after one with full

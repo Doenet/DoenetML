@@ -1,0 +1,190 @@
+# `<booleanInput>`
+
+What a `<booleanInput>` does: what it holds, what its properties are, and what `asToggleButton`
+changes. This is a tag spec ([README](README.md)): each statement has an id from what it says,
+`booleanInput.value`, and under it the cases that check it, run on the JavaScript core and the
+cells core. What every input shares is stated by the principles, and checked there, with boolean
+inputs among their cases; a statement here names the principle:
+
+- an input shows the value it is bound to, by a reference child or `bindValueTo` (a child wins),
+  and checking it asks that value to change; a bound input's `prefill` isn't used; a binding that
+  can never write is a warning at the input (INTERACTION-1.1); a change travels back to what the
+  author or reader set (INTERACTION-1.2); a condition runs backward only as INTERACTION-2.2 says,
+  and otherwise the input snaps back; a `<boolean>` bound to it takes the change as boolean.change
+  says;
+- checking or unchecking it enters its value, and `valueChanged` says whether the reader did
+  (INTERACTION-1.8);
+- a number, a math or a text is not a boolean: a boolean input bound to one is bound to a type mix,
+  with a warning (VALUES-1.4);
+- a bare reference to it is its value, and `<booleanInput extend="$bi"/>` is the input again
+  (REFERENCES-1.3);
+- `disabled` and `fixed` take nothing the reader enters (INHERITANCE-1.4), and pass down from
+  containers (INHERITANCE-1.5); its label is its `<label>` child, or its name with `labelIsName`
+  (INHERITANCE-1.9);
+- an `<updateValue>` sets it as an input would (ACTIONS-1.2, ACTIONS-1.3), and `triggerWhen` reads
+  it as any boolean (ACTIONS-1.1); a reload keeps what was checked (SAVING-2.1);
+- in an answer, it makes a boolean answer (ANSWERS-1.3).
+
+Open, and stated nowhere here: what a `<booleanInput>` written with `true` or `false` as its
+content (`<booleanInput>true</booleanInput>`) holds.
+
+A result reads as the principle cases do: `shows` is what the document shows, where a boolean input
+shows as `[true]` when it is checked and `[false]` when it isn't, whatever form it is drawn in, and a
+reference check is a reference's exact `value`.
+
+## The value
+
+### booleanInput.value: a boolean input is checked or not, unchecked unless `prefill` is true
+
+**Statement.** A `<booleanInput>` bound to nothing holds a boolean: `true` while it is checked,
+`false` while it isn't. It starts unchecked, or checked when its `prefill` is `true`, and the reader
+checks and unchecks it. `$bi` and `$bi.value` are the boolean (REFERENCES-1.3), never blank. A reload
+keeps what was checked (SAVING-2.1). A boolean input bound to a value shows that value instead
+(INTERACTION-1.1).
+
+```yaml case
+name: a boolean input starts unchecked, or checked with prefill, and holds what the reader checks
+doenetML: <booleanInput name="bi"/><booleanInput name="bt" prefill="true"/><p name="p">$bi|$bt</p>
+expect:
+    shows: "[false] [true] false|true"
+    references:
+        - { ref: $bi, value: false }
+        - { ref: $bt, value: true }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] [true] true|true" }
+    - do: setBoolean
+      name: bt
+      value: false
+      expect: { shows: "[true] [false] true|false" }
+    - do: reload
+      expect: { shows: "[true] [false] true|false" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "[false] [false] false|false" }
+```
+
+## Properties
+
+### booleanInput.properties: `value` is the boolean, `text` its word in the document's language, and `prefill` what it starts from
+
+**Statement.** `$bi.value` is the boolean, `true` or `false`. `$bi.text` is the word it is shown
+with in a text, in the language of the document, as a `<boolean>`'s `text` is (boolean.text):
+`true` or `false`, and `verdadero` or `falso` in a `<document lang="es">`; its value doesn't change
+with the language. `$bi.prefill` is its `prefill`, `false` where it isn't written
+(PROPERTIES-2.1), whatever the reader checks. `valueChanged` is INTERACTION-1.8's; `label` is
+INHERITANCE-1.9's.
+
+```yaml case
+name: the value is the boolean, the text its word, and prefill stays what was written
+doenetML: <booleanInput name="bi"/><booleanInput name="bt" prefill="true"/><p name="p">$bi.value $bi.text</p>
+expect:
+    shows: "[false] [true] false false"
+    references:
+        - { ref: $bi.value, value: false }
+        - { ref: $bt.value, value: true }
+        - { ref: $bi.text, value: "false" }
+        - { ref: $bi.prefill, value: false }
+        - { ref: $bt.prefill, value: true }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: "[true] [true] true true"
+          references:
+              - { ref: $bi.text, value: "true" }
+              - { ref: $bi.prefill, value: false }
+expectedFailures:
+    cells:
+        ref: "#TBD-input-props"
+        reason: "the value property is 1 or 0, and shows as 1 or 0; a boolean input has no text or prefill property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $bi.value is [0]"
+            - "after the load: $bt.value is [1]"
+            - "after the load: $bi.text is"
+            - "after the load: $bi.prefill is"
+            - "after the load: $bt.prefill is"
+            - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'
+            - "after step 1 (setBoolean): shows"
+            - "after step 1 (setBoolean): $bi.text is"
+            - "after step 1 (setBoolean): $bi.prefill is"
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
+```
+
+```yaml case
+name: the text is in the document's language, and the value isn't
+doenetML: <document lang="es"><booleanInput name="bi" prefill="true"/><p name="p">$bi.text</p></document>
+expect:
+    shows: "[true] verdadero"
+    references:
+        - { ref: $bi, value: true }
+steps:
+    - do: setBoolean
+      name: bi
+      value: false
+      expect:
+          shows: "[false] falso"
+          references:
+              - { ref: $bi, value: false }
+expectedFailures:
+    js:
+        ref: "#3537"
+        reason: "the words stay true and false in a document whose lang is es"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (setBoolean): shows"
+    cells:
+        ref: "#3537"
+        reason: "lang is not read on a document; a boolean input also has no text property (#TBD-input-props)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
+            - 'after the load: unexpected error cells-unknown-prop at "$bi.text"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<document lang=\"es\">'
+            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"'
+```
+
+## Forms
+
+### booleanInput.toggle-button: `asToggleButton` draws it as a button that stays pressed, holding the same value
+
+**Statement.** A boolean input is drawn as a checkbox, or, with `asToggleButton`, as a toggle
+button, pressed while it is `true`. The form changes nothing else: it holds the same boolean, the
+reader changes it the same way, and everything said of a boolean input holds of it.
+`$bi.asToggleButton` says which form it has, `false` where it isn't written (PROPERTIES-2.1).
+
+```yaml case
+name: a toggle button holds a boolean as a checkbox does
+doenetML: <booleanInput name="bi" asToggleButton/><booleanInput name="c"/><p name="p">$bi|$c</p>
+expect:
+    shows: "[false] [false] false|false"
+    references:
+        - { ref: $bi.asToggleButton, value: true }
+        - { ref: $c.asToggleButton, value: false }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] [false] true|false" }
+    - do: reload
+      expect: { shows: "[true] [false] true|false" }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "asToggleButton is an unsupported attribute: an error box, and no property"
+        fails:
+            - "after the load: shows"
+            - "after the load: $bi.asToggleButton is"
+            - "after the load: $c.asToggleButton is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<booleanInput name=\"bi\" asToggleButton/>"'
+```

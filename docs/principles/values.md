@@ -1135,6 +1135,7 @@ asks for the count: `true` is full credit and `false` none.
 | `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, a warning at `$P` |
 | `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
 | `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
+| `<number name="n">1</number><booleanInput>$n</booleanInput>` | shows `1 [false]`, a warning at `$n` |
 | `<text name="t">3</text><boolean>$t > 2</boolean>` | shows `3 false`, a warning at `$t` |
 | `<p hide="TRUE">hi</p><p>shown</p>` | shows `shown` |
 | `<boolean name="b">true</boolean><text>$b</text>` | shows `true true` |
@@ -1153,7 +1154,8 @@ programming notation, not math.
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
-when it isn't zero, with no warning).
+when it isn't zero, with no warning). The cells core reads a number bound to a `<booleanInput>` as a
+boolean, with no warning (#TBD-boolean-input-type-mix).
 
 **Cases.**
 
@@ -1164,6 +1166,25 @@ expect:
     shows: true ＿ + 1
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
+```
+
+```yaml case
+name: a boolean input bound to a number or a text is bound to a type mix, with a warning
+doenetML: <number name="n">1</number><booleanInput name="bi">$n</booleanInput><text name="t">true</text><booleanInput name="bt">$t</booleanInput>
+expect:
+    shows: "1 [false] true [false]"
+    diagnostics:
+        - { level: warning, marks: $n }
+        - { level: warning, marks: $t }
+expectedFailures:
+    cells:
+        ref: "#TBD-boolean-input-type-mix"
+        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is an unsupported error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$n"'
+            - 'after the load: no warning at "$t"'
+            - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
 ```
 
 ```yaml case
