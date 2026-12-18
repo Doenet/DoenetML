@@ -2199,10 +2199,9 @@ expect: { shows: "1, 2 (1, 2) [1, 2] \\{1, 2\\} (1, 2, 7)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a list appended in brackets is not supported"
+        reason: "a list alone in ( ) or [ ] loses its brackets: 1, 2"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($l, 7)</math>"'
 ```
 
 ```yaml case
@@ -2215,11 +2214,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a list appended in brackets is not supported"
+        reason: "an empty list in brackets is the blank, with no info"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "$l"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($l, 7)</math>"'
 ```
 
 ```yaml case
