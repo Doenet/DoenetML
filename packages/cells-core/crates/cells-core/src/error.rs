@@ -138,6 +138,23 @@ pub enum Error {
     /// is boxed too (ADR 0027).
     #[error("'${0}' names a component with an error of its own, so this cannot be planned from it")]
     BoxedReferent(String),
+    /// A reference given whole to a prop takes its value as it is, and its
+    /// type is a text where the prop's is not, or the other way round: a
+    /// `<textInput bindValueTo="$n"/>` of a number (ADR 0076 §4, ADR 0105).
+    /// What a conversion would make of it is not run there.
+    #[error(
+        "`${referent}` is {have}, and {place} takes {want}: it is not converted here, so it is refused"
+    )]
+    ValueDoesNotFit {
+        /// The reference, as written.
+        referent: String,
+        /// Its type, in an author's words ("a <number>").
+        have: String,
+        /// The prop it is given to: "the `value` of a <textInput>".
+        place: String,
+        /// The prop's type, in an author's words.
+        want: String,
+    },
     /// A reference supplies a prop with a different number of cells than the prop
     /// takes.
     #[error(
