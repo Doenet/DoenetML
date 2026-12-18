@@ -715,9 +715,9 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    case "an award outside an answer does nothing: a warning" {
+    case "an award outside an answer does nothing, and gets no warning" {
         doenet r#"<award>x</award>"#;
-        diagnostics["doenet-w0107"]
+        diagnostics[]
     }
 
     case "refused: an award with both a when and content" {

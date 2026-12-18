@@ -525,8 +525,11 @@ impl<'a> Planning<'a> {
             return Err(Error::Unsupported(component_type.free_owned_refusal()));
         };
         // What a container that never renders (a `<setup>`) holds is there
-        // for references to copy, not placed: nothing to report.
-        let held = row.component_type.renders() == crate::components::Renders::Never;
+        // for references to copy, not placed: nothing to report. Nor is an
+        // award outside an answer, which a copy may write into one
+        // (ANSWERS-2.2).
+        let held = row.component_type.renders() == crate::components::Renders::Never
+            || component_type.plays(Role::Award);
         let (tag, parent_tag) = (component_type.tag(), row.component_type.tag());
         let used_by = match component_type.def().owner {
             Some(owner) => {
@@ -808,8 +811,9 @@ mod tests {
     use crate::testing::dast::{document, el, load, mac};
 
     /// An owned type standing free does nothing: a warning
-    /// (`doenet-w0107`) naming what uses it, a constraint a point, an
-    /// award an answer. A case, which only its choice makes, is refused.
+    /// (`doenet-w0107`) naming what uses it, a constraint a point. An award
+    /// gets none (ANSWERS-2.2, tested in `tests/diagnostics.rs`). A case,
+    /// which only its choice makes, is refused.
     #[test]
     fn a_free_owned_element_is_a_warning() {
         for (free, code, said) in [
@@ -817,11 +821,6 @@ mod tests {
                 el("constrainTo").child(mac("c")),
                 "doenet-w0107",
                 "`<constrainTo>` does nothing inside `<document>`: only a `<point>` uses it",
-            ),
-            (
-                el("award").text("1"),
-                "doenet-w0107",
-                "`<award>` does nothing inside `<document>`: only an `<answer>` uses it",
             ),
             (
                 el("case").child(el("number").text("1")),
