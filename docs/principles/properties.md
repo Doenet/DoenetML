@@ -612,14 +612,6 @@ expect: { shows: 2.2 2 2 }
 name: a component that shows no number has neither number
 doenetML: <section name="b"><proof name="pr">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>
 expect: { shows: "x [＿] [＿]" }
-expectedFailures:
-    cells:
-        ref: "#2994"
-        reason: "a proof has no ownNumber or sectionNumber property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$pr.ownNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pr.sectionNumber"'
 ```
 
 ```yaml case
