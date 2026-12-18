@@ -119,10 +119,10 @@ expect:
 ### text.values: a boolean, a number or a math in a text is written as its text
 
 **Statement.** A value written in a text, or read there by reference, is written into it as text:
-a boolean as its word, `true` or `false` (VALUES-1.4; in the document's language, boolean.text), a
-number as its digits (`<text><number>5-2</number></text>` is `3`), a math as its expression in text
-notation (`<text><math>5-2</math></text>` is `5 - 2`, `<math simplify>x+x</math>` `2 x`), a point
-as its coordinates and a vector as its displacement (VALUES-1.1). A number or a math that is the
+a boolean as its word, `true` or `false`, whatever the document's language (VALUES-1.4,
+boolean.text), a number as its digits (`<text><number>5-2</number></text>` is `3`), a math as its
+expression in text notation (`<text><math>5-2</math></text>` is `5 - 2`, `<math simplify>x+x</math>`
+`2 x`), a point as its coordinates and a vector as its displacement (VALUES-1.1). A number or a math that is the
 whole content keeps its display settings (VALUES-2.1). Beside other content too, a number or a math
 is written as it is shown (#3582): a number with its display rounding (`a <number>1/3</number>` is
 `a 0.333`, and with `displayDecimals="1"` `0.6666` is `0.7`), and a math as its `text`, the same as
@@ -390,7 +390,7 @@ expect:
 expectedFailures:
     js:
         ref: "#3583"
-        reason: "split at every comma, brackets or not: (a, b), c is (a, b), and c; an empty text has one item"
+        reason: "split at every comma, brackets or not: `(a, b), c` is three items, `(a`, `b)` and `c`; an empty text has one item"
         fails:
             - "after the load: $b.numListItems is"
             - "after the load: $b.list[1] is"
