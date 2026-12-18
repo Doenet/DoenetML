@@ -33,7 +33,9 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
   dimension, INTERACTION-1.6; another count, INTERACTION-1.7) snaps back whole, with no diagnostic:
   the reader's entry decided it, not the DoenetML.
 - **A value refuses an entry it can't hold.** A `<number>` refuses an entry that isn't a number,
-  and so does an `<integer>`: the input snaps back, and nothing changes. A blank entry is refused
+  and so does an `<integer>`, and a `<boolean>` refuses a text that isn't one of its words (`true`
+  or `false` in any case, or their words in the document's language: [its spec](../tags/boolean.md)):
+  the input snaps back, and nothing changes. A `<number>` or an `<integer>` refuses a blank entry
   too: a bound input writes a number or nothing. There is no diagnostic: the reader's entry decided
   it. An `<integer>` takes a number that isn't an integer rounded to the nearest integer, as it
   rounds its content, and the input shows it rounded.
@@ -69,7 +71,10 @@ likely a mistake; one that only shows a value says so with `disabled`.
 REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
-#3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`).
+#3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
+#3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
+it, written to a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a text input as nothing, or `document`,
+and takes `1` and `0`, not the words).
 
 **Cases.**
 
@@ -1516,6 +1521,47 @@ steps:
       expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
 ```
 
+```yaml case
+name: "a comparison of numbers doesn't run backward: a warning, and the input snaps back"
+doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><booleanInput name="ci">$c</booleanInput><booleanInput name="free"/>
+expect:
+    shows: "[5] true [true] [false]"
+    diagnostics:
+        - level: warning
+          marks: <booleanInput name="ci">$c</booleanInput>
+          quotes: [$c]
+steps:
+    - do: setBoolean
+      name: ci
+      value: false
+      expect:
+          shows: "[5] true [true] [false]"
+          diagnostics:
+              - level: warning
+                marks: <booleanInput name="ci">$c</booleanInput>
+                quotes: [$c]
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          showsOf:
+              - { name: free, shows: "[true]" }
+          diagnostics:
+              - { level: warning, marks: '<booleanInput name="ci">$c</booleanInput>', quotes: ["$c"] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
+    cells:
+        ref: "#3178"
+        reason: "an info at the input, not a warning"
+        fails:
+            - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
+            - 'unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"ci\">$c</booleanInput>"'
+```
+
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
 
 **Rule.** When one drag or one entry writes the same value through two paths (a point `($a,$a)`, a
@@ -1745,11 +1791,11 @@ the same value. An author who wants the raw entry reads it from the input.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<number name="n">3</number><round name="r">$n</round><mathInput name="mi">$r</mathInput>` | type `3.7` in `mi`: `4 [4]` |
-| `<number name="n">1</number><floor name="f">$n</floor><mathInput name="mi">$f</mathInput>` | type `3.7` in `mi`: `3 [3]` |
-| `<number name="n">1</number><ceil name="c">$n</ceil><mathInput name="mi">$c</mathInput>` | type `3.2` in `mi`: `4 [4]` |
-| `<number name="n">3</number><clampNumber name="c" lowerValue="0" upperValue="5">$n</clampNumber><mathInput name="mi">$c</mathInput>` | type `8` in `mi`: `5 [5]` |
-| `<number name="n">-9</number><abs name="a">$n</abs><mathInput name="mi">$a</mathInput>` | shows `-9 [9]`. Type `7` in `mi`: `7 [7]`, the sign not kept |
+| `<number name="n">3</number><round name="r">$n</round><mathInput name="mi">$r</mathInput>` | type `3.7` in `mi`: `4 4 [4]` |
+| `<number name="n">1</number><floor name="f">$n</floor><mathInput name="mi">$f</mathInput>` | type `3.7` in `mi`: `3 3 [3]` |
+| `<number name="n">1</number><ceil name="c">$n</ceil><mathInput name="mi">$c</mathInput>` | type `3.2` in `mi`: `4 4 [4]` |
+| `<number name="n">3</number><clampNumber name="c" lowerValue="0" upperValue="5">$n</clampNumber><mathInput name="mi">$c</mathInput>` | type `8` in `mi`: `5 5 [5]` |
+| `<number name="n">-9</number><abs name="a">$n</abs><mathInput name="mi">$a</mathInput>` | shows `-9 9 [9]`. Type `7` in `mi`: `7 7 [7]`, the sign not kept |
 | `<number name="n">3</number><slider name="s" from="0" to="10" step="1" bindValueTo="$n"/><mathInput name="mi">$n</mathInput>` | type `3.7` in `mi`: `4 [4]` |
 
 **Why.** Applied twice, each of these operators gives what it gave once, so the value it shows is
@@ -1767,12 +1813,12 @@ unsnapped).
 ```yaml case
 name: an input bound to a round writes the rounded value back
 doenetML: <number name="n">3</number><round name="r">$n</round><mathInput name="mi">$r</mathInput>
-expect: { shows: "3 [3]" }
+expect: { shows: "3 3 [3]" }
 steps:
     - do: typeMath
       name: mi
       value: "3.7"
-      expect: { shows: "4 [4]" }
+      expect: { shows: "4 4 [4]" }
 expectedFailures:
     js:
         ref: "#3220"
@@ -1784,12 +1830,12 @@ expectedFailures:
 ```yaml case
 name: an input bound to a floor writes the floor back
 doenetML: <number name="n">1</number><floor name="f">$n</floor><mathInput name="mi">$f</mathInput>
-expect: { shows: "1 [1]" }
+expect: { shows: "1 1 [1]" }
 steps:
     - do: typeMath
       name: mi
       value: "3.7"
-      expect: { shows: "3 [3]" }
+      expect: { shows: "3 3 [3]" }
 expectedFailures:
     js:
         ref: "#3220"
@@ -1801,12 +1847,12 @@ expectedFailures:
 ```yaml case
 name: an input bound to a ceil writes the ceiling back
 doenetML: <number name="n">1</number><ceil name="c">$n</ceil><mathInput name="mi">$c</mathInput>
-expect: { shows: "1 [1]" }
+expect: { shows: "1 1 [1]" }
 steps:
     - do: typeMath
       name: mi
       value: "3.2"
-      expect: { shows: "4 [4]" }
+      expect: { shows: "4 4 [4]" }
 expectedFailures:
     js:
         ref: "#3220"
@@ -1818,23 +1864,23 @@ expectedFailures:
 ```yaml case
 name: an input bound to a clampNumber writes the clamped value back
 doenetML: <number name="n">3</number><clampNumber name="c" lowerValue="0" upperValue="5">$n</clampNumber><mathInput name="mi">$c</mathInput>
-expect: { shows: "3 [3]" }
+expect: { shows: "3 3 [3]" }
 steps:
     - do: typeMath
       name: mi
       value: "8"
-      expect: { shows: "5 [5]" }
+      expect: { shows: "5 5 [5]" }
 ```
 
 ```yaml case
 name: an input bound to an abs writes the value it shows back, sign not kept
 doenetML: <number name="n">-9</number><abs name="a">$n</abs><mathInput name="mi">$a</mathInput>
-expect: { shows: "-9 [9]" }
+expect: { shows: "-9 9 [9]" }
 steps:
     - do: typeMath
       name: mi
       value: "7"
-      expect: { shows: "7 [7]" }
+      expect: { shows: "7 7 [7]" }
 ```
 
 ```yaml case
