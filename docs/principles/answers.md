@@ -729,11 +729,6 @@ expectedFailures:
         reason: "a section that doesn't aggregate reads creditAchieved 0"
         fails:
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#3163"
-        reason: "a section that doesn't aggregate reads creditAchieved 0"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set

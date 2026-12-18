@@ -260,8 +260,11 @@ fn census() {
     // text input and a math input keep the edit being typed apart from
     // their value (#3277): the edit, the value it was typed over, whether
     // they typed, and `immediateValue` with its two operators, 27 more in
-    // all, a text input's live since its renderer draws it.
-    assert!(golden[0] <= 200 && golden[1] == 375, "{golden:?}");
+    // all, a text input's live since its renderer draws it. A section
+    // that does not aggregate holds its items' credit all the same
+    // (ANSWERS-1.5): `scoring.doenet`'s one more, live, and its progress
+    // is that credit while every item's progress is its credit.
+    assert!(golden[0] <= 201 && golden[1] == 376, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
