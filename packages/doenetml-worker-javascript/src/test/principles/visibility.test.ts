@@ -3,7 +3,7 @@
  * answer information. Each principle case and docs example is loaded on the
  * cells core with every display flag off (no correctness, no feedback, no
  * hints, no solutions), its steps are run, and the flat DAST and every diff
- * the bridge sends are read.
+ * the core API's document sends are read.
  *
  * - **Markers.** Before the load, the text under the source's answer-only
  *   tags becomes a unique marker: what a `<solution>`, a `<givenAnswer>`
@@ -40,10 +40,8 @@ import {
     type DastNodes,
     type DastRoot,
 } from "@doenet/parser";
-import {
-    initCellsCore,
-    loadCellsDocument,
-} from "../../../../doenetml-worker/src/cells/loadCellsCore";
+import { loadCore, type DoenetCore } from "../../../../doenetml-core/src";
+import type { CellsDocument } from "../../../../doenetml-core/src/cells/document";
 import {
     CellsBridge,
     type DisplayFlags,
@@ -249,12 +247,34 @@ type Source = {
     variant?: number;
 };
 
-async function loadUnder(dast: DastRoot, variant?: number) {
-    const bridge = await loadCellsDocument(normalizeDocumentDast(dast), {
-        variant,
+let core: DoenetCore;
+
+/** `dast` loaded through the core API under the exam flags, as its bridge
+ * with the document's flat DAST (`flatDast`) and its renderer actions
+ * (`dispatch`, the call's diff as `payload`), as a viewer is sent them. */
+async function loadUnder(dast: DastRoot, variant?: number): Promise<any> {
+    const doc = core.createDocument() as unknown as CellsDocument;
+    const loaded = doc._loadDast(normalizeDocumentDast(dast), {
+        source: "",
+        flags: EXAM,
+        ...(variant !== undefined ? { variantIndex: variant } : {}),
     });
-    bridge.display = EXAM;
-    return bridge;
+    if (!loaded.ok) throw Error("not loaded");
+    return Object.assign(doc._bridge!, {
+        doc,
+        flatDast() {
+            const root = doc.getFlatDast();
+            const elements: any[] = [];
+            for (const [id, e] of Object.entries(root.elements)) {
+                elements[Number(id)] = e;
+            }
+            return { children: root.children, elements };
+        },
+        dispatch(action: any) {
+            const result = doc._rendererAction(action);
+            return { payload: result.diff?.elements ?? {} };
+        },
+    });
 }
 
 /** How many sources `leaks` loaded with something marked. */
@@ -266,7 +286,7 @@ async function leaks(source: Source): Promise<string[]> {
     const dast = lezerToDast(source.doenetML);
     const marks = mark(dast);
     if (marks.never.size === 0 && marks.groups.length === 0) return [];
-    let bridge: CellsBridge;
+    let bridge: any;
     try {
         bridge = await loadUnder(dast, source.variant);
     } catch {
@@ -325,7 +345,7 @@ async function leaks(source: Source): Promise<string[]> {
             );
         }
     } finally {
-        bridge.core.free();
+        bridge.doc.dispose();
     }
     return [...new Set(out)];
 }
@@ -410,7 +430,7 @@ function reverseShuffled(dast: DastRoot): boolean {
 async function orderRecoverable(source: Source): Promise<boolean | undefined> {
     const reversedDast = lezerToDast(source.doenetML);
     if (!reverseShuffled(reversedDast)) return undefined;
-    let a: CellsBridge, b: CellsBridge;
+    let a: any, b: any;
     try {
         a = await loadUnder(lezerToDast(source.doenetML), source.variant);
     } catch {
@@ -419,7 +439,7 @@ async function orderRecoverable(source: Source): Promise<boolean | undefined> {
     try {
         b = await loadUnder(reversedDast, source.variant);
     } catch {
-        a.core.free();
+        a.doc.dispose();
         return undefined;
     }
     try {
@@ -446,8 +466,8 @@ async function orderRecoverable(source: Source): Promise<boolean | undefined> {
         }
         return checked ? false : undefined;
     } finally {
-        a.core.free();
-        b.core.free();
+        a.doc.dispose();
+        b.doc.dispose();
     }
 }
 
@@ -468,14 +488,14 @@ const SOURCES: Source[] = [
 beforeAll(async () => {
     // As a viewer runs it: the development checks off.
     CellsBridge.strict = false;
-    await initCellsCore(
-        fs.readFileSync(
+    core = await loadCore({
+        wasm: fs.readFileSync(
             path.resolve(
                 import.meta.dirname,
                 "../../../../cells-core/pkg/cells_wasm_bg.wasm",
             ),
         ),
-    );
+    });
 });
 
 describe("what a viewer is sent under exam flags (#3307)", () => {

@@ -702,6 +702,7 @@ export class CellsDocument implements DoenetDocument {
                     return;
                 case "request":
                 case "points": {
+                    if (CellsBridge.strict) bridge._checkInteractive(effect.pairs);
                     const cells = Uint32Array.from(effect.pairs, (p) => p[0]);
                     const values = Float64Array.from(effect.pairs, (p) => p[1]);
                     changed =
