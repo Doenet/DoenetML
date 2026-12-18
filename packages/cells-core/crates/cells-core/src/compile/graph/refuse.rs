@@ -223,7 +223,7 @@ pub(crate) fn refuse_warnings(
         // An action's target: only that it can never take a write, the
         // warning its press gives, at load (#3178, ACTIONS-1.2).
         if by_action {
-            if matches!(finding, Finding::Nowhere) && !own_hold {
+            if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. }) && !own_hold {
                 let node = comp.elem.and_then(|(t, e)| {
                     Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
                 });
@@ -231,7 +231,7 @@ pub(crate) fn refuse_warnings(
                     "doenet-w0223",
                     node,
                     format!(
-                        "this <{}> changes nothing: its target can never take a change (it is fixed)",
+                        "this <{}> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)",
                         ty.tag()
                     ),
                 );
@@ -307,7 +307,9 @@ pub(crate) fn refuse_warnings(
                     ),
                 )
             }
-            Finding::Drops => Diagnostic::info(
+            // Nothing written and nothing dropped: no inverse to report.
+            Finding::Unwritable { drops: false } => continue,
+            Finding::Drops | Finding::Unwritable { drops: true } => Diagnostic::info(
                 "cells-request-meets-no-inverse",
                 node,
                 format!(

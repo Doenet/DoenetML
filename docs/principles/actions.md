@@ -948,11 +948,6 @@ expectedFailures:
         reason: "the warning comes only on the click"
         fails:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$s\"'
-    cells:
-        ref: "#3178"
-        reason: "the warning comes only on the click"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$s\"'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares

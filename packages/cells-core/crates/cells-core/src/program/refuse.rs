@@ -33,6 +33,11 @@ pub(crate) enum Finding<C> {
     /// The inverse reaches an operator that drops every request (`Pow`, a
     /// comparison) on its way down from the cell.
     Drops,
+    /// The inverse writes no cell, and no flag holds the cell: what
+    /// computes it has no way back (a `<sort>`'s values), `drops` when an
+    /// operator on the way drops every request. An action's target that
+    /// is this can never take a write.
+    Unwritable { drops: bool },
     /// The inverse writes no cell at all: everything the request reaches is
     /// held by a constant flag (`fixed`) or has no inverse (#3178), so no
     /// request on the cell ever lands.
@@ -187,14 +192,28 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
     // Per written cell, its group in `by_source`; u32::MAX for none.
     let mut group = vec![u32::MAX; n_cells];
     let mut by_source: Vec<(G::Cell, Vec<usize>)> = Vec::new();
-    let mut drops = vec![false; asked.len()];
-    let mut nowhere = vec![false; asked.len()];
+    // Per asked cell, what its walk found, a bit each: DROPS, an operator
+    // on the way drops every request; HELD, the cell itself is held;
+    // UNWRITTEN, it is computed and its inverse writes nothing.
+    const DROPS: u8 = 1;
+    const HELD: u8 = 2;
+    const UNWRITTEN: u8 = 4;
+    let mut found = vec![0u8; asked.len()];
     for (a, &cell) in asked.iter().enumerate() {
         let walked = walker.walk(cell, &mut memo, &mut buffers);
-        drops[a] = walked.drops;
+        if walked.drops {
+            found[a] |= DROPS;
+        }
         // The cell itself held, through what it is bound to (an input
         // aliasing a `fixed` value): no request on it lands (#3178).
-        nowhere[a] = graph.held_always(cell);
+        if graph.held_always(cell) {
+            found[a] |= HELD;
+        }
+        // Computed (not a constant, as an action's unused slot), and its
+        // inverse writes nothing.
+        if graph.producer(cell).is_some() && !walked.held && walked.written.as_slice().is_empty() {
+            found[a] |= UNWRITTEN;
+        }
         for &e in walked.written.as_slice() {
             if group[e.index()] == u32::MAX {
                 group[e.index()] = by_source.len() as u32;
@@ -212,11 +231,20 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
     asked
         .iter()
         .enumerate()
-        .filter_map(|(a, &cell)| match (twice[a], drops[a]) {
-            (Some(e), _) => Some((cell, Finding::Twice { source: e })),
-            (None, true) => Some((cell, Finding::Drops)),
-            (None, false) if nowhere[a] => Some((cell, Finding::Nowhere)),
-            (None, false) => None,
+        .filter_map(|(a, &cell)| {
+            let (drops, held, unwritten) = (
+                found[a] & DROPS != 0,
+                found[a] & HELD != 0,
+                found[a] & UNWRITTEN != 0,
+            );
+            match (twice[a], drops) {
+                (Some(e), _) => Some((cell, Finding::Twice { source: e })),
+                (None, true) if unwritten => Some((cell, Finding::Unwritable { drops: true })),
+                (None, true) => Some((cell, Finding::Drops)),
+                (None, false) if held => Some((cell, Finding::Nowhere)),
+                (None, false) if unwritten => Some((cell, Finding::Unwritable { drops: false })),
+                (None, false) => None,
+            }
         })
         .collect()
 }
