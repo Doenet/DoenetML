@@ -10,15 +10,18 @@
  * request or the verb it means; the translation is the adapter's, not the
  * API's, which has no renderer actions (ADR 0120, Decision 4).
  *
- * As the cells worker's `HeadlessCore`, it has no grading
- * (`getAnswers` and `getDocumentCredit` reject: the API keeps credit as
- * last submitted, not if submitted now, Decision 5), no `loadState` (a
+ * It grades: the API keeps credit as last submitted (Decision 5), so the
+ * credit if submitted now is read from a second document loaded from the
+ * state and submitted there. An answer's stable key is its name where
+ * that path reaches it and nothing else; a key through a repeat or a
+ * named container is not formed yet (null). It has no `loadState` (a
  * saved state is restored when a core is created) and no `notUnique`.
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import {
     cidFromText,
     type HeadlessAction,
+    type HeadlessAnswer,
     type HeadlessComponent,
     type HeadlessCore,
     type HeadlessCoreFactory,
@@ -46,6 +49,9 @@ export type CellsApiHeadlessCoreFactoryOptions = {
 /** What `serializeState` writes into `coreInfo`, and creation reads back. */
 type CellsCoreInfo = { variantIndex?: number };
 
+/** The types an answer's own inputs are. */
+const INPUT_TYPE = /Input$/;
+
 /** The viewer flags the API takes; the others change nothing here. */
 const API_FLAGS = [
     "showCorrectness",
@@ -72,7 +78,9 @@ export async function createCellsApiHeadlessCoreFactory({
         async create(options) {
             const doc = core.createDocument({ render: false });
             try {
-                return await createCore(doc, options, dataFormatVersion);
+                return await createCore(doc, options, dataFormatVersion, () =>
+                    core.createDocument({ render: false }),
+                );
             } catch (e) {
                 doc.dispose();
                 throw e;
@@ -104,6 +112,7 @@ async function createCore(
         references,
     }: HeadlessCoreOptions,
     dataFormatVersion: string,
+    newDocument: () => DoenetDocument,
 ): Promise<HeadlessCore> {
     const apiFlags: Flags = {};
     for (const name of API_FLAGS) {
@@ -167,8 +176,63 @@ async function createCore(
         return { componentIdx: component, componentType };
     }
 
+    /** The credit each answer, and the document, would have if every
+     * answer were submitted now: the API keeps credit as last submitted,
+     * so it is read from a second document loaded from this one's state
+     * and submitted there (ADR 0120, Decision 5), leaving this one as it
+     * is. The second has no attempt limit of the host's. */
+    function submittedNow(): {
+        answers: Map<number, number>;
+        document: number;
+    } {
+        const copy = newDocument();
+        try {
+            const loaded = copy.load({
+                source: doenetML,
+                flags: apiFlags,
+                variantIndex: doc.variant.index,
+            });
+            if (!loaded.ok) throw failed(loaded);
+            const restored = copy.loadState(doc.saveState());
+            if (!restored.ok) throw failed(restored);
+            const submitted = copy.submit();
+            if (!submitted.ok) throw failed(submitted);
+            return {
+                answers: new Map(
+                    copy
+                        .getAnswers()
+                        .map(({ component, creditAchieved }) => [
+                            component,
+                            creditAchieved,
+                        ]),
+                ),
+                document: copy.getDocumentCredit().creditAchieved,
+            };
+        } finally {
+            copy.dispose();
+        }
+    }
+
+    /** An answer's stable key: its name, when that path from the root
+     * reaches it and nothing else; else null. A path through a repeat's
+     * iteration or a named container (`r[3].g.ans`) is not formed yet. */
+    function stableKey({
+        component,
+        name,
+    }: {
+        component: number;
+        name?: string;
+    }): string | null {
+        if (name === undefined) return null;
+        const resolved = doc.resolvePath(name);
+        return resolved.status === "resolved" &&
+            resolved.component.component === component
+            ? name
+            : null;
+    }
+
     return {
-        capabilities: { loadState: false, grading: false, showReference: true },
+        capabilities: { loadState: false, grading: true, showReference: true },
         variantIndex: doc.variant.index,
         numVariants: doc.variant.count,
 
@@ -234,15 +298,50 @@ async function createCore(
         },
 
         async getAnswers() {
-            throw Error(
-                "getAnswers is not supported by the cells core (capabilities.grading is false): it keeps an answer's credit as last submitted, not the credit it would get if submitted now.",
-            );
+            live();
+            const now = submittedNow();
+            const elements = doc.getFlatDast().elements;
+            return doc.getAnswers().map((answer): HeadlessAnswer => {
+                // A component's index is its element's id (ADR 0120).
+                const element = elements[answer.component];
+                const componentType =
+                    types.get(answer.component) ??
+                    (element?.type === "element" ? element.name : "answer");
+                types.set(answer.component, componentType);
+                return {
+                    componentIdx: answer.component,
+                    componentType,
+                    stableKey: stableKey(answer),
+                    ...(answer.position ? { position: answer.position } : {}),
+                    creditAchievedIfSubmit:
+                        now.answers.get(answer.component) ?? 0,
+                    stored: {
+                        creditAchieved: answer.creditAchieved,
+                        numSubmissions: answer.numSubmissions,
+                    },
+                    // The inputs that are its own children, in order: none
+                    // for a part scored as a whole (a `<pretzel>`).
+                    inputs:
+                        componentType === "answer"
+                            ? doc
+                                  .getChildren(answer.component)
+                                  .filter(({ componentType }) =>
+                                      INPUT_TYPE.test(componentType),
+                                  )
+                                  .map(toComponent)
+                            : [],
+                };
+            });
         },
 
         async getDocumentCredit() {
-            throw Error(
-                "getDocumentCredit is not supported by the cells core (capabilities.grading is false).",
-            );
+            live();
+            return {
+                creditAchievedIfSubmit: submittedNow().document,
+                stored: {
+                    creditAchieved: doc.getDocumentCredit().creditAchieved,
+                },
+            };
         },
 
         async showReference(ref, at) {
@@ -314,7 +413,18 @@ function runAction(
             // Every keystroke was already the value (#3277).
             return undefined;
         case "mathInput.updateValue":
-            return request({ prop: "value", value: String(args.text) });
+            // Without text (Enter or leaving the input), what was typed is
+            // already the value: `updateRawValue` wrote it.
+            return args.text === undefined
+                ? undefined
+                : request({ prop: "value", value: String(args.text) });
+        // What the renderer's editor holds, as the math it is: the API
+        // parses it as the input parses what is typed into it.
+        case "mathInput.updateRawValue":
+            return request({
+                prop: "value",
+                value: String(args.rawRendererValue),
+            });
         case "booleanInput.updateBoolean":
             return request({ prop: "value", value: Boolean(args.boolean) });
         case "answer.submitAnswer":

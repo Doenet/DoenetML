@@ -83,7 +83,7 @@ pub(crate) fn number_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 
 /// What the student typed comes back as the expression the core parsed
 /// it to, as text and as LaTeX (or the number, for a math input bound to
-/// one).
+/// one), with the LaTeX the field is given (#3359).
 pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let expr = prop_cell(r.doc, c, "expr");
     let handle = expr.map_or(f64::NAN, |cell| r.cell(cell));
@@ -94,7 +94,15 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         _ if value.is_nan() => (String::new(), String::new()),
         _ => (js_number(value), js_number(value)),
     };
-    let mut out = props([("text", text.into()), ("latex", latex.into())]);
+    // The field's own LaTeX is its expression's: LaTeX typed and not yet
+    // entered (#3359) is held by the bridge, outside the core, until the
+    // bridge moves here (ADR 0120, step 5).
+    let mut out = props([
+        ("text", text.into()),
+        ("latex", latex.clone().into()),
+        ("immediateValueLatex", latex.clone().into()),
+        ("rawRendererValue", latex.into()),
+    ]);
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
     out
@@ -186,7 +194,7 @@ fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
 /// The credit an input shows of the answer that reads it: its own when
 /// the answer colors its inputs separately and gives one (ADR 0077), else
 /// the answer's.
-fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
     let Some(a) = doc.input_answer(c) else {
         return;
@@ -206,7 +214,7 @@ fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 }
 
 /// An input's label, where it sits, and its short description.
-fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // Where its label sits: its `labelPosition` prop (ADR 0089).
     let position =
         if prop_cell(r.doc, c, "labelPosition").is_none() || r.missing(c, "labelPosition") {
@@ -421,7 +429,7 @@ pub(crate) fn shown_items(
 
 /// The `<block>`s of a `<parsons>`, as written: its children's and its
 /// `<anyOrder>`s'.
-fn parsons_blocks(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
+pub(crate) fn parsons_blocks(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
     let mut out = Vec::new();
     for child in doc.children(c) {
         if let Child::Component(k) = child {

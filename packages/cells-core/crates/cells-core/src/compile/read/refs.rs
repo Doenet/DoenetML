@@ -131,13 +131,6 @@ impl<'a> SourceReader<'a> {
         if !CHILD_PROPS.contains(&name) || el.component_type.prop_index(name).is_some() {
             return None;
         }
-        // Not a hint's title: what a hint holds is answer information an
-        // exam's flags withhold, and the bridge withholds the hint, not a
-        // reference drawn elsewhere (#3307). Until a reference into
-        // withheld content is withheld too, `$h.title` stays unknown.
-        if el.component_type.tag() == "hint" {
-            return None;
-        }
         el.children.iter().rev().find_map(|ch| match *ch {
             Child::Elem(k) => {
                 let node = self.outlined(t).elems[k.index()].node;

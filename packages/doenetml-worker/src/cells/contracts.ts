@@ -1507,6 +1507,7 @@ export const CONTRACTS: Record<string, Contract> = {
             xMax: r.num(c, "xmax"),
             yMin: r.num(c, "ymin"),
             yMax: r.num(c, "ymax"),
+            ...graphDisplay(r, c),
         }),
     },
     line: lineContract(),
@@ -1590,21 +1591,37 @@ export const CONTRACTS: Record<string, Contract> = {
         }),
     },
     // What the student typed comes back as the expression the core parsed
-    // it to, as text (or the number, for a mathInput bound to one).
+    // it to, as text and LaTeX (or the number, for a mathInput bound to
+    // one). While LaTeX is being typed (#3359) and the input still holds
+    // what it was typed over, that is the expression typed, and the
+    // field's own LaTeX (`rawRendererValue`) is what was typed, so
+    // MathQuill is not rewritten under the cursor; else its expression's.
     mathInput: {
         props: (r, c) => {
             const expr = r.table.cell(c, "expr");
             const handle = expr === undefined ? NaN : r.cell(expr);
             const value = r.num(c, "value");
-            const shown = !Number.isNaN(handle)
-                ? {
-                      text: r.table.core.expr_text(expr!),
-                      latex: r.table.core.expr_latex(expr!),
-                  }
-                : Number.isNaN(value)
-                  ? { text: "", latex: "" }
-                  : { text: String(value), latex: String(value) };
-            return { ...shown, ...inputPresentation(r, c) };
+            const number = Number.isNaN(value) ? "" : String(value);
+            const typed = r.table._typedLatex.get(c);
+            const typing = typed !== undefined && Object.is(handle, typed.base);
+            const core = r.table.core;
+            // As text, and as LaTeX for an editor that draws math (#3391).
+            const [text, latex] =
+                typing && !Number.isNaN(typed!.handle)
+                    ? [
+                          core.handle_text(typed!.handle),
+                          core.handle_latex(typed!.handle),
+                      ]
+                    : !Number.isNaN(handle)
+                      ? [core.expr_text(expr!), core.expr_latex(expr!)]
+                      : [number, number];
+            return {
+                text,
+                latex,
+                immediateValueLatex: latex,
+                rawRendererValue: typing ? typed!.latex : latex,
+                ...inputPresentation(r, c),
+            };
         },
     },
     textInput: {
@@ -1725,6 +1742,11 @@ export const CONTRACTS: Record<string, Contract> = {
     },
     hint: {
         props: (r, c) => ({ open: r.num(c, "open") === 1 }),
+        // Of several titles, the last one written is drawn (REFERENCES-1.7),
+        // as the current core draws a hint.
+        excludeChild: (table, c, child) =>
+            table.componentType(child) === "title" &&
+            titleChild(table, c) !== child,
     },
     // A web address it links to, or the element it names (`to="$sec"`),
     // which the core resolves where the ref is written (#2947).
@@ -2948,6 +2970,34 @@ function mediaLayout(r: Reads, c: number) {
         displayMode: r.text(c, "displayMode"),
         shortDescription: shortDescription(r.table, c),
         hidden: false,
+    };
+}
+
+/** How a graph is laid out and what it shows (#3345), by the current
+ * core's names: its width in pixels, from the size the core settled, and
+ * its ratio, as an image's (ADR 0078); which axes, ticks and tick labels
+ * it draws; whether it has a border and navigation buttons; whether a pan
+ * or a zoom is refused (`fixAxes`); and its grid: `none`, `medium`,
+ * `dense`, or its two spacings. */
+function graphDisplay(r: Reads, c: number): Record<string, unknown> {
+    const xSpacing = r.num(c, "xGridSpacing");
+    const ySpacing = r.num(c, "yGridSpacing");
+    const spaced = Number.isFinite(xSpacing) && Number.isFinite(ySpacing);
+    return {
+        width: { size: r.num(c, "width"), isAbsolute: true },
+        aspectRatio: r.num(c, "aspectRatio"),
+        horizontalAlign: r.text(c, "horizontalAlign"),
+        displayMode: r.text(c, "displayMode"),
+        showBorder: r.bool(c, "showBorder"),
+        showNavigation: r.bool(c, "showNavigation"),
+        fixAxes: r.bool(c, "fixAxes"),
+        displayXAxis: r.bool(c, "displayXAxis"),
+        displayYAxis: r.bool(c, "displayYAxis"),
+        displayXAxisTicks: r.bool(c, "displayXAxisTicks"),
+        displayYAxisTicks: r.bool(c, "displayYAxisTicks"),
+        displayXAxisTickLabels: r.bool(c, "displayXAxisTickLabels"),
+        displayYAxisTickLabels: r.bool(c, "displayYAxisTickLabels"),
+        grid: spaced ? [xSpacing, ySpacing] : r.text(c, "grid"),
     };
 }
 

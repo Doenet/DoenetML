@@ -53,6 +53,7 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
 | `<math name="m" fixed>1</math><mathInput name="mi">$m</mathInput>` | shows `1 [1]`, a warning at the `<mathInput>` quoting `$m`. Type `5` in `mi`: `1 [1]` |
 | `<math name="m" fixed>1</math><mathInput name="mi" disabled>$m</mathInput>` | shows `1 [1]`, no diagnostic |
 | `<math name="m" fixed>1</math><section fixed><mathInput name="mi">$m</mathInput></section>` | shows `1 [1]`, no diagnostic |
+| `<math name="a">x</math><math name="b">x</math><mathInput name="mi" bindValueTo="$a"/>` | shows `x x [x]`. Type `y` in `mi`: `y x [y]` |
 
 **Exceptions.** What a formula can be run backward through: INTERACTION-1.3, INTERACTION-2.2. What
 blocks a change: INTERACTION-1.5. A change to an attribute: ATTRIBUTES-2.2, ATTRIBUTES-2.3. A bare
@@ -258,6 +259,26 @@ doenetML: <math name="m" fixed>1</math><section fixed><mathInput name="mi">$m</m
 expect: { shows: "1 [1]" }
 ```
 
+```yaml case
+name: an input changes the math it is bound to, not another written the same
+doenetML: |
+    <math name="a">x</math>
+    <math name="b">x</math>
+    <mathInput name="i" bindValueTo="$a"/>
+expect: { shows: "x x [x]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "y"
+      expect: { shows: "y x [y]" }
+expectedFailures:
+    cells:
+        ref: "#3486"
+        reason: "two maths written the same share the value written to one"
+        fails:
+            - "after step 1 (typeMath): shows"
+```
+
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole
 
 **Rule.** `<mathInput list>` bound to a list writes what the reader enters to it as a whole, as
@@ -400,6 +421,10 @@ coordinate.
 | `<point name="P">(1,2)</point><mathInput name="mi">$P</mathInput>` | type `(4,5,6)` in `mi`: `(1,2) [(1,2)]`. Type `(4,5)`: `(4,5) [(4,5)]` |
 | `<point name="P">(1,2)</point><updateValue name="uv" target="$P" newValue="(4,5,6)"/>` | click `uv`: `(1,2)`, a warning at the `<updateValue>` |
 | `<list name="pl" type="point">(1,2) (3,4)</list><updateValue name="uv" target="$pl" newValue="(1,2,3) (4,5,6)"/>` | click `uv`: `(1,2,3), (4,5,6)` |
+| `<math name="m">(x,y,z)</math><mathInput name="mi" bindValueTo="$m"/>` | type `(a,b,c)` in `mi`: `(a, b, c) [(a,b,c)]`. Type `(d,e)`: `(d, e) [(d,e)]` |
+
+**Exceptions.** A `<math>` holding a tuple is a value, not an object: it takes a tuple of another
+size from an input, as it takes any value typed for it (INTERACTION-1.1).
 
 **Why.** A list's count is how much it holds; an object's dimension is the space it lives in. A 2D
 point turned 3D by a reader would leave its graph.
@@ -637,6 +662,29 @@ steps:
               - { ref: $v.head, value: "(7,8)" }
 ```
 
+```yaml case
+name: a math holding a tuple takes a tuple of another size from an input
+doenetML: |
+    <math name="m">(x,y,z)</math>
+    <mathInput name="mi" bindValueTo="$m"/>
+expect: { shows: "( x, y, z ) [(x,y,z)]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "(a,b,c)"
+      expect: { shows: "( a, b, c ) [(a,b,c)]" }
+    - do: typeMath
+      name: mi
+      value: "(d,e)"
+      expect: { shows: "( d, e ) [(d,e)]" }
+expectedFailures:
+    cells:
+        ref: "#3480"
+        reason: "a tuple of another size is refused: ( a, b, c ) stays"
+        fails:
+            - "after step 2 (typeMath): shows"
+```
+
 ### INTERACTION-1.2: a change travels back to what the author or reader set
 
 **Rule.** A change to a value computed from others is passed back, through each formula and
@@ -847,6 +895,7 @@ own: those that can are written, and the others keep what they computed.
 | `<number name="a">2</number><number name="b">3</number><math name="m">($a^2,$b)</math><mathInput name="mi">$m</mathInput>` | type `(5,6)` in `mi`: `2 6 (2^2,6) [(2^2,6)]` |
 | `<number name="a">1</number><number name="b">2</number><number name="c">3</number><graph><point name="P">($a+$b,$c)</point></graph>` | drag `P` to (7, 8): `1 2 8 [graph]` |
 | `<number name="a">1</number><number name="b">2</number><graph><vector name="v" head="(2$a,$b)"/></graph>` | drag `v`'s head to (6, 7): `3 7 [graph]` |
+| `<math name="a">x</math><math name="b">+$a</math><mathInput name="mi" bindValueTo="$b"/>` | type `y` in `mi`: `y +y [+y]` |
 
 **Exceptions.** What doesn't run backward: INTERACTION-2.2. An operator that snaps its value:
 INTERACTION-2.3.
@@ -1085,6 +1134,26 @@ expectedFailures:
             - 'after step 3 (drag): renders original: head is'
 ```
 
+```yaml case
+name: a unary plus runs backward
+doenetML: |
+    <math name="a">x</math>
+    <math name="b">+$a</math>
+    <mathInput name="i" bindValueTo="$b"/>
+expect: { shows: "x +x [+x]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "y"
+      expect: { shows: "y +y [+y]" }
+expectedFailures:
+    cells:
+        ref: "#3476"
+        reason: "a unary plus doesn't run backward"
+        fails:
+            - "after step 1 (typeMath): shows"
+```
+
 ### INTERACTION-2.2: what doesn't run backward snaps back
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
@@ -1108,6 +1177,7 @@ binding to one of these is a warning (INTERACTION-1.1).
 | `<boolean name="b">false</boolean><boolean name="nb">not $b</boolean><booleanInput name="bi">$nb</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
 | `<boolean name="b">false</boolean><boolean name="x">$b xor true</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
 | `<boolean name="a">false</boolean><boolean name="b">false</boolean><boolean name="x">$a xor $b</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false false false [false]`, a warning at the `<booleanInput>` quoting `$x`. Check `bi`: `false false false [false]` |
+| `<math name="n">3</math><math name="t" simplify>$n(3,4)</math><mathInput name="mi" bindValueTo="$t"/>` | shows `3 (9, 12) [(9, 12)]`. Type `(6,8)` in `mi`: the same |
 
 **Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3.
 
@@ -1381,6 +1451,27 @@ expectedFailures:
         fails:
             - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
             - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
+```
+
+```yaml case
+name: a number times a tuple snaps back; a number times a number runs backward
+doenetML: |
+    <math name="n">3</math>
+    <math name="t" simplify>$n(3,4)</math>
+    <mathInput name="i" bindValueTo="$t"/>
+    <math name="n2">3</math>
+    <math name="t2" simplify>$n2*4</math>
+    <mathInput name="i2" bindValueTo="$t2"/>
+expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "(6,8)"
+      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 3 12 [12]" }
+    - do: typeMath
+      name: i2
+      value: "8"
+      expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins

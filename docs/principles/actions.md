@@ -685,6 +685,13 @@ steps:
     - do: click
       name: uv
       expect: { shows: "" }
+expectedFailures:
+    cells:
+        ref: "#3461"
+        reason: "the emptied list saves as the text of a blank, and reloads as one blank item"
+        fails:
+            - "after a save and reload: <document>"
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case

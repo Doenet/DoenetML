@@ -80,29 +80,32 @@ fn a_point_in_a_label_or_short_description_reads_as_text_shows_it() {
     assert_eq!(text(&doc, "l"), "(1, 2) and true and 3");
 }
 
-/// A hint's title is not read (#3307): what a hint holds is answer
-/// information an exam's flags withhold, and a reference drawn outside the
-/// hint would show it. `$h.title` stays an unknown prop until a reference
-/// into withheld content is withheld too.
+/// A hint's title is read as any title is, the last one (REFERENCES-1.7,
+/// #3307). Under exam flags the view withholds the reference with the
+/// hint (`tests/view.rs`), so reading it reveals nothing.
 #[test]
-fn a_hint_title_is_not_read() {
-    let doc = load(r#"<hint name="h"><title>A</title><p>x</p></hint><p>$h.title</p>"#).unwrap();
-    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
-    assert!(codes.contains(&"cells-unknown-prop"), "{codes:?}");
+fn a_hint_title_is_read() {
+    let doc = load(
+        r#"<hint name="h"><title>A</title><title>B</title><p>x</p></hint><p name="p">$h.title</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "B");
 }
 
 /// A title written inside an extend is copied as a label is: `$t2.title`
-/// is no error (#2866, REFERENCES-1.7). What a table's title shows is
-/// still empty, a gap of its own (#3163).
+/// is no error (#2866, REFERENCES-1.7), and a reference to a title shows
+/// its text, as one to a label does.
 #[test]
 fn a_title_inside_an_extend_is_no_error() {
     let doc = load(
         r#"<table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table>
            <table name="t2" extend="$t"><title>New</title></table>
-           <p>$t.title $t2.title</p>"#,
+           <p name="p">$t.title $t2.title</p>"#,
     )
     .unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "Old New");
 }
 
 /// A label written as one literal text takes a change written through a

@@ -94,6 +94,17 @@ describe("shows", () => {
         expect(latexToText("1 + \\_\\_")).toBe("1 + ＿");
     });
 
+    it("drops \\left and \\right as delimiter sizing, and keeps the arrows", () => {
+        expect(latexToText("\\left(x\\right) \\left\\{y\\right\\}")).toBe(
+            "(x) \\{y\\}",
+        );
+        expect(
+            latexToText(
+                "a \\rightarrow b, a \\leftarrow b, a \\leftrightarrow b",
+            ),
+        ).toBe("a \\rightarrow b, a \\leftarrow b, a \\leftrightarrow b");
+    });
+
     it("shows an input's value in brackets, an empty one as []", () => {
         expect(
             shows(
