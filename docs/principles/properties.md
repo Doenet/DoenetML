@@ -671,12 +671,6 @@ Containers that show no number of their own (a `<div>`, a `<cascade>`) don't int
 name: sections and titled blocks are numbered on two counters
 doenetML: <section><definition name="d">x</definition><section name="t"/><example name="e">y</example><section name="u"/></section><p>$d.sectionNumber $t.sectionNumber $e.sectionNumber $u.sectionNumber</p>
 expect: { shows: x y 1 1.1 2 1.2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "sections and titled blocks share one counter: 1 1.2 3 1.4"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
