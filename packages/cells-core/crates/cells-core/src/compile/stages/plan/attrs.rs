@@ -227,10 +227,15 @@ impl<'a> Planning<'a> {
                         None => default(def.default, pi),
                     },
                     _ => {
-                        // A `<number parseScientificNotation>` reads `1E3`
-                        // as one number (VALUES-2.8, ADR 0104): written on
-                        // it or on what it extends.
-                        let scientific = component_type == ComponentType::Number
+                        // A type that declares `parseScientificNotation`
+                        // (`<number>`) reads `1E3` as one number where it
+                        // is on (VALUES-2.8, ADR 0104), at the nearest site
+                        // that writes it.
+                        let scientific = component_type
+                            .def()
+                            .attributes
+                            .iter()
+                            .any(|a| a.name == "parseScientificNotation")
                             && site_attr(d, &sites, "parseScientificNotation").is_some_and(
                                 |(si, _)| {
                                     self.rd.attr_on(sites[si].node, "parseScientificNotation")
