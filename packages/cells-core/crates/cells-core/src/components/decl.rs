@@ -1632,6 +1632,11 @@ pub struct PropDef {
     /// `written=value` reads `written` as `value` (`true=medium`), and
     /// `=value` is what the attribute written bare is.
     pub choices: Option<&'static [&'static str]>,
+    /// An attribute echoed as a prop of its own name (`echo(default)`,
+    /// ADR 0124): what the element writes, read as the prop's type says
+    /// ([`PropType`]), else this default,
+    /// written as an author would write the attribute.
+    pub echo: Option<&'static str>,
 }
 
 /// Where the expression a prop stands for is ([`PropDef::expr`]): a

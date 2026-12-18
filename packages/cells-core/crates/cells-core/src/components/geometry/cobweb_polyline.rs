@@ -58,6 +58,14 @@ component! {
         xmin: by_planner { rendered },
         xmax: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        // Not `rigid`, `allowRotation`, `allowTranslation` or
+        // `allowReflection`: at its cap of vertices it has no ports left
+        // for them (`MAX_VERTICES`).
     }
     combined_props {
         initialPoint: [initialPointX1, initialPointX2],

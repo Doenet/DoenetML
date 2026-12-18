@@ -30,7 +30,7 @@ impl Planning<'_> {
         // A presentation setting written as a text (ADR 0089); one no
         // element writes (an input an answer makes) its default.
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
-            let Some(choices) = def.choices else {
+            let Some(choices) = def.choices.filter(|_| def.echo.is_none()) else {
                 continue;
             };
             let plan = &self.tables[t.index()].plans[e.index()];
@@ -48,11 +48,45 @@ impl Planning<'_> {
             };
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
+        // An attribute echoed as a prop (ADR 0124): what the element
+        // writes, else what its extend's referent gave, else the default.
+        // Peeked, not read: an echo is no reading of the attribute, so one
+        // the type's planner does not act on is still refused (ADR 0021).
+        for (pi, def) in component_type.prop_defs().iter().enumerate() {
+            let Some(default) = def.echo else {
+                continue;
+            };
+            let written = if node == NodeId::NONE {
+                None
+            } else {
+                d.attr_peek(node, def.name)
+            };
+            let plan = &self.tables[t.index()].plans[e.index()];
+            if written.is_none() && !plan.props.get(pi).is_some_and(is_absent) {
+                continue;
+            }
+            let kind = component_type
+                .prop_type(def.name)
+                .and_then(|ty| ty.value_kind());
+            let source = match written {
+                Some(a) => match self.rd.attr_text(a) {
+                    Some(text) if def.choices.is_some() => {
+                        let picked =
+                            pick_choice(def.choices.unwrap_or(&[]), &text).unwrap_or(default);
+                        self.choice_text(picked)
+                    }
+                    Some(text) => self.echo_literal(kind, &text),
+                    None => self.echo_reference(t, e, a, def.name, kind)?,
+                },
+                None => self.echo_literal(kind, default),
+            };
+            self.tables[t.index()].plans[e.index()].props[pi] = source;
+        }
         if node == NodeId::NONE {
             return Ok(());
         }
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
-            if def.from != PropFrom::Display {
+            if def.from != PropFrom::Display || def.echo.is_some() {
                 continue;
             }
             let plan = &self.tables[t.index()].plans[e.index()];
@@ -245,6 +279,35 @@ fn literal_setting(name: &str, text: &str) -> f64 {
     }
 }
 
+/// The value literal `text` names among `choices`, as a presentation
+/// setting is read (ADR 0089): trimmed and lower-cased, `written=value`
+/// read as `value`; None for one it names none of.
+fn pick_choice(choices: &'static [&'static str], text: &str) -> Option<&'static str> {
+    let written = text.trim().to_ascii_lowercase();
+    choices
+        .iter()
+        .filter(|&&c| !c.starts_with('#'))
+        .find_map(|&c| match c.split_once('=') {
+            Some((k, v)) => (k == written).then_some(v),
+            None => (c == written).then_some(c),
+        })
+}
+
+/// An echoed attribute written as a literal `text`, read as the current
+/// core reads an attribute of its prop's type (ADR 0124): a boolean on when
+/// written bare or `true` (in any case), else off; a number as the number
+/// the trimmed text writes, else NaN; a text as written.
+fn echo_value(kind: Option<ValueKind>, text: &str) -> Option<f64> {
+    match kind {
+        Some(ValueKind::Boolean) => {
+            let on = matches!(text.trim().to_ascii_lowercase().as_str(), "" | "true");
+            Some(if on { 1.0 } else { 0.0 })
+        }
+        Some(ValueKind::Number) => Some(text.trim().parse().unwrap_or(f64::NAN)),
+        _ => None,
+    }
+}
+
 /// Whether `source` is a value not given (`Source::absent`), as a planner
 /// leaves a prop for planning after it.
 fn is_absent(source: &Source) -> bool {
@@ -258,6 +321,83 @@ impl Planning<'_> {
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         props.push(source);
         Port::table(props.len() - 1)
+    }
+
+    /// An echoed attribute written as the literal `text` (ADR 0124): a
+    /// boolean or a number as [`echo_value`] reads it, else a given text
+    /// as written. A prop of another type is no echo: the type tests hold
+    /// every echo to these.
+    fn echo_literal(&mut self, kind: Option<ValueKind>, text: &str) -> Source {
+        match echo_value(kind, text) {
+            Some(v) => Source::constant(v),
+            None => self.choice_text(text),
+        }
+    }
+
+    /// An echoed attribute written with references (ADR 0124): one
+    /// reference as the value it names, a boolean one fitted to a boolean,
+    /// a text one to the text a `true` or `false` shows; a number or a
+    /// boolean written as an expression as the value it computes. Anything
+    /// else is refused.
+    fn echo_reference(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        name: &str,
+        kind: Option<ValueKind>,
+    ) -> Result<Source> {
+        let Elem {
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let d = self.rd.dast;
+        match kind {
+            Some(ValueKind::Boolean) if self.rd.single_macro(a).is_none() => {
+                let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+                let mut wiring = ElemWiring::resume(component_type, ports);
+                let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
+                self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+                Ok(Source::own(held?))
+            }
+            Some(ValueKind::Boolean | ValueKind::Number) => {
+                let source =
+                    self.rd
+                        .plan_value(&mut self.ar, t, scope, name, d.attr_children(a), None)?;
+                Ok(if kind == Some(ValueKind::Boolean) {
+                    self.fit_boolean(t, source)
+                } else {
+                    source
+                })
+            }
+            _ => {
+                let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
+                    attr: name.into(),
+                    text: String::new(),
+                })?;
+                let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+                match self.rd.ref_value_kind(&self.ar, t, p) {
+                    Some(ValueKind::Text) => Ok(Source::reference(p)),
+                    Some(ValueKind::Boolean) => {
+                        let at = self.hide(t, e, Source::reference(p));
+                        let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, at, 1.0));
+                        let no = self.choice_text("false");
+                        let no = self.hide(t, e, no);
+                        let yes = self.choice_text("true");
+                        let yes = self.hide(t, e, yes);
+                        Ok(Source::computed(
+                            OpSpec::Vec(VecOp::Choose { n: 2 }),
+                            vec![pick, no, yes],
+                        ))
+                    }
+                    _ => Err(Error::Unsupported(format!(
+                        "{name}=\"{}\": only a literal or a reference to a text or a boolean is modelled",
+                        d.macro_display(m)
+                    ))),
+                }
+            }
+        }
     }
 
     /// A given text cell holding `text`.

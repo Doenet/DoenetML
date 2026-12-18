@@ -51,6 +51,8 @@ component! {
         selectedBoxIndex: by_planner { written_by_action, rendered, read_by_action },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
     }
     attributes {
         prefill: Text,

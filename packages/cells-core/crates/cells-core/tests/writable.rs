@@ -108,8 +108,12 @@ fn census() {
     // `immediateEdit`, `immediateBase` and `immediateValueChanged`: the
     // golden set's nine math inputs and `sir.doenet`'s ten typed inputs
     // count three each here.
-    assert_eq!(golden.0, 501, "the golden set as Context counted it");
-    assert_eq!(sir.0, 1942, "sir.doenet as Context counted it");
+    // An attribute echoed as a prop (ADR 0124) is an author's value, a
+    // given value no student's action writes: the golden set's 203 and
+    // `sir.doenet`'s 3115 count here and never below. An extend's echo it
+    // does not write aliases its referent's, so it counts once, there.
+    assert_eq!(golden.0, 704, "the golden set as Context counted it");
+    assert_eq!(sir.0, 5057, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed

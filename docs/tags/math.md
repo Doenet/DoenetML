@@ -757,11 +757,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#2986"
-        reason: "renderMode is an unsupported attribute"
+        reason: "renderMode is an unsupported attribute: errors, though its echo reads what is written"
         fails:
-            - "after the load: $m1.renderMode is"
-            - "after the load: $m2.renderMode is"
-            - "after the load: $m3.renderMode is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"m1\"'
             - 'after the load: unexpected error cells-unsupported-attribute at "<math name=\"m2\"'
 ```

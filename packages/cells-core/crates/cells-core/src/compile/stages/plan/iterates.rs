@@ -585,6 +585,14 @@ impl<'a> Planning<'a> {
             let props = item.filter(|&it| it == declared.ty).map(|it| {
                 (0..it.prop_defs().len())
                     .map(|i| {
+                        // A presentation setting written as a text (an
+                        // echo, ADR 0124): the item writes none, so its
+                        // own default, planned with the display settings.
+                        let d = &it.prop_defs()[i];
+                        if d.from == PropFrom::Display && (d.choices.is_some() || d.echo.is_some())
+                        {
+                            return Source::absent();
+                        }
                         let plan = RefPlan {
                             hops: base.hops + 1,
                             steps: steps.clone(),

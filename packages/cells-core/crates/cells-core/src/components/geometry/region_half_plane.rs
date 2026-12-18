@@ -20,6 +20,10 @@ component! {
         horizontal: by_planner { boolean },
         boundaryValue: by_planner,
         greaterThan: by_planner { boolean },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
     }
     constrain_target { ports: [horizontal, boundaryValue, greaterThan], shape: HalfPlane }
     attributes {

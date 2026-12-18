@@ -35,6 +35,10 @@ component! {
         equation: by_planner { expr_of: equation },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
     }
     list {
         names: [points, endpoints],
@@ -195,15 +199,16 @@ pub(super) fn plan_as(
                 equation,
                 // Planned after (`plan_display`).
                 labelPosition: Wire::absent(),
+                labelIsName: Wire::absent(),
+                applyStyleToLabel: Wire::absent(),
+                maskLabel: Wire::absent(),
             }
             .into_iter()
-            .enumerate()
-            // A type planned as this one without a label position of its
-            // own (an equilibrium point) has its own props there.
-            .filter(|&(i, _)| {
-                i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
-            })
-            .map(|(_, w)| w)
+            // A type planned as this one (an equilibrium line) shares the
+            // line's props through `equation` and has its own after them:
+            // `extra`, then its display settings, which `finish` leaves
+            // absent for `plan_display`.
+            .take(Props::AT.equation + 1)
             .chain(extra),
         );
         return Ok(wiring);
@@ -273,15 +278,16 @@ pub(super) fn plan_as(
             basedOnDirection: based_on_direction,
             equation,
             labelPosition: Wire::absent(),
+            labelIsName: Wire::absent(),
+            applyStyleToLabel: Wire::absent(),
+            maskLabel: Wire::absent(),
         }
         .into_iter()
-        .enumerate()
-        // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
-        .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
-        })
-        .map(|(_, w)| w)
+        // A type planned as this one (an equilibrium line) shares the
+        // line's props through `equation` and has its own after them:
+        // `extra`, then its display settings, which `finish` leaves
+        // absent for `plan_display`.
+        .take(Props::AT.equation + 1)
         .chain(extra),
     );
     Ok(wiring)

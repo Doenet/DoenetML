@@ -12,6 +12,20 @@ component! {
     default_prop: value,
     props {
         value: by_planner,
+        // Attributes read back as the current core shows them (ADR 0124).
+        symbolicEquality: echo("false"),
+        expandOnCompare: echo("false"),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        unorderedCompare: echo("false"),
+        matchByExactPositions: echo("false"),
+        allowedErrorInNumbers: echo("0"),
+        includeErrorInNumberExponents: echo("false"),
+        allowedErrorIsAbsolute: echo("false"),
+        numSignErrorsMatched: echo("0"),
+        numPeriodicSetMatchesRequired: echo("3"),
+        caseInsensitiveMatch: echo("false"),
+        matchBlanks: echo("false"),
+        matchPartial: echo("false"),
     }
     owner: Award,
 }

@@ -395,6 +395,9 @@ pub mod number {
             // Shown neither drawn nor in its parent's text; planned as a
             // display setting is (ADR 0071).
             hide: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            renderAsMath: echo("false"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
@@ -469,6 +472,19 @@ pub(crate) mod evaluate {
             padZeros: display,
             avoidScientificNotation: display,
             displayBlanks: display,
+            // Attributes read back as the current core shows them (ADR 0124).
+            format: echo_choice(&["text", "latex"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            expand: echo("false"),
+            renderMode: echo_choice(&["inline", "display"]),
+            unordered: echo("false"),
+            createVectors: echo("false"),
+            createIntervals: echo("false"),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            forceSymbolic: echo("false"),
+            forceNumeric: echo("false"),
             ..anchor
         }
         attributes {
@@ -824,6 +840,17 @@ pub(crate) mod clamp_number {
             upperValue: attr(1.0),
             atLeastLower: computed(OpSpec::Max, [unclamped, lowerValue]),
             value: computed(OpSpec::Min, [atLeastLower, upperValue]) { rendered },
+            // Attributes read back as the current core shows them (ADR 0124).
+            format: echo_choice(&["text", "latex"]),
+            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            expand: echo("false"),
+            renderMode: echo_choice(&["inline", "display"]),
+            createVectors: echo("false"),
+            createIntervals: echo("false"),
+            splitSymbols: echo("true"),
+            parseScientificNotation: echo("false"),
+            displayBlanks: echo("true"),
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         children: Value,

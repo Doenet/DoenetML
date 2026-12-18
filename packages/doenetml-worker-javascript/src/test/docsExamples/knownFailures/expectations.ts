@@ -83,14 +83,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unsupported-attribute at "<boolean caseInsensitiveMatch>',
             ],
         },
-        "reference/boolean.mdx#6c0999307b": {
-            ref: "#3535",
-            reason: "a boolean has no comparison-setting properties",
-            fails: [
-                "after the load: shows",
-                "unexpected error cells-unknown-prop",
-            ],
-        },
         "reference/boolean.mdx#97298e6268": {
             ref: "#3535",
             reason: "a boolean has no text property",
@@ -109,11 +101,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/boolean.mdx#e4a65d2128": {
             ref: "#3535",
-            reason: "a boolean has no comparison-setting properties, and allowedErrorInNumbers isn't read between two numbers: false",
-            fails: [
-                "after the load: shows",
-                "unexpected error cells-unknown-prop",
-            ],
+            reason: "allowedErrorInNumbers isn't read between two numbers: false",
+            fails: ["after the load: shows"],
         },
         "reference/math.mdx#ff8fb21b36": {
             ref: "#3490",
@@ -238,11 +227,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/point.mdx#842851163a": {
             ref: "#2985",
-            reason: "showCoordsWhenDragging is an unsupported attribute, and no property",
+            reason: "showCoordsWhenDragging is an unsupported attribute",
             fails: [
                 "after the load: shows",
-                "after the load: $A.showCoordsWhenDragging is",
-                "after the load: $B.showCoordsWhenDragging is",
                 'after the load: unexpected error cells-unsupported-attribute at "<point name=\\"B\\" ',
             ],
         },
@@ -258,13 +245,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/point.mdx#61d7f73106": {
             ref: "#2985, #3379",
-            reason: "applyStyleToLabel and maskLabel on B are unsupported attributes, so maskLabel is no property; layer is no property",
+            reason: "applyStyleToLabel and maskLabel on B are unsupported attributes; layer is no property",
             fails: [
                 "after the load: shows",
                 "after the load: $A.layer is",
                 "after the load: $B.layer is",
-                "after the load: $A.maskLabel is",
-                "after the load: $B.maskLabel is",
                 'after the load: unexpected error cells-unsupported-attribute at "<point \\n    name=\\"B\\" \\n    applyStyleToLabel \\n',
                 "after step 1 (setBoolean): shows",
                 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<point \\n    name=\\"B\\" \\n    applyStyleToLabel \\n',
@@ -272,11 +257,10 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
         "reference/point.mdx#1a85207c2b": {
             ref: "#2989, #2985",
-            reason: "a point has no xs or showCoordsWhenDragging property",
+            reason: "a point has no xs property",
             fails: [
                 "after the load: shows",
                 'after the load: unexpected error cells-unknown-prop at "$p.xs"',
-                'after the load: unexpected error cells-unknown-prop at "$p.showCoordsWhenDragging"',
             ],
         },
         "reference/point.mdx#63a51aec9f": {

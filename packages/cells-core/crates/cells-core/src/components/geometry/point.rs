@@ -29,6 +29,13 @@ component! {
         draggable: by_planner { rendered },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        showCoordsWhenDragging: echo("true"),
+        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
+        controlOrder: echo("0"),
     }
     combined_props {
         coords: [x, y],
@@ -175,15 +182,19 @@ pub(super) fn plan_as(
             draggable,
             // Planned after (`plan_display`).
             labelPosition: Wire::absent(),
+            labelIsName: Wire::absent(),
+            applyStyleToLabel: Wire::absent(),
+            maskLabel: Wire::absent(),
+            showCoordsWhenDragging: Wire::absent(),
+            addControls: Wire::absent(),
+            controlOrder: Wire::absent(),
         }
         .into_iter()
-        .enumerate()
-        // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
-        .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
-        })
-        .map(|(_, w)| w)
+        // A type planned as this one (an equilibrium point, an endpoint)
+        // shares the point's props through `draggable` and has its own
+        // after them: `extra`, then its display settings, which `finish`
+        // leaves absent for `plan_display`.
+        .take(Props::AT.draggable + 1)
         .chain(extra),
     );
     Ok(wiring)

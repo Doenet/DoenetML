@@ -478,13 +478,29 @@ impl<'s, 'a> Types<'s, 'a> {
                     Walk::Scope(templates) => self.single_components(&templates),
                     Walk::Points | Walk::Missing => Vec::new(),
                 };
+                // Port `k` of an interface name's stand-in is its type's
+                // prop `k`, which each member holds by name, as the build
+                // reads it (ADR 0076 §5).
+                let stand_in = match self.seal.ar.refs[p.index()].steps.last() {
+                    Some(Step::Iface(cid, id)) => {
+                        let name = self.seal.names.path_text(id);
+                        self.seal.choice_seals[cid.index()]
+                            .iface
+                            .get(&name)
+                            .map(|&(ty, _)| ty)
+                    }
+                    _ => None,
+                };
                 // An element with no port `k` (an error box, which has no
                 // props) adds nothing; the build reports what it names.
                 cands.into_iter().fold(PortType::Num, |ty, (ct, ce)| {
-                    if self.has_port(ct, ce, k as usize) {
-                        ty.join(self.port(ct, ce, k as usize))
-                    } else {
-                        ty
+                    let q = match stand_in {
+                        Some(si) => si.stand_in_prop(self.row(ct, ce).component_type, k as usize),
+                        None => Some(k as usize),
+                    };
+                    match q {
+                        Some(q) if self.has_port(ct, ce, q) => ty.join(self.port(ct, ce, q)),
+                        _ => ty,
                     }
                 })
             }
@@ -1215,13 +1231,13 @@ impl<'s, 'a> Types<'s, 'a> {
             })
             .collect();
         for (pi, at) in ports.iter().enumerate() {
+            // A member without the prop (a number among maths, for a
+            // math's `simplify`) holds the missing value there, which is a
+            // value of every kind (ADR 0046).
             let kinds: Vec<PortType> = members
                 .iter()
                 .zip(at)
-                .map(|(m, q)| match q {
-                    Some(q) => self.port(m.0, m.1, *q),
-                    None => PortType::Num,
-                })
+                .filter_map(|(m, q)| q.map(|q| self.port(m.0, m.1, q)))
                 .collect();
             let text = kinds.iter().filter(|&&k| k == PortType::Text).count();
             if text != 0 && text != kinds.len() {

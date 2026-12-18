@@ -89,6 +89,13 @@ component! {
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,
+        // Attributes read back as the current core shows them (ADR 0124).
+        displayDigitsForCreditAchieved: echo("3"),
+        includeAutoName: echo("false"),
+        includeAutoNumber: echo("false"),
+        noAutoTitle: echo("false"),
+        includeAutoNameIfNoTitle: echo("true"),
+        includeAutoNumberIfNoTitle: echo("true"),
     }
     // How its heading reads: the renderer's, from its number and title;
     // the colors its heading bar shows its progress in (the steps of a

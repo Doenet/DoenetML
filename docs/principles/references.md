@@ -1865,7 +1865,7 @@ expectedFailures:
         ref: "#3163"
         reason: "the bridge reads a cell no component marks rendered (math.hide)"
         fails:
-            - "after the load: Error: the cells bridge read cell 35 (math.hide), which no"
+            - "after the load: Error: the cells bridge read cell 39 (math.hide), which no"
 ```
 
 ```yaml case

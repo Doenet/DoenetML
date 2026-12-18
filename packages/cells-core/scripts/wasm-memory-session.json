@@ -13,11 +13,11 @@
         "of sir must hold exactly the memory of the 10th."
     ],
     "recorded": {
-        "pages_at_start": 37,
-        "pages_symbolic_loaded": 38,
-        "pages_after_drags": 85,
-        "pages_after_one_load_of_sir": 85,
-        "pages_after_keystrokes": 85,
+        "pages_at_start": 40,
+        "pages_symbolic_loaded": 41,
+        "pages_after_drags": 88,
+        "pages_after_one_load_of_sir": 92,
+        "pages_after_keystrokes": 92,
         "keystroke_string_bytes": 9999
     }
 }

@@ -197,6 +197,40 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The type whose echoes an extend of element `e` aliases (ADR 0124):
+    /// its referent's, which may be another's (a choice that stands in for
+    /// its cases, ADR 0076), where the referent has an echo of the same
+    /// name at the same port; one whose referent has none there is the
+    /// copy's own default, planned with the display settings. None in a
+    /// chain of extends that comes back to `e`, which holds no value of
+    /// the echo to alias: the cycle is reported where the graph is built,
+    /// and the echo is its default meanwhile.
+    fn echo_referent_type(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        referent: Option<Referent>,
+    ) -> Option<ComponentType> {
+        if let Some(Referent::Here(mut r)) = referent {
+            for _ in 0..self.tables[t.index()].plans.len() {
+                let Some(next) = self.tables[t.index()].plans[r.index()]
+                    .extend
+                    .and_then(|p| self.rd.plan_elem_target(&self.ar, t, p))
+                else {
+                    break;
+                };
+                if next == e {
+                    return None;
+                }
+                r = next;
+            }
+        }
+        match referent? {
+            Referent::Here(r) => Some(self.rd.referent_row(t, r).component_type),
+            Referent::Path(_, rt, re) => Some(self.rd.referent_row(rt, re).component_type),
+        }
+    }
+
     /// Plan a bare copy (an `extend` with no attribute or child of its own,
     /// or a cloned child of one): every public prop aliases the referent's
     /// port of the same position, its aggregates planned as every
@@ -210,13 +244,17 @@ impl<'a> Planning<'a> {
         // A copy of a prop (`$p.vertex2`), no element, holds no
         // presentation setting written as a text: its own is its default
         // (ADR 0089).
+        let referent = self.extend_referent(t, extend);
         let of_prop = self.ar.refs[extend.index()].prop.is_some()
-            || match self.extend_referent(t, extend) {
+            || match referent {
                 None => true,
                 // An extend of itself, which holds nothing either.
                 Some(Referent::Here(r)) => r == e,
                 Some(_) => false,
             };
+        let echo_type = self.echo_referent_type(t, e, referent);
+        let echoes_referent =
+            |i: usize, name: &str| echo_type.is_some_and(|ty| ty.prop_index(name) == Some(i));
         // The flags that hold it are planned after, by name (ADR 0087).
         let mut props: Vec<Source> = component_type
             .prop_defs()
@@ -224,7 +262,12 @@ impl<'a> Planning<'a> {
             .enumerate()
             .map(|(i, d)| match d.from {
                 PropFrom::Hold => Source::absent(),
-                PropFrom::Display if d.choices.is_some() && of_prop => Source::absent(),
+                PropFrom::Display if (d.choices.is_some() || d.echo.is_some()) && of_prop => {
+                    Source::absent()
+                }
+                PropFrom::Display if d.echo.is_some() && !echoes_referent(i, d.name) => {
+                    Source::absent()
+                }
                 _ => Source::port_of(extend, i),
             })
             .collect();
@@ -398,7 +441,27 @@ impl<'a> Planning<'a> {
         if !wiring.given().is_empty() {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
-        let (props, list) = wiring.finish();
+        let (mut props, list) = wiring.finish();
+        // An echo the extend does not write is its referent's (ADR 0124),
+        // as the merged record the planner read makes the attribute, so
+        // `$f.splitSymbols` says what `f` does.
+        if let (Some(p), Some(_)) = (extend, referent)
+            && let Some(ty) = self.echo_referent_type(t, e, referent)
+        {
+            let component_type = self.rd.own_row(t, e).component_type;
+            for (i, def) in component_type.prop_defs().iter().enumerate() {
+                let unwritten = !own_attrs.iter().any(|o| o.eq_ignore_ascii_case(def.name));
+                if def.echo.is_some()
+                    && unwritten
+                    && ty.prop_index(def.name) == Some(i)
+                    && props
+                        .get(i)
+                        .is_some_and(|s| matches!(s, Source::Leaf(Leaf::Const(v)) if v.is_nan()))
+                {
+                    props[i] = Source::port_of(p, i);
+                }
+            }
+        }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props = props;
         plan.list = list;

@@ -67,6 +67,15 @@ component! {
         domainMaxClosed2: by_planner,
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        numDiscretizationPoints: echo("1000"),
+        periodic: echo("false"),
+        extrapolateBackward: echo("false"),
+        extrapolateForward: echo("false"),
+        showCoordsWhenDragging: echo("true"),
     }
     list {
         names: [throughPoints, through],

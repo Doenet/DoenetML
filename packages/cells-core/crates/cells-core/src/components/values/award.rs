@@ -24,6 +24,22 @@ component! {
         feedbackText: by_planner,
         numFeedbacks: by_planner,
         feedback: by_planner,
+        // Attributes read back as the current core shows them (ADR 0124).
+        matchPartial: echo("false"),
+        symbolicEquality: echo("false"),
+        expandOnCompare: echo("false"),
+        simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+        unorderedCompare: echo("false"),
+        matchByExactPositions: echo("false"),
+        allowedErrorInNumbers: echo("0"),
+        includeErrorInNumberExponents: echo("false"),
+        allowedErrorIsAbsolute: echo("false"),
+        numSignErrorsMatched: echo("0"),
+        numPeriodicSetMatchesRequired: echo("3"),
+        caseInsensitiveMatch: echo("false"),
+        matchBlanks: echo("false"),
+        splitSymbols: echo("true"),
+        parseScientificNotation: echo("false"),
     }
     owner: Answer,
 }

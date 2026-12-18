@@ -53,6 +53,12 @@ component! {
         radius: by_planner { rendered, expr_of: radiusExpr },
         radiusExpr: by_planner { expr_of: radiusExpr },
         emphasizeRightAngle: by_planner { rendered, boolean },
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
+        applyStyleToLabel: echo("false"),
+        maskLabel: echo("false"),
+        chooseReflexAngle: echo_choice(&["never", "allowed", "always"]),
+        inDegrees: echo("false"),
     }
     combined_props {
         points: [x1, y1, x2, y2, x3, y3],

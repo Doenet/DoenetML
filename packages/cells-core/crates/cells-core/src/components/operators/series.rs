@@ -34,6 +34,8 @@ component! {
         median: by_planner,
         quartile3: by_planner,
         maximum: by_planner,
+        // Attributes read back as the current core shows them (ADR 0124).
+        labelIsName: echo("false"),
     }
     list {
         names: [values, numbers],
