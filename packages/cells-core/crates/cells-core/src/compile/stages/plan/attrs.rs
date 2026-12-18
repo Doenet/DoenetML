@@ -227,9 +227,22 @@ impl<'a> Planning<'a> {
                         None => default(def.default, pi),
                     },
                     _ => {
+                        // A `<number parseScientificNotation>` reads `1E3`
+                        // as one number (VALUES-2.8, ADR 0104): written on
+                        // it or on what it extends.
+                        let scientific = component_type == ComponentType::Number
+                            && site_attr(d, &sites, "parseScientificNotation")
+                                .is_some_and(|(si, _)| {
+                                    self.rd.attr_on(sites[si].node, "parseScientificNotation")
+                                });
                         let site = &sites[child_site];
-                        let source =
-                            self.plan_value_children(site.t, site.e, site.scope, &children)?;
+                        let source = self.plan_value_children(
+                            site.t,
+                            site.e,
+                            site.scope,
+                            &children,
+                            scientific,
+                        )?;
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden)
                     }
@@ -432,6 +445,7 @@ impl<'a> Planning<'a> {
         e: ElemId,
         scope: ElemId,
         v: &ValueChildren,
+        scientific: bool,
     ) -> Result<Source> {
         // A `<number>` reads a boolean only where the author asks for 1 or
         // 0 (`convertBoolean`, VALUES-1.4); elsewhere a boolean is a type mix.
@@ -444,14 +458,6 @@ impl<'a> Planning<'a> {
             && el.node != NodeId::NONE
             && self.rd.dast.attr(el.node, "convertBoolean").is_some()
             && self.rd.attr_on(el.node, "convertBoolean");
-        // A `<number parseScientificNotation>` reads `1E3` as one number
-        // (VALUES-2.8, ADR 0104). Read here, from the source, and declared
-        // nowhere: a declared attribute takes a slot in every number's
-        // record, and this one is rare.
-        let scientific = shows_number
-            && el.node != NodeId::NONE
-            && self.rd.dast.attr(el.node, "parseScientificNotation").is_some()
-            && self.rd.attr_on(el.node, "parseScientificNotation");
         Ok(match &v.value {
             ChildValue::Reference(p)
                 if shows_number

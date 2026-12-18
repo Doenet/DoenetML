@@ -401,6 +401,9 @@ pub mod number {
             // Read where its children are planned: a boolean in them is 1
             // or 0, the one place one is (VALUES-1.4).
             convertBoolean: On,
+            // Numbers in scientific notation (`1E3`), read where its
+            // children are planned, as a `<math>`'s are (ADR 0104).
+            parseScientificNotation: Bool(false),
             // Its value when it would be `＿` (VALUES-2.5).
             valueOnBlank: Scalar,
         }
