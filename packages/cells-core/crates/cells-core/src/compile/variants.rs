@@ -1215,9 +1215,105 @@ impl<'a> Analysis<'a> {
         })
     }
 
+    /// Why the unique variants of the `<selectFromSequence>` at `n` can't be
+    /// counted, as the current core's `determineNumberOfUniqueVariants`
+    /// reports it, an info at the element: the first of its checks that
+    /// fails. None when nothing it checks stops the count.
+    fn sequence_info(&self, n: NodeId) -> Option<crate::Diagnostic> {
+        let d = self.rd.dast;
+        let info = |code: &'static str, message: String, args: &[(&'static str, String)]| {
+            let mut diagnostic = crate::Diagnostic::info(code, Some(n), message);
+            diagnostic.args = args.iter().cloned().collect();
+            Some(diagnostic)
+        };
+        let component = || ("component", "selectFromSequence".to_string());
+        // The attribute's text when it is literal; None when it holds a
+        // reference.
+        let text = |name: &str| d.attr_peek(n, name).map(|a| self.rd.attr_text(a));
+        match text("numToSelect") {
+            // A reference: its info is the count's (`record.rs`, `i0023`).
+            Some(None) => return None,
+            Some(Some(t)) => match t.trim().parse::<f64>() {
+                Ok(v) if v.fract() == 0.0 => {
+                    // Selecting nothing has exactly one outcome.
+                    if v <= 0.0 {
+                        return None;
+                    }
+                }
+                _ => {
+                    return info(
+                        "doenet-i0022",
+                        "cannot determine unique variants of selectFromSequence as numToSelect isn't a non-negative integer.".into(),
+                        &[component()],
+                    );
+                }
+            },
+            None => {}
+        }
+        if let Some(t) = text("coprime")
+            && !t.is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
+        {
+            return info(
+                "doenet-i0026",
+                "cannot determine unique variants of selectFromSequence as cannot determine coprime is always false.".into(),
+                &[component()],
+            );
+        }
+        if let Some(None) = text("withReplacement") {
+            return info(
+                "doenet-i0024",
+                "cannot determine unique variants of selectFromSequence as withReplacement isn't constant boolean.".into(),
+                &[component()],
+            );
+        }
+        for attribute in ["from", "to", "step", "length"] {
+            if let Some(None) = text(attribute) {
+                return info(
+                    "doenet-i0027",
+                    format!(
+                        "cannot determine unique variants of selectFromSequence as {attribute} isn't a constant."
+                    ),
+                    &[component(), ("attribute", attribute.to_string())],
+                );
+            }
+        }
+        if d.attr_peek(n, "excludeCombinations").is_some() {
+            return info(
+                "doenet-i0032",
+                "have not implemented unique variants of a selectFromSequence with excludeCombinations".into(),
+                &[component()],
+            );
+        }
+        if let Some(None) = text("exclude") {
+            return info(
+                "doenet-i0034",
+                "have not implemented unique variants of a selectFromSequence with non-constant exclude".into(),
+                &[component()],
+            );
+        }
+        if let Some(None) = text("sort") {
+            return info(
+                "doenet-i0027",
+                "cannot determine unique variants of selectFromSequence as sort isn't a constant."
+                    .into(),
+                &[component(), ("attribute", "sort".to_string())],
+            );
+        }
+        None
+    }
+
     /// A selection from a sequence, its parameters literal.
     fn sequence(&mut self, t: TemplateId, e: ElemId) -> usize {
-        let counted = self.sequence_count(self.elem(t, e).node);
+        let node = self.elem(t, e).node;
+        let counted = self.sequence_count(node);
+        if counted.is_none()
+            && node != NodeId::NONE
+            && self.rd.dast.str(node) == "selectFromSequence"
+            && let Some(info) = self.sequence_info(node)
+            && !self.out.diagnostics.contains(&info)
+        {
+            self.out.diagnostics.push(info);
+        }
         let (kind, count) = match counted {
             Some((n_options, exclude, num_to_select, with_replacement, from, step)) => {
                 let left = (n_options - exclude.len() as u64) as f64;
