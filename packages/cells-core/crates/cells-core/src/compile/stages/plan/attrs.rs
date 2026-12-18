@@ -231,17 +231,14 @@ impl<'a> Planning<'a> {
                         // as one number (VALUES-2.8, ADR 0104): written on
                         // it or on what it extends.
                         let scientific = component_type == ComponentType::Number
-                            && site_attr(d, &sites, "parseScientificNotation")
-                                .is_some_and(|(si, _)| {
+                            && site_attr(d, &sites, "parseScientificNotation").is_some_and(
+                                |(si, _)| {
                                     self.rd.attr_on(sites[si].node, "parseScientificNotation")
-                                });
+                                },
+                            );
                         let site = &sites[child_site];
                         let source = self.plan_value_children(
-                            site.t,
-                            site.e,
-                            site.scope,
-                            &children,
-                            scientific,
+                            site.t, site.e, site.scope, &children, scientific,
                         )?;
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden)
