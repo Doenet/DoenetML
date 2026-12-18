@@ -1,6 +1,6 @@
 /**
  * The cells core behind the core API: its WebAssembly, instantiated once
- * per thread, and the documents made from it (ADR 0120).
+ * per thread, and the documents and analyses made from it (ADR 0120).
  */
 import {
     cellsCoreGeneration,
@@ -9,6 +9,7 @@ import {
     takeCellsPanicMessage,
 } from "../../../doenetml-worker/src/cells/loadCellsCore";
 import type { DocumentAnalysis, DoenetCore } from "../index";
+import { CellsAnalysis } from "./analysis";
 import { CellsDocument } from "./document";
 
 /** What a document needs of the instantiated core. */
@@ -23,6 +24,13 @@ export type CellsCoreHandle = {
     /** Drop the poisoned instance after a panic and make a new one. */
     reset(): void;
 };
+
+/**
+ * `createDocument`'s options with the internal one: `prune: false` makes a
+ * document that renders compute every property too, as the cells
+ * `HeadlessCore` reads both (`../headless.ts`). It is not the API's.
+ */
+export type CreateDocumentOptions = { render?: boolean; prune?: boolean };
 
 /** Where the cells core's WebAssembly comes from: its bytes or a compiled
  * module; left out, it is fetched from beside the script. */
@@ -52,13 +60,12 @@ export async function loadCore(
         },
     };
     return {
-        createDocument({ render = true } = {}) {
-            return new CellsDocument(handle, render);
+        createDocument(options: { render?: boolean } = {}) {
+            const { render = true, prune } = options as CreateDocumentOptions;
+            return new CellsDocument(handle, render, prune);
         },
-        analyze(): DocumentAnalysis {
-            throw Error(
-                "`analyze` is not implemented yet: it comes in migration step 11 (ADR 0120).",
-            );
+        analyze(source: string): DocumentAnalysis {
+            return new CellsAnalysis(handle, source);
         },
     };
 }

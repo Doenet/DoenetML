@@ -282,8 +282,15 @@ Estimates count ported tests after dropping the state-variable-only assertions a
 reload/host cases, which move to family 7.
 
 1. **Math input typing**, about 55 tests.
+   - **Started** in `test-cypress/cypress/e2e/prototype/mathInputTag.cy.js`: natural input,
+     the two commit/blur cases, and the fraction input's typing,
+     prefill and `bindValueTo`. The spec's header lists what is not ported yet and why: the
+     preview, `minWidth`, a description, function names, the virtual keyboard (#2928), the
+     given-bar cases, which read the LaTeX the input holds (#3359), and `prefillLatex`, which
+     the cells core does not have yet (#2996).
    - Precondition: a MathQuill `mathInput` in the prototype (#2928), plus contract items 1
-     to 3 (#3352). The prototype's `mathInput` is a plain text field until then.
+     to 3 (#3352). The prototype's `mathInput` is now a MathQuill field, and name-based ids are
+     in (#3352); the preview and the virtual keyboard are not.
    - Specs:
      - `tagSpecific/mathinput.cy.js`, about 30: natural input, preview lifecycle, Escape and
        focus, minWidth
@@ -291,6 +298,10 @@ reload/host cases, which move to family 7.
      - `accessibility/mathInputAndroidKeyboard.cy.js`, about 20 (IME key sequences)
      - `prototype/mRendering.cy.js`, 1 (switch to name selectors)
 2. **Text input, answers and check work**, about 75 tests.
+   - **Started**: `test-cypress/cypress/e2e/prototype/textInputTag.cy.js` (a binding case) and
+     `prototype/answerTag.cy.js` (the two text-answer check-work cases; Enter in an answer's
+     input submits it, as in `DoenetViewer`). The math-answer cases wait on the prototype's
+     math input sending what is typed before it is committed (#2928, #2996).
    - Specs:
      - `prototype/textInput.cy.js`, 1
      - `prototype/sectionTitleUpdate.cy.js`, 1
@@ -302,6 +313,9 @@ reload/host cases, which move to family 7.
      - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
    - Needs contract item 4 (inputs an answer creates for itself).
 3. **Keyboard, focus and choice controls**, about 75 tests.
+   - **Started** in `test-cypress/cypress/e2e/prototype/hintTag.cy.js`: hints with and
+     without a title (the hint's heading draws its title, sent as a section's is). The copied
+     hint's case needs qualified names (#3352); the read-only case is the host's (family 7).
    - **Started** in `test-cypress/cypress/e2e/prototype/disclosureTag.cy.js`: five cases of
      `accessibility/disclosureToggleAccessibility.cy.js` (a collapsible section, its heading box,
      an aside, a solution, a host page's button styles). Their toggles are native buttons with
