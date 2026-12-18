@@ -32,12 +32,6 @@ here names the principle:
   and an `<updateValue>` sets it as an input would, a math written to it as its text (ACTIONS-1.2,
   ACTIONS-1.3); a reload keeps the change (SAVING-2.1).
 
-Open, and stated nowhere here: how a number or a math beside other content in a text is written
-(as shown, with its display settings, or at full precision), and in which notation a math is
-written (`x²`, or `x^2`) (#3582); and what an empty text's words and list items are, whether a
-text's `list` is split as LISTS-1.6 splits a list written as text, and whether a word includes its
-punctuation (#3583).
-
 A result reads as the principle cases do: `shows` is what the document shows, which ignores
 spaces, and a reference check is a reference's exact `value`, a text compared character by
 character. What a text holds, its spaces among it, is checked by a reference.
@@ -51,7 +45,8 @@ references to texts written among them, joined in the order written, with the sp
 between them and nothing else. `<text><text>Hello</text> <text>there</text>!</text>` is
 `Hello there!`, and `<text><text>Hello</text><text>there</text></text>` is `Hellothere`. A
 `<text>` with no content is the empty text (VALUES-2.4). A `$` written as `&dollar;` or `&#36;`
-is a `$` in the value: it starts no reference, and nothing else is added to the value (#2637).
+is a `$` in the value: it starts no reference, and nothing else is added to the value, as decided
+on #2637.
 How spaces at the ends and runs of spaces are read: VALUES-2.10.
 
 ```yaml case
@@ -128,9 +123,11 @@ a boolean as its word, `true` or `false` (VALUES-1.4; in the document's language
 number as its digits (`<text><number>5-2</number></text>` is `3`), a math as its expression in text
 notation (`<text><math>5-2</math></text>` is `5 - 2`, `<math simplify>x+x</math>` `2 x`), a point
 as its coordinates and a vector as its displacement (VALUES-1.1). A number or a math that is the
-whole content keeps its display settings (VALUES-2.1). Beside other content, how many digits a
-number or a math is written with, and in which notation a math's scripts are written, is open
-(#3582): the cases here hold whole numbers and expressions with neither.
+whole content keeps its display settings (VALUES-2.1). Beside other content too, a number or a math
+is written as it is shown (#3582): a number with its display rounding (`a <number>1/3</number>` is
+`a 0.333`, and with `displayDecimals="1"` `0.6666` is `0.7`), and a math as its `text`, the same as
+`$m.text` (math.latex-text): `x²/3`, `x₂`, `0.12` for `0.12345` with `displayDigits="2"`. A text
+holds what the reader sees.
 
 ```yaml case
 name: a boolean, a number and a math in a text are written as their text
@@ -148,6 +145,31 @@ expect:
         - { ref: $m, value: 5 - 2 }
         - { ref: $s, value: 2 x }
         - { ref: $all, value: a x + 1 b 2 c false }
+```
+
+```yaml case
+name: a number or a math beside other content is written as shown
+doenetML: |
+    <text name="a">a <number>1/3</number></text>
+    <text name="b">b <number displayDecimals="1">0.6666</number></text>
+    <text name="c">c <math>x^2/3</math> <math>x_2</math> <math displayDigits="2">0.12345</math></text>
+    <math name="m">x^2/3</math><number name="n">1/3</number>
+    <text name="r">r $m $n</text>
+expect:
+    references:
+        - { ref: $a, value: a 0.333 }
+        - { ref: $b, value: b 0.7 }
+        - { ref: $c, value: c x²/3 x₂ 0.12 }
+        - { ref: $r, value: r x²/3 0.333 }
+expectedFailures:
+    cells:
+        ref: "#3582"
+        reason: "written at full precision and in plain notation: a 0.3333333333, b 0.6666, c x^2/3 x_2 0.12345"
+        fails:
+            - "after the load: $a is"
+            - "after the load: $b is"
+            - "after the load: $c is"
+            - "after the load: $r is"
 ```
 
 ## Properties
@@ -247,9 +269,10 @@ expectedFailures:
 ### text.words: `numWords` and `words` are the words spaces separate
 
 **Statement.** `$t.words` is the list of the text's words, which the spaces in it separate, and
-`$t.numWords` counts them: `Hello there now` has the words `Hello`, `there` and `now`. Each entry is
-reached by its index (PROPERTIES-1.5), and the list shows as a list does (LISTS-1.1). What an empty text's words are, and whether a word includes
-the punctuation beside it, is open (#3583).
+`$t.numWords` counts them: `Hello there now` has the words `Hello`, `there` and `now`. A word keeps
+the punctuation written in it: `Hello, world!` has the words `Hello,` and `world!`. An empty text
+has no words: `numWords` is `0` (#3583). Each entry is reached by its index (PROPERTIES-1.5), and
+the list shows as a list does (LISTS-1.1).
 
 ```yaml case
 name: the words of a text
@@ -274,14 +297,46 @@ expectedFailures:
             - "after the load: $t.words[3] is"
 ```
 
+```yaml case
+name: a word keeps its punctuation, and an empty text has no words
+doenetML: <text name="t">Hello, world!</text><text name="e"/><p name="p">[$e.words]</p>
+expect:
+    shows: "Hello, world! []"
+    references:
+        - { ref: $t.numWords, value: 2 }
+        - { ref: "$t.words[1]", value: "Hello," }
+        - { ref: "$t.words[2]", value: world! }
+        - { ref: $e.numWords, value: 0 }
+expectedFailures:
+    js:
+        ref: "#3583"
+        reason: "an empty text has one word: numWords is 1"
+        fails:
+            - "after the load: $e.numWords is"
+    cells:
+        ref: "#2988"
+        reason: "a text has no numWords or words property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$e.words"'
+            - "after the load: $t.numWords is"
+            - "after the load: $t.words[1] is"
+            - "after the load: $t.words[2] is"
+            - "after the load: $e.numWords is"
+```
+
 ### text.list: `numListItems` and `list` are the items commas separate
 
-**Statement.** `$t.list` is the list of the text's items, which the commas in it separate, each
-with the spaces around it trimmed, and `$t.numListItems` counts them: `Hello there, friend!` has the
-items `Hello there` and `friend!`. Each entry is reached by its index (PROPERTIES-1.5), the list
-shows as a list does (LISTS-1.1), and a `<list>` of texts that reads it has its items as entries. What an empty text's items are, and whether a text with no
-comma, or with commas in brackets, is split as LISTS-1.6 splits a list written as text, is open
-(#3583).
+**Statement.** `$t.list` is the list of the text's items, which the commas outside matching
+brackets in it separate, each with the spaces around it trimmed, and `$t.numListItems` counts them:
+`Hello there, friend!` has the items `Hello there` and `friend!`. Brackets keep what is in them
+together: `(a, b), c` has two items, `(a, b)` and `c`. Spaces never separate items: `a b, c` has two,
+`a b` and `c`, and `a b`, with no comma, is one item. An empty text has no items: `numListItems` is
+`0` (#3583, #3585). Each entry is reached by its index (PROPERTIES-1.5), the list shows as a list
+does (LISTS-1.1), and a `<list>` of texts that reads it has its items as entries. A text's `list`
+is the only way to split a text at its commas: a comma in a reference's value never separates the
+entries of a list it is read in (LISTS-1.6). What brackets that don't match do, and what an empty
+item between two commas is, is stated nowhere.
 
 ```yaml case
 name: the list items of a text
@@ -306,6 +361,62 @@ expectedFailures:
             - "after the load: $l.numItems is"
             - "after the load: $l[2] is"
             - 'after the load: unexpected error cells-unknown-prop at "$t.list"'
+```
+
+```yaml case
+name: a text's list splits at commas outside brackets, never at spaces, and an empty text has none
+doenetML: |
+    <text name="b">(a, b), c</text><text name="n">f(x, [y, z]), {p, q}, w</text>
+    <text name="s">a b, c</text><text name="o">a b</text><text name="e"/>
+    <p name="p">[$e.list]</p>
+expect:
+    shows: "(a, b), c f(x, [y, z]), {p, q}, w a b, c a b []"
+    references:
+        - { ref: $b.numListItems, value: 2 }
+        - { ref: "$b.list[1]", value: "(a, b)" }
+        - { ref: "$b.list[2]", value: c }
+        - { ref: $n.numListItems, value: 3 }
+        - { ref: "$n.list[1]", value: "f(x, [y, z])" }
+        - { ref: "$n.list[2]", value: "{p, q}" }
+        - { ref: "$n.list[3]", value: w }
+        - { ref: $s.numListItems, value: 2 }
+        - { ref: "$s.list[1]", value: a b }
+        - { ref: "$s.list[2]", value: c }
+        - { ref: $o.numListItems, value: 1 }
+        - { ref: "$o.list[1]", value: a b }
+        - { ref: $e.numListItems, value: 0 }
+expectedFailures:
+    js:
+        ref: "#3583"
+        reason: "split at every comma, brackets or not: (a, b), c is (a, b), and c; an empty text has one item"
+        fails:
+            - "after the load: $b.numListItems is"
+            - "after the load: $b.list[1] is"
+            - "after the load: $b.list[2] is"
+            - "after the load: $n.numListItems is"
+            - "after the load: $n.list[1] is"
+            - "after the load: $n.list[2] is"
+            - "after the load: $n.list[3] is"
+            - "after the load: $e.numListItems is"
+    cells:
+        ref: "#2988"
+        reason: "a text has no numListItems or list property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$e.list"'
+            - "after the load: $b.numListItems is"
+            - "after the load: $b.list[1] is"
+            - "after the load: $b.list[2] is"
+            - "after the load: $n.numListItems is"
+            - "after the load: $n.list[1] is"
+            - "after the load: $n.list[2] is"
+            - "after the load: $n.list[3] is"
+            - "after the load: $s.numListItems is"
+            - "after the load: $s.list[1] is"
+            - "after the load: $s.list[2] is"
+            - "after the load: $o.numListItems is"
+            - "after the load: $o.list[1] is"
+            - "after the load: $e.numListItems is"
 ```
 
 ## In a graph

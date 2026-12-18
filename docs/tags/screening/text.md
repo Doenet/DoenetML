@@ -17,9 +17,11 @@ whatever it is sorted as, and `internal` for a test that reads private state
 ([AGENTS.md](../../../AGENTS.md), "Tagging tests by principle"). The suite is frozen, so a test's
 tags don't follow its category here.
 
-How a number or a math beside other content in a text is written, and in which notation, is open
-(#3582), and so are an empty text's words and list items and how a text's `list` is split (#3583);
-no test here checks either.
+The decisions on how a number or a math beside other content in a text is written (as shown,
+#3582), on an empty text's words and list items and a word's punctuation (#3583), and on how a
+text's `list` is split (commas outside matching brackets, never spaces, #3585) move no row: no test
+here checks an edge they decide. The tests of words and list items (856, 884) use texts the
+decisions read as the tests do.
 
 Not covered:
 [`textPiecesAreMaths.test.ts`](../../../packages/doenetml-worker-javascript/src/test/tagSpecific/textPiecesAreMaths.test.ts)

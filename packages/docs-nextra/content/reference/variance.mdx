@@ -65,22 +65,35 @@ The `<variance>{:dn}` component renders the variance of a named `<list>{:dn}` of
 
 
 ```doenet-editor-horiz
-<p><mathInput name="mi">
+<p><mathInput name="mi" list>
   <label>Enter a list of numbers separated by commas</label>
 </mathInput></p>
 
 <p>You've entered:   
-  <list type="number" name="userList">$mi.list</list>
+  <list type="number" name="userList">$mi</list>
 </p>
 
 <p>The variance of your list of numbers is = 
-  <variance>$userList</variance>
+  <variance name="var">$userList</variance>
 </p>  
 ```
 
+```yaml expect
+expect:
+    shows: "[] You've entered: ＿ The variance of your list of numbers is ="
+steps:
+    - do: typeMath
+      name: mi
+      value: 1,3,5
+      expect:
+          shows: "[1,3,5] You've entered: 1, 3, 5 The variance of your list of numbers is ="
+          references:
+              - { ref: $userList.numItems, value: 3 }
+              - { ref: $var, value: 4 }
+```
 
-Since there is no numberInput component, the `<mathInput>{:dn}` is used to store a user's numerical list. A
-math is one value, so its items, `$mi.list`, are given to a `<list type="number">{:dn}`. The named list is then referenced by 
-the `<variance>{:dn}` component to compute the numerical variance.
 
-
+Since there is no numberInput component, a `<mathInput>{:dn}` with the `list` attribute is used to store a
+user's numerical list: it takes several values separated by commas, where a plain `<mathInput>{:dn}` takes one.
+The input, `$mi`, is the list of values entered, so it is given to a `<list type="number">{:dn}`. The named list is
+then referenced by the `<variance>{:dn}` component to compute the numerical variance.
