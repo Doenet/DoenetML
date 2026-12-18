@@ -331,14 +331,15 @@ expectedFailures:
 **Rule.** `<mathInput list>` bound to a list writes what the reader enters to it as a whole, as
 `<updateValue target="$l">` would with that value (ACTIONS-1.4): a list of its own entries takes
 any number of them; a list whose entries come from elsewhere takes the same number, writing each
-through to where it comes from; a list whose whole content is one list passes the entry to it; a
-`<sequence fixed="false">` takes the same number, as its entries. An entry the list can't take
-(another count where it is fixed, more than `maxNumber`, a `<sequence>` whose entries are fixed, a
-`<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back whole, with no diagnostic. A binding
-the DoenetML shows at load would write to a fixed value is the warning at load of a binding that
-can never write (INTERACTION-1.1): a `fixed` list, or a `<sequence>`, whose entries are fixed
-unless it is `fixed="false"` (INHERITANCE-2.3). Bound to one math, the input sees a list of one
-entry: one entry is written to it, and more snap back.
+through to where it comes from; a list whose whole content is one list passes the entry to it. An
+entry the list can't take (another count where it is fixed, more than `maxNumber`, a `<sequence>`,
+even one written `fixed="false"`, a `<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back
+whole, with no diagnostic. A binding the DoenetML shows at load can never take an entry is the
+warning at load of a binding that can never write (INTERACTION-1.1): one to a `fixed` list, a
+`<sequence>` whose entries are fixed (INHERITANCE-2.3), a `<collect>`, a `<sort>` or a `<shuffle>`.
+A `<sequence fixed="false">` gives no warning, since an entry of it can be written on its own
+(INHERITANCE-2.3), though the list input's entry snaps back. Bound to one math, the input sees a
+list of one entry: one entry is written to it, and more snap back.
 
 **Examples.**
 | Written | Result |
@@ -353,8 +354,7 @@ INTERACTION-1.6.
 
 **Related.** INTERACTION-1.1, ACTIONS-1.4, LISTS-2.5.
 
-**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
-#3637 (a `<sequence fixed="false">` refuses an entry of its count).
+**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
 
 **Cases.**
 
@@ -492,31 +492,68 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a sequence with fixed="false" takes an entry of its count from a list input, with no warning
-doenetML: <sequence name="s" length="2" fixed="false"/><mathInput name="ms" list bindValueTo="$s"/>
-expect: { shows: "1, 2 [1, 2]" }
+name: a sequence with fixed="false" takes no entry from a list input, and gives no warning
+doenetML: <sequence name="s" length="2" fixed="false"/><mathInput name="ms" list bindValueTo="$s"/><mathInput name="free"/>
+expect: { shows: "1, 2 [1, 2] []" }
 steps:
     - do: typeMath
       name: ms
       value: 5,6
-      expect: { shows: "5, 6 [5, 6]" }
+      expect: { shows: "1, 2 [1, 2] []" }
     - do: typeMath
-      name: ms
-      value: 7,8,9
-      expect: { shows: "5, 6 [5, 6]" }
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+```
+
+```yaml case
+name: a list input bound to a sort or a collect is a warning, and snaps back
+doenetML: |
+    <list name="l" type="math">2 1</list>
+    <sort name="so">$l</sort><mathInput name="mso" list bindValueTo="$so"/>
+    <group name="g"><math>1</math><math>2</math></group>
+    <collect name="c" componentType="math" from="$g"/><mathInput name="mc" list bindValueTo="$c"/>
+    <mathInput name="free"/>
+expect:
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+        - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+steps:
+    - do: typeMath
+      name: mso
+      value: 5,6
+      expect:
+          showsOf:
+              - { name: mso, shows: "[1, 2]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
 expectedFailures:
     js:
-        ref: "#3637"
-        reason: "the entry is refused: the input snaps back"
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
+            - 'no warning at "<mathInput name=\"mso\"'
+            - 'no warning at "<mathInput name=\"mc\"'
     cells:
-        ref: "#3637"
-        reason: "the entry is refused: the input snaps back"
+        ref: "#3178"
+        reason: "no warning, an info at the sort's input; the collect's bare reference is an error (#3015)"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
+            - 'no warning at "<mathInput name=\"mso\"'
+            - 'no warning at "<mathInput name=\"mc\"'
+            - 'unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mso\"'
+            - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
 ```
 
 ```yaml case
