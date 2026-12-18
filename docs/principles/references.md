@@ -1324,13 +1324,6 @@ expect:
         - level: warning
           code: doenet-w0194
           marks: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "both maths are used, as a matrix of two matrices, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<matrix name=\"M\"><math'
 ```
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
