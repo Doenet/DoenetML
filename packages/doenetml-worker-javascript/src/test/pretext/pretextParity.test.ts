@@ -140,13 +140,21 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 const throughApi = await throughTheApi(example.source);
                 // An export that changes from one run to the next (a value
                 // drawn at random beyond what the variant fixes) can't be
-                // compared: it is left out.
+                // compared: it is left out. A draw with few outcomes can
+                // repeat by chance, so a difference not on the list (one
+                // that would fail) is run again several times before it
+                // counts.
                 if (current !== throughApi) {
-                    const [again, apiAgain] = [
-                        await throughCurrent(example.source),
-                        await throughTheApi(example.source),
-                    ];
-                    if (again !== current || apiAgain !== throughApi) return;
+                    const runs = known[key] && !UPDATE ? 1 : 5;
+                    for (let run = 0; run < runs; run++) {
+                        const [again, apiAgain] = [
+                            await throughCurrent(example.source),
+                            await throughTheApi(example.source),
+                        ];
+                        if (again !== current || apiAgain !== throughApi) {
+                            return;
+                        }
+                    }
                 }
                 if (current !== throughApi) {
                     found[key] = {

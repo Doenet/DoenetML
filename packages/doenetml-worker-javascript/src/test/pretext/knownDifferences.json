@@ -131,50 +131,17 @@
     "reference/animateFromSequence.mdx#17c39dd849": {
         "first": "<text>"
     },
-    "reference/animateFromSequence.mdx#25802fe80b": {
-        "first": "<text>"
-    },
-    "reference/animateFromSequence.mdx#2a0616e4a7": {
-        "first": "<text>"
-    },
-    "reference/animateFromSequence.mdx#35ca0fcf65": {
-        "first": "<text>"
-    },
     "reference/animateFromSequence.mdx#40eafafb42": {
         "first": "the API's export throws"
-    },
-    "reference/animateFromSequence.mdx#4a6174ec7f": {
-        "first": "<text>"
-    },
-    "reference/animateFromSequence.mdx#6d8bbf06e3": {
-        "first": "<text>"
     },
     "reference/animateFromSequence.mdx#7928e1ff84": {
         "first": "the API's export throws"
     },
-    "reference/animateFromSequence.mdx#94d63fa4af": {
-        "first": "<text>"
-    },
     "reference/animateFromSequence.mdx#9aa074270e": {
         "first": "the API's export throws"
     },
-    "reference/animateFromSequence.mdx#d1fbd7b419": {
-        "first": "<text>"
-    },
     "reference/animateFromSequence.mdx#db4175b18d": {
         "first": "the API's export throws"
-    },
-    "reference/animateFromSequence.mdx#ea7f1a2975": {
-        "first": "<text>"
-    },
-    "reference/animateFromSequence.mdx#ee127ec0fe": {
-        "first": "<text>"
-    },
-    "reference/animateFromSequence.mdx#ef39b3ee35": {
-        "first": "<text>"
-    },
-    "reference/animateFromSequence.mdx#efd6527f08": {
-        "first": "<text>"
     },
     "reference/animateFromSequence.mdx#f3fc1b6522": {
         "first": "<slider>"
@@ -431,14 +398,8 @@
     "reference/callAction.mdx#456453a272": {
         "first": "the API's export throws"
     },
-    "reference/callAction.mdx#70044d6a94": {
-        "first": "<text>"
-    },
     "reference/callAction.mdx#a34a4cff1d": {
         "first": "the API's export throws"
-    },
-    "reference/callAction.mdx#d500412926": {
-        "first": "<text>"
     },
     "reference/callAction.mdx#d9af29b099": {
         "first": "the API's export throws"
@@ -448,9 +409,6 @@
     },
     "reference/callAction.mdx#dae6760c4a": {
         "first": "the API's export throws"
-    },
-    "reference/callAction.mdx#f379436875": {
-        "first": "<text>"
     },
     "reference/cardSort.mdx#6b38745eac": {
         "first": "the API's export throws"
@@ -482,14 +440,8 @@
     "reference/cell.mdx#691a04f471": {
         "first": "<table>"
     },
-    "reference/cell.mdx#93379050ff": {
-        "first": "<table>"
-    },
     "reference/cell.mdx#bd0fbda5f0": {
         "first": "the API's export throws"
-    },
-    "reference/cell.mdx#f256211fc1": {
-        "first": "<table>"
     },
     "reference/cellBlock.mdx#5ca430e633": {
         "first": "<tabular>"
@@ -708,19 +660,13 @@
         "first": "the API's export throws"
     },
     "reference/column_table.mdx#5264582da9": {
-        "first": "<table>"
+        "first": "<tabular>"
     },
     "reference/column_table.mdx#81ce5d220f": {
         "first": "<tabular>"
     },
-    "reference/column_table.mdx#861ee239f7": {
-        "first": "<table>"
-    },
     "reference/column_table.mdx#930af75a2c": {
         "first": "<tabular>"
-    },
-    "reference/column_table.mdx#d29fe3f7c3": {
-        "first": "<table>"
     },
     "reference/column_table.mdx#e76b613fe0": {
         "first": "<table>"
@@ -2228,16 +2174,10 @@
     "reference/row_table.mdx#2e52400271": {
         "first": "<tabular>"
     },
-    "reference/row_table.mdx#72e468c003": {
-        "first": "<table>"
-    },
     "reference/row_table.mdx#d450c7993e": {
         "first": "<table>"
     },
     "reference/row_table.mdx#d665f0fb64": {
-        "first": "<table>"
-    },
-    "reference/row_table.mdx#f47136419a": {
         "first": "<table>"
     },
     "reference/Sample_Component.mdx#01378958bf": {
@@ -2627,19 +2567,7 @@
     "reference/table.mdx#0e5e190ecc": {
         "first": "<table>"
     },
-    "reference/table.mdx#17b9153754": {
-        "first": "<table>"
-    },
-    "reference/table.mdx#180496404a": {
-        "first": "<table>"
-    },
     "reference/table.mdx#18e429cb66": {
-        "first": "<table>"
-    },
-    "reference/table.mdx#9b02eed004": {
-        "first": "<table>"
-    },
-    "reference/tabular.mdx#14fa0b6feb": {
         "first": "<table>"
     },
     "reference/tabular.mdx#6024ad2a23": {
@@ -2649,12 +2577,6 @@
         "first": "the API's export throws"
     },
     "reference/tabular.mdx#a888cc23f6": {
-        "first": "<table>"
-    },
-    "reference/tabular.mdx#d174fdec47": {
-        "first": "<table>"
-    },
-    "reference/tabular.mdx#e841e30a83": {
         "first": "<table>"
     },
     "reference/tag.mdx#9efbb128e9": {
