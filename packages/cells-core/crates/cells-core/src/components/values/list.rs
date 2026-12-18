@@ -79,6 +79,18 @@ pub(crate) fn is_list(ty: ComponentType) -> bool {
     )
 }
 
+/// Whether `ty` is a typed list a `<list>` is settled as.
+pub(crate) fn is_settled_list(ty: ComponentType) -> bool {
+    TYPES.iter().any(|&(_, t)| t == Some(ty))
+}
+
+/// Whether `name`, read on a list, names nothing (LISTS-2.3): the list's
+/// text, which is its entries' and not its own, and `numComponents`, the
+/// older name of its count. The core reads both by position.
+pub(crate) fn names_nothing(name: &str) -> bool {
+    matches!(name, "text" | "numComponents")
+}
+
 /// A list's entries as one value (ACTIONS-1.4): a hidden port per entry and the
 /// tuple of them, or with `list` the list of them, whose inverse writes
 /// each entry a value of as many entries changes, through what the entry
