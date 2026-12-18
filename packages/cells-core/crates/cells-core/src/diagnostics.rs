@@ -278,7 +278,6 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             BadValue { .. } => "cells-bad-attribute-value",
-            BadLiteralParam(_) => "cells-bad-literal-param",
             // composite-circular-dependency
             Cycle(_) => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",

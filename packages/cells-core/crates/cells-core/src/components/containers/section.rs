@@ -332,26 +332,8 @@ pub const SECTION_TAGS: [SectionTag; 17] = [
 /// The position of `creditAchieved`: the weighted credit of the answers and sections
 /// inside it, when it aggregates scores.
 pub const CREDIT: usize = Props::AT.creditAchieved;
-/// The position of `percentCreditAchieved`: that credit as a percentage.
-pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
-/// The position of `weight`: how much its credit counts in an enclosing aggregate.
-pub const WEIGHT: usize = Props::AT.weight;
-/// The position of `aggregateScores`: 1 when it holds the credit of what is inside it.
-pub const AGGREGATE: usize = Props::AT.aggregateScores;
 /// The position of `number`: its 1-based count among its sibling sections.
 pub const NUMBER: usize = Props::AT.number;
-/// The position of `includeParentNumber`: 1 when its number shows its parent's ("2.1").
-pub const INCLUDE_PARENT_NUMBER: usize = Props::AT.includeParentNumber;
-/// The position of `label`: its tag's index in [`SECTION_TAGS`], which names its title.
-pub const LABEL: usize = Props::AT.label;
-/// The position of `listItem`: 1 when it is always an item of its parent's list.
-pub const LIST_ITEM: usize = Props::AT.listItem;
-/// The position of `asList`: 1 when its sectioning children are its list's items.
-pub const AS_LIST: usize = Props::AT.asList;
-/// The position of `sectionNumber`: the string id of its full number ("2.1").
-pub const SECTION_NUMBER: usize = Props::AT.sectionNumber;
-/// The position of `title`: the string id of its title.
-pub const TITLE: usize = Props::AT.title;
 
 /// A section's `aggregateScores`, `includeParentNumber` and `label`:
 /// literals, defaulted by tag.
