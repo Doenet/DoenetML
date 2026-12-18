@@ -1,4 +1,5 @@
 import React from "react";
+import { type DrawnLabel, syncAxisLabel } from "./jsxgraph/label";
 import {
     type GraphDisplay,
     displayOf,
@@ -56,7 +57,19 @@ export const LAYER_OFFSETS = {
 };
 
 type GraphData = {
-    props: GraphPropsInText & GraphDisplay & GraphLayout;
+    props: GraphPropsInText & GraphDisplay & GraphLayout & AxisLabels;
+};
+
+/** Its axes' labels (#3344): their text, `""` for none, whether it holds
+ * LaTeX, and where each sits; the current core's names. */
+type AxisLabels = {
+    xLabel?: string;
+    xLabelHasLatex?: boolean;
+    xLabelPosition?: string;
+    yLabel?: string;
+    yLabelHasLatex?: boolean;
+    yLabelPosition?: string;
+    yLabelAlignment?: string;
 };
 
 /** How a graph is laid out and what it lets a student do (#3345), as the
@@ -211,11 +224,54 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     const drawnAxes = React.useRef(noAxes());
     const display = displayOf(props);
     const displayKey = JSON.stringify(display);
+    // Its axes' labels, drawn on the axes as they are now, and drawn
+    // again on an axis made anew.
+    const xDrawn = React.useRef<DrawnLabel & { on?: unknown }>({ key: null });
+    const yDrawn = React.useRef<DrawnLabel & { on?: unknown }>({ key: null });
+    const labelsKey = JSON.stringify([
+        props.xLabel,
+        props.xLabelHasLatex,
+        props.xLabelPosition,
+        props.yLabel,
+        props.yLabelHasLatex,
+        props.yLabelPosition,
+        props.yLabelAlignment,
+    ]);
     React.useEffect(() => {
         if (!board) return;
         syncAxes(board, drawnAxes.current, display);
+        const { x, y } = drawnAxes.current;
+        for (const [axis, drawn, label] of [
+            [
+                x,
+                xDrawn.current,
+                {
+                    text: props.xLabel ?? "",
+                    hasLatex: Boolean(props.xLabelHasLatex),
+                    position: props.xLabelPosition,
+                },
+            ],
+            [
+                y,
+                yDrawn.current,
+                {
+                    text: props.yLabel ?? "",
+                    hasLatex: Boolean(props.yLabelHasLatex),
+                    position: props.yLabelPosition,
+                    alignment: props.yLabelAlignment,
+                },
+            ],
+        ] as const) {
+            if (drawn.on !== axis) {
+                drawn.on = axis;
+                drawn.key = null;
+            }
+            if (axis) {
+                syncAxisLabel(axis, drawn, axis === x ? "x" : "y", label);
+            }
+        }
         board.fullUpdate();
-    }, [board, displayKey]);
+    }, [board, displayKey, labelsKey]);
 
     // Whether a pan or a zoom is refused, as it changes.
     React.useEffect(() => {

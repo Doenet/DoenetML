@@ -1105,7 +1105,11 @@ step 6, once the API is ready.
    flags onto the attempt options, so no host changes.
 7. **Cells headless.** Replace `headless.ts` with the adapter of step 4, so
    the cells `HeadlessCore` is a thin adapter over the API everywhere. This
-   fixes drift 1–11.
+   fixes drift 1–11. Done: the cells worker's `headless.ts` is removed, and its tests
+   run on the adapter (`doenetml-core/test/headless.test.ts`). The adapter
+   translates the renderer actions the API has a request or verb for; the
+   rest (a point's focus, a shape's reflection, the boxes of a fraction or
+   matrix input, a number line's edits) it refuses until the API has one.
 8. **Headless grading.** Let `doenetml-headless` call the cells API
    directly when it runs the cells core: `setValue` becomes property
    requests, grading reads the credit as last submitted, `checkSavedState`
@@ -1119,7 +1123,13 @@ step 6, once the API is ready.
    core's props meet the PreTeXt renderers' contract (#2952). Remove
    `preprocessDastForPretext` and its two rewrites.
 11. **Language server.** Add `analyze` to the cells core: whole source,
-    stopping after outlining and the reference walk (Decision 7). Check it against the JavaScript core's resolver on the #3047
+    stopping after outlining and the reference walk (Decision 7). Done:
+    `cells_core::Analysis`, the binding's `Analysis` and the API's
+    `CellsAnalysis`. A path is followed through outlining's name table as
+    a reference's walk follows it; a name in the branches of a choice
+    with more than one branch is `indeterminate`, and the walk covers the
+    `$ref` children and the references in math text and in attributes.
+    Still to do: check it against the JavaScript core's resolver on the #3047
     corpus, then switch the language server's adapter to it. This retires
     its Rust core worker, `returnNormalizedDastRoot` and the adapter's own
     `ResolverCore`.

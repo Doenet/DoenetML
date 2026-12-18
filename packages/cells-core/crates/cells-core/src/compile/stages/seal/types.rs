@@ -147,6 +147,51 @@ impl Seal<'_> {
         // is held as text exactly when its type is a text. One that is not
         // is a bug in the core, which every document a test loads checks,
         // once the checks above have refused what they refuse.
+        // A port that only aliases the missing constant, through any
+        // chain of references (`<text>$l.text</text>` of an empty list),
+        // holds the missing value too.
+        #[cfg(debug_assertions)]
+        let missing_alias = {
+            let mut reads: Vec<Vec<Vec<(TemplateId, TemplateSlot)>>> = offs
+                .iter()
+                .map(|(_, n)| vec![Vec::new(); *n as usize])
+                .collect();
+            for (rt, by_slot) in readers.iter().enumerate() {
+                for (rs, rd) in by_slot.iter().enumerate() {
+                    for &(t, slot) in rd {
+                        reads[t.index()][slot.index()]
+                            .push((TemplateId::new(rt as u32), TemplateSlot::from_index(rs)));
+                    }
+                }
+            }
+            let mut missing: Vec<Vec<bool>> =
+                offs.iter().map(|(_, n)| vec![false; *n as usize]).collect();
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for t in self.template_ids() {
+                    for (slot, &(e, pi)) in owner[t.index()].iter().enumerate() {
+                        if missing[t.index()][slot] || e == ElemId::NONE {
+                            continue;
+                        }
+                        let now = match &self.view(t).plan(e).props[pi] {
+                            Source::Leaf(Leaf::Const(_)) => true,
+                            Source::Flow(Flow::Alias(Arg::Ref(..))) => {
+                                let r = &reads[t.index()][slot];
+                                !r.is_empty()
+                                    && r.iter().all(|&(rt, rs)| missing[rt.index()][rs.index()])
+                            }
+                            _ => false,
+                        };
+                        if now {
+                            missing[t.index()][slot] = true;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            missing
+        };
         #[cfg(debug_assertions)]
         for t in self.template_ids() {
             let tpl = self.view(t);
@@ -166,10 +211,10 @@ impl Seal<'_> {
                         }
                         _ => false,
                     };
-                    if missing {
+                    let slot = pass.offs[t.index()].0[e.index()].offset(pi);
+                    if missing || missing_alias[t.index()][slot.index()] {
                         continue;
                     }
-                    let slot = pass.offs[t.index()].0[e.index()].offset(pi);
                     let held = pass.types[t.index()][slot.index()] == PortType::Text;
                     let typed = ty.prop_type(def.name).and_then(|p| p.held_as_text());
                     debug_assert!(

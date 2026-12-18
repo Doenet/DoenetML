@@ -14,10 +14,11 @@ import {
     useGraphObjects,
     xy,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type RayData = {
-    props: {
+    props: GraphLabelProps & {
         numericalEndpoint: [number, number];
         /** A point the ray passes through. */
         numericalThroughpoint: [number, number];
@@ -66,6 +67,7 @@ export const RayInGraph: BasicComponent<RayData> = ({ node }) => {
             setCoords(ray.point2, x2, y2);
             refresh(ray);
         },
+        label: { of: (made) => made.ray, kind: "line", color: LINE_COLOR },
     });
     return null;
 };

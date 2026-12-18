@@ -49,6 +49,14 @@ describe("click targets", () => {
     });
 });
 
+/** What a graphical object in a graph sends of a label it doesn't have
+ * (#3344): no text, and where its label would sit, its default. */
+const noLabel = (labelPosition?: string) => ({
+    labelForGraph: "",
+    labelHasLatex: false,
+    ...(labelPosition ? { labelPosition } : {}),
+});
+
 describe("flat DAST", () => {
     /** The children of each `<p>`, each element as `<name>` and the text
      * its props show. */
@@ -1089,6 +1097,28 @@ describe("step 3 components", () => {
         return { bridge, root, all, props, send, changed };
     }
 
+    // #3344: each graphical object's label.
+    it("sends a graph's objects' labels", async () => {
+        const { props } = await open(`<graph>
+<line through="(0,0) (1,1)" labelPosition="upperLeft"><label>ℓ</label></line>
+<circle center="(1,2)" radius="3" label="C" applyStyleToLabel/>
+<polygon vertices="(0,0) (1,0) (0,1)"><label><m>\\triangle</m></label></polygon>
+</graph>`);
+        expect(props("line")).toMatchObject({
+            labelForGraph: "ℓ",
+            labelHasLatex: false,
+            labelPosition: "upperleft",
+        });
+        expect(props("circle")).toMatchObject({
+            labelForGraph: "C",
+            applyStyleToLabel: true,
+        });
+        expect(props("polygon")).toMatchObject({
+            labelForGraph: "\\(\\triangle\\)",
+            labelHasLatex: true,
+        });
+    });
+
     it("draws and moves lines, segments, circles and polygons", async () => {
         const { props, send, changed } = await open(`<graph>
 <line through="(0,0) (1,1)"/>
@@ -1097,6 +1127,7 @@ describe("step 3 components", () => {
 <polygon vertices="(0,0) (1,0) (0,1)"/>
 </graph>`);
         expect(props("line")).toEqual({
+            ...noLabel("center"),
             numericalPoints: [
                 [0, 0],
                 [1, 1],
@@ -1107,6 +1138,7 @@ describe("step 3 components", () => {
             [2, 0],
         ]);
         expect(props("circle")).toEqual({
+            ...noLabel(),
             numericalCenter: [1, 2],
             numericalRadius: 3,
         });
@@ -1413,6 +1445,29 @@ describe("step 3 components", () => {
         send("textInput", "updateValue", {});
         const payload = send("answer", "submitAnswer", {});
         expect(changed(payload, "answer")).toMatchObject({ creditAchieved: 1 });
+    });
+
+    // After a submit, the first keystroke in the answer's input makes it
+    // not just submitted, before the edit is entered, as the JS core's
+    // comparison of `immediateValue` does (ANSWERS-1.1).
+    it("an answer is not just submitted once its input is typed in", async () => {
+        const { send, changed } = await open(
+            `<answer type="text"><textInput/><award><text>hi</text></award></answer>`,
+        );
+        send("textInput", "updateImmediateValue", { text: "hi" });
+        send("textInput", "updateValue", {});
+        let payload = send("answer", "submitAnswer", {});
+        expect(changed(payload, "answer")).toMatchObject({
+            creditAchieved: 1,
+            justSubmitted: true,
+        });
+        // Entering the same text again changes nothing.
+        payload = send("textInput", "updateValue", {});
+        expect(changed(payload, "answer")?.justSubmitted).toBeUndefined();
+        payload = send("textInput", "updateImmediateValue", { text: "hiz" });
+        expect(changed(payload, "answer")).toMatchObject({
+            justSubmitted: false,
+        });
     });
 
     // A matrix input (ADR 0045): its label and size, and its rows of math
@@ -1742,12 +1797,14 @@ describe("step 3 components", () => {
 <p><ray/><vector>(3, 4)</vector></p>
 <p><angle through="(1,0) (0,0) (0,1)"/> <angle degrees="45" inDegrees/></p>`);
         expect(props("ray")).toEqual({
+            ...noLabel("center"),
             numericalEndpoint: [1, 2],
             numericalThroughpoint: [3, 2],
         });
         // Outside a graph a ray sends nothing, a vector its displacement.
         expect(props("ray", 1)).toEqual({});
         expect(props("vector")).toEqual({
+            ...noLabel("center"),
             numericalEndpoints: [
                 [0, 0],
                 [1, 2],
@@ -1854,20 +1911,21 @@ describe("sectioning and document-structure blocks", () => {
             return [p.divisionType, p.xrefLabel.label, p.codeNumber, p.boxed];
         });
         expect(divisions).toEqual([
+            // Sections and titled blocks on two counters (PROPERTIES-2.2).
             ["section", "Section", "1", false],
             ["theorem", "Theorem", "1", false],
-            ["subsection", "Section", "1.2", false],
-            ["objectives", "Objectives", "3", true],
-            ["problems", "Problems", "4", false],
+            ["subsection", "Section", "1.1", false],
+            ["objectives", "Objectives", "2", true],
+            ["problems", "Problems", "2", false],
             ["problem", "Problem", "1", false],
             ["part", "Part", "1", false],
             ["part", "Part", "2", false],
-            ["question", "Question", "5", false],
-            ["definition", "Definition", "6", false],
-            ["note", "Note", "7", false],
-            ["paragraphs", "Paragraphs", "8", false],
-            ["activity", "Activity", "9", false],
-            ["exercises", "Exercises", "10", false],
+            ["question", "Question", "3", false],
+            ["definition", "Definition", "4", false],
+            ["note", "Note", "5", false],
+            ["paragraphs", "Paragraphs", "3", false],
+            ["activity", "Activity", "6", false],
+            ["exercises", "Exercises", "4", false],
         ]);
         // A statement and an introduction are elements of their own.
         expect(all("statement")).toHaveLength(1);
@@ -1881,7 +1939,7 @@ describe("sectioning and document-structure blocks", () => {
 </section><div><section/></div>`);
         expect(
             all("division").map((e) => (e.data as any).props.codeNumber),
-        ).toEqual(["1", "1.1", "1.2", "3", "1", "3", "2"]);
+        ).toEqual(["1", "1.1", "1.2", "1", "1", "3", "2"]);
     });
 
     it("draws a proof as an unnumbered division that starts closed", async () => {
@@ -1980,15 +2038,16 @@ describe("the document-wide counters (ADR 0044)", () => {
                 (e) => (e.data as any).props.footnoteTag,
             ),
         ).toEqual(["1", "2"]);
-        // The aside takes its place among the divisions.
+        // The aside is numbered among the titled blocks, the sections
+        // among themselves (PROPERTIES-2.2).
         expect(
             byName(root, "aside").map((e) => (e.data as any).props.codeNumber),
-        ).toEqual(["2"]);
+        ).toEqual(["1"]);
         expect(
             byName(root, "division").map(
                 (e) => (e.data as any).props.codeNumber,
             ),
-        ).toEqual(["1", "3"]);
+        ).toEqual(["1", "2"]);
 
         // The case opens: the table takes a number, and the figure after
         // it, which read the case's `active` cell, follows.
@@ -2369,7 +2428,7 @@ describe("random selections, sequences, reordering and list operators", () => {
 
     it("draws a sort of texts and of maths as the text of its entries, and a joined text", async () => {
         const { texts } = await open(`
-<p><sort>pear apple fig</sort></p>
+<p><sort type="text">pear apple fig</sort></p>
 <p><sort type="math">z b a</sort></p>
 <p><sort asList="false" type="math">z b a</sort></p>
 <p><list type="text" name="tl">kiwi plum</list></p>
@@ -2450,6 +2509,7 @@ describe("function operators and triangles", () => {
 </graph>`);
         const [triangle] = all("triangle");
         expect((triangle.data as any).props).toEqual({
+            ...noLabel(),
             numericalVertices: [
                 [1, 1],
                 [3, 1],
@@ -3253,6 +3313,7 @@ describe("regions, a pegboard and a cobweb in a graph", () => {
         expect(axis[199]).toEqual([3, 3]);
         expect(axis[200]).toEqual([3, 0]);
         expect(props("regionBetweenCurveXAxis", 1)).toEqual({
+            ...noLabel(),
             numericalOutline: [],
         });
         // Outside a graph it is drawn nowhere.
