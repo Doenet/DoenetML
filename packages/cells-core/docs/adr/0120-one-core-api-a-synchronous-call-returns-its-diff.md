@@ -1083,7 +1083,11 @@ step 6, once the API is ready.
    flags onto the attempt options, so no host changes.
 7. **Cells headless.** Replace `headless.ts` with the adapter of step 4, so
    the cells `HeadlessCore` is a thin adapter over the API everywhere. This
-   fixes drift 1–11.
+   fixes drift 1–11. Done: the cells worker's `headless.ts` is removed, and its tests
+   run on the adapter (`doenetml-core/test/headless.test.ts`). The adapter
+   translates the renderer actions the API has a request or verb for; the
+   rest (a point's focus, a shape's reflection, the boxes of a fraction or
+   matrix input, a number line's edits) it refuses until the API has one.
 8. **Headless grading.** Let `doenetml-headless` call the cells API
    directly when it runs the cells core: `setValue` becomes property
    requests, grading reads the credit as last submitted, `checkSavedState`

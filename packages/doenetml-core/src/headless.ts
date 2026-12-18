@@ -1,9 +1,8 @@
 /**
  * The cells core's `HeadlessCore` (`@doenet/utils`) as a thin adapter over
- * the core API (ADR 0120, migration step 4): the principle cases and the
- * docs examples run the cells core only through it, beside the JavaScript
- * core. The cells worker's `HeadlessCore` (`doenetml-worker/src/cells/
- * headless.ts`), which it replaces in step 7, is no longer run by them.
+ * the core API (ADR 0120, migration steps 4 and 7): the cells core's only
+ * `HeadlessCore`. The principle cases and the docs examples run the cells
+ * core through it, beside the JavaScript core.
  *
  * Every call goes through a `DoenetDocument` made with `render: false`, so
  * every property is computed and read. A renderer action becomes the
@@ -90,9 +89,8 @@ export async function createCellsApiHeadlessCoreFactory({
 }
 
 /** A call's failure as an error: its diagnostics' messages. A fatal
- * result, a panic in the core, is the trap the cells worker's
- * `HeadlessCore` throws for one, a `RuntimeError`, with the panic's
- * message. */
+ * result, a panic in the core, is a `RuntimeError` with the panic's
+ * message, the trap a call into the wasm throws for one. */
 function failed(result: CallResult): Error {
     const message =
         (result.diagnostics ?? []).map((d) => d.message).join("\n") ||
@@ -427,6 +425,90 @@ function runAction(
             });
         case "booleanInput.updateBoolean":
             return request({ prop: "value", value: Boolean(args.boolean) });
+        // The core snaps and clamps (ADR 0003).
+        case "slider.changeValue":
+            return request({ prop: "value", value: Number(args.value) });
+        case "numberInput.updateValue":
+            return request({ prop: "value", value: args.value ?? NaN });
+        case "choiceInput.updateSelectedIndices":
+            return request({
+                prop: "selectedIndices",
+                value: (args.selectedIndices as unknown[]).map(Number),
+            });
+        case "codeEditor.updateImmediateValue":
+            return request({ prop: "value", value: String(args.text ?? "") });
+        case "codeEditor.updateValue":
+            // Every keystroke was already the value, as a text input's.
+            return undefined;
+        case "matrixInput.updateNumRows":
+            return request({ prop: "numRows", value: Number(args.numRows) });
+        case "matrixInput.updateNumColumns":
+            return request({
+                prop: "numColumns",
+                value: Number(args.numColumns),
+            });
+        case "orbitalDiagramInput.selectRow":
+            return request({
+                prop: "selectedRowIndex",
+                value: Number(args.index),
+            });
+        case "orbitalDiagramInput.selectBox":
+            return request({
+                prop: "selectedBoxIndex",
+                value: Number(args.index),
+            });
+        // The rows in the places the blocks are shown in, then their
+        // indents: each block keeps its indent through the first request,
+        // and the second sets them.
+        case "parsons.updateArrangement": {
+            const { order, indents } = args;
+            if (
+                !Array.isArray(order) ||
+                !Array.isArray(indents) ||
+                order.length !== indents.length
+            ) {
+                return undefined;
+            }
+            const arranged = request({
+                prop: "solutionOrder",
+                value: order.map(Number),
+            });
+            return arranged.ok
+                ? request({
+                      prop: "solutionIndents",
+                      value: indents.map(Number),
+                  })
+                : arranged;
+        }
+        case "graph.changeBoundingBox":
+            return request(
+                { prop: "xMin", value: args.xMin },
+                { prop: "xMax", value: args.xMax },
+                { prop: "yMin", value: args.yMin },
+                { prop: "yMax", value: args.yMax },
+            );
+        case "equilibriumCurve.switchCurve":
+            return request({
+                prop: "stable",
+                value: !doc.readProperties(c, ["stable"]).stable,
+            });
+        case "hint.toggle":
+            return request({ prop: "open", value: Boolean(args.open) });
+        case "hint.revealHint":
+            return request({ prop: "open", value: true });
+        case "hint.closeHint":
+            return request({ prop: "open", value: false });
+        // A headless core is a host that lets every solution be viewed.
+        case "solution.revealSolution":
+        case "givenAnswer.revealSolution": {
+            const asked = doc.revealSolution(c);
+            return asked.requests?.some((r) => r.type === "solutionView")
+                ? doc.grantSolutionView(c)
+                : asked;
+        }
+        case "solution.closeSolution":
+        case "givenAnswer.closeSolution":
+            return request({ prop: "open", value: false });
         case "answer.submitAnswer":
         case "pretzel.submitAnswer":
             return doc.submit(c);
@@ -515,7 +597,9 @@ function runAction(
             );
         }
     }
-    // As the cells bridge refuses an action it has no entry for.
+    // An action the adapter has no translation for: a renderer's that
+    // the API has no request or verb for yet (a point's focus, a shape's
+    // reflection, a box of a fraction or matrix input, a number line's).
     throw Error(
         `the cells bridge has no renderer action ${type}.${actionName} that the core API's adapter translates`,
     );
