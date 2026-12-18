@@ -25,6 +25,16 @@ stores the boolean value `true` in the named `<booleanInput>{:dn}`.
 <p>The user likes chocolate: <alert>$likesChocolate</alert></p>
 ```
 
+```yaml expect
+expect:
+    shows: "Click the box if you like chocolate: [false] The user likes chocolate: false"
+steps:
+    - do: setBoolean
+      name: likesChocolate
+      value: true
+      expect: { shows: "Click the box if you like chocolate: [true] The user likes chocolate: true" }
+```
+
 A `<booleanInput>{:dn}` component renders a checkbox whose value is 
 stored as `true` if the box is checked.
 
@@ -45,6 +55,20 @@ stored as `true` if the box is checked.
 </graph>
 ```
 
+```yaml expect
+expect:
+    shows: "[graph: circle, booleanInput, booleanInput]"
+steps:
+    - do: setBoolean
+      name: hideCircle
+      value: true
+      expect: { shows: "[graph: booleanInput, booleanInput]" }
+    - do: setBoolean
+      name: hideCircle
+      value: false
+      expect: { shows: "[graph: circle, booleanInput, booleanInput]" }
+```
+
 The `<booleanInput>{:dn}` component can be used to provide user-control over the 
 values of attributes that accept a boolean, such as the `<graph>{:dn}` attribute grid, 
 and the general attribute hide available to all rendered components.
@@ -61,6 +85,18 @@ and the general attribute hide available to all rendered components.
 <p>The user answered yes: <alert>$answeredYes</alert></p>
 ```
 
+```yaml expect
+expect:
+    shows: "[false] The user answered yes: false"
+    references:
+        - { ref: $answeredYes.label, value: Check for yes }
+steps:
+    - do: setBoolean
+      name: answeredYes
+      value: true
+      expect: { shows: "[true] The user answered yes: true" }
+```
+
 A `<label>{:dn}` child can be nested within a `<booleanInput>{:dn}` to create a label.
 
 ## Attribute Examples
@@ -69,6 +105,11 @@ A `<label>{:dn}` child can be nested within a `<booleanInput>{:dn}` to create a 
 ```doenet-example
 <p><booleanInput/></p>
 <p><booleanInput prefill="true"/></p>
+```
+
+```yaml expect
+expect:
+    shows: "[false] [true]"
 ```
 
 The `<booleanInput>{:dn}` component is false initially by default. 
@@ -93,6 +134,20 @@ Use the `prefill` attribute set to true to reverse this behavior.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "[false] false [false] false"
+steps:
+    - do: setBoolean
+      name: bool2
+      value: true
+      expect: { shows: "[false] false [true] true" }
+    - do: setBoolean
+      name: bool1
+      value: true
+      expect: { shows: "[true] true [true] true" }
+```
+
 The `asToggleButton` attribute changes the default rendering format 
 from a checkbox to a toggle button.
 
@@ -104,13 +159,21 @@ from a checkbox to a toggle button.
 <booleanInput name="CheckMe" labelIsName/>
 ```
 
-The `labelIsName` attribute can be used as a shortcut to adding a `<label>{:dn}` child.
+```yaml expect
+expect:
+    shows: "[false]"
+    references:
+        - { ref: $CheckMe.label, value: Check Me }
+```
+
+The `labelIsName` attribute can be used as a shortcut to adding a `<label>{:dn}` child. The
+name is split into words: `CheckMe` is labeled `Check Me`.
 
 ---
 
 ### Attribute Example: bindValueTo
 ```doenet-editor-horiz
-<booleanInput bindValueTo="$onBoolean" name="lightOn"/>
+<booleanInput bindValueTo="$onBoolean" name="lightOn" disabled/>
 <p hide="!$lightOn">ON</p>
 <p hide="$lightOn">OFF</p>
 
@@ -123,11 +186,34 @@ Type ON if you want the light on,
 </boolean> 
 ```
 
+```yaml expect
+expect:
+    shows: "[false] OFF Type ON if you want the light on, (anything else will turn it off!) []"
+steps:
+    - do: typeText
+      name: textOn
+      value: "ON"
+      expect: { shows: "[true] ON Type ON if you want the light on, (anything else will turn it off!) [ON]" }
+    - do: typeText
+      name: textOn
+      value: "on please"
+      expect: { shows: "[false] OFF Type ON if you want the light on, (anything else will turn it off!) [on please]" }
+    - do: setBoolean
+      name: lightOn
+      value: true
+      expect: { shows: "[false] OFF Type ON if you want the light on, (anything else will turn it off!) [on please]" }
+```
+
 A `<booleanInput>{:dn}` is used to simulate a light switch using the `bindValueTo` attribute. 
 The behavior of the `<booleanInput>{:dn}` checkbox is tied to the `<boolean>{:dn}` that is named 
 `onBoolean` within the `bindValueTo` specification. When the user's `<textInput/>{:dn}` has value ON, 
 the condition inside the `<boolean>{:dn}` becomes true, which in turn causes the `<booleanInput>{:dn}` to 
-take on the value true, and the checkbox, or "lightbulb" becomes checked.
+take on the value true, and the checkbox, or "lightbulb" becomes checked. The checkbox is `disabled`:
+it only shows the condition, which a reader can't change by clicking it.
+
+The same binding can also be written as a reference inside the input,
+`<booleanInput name="lightOn" disabled>$onBoolean</booleanInput>`, which is the form we suggest;
+`bindValueTo` does the same thing.
 
 ## Property Examples
 
@@ -135,6 +221,16 @@ take on the value true, and the checkbox, or "lightbulb" becomes checked.
 ```doenet-example
 <booleanInput name="bi"/>
 <p><c>value</c> = $bi.value</p>
+```
+
+```yaml expect
+expect:
+    shows: "[false] value = false"
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] value = true" }
 ```
 
 The value property of a named `<booleanInput>{:dn}` returns its value of true or false.
@@ -145,6 +241,16 @@ The value property of a named `<booleanInput>{:dn}` returns its value of true or
 ```doenet-example
 <booleanInput name="bi"/>
 <p><c>text</c> = $bi.text</p>
+```
+
+```yaml expect
+expect:
+    shows: "[false] text = false"
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] text = true" }
 ```
 
 The text property of a named `<booleanInput>{:dn}` returns the text value of true or false.
@@ -158,6 +264,15 @@ The text property of a named `<booleanInput>{:dn}` returns the text value of tru
 <p><c>asToggleButton</c> = $CheckMe.asToggleButton</p>
 <p><c>labelIsName</c> = $CheckMe.labelIsName</p>
 <p><c>label</c> = $CheckMe.label</p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $CheckMe.prefill, value: true }
+        - { ref: $CheckMe.asToggleButton, value: true }
+        - { ref: $CheckMe.labelIsName, value: true }
+        - { ref: $CheckMe.label, value: Check Me }
 ```
 
 The above listed attributes of a `<booleanInput>{:dn}` are also available as properties.
