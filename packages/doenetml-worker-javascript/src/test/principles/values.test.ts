@@ -25,6 +25,26 @@ describe("A reference check's value", () => {
         expect(valueMatches("(2,3)", [made("point", [2, 4])])).eq(false);
     });
 
+    it("a math with a unit, from a tree or text, only as the same units", () => {
+        // The JavaScript core gives a tree, the cells core text.
+        expect(valueMatches("$10", [made("math", ["unit", "$", 10])])).eq(true);
+        expect(valueMatches("10%", [made("math", ["unit", 10, "%"])])).eq(true);
+        expect(valueMatches("$10", [made("math", "$ 10")])).eq(true);
+        expect(valueMatches("10%", [made("math", "10 %")])).eq(true);
+        expect(valueMatches("$10", [made("math", "$ 12")])).eq(false);
+        // A number never matches a unit, nor a unit a number, so a check
+        // tells whether a unit was taken out.
+        expect(valueMatches(10, [made("math", ["unit", "$", 10])])).eq(false);
+        expect(valueMatches(10, [made("math", "$ 10")])).eq(false);
+        expect(valueMatches(0.1, [made("math", "10 %")])).eq(false);
+        expect(valueMatches("0.1", [made("math", "10 %")])).eq(false);
+        expect(valueMatches("10%", [made("math", 0.1)])).eq(false);
+        expect(valueMatches("$10", [made("math", ["unit", 10, "%"])])).eq(
+            false,
+        );
+        expect(valueMatches(10, [made("math", "10")])).eq(true);
+    });
+
     it("booleans and text as they are", () => {
         expect(valueMatches(true, [made("boolean", true)])).eq(true);
         expect(valueMatches(true, [made("number", 1)])).eq(false);

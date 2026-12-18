@@ -203,11 +203,10 @@ source.
 - A math is compared as math-expressions reads text, a word as the product of its letters: `xy`
   and `x y` compare equal. To check that a word is one symbol, check what it shows
   (`\operatorname{xy}`) instead.
-- A math with a unit is compared through math-expressions too. On the cells core, which gives a
-  math as text, a unit is read and a number compares with its value: `$5` is `5`, and `5%` is
-  `0.05`, so a check of the number passes whether or not the unit is there. On the JavaScript
-  core, which gives a tree, a math with a unit isn't read, and no check of it passes. To check a
-  unit, or that one was taken out, check what the math shows (`\$ 5`, `5`) instead.
+- A math with a unit is compared through math-expressions too, but only with a math with the
+  same units: write it as math, `value: "$5"` or `value: "5%"`. A number never matches a math with
+  a unit, nor a unit a number, so `value: 5` checks that a `$` was taken out, and `value: "0.05"`
+  doesn't match `5%`.
 - A math shown as LaTeX the comparison can't read (a `\frac`) and a label held only in a property
   (`labelIsName`) aren't seen by `shows`: check a `value` instead. A label that holds a math has
   LaTeX as its `value` (`\(1\)`): check what it shows instead.
