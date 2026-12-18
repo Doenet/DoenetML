@@ -590,11 +590,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported-attribute: attribute 'derivVariables' is not supported on <derivative> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/number.mdx#2d980d1afb": {
-        ref: "#3163",
+        ref: "#2987",
         reason: "cells-unsupported-attribute: attribute 'valueOnNaN' is not supported on <number> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/number.mdx#ab345b96c0": {
-        ref: "#3163",
+        ref: "#2987",
         reason: "cells-unsupported-attribute: attribute 'renderAsMath' is not supported on <number> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/odeSystem.mdx#205ffc96aa": {
@@ -957,7 +957,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (138)
+    // error cells-unknown-prop: component '…' has no prop '…' (137)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -1315,19 +1315,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'eqBlock' has no prop 'latex'",
     },
     "reference/number.mdx#3aef004efc": {
-        ref: "#3163",
+        ref: "#2987",
         reason: "cells-unknown-prop: component 'n1' has no prop 'latex'",
     },
     "reference/number.mdx#82a9828862": {
-        ref: "#3163",
+        ref: "#3508",
         reason: "cells-unknown-prop: component 'n1' has no prop 'anchor'",
     },
     "reference/number.mdx#887ea8d033": {
-        ref: "#3163",
+        ref: "#2987",
         reason: "cells-unknown-prop: component 'n1' has no prop 'text'",
     },
     "reference/number.mdx#ca94c5f410": {
-        ref: "#3163",
+        ref: "#3508",
         reason: "cells-unknown-prop: component 'n1' has no prop 'draggable'",
     },
     "reference/or.mdx#dbbfe404f8": {
@@ -1968,15 +1968,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-banned: not allowed: '$s' needs an index: the select picks 3 options",
     },
-    // error cells-duplicate-name: duplicate name '…' (2)
-    "reference/math2.mdx#30927d1c83": {
-        ref: "#3163",
-        reason: "cells-duplicate-name: duplicate name 'm1'",
-    },
-    "reference/number.mdx#cf453cdd2f": {
-        ref: "#3163",
-        reason: "cells-duplicate-name: duplicate name 'm1'",
-    },
     // error cells-path-too-deep: reference path '…' is too deep; only $… and $… are supported (2)
     "reference/eigenDecomposition.mdx#d227504c39": {
         ref: "#3163",
@@ -2023,6 +2014,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/sort.mdx#ae40cf201b": {
         ref: "#3163",
         reason: "cells-banned: not allowed: 'sortByComponent' must be a literal number: it is read before any value is computed",
+    },
+    // error cells-duplicate-name: duplicate name '…' (1)
+    "reference/math2.mdx#30927d1c83": {
+        ref: "#3163",
+        reason: "cells-duplicate-name: duplicate name 'm1'",
     },
     // error cells-unsupported: unsupported: '…': both of a curve'…'s (previousControlPoints, nextControlPoints) (1)
     "reference/curve3.mdx#78401246ba": {

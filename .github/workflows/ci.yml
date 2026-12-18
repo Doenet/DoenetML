@@ -13,6 +13,17 @@ concurrency:
     group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
     cancel-in-progress: true
 
+# `npm ci` runs the install scripts of two Cypress versions and of
+# Playwright's Chromium (through @vscode/test-web), which download about
+# 2 GB of browsers: half of its time on a runner (52 s with them, 21 s
+# without, Dec 2026). No job here uses Playwright's browsers, and only the
+# Cypress jobs need Cypress's, so they are skipped everywhere and the
+# Cypress jobs set CYPRESS_INSTALL_BINARY back to empty, which installs it.
+# The devcontainer jobs install inside the container, without these.
+env:
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    CYPRESS_INSTALL_BINARY: "0"
+
 jobs:
     changes:
         name: Detect Changed Paths
@@ -74,9 +85,15 @@ jobs:
                 node-version: [24.x]
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
-        # The exact Node version of this build. wireit puts it in every
-        # script's fingerprint, so a job that reuses `build-artifacts` under
-        # another Node (the devcontainer installs its own) rebuilds everything.
+        # The exact Node version of this build, such as 24.24.0. wireit puts
+        # it in every script's fingerprint, so a job that reuses
+        # `build-artifacts` under another Node rebuilds everything, the Rust
+        # included. `24.x` alone doesn't pin it: it takes the Node 24 of the
+        # runner image the job lands on, and while GitHub rolls out a new image
+        # two jobs of one run can get different ones (Dec 2026: 24.22.3 and
+        # 24.24.0, and a quarter of the jobs reusing the artifacts rebuilt).
+        # So every such job sets up this version, and the devcontainer job
+        # installs it with nvm.
         outputs:
             node-version: ${{ steps.node.outputs.version }}
 
@@ -88,7 +105,7 @@ jobs:
                   node-version: ${{ matrix.node-version }}
                   cache: "npm"
             - id: node
-              run: echo "version=$(node --version)" >> "$GITHUB_OUTPUT"
+              run: echo "version=$(node -p process.versions.node)" >> "$GITHUB_OUTPUT"
             - run: npm ci
 
             - name: Build
@@ -178,10 +195,10 @@ jobs:
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -241,10 +258,10 @@ jobs:
                 test-group: ${{ fromJSON(needs.changes.outputs.worker_js_groups) }}
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -280,10 +297,10 @@ jobs:
         needs: build
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js 24.x
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: 24.x
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -327,10 +344,10 @@ jobs:
         needs: build
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js 24.x
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: 24.x
+                  node-version: ${{ needs.build.outputs.node-version || '24.x' }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -384,12 +401,15 @@ jobs:
                         doenetml-cypress,
                         doenetml-iframe-cypress,
                     ]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -467,12 +487,15 @@ jobs:
         strategy:
             matrix:
                 node-version: [24.x]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
 
@@ -668,10 +691,10 @@ jobs:
               with:
                   fetch-depth: 0
                   filter: blob:none
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
 
@@ -716,6 +739,9 @@ jobs:
         strategy:
             matrix:
                 node-version: [24.x]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}
@@ -817,10 +843,10 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -889,10 +915,10 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
