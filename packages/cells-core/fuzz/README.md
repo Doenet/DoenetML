@@ -24,13 +24,15 @@ rustup toolchain install nightly
 cargo install cargo-fuzz --locked
 cd packages/cells-core
 cargo +nightly fuzz run -O load_and_tick fuzz/corpus/load_and_tick fuzz/seeds/load_and_tick -- \
-    -max_total_time=600 -timeout=10 -rss_limit_mb=2048 -max_len=262144
+    -max_total_time=600 -timeout=30 -rss_limit_mb=2048 -max_len=262144
 ```
 
 The first directory collects what the run finds (ignored by git); the second
 is the committed seed corpus. CI runs every target nightly
 (`.github/workflows/cells-core-fuzz.yml`): twenty minutes for each
-document target, ten for math text, whose coverage levels off sooner.
+document target, ten for math text, whose coverage levels off sooner. The
+time limit per input is 30 s, since AddressSanitizer slows a run about
+ten times.
 
 ## Reproduce a crash
 
