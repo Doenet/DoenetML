@@ -396,6 +396,54 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
+```yaml case
+name: a comparison target can never take a change, a comparison of constants included
+doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><updateValue name="uc" target="$c" newValue="false"/><boolean name="k">x > 1</boolean><updateValue name="uk" target="$k" newValue="true"/><number name="free">0</number><updateValue name="freeClick" target="$free" newValue="$free+1"/>
+expect:
+    shows: "[5] true false 0"
+    diagnostics:
+        - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+        - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+steps:
+    - do: click
+      name: uc
+      expect:
+          shows: "[5] true false 0"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+              - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+    - do: click
+      name: uk
+      expect:
+          shows: "[5] true false 0"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uc" target="$c" newValue="false"/> }
+              - { level: warning, marks: <updateValue name="uk" target="$k" newValue="true"/> }
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "1" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uc" target="$c" newValue="false"/>' }
+              - { level: warning, marks: '<updateValue name="uk" target="$k" newValue="true"/>' }
+expectedFailures:
+    js:
+        ref: "#3178, #3538"
+        reason: "no warning; clicking uk sets the comparison of constants to true"
+        fails:
+            - 'no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
+            - 'no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+            - "after step 2 (click): shows"
+    cells:
+        ref: "#3178"
+        reason: "no warning at load: each warns only once clicked"
+        fails:
+            - 'after the load: no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
+            - 'after the load: no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+            - 'after step 1 (click): no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
+```
+
 ### ACTIONS-1.3: `newValue` is read as the target's type
 
 **Rule.** An `<updateValue>` sets its target to `newValue`, read as the target's type. The type is
@@ -403,10 +451,12 @@ decided at load, as for any reference (TYPES-1.1): a bare `$b` is `b`'s tag, an 
 holds, and a property has its type. Authors don't write `type`.
 - A `newValue` of a related type converts as REFERENCES-2.2 allows: a math written into a text
   target writes its text.
-- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a
-  non-integer for an `<integer>`, a math that doesn't parse for a `<math>`. There is a warning at the
-  `<updateValue>`, at load when the DoenetML settles it (a literal `newValue`), otherwise when it is
-  clicked, and nothing changes.
+- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a math
+  that doesn't parse for a `<math>`. There is a warning at the `<updateValue>`, at load when the
+  DoenetML settles it (a literal `newValue`), otherwise when it is clicked, and nothing changes.
+- An `<integer>` refuses only what a `<number>` refuses: a number that isn't an integer sets it to
+  that number rounded to the nearest integer, as it rounds its content, with no diagnostic, as a
+  reader's entry is (INTERACTION-1.1).
 - A target that may be of more than one type (a `<conditionalContent>` holding a `<number>` in one
   case and a `<boolean>` in another) is an error at load: `newValue` is one value, read one way,
   and nothing changes.
@@ -426,6 +476,7 @@ holds, and a property has its type. Authors don't write `type`.
 | `<textInput name="ti" prefill="hi"/><updateValue name="uv" target="$ti" newValue="bye now"/>` | click `uv`: the input holds `bye now` |
 | `<math name="m">x+1</math><text name="t">a</text><updateValue name="uv" target="$t" newValue="$m"/>` | click `uv`: `t` shows `x + 1` |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | shows `1`, a warning at the `<updateValue>` (today `w0203`); click `uv`: `1` |
+| `<integer name="j">5</integer><updateValue name="uv" target="$j" newValue="2.5"/>` | shows `5`, no diagnostic; click `uv`: `3` |
 | `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), an error box after it; click `uv`: nothing changes |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
 | the same, with `type="number"` | no diagnostic; click `uv`: `2` |
@@ -525,6 +576,22 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
             - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
             - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
+```
+
+```yaml case
+name: "a non-integer newValue sets an integer target rounded, with no diagnostic"
+doenetML: <integer name="j">5</integer><updateValue name="uv" target="$j" newValue="2.5"/><number name="k">5</number><updateValue name="uvk" target="$k" newValue="2.5"/><integer name="m">5</integer><updateValue name="uvm" target="$m" newValue="-6.5"/>
+expect: { shows: "5 5 5" }
+steps:
+    - do: click
+      name: uvk
+      expect: { shows: "5 2.5 5" }
+    - do: click
+      name: uv
+      expect: { shows: "3 2.5 5" }
+    - do: click
+      name: uvm
+      expect: { shows: "3 2.5 -6" }
 ```
 
 ```yaml case
@@ -638,6 +705,46 @@ expectedFailures:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
             - 'after step 2 (click): no warning at "<updateValue name=\"uv2\"'
+```
+
+```yaml case
+name: "1 for a boolean target is refused: a warning, and nothing changes"
+doenetML: <boolean name="b">true</boolean><updateValue name="uv" target="$b" newValue="1"/><boolean name="free">false</boolean><updateValue name="freeClick" target="$free" newValue="not $free"/>
+expect:
+    shows: "true false"
+    diagnostics:
+        - level: warning
+          marks: <updateValue name="uv" target="$b" newValue="1"/>
+          code: doenet-w0203
+steps:
+    - do: click
+      name: uv
+      expect:
+          shows: "true false"
+          diagnostics:
+              - level: warning
+                marks: <updateValue name="uv" target="$b" newValue="1"/>
+                code: doenet-w0203
+    - do: click
+      name: freeClick
+      expect:
+          showsOf:
+              - { name: free, shows: "true" }
+          diagnostics:
+              - { level: warning, marks: '<updateValue name="uv" target="$b" newValue="1"/>', code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3190"
+        reason: "the warning marks newValue, and the click sets the boolean to false"
+        fails:
+            - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
+            - 'unexpected warning doenet-w0203 at "newValue=\"1\""'
+            - "after step 1 (click): shows"
+    cells:
+        ref: "#3190"
+        reason: "no warning: the click silently changes nothing"
+        fails:
+            - 'no warning at "<updateValue name=\"uv\" target=\"$b\" newValue=\"1\"/>"'
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole

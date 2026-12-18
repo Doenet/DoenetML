@@ -486,7 +486,7 @@ pub struct FlatDastElementUpdate {
     /// Its new `writable`, when it changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "tsify", tsify(optional))]
-    pub writable: Option<Vec<String>>,
+    pub writable: Option<Vec<WritableProp>>,
 }
 
 /// The whole flat DAST, as `getFlatDast` returns it.
@@ -589,7 +589,28 @@ pub struct ElementData {
     #[cfg_attr(feature = "tsify", tsify(type = "Record<string, unknown>"))]
     pub props: BTreeMap<String, Value>,
     /// The props a consumer may request now.
-    pub writable: Vec<String>,
+    pub writable: Vec<WritableProp>,
+}
+
+/// A prop a consumer may request now (ADR 0120, #3369). `{ prop }` alone:
+/// the whole prop, and each of its items alone. Where a list's items
+/// differ (a polygon some of whose vertices may not be dragged alone),
+/// `items` lists those that may, from 1; `whole: false` says the whole
+/// prop may not be written, only the items listed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "tsify", derive(Tsify))]
+#[serde(rename_all = "camelCase")]
+pub struct WritableProp {
+    /// The prop.
+    pub prop: String,
+    /// The items that may be written alone, when not all may.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub items: Option<Vec<u32>>,
+    /// `false` when the whole prop may not be written; absent when it may.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional, type = "false"))]
+    pub whole: Option<bool>,
 }
 
 /// An error box's id.
@@ -832,7 +853,18 @@ mod tests {
                         id: 1,
                         html_id: None,
                         props: BTreeMap::from([("value".into(), json!("x"))]),
-                        writable: vec!["immediateValue".into(), "value".into()],
+                        writable: vec![
+                            WritableProp {
+                                prop: "vertices".into(),
+                                items: Some(vec![1, 3]),
+                                whole: Some(false),
+                            },
+                            WritableProp {
+                                prop: "value".into(),
+                                items: None,
+                                whole: None,
+                            },
+                        ],
                     },
                 }),
                 ..Default::default()
@@ -874,7 +906,10 @@ mod tests {
                         "data": {
                             "id": 1,
                             "props": { "value": "x" },
-                            "writable": ["immediateValue", "value"],
+                            "writable": [
+                                { "prop": "vertices", "items": [1, 3], "whole": false },
+                                { "prop": "value" },
+                            ],
                         },
                     } } },
                 },

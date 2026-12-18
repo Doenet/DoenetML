@@ -1229,6 +1229,15 @@ expect:
 ```
 
 ```yaml case
+name: an integer with a comma is an error
+doenetML: <integer>1, 2</integer>
+expect:
+    shows: ⟦e0098⟧
+    diagnostics:
+        - { level: error, marks: "<integer>1, 2</integer>", code: doenet-e0098 }
+```
+
+```yaml case
 name: a point's content with a comma outside brackets is an error
 doenetML: <point>1, 2</point>
 expect:

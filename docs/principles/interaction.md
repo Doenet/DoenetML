@@ -33,9 +33,12 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
   dimension, INTERACTION-1.6; another count, INTERACTION-1.7) snaps back whole, with no diagnostic:
   the reader's entry decided it, not the DoenetML.
 - **A value refuses an entry it can't hold.** A `<number>` refuses an entry that isn't a number,
-  as an `<integer>` refuses one that isn't an integer: the input snaps back, and nothing changes. A
-  blank entry is refused too: a bound input writes a number or nothing. There is no diagnostic: the
-  reader's entry decided it.
+  and so does an `<integer>`, and a `<boolean>` refuses a text that isn't one of its words (`true`
+  or `false` in any case, or their words in the document's language: [its spec](../tags/boolean.md)):
+  the input snaps back, and nothing changes. A `<number>` or an `<integer>` refuses a blank entry
+  too: a bound input writes a number or nothing. There is no diagnostic: the reader's entry decided
+  it. An `<integer>` takes a number that isn't an integer rounded to the nearest integer, as it
+  rounds its content, and the input shows it rounded.
 - A blank coordinate (an array given as a point's coordinates) takes no write: a drag leaves it, and
   what it comes from, as it was.
 
@@ -49,6 +52,7 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
 | `<number name="n">3</number><number name="k">4</number><mathInput name="mi" bindValueTo="$k">$n</mathInput>` | shows `3 4 [3]`. Type `5` in `mi`: `5 4 [5]` |
 | `<number name="n">3</number><mathInput name="mi" prefill="7">$n</mathInput>` | shows `3 [3]` |
 | `<number name="n">3</number><mathInput name="mi">$n</mathInput>` | type `x` in `mi`: `3 [3]`. Clear `mi` and enter the blank: `3 [3]` |
+| `<integer name="n">5</integer><mathInput name="mi">$n</mathInput>` | type `31.5` in `mi`: `32 [32]`. Type `31`: `31 [31]`. Type `-6.5`: `-6 [-6]`. Type `x`: `-6 [-6]` |
 | `<mathInput name="mi" prefill="2"/><p>$mi</p>` | shows `[2] 2`. Type `5` in `mi`: `[5] 5`. A reload: the same |
 | `<math name="m" fixed>1</math><mathInput name="mi">$m</mathInput>` | shows `1 [1]`, a warning at the `<mathInput>` quoting `$m`. Type `5` in `mi`: `1 [1]` |
 | `<math name="m" fixed>1</math><mathInput name="mi" disabled>$m</mathInput>` | shows `1 [1]`, no diagnostic |
@@ -67,7 +71,10 @@ likely a mistake; one that only shows a value says so with `disabled`.
 REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3.
 
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
-#3202 (a `<number>` takes an entry that isn't a number, or a blank, as `NaN`).
+#3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
+#3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
+it, written to a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a text input as nothing, or `document`,
+and takes `1` and `0`, not the words).
 
 **Cases.**
 
@@ -160,6 +167,39 @@ expectedFailures:
         reason: "the number takes the entry as NaN, and the input goes blank"
         fails:
             - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: "an integer takes a number that isn't an integer rounded, and refuses an entry that isn't a number"
+doenetML: <integer name="n">5</integer><mathInput name="mi">$n</mathInput><number name="k">5</number><mathInput name="mk">$k</mathInput>
+expect: { shows: "5 [5] 5 [5]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "31.5"
+      expect: { shows: "32 [32] 5 [5]" }
+    - do: typeMath
+      name: mi
+      value: "31"
+      expect: { shows: "31 [31] 5 [5]" }
+    - do: typeMath
+      name: mi
+      value: "-6.5"
+      expect: { shows: "-6 [-6] 5 [5]" }
+    - do: typeMath
+      name: mk
+      value: "31.5"
+      expect: { shows: "-6 [-6] 31.5 [31.5]" }
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "-6 [-6] 31.5 [31.5]" }
+expectedFailures:
+    js:
+        ref: "#3202"
+        reason: "the integer takes the entry as NaN, and the input goes blank"
+        fails:
+            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1479,6 +1519,47 @@ steps:
       name: i2
       value: "8"
       expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
+```
+
+```yaml case
+name: "a comparison of numbers doesn't run backward: a warning, and the input snaps back"
+doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><booleanInput name="ci">$c</booleanInput><booleanInput name="free"/>
+expect:
+    shows: "[5] true [true] [false]"
+    diagnostics:
+        - level: warning
+          marks: <booleanInput name="ci">$c</booleanInput>
+          quotes: [$c]
+steps:
+    - do: setBoolean
+      name: ci
+      value: false
+      expect:
+          shows: "[5] true [true] [false]"
+          diagnostics:
+              - level: warning
+                marks: <booleanInput name="ci">$c</booleanInput>
+                quotes: [$c]
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          showsOf:
+              - { name: free, shows: "[true]" }
+          diagnostics:
+              - { level: warning, marks: '<booleanInput name="ci">$c</booleanInput>', quotes: ["$c"] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
+    cells:
+        ref: "#3178"
+        reason: "an info at the input, not a warning"
+        fails:
+            - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
+            - 'unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"ci\">$c</booleanInput>"'
 ```
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
