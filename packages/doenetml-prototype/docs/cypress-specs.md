@@ -302,6 +302,9 @@ reload/host cases, which move to family 7.
      - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
    - Needs contract item 4 (inputs an answer creates for itself).
 3. **Keyboard, focus and choice controls**, about 75 tests.
+   - **Started** in `test-cypress/cypress/e2e/prototype/hintTag.cy.js`: hints with and
+     without a title (the hint's heading draws its title, sent as a section's is). The copied
+     hint's case needs qualified names (#3352); the read-only case is the host's (family 7).
    - Specs:
      - `tagSpecific/booleaninput.cy.js`, about 8
      - `tagSpecific/choiceinput.cy.js`, about 20

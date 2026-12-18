@@ -1738,7 +1738,15 @@ export const CONTRACTS: Record<string, Contract> = {
             table.componentType(child) === "title",
     },
     hint: {
-        props: (r, c) => ({ open: r.num(c, "open") === 1 }),
+        // Whether it is open, and its title (the last `<title>` child, drawn
+        // in its heading), as a section's.
+        props: (r, c) => {
+            const title = titleChild(r.table, c);
+            return {
+                open: r.num(c, "open") === 1,
+                title: title === null ? null : r.idOf(title),
+            };
+        },
         // Of several titles, the last one written is drawn (REFERENCES-1.7),
         // as the current core draws a hint.
         excludeChild: (table, c, child) =>
