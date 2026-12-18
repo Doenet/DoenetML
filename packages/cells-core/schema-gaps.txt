@@ -1338,9 +1338,6 @@ isInteger.styleNumber              #2866
 isInteger.text                     #2866
 isNumber.styleNumber               #2866
 isNumber.text                      #2866
-label@anchor                       #2866
-label@draggable                    #2866
-label@positionFromAnchor           #2866
 label.draggable                    #2866
 label.latex                        #2866
 label.styleNumber                  #2866

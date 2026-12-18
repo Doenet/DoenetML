@@ -14,13 +14,15 @@ component! {
     /// it. With an element child that has no value (an `<m>`), `value` is
     /// missing.
     tags: ["label"],
-    flags: [container, copyable],
+    flags: [container, copyable, drawn_where_placed],
     reads_as: Text,
     structure: Transparent,
     list_item: Naming,
     default_prop: value,
     props {
         value: by_planner { text },
+        // Where it is drawn in a graph, as a `<text>` is (#3344).
+        ..anchor
     }
     presentation { asList }
     // A click or a focus: what waits on it acts (ADR 0092).

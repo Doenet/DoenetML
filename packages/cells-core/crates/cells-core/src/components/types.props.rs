@@ -280,7 +280,8 @@ impl ComponentType {
             | Pretext
             | Article
             | Book
-            | AxisLabel
+            | XLabel
+            | YLabel
             | Col
             | Page
             | CascadeMessage

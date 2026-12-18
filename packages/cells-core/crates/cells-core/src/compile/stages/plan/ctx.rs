@@ -3,7 +3,7 @@
 use super::{ListEntry, Planning, Splice};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
-use crate::components::ConstrainTarget;
+use crate::components::{ConstrainTarget, TextKind};
 
 /// What a planner is given: the element's record (its own attributes and
 /// children merged over its `extend` referent's), the planning of what the
@@ -118,43 +118,17 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (ADR 0053, ADR 0075): a text piece as written, a reference's and an
     /// element child's value as `Join` writes it (a number as shown, a
     /// boolean as `true` or `false`, an expression as printed, a text as
-    /// it is), in hidden ports of
-    /// `wiring`. None when an element child has no value to join (no
-    /// default prop, an `<m>`).
+    /// it is), in hidden ports of `wiring`. An inline markup tag (`<em>`)
+    /// joins its children's text in its place, one with delimiters (`<q>`,
+    /// a character, `<mdash/>`) between them, as its text shows them
+    /// (`rendered_text`). None when an element child has no value to join
+    /// and is no such tag (an `<m>`).
     pub(crate) fn children_joined(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
-        let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
-        let scope = self.p.rd.child_scope(t, e);
         let children = self.elem().children.clone();
         let mut parts = Vec::with_capacity(children.len());
-        for ch in children {
-            let source = match ch {
-                Child::Text(s) => {
-                    let id = self.p.ar.intern_literal(d, d.strings.get(s));
-                    Source::Leaf(Leaf::GivenText(Some(id)))
-                }
-                Child::Macro(id) => {
-                    let node = self.p.rd.ref_children(t)[id.index()].node;
-                    let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
-                    self.joined_ref(wiring, p)
-                }
-                Child::Elem(k) => {
-                    let ty = self.p.rd.owned_row(t, e, k).component_type;
-                    if ty.def().default_prop.is_none() {
-                        return Ok(None);
-                    }
-                    let p = self.p.ar.push_ref(RefPlan {
-                        hops: 0,
-                        steps: vec![Step::Elem(k)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Spelled("(a child)".into()),
-                        node: NodeId::NONE,
-                    });
-                    self.joined_ref(wiring, p)
-                }
-            };
-            parts.push(wiring.hidden(source));
+        if !self.join_children(wiring, &children, &mut parts)? {
+            return Ok(None);
         }
         if parts.is_empty() {
             let id = self.p.ar.intern_literal(d, "");
@@ -169,6 +143,70 @@ impl<'a> PlanCtx<'_, 'a> {
             sep: crate::program::texts::Sep::Empty,
         };
         Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
+    }
+
+    /// The parts of [`children_joined`](Self::children_joined) for
+    /// `children`, pushed to `parts`; false when one has no text to join.
+    fn join_children(
+        &mut self,
+        wiring: &mut ElemWiring,
+        children: &[Child],
+        parts: &mut Vec<Port>,
+    ) -> Result<bool> {
+        let (t, e) = (self.t, self.e);
+        let d = self.p.rd.dast;
+        let scope = self.p.rd.child_scope(t, e);
+        for ch in children {
+            let source = match *ch {
+                Child::Text(s) => {
+                    let id = self.p.ar.intern_literal(d, d.strings.get(s));
+                    Source::Leaf(Leaf::GivenText(Some(id)))
+                }
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(t)[id.index()].node;
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                    self.joined_ref(wiring, p)
+                }
+                Child::Elem(k) => {
+                    let row = self.p.rd.owned_row(t, e, k);
+                    let ty = row.component_type;
+                    if ty.def().default_prop.is_none() {
+                        // Its children's text, between its delimiters.
+                        let (before, after) = match ty.def().text {
+                            None if ty.is_inline_markup() => ("", ""),
+                            Some(TextKind::Delimited(before, after)) => (before, after),
+                            _ => return Ok(false),
+                        };
+                        let inner = row.children.clone();
+                        self.push_literal(wiring, before, parts);
+                        if !self.join_children(wiring, &inner, parts)? {
+                            return Ok(false);
+                        }
+                        self.push_literal(wiring, after, parts);
+                        continue;
+                    }
+                    let p = self.p.ar.push_ref(RefPlan {
+                        hops: 0,
+                        steps: vec![Step::Elem(k)],
+                        prop: None,
+                        entries: Vec::new(),
+                        display: RefDisplay::Spelled("(a child)".into()),
+                        node: NodeId::NONE,
+                    });
+                    self.joined_ref(wiring, p)
+                }
+            };
+            parts.push(wiring.hidden(source));
+        }
+        Ok(true)
+    }
+
+    /// A literal piece `text` of a join, when there is one.
+    fn push_literal(&mut self, wiring: &mut ElemWiring, text: &str, parts: &mut Vec<Port>) {
+        if !text.is_empty() {
+            let id = self.p.ar.intern_literal(self.p.rd.dast, text);
+            parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
+        }
     }
 
     /// Reference `p` as a join of children reads it: as a `<text>` shows

@@ -1078,7 +1078,11 @@ export class CellsBridge {
     ) {
         const contract = CONTRACTS[this.table.componentType(owner)];
         const type = this.table.componentType(k);
-        if (OMITTED.has(type)) return;
+        // A `<label>` placed in a graph is drawn there, at its anchor, as
+        // a text is (#3344); any other is its owner's label.
+        const drawnLabel =
+            type === "label" && this.table.componentType(owner) === "graph";
+        if (OMITTED.has(type) && !drawnLabel) return;
         if (contract?.excludeChild?.(this.table, owner, k, reads)) return;
         if (hiddenByHide(this.table, k, (cell) => reads.cell(cell))) return;
         if (this._withholds(k, type)) return;
@@ -1095,7 +1099,7 @@ export class CellsBridge {
         if (type === "case" && reads.num(k, "active") !== 1) return;
         // A step a cascade does not show, a message it does not choose.
         if (reads.revealed(k) === 2) return;
-        if (TRANSPARENT.has(type)) {
+        if (TRANSPARENT.has(type) && !drawnLabel) {
             if (this._isList(k, type, owner)) {
                 this._listItems(reads, k, out, owner);
             } else {

@@ -15,7 +15,8 @@ impl Planning<'_> {
     /// `extend` the referent's, else the origin, given. With no graph
     /// above it nothing draws or drags it, so it stays not given, a
     /// constant that costs no state (ADR 0019); its `anchor` is still
-    /// read, so the attribute is accepted. A copy that aliases
+    /// read, so the attribute is accepted. One drawn only where placed (a
+    /// `<label>`) has one only directly in a graph. A copy that aliases
     /// its referent's props (a bare copy, a clone) keeps them.
     pub(super) fn plan_anchor(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Elem {
@@ -41,6 +42,14 @@ impl Planning<'_> {
             .flatten();
         let coords: [Source; 2] = match attr {
             _ if !self.rd.under_graph(t, e) => return Ok(()),
+            // One drawn only where placed (a label, #3344) is drawn in a
+            // graph only where it sits directly in one: another is its
+            // owner's, never dragged.
+            _ if component_type.def().flags.drawn_where_placed
+                && !self.rd.directly_in_graph(t, e) =>
+            {
+                return Ok(());
+            }
             Some(a) => {
                 let p = self.rd.plan_point_attr(&mut self.ar, t, scope, a)?;
                 [p.coord(0), p.coord(1)]

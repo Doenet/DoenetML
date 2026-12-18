@@ -513,11 +513,23 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             Contract {
                 graph: true,
                 props: Some(|r, c| {
+                    // Its axes' labels: the last `<xLabel>` and `<yLabel>`
+                    // child, written as a `<label>` is, and where they sit
+                    // (#3344), as the bridge sends them.
+                    let (x_label, x_latex) = super::inputs::axis_label(r, c, "xLabel");
+                    let (y_label, y_latex) = super::inputs::axis_label(r, c, "yLabel");
                     props([
                         ("xMin", r.num(c, "xmin").into()),
                         ("xMax", r.num(c, "xmax").into()),
                         ("yMin", r.num(c, "ymin").into()),
                         ("yMax", r.num(c, "ymax").into()),
+                        ("xLabel", x_label.into()),
+                        ("xLabelHasLatex", x_latex.into()),
+                        ("yLabel", y_label.into()),
+                        ("yLabelHasLatex", y_latex.into()),
+                        ("xLabelPosition", r.text(c, "xLabelPosition").into()),
+                        ("yLabelPosition", r.text(c, "yLabelPosition").into()),
+                        ("yLabelAlignment", r.text(c, "yLabelAlignment").into()),
                     ])
                 }),
                 ..Contract::default()

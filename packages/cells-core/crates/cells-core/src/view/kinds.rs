@@ -181,8 +181,9 @@ const OMITTED_TAGS: &[&str] = &[
     "label",
     "shortDescription",
     "mrow",
-    // The prototype's graph draws no axis labels.
+    // `<xLabel>` and `<yLabel>`: the graph sends them as its props.
     "xLabel",
+    "yLabel",
     // The values an answer records as responses (ADR 0098).
     "considerAsResponses",
     // A tabular's `<column>`: the tabular reads its settings (ADR 0089).

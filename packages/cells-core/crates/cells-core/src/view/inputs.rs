@@ -282,6 +282,23 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
     String::new()
 }
 
+/// A graph's axis label, `tag` `xLabel` or `yLabel` (#3344): the text of
+/// its last such child that isn't hidden, written as a `<label>`'s is,
+/// and whether it holds LaTeX, as the bridge sends them.
+pub(crate) fn axis_label(r: &Reader<'_>, c: CompIdx, tag: &str) -> (String, bool) {
+    let mut scratch = r.scratch();
+    let shown: Vec<CompIdx> = children_of_type(scratch.doc, c, tag)
+        .into_iter()
+        .filter(|&k| !hidden_by_hide(&mut scratch, k))
+        .collect();
+    let text = shown
+        .last()
+        .map(|&k| label_value(&mut scratch, k))
+        .unwrap_or_default();
+    let latex = label_has_latex(&text);
+    (text, latex)
+}
+
 /// The text of a `<label>`: its text, and math in it as `\(…\)`.
 fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;

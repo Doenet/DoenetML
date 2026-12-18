@@ -149,6 +149,37 @@ describe("flat DAST", () => {
         ]);
     });
 
+    it("sends a graph's axis labels as its props, and draws a label placed in it at its anchor (#3344)", async () => {
+        const bridge =
+            await load(`<graph><shortDescription>labels</shortDescription>
+<xLabel>time</xLabel><yLabel>height <m>h</m></yLabel>
+<label anchor="(1,2)" positionFromAnchor="left">here</label>
+<point>(0,0)<label>P</label></point></graph>`);
+        const root = bridge.flatDast();
+        const [graph] = byName(root, "graph");
+        expect((graph as any).data.props).toMatchObject({
+            xLabel: "time",
+            xLabelHasLatex: false,
+            yLabel: "height \\(h\\)",
+            yLabelHasLatex: true,
+            xLabelPosition: "right",
+            yLabelPosition: "top",
+        });
+        // Only the label placed in the graph is drawn: a point's is its own.
+        const labels = byName(root, "label").map((e: any) => e.data.props);
+        expect(labels).toEqual([
+            {
+                value: "here",
+                hasLatex: false,
+                numericalAnchor: [1, 2],
+                positionFromAnchor: "left",
+                draggable: true,
+            },
+        ]);
+        expect(byName(root, "xLabel")).toEqual([]);
+        expect(byName(root, "yLabel")).toEqual([]);
+    });
+
     it("sends how a graph is laid out and what it shows (#3345)", async () => {
         const props = async (source: string) => {
             const root = (await load(source)).flatDast();

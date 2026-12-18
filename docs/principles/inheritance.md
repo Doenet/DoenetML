@@ -2499,12 +2499,6 @@ expectedFailures:
 name: a reference to a label keeps its markup in a p, and is its text in a text
 doenetML: <textInput name="ti"><label name="l">Hello <em>there</em></label></textInput><p>$l</p><text>$l</text>
 expect: { shows: "[] Hello there Hello there" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "$l of an input's label shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
