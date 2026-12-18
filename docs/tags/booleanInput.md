@@ -26,7 +26,7 @@ inputs among their cases; a statement here names the principle:
 - in an answer, it makes a boolean answer (ANSWERS-1.3).
 
 Open, and stated nowhere here: what a `<booleanInput>` written with `true` or `false` as its
-content (`<booleanInput>true</booleanInput>`) holds.
+content (`<booleanInput>true</booleanInput>`) holds (#3620); whether it has `immediateValueChanged` (#3622); and what checking one bound to a type mix does (#3623).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean input
 shows as `[true]` when it is checked and `[false]` when it isn't, whatever form it is drawn in, and a
@@ -100,7 +100,7 @@ steps:
               - { ref: $bi.prefill, value: false }
 expectedFailures:
     cells:
-        ref: "#TBD-input-props"
+        ref: "#3611"
         reason: "the value property is 1 or 0, and shows as 1 or 0; a boolean input has no text or prefill property"
         fails:
             - "after the load: shows"
@@ -140,7 +140,7 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
     cells:
         ref: "#3537"
-        reason: "lang is not read on a document; a boolean input also has no text property (#TBD-input-props)"
+        reason: "lang is not read on a document; a boolean input also has no text property (#3611)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<document lang=\"es\">'

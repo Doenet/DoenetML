@@ -1155,7 +1155,7 @@ not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
 when it isn't zero, with no warning). The cells core reads a number bound to a `<booleanInput>` as a
-boolean, with no warning (#TBD-boolean-input-type-mix).
+boolean, with no warning (#3614).
 
 **Cases.**
 
@@ -1178,7 +1178,7 @@ expect:
         - { level: warning, marks: $t }
 expectedFailures:
     cells:
-        ref: "#TBD-boolean-input-type-mix"
+        ref: "#3614"
         reason: "a number is read as a boolean, 1 as checked, with no warning; a text is an unsupported error"
         fails:
             - "after the load: shows"

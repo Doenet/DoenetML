@@ -146,7 +146,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/booleanInput.mdx#14f05fad20": {
-            ref: "#TBD-input-props",
+            ref: "#3611",
             reason: "a boolean input's value property is 1 or 0, and shows as 1 or 0",
             fails: [
                 "after the load: shows",
@@ -154,7 +154,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/booleanInput.mdx#ca83a4bd1b": {
-            ref: "#TBD-input-props",
+            ref: "#3611",
             reason: "a boolean input has no text property: an error box",
             fails: [
                 "after the load: shows",
@@ -164,7 +164,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/booleanInput.mdx#945052cfb5": {
-            ref: "#2995, #2984, #TBD-input-props",
+            ref: "#2995, #2984, #3611",
             reason: "asToggleButton is unsupported, and a boolean input has no prefill, asToggleButton, labelIsName or label property",
             fails: [
                 "after the load: $CheckMe.prefill is",
@@ -377,7 +377,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/textInput.mdx#55583f136f": {
-            ref: "#TBD-text-answer-outside-input",
+            ref: "#3615",
             reason: "a text answer whose award compares a text input outside it earns no credit",
             fails: [
                 "after step 2 (submit): $ans.creditAchieved is",
@@ -385,7 +385,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/textInput.mdx#089a6f3eb8": {
-            ref: "#2985, #TBD-polygon-filled",
+            ref: "#2985, #3616",
             reason: "anchor on a text input and filled on a regular polygon are unsupported attributes: the input has no anchor",
             fails: [
                 "after the load: $shape.anchor is",
@@ -416,7 +416,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/textInput.mdx#56c274d99f": {
-            ref: "#2984, #TBD-polygon-filled",
+            ref: "#2984, #3616",
             reason: "no label property from labelIsName; filled on a regular polygon is an unsupported attribute",
             fails: [
                 "after the load: $shape.label is",
@@ -425,7 +425,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/textInput.mdx#08213df71f": {
-            ref: "#2995, #2984, #TBD-input-props",
+            ref: "#2995, #2984, #3611",
             reason: "width is unsupported, and a text input has no prefill, expanded, width, labelIsName or draggable property",
             fails: [
                 "after the load: $ti.prefill is",

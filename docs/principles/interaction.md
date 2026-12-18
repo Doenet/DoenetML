@@ -412,12 +412,12 @@ check an answer or set off an action. An author who wants to follow each keystro
 
 **Related.** INTERACTION-1.1, SAVING-2.4, REFERENCES-1.3.
 
-**Status.** Known violations: #TBD-input-props (the cells core gives `valueChanged` and
+**Status.** Known violations: #3611 (the cells core gives `valueChanged` and
 `immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`); #3460 (the
 cells core: a bound math input has no edit). Open: whether `valueChanged` is set on an input when an
 entry in another input changes it through a binding, or an `<updateValue>` does
-(#TBD-value-changed-question); what writing to an input's `immediateValue` from another input does
-(#TBD-immediate-value-write).
+(#3617); what writing to an input's `immediateValue` from another input does
+(#3618).
 
 **Cases.**
 
@@ -574,7 +574,7 @@ steps:
               - { ref: $c.valueChanged, value: false }
 expectedFailures:
     cells:
-        ref: "#TBD-input-value-changed"
+        ref: "#3612"
         reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
         fails:
             - "after the load: $a.valueChanged is"

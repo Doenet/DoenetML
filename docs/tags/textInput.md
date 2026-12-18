@@ -29,10 +29,10 @@ among their cases; a statement here names the principle:
   (ANSWERS-1.9).
 
 Open, and stated nowhere here: what a `<textInput>` written with text as its content
-(`<textInput>hello</textInput>`) holds; whether a text input bound to a number takes an entry that
+(`<textInput>hello</textInput>`) holds (#3620); whether a text input bound to a number takes an entry that
 is an expression (`2/4`); whether a text input bound to a math takes an entry that doesn't parse
 (`(1,2`) or one in LaTeX (`\frac{a}{b}`); and whether the spaces in what a reader types are kept
-in the value, where a `<text>`'s are trimmed (VALUES-2.10). What a number is beyond the clear cases
+in the value, where a `<text>`'s are trimmed (VALUES-2.10) (#3624). What a number is beyond the clear cases
 is open too (#3501).
 
 A result reads as the principle cases do: `shows` is what the document shows, where an input shows
@@ -124,7 +124,7 @@ expectedFailures:
             - "after step 3 (typeText): shows"
             - "after step 4 (typeText): shows"
     cells:
-        ref: "#TBD-text-input-bound-number"
+        ref: "#3613"
         reason: "the input shows the number as an unrelated text, and an entry writes a meaningless number"
         fails:
             - "after the load: shows"
@@ -154,7 +154,7 @@ steps:
               - { ref: $m, value: y+2z }
 expectedFailures:
     cells:
-        ref: "#TBD-text-input-bound-number"
+        ref: "#3613"
         reason: "the input shows nothing, its value is NaN, and an entry doesn't change the math"
         fails:
             - "after the load: shows"
@@ -196,7 +196,7 @@ steps:
               - { ref: $ti.prefill, value: hi }
 expectedFailures:
     cells:
-        ref: "#TBD-input-props"
+        ref: "#3611"
         reason: "a text input has no text or prefill property"
         fails:
             - "after the load: $ti.text is"
