@@ -6,6 +6,10 @@
  * `<mathInput name="a">`, `#a2` a `<math name="a2">`. What the core holds
  * is read from what the page shows, not from state variables.
  *
+ * A simplified copy of an input is written `<math simplify>$a</math>`: an
+ * extend of an input is its value, and only content is read again with
+ * the reader's own `simplify` (REFERENCES-2.4).
+ *
  * Not ported here, each with its reason:
  * - The preview (`showPreview`, its lifecycle, parse errors, Escape,
  *   `aria-details`), `minWidth`, a description, `labelPosition`, the
@@ -18,6 +22,8 @@
  *   they assert on the LaTeX the input holds (`rawRendererValue`), which
  *   the prototype does not send until the core parses an input's LaTeX
  *   (#3359).
+ * - `prefillLatex`, as the angle-bracket case (#1336) uses it: the cells
+ *   core has no `prefillLatex` for a math input yet (#2996).
  * - A math input in a graph: family 4 (graph controls).
  * - The keystroke races (`controlCoreMessages`) hold `DoenetViewer`'s core
  *   messages; the prototype's own are covered by its component test,
@@ -72,7 +78,7 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
         loadPrototype(`
     <p>a: <mathInput name="a" /></p>
     <p>a2: <math extend="$a" name="a2" /></p>
-    <p>a3: <math extend="$a" simplify name="a3" /></p>
+    <p>a3: <math simplify name="a3">$a</math></p>
     `);
 
         cy.get("#a textarea").type("sqrt4{enter}", { force: true });
@@ -81,28 +87,6 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
         // The root sign is drawn, so only its argument shows as text.
         shouldContainMathText("#a2", "4");
         shouldHaveMathText("#a3", "2");
-    });
-
-    it("prefillLatex renders angle brackets written without \\left and \\right", () => {
-        // MathQuill once required `\left\langle ... \right\rangle`; given
-        // the bare `\langle ... \rangle` authors write, the field rendered
-        // empty (#1336).
-        loadPrototype(`
-    <p>vector: <mathInput name="v" prefillLatex="\\langle 2, 3 \\rangle" /></p>
-    <p>empty: <mathInput name="e" prefillLatex="\\langle  \\rangle" /></p>
-    `);
-
-        cy.get("#v .mq-root-block").should("have.text", "2,3");
-        // Both delimiters are drawn, and neither is the greyed ghost half of
-        // a one-sided bracket.
-        for (const name of ["v", "e"]) {
-            cy.get(`#${name} .mq-bracket-l`)
-                .should("exist")
-                .and("not.have.class", "mq-ghost");
-            cy.get(`#${name} .mq-bracket-r`)
-                .should("exist")
-                .and("not.have.class", "mq-ghost");
-        }
     });
 
     it("a blur commits, and the field follows the value back (ignoreUpdate bug 1)", () => {
