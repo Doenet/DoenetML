@@ -356,11 +356,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2987"
-        reason: "renderAsMath is an unsupported attribute, and a number has no renderAsMath property"
+        reason: "renderAsMath is an unsupported attribute, and the number shows as text"
         fails:
             - "after the load: shows"
-            - "after the load: $a.renderAsMath is"
-            - "after the load: $b.renderAsMath is"
             - 'after the load: unexpected error cells-unsupported-attribute at "<number name=\"a\" renderAsMath'
 ```
 
@@ -647,11 +645,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3508"
-        reason: "a number's anchor, positionFromAnchor and draggable have no value"
+        reason: "a number's anchor and draggable have no value"
         fails:
             - "after the load: $n.anchor is"
             - "after the load: $k.anchor is"
-            - "after the load: $n.positionFromAnchor is"
             - "after the load: $n.draggable is"
             - "after the load: $k.draggable is"
             - "after the load: $i.anchor is"
