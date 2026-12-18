@@ -595,12 +595,6 @@ expect: { shows: "10, a, b" }
 name: plain text in an index operator is maths, like its target
 doenetML: <indexOf target="b">a b c</indexOf>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

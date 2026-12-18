@@ -1010,6 +1010,77 @@ expectedFailures:
             - 'after the load: no error at "$A[2]"'
 ```
 
+### math.list: `list` is a tuple's entries as a list; `numListItems` is retired
+
+**Statement.** `$m.list` is the entries of a math holding a tuple or a vector, as a list, so a
+`<list>` that reads it has them as its entries: `<list>$m.list</list>` of `(1,2,3)` has three. A
+math that isn't a tuple or a vector gives one entry, itself. It is how a tuple becomes a list, since
+`<list>$m</list>` keeps the tuple as one entry (LISTS-1.7), and the inverse of `($l)`, the tuple of
+a list's items (LISTS-2.9). A `<mathInput>` has it too, for the math it holds. `$m.numListItems`,
+another name for `numDimensions`, is retired (#3585): a use is still read as `numDimensions`, with
+a warning that suggests `numDimensions`, as an entry's name is phased out (PROPERTIES-1.5).
+
+```yaml case
+name: the list of a tuple's entries, and of a math that isn't a tuple
+doenetML: |
+    <math name="m">(1,2,3)</math><math name="v">⟨p,q⟩</math><math name="x">x+1</math>
+    <mathInput name="mi" prefill="(4,5)"/>
+    <list name="l">$m.list</list><list name="lx">$x.list</list><list name="lm">$m</list>
+expect:
+    shows: '( 1, 2, 3 ) \langle p, q \rangle x + 1 [( 4, 5 )] 1, 2, 3 x + 1 ( 1, 2, 3 )'
+    references:
+        - { ref: $l.numItems, value: 3 }
+        - { ref: "$l[3]", value: 3 }
+        - { ref: "$m.list[2]", value: 2 }
+        - { ref: "$v.list[2]", value: q }
+        - { ref: $lx.numItems, value: 1 }
+        - { ref: "$lx[1]", value: x+1 }
+        - { ref: $lm.numItems, value: 1 }
+        - { ref: "$mi.list[2]", value: 5 }
+expectedFailures:
+    cells:
+        ref: "#2987, #2996"
+        reason: "a math and a math input have no list property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$m.list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$x.list"'
+            - "after the load: $l.numItems is"
+            - "after the load: $l[3] is"
+            - "after the load: $m.list[2] is"
+            - "after the load: $v.list[2] is"
+            - "after the load: $lx[1] is"
+            - "after the load: $mi.list[2] is"
+```
+
+```yaml case
+name: numListItems is still read, with a warning that suggests numDimensions
+doenetML: |
+    <math name="m">(1,2,3)</math><mathInput name="mi" prefill="(4,5)"/>
+    <p name="p">$m.numListItems $mi.numListItems|$m.numDimensions $mi.numDimensions</p>
+expect:
+    shows: "( 1, 2, 3 ) [( 4, 5 )] 3 2|3 2"
+    diagnostics:
+        - { level: warning, marks: $m.numListItems }
+        - { level: warning, marks: $mi.numListItems }
+expectedFailures:
+    js:
+        ref: "#3585"
+        reason: "read with no warning"
+        fails:
+            - 'after the load: no warning at "$m.numListItems"'
+            - 'after the load: no warning at "$mi.numListItems"'
+    cells:
+        ref: "#3585"
+        reason: "no numListItems property: an error, not a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$m.numListItems"'
+            - 'after the load: no warning at "$mi.numListItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$m.numListItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$mi.numListItems"'
+```
+
 ### math.unordered: `unordered` compares a tuple's entries in any order
 
 **Statement.** A comparison with a math written `unordered` matches a tuple's entries in any
