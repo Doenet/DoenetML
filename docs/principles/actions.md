@@ -389,11 +389,6 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "the warning comes only on the click"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
 ### ACTIONS-1.3: `newValue` is read as the target's type

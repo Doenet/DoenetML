@@ -179,6 +179,23 @@ pub(crate) fn refuse_warnings(
             }
         }
     }
+    // What an action that says when its write is dropped writes (an
+    // `<updateValue>`'s target): asked for whether it can ever land only.
+    let n_reader_asked = asked.len();
+    for (ci, comp) in g.comps.iter().enumerate() {
+        let (ty, np) = (comp.component_type, comp.n_public as usize);
+        if !ty.def().flags.warns_when_dropped {
+            continue;
+        }
+        for pi in 0..np {
+            let cell = d.cell_of(comp.base.offset(pi));
+            if !is_asked[cell.index()] && ty.is_action_prop(np, pi) {
+                is_asked[cell.index()] = true;
+                asked.push(cell);
+                owner.push((ci, pi, np));
+            }
+        }
+    }
     let cells = Cells::new(g, d);
     let findings = refuse::analyze(&cells, &asked);
     // The findings come in the order of `asked`.
@@ -191,6 +208,39 @@ pub(crate) fn refuse_warnings(
         let (ci, pi, _) = owner[at];
         let comp = g.comps[ci];
         let ty = comp.component_type;
+        let by_action = at >= n_reader_asked;
+        // Held by its own `fixed` or `fixLocation`, written on it or on a
+        // container around it: the author's choice.
+        let own_hold = [0, 1].iter().any(|&k| {
+            ty.hold_prop(k)
+                .filter(|&hp| hp < comp.n_public as usize && !comp.base.is_none())
+                .is_some_and(|hp| {
+                    cells
+                        .constant(d.cell_of(comp.base.offset(hp)))
+                        .is_some_and(|v| v != 0.0)
+                })
+        });
+        // An action's target: only that it can never take a write, the
+        // warning its press gives, at load (#3178, ACTIONS-1.2).
+        if by_action {
+            if matches!(finding, Finding::Nowhere) && !own_hold {
+                let node = comp.elem.and_then(|(t, e)| {
+                    Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
+                });
+                let warning = Diagnostic::warning(
+                    "doenet-w0223",
+                    node,
+                    format!(
+                        "this <{}> changes nothing: its target can never take a change (it is fixed)",
+                        ty.tag()
+                    ),
+                );
+                if !warnings.contains(&warning) {
+                    warnings.push(warning);
+                }
+            }
+            continue;
+        }
         let (who, node) = match comp.elem {
             Some((t, e)) => {
                 let row = c.plans.templates[t.index()].row(e);
@@ -207,15 +257,6 @@ pub(crate) fn refuse_warnings(
         // on a container around it, or written `disabled`, takes nothing a
         // reader enters by the author's choice: no warning.
         if matches!(finding, Finding::Nowhere) {
-            let own_hold = [0, 1].iter().any(|&k| {
-                ty.hold_prop(k)
-                    .filter(|&hp| hp < comp.n_public as usize && !comp.base.is_none())
-                    .is_some_and(|hp| {
-                        cells
-                            .constant(d.cell_of(comp.base.offset(hp)))
-                            .is_some_and(|v| v != 0.0)
-                    })
-            });
             let disabled = node.is_some_and(|n| {
                 c.dast.attr_peek(n, "disabled").is_some_and(|a| {
                     c.dast
