@@ -404,6 +404,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         section_tag.aggregates_scores,
         check.literal,
     )?;
+    check_work::warn_unused_weight(ctx, aggregate);
     let include = flag(
         "includeParentNumber",
         attrs.includeParentNumber,
