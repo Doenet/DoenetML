@@ -6,8 +6,10 @@
 //! boxed in place (ADR 0076 §4, ADR 0105): a type rule, read off the
 //! typing stage's types, never off how a port is held.
 //!
-//! A conversion between the two (a number shown as a text, a text parsed
-//! as a math) is not run in an alias, so it is refused too, for now. A
+//! A text given whole to a number or a math that is not bound is
+//! converted when planning (`plan/convert.rs`), so it never reaches this
+//! check. What is left is refused: a value shown as a text, and a binding
+//! (`bindValueTo`), which is two-way where a conversion is not. A
 //! repeat or a collect named whole, a list, is refused where one text is
 //! wanted.
 

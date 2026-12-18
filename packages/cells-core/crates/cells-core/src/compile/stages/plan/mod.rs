@@ -7,6 +7,7 @@ mod answer;
 mod attrs;
 mod choice;
 mod condition;
+mod convert;
 mod copies;
 mod ctx;
 mod display;
@@ -383,6 +384,7 @@ impl<'a> Planning<'a> {
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
         self.plan_links(t, e)?;
+        self.plan_text_conversions(t, e);
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
         Ok(())
