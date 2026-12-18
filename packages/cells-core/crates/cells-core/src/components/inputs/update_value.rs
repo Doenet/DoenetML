@@ -118,6 +118,42 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .map(|id| Source::Flow(Flow::MathHandle(id, Post::None))),
         _ => None,
     };
+    // True or false for a number target is no number it can take
+    // (ACTIONS-1.1, TYPES): a warning at load (`doenet-w0203`), and the
+    // click changes nothing.
+    let boolean_for_number = kind == Some(ValueKind::Number)
+        && attrs.r#type.is_none()
+        && attrs.newValue.as_ref().is_some_and(|v| match &v.value {
+            ChildValue::Text { text, .. } => {
+                let t = text.trim();
+                t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("false")
+            }
+            ChildValue::Reference(_) | ChildValue::Blank => false,
+            _ => reads_as_condition(ctx, &v.nodes),
+        });
+    if boolean_for_number {
+        let source = match attrs.newValue.as_ref().map(|v| &v.value) {
+            Some(ChildValue::Text { text, .. }) => text.trim().to_string(),
+            _ => "its newValue".to_string(),
+        };
+        ctx.warn_with(
+            "doenet-w0203",
+            &format!("`{source}` is true or false, not a number, so the <updateValue> can't set its number target to it: a click changes nothing. Write a number, such as `1` or `0`."),
+            &[
+                ("reason", "booleanAsNumber".into()),
+                ("form", "literal".into()),
+                ("source", source.clone()),
+            ],
+        );
+    }
+    // Refused, its click writes the target the value it has: nothing
+    // changes, and nothing is dropped.
+    let refused = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if boolean_for_number => {
+            Some(Wire::from(Source::reference(*p)))
+        }
+        _ => None,
+    };
     let target = match attrs.target {
         Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
         target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
@@ -127,13 +163,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         Post::None
     };
-    let new_value = new_value(
-        ctx,
-        attrs.newValue,
-        attrs.r#type.as_deref(),
-        target_expr.is_some().then_some(post),
-        &mut wiring,
-    )?;
+    let new_value = match refused {
+        Some(own) => own,
+        None => new_value(
+            ctx,
+            attrs.newValue,
+            attrs.r#type.as_deref(),
+            target_expr.is_some().then_some(post),
+            &mut wiring,
+        )?,
+    };
     let target_expr = target_expr.map_or_else(Wire::absent, Wire::from);
     wiring.set_planned(Planned {
         target,

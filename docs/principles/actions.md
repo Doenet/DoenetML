@@ -569,13 +569,6 @@ expectedFailures:
         reason: "the update isn't refused: the number shows NaN"
         fails:
             - "after step 1 (click): shows"
-    cells:
-        ref: "#3163"
-        reason: "no warning, and the click changes nothing"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
 ```
 
 ```yaml case
