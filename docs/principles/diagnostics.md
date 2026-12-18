@@ -410,8 +410,8 @@ it is reported, not by its code.
 
 Content written in place that an input or an action writes to is a value that can change, as
 what a reference reaches is: a `<math name="m">` written inside a `<number>`, with
-`<mathInput>$m</mathInput>` elsewhere, can change. Only being dragged leaves what is written in
-place the author's. Only the attributes of the value decide the level: a style,
+`<mathInput>$m</mathInput>` elsewhere, can change. Being dragged doesn't count: what is written in
+place stays the author's even when a reader can drag it. Only the attributes of the value decide the level: a style,
 display or rounding attribute, `hide` or `fixed` written with a changing value
 (`<number displayDigits="$n">`) leaves a warning a warning.
 
