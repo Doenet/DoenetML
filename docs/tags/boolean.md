@@ -109,7 +109,7 @@ expectedFailures:
             - "after the load: unexpected error cells-bad-math"
 ```
 
-### boolean.logic: `not`, `and` and `or`, with brackets; `not` binds first, then `and`, then `or`
+### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`
 
 **Statement.** A condition combines booleans with `not`, `and` and `or`, which mean what they mean in
 logic, and brackets group them. Without brackets, `not` applies to what follows it first, then
@@ -342,7 +342,7 @@ expectedFailures:
 
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
 
-**Statement.** The sides of a comparison are maths, so a blank written in one follows
+**Statement.** The sides of a comparison of maths are maths, so a blank written in one follows
 math.display-blanks. An operator written with nothing on one side (`2+ = 3`, `/a = /a`) is likely a
 typo: a warning, at the `<boolean>` when it is written there, or at the `<math>` it is written in. An
 empty pair of brackets (`() = 1`, `() = ()`) is a blank written on purpose, with no diagnostic:
