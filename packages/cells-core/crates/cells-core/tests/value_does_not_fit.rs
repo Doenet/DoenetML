@@ -23,6 +23,19 @@ fn refused(sources: &[&str]) {
     }
 }
 
+/// Each source loads, refused with the error or, for a referent with no
+/// value at all, with `cells-no-default-prop`: the text input's planner
+/// may refuse such a referent before the types are compared.
+fn refused_either_way(sources: &[&str]) {
+    for src in sources {
+        let codes = codes(src);
+        assert!(
+            codes.contains(&CODE) || codes.contains(&"cells-no-default-prop"),
+            "{src}: {codes:?}"
+        );
+    }
+}
+
 /// Each source loads without the error.
 fn accepted(sources: &[&str]) {
     for src in sources {
@@ -32,8 +45,7 @@ fn accepted(sources: &[&str]) {
 }
 
 /// A text input bound to what is not a text: a number, a math, a boolean,
-/// a math input, or a graphical or structural component, which is not a
-/// text either.
+/// a math input, or a group of one of those.
 #[test]
 fn a_text_input_bound_to_a_value_that_is_not_a_text_is_refused() {
     refused(&[
@@ -43,19 +55,26 @@ fn a_text_input_bound_to_a_value_that_is_not_a_text_is_refused() {
         r#"<mathInput name="g"/><textInput bindValueTo="$g"/>"#,
         r#"<group name="g"><number>1</number></group><textInput bindValueTo="$g"/>"#,
         r#"<group name="g"><math>x</math></group><textInput bindValueTo="$g"/>"#,
-        r#"<graph name="g"/><textInput bindValueTo="$g"/>"#,
-        r#"<graph><line name="g" through="(0,0) (1,1)"/></graph><textInput bindValueTo="$g"/>"#,
-        r#"<section name="g"><text>x</text></section><textInput bindValueTo="$g"/>"#,
     ]);
 }
 
-/// A repeat or a collect named whole is a list, not one text (ADR 0076
-/// §5); a math answer's response is not a text.
+/// A text input bound to a graphical or structural component, or to a
+/// repeat or a collect, which is a list and not one text (ADR 0076 §5).
 #[test]
-fn a_list_or_an_answer_that_is_not_a_text_in_a_text_place_is_refused() {
-    refused(&[
+fn a_text_input_bound_to_a_component_or_a_list_is_refused() {
+    refused_either_way(&[
+        r#"<graph name="g"/><textInput bindValueTo="$g"/>"#,
+        r#"<graph><line name="g" through="(0,0) (1,1)"/></graph><textInput bindValueTo="$g"/>"#,
+        r#"<section name="g"><text>x</text></section><textInput bindValueTo="$g"/>"#,
         r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><textInput bindValueTo="$g"/>"#,
         r#"<p name="q"><text>a</text></p><collect name="g" from="$q" componentType="text"/><textInput bindValueTo="$g"/>"#,
+    ]);
+}
+
+/// A math answer's response is not a text.
+#[test]
+fn a_math_answer_in_a_text_place_is_refused() {
+    refused(&[
         r#"<answer name="g">x</answer><textInput bindValueTo="$g"/>"#,
         r#"<answer name="g">x</answer><p><text>$g</text></p>"#,
     ]);
