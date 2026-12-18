@@ -444,6 +444,14 @@ impl<'a> Planning<'a> {
             && el.node != NodeId::NONE
             && self.rd.dast.attr(el.node, "convertBoolean").is_some()
             && self.rd.attr_on(el.node, "convertBoolean");
+        // A `<number parseScientificNotation>` reads `1E3` as one number
+        // (VALUES-2.8, ADR 0104). Read here, from the source, and declared
+        // nowhere: a declared attribute takes a slot in every number's
+        // record, and this one is rare.
+        let scientific = shows_number
+            && el.node != NodeId::NONE
+            && self.rd.dast.attr(el.node, "parseScientificNotation").is_some()
+            && self.rd.attr_on(el.node, "parseScientificNotation");
         Ok(match &v.value {
             ChildValue::Reference(p)
                 if shows_number
@@ -467,7 +475,13 @@ impl<'a> Planning<'a> {
             // Not a single literal or reference: math text.
             _ => {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
-                let r = self.rd.plan_math(&mut self.ar, t, scope, &v.nodes);
+                let r = if scientific {
+                    self.rd
+                        .scientific_math_text(&v.nodes)
+                        .and_then(|mt| self.rd.parse_math_text(&mut self.ar, t, scope, &mt))
+                } else {
+                    self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)
+                };
                 self.ar.booleans_in_math = was;
                 match r {
                     // The author's math that doesn't parse is a warning,

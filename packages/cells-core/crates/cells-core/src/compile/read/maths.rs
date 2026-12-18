@@ -32,6 +32,18 @@ impl SourceReader<'_> {
         })
     }
 
+    /// [`Self::math_text`], a number in scientific notation one literal
+    /// (`<number parseScientificNotation>`, VALUES-2.8).
+    pub(in crate::compile) fn scientific_math_text(&self, nodes: &[NodeId]) -> Result<MathText> {
+        let (toks, macros) = self.tokenize_math_with(nodes, false, true)?;
+        Ok(MathText {
+            toks,
+            macros,
+            nodes: nodes.into(),
+            read: None,
+        })
+    }
+
     /// A `<math>`'s own text, as [`Self::math_text`], read as `read` says
     /// (ADR 0083): a run of text the tokenizer does not read is one
     /// [`Token::Opaque`], for the engine to read when the math is parsed.
@@ -62,6 +74,17 @@ impl SourceReader<'_> {
         nodes: &[NodeId],
         lenient: bool,
     ) -> Result<(Vec<Token>, Vec<NodeId>)> {
+        self.tokenize_math_with(nodes, lenient, false)
+    }
+
+    /// [`Self::tokenize_math_as`], with `scientific` as
+    /// [`expr::tokenize_with`] reads it.
+    fn tokenize_math_with(
+        &self,
+        nodes: &[NodeId],
+        lenient: bool,
+        scientific: bool,
+    ) -> Result<(Vec<Token>, Vec<NodeId>)> {
         let _s = crate::trace::tally("math text");
         let d = self.dast;
         let mut toks = Vec::new();
@@ -78,7 +101,7 @@ impl SourceReader<'_> {
                         });
                     }
                     let mut run = Vec::new();
-                    match expr::tokenize(d.str(n), &mut run) {
+                    match expr::tokenize_with(d.str(n), &mut run, scientific) {
                         Ok(()) => toks.append(&mut run),
                         Err(reason) if lenient => toks.push(Token::Opaque(reason)),
                         Err(reason) => {
