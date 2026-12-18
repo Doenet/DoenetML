@@ -1553,6 +1553,63 @@ expectedFailures:
             - "after step 2 (typeMath): $b.textStyleDescription is"
 ```
 
+```yaml case
+name: a text reports the text color of its style, one defined in setup, and of a styleNumber that changes
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><text name="a">One</text>|<text name="f" styleNumber="2">Two</text>|<text name="b" styleNumber="$sn">Three</text></p>
+expect:
+    shows: "[1] One|Two|Three"
+    references:
+        - { ref: $a.textColor, value: black }
+        - { ref: $a.backgroundColor, value: none }
+        - { ref: $a.textStyleDescription, value: black }
+        - { ref: $f.textColor, value: green }
+        - { ref: $f.backgroundColor, value: none }
+        - { ref: $b.textStyleDescription, value: blue }
+steps:
+    - do: typeMath
+      name: sn
+      value: "2"
+      expect:
+          references:
+              - { ref: $a.textColor, value: black }
+              - { ref: $f.textColor, value: green }
+              - { ref: $b.textColor, value: green }
+              - { ref: $b.backgroundColor, value: none }
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          references:
+              - { ref: $a.textStyleDescription, value: black }
+              - { ref: $f.textStyleDescription, value: green }
+              - { ref: $b.textColor, value: red }
+              - { ref: $b.backgroundColor, value: blue }
+              - { ref: $b.textStyleDescription, value: red with a blue background }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor, backgroundColor and textStyleDescription have no value"
+        fails:
+            - "after the load: $a.textColor is"
+            - "after the load: $a.backgroundColor is"
+            - "after the load: $a.textStyleDescription is"
+            - "after the load: $f.textColor is"
+            - "after the load: $f.backgroundColor is"
+            - "after the load: $b.textStyleDescription is"
+            - "after step 1 (typeMath): $a.textColor is"
+            - "after step 1 (typeMath): $f.textColor is"
+            - "after step 1 (typeMath): $b.textColor is"
+            - "after step 1 (typeMath): $b.backgroundColor is"
+            - "after step 2 (typeMath): $a.textStyleDescription is"
+            - "after step 2 (typeMath): $f.textStyleDescription is"
+            - "after step 2 (typeMath): $b.textColor is"
+            - "after step 2 (typeMath): $b.backgroundColor is"
+            - "after step 2 (typeMath): $b.textStyleDescription is"
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects

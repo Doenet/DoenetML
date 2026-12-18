@@ -957,7 +957,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (137)
+    // error cells-unknown-prop: component '…' has no prop '…' (136)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -1451,11 +1451,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'tabular1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/text.mdx#d6efe512f6": {
-        ref: "#3163",
+        ref: "#3579",
         reason: "cells-unknown-prop: component 'a' has no prop 'anchor'",
     },
     "reference/text.mdx#f39e5921cc": {
-        ref: "#3163",
+        ref: "#3579",
         reason: "cells-unknown-prop: component 'a' has no prop 'draggable'",
     },
     "reference/triggerSet.mdx#522806ed1a": {
@@ -1477,10 +1477,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/updateValue.mdx#dbd10c0782": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'p' has no prop 'styleNumber'",
-    },
-    "reference/variance.mdx#b69c5847a8": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'mi' has no prop 'list'",
     },
     "reference/vector.mdx#106a55f661": {
         ref: "#3163",
