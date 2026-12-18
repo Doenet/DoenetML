@@ -96,6 +96,7 @@ export type Expectation = {
 
 export type Step = (
     | { do: "typeMath"; name: string; value: string }
+    | { do: "editMath"; name: string; value: string }
     | { do: "typeText"; name: string; value: string }
     | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }

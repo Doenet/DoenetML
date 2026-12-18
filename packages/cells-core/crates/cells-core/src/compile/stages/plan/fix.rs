@@ -331,9 +331,26 @@ impl<'a> Planning<'a> {
             attr: a,
             hops,
         } = giver;
+        // A literal is a constant, which a fixed value counted as one
+        // relies on (INTERACTION-1.3); where a reference names the flag, a
+        // value of the element's own, which a change goes through to: a
+        // bound input, an action (INHERITANCE-1.1). From a container's, the
+        // item's own from then on, beating the container (INHERITANCE-1.5).
         if self.rd.attr_text(a).is_some() {
-            let on = self.rd.attr_flag(node, name);
-            return Ok(Source::constant(if on { 1.0 } else { 0.0 }));
+            let on = if self.rd.attr_flag(node, name) {
+                1.0
+            } else {
+                0.0
+            };
+            let named = HOLD_PROPS
+                .iter()
+                .position(|&p| p == name)
+                .is_some_and(|k| self.flags_named[k]);
+            return Ok(if named {
+                Source::given(on)
+            } else {
+                Source::constant(on)
+            });
         }
         // An expression a container wrote (ATTRIBUTES-1.3, ADR 0113): the
         // container's own flag, which its plan makes a condition.

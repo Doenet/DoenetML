@@ -870,9 +870,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "doesn't load: the structure doesn't settle"
+        reason: "a section number, a text, given whole to a number is not converted, so the repeat is refused"
         fails:
-            - "does not load: Error: a build after the load found an error"
+            - 'after the load: no error at "$s.sectionNumber"'
+            - "after the load: unexpected error cells-value-does-not-fit"
 ```
 
 ```yaml case

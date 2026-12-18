@@ -385,6 +385,46 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("an edit typed and not entered", async () => {
+                const edited = (shows: string) =>
+                    failures(
+                        {
+                            doenetML:
+                                '<mathInput name="mi"/><p name="p">$mi</p>',
+                            expect: { shows: "[] ＿" },
+                            steps: [
+                                {
+                                    do: "editMath",
+                                    name: "mi",
+                                    value: "x+1",
+                                    expect: {
+                                        showsOf: [
+                                            { name: "mi", shows },
+                                            // the value is unchanged; the
+                                            // cells core enters an edit
+                                            // (#3597)
+                                            ...(core === "js"
+                                                ? [{ name: "p", shows: "＿" }]
+                                                : []),
+                                        ],
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                expect(await edited("[x + 1]")).eq("");
+                expect(await edited("[x + 2]")).toMatch(
+                    /^after step 1 \(editMath\): mi shows .*, expected "\[x \+ 2\]"$/,
+                );
+                // claimed not typed
+                expect(await edited("[]")).toMatch(
+                    /^after step 1 \(editMath\): mi shows /,
+                );
+                // on the JavaScript core, an edit wired as an entry changes
+                // the value, and p's check fails
+            });
+
             it("a submitted answer's credit", async () => {
                 expect(await failures(submitted("x", credit(1)), core)).eq("");
                 expect(await failures(submitted("x", credit(0)), core)).toMatch(

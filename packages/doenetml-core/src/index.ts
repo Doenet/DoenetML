@@ -39,6 +39,7 @@ import type {
     SavedState,
     SourceNodeIdx,
     Variant,
+    WritableProp,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 export type {
@@ -85,6 +86,7 @@ export type {
     SourceNodeIdx,
     Submission,
     Variant,
+    WritableProp,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** A path as the language server writes it: names, each with its indices. */
@@ -118,7 +120,9 @@ export interface DoenetDocument {
     load(input: LoadInput): CallResult;
     /**
      * Ask for new values of public properties, in one tick. A property
-     * not in its element's `writable` is refused.
+     * not in its element's `writable` is refused, and so is a whole write
+     * its entry marks `whole: false`, or a write of one item its `items`
+     * leave out.
      */
     request(changes: PropChange[]): CallResult;
     /** Submit one answer, or every answer. */
@@ -145,7 +149,10 @@ export interface DoenetDocument {
 
     /** The variant loaded, and how many there are. */
     readonly variant: Variant;
-    /** The whole flat DAST as it is now. */
+    /**
+     * The whole flat DAST as it is now. On a document made with
+     * `render: false` it throws a `NotRenderedError`, and builds nothing.
+     */
     getFlatDast(): FlatDastRoot;
     /** Resolve a path from the root, or from `origin`. */
     resolvePath(path: string | FlatPath, origin?: ComponentIdx): PathResolution;
@@ -203,6 +210,12 @@ export interface DocumentAnalysis {
 }
 
 export { loadCore, type LoadCoreOptions } from "./cells/core";
+export { NotRenderedError } from "./cells/document";
+export {
+    compareVersions,
+    type EditFailure,
+    type EditReport,
+} from "./cells/compareVersions";
 export {
     createCellsApiHeadlessCoreFactory,
     type CellsApiHeadlessCoreFactoryOptions,

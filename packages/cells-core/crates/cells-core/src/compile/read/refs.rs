@@ -126,7 +126,7 @@ impl<'a> SourceReader<'a> {
     /// for a `name` of [`CHILD_PROPS`], when its type has no prop of that
     /// name (ADR 0075): `$P.label`, `$s.title`, `$f.caption`,
     /// `$g.shortDescription`.
-    fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
+    pub(super) fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
         let el = &self.outlined(t).elems[e.index()];
         if !CHILD_PROPS.contains(&name) || el.component_type.prop_index(name).is_some() {
             return None;
@@ -309,7 +309,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// `lookup` of name `id`; `Err` when the name is ambiguous.
-    fn lookup_id(
+    pub(super) fn lookup_id(
         &self,
         mut t: TemplateId,
         mut from: ElemId,
@@ -1602,14 +1602,14 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 /// Whether index text that is no integer is still a number (`2.5`, `NaN`),
 /// so the index names nothing rather than being refused (ADR 0041,
 /// decision 3: an index is never rounded).
-fn names_nothing(text: &str) -> bool {
+pub(super) fn names_nothing(text: &str) -> bool {
     text.trim().parse::<f64>().is_ok()
 }
 
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no
 /// leading whitespace, trailing whitespace allowed: one optional sign, then
 /// ASCII digits, within `i64`.
-fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> {
+pub(super) fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> {
     let mut first = chars.next()?;
     let negative = first == '-';
     if first == '-' || first == '+' {

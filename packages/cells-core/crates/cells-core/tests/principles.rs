@@ -27,14 +27,14 @@ fn placement_1_1_an_element_inside_math_is_its_value() {
     assert_eq!(text(&doc, "m"), "x y");
     assert_eq!(text(&doc, "h"), "5 + x");
     assert_eq!(v(&doc, "n", "value"), 6.0);
-    for src in [
-        r#"<math name="m">2 <group>3</group></math>"#,
-        r#"<number name="m">2 <group>3</group></number>"#,
-    ] {
-        let (code, message) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{src}");
-        assert!(message.contains("inside math"), "{src}: {message}");
-    }
+    // A group there is its content, read as part of the expression.
+    let doc = load(
+        r#"<math name="m">2 <group>x</group></math>
+           <number name="n">2 <group>3</group></number>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "m"), "2 x");
+    assert_eq!(v(&doc, "n", "value"), 6.0);
     // A label is presentation, not content.
     let doc = load(r#"<graph><point name="P">(1,2)<label>A</label></point></graph>"#).unwrap();
     assert_eq!(v(&doc, "P", "x"), 1.0);
@@ -147,8 +147,11 @@ fn attributes_1_2_a_literal_only_attribute_refuses_a_reference() {
         r#"<text name="t">number</text><selectFromSequence type="$t" from="1" to="3"/>"#,
     ] {
         let (code, message) = load_error(src);
-        assert_eq!(code, "cells-banned", "{src}");
-        assert!(message.contains("literal"), "{src}: {message}");
+        assert_eq!(code, "doenet-e0090", "{src}");
+        assert!(
+            message.contains("can't be written with a reference"),
+            "{src}: {message}"
+        );
     }
 }
 
