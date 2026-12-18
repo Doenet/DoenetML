@@ -1240,13 +1240,6 @@ expect:
     shows: 1, 2, 3 ＿ + 1
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a tuple, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
 ```
 
 ```yaml case
