@@ -1451,11 +1451,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'tabular1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/text.mdx#d6efe512f6": {
-        ref: "#3163",
+        ref: "#3579",
         reason: "cells-unknown-prop: component 'a' has no prop 'anchor'",
     },
     "reference/text.mdx#f39e5921cc": {
-        ref: "#3163",
+        ref: "#3579",
         reason: "cells-unknown-prop: component 'a' has no prop 'draggable'",
     },
     "reference/triggerSet.mdx#522806ed1a": {
