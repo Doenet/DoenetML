@@ -219,10 +219,8 @@ expectedFailures:
         fails:
             - "after the load: $n.math is"
             - "after the load: $n.number is"
-            - "after the load: $n.isLatex is"
             - "after the load: $l.math is"
             - "after the load: $l.number is"
-            - "after the load: $l.isLatex is"
             - "after the load: shows"
             - "after the load: $x.math is"
             - 'after the load: unexpected error cells-unknown-prop at "$nl.number"'
@@ -499,7 +497,6 @@ expectedFailures:
         fails:
             - "after the load: $t.anchor is"
             - "after the load: $k.anchor is"
-            - "after the load: $t.positionFromAnchor is"
             - "after the load: $t.draggable is"
             - "after the load: $k.draggable is"
 ```
