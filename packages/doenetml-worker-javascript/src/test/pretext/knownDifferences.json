@@ -671,17 +671,8 @@
     "reference/column_table.mdx#e76b613fe0": {
         "first": "<table>"
     },
-    "reference/conclusion.mdx#344bd9ec50": {
-        "first": "<problems>"
-    },
     "reference/conclusion.mdx#672592800f": {
-        "first": "<exercises>"
-    },
-    "reference/conclusion.mdx#7775bc8e32": {
-        "first": "<exercises>"
-    },
-    "reference/conclusion.mdx#ecf4068e95": {
-        "first": "<problems>"
+        "first": "<exercise>"
     },
     "reference/conditionalContent.mdx#0992e262cb": {
         "first": "the API's export throws"
@@ -810,16 +801,16 @@
         "first": "the API's export throws"
     },
     "reference/derivative.mdx#42d9e210b8": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/derivative.mdx#590ee587b5": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/derivative.mdx#6da5f24de2": {
         "first": "the API's export throws"
     },
     "reference/derivative.mdx#94c5a24282": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/derivative.mdx#b9a5886782": {
         "first": "the API's export throws"
@@ -828,7 +819,7 @@
         "first": "the API's export throws"
     },
     "reference/derivative.mdx#c33d5f47d4": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/derivative.mdx#c9b9aa895e": {
         "first": "the API's export throws"
@@ -888,19 +879,19 @@
         "first": "<p>"
     },
     "reference/evaluate.mdx#1b7ce10ab4": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/evaluate.mdx#62bf02b3f3": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/evaluate.mdx#94e4ca15f3": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/evaluate.mdx#9593d845d0": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/evaluate.mdx#b9d14452e2": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/example.mdx#4d7d3cb802": {
         "first": "<text>"
@@ -953,16 +944,7 @@
     "reference/exercises.mdx#0100f6ba72": {
         "first": "<exercises>"
     },
-    "reference/exercises.mdx#1deba82b37": {
-        "first": "<exercises>"
-    },
-    "reference/exercises.mdx#276c26aa3c": {
-        "first": "<exercises>"
-    },
     "reference/exercises.mdx#6010be4399": {
-        "first": "<exercises>"
-    },
-    "reference/exercises.mdx#839edd2657": {
         "first": "<exercises>"
     },
     "reference/extractMathOperator.mdx#3259f0fcd4": {
@@ -1077,7 +1059,7 @@
         "first": "<m>"
     },
     "reference/functionIterates.mdx#d4f536ab17": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/gcd.mdx#d6d9f69e55": {
         "first": "the API's export throws"
@@ -1209,15 +1191,6 @@
         "first": "the API's export throws"
     },
     "reference/introduction.mdx#23f041137f": {
-        "first": "<problems>"
-    },
-    "reference/introduction.mdx#4c60a2fa36": {
-        "first": "<problems>"
-    },
-    "reference/introduction.mdx#580279732b": {
-        "first": "<problems>"
-    },
-    "reference/introduction.mdx#d0e3624876": {
         "first": "<problems>"
     },
     "reference/isNumber.mdx#d281bd81b6": {
@@ -1467,7 +1440,7 @@
         "first": "the API's export throws"
     },
     "reference/mathInput.mdx#874c9e2329": {
-        "first": "the API's export throws"
+        "first": "<text>"
     },
     "reference/mathInput.mdx#91e8519947": {
         "first": "the API's export throws"
@@ -1680,10 +1653,10 @@
         "first": "<odeSystem>"
     },
     "reference/odeSystem.mdx#c3cc9156ca": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/odeSystem.mdx#d0c6f03386": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "reference/odeSystem.mdx#d4891ae402": {
         "first": "<odeSystem>"
@@ -1988,16 +1961,7 @@
     "reference/problem.mdx#f64eba7da0": {
         "first": "<text>"
     },
-    "reference/problems.mdx#344bd9ec50": {
-        "first": "<problems>"
-    },
     "reference/problems.mdx#4bacbab7bd": {
-        "first": "<problems>"
-    },
-    "reference/problems.mdx#6953676673": {
-        "first": "<problems>"
-    },
-    "reference/problems.mdx#97c13c905a": {
         "first": "<problems>"
     },
     "reference/problems.mdx#b19a764c5b": {
@@ -2853,7 +2817,7 @@
         "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-10-advice.mdx#c37e53c403": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-3-variables-numbers.mdx#be3fef4545": {
         "first": "<m>"
@@ -2871,25 +2835,25 @@
         "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-7-functions.mdx#2236cc75a0": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-7-functions.mdx#61bd5e79dd": {
         "first": "<p>"
     },
     "tutorials/introdTutorial/iT1-7-functions.mdx#b7c785636c": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-8-domains.mdx#30654f8d09": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-8-domains.mdx#6b45a5e04a": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-8-domains.mdx#d6b87117ff": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-8-domains.mdx#e16761d7e8": {
-        "first": "<pretext>"
+        "first": "the API's export throws"
     },
     "tutorials/introdTutorial/iT1-8-domains.mdx#f30bfbc77f": {
         "first": "<p>"
