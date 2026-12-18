@@ -63,9 +63,12 @@ impl SourceReader<'_> {
         lenient: bool,
     ) -> Result<(Vec<Token>, Vec<NodeId>)> {
         let _s = crate::trace::tally("math text");
-        let d = self.dast;
         let mut toks = Vec::new();
         let mut macros = Vec::new();
+        let d = self.dast;
+        // A group written in the math is its content there; a setup
+        // holds what other elements read, nothing shown (PLACEMENT-1.1).
+        let nodes = &spliced(d, nodes)[..];
         for (i, &n) in nodes.iter().enumerate() {
             match d.kind(n) {
                 NodeKind::Text => {

@@ -86,13 +86,6 @@ expectedFailures:
 name: "a group in a math is its content: its items multiply"
 doenetML: <math simplify>(<group><math>2</math><math>3</math></group>)</math>
 expect: { shows: "6" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: a <group> inside math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math simplify>(<group><math>2</math><'
 ```
 
 ```yaml case

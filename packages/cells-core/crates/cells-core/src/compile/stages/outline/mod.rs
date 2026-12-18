@@ -758,21 +758,12 @@ impl<'a> Outlining<'a> {
                             || self.rd().is_owned_input(n)
                             || (joins && d.kind(n) == NodeKind::Element)
                             || self.rd().is_value_element(component_type, n)
+                            || self.rd().is_spliced_element(component_type, n)
                     })
                     .collect();
                 if !presentational.is_empty() {
                     let kids = self.add_children(t, Some(e), child_scope, &presentational, false);
-                    let values: Vec<Child> = kids
-                        .iter()
-                        .filter(|k| match **k {
-                            Child::Elem(x) => self.rd().is_value_element(
-                                component_type,
-                                self.outlined(t).elems[x.index()].node,
-                            ),
-                            _ => false,
-                        })
-                        .cloned()
-                        .collect();
+                    let values = self.value_kids(t, component_type, &kids);
                     self.mark_values(t, &values);
                     self.outlined_mut(t).elems[e.index()].children = kids;
                 }
@@ -785,6 +776,24 @@ impl<'a> Outlining<'a> {
         }
         self.settle_outline(t, e, el)?;
         Ok(e)
+    }
+
+    /// The elements among `kids`, children of an element of type `owner`,
+    /// written where it reads a value (ADR 0113), and those a `<group>`
+    /// among them holds, which is its content there (PLACEMENT-1.1).
+    fn value_kids(&self, t: TemplateId, owner: ComponentType, kids: &[Child]) -> Vec<Child> {
+        let mut out = Vec::new();
+        for k in kids {
+            let Child::Elem(x) = *k else { continue };
+            let el = &self.outlined(t).elems[x.index()];
+            if self.rd().is_value_element(owner, el.node) {
+                out.push(Child::Elem(x));
+            } else if el.component_type.plays(Role::Group) {
+                let children = el.children.clone();
+                out.extend(self.value_kids(t, owner, &children));
+            }
+        }
+        out
     }
 
     /// Mark each element among `kids` as written where its parent reads a
