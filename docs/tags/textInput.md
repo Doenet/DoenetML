@@ -9,7 +9,8 @@ among their cases; a statement here names the principle:
 
 - an input shows the value it is bound to, by a reference child or `bindValueTo` (both work; a child
   wins), or by text written as its content, a value written in place (#3620),
-  and what the reader enters asks that value to change; a bound input's `prefill` isn't used; a
+  and what the reader enters asks that value to change; an input bound to nothing follows its
+  `prefill` until the reader enters a value, and a bound input's `prefill` isn't used; a
   binding that can never write is a warning at the input; a value refuses an entry it can't hold,
   and the input snaps back with no diagnostic (INTERACTION-1.1); a change travels back to what the
   author or reader set (INTERACTION-1.2), and a text of several pieces snaps back (INTERACTION-2.2);
@@ -40,8 +41,8 @@ exact `value`, a text compared character by character.
 ### textInput.value: a text input holds a text, the empty text unless `prefill` gives one
 
 **Statement.** A `<textInput>` bound to nothing holds a text: what the reader entered (the empty
-text, when they clear it and enter that), starting from its `prefill`, or the empty text when it has
-none (VALUES-2.4). `$ti` and `$ti.value` are that
+text, when they clear it and enter that), starting from its `prefill`, which it follows until the
+reader enters a value (INTERACTION-1.1), or the empty text when it has none (VALUES-2.4). `$ti` and `$ti.value` are that
 text (REFERENCES-1.3). What the reader types is held as a text, so characters DoenetML would read
 as markup (`<`, `&`) are only characters. The spaces the reader types are kept, at its ends and in
 runs: they are what was typed, and a `<text>`'s trimming is of what an author writes (VALUES-2.10,
