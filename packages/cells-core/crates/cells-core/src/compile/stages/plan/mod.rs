@@ -546,6 +546,15 @@ impl<'a> Planning<'a> {
                 &format!("`<{tag}>` does nothing inside `<{parent_tag}>`: {used_by}"),
             );
         }
+        // It does nothing, so what it accepts reads as nothing too: its
+        // attributes are not refused one by one (a misspelled one still is).
+        let node = self.rd.own_row(t, e).node;
+        let d = self.rd.dast;
+        if node != NodeId::NONE {
+            for (name, _) in crate::components::accepted_attributes(component_type) {
+                d.attr(node, name);
+            }
+        }
         let mut props = vec![Source::absent(); component_type.prop_defs().len()];
         mark_aggregates(component_type, &mut props);
         self.tables[t.index()].plans[e.index()].props = props;
