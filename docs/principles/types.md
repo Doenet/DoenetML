@@ -552,12 +552,6 @@ principle: LISTS-2.5
 name: a piece that is no number leaves the others maths, sorted by value before it
 doenetML: <sort>10 9 x</sort>
 expect: { shows: "9, 10, x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the pieces are read as texts, so the sort shows 10, 9, x"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

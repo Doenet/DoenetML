@@ -102,12 +102,13 @@ pub enum SymKind {
         /// What goes between two inputs' texts.
         sep: crate::program::texts::Sep,
     },
-    /// The order of `n` inputs, as the current core's `<sort>` compares
-    /// them (ADR 0041 decision 7): output `k` the 1-based position of the
-    /// input that comes `k`-th. By value when every input is a number or
-    /// an expression that evaluates to one, a NaN last; else by text (a
-    /// number as JavaScript writes it, an expression as the engine prints
-    /// it). Equal inputs keep their order. `kinds` as for `Join`.
+    /// The order of `n` inputs, as `<sort>` compares them (ADR 0041
+    /// decision 7, LISTS-2.5): output `k` the 1-based position of the
+    /// input that comes `k`-th. With a text among them, every one by its
+    /// text (a number as JavaScript writes it, an expression as the
+    /// engine prints it); else those with a numerical value first, by
+    /// value, a NaN number after them, then the expressions with none, by
+    /// their text. Equal inputs keep their order. `kinds` as for `Join`.
     Order {
         /// How many inputs, and outputs.
         n: u8,
