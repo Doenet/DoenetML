@@ -193,9 +193,10 @@ expect: { shows: "[x] [hi] [answer] x hi" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a text response reached by name shows nothing"
+        reason: "a text response reached by name is typed as a math, so the text is refused"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$a.currentResponses.ti\"/>"'
 ```
 
 ```yaml case
@@ -402,12 +403,6 @@ doenetML: <text name="t">text</text><select type="$t">a b</select>
 expect:
     diagnostics:
         - { level: error, marks: type="$t", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3625"
-        reason: "no error: the reference is read"
-        fails:
-            - 'after the load: no error at "type=\"$t\""'
 ```
 
 ```yaml case
@@ -416,13 +411,6 @@ doenetML: <text name="p">x</text><sort sortByProp="$p"><point>(2,1)</point><poin
 expect:
     diagnostics:
         - { level: error, marks: sortByProp="$p", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3625"
-        reason: "the error is at the whole tag, not the attribute"
-        fails:
-            - 'after the load: no error at "sortByProp=\"$p\""'
-            - 'after the load: unexpected error cells-banned at "<sort sortByProp=\"$p\"><point>(2,1)</'
 ```
 
 ```yaml case
@@ -457,12 +445,6 @@ expectedFailures:
         reason: "selectMultiple takes a reference"
         fails:
             - 'after the load: no error at "selectMultiple=\"$b\""'
-    cells:
-        ref: "#3625"
-        reason: "the error is at the whole tag, not the attribute"
-        fails:
-            - 'after the load: no error at "selectMultiple=\"$b\""'
-            - 'after the load: unexpected error cells-banned at "<choiceInput selectMultiple=\"$b\"><'
 ```
 
 ```yaml case
@@ -487,15 +469,9 @@ expectedFailures:
             - 'after the load: no error at "functionSymbols=\"$f\""'
     cells:
         ref: "#3482"
-        reason: "the error is at the whole tag, and the math isn't made"
+        reason: "the math isn't made: its error box stands in its place"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "format=\"$t\""'
-            - 'after the load: no error at "splitSymbols=\"$b\""'
-            - 'after the load: no error at "functionSymbols=\"$f\""'
-            - 'after the load: unexpected error cells-banned at "<math format=\"$t\">'
-            - 'after the load: unexpected error cells-banned at "<math splitSymbols=\"$b\">'
-            - 'after the load: unexpected error cells-banned at "<math functionSymbols=\"$f\">'
 ```
 
 ```yaml case

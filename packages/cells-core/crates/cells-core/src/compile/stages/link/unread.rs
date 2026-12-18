@@ -162,6 +162,27 @@ fn unread_attributes(
                             .any(|&c| dast.kind(c) == NodeKind::Macro)
                 })
             });
+            // An attribute outlining reads as written, before references
+            // are (a select's `type`, a choice input's `inline`): a
+            // reference in it is an error at it (ATTRIBUTES-1.2).
+            let early = ComponentType::from_tag(tag).and_then(|ty| {
+                dast.attrs(n).find(|&a| {
+                    read_as_written(ty, dast.attr_name(a))
+                        && dast
+                            .attr_children(a)
+                            .iter()
+                            .any(|&c| dast.kind(c) == NodeKind::Macro)
+                })
+            });
+            if let Some(a) = early {
+                out.push((
+                    n,
+                    Error::AttributeWrittenAsReference {
+                        attr: dast.attr_name(a).to_string(),
+                    },
+                ));
+                continue;
+            }
             if let Some(a) = layout {
                 out.push((
                     n,
@@ -265,5 +286,18 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
         .into_iter()
         .collect();
         out.push(d);
+    }
+}
+
+/// Whether attribute `attr` of `component_type` is read as written while
+/// outlining, before any reference is: a `<select>`'s `type`, which decides
+/// what its options are, and a `<choiceInput>`'s `inline`, which decides
+/// how its choices are made.
+fn read_as_written(component_type: ComponentType, attr: &str) -> bool {
+    use ComponentType as C;
+    match component_type {
+        C::Select => attr.eq_ignore_ascii_case("type"),
+        C::ChoiceInput => attr.eq_ignore_ascii_case("inline"),
+        _ => false,
     }
 }

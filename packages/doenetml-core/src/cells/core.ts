@@ -1,6 +1,6 @@
 /**
  * The cells core behind the core API: its WebAssembly, instantiated once
- * per thread, and the documents made from it (ADR 0120).
+ * per thread, and the documents and analyses made from it (ADR 0120).
  */
 import {
     expandExternalReferencesSync,
@@ -8,6 +8,7 @@ import {
     normalizeDocumentDast,
 } from "@doenet/parser";
 import type { DocumentAnalysis, DoenetCore } from "../index";
+import { CellsAnalysis } from "./analysis";
 import { CellsDocument, type DocumentParsers } from "./document";
 import { cellsCoreHandle } from "./handle";
 
@@ -52,10 +53,8 @@ export async function loadCore(
             const { render = true, prune } = options as CreateDocumentOptions;
             return new CellsDocument(handle, render, parsers, prune);
         },
-        analyze(): DocumentAnalysis {
-            throw Error(
-                "`analyze` is not implemented yet: it comes in migration step 11 (ADR 0120).",
-            );
+        analyze(source: string): DocumentAnalysis {
+            return new CellsAnalysis(handle, source);
         },
     };
 }

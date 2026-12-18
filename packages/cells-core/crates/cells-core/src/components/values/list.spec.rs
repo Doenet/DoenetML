@@ -24,6 +24,12 @@ spec! {
         expect { "l.numItems" = 2, "l.x2" = 3 }
     }
 
+    case "entries inside its extend come after the source's (REFERENCES-1.6)" {
+        doenet r#"<list name="l">1 2</list><list name="e" extend="$l">3 4</list>
+                  <number name="n">$e[4]</number>"#;
+        expect { "l.numItems" = 2, "e.numItems" = 4, "n.value" = 4 }
+    }
+
     // ADR 0041 decision 5: a string made in the tick (ADR 0053).
     case "its text is its entries joined" {
         doenet r#"<list type="text" name="tl">apple banana</list>

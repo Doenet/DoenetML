@@ -10,6 +10,8 @@
 //! - [`points`]: a point-list attribute's points;
 //! - [`refs`]: reference plans, a name looked up through the template
 //!   scopes and a `$a.b[k].c` path;
+//! - [`flat_path`]: a path as the language server writes it, followed
+//!   through the name table for an analysis (ADR 0120, Decision 7);
 //! - [`rebase`]: a record read from another template, through a path;
 //! - [`answer`]: what outlining and planning read of an `<answer>`;
 //! - [`types`]: every element's and reference's author type (ADR 0076);
@@ -22,6 +24,7 @@
 mod answer;
 // markup-text group
 mod doenetml;
+mod flat_path;
 mod maths;
 // structure-pages group
 mod module_attrs;
@@ -39,6 +42,7 @@ mod written;
 
 pub(in crate::compile) use super::ir::expr::spelled;
 pub(in crate::compile) use answer::AwardForm;
+pub(in crate::compile) use flat_path::Place;
 pub(in crate::compile) use maths::{boolean_as_number, not_a_boolean};
 pub(in crate::compile) use reader::{Arenas, Reader, SourceReader};
 pub(in crate::compile) use rebase::{Rebaser, enters_template};

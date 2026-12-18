@@ -81,13 +81,13 @@ describe("the words of the document's language", () => {
         const words = cellsWords(dast(SECTIONS), localeData("en"));
         expect(words).toEqual({ locale: "en", core: {}, bridge: {} });
         const { root } = await load(SECTIONS, localeData("en"));
-        expect(texts(root)).toEqual(["Section 1", "Example 2", "Problem 3"]);
+        expect(texts(root)).toEqual(["Section 1", "Example 1", "Problem 2"]);
         expect(labels(root)).toEqual(["Section", "Example", "Problem"]);
     });
 
     it("follow the host's locale: the titles and the headings", async () => {
         const { root } = await load(SECTIONS, localeData("es"));
-        expect(texts(root)).toEqual(["Sección 1", "Ejemplo 2", "Problema 3"]);
+        expect(texts(root)).toEqual(["Sección 1", "Ejemplo 1", "Problema 2"]);
         expect(labels(root)).toEqual(["Sección", "Ejemplo", "Problema"]);
     });
 
@@ -98,8 +98,8 @@ describe("the words of the document's language", () => {
         const de = cellsWords(dast(source), localeData("es")).core;
         expect(texts(root)).toEqual([
             `${de["section-name.section"]} 1`,
-            `${de["section-name.example"]} 2`,
-            `${de["section-name.problem"]} 3`,
+            `${de["section-name.example"]} 1`,
+            `${de["section-name.problem"]} 2`,
         ]);
         expect(de["section-name.problem"]).not.toBe("Problem");
     });

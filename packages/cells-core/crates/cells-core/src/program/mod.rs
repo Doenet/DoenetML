@@ -953,8 +953,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
         }
-        SymKind::Tuple { kinds, .. } | SymKind::ListOf { kinds, .. } => {
-            let list = matches!(kind, SymKind::ListOf { .. });
+        SymKind::Tuple { kinds, .. }
+        | SymKind::ListOf { kinds, .. }
+        | SymKind::ListJoin { kinds, .. } => {
             let hs: Vec<Handle> = inputs
                 .iter()
                 .enumerate()
@@ -969,10 +970,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
-            out[0] = if list {
-                engine.list(&hs)
-            } else {
-                engine.tuple(&hs)
+            out[0] = match kind {
+                SymKind::ListOf { .. } => engine.list(&hs),
+                SymKind::ListJoin { lists, .. } => engine.joined_list(&hs, lists),
+                _ => engine.tuple(&hs),
             }
             .to_value();
         }

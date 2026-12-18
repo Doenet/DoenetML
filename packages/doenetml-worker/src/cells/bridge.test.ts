@@ -1836,20 +1836,21 @@ describe("sectioning and document-structure blocks", () => {
             return [p.divisionType, p.xrefLabel.label, p.codeNumber, p.boxed];
         });
         expect(divisions).toEqual([
+            // Sections and titled blocks on two counters (PROPERTIES-2.2).
             ["section", "Section", "1", false],
             ["theorem", "Theorem", "1", false],
-            ["subsection", "Section", "1.2", false],
-            ["objectives", "Objectives", "3", true],
-            ["problems", "Problems", "4", false],
+            ["subsection", "Section", "1.1", false],
+            ["objectives", "Objectives", "2", true],
+            ["problems", "Problems", "2", false],
             ["problem", "Problem", "1", false],
             ["part", "Part", "1", false],
             ["part", "Part", "2", false],
-            ["question", "Question", "5", false],
-            ["definition", "Definition", "6", false],
-            ["note", "Note", "7", false],
-            ["paragraphs", "Paragraphs", "8", false],
-            ["activity", "Activity", "9", false],
-            ["exercises", "Exercises", "10", false],
+            ["question", "Question", "3", false],
+            ["definition", "Definition", "4", false],
+            ["note", "Note", "5", false],
+            ["paragraphs", "Paragraphs", "3", false],
+            ["activity", "Activity", "6", false],
+            ["exercises", "Exercises", "4", false],
         ]);
         // A statement and an introduction are elements of their own.
         expect(all("statement")).toHaveLength(1);
@@ -1863,7 +1864,7 @@ describe("sectioning and document-structure blocks", () => {
 </section><div><section/></div>`);
         expect(
             all("division").map((e) => (e.data as any).props.codeNumber),
-        ).toEqual(["1", "1.1", "1.2", "3", "1", "3", "2"]);
+        ).toEqual(["1", "1.1", "1.2", "1", "1", "3", "2"]);
     });
 
     it("draws a proof as an unnumbered division that starts closed", async () => {
@@ -1962,15 +1963,16 @@ describe("the document-wide counters (ADR 0044)", () => {
                 (e) => (e.data as any).props.footnoteTag,
             ),
         ).toEqual(["1", "2"]);
-        // The aside takes its place among the divisions.
+        // The aside is numbered among the titled blocks, the sections
+        // among themselves (PROPERTIES-2.2).
         expect(
             byName(root, "aside").map((e) => (e.data as any).props.codeNumber),
-        ).toEqual(["2"]);
+        ).toEqual(["1"]);
         expect(
             byName(root, "division").map(
                 (e) => (e.data as any).props.codeNumber,
             ),
-        ).toEqual(["1", "3"]);
+        ).toEqual(["1", "2"]);
 
         // The case opens: the table takes a number, and the figure after
         // it, which read the case's `active` cell, follows.
