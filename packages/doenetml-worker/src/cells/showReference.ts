@@ -13,10 +13,9 @@
  * on a scratch bridge, so no element id of the document's is used or made,
  * its values as `readProperties` reads them, and the diagnostics it causes.
  */
-import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import type { Core, FlatDastRoot } from "@doenet/cells-core/pkg/cells_wasm.js";
 import type {
     DiagnosticRecord,
-    HeadlessFlatDast,
     HeadlessReferenceShown,
     HeadlessReferenceSite,
     HeadlessReferenceValue,
@@ -106,6 +105,12 @@ export function referenceSites(
     return { sites, byKey };
 }
 
+/** What a reference site shows: the core API's `ReferenceShown`, with
+ * its diagnostics as `@doenet/utils` records. */
+export type SiteShown = Omit<HeadlessReferenceShown, "flatDast"> & {
+    flatDast: FlatDastRoot;
+};
+
 /**
  * What declared reference `ref` shows and is at `at`, in the document
  * `bridge` holds: `resolve` finds the component a path names, from the
@@ -120,7 +125,7 @@ export function showReference(
     at: string | undefined,
     resolve: (path: string) => number | undefined,
     parse: ParseText,
-): HeadlessReferenceShown {
+): SiteShown {
     // The reference is checked first: a malformed one is never declared.
     referenceMacro(ref, parse);
     const place = placeOf(at);
@@ -152,7 +157,7 @@ export function showReference(
     }));
     if (c === NONE || c === 0xffffffff) {
         return {
-            flatDast: { type: "root", children: [], elements: [] },
+            flatDast: { children: [], elements: {} },
             value: [],
             diagnostics,
         };
@@ -167,28 +172,15 @@ export function showReference(
 /** The flat DAST of component `c` alone, drawn where it stands in `at`,
  * as the core's view describes a reference site: its ids are its own, so
  * the document's are not changed. */
-function describe(
-    bridge: CellsBridge,
-    c: number,
-    at: number,
-): HeadlessFlatDast {
-    const root = JSON.parse(
+function describe(bridge: CellsBridge, c: number, at: number): FlatDastRoot {
+    return JSON.parse(
         bridge.core.view_site_json(
             c,
             inGraph(bridge, at),
             JSON.stringify(bridge.display),
             JSON.stringify(bridge.words),
         ),
-    ) as {
-        children: HeadlessFlatDast["children"];
-        elements: Record<number, any>;
-    };
-    const elements: HeadlessFlatDast["elements"] = [];
-    for (const [id, e] of Object.entries(root.elements)) {
-        elements[Number(id)] =
-            e.type === "element" ? { attributes: {}, ...e } : e;
-    }
-    return { type: "root", children: root.children, elements };
+    ) as FlatDastRoot;
 }
 
 /** Whether component `at`, or one it is in, is a graph: what is drawn in
