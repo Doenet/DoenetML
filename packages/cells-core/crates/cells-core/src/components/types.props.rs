@@ -925,7 +925,9 @@ impl ComponentType {
                 ("inOrderOfComponents", Is(Boolean)),
             ],
             Intersection => &[],
-            Sequence | NumberList | TextList | BooleanList | MathList | PointList
+            // Whether it compares in any order (LISTS-2.3).
+            NumberList | TextList | BooleanList | MathList => &[("unordered", Is(Boolean))],
+            Sequence | PointList
             | CumulativeSum | CumulativeProduct | CumulativeMin | CumulativeMax | Differences
             | SelectPrimeNumbers | SamplePrimeNumbers | IntervalList | MatrixRow | MatrixColumn
             | UntypedList => &[],

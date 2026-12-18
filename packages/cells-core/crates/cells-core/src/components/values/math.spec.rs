@@ -96,6 +96,14 @@ spec! {
         expect { "a.expr" = "(x + 1)/2", "b.expr" = "x/2", "c.expr" = "x/3", "d.expr" = "2 (x + 1)" }
     }
 
+    // COPIES-1.5: a copy of a number prop holds the number it had.
+    case "a math copy of a number prop" {
+        doenet r#"<graph><point name="P">(1,2)</point></graph><p><math name="c" copy="$P.x"/></p>"#;
+        expect { "c.value" = 1 }
+        request { "P.x" = 5 }
+        expect { "c.value" = 1 }
+    }
+
     // LISTS-1.7: a list in brackets is its items, beside other entries.
     case "a list in a tuple is its items" {
         doenet r#"<list name="l">1 2</list><math name="a">($l, 7)</math>

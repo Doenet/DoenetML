@@ -138,4 +138,11 @@ spec! {
         doenet r#"<list name="l" type="line"><p>a</p></list>"#;
         diagnostics["doenet-e0076"]
     }
+
+    // LISTS-2.3: a list's `unordered` is its own property, which an
+    // extend carries.
+    case "a list's unordered" {
+        doenet r#"<list name="l" unordered>1 2</list><list name="l2" extend="$l"/>"#;
+        expect { "l.unordered" = 1, "l2.unordered" = 1 }
+    }
 }

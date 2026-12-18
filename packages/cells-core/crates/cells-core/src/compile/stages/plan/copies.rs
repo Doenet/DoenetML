@@ -19,7 +19,18 @@ impl<'a> Planning<'a> {
         // A copy of a prop holds the value the prop has when the copy is
         // made (COPIES-1.5, ADR 0056): a seed of its value.
         if self.rd.own_row(t, e).copy.unlinked() {
-            let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value else {
+            // A math of a number (`<math copy="$P.x"/>`) holds it as a
+            // numeric math does: in its value (COPIES-1.5).
+            let as_number = matches!(
+                component_type.def().extend_value,
+                Some(ExtendValue::Expr(_))
+            ) && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number);
+            let scalar = match component_type.def().extend_value {
+                Some(ExtendValue::Scalar(value)) => Some(value),
+                _ if as_number => component_type.prop_index("value"),
+                _ => None,
+            };
+            let Some(value) = scalar else {
                 return Err(Error::Unsupported(format!(
                     "a copy of '${}', a prop that is not one value, as a <{}>",
                     self.ar.ref_display(self.rd.dast, p),

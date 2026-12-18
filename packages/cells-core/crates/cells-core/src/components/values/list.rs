@@ -23,6 +23,9 @@ component! {
         // The entry type, a literal tag name (TYPES-2.5).
         r#type: Text,
         maxNumber: Literal(f64::INFINITY),
+        // Its own property, as the typed list it settles as reads it
+        // (LISTS-2.3).
+        unordered: On,
     }
     children: List,
     planner: Plan(plan),
