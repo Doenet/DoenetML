@@ -49,32 +49,62 @@ Acquire::Retries "6";
 Acquire::Retries::Delay::Maximum "30";
 CONF
 
-# For a longer one, `apt-install PACKAGE...` (what this repository's features
-# call) updates and installs from the snapshot, and if that still fails,
-# installs once from the live archives and puts the pin back. A build that
-# falls back says so; the live archives are what the build used before the
-# pin, so it is no worse than that.
+# For a longer outage, or a snapshot that answers but slowly (from the
+# evening of 2026-12-17 it served packages at 50–800 kB/s, against 15 MB/s
+# from Ubuntu's own mirror, and the devcontainer jobs ran out of their 25
+# minutes), `apt-install PACKAGE...`, which this repository's features call,
+# installs from the snapshot within a time budget and otherwise from the live
+# archives. The budget is the index refresh's 3 minutes, then 60 s plus 2 s
+# per MB to download (at least 500 kB/s); installing from the downloaded
+# files is never cut short. Once the snapshot has failed, the rest of the
+# build installs from the live archives (/var/lib/apt-install/live). The pin
+# stays in the sources either way. The live archives are what the build used
+# before the pin, so a fallback is no worse than that, and it says so.
+mkdir -p /var/lib/apt-install
 cat >/usr/local/sbin/apt-install <<'SCRIPT'
 #!/usr/bin/env bash
-# apt-install PACKAGE...: apt-get update, then install the packages without
-# recommends, from the snapshot the apt-snapshot feature pins; if that fails,
-# once more from the live archives, with the pin put back afterwards.
+# apt-install PACKAGE...: install the packages without recommends, from the
+# snapshot the apt-snapshot feature pins, within a time budget for the index
+# and the downloads; if that fails or runs out of time, from the live
+# archives, with the pin put back afterwards.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 sources="${APT_INSTALL_SOURCES:-/etc/apt/sources.list.d/ubuntu.sources}"
-attempt() { apt-get update && apt-get install -y --no-install-recommends "$@"; }
-if attempt "$@"; then
-    exit 0
-fi
+live_marker="${APT_INSTALL_STATE:-/var/lib/apt-install}/live"
+install_args=(-y --no-install-recommends)
+
+from_snapshot() {
+    timeout --kill-after=10 180 apt-get update || return 1
+    local bytes
+    bytes=$(apt-get install "${install_args[@]}" --print-uris -qq "$@" |
+        awk '{ s += $3 } END { print s + 0 }') || return 1
+    local budget=$((60 + bytes / 500000))
+    echo "apt-install: $((bytes / 1000000)) MB to download from the snapshot, within ${budget} s"
+    timeout --kill-after=10 "${budget}" apt-get install "${install_args[@]}" --download-only "$@" || return 1
+    apt-get install "${install_args[@]}" "$@"
+}
+
+from_live() {
+    cp "${sources}" "${sources}.pinned"
+    sed -i '/^Snapshot:/d' "${sources}"
+    local status=0
+    { apt-get update && apt-get install "${install_args[@]}" "$@"; } || status=$?
+    mv "${sources}.pinned" "${sources}"
+    return "${status}"
+}
+
 if ! grep -q '^Snapshot:' "${sources}" 2>/dev/null; then
-    exit 1
+    apt-get update
+    exec apt-get install "${install_args[@]}" "$@"
 fi
-echo "apt-install: the snapshot failed; installing from the live archives" >&2
-cp "${sources}" "${sources}.pinned"
-sed -i '/^Snapshot:/d' "${sources}"
-status=0
-attempt "$@" || status=$?
-mv "${sources}.pinned" "${sources}"
-exit "${status}"
+if [ ! -e "${live_marker}" ]; then
+    if from_snapshot "$@"; then
+        exit 0
+    fi
+    echo "apt-install: the snapshot failed or was too slow; installing from the live archives, as the rest of this build will" >&2
+    mkdir -p "$(dirname "${live_marker}")"
+    touch "${live_marker}"
+fi
+from_live "$@"
 SCRIPT
 chmod 755 /usr/local/sbin/apt-install
