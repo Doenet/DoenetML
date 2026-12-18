@@ -46,6 +46,58 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "reference/boolean.mdx#0ee91c1ea0": {
+            ref: "#3536",
+            reason: "a list in a boolean is unsupported: each boolean is an error",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeMath): shows",
+                "after step 2 (typeMath): shows",
+                "after step 3 (typeMath): shows",
+                "unexpected error cells-unsupported at",
+            ],
+        },
+        "reference/boolean.mdx#45a013ba04": {
+            ref: "#3544",
+            reason: "the value property shows as 0 or 1",
+            fails: ["after the load: shows", "after step 1 (typeMath): shows"],
+        },
+        "reference/boolean.mdx#5075d916a1": {
+            ref: "#3535",
+            reason: "caseInsensitiveMatch is not read: an error, and TTKLP doesn't match",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeText): shows",
+                "after step 2 (typeText): shows",
+                "after step 3 (typeText): shows",
+                'unexpected error cells-unsupported-attribute at "<boolean caseInsensitiveMatch>',
+            ],
+        },
+        "reference/boolean.mdx#6c0999307b": {
+            ref: "#3535",
+            reason: "a boolean has no comparison-setting properties",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop",
+            ],
+        },
+        "reference/boolean.mdx#97298e6268": {
+            ref: "#3535",
+            reason: "a boolean has no text property",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeMath): shows",
+                'unexpected error cells-unknown-prop at "$bool.text"',
+            ],
+        },
+        "reference/boolean.mdx#e4a65d2128": {
+            ref: "#3535",
+            reason: "a boolean has no comparison-setting properties, and allowedErrorInNumbers isn't read between two numbers: false",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop",
+            ],
+        },
         "reference/math.mdx#ff8fb21b36": {
             ref: "#3490",
             reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
