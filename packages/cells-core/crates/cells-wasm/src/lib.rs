@@ -816,6 +816,32 @@ impl Core {
         self.doc.write_prop(CompIdx::new(comp), prop).to_string()
     }
 
+    /// Whether component `comp`'s type has a drag rule (ADR 0125), which
+    /// `drag_rule` applies.
+    pub fn has_drag_rule(&self, comp: u32) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self
+                .doc
+                .component_type(CompIdx::new(comp))
+                .def()
+                .drag
+                .rule
+                .is_some()
+    }
+
+    /// What a core API request's changes on component `comp` write
+    /// instead, by its type's drag rule (ADR 0125), or `undefined` to
+    /// write them as asked. `asked` and the result are JSON lists of
+    /// `{ prop, index?, value }`, each value its numbers.
+    pub fn drag_rule(&self, comp: u32, asked: &str) -> Option<String> {
+        if (comp as usize) >= self.doc.n_components() {
+            return None;
+        }
+        let asked: Vec<cells_core::components::Asked> = serde_json::from_str(asked).ok()?;
+        let written = self.doc.drag_rule(CompIdx::new(comp), &asked)?;
+        serde_json::to_string(&written).ok()
+    }
+
     /// The props of component `comp` a core API request on its prop `prop`
     /// asks for where they are, unless it writes them (a ray's other
     /// point, ADR 0120).
@@ -828,6 +854,43 @@ impl Core {
             .iter()
             .map(|p| p.to_string())
             .collect()
+    }
+
+    /// The actions a core API request on prop `prop` of component `comp`
+    /// runs in place of a write, the first with the requested value; none
+    /// for a plain write: a typed input's `immediateValue` is its
+    /// `updateImmediateValue`, its `value` that edit entered (#3277, ADR
+    /// 0120).
+    pub fn write_actions(&self, comp: u32, prop: &str) -> Vec<String> {
+        if (comp as usize) >= self.doc.n_components() {
+            return Vec::new();
+        }
+        self.doc
+            .write_actions(CompIdx::new(comp), prop)
+            .iter()
+            .map(|a| a.to_string())
+            .collect()
+    }
+
+    /// Whether a core API request on prop `prop` of component `comp` (one
+    /// item of it, with `item`) moves one part of it, whose own drag flag
+    /// governs it when it is the only part its request moves (a vertex, a
+    /// vector's head; ADR 0120, #3369).
+    pub fn is_drag_part(&self, comp: u32, prop: &str, item: bool) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self.doc.drag_part(CompIdx::new(comp), prop, item).is_some()
+    }
+
+    /// Whether a core API request on prop `prop` of component `comp` (one
+    /// item of it, with `item`; the only part of it the request moves, with
+    /// `alone`) is refused now because the drag flag that governs it is
+    /// false: `draggable`, or the part's own (`verticesDraggable`,
+    /// `headDraggable`, ...; ADR 0120, #3369).
+    pub fn is_drag_refused(&self, comp: u32, prop: &str, item: bool, alone: bool) -> bool {
+        (comp as usize) < self.doc.n_components()
+            && self
+                .doc
+                .is_drag_refused(CompIdx::new(comp), prop, item, alone)
     }
 
     /// Whether `cell` is held now by a set `fixed`, `fixLocation` or

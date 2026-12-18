@@ -39,6 +39,7 @@ import type {
     SavedState,
     SourceNodeIdx,
     Variant,
+    WritableProp,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 export type {
@@ -85,6 +86,7 @@ export type {
     SourceNodeIdx,
     Submission,
     Variant,
+    WritableProp,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
 /** A path as the language server writes it: names, each with its indices. */
@@ -118,7 +120,9 @@ export interface DoenetDocument {
     load(input: LoadInput): CallResult;
     /**
      * Ask for new values of public properties, in one tick. A property
-     * not in its element's `writable` is refused.
+     * not in its element's `writable` is refused, and so is a whole write
+     * its entry marks `whole: false`, or a write of one item its `items`
+     * leave out.
      */
     request(changes: PropChange[]): CallResult;
     /** Submit one answer, or every answer. */

@@ -583,7 +583,13 @@ expect:
 
 **Statement.** A part of the expression that is missing (an empty exponent `x^()`, a missing
 operand `2+2+` or `x+`, an empty entry `(,]`) is shown as `＿`; `displayBlanks="false"` shows nothing in
-its place. It may follow a value.
+its place. It may follow a value. An operator written in the DoenetML with nothing on one side, such
+as `<math>8/</math>`, `2+`, `x^` or `x+=`, is a warning at the math, as it is likely a typo; one typed
+by a reader into an input gives no diagnostic (DIAGNOSTICS-2.2), and neither does one in a
+`<mathInput>`'s `prefill` (`prefill="/x"`), which is the reader's starting entry, taken as if typed.
+An empty pair of brackets, the `()`
+in `2+()+5` or the empty entry in `(,]`, is a blank written on purpose: no diagnostic. A `<number>`
+warns at any blank written in it, as its value can't hold one (number.content).
 
 ```yaml case
 name: missing parts are shown as blanks, unless displayBlanks is false
@@ -591,23 +597,59 @@ doenetML: |
     <p><math>x^() + /2</math>|<math>2+2+</math>|<math>(,]</math>|<math>2+()+5</math>|<math displayBlanks="false">x^() + /2</math>|<math displayBlanks="false">2+()+5</math></p>
 expect:
     shows: 'x^{＿} + \frac{＿}{2}|2 + 2 + ＿|( ＿, ＿ ]|2 + ＿ + 5|x^{} + \frac{}{2}|2 + + 5'
+    diagnostics:
+        - { level: warning, marks: <math>x^() + /2</math> }
+        - { level: warning, marks: <math>2+2+</math> }
+        - { level: warning, marks: <math displayBlanks="false">x^() + /2</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>x^() + /2</math>"'
+            - 'after the load: no warning at "<math>2+2+</math>"'
+            - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>x^() + /2</math>"'
+            - 'after the load: no warning at "<math>2+2+</math>"'
+            - 'after the load: no warning at "<math displayBlanks=\"false\">x^() + /2</math>"'
 ```
 
 ```yaml case
 name: a single term followed by an operator has a blank after it
 doenetML: <p><math>x+</math>|<math>2+</math>|<math>x-</math>|<math>2x+</math>|<math>x+y+</math></p>
-expect: { shows: 'x + ＿|2 + ＿|x - ＿|2 x + ＿|x + y + ＿' }
+expect:
+    shows: 'x + ＿|2 + ＿|x - ＿|2 x + ＿|x + y + ＿'
+    diagnostics:
+        - { level: warning, marks: <math>x+</math> }
+        - { level: warning, marks: <math>2+</math> }
+        - { level: warning, marks: <math>x-</math> }
+        - { level: warning, marks: <math>2x+</math> }
+        - { level: warning, marks: <math>x+y+</math> }
 expectedFailures:
     js:
         ref: "#3490"
-        reason: "x+ is read as one symbol, \\operatorname{x+}"
+        reason: "x+ is read as one symbol, \\operatorname{x+}; and no warning for a missing operand (#3509)"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "<math>x+</math>"'
+            - 'after the load: no warning at "<math>2+</math>"'
+            - 'after the load: no warning at "<math>x-</math>"'
+            - 'after the load: no warning at "<math>2x+</math>"'
+            - 'after the load: no warning at "<math>x+y+</math>"'
     cells:
         ref: "#3490"
-        reason: "x+ is read as one symbol, \\operatorname{x+}"
+        reason: "x+ is read as one symbol, \\operatorname{x+}; and no warning for a missing operand (#3509)"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "<math>x+</math>"'
+            - 'after the load: no warning at "<math>2+</math>"'
+            - 'after the load: no warning at "<math>x-</math>"'
+            - 'after the load: no warning at "<math>2x+</math>"'
+            - 'after the load: no warning at "<math>x+y+</math>"'
 ```
 
 ```yaml case
@@ -615,12 +657,84 @@ name: displayBlanks may follow a value
 doenetML: |
     <booleanInput name="b"/>
     <p><math displayBlanks="$b">x^() + /2</math></p>
-expect: { shows: '[false] x^{} + \frac{}{2}' }
+expect:
+    shows: '[false] x^{} + \frac{}{2}'
+    diagnostics:
+        - { level: warning, marks: <math displayBlanks="$b">x^() + /2</math> }
 steps:
     - do: setBoolean
       name: b
       value: true
-      expect: { shows: '[true] x^{＿} + \frac{＿}{2}' }
+      expect:
+          shows: '[true] x^{＿} + \frac{＿}{2}'
+          diagnostics:
+              - { level: warning, marks: <math displayBlanks="$b">x^() + /2</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
+            - 'after step 1 (setBoolean): no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
+            - 'after step 1 (setBoolean): no warning at "<math displayBlanks=\"$b\">x^() + /2</math>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a missing operand written in a math is a warning
+doenetML: <p><math>8/</math>|<math>8/2</math></p>
+expect:
+    shows: '\frac{8}{＿}|\frac{8}{2}'
+    diagnostics:
+        - { level: warning, marks: <math>8/</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>8/</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning"
+        fails:
+            - 'after the load: no warning at "<math>8/</math>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a missing operand typed into an input a math reads gives no diagnostic
+doenetML: <mathInput name="mi" prefill="4"/><p name="p"><math>$mi</math>|<math>$mi+1</math></p>
+expect: { shows: "[4] 4|4 + 1" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "8/"
+      expect:
+          showsOf:
+              - { name: p, shows: '\frac{8}{＿}|\frac{8}{＿} + 1' }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a blank in a mathInput's prefill gives no diagnostic
+doenetML: <mathInput name="a" prefill="/x"/><mathInput name="b" prefill="()/x"/><mathInput name="c" prefill="x^"/><mathInput name="d" prefill="()"/><p name="p">$a|$b|$c|$d</p>
+expect:
+    showsOf:
+        - { name: p, shows: '\frac{＿}{x}|\frac{＿}{x}|x^{＿}|＿' }
+expectedFailures:
+    cells:
+        ref: "#3557"
+        reason: "a warning cells-bad-math at each input, a missing operand"
+        fails:
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"a\" prefill=\"/x\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"b\" prefill=\"()/x\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"c\" prefill=\"x^\"/>"'
+            - 'after the load: unexpected warning cells-bad-math at "<mathInput name=\"d\" prefill=\"()\"/>"'
 ```
 
 ### math.render-mode: `renderMode` typesets a math inline or as a display
