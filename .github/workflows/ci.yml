@@ -13,6 +13,17 @@ concurrency:
     group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
     cancel-in-progress: true
 
+# `npm ci` runs the install scripts of two Cypress versions and of
+# Playwright's Chromium (through @vscode/test-web), which download about
+# 2 GB of browsers: half of its time on a runner (52 s with them, 21 s
+# without, Dec 2026). No job here uses Playwright's browsers, and only the
+# Cypress jobs need Cypress's, so they are skipped everywhere and the
+# Cypress jobs set CYPRESS_INSTALL_BINARY back to empty, which installs it.
+# The devcontainer jobs install inside the container, without these.
+env:
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    CYPRESS_INSTALL_BINARY: "0"
+
 jobs:
     changes:
         name: Detect Changed Paths
@@ -202,39 +213,6 @@ jobs:
             # hold what the 10th does. A few seconds.
             - name: Check cells core long-session memory
               run: node packages/cells-core/scripts/wasm-memory.mjs --session --check
-
-    # TEMPORARY: measures `npm ci` with and without the Cypress and
-    # Playwright browser downloads. Remove before merging.
-    npm-ci-timing:
-        name: TEMPORARY npm ci timing (${{ matrix.variant }}, ${{ matrix.rep }})
-        runs-on: ubuntu-latest
-        strategy:
-            fail-fast: false
-            matrix:
-                variant: [default, skip-browsers, ignore-scripts]
-                rep: [1, 2, 3]
-        steps:
-            - uses: actions/checkout@v6
-            - uses: actions/setup-node@v6
-              with:
-                  node-version: 24.x
-                  cache: "npm"
-            - name: Time npm ci
-              run: |
-                  args=""
-                  case "${{ matrix.variant }}" in
-                      skip-browsers)
-                          export CYPRESS_INSTALL_BINARY=0
-                          export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-                          ;;
-                      ignore-scripts) args="--ignore-scripts" ;;
-                  esac
-                  start=$(date +%s.%N)
-                  # Live, so the log's timestamps show each install script.
-                  npm ci $args --foreground-scripts 2>&1 | tee npm-ci.log
-                  end=$(date +%s.%N)
-                  echo "NPM_CI_SECONDS ${{ matrix.variant }} $(echo "$end - $start" | bc)"
-                  du -sh ~/.cache/Cypress ~/.cache/ms-playwright node_modules 2>/dev/null || true
 
     test-main:
         name: Test Main
@@ -452,6 +430,9 @@ jobs:
                         doenetml-cypress,
                         doenetml-iframe-cypress,
                     ]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
             - name: Use the Build job's Node.js
@@ -535,6 +516,9 @@ jobs:
         strategy:
             matrix:
                 node-version: [24.x]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
             - name: Use the Build job's Node.js
@@ -784,6 +768,9 @@ jobs:
         strategy:
             matrix:
                 node-version: [24.x]
+        # Cypress needs its binary: see the workflow's `env`.
+        env:
+            CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}
