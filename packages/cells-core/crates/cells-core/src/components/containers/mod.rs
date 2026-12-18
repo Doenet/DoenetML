@@ -284,7 +284,6 @@ pub mod sticky_group {
         }
         planner: Props,
     }
-
 }
 
 // Text and layout containers: rendered, with no props of their own. What

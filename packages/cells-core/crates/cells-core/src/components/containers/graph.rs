@@ -94,7 +94,6 @@ component! {
     planner: Plan(plan),
 }
 
-
 /// The ranges as given, each its default (±10) when not, and the aspect
 /// ratio: given, else 1; from the scales with `identicalAxisScales` and
 /// no `aspectRatio`. With both, a range not given follows from the
