@@ -268,6 +268,16 @@ const DIVISION: Record<string, Resolver> = {
     }),
 };
 
+/** Whether math input `c` is bound to a number: its expression a
+ * constant, and what is typed is requested on its value as a number. */
+function boundToNumber(t: CellsTable, c: number): boolean {
+    const expr = cellOf(t, c, "expr");
+    return (
+        t.core.cell_holds(expr) !== "math" ||
+        t.core.cell_class(expr) === "constant"
+    );
+}
+
 export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // A click or a focus changes nothing of a point: the core's action of
     // that name, which a button may wait on (ADR 0042). The prototype's
@@ -497,21 +507,49 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     // to a number stays numeric: its expression is a constant, and the
     // number is requested on its value.
     mathInput: {
+        // A keystroke in MathQuill (#3359): the LaTeX as typed, parsed by
+        // the core with the input's options, is the input's edit (#3277).
+        // LaTeX that does not parse is the blank, as on the current core.
+        // An input bound to a number keeps the LaTeX for its Enter.
+        updateRawValue: (t, c, { rawRendererValue }) => {
+            const latex = String(rawRendererValue ?? "");
+            const base = t.value(cellOf(t, c, "expr"));
+            if (boundToNumber(t, c)) {
+                t._typedLatex.set(c, { latex, handle: NaN, base });
+                return { kind: "none" };
+            }
+            let handle: number;
+            try {
+                handle = t.core.parse_math_latex_for(c, latex);
+            } catch {
+                handle = t.core.parse_math_latex_for(c, "");
+            }
+            t._typedLatex.set(c, { latex, handle, base });
+            return {
+                kind: "act",
+                component: c,
+                action: "updateImmediateValue",
+                args: [handle],
+            };
+        },
         updateValue: (t, c, { text }) => {
             // No text (a renderer's Enter or blur): a math input's edit
-            // typed is entered, as a textInput's is (#3277); a box (a
-            // matrix input's, a fraction input's) has none.
+            // typed is entered, as a textInput's is (#3277); one bound to
+            // a number takes the number typed; a box (a matrix input's, a
+            // fraction input's) has none.
             if (text === undefined) {
-                return t.componentType(c) === "mathInput"
-                    ? { kind: "act", component: c, action: "updateValue" }
-                    : { kind: "none" };
+                if (t.componentType(c) !== "mathInput") return { kind: "none" };
+                const typed = t._typedLatex.get(c);
+                t._typedLatex.delete(c);
+                if (!boundToNumber(t, c)) {
+                    return { kind: "act", component: c, action: "updateValue" };
+                }
+                if (typed === undefined) return { kind: "none" };
+                text = typed.latex;
             }
             const blank = String(text).trim() === "";
             const expr = cellOf(t, c, "expr");
-            if (
-                t.core.cell_holds(expr) !== "math" ||
-                t.core.cell_class(expr) === "constant"
-            ) {
+            if (boundToNumber(t, c)) {
                 const n = blank ? NaN : Number(text);
                 if (!blank && Number.isNaN(n)) return { kind: "none" };
                 return { kind: "request", pairs: [[cellOf(t, c, "value"), n]] };

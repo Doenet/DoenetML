@@ -310,24 +310,27 @@ in a given row and column of a matrix.
 ```
 
 Here `$P[2]` is `4`, `$m[1]` is `8`, `$A[2]` is the second row of `A` (as a
-1×2 matrix), `$A[2][1]` is `3`, and `$l[3]` is `30`. What an index selects
+vector), `$A[2][1]` is `3`, and `$l[3]` is `30`. What an index selects
 depends on the value, not the tag: a `<math>` holding a matrix is indexed by
 row, like a `<matrix>`. A value that is a single expression, such as
-`<number name="n">5</number>`, has no entries, so `$n[1]` references nothing
-and DoenetML reports a warning. An index after an entry indexes that entry the
-same way, as long as it has entries: `$t[1][2]` of
+`<number name="n">5</number>`, has no entries, so `$n[1]` references nothing,
+and since the DoenetML proves it never can, it is an error. An index after an
+entry indexes that entry the same way, as long as it has entries: `$t[1][2]` of
 `<math name="t">((1,2),(3,4))</math>` is `2`, and `$l[1][2]` of a list whose
 first entry is a tuple is that tuple's second entry. An index past them, such
 as `$P[1][1]` of a point, whose coordinates have no entries, or `$A[1][2][3]`,
-references nothing with the same warning. When the value can change, as for
+is the same error. When the value can change, as for
 `$m[2]` of a `<math>` whose value comes from an input, or that an input's
-`bindValueTo` names, it is an info rather than a warning, since nothing in the
+`bindValueTo` names, it is an info rather than an error, since nothing in the
 DoenetML needs to change. It follows the
 value: it is there while the value is a single expression and goes away once it
 is a tuple. A `copy`, such as `<math copy="$m[2]"/>{:dn}`, doesn't follow its
-source, so it keeps the info it was made with, as it keeps what it shows. An index past the last
-entry also references nothing, without a warning, since the number of entries
-can change.
+source, so it keeps the info it was made with, as it keeps what it shows. An
+index past the last entry also references nothing. Where the DoenetML fixes the
+number of entries, as for `$l[4]` of the list above, that is an error too;
+where the number can change, as for
+`<list><sequence length="$n"/></list>{:dn}` with `n` from an input, it is an
+info while the index is past the end.
 
 ### Marking where a name ends with `$(...)`
 
@@ -542,7 +545,8 @@ with `<list name="nl" type="number">{:dn}` and an index `i` past its end,
 and a `<circle>$pl[$i]</circle>{:dn}` isn't drawn. So is a `<point>{:dn}` or
 `<vector>{:dn}` whose content is a reference that names nothing for now, such
 as `<point>$pl[$i]</point>{:dn}` past the end of a `<list name="pl" type="point">{:dn}`
-or `<point>$ml[3]</point>{:dn}` of a two-entry `<list name="ml">{:dn}`, a
+or `<point>$sl[3]</point>{:dn}` while `<list name="sl"><sequence length="$n"/></list>{:dn}`,
+with `n` from an input, holds two entries, a
 blank entry of a list, or a missing point (`<point>$Q</point>{:dn}` of a
 missing `Q`), and so is one holding such a reference beside other content
 (`<ray through="(1,2) $pl[$i]"/>{:dn}`). A blank inside one coordinate takes
@@ -582,10 +586,10 @@ has none, is missing too, and so is a tag of it while it has none, though it
 had a value when the tag was made: `<math extend="$im.aspectRatio"/>{:dn}` is
 `＿` once the image's aspect ratio is cleared.
 
-In a list, a missing entry is a blank entry: where `l` has fewer than five
-entries, `<list>$l[5] 2</list>{:dn}` holds two entries, `＿, 2`, and so
-does `<list>$ml[$i] 2</list>{:dn}`. A reference to that entry, or a tag
-of it, is missing, and a list tag of an index that names nothing, such as
+In a list, a missing entry is a blank entry: where `l` is a list whose number
+of entries can change, and has fewer than five now,
+`<list>$l[5] 2</list>{:dn}` holds two entries, `＿, 2`, and so does
+`<list>$ml[$i] 2</list>{:dn}`. A reference to that entry, or a tag of it, is missing, and a list tag of an index that names nothing, such as
 `<list extend="$l[$i]"/>{:dn}` past the end of `l`, holds one blank entry
 (none if it is written with `removeEmptyArrayEntries`). A `copy` of a blank
 entry is missing for good, and one made before the entry was blank keeps the
@@ -635,8 +639,9 @@ a while, shown as `＿`, with an info, and none changes its type:
   shows `＿` too, and while `i` is below 1 it gives an info, as `$l[$i]` of a
   list does, which goes away once `i` names an entry. That is when `i` can
   change, as an input can. A literal index below 1, such as `$l[0]`, never
-  names anything, and is a warning in either form, as is an index from a
-  number written as one, such as `$l[$i]` with `<number name="i">0</number>{:dn}`.
+  names anything, and is an error in either form. An index from a number
+  nothing can change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`,
+  is a warning, as the DoenetML decides it (below).
 * **A composite that holds nothing.** `<math extend="$cc"/>{:dn}` of a
   `<conditionalContent>` with no `<else>` is missing while no case is true,
   and so is one whose chosen case holds nothing, or holds another
@@ -921,8 +926,13 @@ show an error, such as a `<math>{:dn}`, the tag is a blank and the error is
 shown after the `<math>{:dn}`.
 
 Where what a property follows is decided only as the document runs, such as a
-property after a `<group>{:dn}` or an iteration of a `<repeat>{:dn}`, one that
-none of what it reaches has is a warning instead, and shows `＿`.
+property after a `<conditionalContent>{:dn}` or a `<select>{:dn}` that picks one,
+a property that what some case (or option) holds lacks is a warning instead, decided
+when the document loads, and shows `＿` while that case is shown. After a
+`<group>{:dn}` or an iteration of a `<repeat>{:dn}`, what a property follows is
+decided when the document loads: a property the one component it holds doesn't
+have is an error, as is a property after one holding several (see
+[Referencing repeated content](#referencing-repeated-content)).
 
 ## Warnings and infos from values
 
@@ -934,7 +944,12 @@ value is written in the document, or comes from a reference to something that
 can't change, so `bins="$edges"` of `<list name="edges" type="number">0 5 2</list>{:dn}`
 gives the same warning as `bins="0 5 2"`. It is an **info** when the value can
 change as the document is used, and the info lasts only while the value causes
-it.
+it. An index that names nothing is such a warning when it comes from a value
+that can't change, such as `$l[$i]` with `<number name="i">0</number>{:dn}`;
+one the DoenetML proves can never name anything, a literal index below 1 or
+past an end the DoenetML fixes, such as `$l[0]`, or an index into a value with
+no entries, is an error, as any reference that can never name anything is
+(above).
 
 A value can change when it comes from an input, an `<answer>{:dn}`, a random
 choice, which case of a `<conditionalContent>{:dn}` is shown when its condition
@@ -985,16 +1000,16 @@ An iteration whose whole content is **one component** stands for that
 component, and passes a further index on to it. The component decides what the
 index means: the iterations of a repeat, so nested repeats take one index for
 each level (below); an entry of a list, or of a value such as the tuple of a
-`<math>{:dn}` or a `<point>{:dn}`; or nothing, with a warning, for a component
+`<math>{:dn}` or a `<point>{:dn}`; or nothing, an error, for a component
 with nothing to index, such as a `<number>{:dn}` holding one number or a
 `<p>{:dn}`. A `<group>{:dn}` and a pick of a [`<select>`](../reference/select)
 do the same, and so does a reference as that one component: with
 `<group name="g">$nl</group>{:dn}`, `$g[2]` is the second entry of `nl`. Blank text and a `<setup>{:dn}` don't count, but any
 other text does. When an iteration or a group holds several components, or text
-beside one, a further index names nothing, and DoenetML gives a warning that
-says how many it holds and shows the name to use. A property after it names
-nothing too: with two points in `<group name="g">{:dn}`, `$g.x` is `＿`, with a
-warning. Name the point you mean, such as `<point name="P">{:dn}`, and write
+beside one, a further index names nothing, and it is an error that says how
+many it holds and shows the name to use. A property after it names nothing
+too: with two points in `<group name="g">{:dn}`, `$g.x` is the same error.
+Name the point you mean, such as `<point name="P">{:dn}`, and write
 `$g.P.x` (or `$rep[1].P.x`, `$cc.P.x`, and `$s.P.x` of a `<select>{:dn}`
 that picks one, `$s[1].P.x` of one that picks several). The group's own settings, such
 as `$g.hide`, `$g.fixed` and `$g.disabled`, are still its own.

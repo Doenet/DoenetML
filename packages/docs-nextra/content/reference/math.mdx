@@ -12,7 +12,7 @@ component that defines a symbolic or numerical math expression that can be rende
 
 A `<math>{:dn}` is one value, so a comma outside brackets in one, such as `<math>1, 2</math>{:dn}`, is an error. Several values are a [`<list>{:dn}`](list.mdx): `<list>1, 2</list>{:dn}`. Commas inside brackets are part of one value, so a tuple `(1, 2)`, an interval `[1, 2)`, a set `{1, 2}` and a function's arguments `f(1, 2)` are fine. The same holds for a math written in an attribute, such as `prefill` of a `<mathInput>{:dn}` (write `<mathInput list>{:dn}` for an input that takes a list).
 
-An index selects an entry of the value: `$m[2]{:dn}` is the second entry of a tuple or vector such as `(8, 9){:dn}`, and of a matrix it is the second row, as a 1×n matrix, with `$m[2][1]{:dn}` the entry in row 2 and column 1. A value that is a single expression, such as `5{:dn}`, has no entries, so an index into it names nothing and DoenetML reports it: a warning when the value can't change, as when it is written in the DoenetML, and an info when it can, as when it comes from an input, which goes away once the value is a tuple; a `copy` keeps the info it was made with (see [references](../concepts/references)).
+An index selects an entry of the value: `$m[2]{:dn}` is the second entry of a tuple or vector such as `(8, 9){:dn}`, and of a matrix it is the second row, as a vector, with `$m[2][1]{:dn}` the entry in row 2 and column 1. A value that is a single expression, such as `5{:dn}`, has no entries, so an index into it names nothing and DoenetML reports it: an error when the value can't change, as when it is written in the DoenetML, and an info when it can, as when it comes from an input, which goes away once the value is a tuple; a `copy` keeps the info it was made with (see [references](../concepts/references)).
 
 <AttrPropDisplay name='math'/>
 
@@ -31,6 +31,11 @@ An index selects an entry of the value: `$m[2]{:dn}` is the second entry of a tu
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: 'x^{2} + 3 x + 2 x^{2} + 3 x + 2 + x^{2} + 3 x + 2 = 2 x^{2} + 6 x + 4'
+```
+
 
 
 The `<math>{:dn}` component can be used to name and store symbolic math expressions for computations.
@@ -45,6 +50,11 @@ The `<math>{:dn}` component can be used to name and store symbolic math expressi
 ```doenet-editor-horiz
 <p><math name="math1">2 3 4</math></p>
 <p><math name="math2" simplify>2 3 4</math></p>
+```
+
+```yaml expect
+expect:
+    shows: "2 3 4 24"
 ```
 
 
@@ -118,6 +128,11 @@ Spaces between terms in a `<math>{:dn}` component are interpreted as multiplicat
 </ol>
 ```
 
+```yaml expect
+expect:
+    shows: 'e^{2 x + x} = e^{3 x} \sin(\frac{\pi}{2}) = 1 \cos(\pi) = -1 \tan(\frac{\pi}{4}) = 1 |-1| + |-1| = 2 \log(e) = 1 \ln(e) = 1 \log_{10}(10) = 1 \sqrt{4} = 2 4! = 24 \binom{5}{3} = 10'
+```
+
 
 
 Many mathematical functions such as $\sin(x)$ and $\log(x)$ are interpreted by 
@@ -147,6 +162,11 @@ see the <ref uri="https://www.doenet.org/course?tool=assignment&doenetId=__pXorG
   </m>
 ```
 
+```yaml expect
+expect:
+    shows: 'Part 1: With default format \frac{1}{2} + \frac{1}{3} = \frac{5}{6} Part 2: With latex format \frac{1}{2} + \frac{1}{3} = \frac{5}{6}'
+```
+
 
 
 The `format` attribute specifies how the enclosed math expression is entered, and 
@@ -173,6 +193,11 @@ expression in `latex` format and then evaluate it with the `simplify` attribute.
 <p><m><math name="math2">$math1 + 3x^2 - 2</math> = 
   <math extend="$math2" simplify/></m>
 </p>  
+```
+
+```yaml expect
+expect:
+    shows: '2 x^{2} + 4 x + x + x^{2} + 5 2 x^{2} + 4 x + x + x^{2} + 5 + 3 x^{2} - 2 = 6 x^{2} + 5 x + 3'
 ```
 
 
@@ -216,6 +241,11 @@ no simplification occurs (i.e. this is equivalent to specifying `simplify="none"
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: '1 + 2 x^{2} + x^{2} + 5 + 3 = x^{2} + 2 x^{2} + 9'
+```
+
 
 
 When only numerical terms are to be combined, use the  `simplify="numbers"` 
@@ -238,6 +268,11 @@ may occur during simplification.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: '5 + 3 + 2 x^{2} + x^{2} + 1 = 8 + 2 x^{2} + x^{2} + 1'
+```
+
 
 
 When only numerical terms are to be combined and terms must 
@@ -258,6 +293,11 @@ inside the `<math>{:dn}` component.
     <math name="math2" simplify="normalizeOrder">$math1</math>
   </m>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: '5 + 3 + 2 x^{2} + 0 x^{2} - y^{2} x 1 + 1 = 0 x^{2} + 2 x^{2} - 1 x y^{2} + 1 + 3 + 5'
 ```
 
 
@@ -290,6 +330,11 @@ inside the `<math>{:dn}` component.
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: 'Factored expression: (2 x + 8) (x - 3) Expanded expression: 2 x^{2} + 2 x - 24 Factored expression: (\sin(x) - \cos(x)) (\sin(x) - \cos(x)) Expanded expression: \cos(x)^{2} + \sin(x)^{2} - 2 \cos(x) \sin(x)'
+```
+
 
 
 By default, a `<math>{:dn}` will not expand factored expressions.  
@@ -309,7 +354,7 @@ Specifying the `expand` attribute will expand the result.
 <p>Is this equivalent to <m>(1,2,3)</m> ?</p>
 
 <p>Default answer evaluation: 
-  <answer>
+  <answer name="ordered">
     <award>
       <when>
         $userTest = <math>(1, 2, 3)</math>
@@ -320,7 +365,7 @@ Specifying the `expand` attribute will expand the result.
 
 
 <p>Answer evaluation with <c>unordered="true"</c> attribute: 
-  <answer>
+  <answer name="unordered">
     <award>
       <when>
         $userTest = 
@@ -329,6 +374,26 @@ Specifying the `expand` attribute will expand the result.
     </award>
   </answer>
 </p>
+```
+
+```yaml expect
+expect:
+    shows: '[] Is this equivalent to (1,2,3) ? Default answer evaluation: [answer] Answer evaluation with unordered="true" attribute: [answer]'
+steps:
+    - do: typeMath
+      name: userTest
+      value: "(3,2,1)"
+      expect: { shows: '[(3,2,1)] Is this equivalent to (1,2,3) ? Default answer evaluation: [answer] Answer evaluation with unordered="true" attribute: [answer]' }
+    - do: submit
+      name: ordered
+      expect: { shows: '[(3,2,1)] Is this equivalent to (1,2,3) ? Default answer evaluation: [answer] Answer evaluation with unordered="true" attribute: [answer]' }
+    - do: submit
+      name: unordered
+      expect:
+          shows: '[(3,2,1)] Is this equivalent to (1,2,3) ? Default answer evaluation: [answer] Answer evaluation with unordered="true" attribute: [answer]'
+          references:
+              - { ref: $ordered.creditAchieved, value: 0 }
+              - { ref: $unordered.creditAchieved, value: 1 }
 ```
 
 
@@ -356,6 +421,16 @@ with the `unorderedCompare` attribute of `<answer>{:dn}`, `<award>{:dn}`, `<when
 <p>Plain: <math>$mi</math></p>
 <p>With valueOnBlank: <math valueOnBlank="0">$mi</math></p>
 <p>Holding a blank: <math valueOnBlank="0">$mi + 1</math></p>
+```
+
+```yaml expect
+expect:
+    shows: "[] Plain: ＿ With valueOnBlank: 0 Holding a blank: ＿ + 1"
+steps:
+    - do: typeMath
+      name: mi
+      value: "x+"
+      expect: { shows: "[x+] Plain: x + ＿ With valueOnBlank: x + ＿ Holding a blank: x + ＿ + 1" }
 ```
 
 

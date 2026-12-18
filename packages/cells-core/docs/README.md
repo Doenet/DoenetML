@@ -28,6 +28,7 @@ whether it is current.
 | [`principles-alignment.md`](principles-alignment.md) | historical | A review of the core against the DoenetML principles (`docs/principles/` at the repository root), probed on the branch the core was developed on before it joined `main`. |
 | [`math-expressions-requests.md`](math-expressions-requests.md) | current | Where the math-expressions engine differs from what DoenetML needs, and the workarounds in `sym/workarounds.rs`. |
 | [`capabilities.md`](capabilities.md) | generated | What the engine's code is for, and which tests use each capability. Run `npm run coverage`; edit `scripts/capabilities.mjs`. |
+| [`property-probe.md`](property-probe.md) | generated | Which of the schema's public properties and attributes the core has on the tags both cores have (#2866). Run `npm run probe`; edit `crates/cells-bench/src/bin/probe.rs`. |
 | [`rare-code.md`](rare-code.md) | generated | Which lines of the core few tests reach. Run `npm run coverage`. |
 | [`tick-design-decisions.md`](tick-design-decisions.md) | historical | Why the tick is fast: eleven design decisions, each measured against an alternative (2026-10-19). |
 | [`operators-data-vs-code.md`](operators-data-vs-code.md) | historical | Whether operators should be interpreted as data or called as code, measured natively and in wasm. Revisits the tick report's decision #2. |
