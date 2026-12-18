@@ -68,13 +68,18 @@ jobs:
                   key: cells-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
                   restore-keys: cells-fuzz-corpus-${{ matrix.target }}-
 
+            # -timeout is 30 s: AddressSanitizer slows a run about ten
+            # times, so an input that takes 1-2 s without it (a heavy seed,
+            # math-expressions' parser on nested failing groups,
+            # Doenet/math-expressions#98) went past a 10 s limit. A hang
+            # still goes past 30.
             - name: Fuzz
               run: |
                   mkdir -p fuzz/corpus/${{ matrix.target }}
                   cargo +nightly fuzz run -O ${{ matrix.target }} \
                       fuzz/corpus/${{ matrix.target }} fuzz/seeds/${{ matrix.target }} -- \
                       -max_total_time=${{ inputs.seconds || matrix.seconds }} \
-                      -timeout=10 -rss_limit_mb=2048 -max_len=262144 -print_final_stats=1
+                      -timeout=30 -rss_limit_mb=2048 -max_len=262144 -print_final_stats=1
 
             # libFuzzer writes the input here as crash-*, timeout-* (over
             # -timeout) or oom-* (over -rss_limit_mb).
