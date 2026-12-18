@@ -19,9 +19,9 @@ mod vector;
 
 pub use constrain::Target;
 pub use instr::{
-    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx, ODE_FIXED,
-    OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx,
-    SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
+    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MathFact, MemoIdx,
+    ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
+    SymIdx, SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -618,6 +618,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .map_or(MISSING, Handle::to_value)
         }
         SymKind::Count => out[0] = handle(v(0)).map_or(1.0, |h| engine.count(h) as f64),
+        SymKind::MathFact(fact) => {
+            out[0] = match (fact, handle(v(0))) {
+                (MathFact::IsNumber, None) => f64::from(u8::from(!v(1).is_nan())),
+                (MathFact::IsNumber, Some(h)) => f64::from(u8::from(engine.is_number(h))),
+                (MathFact::Rows | MathFact::Columns, None) => 1.0,
+                (MathFact::Rows, Some(h)) => f64::from(engine.matrix_size(h).0),
+                (MathFact::Columns, Some(h)) => f64::from(engine.matrix_size(h).1),
+            }
+        }
         SymKind::ListItem => {
             out[0] = handle(v(0))
                 .and_then(|h| engine.list_item(h, v(1)))
@@ -874,7 +883,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = inputs.solution(engine, k as usize);
         }
-        SymKind::OdeLatex { .. } => unreachable!("text runs in step_sym"),
+        SymKind::OdeLatex { .. } | SymKind::MathDisplay { .. } => {
+            unreachable!("text runs in step_sym")
+        }
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -1288,6 +1299,37 @@ fn run_text(
             out[0] = match (piece, texts) {
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
+            };
+        }
+        SymKind::MathDisplay { latex, kinds } => {
+            let setting = |i: usize, default: f64| {
+                let x = v(i);
+                if x.is_nan() { default } else { x }
+            };
+            let base = crate::sym::Display::default();
+            let display = crate::sym::Display {
+                digits: setting(2, base.digits),
+                decimals: setting(3, base.decimals),
+                small_as_zero: setting(4, base.small_as_zero),
+                pad_zeros: v(5) == 1.0,
+                avoid_scientific_notation: v(6) == 1.0,
+                ..base
+            };
+            let expr = (kind_at(kinds, 0) == KIND_MATH)
+                .then(|| handle(v(0)))
+                .flatten();
+            let shown = match expr {
+                Some(h) if latex => engine.display_latex(h, &display),
+                Some(h) => engine.display_text(h, &display),
+                None if is_missing(v(1)) || v(1).is_nan() && is_missing(v(0)) => {
+                    crate::document::table::BLANK.to_string()
+                }
+                None if latex => display.number_latex(v(1)),
+                None => display.number_text(v(1)),
+            };
+            out[0] = match texts.as_deref_mut() {
+                Some(t) => t.intern(&shown),
+                None => f64::NAN,
             };
         }
         SymKind::OdeLatex { n, kinds } => {

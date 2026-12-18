@@ -4,7 +4,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentType, Settle};
 use crate::error::{Error, Result};
-use crate::program::{Post, SymKind};
+use crate::program::{MathFact, Post, SymKind};
 
 component! {
     /// A math, and a `<coords>`, a math whose tuples are vectors.
@@ -41,6 +41,14 @@ component! {
         value: children { rendered, expr_of: expr },
         // How many entries its value holds (ADR 0041, inside the handle).
         numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
+        // Its value as a number, whether that is a number as it stands,
+        // and whether it is one evaluated, and how many rows and columns
+        // it has as a matrix (#2987).
+        number: computed(OpSpec::Copy, [value]),
+        isNumber: computed(OpSpec::Sym(SymKind::MathFact(MathFact::IsNumber)), [expr, value]) { boolean },
+        isNumeric: computed(OpSpec::IsFinite, [value]) { boolean },
+        numRows: computed(OpSpec::Sym(SymKind::MathFact(MathFact::Rows)), [expr, value]),
+        numColumns: computed(OpSpec::Sym(SymKind::MathFact(MathFact::Columns)), [expr, value]),
         // How its value shows (ADR 0058).
         displayDigits: display,
         displayDecimals: display,
@@ -55,6 +63,10 @@ component! {
         // math that is (planned as a display setting is: a sole child's,
         // ADR 0104); not given (NaN) otherwise.
         unordered: display,
+        // Its text and LaTeX, rounded as its display settings ask, as the
+        // current core's `text` and `latex` write them (#2987).
+        text: by_planner { text },
+        latex: by_planner { text },
         ..anchor
     }
     attributes {
@@ -129,14 +141,45 @@ fn coords_settled(_: &[Token]) -> ComponentType {
 }
 
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
-/// math's: an `<interval>`'s.
+/// math's: an `<interval>`'s. Only a math's own types have its `text`
+/// and `latex`.
 pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemWiring {
     let mut wiring = ElemWiring::of(ty);
-    wiring.set_planned(Planned {
+    let planned = Planned {
         expr: Source::Flow(Flow::MathHandle(id, post)).into(),
         value: Source::Flow(Flow::MathValue(id)).into(),
-    });
+        text: shown(false).into(),
+        latex: shown(true).into(),
+    };
+    let own = matches!(
+        ty,
+        ComponentType::Math | ComponentType::Coords | ComponentType::RightHandSide
+    );
+    let at = Props::PORTS;
+    wiring.set_planned(
+        planned
+            .into_iter()
+            .filter(|&(port, _)| own || port == at.expr || port == at.value),
+    );
     wiring
+}
+
+/// A math's `text` (`latex` false) or `latex`: its expression, else its
+/// value, written as its display settings ask (#2987).
+fn shown(latex: bool) -> Source {
+    let at = Props::PORTS;
+    Source::computed(
+        OpSpec::Sym(SymKind::MathDisplay { latex, kinds: 0 }),
+        vec![
+            at.expr,
+            at.value,
+            at.displayDigits,
+            at.displayDecimals,
+            at.displaySmallAsZero,
+            at.padZeros,
+            at.avoidScientificNotation,
+        ],
+    )
 }
 
 /// `wiring` with its expression that of `valueOnBlank` where it would be
@@ -195,8 +238,30 @@ fn assuming(
             vec![held, assumed],
         ),
         value: Source::Flow(Flow::MathValue(id)).into(),
+        text: shown(false).into(),
+        latex: shown(true).into(),
     });
     Ok(wiring)
+}
+
+/// `wiring` whose `isNumber`, with no handle, is whether expression `id`
+/// is written as a number (`5`, `-2`, a reference): a number its numeric
+/// chain computes (`$a + 1`) isn't one as it stands (#2987).
+fn written_number(ctx: &PlanCtx<'_, '_>, mut wiring: ElemWiring, id: ExprId) -> ElemWiring {
+    let at = Props::PORTS;
+    let written = match ctx.written_number(id) {
+        true => Source::constant(1.0),
+        false => Source::constant(NO_VALUE),
+    };
+    let written = wiring.hidden(written);
+    wiring.replace(
+        at.isNumber,
+        Source::computed(
+            OpSpec::Sym(SymKind::MathFact(MathFact::IsNumber)),
+            vec![at.expr, written],
+        ),
+    );
+    wiring
 }
 
 /// What a math does to its expression, from its `expand` and `simplify`.
@@ -273,6 +338,8 @@ fn with_entry_cells(
     wiring.set_planned(Planned {
         expr: Wire::computed(OpSpec::Sym(SymKind::Tuple { n: n8, kinds: 0 }), ports),
         value: Source::value_of(at.expr, at.expr).into(),
+        text: shown(false).into(),
+        latex: shown(true).into(),
     });
     Ok(wiring)
 }
@@ -303,6 +370,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
                 Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
                 _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
             };
+            let wiring = written_number(ctx, wiring, id);
             match &attrs.valueOnBlank {
                 Some(nodes) => on_blank(ctx, wiring, id, nodes)?,
                 None => wiring,

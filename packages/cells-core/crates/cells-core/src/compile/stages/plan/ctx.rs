@@ -1053,6 +1053,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether expression `id` is written as a number or a lone reference
+    /// (a math's `isNumber` when it has no handle, #2987).
+    pub(crate) fn written_number(&self, id: ExprId) -> bool {
+        self.math_shape(id).0 || matches!(self.p.ar.arena.get(id), Expr::Cell(_))
+    }
+
     /// An operator over math `args` that only the symbolic engine computes
     /// (`Expr::Operator`): its text is `spell` of the operands' texts, each
     /// in parentheses, as the engine reads them (a number as written, a

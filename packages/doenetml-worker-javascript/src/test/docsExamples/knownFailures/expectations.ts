@@ -297,20 +297,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi3\\" minWidth',
             ],
         },
-        "reference/number.mdx#2d980d1afb": {
-            ref: "#2987",
-            reason: "valueOnNaN is an unsupported attribute, so the numbers with it are blanks or NaN",
-            fails: [
-                "after the load: shows",
-                'after the load: unexpected error cells-unsupported-attribute at "<number',
-                "after step 1 (typeMath): shows",
-                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number',
-                "after step 2 (typeMath): shows",
-                'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number',
-                "after step 3 (typeMath): shows",
-                'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number',
-            ],
-        },
         "reference/number.mdx#3aef004efc": {
             ref: "#2987",
             reason: "a number has no latex property",

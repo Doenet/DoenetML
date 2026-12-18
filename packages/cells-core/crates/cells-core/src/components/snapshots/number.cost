@@ -15,3 +15,4 @@ a negative base to a power with an odd denominator is the real root: cells 10 ·
 calls over numbers are their operators: cells 22 · essential 2 · constant 11 · instrs 9 · components 11
 a point in its math is refused: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
 valueOnBlank: cells 22 · essential 5 · constant 11 · instrs 6 · components 7
+valueOnNaN: cells 24 · essential 5 · constant 14 · instrs 5 · components 7
