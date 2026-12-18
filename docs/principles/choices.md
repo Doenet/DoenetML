@@ -241,14 +241,6 @@ expect:
         - level: info
           marks: <selectFromSequence name="b" from="1" to="2" exclude="$a" hide/>
           code: doenet-i0034
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence name=\"b\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence name=\"b\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence name=\"b\"'
 ```
 
 ```yaml case
@@ -303,6 +295,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "to=\"$r\""'
+            - 'after the load: unexpected info doenet-i0027 at "<selectFromSequence from=\"1\" to=\"$r\"/>"'
 ```
 
 ### CHOICES-2.2: whether a selection exists may depend on the reader
@@ -407,15 +400,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>
           code: doenet-i0032
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 4): no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -480,14 +464,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$a" numToSelect="3"/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load (variant 1): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 2): no info at "<selectFromSequence from=\"1\"'
-            - 'after the load (variant 3): no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
@@ -508,12 +484,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$i"/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ### CHOICES-2.6: a selection's parameters are in a form the load can check
@@ -576,12 +546,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$m" numToSelect="5" sort/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
@@ -611,12 +575,6 @@ expect:
         - level: info
           marks: <selectFromSequence from="1" to="$a" numToSelect="3" sort/>
           code: doenet-i0027
-expectedFailures:
-    cells:
-        ref: "#3222"
-        reason: "no info that some variants may repeat"
-        fails:
-            - 'after the load: no info at "<selectFromSequence from=\"1\"'
 ```
 
 ```yaml case
