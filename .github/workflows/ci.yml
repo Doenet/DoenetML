@@ -168,10 +168,10 @@ jobs:
                 node-version: [24.x]
         steps:
             - uses: actions/checkout@v6
-            - name: Use Node.js ${{ matrix.node-version }}
+            - name: Use the Build job's Node.js
               uses: actions/setup-node@v6
               with:
-                  node-version: ${{ matrix.node-version }}
+                  node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
                   cache: "npm"
             - run: npm ci
             - name: Download build artifacts
@@ -193,9 +193,9 @@ jobs:
             # exiting 0. Twenty-two type errors sat in packages/doenetml that
             # way. Run here rather than in the lint job because the root
             # `paths` mapping resolves `@doenet/…` to a package's `dist`, so
-            # type-checking needs the build. ~30s. The packages that do
-            # not type-check yet are listed, with their error counts, in
-            # scripts/typecheck.mjs.
+            # type-checking needs the build. About 2 minutes. The packages
+            # that do not type-check yet are listed, with their error counts,
+            # in scripts/typecheck.mjs.
             - name: Type check
               run: npm run typecheck
 
