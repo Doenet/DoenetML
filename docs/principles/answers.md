@@ -1120,11 +1120,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "cells-unsupported at the answer holding it, not e0078 at the award"
+        reason: "the award's error box is shown after the answer holding it, with no code"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<award extend=\"$aw\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award'
 ```
 
 ```yaml case
@@ -1151,10 +1149,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "no error: the extended choice is made"
+        reason: "the error marks the whole choiceInput, boxed, not the choice"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<choice extend=\"$c\"/>"'
+            - 'after the load: unexpected error doenet-e0078 at "<choiceInput><choice extend=\"$c\"/><choice>d</choice></choiceInput>"'
 ```
 
 ---

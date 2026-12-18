@@ -17,7 +17,7 @@ a bare reference to an answer is its submitted response: cells 29 · essential 8
 credits are held from 0 to 1: cells 65 · essential 13 · constant 29 · instrs 21 · components 9
 numbers match within the allowed error: cells 54 · essential 14 · constant 18 · instrs 20 · components 8
 as written, a constant is its float: cells 27 · essential 8 · constant 11 · instrs 7 · components 3
-an award extends another with attributes of its own: cells 39 · essential 8 · constant 16 · instrs 14 · components 6
+an award copied in the same answer compares under attributes of its own: cells 39 · essential 8 · constant 16 · instrs 14 · components 6
 several awards credited add up: cells 41 · essential 8 · constant 18 · instrs 14 · components 10
 six awards of a sixth come to full credit: cells 46 · essential 8 · constant 17 · instrs 20 · components 16
 referencesAreResponses names the inputs a when reads: cells 40 · essential 14 · constant 12 · instrs 13 · components 8
@@ -52,8 +52,8 @@ refused: nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · c
 refused: an award outside an answer: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award with both a when and content: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-refused: an award extending one with a when: cells 13 · essential 5 · constant 7 · instrs 1 · components 3
-refused: an award extending another with content of its own: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+an award extending one with a when is an error at it: cells 13 · essential 5 · constant 7 · instrs 1 · components 3
+an award extending another with content of its own is an error at it: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 referencesAreResponses may name a point: cells 31 · essential 11 · constant 12 · instrs 7 · components 8
 refused: referencesAreResponses naming an index into a group: cells 17 · essential 7 · constant 9 · instrs 1 · components 5
 a hand-graded answer types into an input and earns nothing: cells 51 · essential 24 · constant 19 · instrs 7 · components 7

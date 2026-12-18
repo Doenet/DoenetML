@@ -58,6 +58,7 @@ impl<'a> Planning<'a> {
         let boolean_answer = !text_answer && self.rd.answer_is_boolean(t, e, el);
         let mut inputs = Vec::new();
         let mut awards = Vec::new();
+        let mut boxed_awards = false;
         let mut considered = Vec::new();
         // The synthetic children outlining made are planned below.
         for k in self.rd.elem_children(t, e) {
@@ -69,7 +70,16 @@ impl<'a> Planning<'a> {
             }
             match self.rd.owned_row(t, e, k).component_type {
                 ty if ty.response().is_some() => inputs.push(k),
-                ty if ty.plays(Role::Award) => awards.push(k),
+                // An award made with `extend` or `copyWithState` is an
+                // error at it, boxed in its place (ANSWERS-2.2); the
+                // answer plans its other awards.
+                ty if ty.plays(Role::Award) => match self.made_by_reference(node, "answer") {
+                    Some(error) => {
+                        self.box_in_place(t, k, error);
+                        boxed_awards = true;
+                    }
+                    None => awards.push(k),
+                },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
                 // The text a text answer compares with (ADR 0067).
@@ -164,8 +174,9 @@ impl<'a> Planning<'a> {
         }
         // A hand-graded answer may have nothing to check: its response is
         // recorded, never credited (ADR 0098).
+        // One whose awards are boxed is the same: the error is at them.
         let nothing = text_nodes.is_empty() && awards.is_empty();
-        if nothing && !self.rd.hand_graded(el)? {
+        if nothing && !boxed_awards && !self.rd.hand_graded(el)? {
             return Err(Error::Unsupported(
                 "an <answer> with nothing to check".into(),
             ));
@@ -374,6 +385,35 @@ impl<'a> Planning<'a> {
     /// attempts left are that container's then, else its own
     /// `maxNumAttempts` less its submissions.
     #[allow(clippy::too_many_arguments)]
+    /// The error of an `<award>` or a `<choice>` at `node` made with
+    /// `extend` or `copyWithState`, inside an `<owner>`: it records that
+    /// one's submissions, so only `copy` writes it again (ANSWERS-2.2).
+    /// None for one written or copied.
+    pub(super) fn made_by_reference(&self, node: NodeId, owner: &str) -> Option<Error> {
+        let d = self.rd.dast;
+        let (how, a) = d.attrs(node).find_map(|a| {
+            let name = d.attr_name(a);
+            ["extend", "copyWithState"]
+                .into_iter()
+                .find(|how| name.eq_ignore_ascii_case(how))
+                .map(|how| (how, a))
+        })?;
+        let written: String = d
+            .attr_children(a)
+            .iter()
+            .map(|&m| match d.kind(m) {
+                NodeKind::Macro => format!("${}", d.macro_display(m)),
+                _ => d.str(m).to_string(),
+            })
+            .collect();
+        Some(Error::ExtendAwardOrChoice {
+            tag: d.str(node).to_string(),
+            owner: owner.to_string(),
+            how: how.to_string(),
+            written: written.trim().to_string(),
+        })
+    }
+
     fn answer_props(
         &mut self,
         t: TemplateId,
@@ -586,6 +626,8 @@ impl<'a> Planning<'a> {
             .elem_children(t, e)
             .into_iter()
             .filter(|&k| self.rd.owned_row(t, e, k).component_type.plays(Role::Award))
+            // A boxed award (one made with `extend`, ANSWERS-2.2) gives none.
+            .filter(|&k| !self.tables[t.index()].is_box(k))
             .filter(|&k| self.may_show_feedback(t, k))
             .collect();
         let empty = self.ar.intern_literal(d, "");

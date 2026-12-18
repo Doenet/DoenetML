@@ -241,7 +241,21 @@ impl Outlining<'_> {
             match self.outlined(t).elems[k.index()].component_type {
                 ty if matches!(ty.response(), Some(ResponseKind::Index(_))) => return Ok(()),
                 ty if ty.response().is_some() => inputs.push(k),
-                ty if ty.plays(Role::Award) => awards.push(k),
+                // One made with `extend` or `copyWithState` is an error
+                // planning reports at it (ANSWERS-2.2): no award here.
+                ty if ty.plays(Role::Award) => {
+                    let node = self.outlined(t).elems[k.index()].node;
+                    let d = self.dast;
+                    let by_reference = node != NodeId::NONE
+                        && d.attrs(node).any(|a| {
+                            let name = d.attr_name(a);
+                            name.eq_ignore_ascii_case("extend")
+                                || name.eq_ignore_ascii_case("copyWithState")
+                        });
+                    if !by_reference {
+                        awards.push(k);
+                    }
+                }
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
                 // Content, or a group, holding inputs: the answer's (ANSWERS-1.2).
                 // Content written as a value (ADR 0113).
