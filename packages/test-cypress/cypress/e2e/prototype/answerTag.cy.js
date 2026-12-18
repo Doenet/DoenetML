@@ -9,6 +9,12 @@
  * `-unvalidated`), since the compact button keeps "Check Work" as text for
  * a screen reader whatever it shows.
  *
+ * On the cells core an answer counts as changed once what is typed is
+ * entered (Enter, or the input losing focus); `DoenetViewer`'s turns back
+ * to "Check Work" at the first keystroke. So each change here is entered
+ * before the button is read. A spec case for the keystroke is proposed in
+ * the PR.
+ *
  * Not ported here, each with its reason:
  * - The math-answer cases ("integrated submit buttons", "submit buttons
  *   with two answer blanks", "immediate value used for submit button"):
@@ -64,10 +70,10 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         shows(button, "correct");
 
         cy.log("A letter added, then deleted: no longer what was checked");
-        cy.get(input).type("z");
+        cy.get(input).type("z").blur();
         cy.get(input).should("have.value", "hello therez");
         shows(button, "unvalidated");
-        cy.get(input).type("{backspace}");
+        cy.get(input).type("{backspace}").blur();
         cy.get(input).should("have.value", "hello there");
         shows(button, "unvalidated");
 
@@ -76,29 +82,29 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         shows(button, "correct");
 
         cy.log("A trailing space is still correct");
-        cy.get(input).type(" ");
+        cy.get(input).type(" ").blur();
         shows(button, "unvalidated");
         cy.get(input).type("{enter}");
         cy.get(input).should("have.value", "hello there ");
         shows(button, "correct");
 
         cy.log("Enter on the button");
-        cy.get(input).type("{backspace}{backspace}{backspace}");
+        cy.get(input).type("{backspace}{backspace}{backspace}").blur();
         cy.get(input).should("have.value", "hello the");
         shows(button, "unvalidated");
         cy.get(button).type("{enter}", { force: true });
         shows(button, "incorrect");
 
         cy.log("Cleared and retyped: not the one checked");
-        cy.get(input).clear();
+        cy.get(input).clear().blur();
         shows(button, "unvalidated");
-        cy.get(input).type("hello the");
+        cy.get(input).type("hello the").blur();
         shows(button, "unvalidated");
         cy.get(input).type("{enter}");
         shows(button, "incorrect");
 
         cy.log("Partially correct, by its button");
-        cy.get(input).clear().type("bye");
+        cy.get(input).clear().type("bye").blur();
         shows(button, "unvalidated");
         cy.get(button).click();
         cy.get(input).should("have.value", "bye");
@@ -106,9 +112,9 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         cy.get(button).should("contain.text", "32% Correct");
 
         cy.log("Changed and changed back: checked again by its button");
-        cy.get(input).type("z");
+        cy.get(input).type("z").blur();
         shows(button, "unvalidated");
-        cy.get(input).type("{backspace}");
+        cy.get(input).type("{backspace}").blur();
         shows(button, "unvalidated");
         cy.get(button).click();
         shows(button, "partialcorrect");
@@ -140,11 +146,11 @@ describe("Prototype answer tag Tests", { tags: ["@group1"] }, function () {
         shows("#answer1_button", "correct");
 
         cy.log("A letter typed in either input, then deleted");
-        cy.get("#ti1_input").type("z");
+        cy.get("#ti1_input").type("z").blur();
         shows("#answer1_button", "unvalidated");
         cy.get("#ti1_input").type("{backspace}").blur();
         shows("#answer1_button", "unvalidated");
-        cy.get("#ti2_input").type("q");
+        cy.get("#ti2_input").type("q").blur();
         shows("#answer1_button", "unvalidated");
         cy.get("#ti2_input").type("{backspace}").blur();
         shows("#answer1_button", "unvalidated");
