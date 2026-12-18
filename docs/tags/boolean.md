@@ -114,8 +114,11 @@ expectedFailures:
 **Statement.** A condition combines booleans with `not`, `and` and `or`, which mean what they mean in
 logic, and brackets group them. Without brackets, `not` applies to what follows it first, then
 `and` joins, then `or`: `not true or true` is `(not true) or true`, `true`, and
-`false and false or true` is `(false and false) or true`, `true`. The words are keywords, in any
-case (VALUES-1.6); a blank operand isn't true (VALUES-1.3).
+`false and false or true` is `(false and false) or true`, `true`. A comparison groups before `not`,
+`and` and `or`, so `not 1 = 2` is `not (1 = 2)`, `true`, `false and false = false` is
+`false and (false = false)`, `false`, and `true or true = false` is `true or (true = false)`,
+`true`; the order of `not`, `and` and `or` among themselves stays the same. The words are
+keywords, in any case (VALUES-1.6); a blank operand isn't true (VALUES-1.3).
 
 ```yaml case
 name: not, and, or and brackets
@@ -129,6 +132,13 @@ name: not binds first, then and, then or
 doenetML: |
     <p><boolean>not true or true</boolean>|<boolean>not (true or true)</boolean>|<boolean>true or false and false</boolean>|<boolean>(true or false) and false</boolean>|<boolean>false and false or true</boolean>|<boolean>false and (false or true)</boolean></p>
 expect: { shows: "true|false|true|false|true|false" }
+```
+
+```yaml case
+name: a comparison groups before not, and and or
+doenetML: |
+    <p><boolean>not 1 = 2</boolean>|<boolean>not 1 = 1</boolean>|<boolean>false and false = false</boolean>|<boolean>true or true = false</boolean>|<boolean>1 = 2 or 1 = 1</boolean>|<boolean>not false and false</boolean>|<boolean>false and false or true</boolean></p>
+expect: { shows: "true|false|false|true|true|false|true" }
 ```
 
 ## Comparisons
