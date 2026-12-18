@@ -859,12 +859,6 @@ expect: { shows: "1, 2.5, 3" }
 name: values with a numerical value come first, by value; the rest by text
 doenetML: <sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>
 expect: { shows: "2, 10, a, b" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a number and maths are compared by text"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
