@@ -16,7 +16,8 @@ inputs among their cases; a statement here names the principle:
 - checking or unchecking it enters its value, and `valueChanged` says whether the reader did
   (INTERACTION-1.8);
 - a number, a math or a text is not a boolean: a boolean input bound to one is bound to a type mix,
-  with a warning (VALUES-1.4), and checking it snaps back (INTERACTION-1.1, #3623);
+  with one warning, at the reference (VALUES-1.4), and checking it snaps back (INTERACTION-1.1,
+  #3623);
 - a bare reference to it is its value, and `<booleanInput extend="$bi"/>` is the input again
   (REFERENCES-1.3);
 - `disabled` and `fixed` take nothing the reader enters (INHERITANCE-1.4), and pass down from
