@@ -148,9 +148,9 @@ pub enum Error {
     ValueDoesNotFit {
         /// The reference, as written.
         referent: String,
-        /// Its type, in an author's words ("a <number>").
+        /// Its type, in an author's words ("a `<number>`").
         have: String,
-        /// The prop it is given to: "the `value` of a <textInput>".
+        /// The prop it is given to: "the `value` of a `<textInput>`".
         place: String,
         /// The prop's type, in an author's words.
         want: String,
