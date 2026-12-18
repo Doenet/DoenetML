@@ -134,8 +134,9 @@ fn a_table_list_and_a_combined_prop_take_any_index() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// An index into a repeat is never rounded: `$r[2.5]` names nothing, and
-/// so does a cell index between two iterations.
+/// A literal index into a repeat is not rounded: `$r[2.5]` names nothing.
+/// An index read live is rounded (NAMES-1.3): a cell index of 2.5 names
+/// iteration 3.
 #[test]
 fn an_index_between_iterations_names_nothing() {
     let mut doc = load(
@@ -150,7 +151,9 @@ fn an_index_between_iterations_names_nothing() {
     assert!(nan(&doc, "half"));
     assert_eq!(v(&doc, "byk", "value"), 2.0);
     doc.request(&[req(&doc, "k", "value", 2.5)]);
-    assert!(nan(&doc, "byk"));
+    assert_eq!(v(&doc, "byk", "value"), 3.0);
+    doc.request(&[req(&doc, "k", "value", 2.4)]);
+    assert_eq!(v(&doc, "byk", "value"), 2.0);
     doc.request(&[req(&doc, "k", "value", 3.0)]);
     assert_eq!(v(&doc, "byk", "value"), 3.0);
 }
