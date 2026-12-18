@@ -207,3 +207,23 @@ export {
     createCellsApiHeadlessCoreFactory,
     type CellsApiHeadlessCoreFactoryOptions,
 } from "./headless";
+/**
+ * The widget edits a viewer computes as whole values (ADR 0120, Decision
+ * 4): the number line's and the orbital diagram's, as the core's actions
+ * of the same names make them.
+ */
+export {
+    numberLineEdit,
+    numberLineShown,
+    type NumberLine,
+    type NumberLineEdit,
+    type NumberLineValue,
+    type ShownInterval,
+    type ShownPoint,
+} from "./edits/numberLine";
+export {
+    orbitalDiagramEdit,
+    type OrbitalDiagram,
+    type OrbitalDiagramEdit,
+    type OrbitalRow,
+} from "./edits/orbitalDiagram";
