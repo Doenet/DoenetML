@@ -39,8 +39,9 @@ exact `value`, a text compared character by character.
 
 ### textInput.value: a text input holds a text, the empty text unless `prefill` gives one
 
-**Statement.** A `<textInput>` bound to nothing holds a text: what the reader entered, starting
-from its `prefill`, or the empty text when it has none (VALUES-2.4). `$ti` and `$ti.value` are that
+**Statement.** A `<textInput>` bound to nothing holds a text: what the reader entered (the empty
+text, when they clear it and enter that), starting from its `prefill`, or the empty text when it has
+none (VALUES-2.4). `$ti` and `$ti.value` are that
 text (REFERENCES-1.3). What the reader types is held as a text, so characters DoenetML would read
 as markup (`<`, `&`) are only characters. The spaces the reader types are kept, at its ends and in
 runs: they are what was typed, and a `<text>`'s trimming is of what an author writes (VALUES-2.10,
@@ -74,6 +75,13 @@ steps:
     - do: reload
       expect:
           shows: "[#1 & 2 <a>] [Hi, there!] #1 & 2 <a>|Hi, there!|"
+    - do: typeText
+      name: e
+      value: ""
+      expect:
+          shows: "[#1 & 2 <a>] [] #1 & 2 <a>||"
+          references:
+              - { ref: $e, value: "" }
 ```
 
 ```yaml case
