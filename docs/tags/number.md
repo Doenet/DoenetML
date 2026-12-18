@@ -555,14 +555,6 @@ expectedFailures:
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the input bound to the fixed number: it snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mif\">$f</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
 ```
 
 ```yaml case

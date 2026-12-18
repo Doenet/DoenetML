@@ -33,6 +33,10 @@ pub(crate) enum Finding<C> {
     /// The inverse reaches an operator that drops every request (`Pow`, a
     /// comparison) on its way down from the cell.
     Drops,
+    /// The inverse writes no cell at all: everything the request reaches is
+    /// held by a constant flag (`fixed`) or has no inverse (#3178), so no
+    /// request on the cell ever lands.
+    Nowhere,
 }
 
 /// What a node computes with: one input written by its inverse, as a
@@ -184,9 +188,13 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
     let mut group = vec![u32::MAX; n_cells];
     let mut by_source: Vec<(G::Cell, Vec<usize>)> = Vec::new();
     let mut drops = vec![false; asked.len()];
+    let mut nowhere = vec![false; asked.len()];
     for (a, &cell) in asked.iter().enumerate() {
         let walked = walker.walk(cell, &mut memo, &mut buffers);
         drops[a] = walked.drops;
+        // The cell itself held, through what it is bound to (an input
+        // aliasing a `fixed` value): no request on it lands (#3178).
+        nowhere[a] = graph.held_always(cell);
         for &e in walked.written.as_slice() {
             if group[e.index()] == u32::MAX {
                 group[e.index()] = by_source.len() as u32;
@@ -207,6 +215,7 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
         .filter_map(|(a, &cell)| match (twice[a], drops[a]) {
             (Some(e), _) => Some((cell, Finding::Twice { source: e })),
             (None, true) => Some((cell, Finding::Drops)),
+            (None, false) if nowhere[a] => Some((cell, Finding::Nowhere)),
             (None, false) => None,
         })
         .collect()
@@ -257,6 +266,8 @@ fn count_groups<G: Graph>(
 struct Walked<C> {
     written: Written<C>,
     drops: bool,
+    /// Whether the walk stopped at a cell a constant flag holds.
+    held: bool,
 }
 
 impl<C> Default for Walked<C> {
@@ -264,6 +275,7 @@ impl<C> Default for Walked<C> {
         Walked {
             written: Written::None,
             drops: false,
+            held: false,
         }
     }
 }
@@ -415,7 +427,13 @@ impl<G: Graph> Walker<'_, G> {
                 continue;
             }
             if self.graph.held_always(c) {
-                memo.set(i, Walked::default());
+                memo.set(
+                    i,
+                    Walked {
+                        held: true,
+                        ..Walked::default()
+                    },
+                );
                 continue;
             }
             if self.graph.is_essential(c) {
@@ -424,6 +442,7 @@ impl<G: Graph> Walker<'_, G> {
                     Walked {
                         written: Written::One(c),
                         drops: false,
+                        held: false,
                     },
                 );
                 continue;
@@ -454,14 +473,17 @@ impl<G: Graph> Walker<'_, G> {
                     Walked {
                         written: sub.written,
                         drops: sub.drops || own_drops,
+                        held: sub.held,
                     }
                 }
                 _ => {
                     let mut written: Vec<G::Cell> = Vec::new();
                     let mut drops = own_drops;
+                    let mut held = false;
                     for b in below.iter() {
                         if let Some(sub) = memo.get(b.index()) {
                             drops |= sub.drops;
+                            held |= sub.held;
                             for &e in sub.written.as_slice() {
                                 if !written.contains(&e) {
                                     written.push(e);
@@ -476,6 +498,7 @@ impl<G: Graph> Walker<'_, G> {
                             _ => Written::Many(written.into()),
                         },
                         drops,
+                        held,
                     }
                 }
             };
