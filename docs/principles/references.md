@@ -373,12 +373,6 @@ expect:
     shows: a ⟦e0061⟧
     diagnostics:
         - { level: error, marks: $c, code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a named case is refused with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
@@ -1580,12 +1574,6 @@ expect:
     shows: a ⟦e0061⟧
     diagnostics:
         - { level: error, marks: <case extend="$c"/>, code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a named case is refused with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ```yaml case
