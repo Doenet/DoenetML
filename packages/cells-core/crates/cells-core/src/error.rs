@@ -169,6 +169,17 @@ pub enum Error {
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("dependency cycle involving component '{0}'")]
     Cycle(String),
+    /// [`Error::Cycle`], marked at each reference written on the loop and
+    /// boxing each component on it (NAMES-1.7, DIAGNOSTICS-2.4, 2.5).
+    #[error("dependency cycle involving component '{label}'")]
+    CycleAt {
+        /// The component the cycle is named by.
+        label: String,
+        /// The references' macro nodes, each an error.
+        marks: Vec<crate::dast::NodeId>,
+        /// The other components on the loop, boxed with the one it names.
+        boxes: Vec<crate::dast::NodeId>,
+    },
     /// A reference's index has a form the core cannot plan.
     #[error(
         "index in '${0}' is not supported: a repeat, collect or point list takes a literal integer, an iteration index name (plus or minus a literal) or one reference to a cell; a point's coordinates and a list's points take a literal integer or one reference to a cell"

@@ -765,13 +765,6 @@ doenetML: <module name="g" xmin="$p"><moduleAttributes><number name="xmin">1</nu
 expect:
     diagnostics:
         - { level: error, marks: $p, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$p"'
-            - 'after the load: unexpected error doenet-e0005 at "<number name=\"xmin\">1</number>"'
 ```
 
 ```yaml case
@@ -786,12 +779,6 @@ expectedFailures:
         reason: "a circular dependency stops the document"
         fails:
             - "does not load: Error: Circular dependency involving these"
-    cells:
-        ref: "#3075"
-        reason: "one error, at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$m4.xmin"'
-            - 'after the load: unexpected error doenet-e0005 at "<module copy=\"$g\" name=\"m4\"'
 ```
 
 ```yaml case
@@ -800,13 +787,6 @@ doenetML: <math name="m">$m+1</math><p>a</p>
 expect:
     diagnostics:
         - { level: error, marks: $m, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$m"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"m\">$m+1</math>"'
 ```
 
 ```yaml case
@@ -823,13 +803,6 @@ doenetML: <number name="n">$n.value</number><p>a</p>
 expect:
     diagnostics:
         - { level: error, marks: $n.value, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$n.value"'
-            - 'after the load: unexpected error doenet-e0005 at "<number name=\"n\">$n.value</number>"'
 ```
 
 ```yaml case
@@ -845,14 +818,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$L[2]", code: doenet-e0005 }
         - { level: error, marks: "$L[1]", code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the list, not at each reference"
-        fails:
-            - 'after the load: no error at "$L[2]"'
-            - 'after the load: no error at "$L[1]"'
-            - 'after the load: unexpected error doenet-e0005 at "<list name=\"L\"><number>$L[2]</number>'
 ```
 
 ```yaml case

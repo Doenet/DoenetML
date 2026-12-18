@@ -85,8 +85,13 @@ impl Document {
         };
         let mut out = Vec::new();
         for (i, chain, reference) in chains.iter() {
-            let Some(&node) = chain.first() else { continue };
-            if shown_box(node) {
+            if chain.is_empty() {
+                continue;
+            }
+            // An error inside an element shown as a box (a reference on a
+            // cycle the element's box stands for, NAMES-1.7) is shown by
+            // that box.
+            if chain.iter().any(|&a| shown_box(a)) {
                 continue;
             }
             // The component made for the cause, else for the nearest

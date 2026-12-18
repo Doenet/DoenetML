@@ -251,7 +251,7 @@ impl Error {
             BadValue { .. } => "cells-bad-attribute-value",
             BadLiteralParam(_) => "cells-bad-literal-param",
             // composite-circular-dependency
-            Cycle(_) => "doenet-e0005",
+            Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
             BadIndex(_) => "cells-bad-index",
             NotIndexable(_) => "cells-not-indexable",
