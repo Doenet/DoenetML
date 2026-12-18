@@ -548,8 +548,10 @@ are one point group, and the others plain requests, in the same tick.
 other than the property it names, the core says so, and the API follows
 it: a circle's `center` (the center as a reference) is written as its
 numerical center, which is what a drag of the circle moves; one point of a
-ray moved alone asks for the other where it is. No consumer, adapter or
-renderer keeps such a rule (#3369).
+ray moved alone asks for the other where it is; a whole drag of a line
+given by a point and a slope writes its first point. Each type declares
+these beside its props (`drag { renames, anchors, rule }`, ADR 0125). No
+consumer, adapter or renderer keeps such a rule (#3369).
 
 **One item of a list.** A change with `index` writes that item of a list
 property alone (`{ prop: "vertices", index: 2, value: [x, y] }`, one vertex
@@ -564,10 +566,15 @@ request for `immediateValue`; Enter or leaving the input is a request for
 `value`. Authors can use either (`$mi.immediateValue` for a live preview,
 `$mi.value` for grading); half-typed math such as `x+` never reaches answers
 or graphs; uncommitted text is in the saved state and survives a reload;
-and no flag on the request is needed. Today the cells core makes them one
-cell, so typing commits (ADR 0045, `text_input.rs`); separating them is
-migration work for each typed input. The code editor already has both (ADR
-0118).
+and no flag on the request is needed. The cells core keeps them apart in a
+text input, a math input and a code editor (#3277; the code editor since
+ADR 0118), and the API runs the input's own actions: a request for
+`immediateValue` is its `updateImmediateValue`, which may be made when one
+for `value` may; a request for a text input's or a code editor's `value`
+is that edit typed and entered (`updateValue`), so an entry its value
+refuses snaps back, as Enter does. A math input's `value` is a plain write
+of its `expr`, as the bridge writes what is entered with its text. Which
+request runs which actions is the core's (`Built::write_actions`).
 
 **A drag is plain requests.** Mid-drag, the dragged position is the
 position, and each move is an ordinary request. Skipping saves and events
@@ -585,15 +592,30 @@ non-draggable point's coordinates, credit) is refused and listed in
 `refusedChanges` with the reason.
 
 **Which properties are writable.** Each element of the flat DAST carries
-`writable`, the list of its properties a consumer may request now. It
-replaces today's `action_names`, and a diff updates it when it changes (a
-point made `fixed` loses its coordinates). The schema says which properties
-of a type are ever writable, for tools that need to know before loading.
-A property is writable when its component's definition marks each of its
-cells interactive and no `fixed`, `fixLocation` or `fixAxes` holds it now;
-a read-only document has none. Where the items of a list differ (a
-polygon only some of whose vertices may be dragged), `writable` will say
-so per item, with the draggable flags holding what they govern (#3369). A
+`writable`, the list of its properties a consumer may request now, each an
+entry `{ prop, items?, whole?: false }`. It replaces today's `action_names`,
+and a diff updates it when it changes (a point made `fixed` loses its
+coordinates). The schema says which properties of a type are ever writable,
+for tools that need to know before loading. A property is writable when its
+component's definition marks each of its cells interactive, no `fixed`,
+`fixLocation` or `fixAxes` holds it now, and its drag flag lets it move; a
+read-only document has none. The drag flag is the one the current core's
+move actions read: one part moved alone (a vertex or an end written with
+`index`, a vector's `head` or `tail`) its own flag (`verticesDraggable`,
+`endpointsDraggable`, `headDraggable`, `tailDraggable`); more than one part
+of a component in one request, or a whole prop, `draggable`. A change a
+false flag forbids is refused as `notWritable`. Unlike a hold, a flag
+governs only requests on its own component, so an input bound to a
+non-draggable point still moves it.
+
+An entry `{ prop }` alone means the whole prop and each of its items may
+be written. Where a list's items differ, `items` lists those that may be
+written alone (from 1; `[]` for none), and `whole: false` says the whole
+may not be: a polygon with `verticesDraggable="false"` is
+`{ prop: "vertices", items: [] }`; one with `draggable="false"
+verticesDraggable` is `{ prop: "vertices", whole: false }`; one whose first
+vertex is a fixed point is `{ prop: "vertices", items: [2, 3], whole:
+false }` (#3369). A
 solution's `open` is writable only to
 close it: opening it is `revealSolution`, for its permission. A refused
 change's reason is `notWritable`, `fixed`, `fixLocation`, `readOnly` or
