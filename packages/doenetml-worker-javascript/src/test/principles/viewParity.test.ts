@@ -123,11 +123,11 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
         },
     ],
     [
-        "tags/mathInput.md: typing changes immediateValueChanged alone; an entry in a bound input changes the input it is bound to",
+        "tags/mathInput.md: typing changes immediateValueChanged alone; an input written back to, or set by an updateValue, isn't changed",
         {
             ref: "#3627",
             reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
-            fails: ["after step 1 (editMath): /elements/1/data/props/text"],
+            fails: ["after step 1 (editMath): /elements/2/data/props/text"],
         },
     ],
 ]);

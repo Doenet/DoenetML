@@ -334,8 +334,8 @@ any number of them; a list whose entries come from elsewhere takes the same numb
 through to where it comes from; a list whose whole content is one list passes the entry to it. An
 entry the list can't take (another count where it is fixed, more than `maxNumber`, a `<sequence>`,
 even one written `fixed="false"`, a `<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back
-whole, with no diagnostic. A binding the DoenetML shows at load can never take an entry is the
-warning at load of a binding that can never write (INTERACTION-1.1): one to a `fixed` list, a
+whole, with no diagnostic at the entry. A binding that the DoenetML shows can never take an entry gives,
+at load, the warning of a binding that can never write (INTERACTION-1.1): one to a `fixed` list, a
 `<sequence>` whose entries are fixed (INHERITANCE-2.3), a `<collect>`, a `<sort>` or a `<shuffle>`.
 A `<sequence fixed="false">` gives no warning, since an entry of it can be written on its own
 (INHERITANCE-2.3), though the list input's entry snaps back. Bound to one math, the input sees a
@@ -509,17 +509,19 @@ steps:
 ```
 
 ```yaml case
-name: a list input bound to a sort or a collect is a warning, and snaps back
+name: a list input bound to a sort, a collect or a shuffle is a warning, and snaps back
 doenetML: |
     <list name="l" type="math">2 1</list>
     <sort name="so">$l</sort><mathInput name="mso" list bindValueTo="$so"/>
     <group name="g"><math>1</math><math>2</math></group>
     <collect name="c" componentType="math" from="$g"/><mathInput name="mc" list bindValueTo="$c"/>
+    <shuffle name="sh">$l</shuffle><mathInput name="msh" list bindValueTo="$sh"/>
     <mathInput name="free"/>
 expect:
     diagnostics:
         - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
         - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+        - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
 steps:
     - do: typeMath
       name: mso
@@ -530,6 +532,17 @@ steps:
           diagnostics:
               - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
               - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
+    - do: typeMath
+      name: msh
+      value: 5,6
+      expect:
+          showsOf:
+              - { name: msh, shows: "[1, 2]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
     - do: typeMath
       name: free
       value: "1"
@@ -539,21 +552,24 @@ steps:
           diagnostics:
               - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
               - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
 expectedFailures:
     js:
         ref: "#3178"
-        reason: "no warning: the input snaps back silently"
+        reason: "no warning: the inputs snap back silently"
         fails:
             - 'no warning at "<mathInput name=\"mso\"'
             - 'no warning at "<mathInput name=\"mc\"'
+            - 'no warning at "<mathInput name=\"msh\"'
     cells:
         ref: "#3178"
-        reason: "no warning, an info at the sort's input; the collect's bare reference is an error (#3015)"
+        reason: "no warning at the sort's input, an info there; the shuffle's input has the warning twice, once for its value and once for its expression; the collect's bare reference is an error (#3015)"
         fails:
             - 'no warning at "<mathInput name=\"mso\"'
             - 'no warning at "<mathInput name=\"mc\"'
             - 'unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mso\"'
             - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
 ```
 
 ```yaml case
