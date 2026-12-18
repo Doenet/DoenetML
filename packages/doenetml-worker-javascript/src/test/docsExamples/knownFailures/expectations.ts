@@ -140,7 +140,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/mathInput.mdx#3fe5105af5": {
-            ref: "#3605, #3557",
+            ref: "#3630, #3557",
             reason: "the box shows the prefill in text notation; a blank in a prefill is a warning",
             fails: [
                 "after the load: shows",
@@ -232,7 +232,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/mathInput.mdx#a93b2341d0": {
-            ref: "#3605",
+            ref: "#3630",
             reason: "the input's box and value are not rounded to 10 digits",
             fails: ["after the load: shows", "after step 1 (drag): shows"],
         },

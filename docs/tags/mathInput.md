@@ -16,8 +16,8 @@ inputs among their cases; a statement here names the principle:
   (INTERACTION-2.2);
 - an entry never changes an object's dimension (INTERACTION-1.6), and an input bound to a list sets
   it as a whole (INTERACTION-1.7);
-- a math is one value: a plain math input refuses an entry with a comma outside brackets, with an
-  info, and `<mathInput list>` holds a list of maths (LISTS-1.7);
+- a math is one value: in a plain math input, an entry with a comma outside brackets is a blank,
+  with an info, and `<mathInput list>` holds a list of maths (LISTS-1.7);
 - a bare reference to an input is its value, not a second input, and an extend of it is the same
   input shown again (REFERENCES-1.3, REFERENCES-1.11, SAVING-2.2);
 - an edit typed and not entered is entered when the input isn't being edited: at a reload, when it
@@ -210,6 +210,61 @@ steps:
               - { ref: $f, value: "f'" }
 ```
 
+### mathInput.invalid: an entry that can't be read is a blank, and the box keeps it
+
+**Statement.** An entry that can't be read as a math (`a@`, `x~`, an unknown command such as
+`\bad{h}`) is a blank, `＿`: the value is a blank, while the box keeps what was typed until the reader
+changes it. There is no diagnostic: the reader's entry decided it. A bound input writes the blank to
+what it is bound to, as any entry, unless that value refuses a blank (a `<number>`,
+INTERACTION-1.1). An entry with a comma outside brackets, in a plain input, is a blank the same way,
+with an info (LISTS-1.7).
+
+```yaml case
+name: an entry that can't be read is a blank; the box keeps it
+doenetML: <mathInput name="mi"/><p name="p">$mi</p>
+expect: { shows: "[] ＿" }
+steps:
+    - do: typeMath
+      name: mi
+      value: a
+      expect: { shows: "[a] a" }
+    - do: typeMath
+      name: mi
+      value: a@
+      expect: { shows: "[a@] ＿" }
+    - do: typeMath
+      name: mi
+      value: ab+c
+      expect: { shows: "[ab+c] a b + c" }
+expectedFailures:
+    cells:
+        ref: "#3597"
+        reason: "the core API refuses an entry that can't be read: the input snaps back"
+        fails:
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
+name: a bound input writes the blank to what it is bound to
+doenetML: <math name="m">x</math><mathInput name="mi">$m</mathInput>
+expect: { shows: "x [x]" }
+steps:
+    - do: typeMath
+      name: mi
+      value: a@
+      expect: { shows: "＿ [a@]" }
+    - do: typeMath
+      name: mi
+      value: y
+      expect: { shows: "y [y]" }
+expectedFailures:
+    cells:
+        ref: "#3597"
+        reason: "the core API refuses an entry that can't be read: the input snaps back"
+        fails:
+            - "after step 1 (typeMath): shows"
+```
+
 ### mathInput.reading-settings: `splitSymbols`, `functionSymbols` and `parseScientificNotation` read the entry
 
 **Statement.** An entry is read with the input's `splitSymbols` (math.split-symbols),
@@ -217,7 +272,9 @@ steps:
 (math.scientific-notation), each with a math's default: a word is the product of its letters
 unless `splitSymbols="false"`, and one with a digit after its first letter is one symbol (`xy0`);
 `f` and `g` are functions unless `functionSymbols` lists the letters that are; and `E` is a letter
-unless `parseScientificNotation`. A reload reads what was entered with them again. They read a
+unless `parseScientificNotation`. They are written literally, as a math's are: written with a
+reference, each is an error at the attribute, and the input is read without it (TYPES-2.1).
+`unionFromU` is the same (mathInput.union-from-u). A reload reads what was entered with them again. They read a
 `prefill` written as text too (mathInput.prefill).
 
 ```yaml case
@@ -325,6 +382,31 @@ expectedFailures:
             - "after step 2 (typeMath): $mi2 is"
 ```
 
+```yaml case
+principle: TYPES-2.1
+name: a reading setting written with a reference is an error at the attribute
+doenetML: <booleanInput name="b"/><mathInput name="mi" unionFromU="$b"/><mathInput name="mj" splitSymbols="$b"/>
+expect:
+    diagnostics:
+        - { level: error, marks: unionFromU="$b", code: doenet-e0090 }
+        - { level: error, marks: splitSymbols="$b", code: doenet-e0090 }
+expectedFailures:
+    js:
+        ref: "#3629"
+        reason: "no error: each setting follows the boolean input"
+        fails:
+            - 'after the load: no error at "unionFromU=\"$b\""'
+            - 'after the load: no error at "splitSymbols=\"$b\""'
+    cells:
+        ref: "#3629"
+        reason: "unionFromU is unsupported (#2996), and splitSymbols written with a reference is an error at the whole input"
+        fails:
+            - 'after the load: no error at "unionFromU=\"$b\""'
+            - 'after the load: no error at "splitSymbols=\"$b\""'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" unionFromU'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mj\" splitSymbols'
+```
+
 ### mathInput.union-from-u: `unionFromU` reads a `U` standing apart as a union
 
 **Statement.** With `unionFromU`, a capital `U` standing apart (a space before it, and a space or a
@@ -377,7 +459,7 @@ expectedFailures:
 read: `removeStrings="$ %"` reads `$45.23` as `45.23` and `78%` as `78`, and a `$` or `%` is taken
 out whether it is written as is or escaped (`\$`, `\%`). A string may be several characters (`dx`),
 or a comma (`removeStrings=","` reads `12,345` as `12345`). Without it, `$` and `%` are units, and
-a comma left in makes a list, which a plain input refuses (LISTS-1.7). It applies to a
+a comma left in makes a list, which a plain input takes as a blank (LISTS-1.7). It applies to a
 `prefillLatex` too, which the box still shows as written (mathInput.prefill), and not to a
 `prefill`, which is read as a math first: `prefill="$10"` is the unit `$10`.
 
@@ -471,7 +553,8 @@ or leaving the input), or what it is bound to (INTERACTION-1.1); `immediateValue
 now, entered or not, and is the value again once it is entered or the value changes. A bound input
 writes what is entered, not what is typed (INTERACTION-1.1), and an action triggered with the input
 (`triggerWith="$mi"`) runs on an entry, not on a keystroke. An index reaches an entry of the value
-(`$mi[2]`, NAMES-1.3). An empty entry makes the value a blank,
+(`$mi[2]`, NAMES-1.3), and the value's properties are a math's (`numDimensions`, `x`, `y`,
+`vector`, `matrix`, `list`; math.entries). An empty entry makes the value a blank,
 and an entry may be a tuple of another size than the last. An input bound to another input's value
 takes what is entered there; one bound to its `immediateValue` takes what is typed there as it is
 typed, and an entry in it is written back to that input's value.
@@ -620,6 +703,31 @@ steps:
 ```
 
 ```yaml case
+name: the value has a math's properties
+doenetML: <mathInput name="mi" prefill="(1,2)"/><p name="p">$mi.numDimensions; $mi.x; $mi.y; $mi.vector; $mi.list</p>
+expect: { shows: "[(1, 2)] 2; 1; 2; (1, 2); 1, 2" }
+steps:
+    - do: typeMath
+      name: mi
+      value: (a,b,c)
+      expect: { shows: "[(a, b, c)] 3; a; b; (a, b, c); a, b, c" }
+    - do: typeMath
+      name: mi
+      value: xyz
+      expect: { shows: "[xyz] 1; x y z; ＿; x y z; x y z" }
+expectedFailures:
+    cells:
+        ref: "#2996"
+        reason: "a math input has no props vector and list; the box shows xyz in text notation (#3630)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unknown-prop at "$mi.vector"'
+            - 'unexpected error cells-unknown-prop at "$mi.list"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
 name: an action triggered with the input runs on an entry, not on a keystroke
 doenetML: <mathInput name="mi"/><number name="n">0</number><updateValue triggerWith="$mi" target="$n" newValue="$n+1"/>
 expect: { shows: "[] 0" }
@@ -646,11 +754,12 @@ expectedFailures:
             - "after step 3 (typeMath): shows"
 ```
 
-### mathInput.display: its display settings pass to its value, which keeps every digit
+### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
 
 **Statement.** A math input has a math's display settings (`displayDigits`, `displayDecimals`,
-`displaySmallAsZero`, `padZeros`, `avoidScientificNotation`; math.rounding), and they pass to `$mi`,
-`$mi.value` and `$mi.immediateValue` unless a math that reads them writes its own (VALUES-2.1); the
+`displaySmallAsZero`, `padZeros`, `avoidScientificNotation`; math.rounding), with its own defaults:
+10 significant digits, and `displaySmallAsZero` off. They pass to `$mi`, `$mi.value` and
+`$mi.immediateValue` unless a math that reads them writes its own (VALUES-2.1, PROPERTIES-1.1); the
 value keeps every digit, whatever is shown.
 
 ```yaml case
@@ -682,11 +791,43 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
 ```
 
-### mathInput.box: the box shows what was typed, and a value that changes from elsewhere
+```yaml case
+name: a math input shows 10 significant digits by default, and doesn't show a small number as zero
+doenetML: |
+    <mathInput name="a" prefill="123.4567891234"/>
+    <p name="p">$a|<math extend="$a" displayDigits="4" displayDecimals="2"/>|<math extend="$a" displaySmallAsZero/></p>
+expect:
+    shows: "[123.4567891] 123.4567891|123.46|123.4567891"
+steps:
+    - do: typeMath
+      name: a
+      value: "98765.4321876"
+      expect: { shows: "[98765.43219] 98765.43219|98765.43|98765.43219" }
+    - do: typeMath
+      name: a
+      value: "0.00000000000000004736286523434185"
+      expect:
+          showsOf:
+              - { name: p, shows: "4.736286523 10^{-17}|4.736 10^{-17}|0" }
+expectedFailures:
+    cells:
+        ref: "#3630"
+        reason: "a math's default rounding, and displaySmallAsZero on; the box isn't rounded"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): p shows"
+            - "after a save and reload: <p>"
+```
 
-**Statement.** The box shows what the reader types, as typed, while they type. When the value
-changes from elsewhere (a drag, another input, a constraint that adjusts what was entered), the box
-shows the new value.
+### mathInput.box: the box keeps what was typed, its numbers rounded, and shows a value that changes from elsewhere
+
+**Statement.** The box shows what the reader types, as typed, while they type. After an entry, it
+keeps what was typed, in the reader's notation, except that a number the input's display settings
+round is shown rounded (`345.15389319x` with `displayDigits="5"` is shown `345.15 x`;
+`0.0000000007` stays as typed). When the value changes from elsewhere (a drag, another input, a
+constraint that adjusts what was entered), the box shows the new value, rounded by the input's
+display settings (mathInput.display).
 
 ```yaml case
 name: when the value changes from elsewhere, the box shows it
@@ -703,6 +844,58 @@ steps:
       name: A
       to: [3.9, -8.4]
       expect: { shows: "[graph] [4]" }
+```
+
+```yaml case
+name: after an entry the box keeps what was typed, with a number its settings round shown rounded
+doenetML: |
+    <mathInput name="a" displayDigits="5"/>
+    <mathInput name="b"/>
+    <p name="p">$a|$b</p>
+expect: { shows: "[] [] ＿|＿" }
+steps:
+    - do: typeMath
+      name: a
+      value: 345.15389319x
+      expect: { shows: "[345.15 x] [] 345.15 x|＿" }
+    - do: typeMath
+      name: b
+      value: "0.0000000007"
+      expect: { shows: "[345.15 x] [0.0000000007] 345.15 x|7 10^{-10}" }
+    - do: typeMath
+      name: a
+      value: 345.14x
+      expect: { shows: "[345.14x] [0.0000000007] 345.14 x|7 10^{-10}" }
+expectedFailures:
+    cells:
+        ref: "#3630"
+        reason: "the box shows the value in text notation, unrounded"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+```
+
+```yaml case
+name: a value written from elsewhere is shown rounded by the input's settings
+doenetML: |
+    <mathInput name="a" displayDigits="5" prefill="3"/>
+    <graph><point name="P">($a, 1)</point></graph>
+expect: { shows: "[3] [graph]" }
+steps:
+    - do: drag
+      name: P
+      to: [7.936497798143, 1]
+      expect:
+          shows: "[7.9365] [graph]"
+          references:
+              - { ref: $a, value: 7.936497798143 }
+expectedFailures:
+    cells:
+        ref: "#3630"
+        reason: "the box isn't rounded by the input's display settings"
+        fails:
+            - "after step 1 (drag): shows"
 ```
 
 ### mathInput.hide-nan: a value that is `NaN` shows an empty box, unless `hideNaN="false"`
@@ -976,7 +1169,8 @@ expectedFailures:
 
 **Statement.** `<mathInput list>` takes a list: what is typed is split at commas outside brackets,
 each item read as an entry is, and the value is a list of maths (LISTS-1.7): `$mi[2]` is its second
-item, `$mi.numItems` counts them, and an empty input is a list of no items. A leading or trailing
+item, `$mi.numItems` counts them, `$mi.list` is the list itself, and an empty input is a list of
+no items. A leading or trailing
 ellipsis, `...` or `\ldots`, with or without a comma beside it, is an item `…`. `list` is written
 literally: written with a reference, it is an error at the attribute (TYPES-2.1). Bound to a list, it sets the list as a whole (INTERACTION-1.7). A plain input bound to
 a list is bound to a blank, with a warning at the reference that suggests `list` (LISTS-1.7).
@@ -997,6 +1191,25 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$mi.numItems"'
+            - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: list of a list input is its list
+doenetML: <mathInput name="mi" list prefill="1,2"/><p name="p">$mi.list|$mi</p>
+expect: { shows: "[1, 2] 1, 2|1, 2" }
+steps:
+    - do: typeMath
+      name: mi
+      value: x,y,z
+      expect: { shows: "[x, y, z] x, y, z|x, y, z" }
+expectedFailures:
+    cells:
+        ref: "#2996"
+        reason: "a math input has no prop list"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unknown-prop at "$mi.list"'
             - "after step 1 (typeMath): shows"
 ```
 

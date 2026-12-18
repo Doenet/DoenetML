@@ -1180,8 +1180,9 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   wrapper of one are each one argument. A `<group>` of several is not a value: given to a function
   it is a type mismatch, a blank with a warning; collect its maths into a list first. Too many or
   too few arguments is a warning, or an info when a value decides the count.
-- **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. A
-  plain `<mathInput>` refuses an entry with a comma outside brackets, with an info. On an `extend`,
+- **`<mathInput list>`** (written as a literal) holds a list of maths: `$mi[2]` is an entry. In a
+  plain `<mathInput>`, an entry with a comma outside brackets is a blank, with an info at the input;
+  the box keeps what was typed. On an `extend`,
   `list` can't be written (the extend is the same input); a `copy` decides it for itself, or keeps
   its source's.
 
@@ -1301,6 +1302,27 @@ steps:
       name: mi
       value: 1, 2
       expect: { shows: "[1, 2] 2" }
+```
+
+```yaml case
+name: a comma entry in a plain math input is a blank, with an info
+doenetML: <mathInput name="mi" prefill="3"/><p>$mi</p>
+expect: { shows: "[3] 3" }
+steps:
+    - do: typeMath
+      name: mi
+      value: 1,2
+      expect:
+          shows: "[1,2] ＿"
+          diagnostics:
+              - { level: info, marks: '<mathInput name="mi" prefill="3"/>', code: doenet-i0066 }
+expectedFailures:
+    cells:
+        ref: "#3597"
+        reason: "the core API refuses the entry: the input snaps back, with no info"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
