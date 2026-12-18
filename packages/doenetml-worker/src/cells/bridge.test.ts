@@ -2351,7 +2351,7 @@ describe("random selections, sequences, reordering and list operators", () => {
 
     it("draws a sort of texts and of maths as the text of its entries, and a joined text", async () => {
         const { texts } = await open(`
-<p><sort>pear apple fig</sort></p>
+<p><sort type="text">pear apple fig</sort></p>
 <p><sort type="math">z b a</sort></p>
 <p><sort asList="false" type="math">z b a</sort></p>
 <p><list type="text" name="tl">kiwi plum</list></p>
