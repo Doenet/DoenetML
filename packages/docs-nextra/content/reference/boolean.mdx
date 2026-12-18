@@ -444,17 +444,28 @@ steps:
       expect:
           shows: "[102] false [] false"
     - do: typeMath
+      name: mi1
+      value: "99.005"
+      expect:
+          shows: "[99.005] true [] false"
+    - do: typeMath
+      name: mi1
+      value: "98.99"
+      expect:
+          shows: "[98.99] false [] false"
+    - do: typeMath
       name: mi2
       value: "105"
       expect:
-          shows: "[102] false [105] true"
+          shows: "[98.99] false [105] true"
 ```
 
 
 
 The `allowedErrorInNumbers` attribute may be used to specify the 
 acceptable error of an approximate response when comparing numerical values. 
-By default, the error is specified as a fractional value.
+By default, the error is specified as a fraction of the larger of the two numbers,
+so the order they are compared in doesn't matter.
 
 ---
 
@@ -495,7 +506,7 @@ steps:
 ```
 
 To specify an allowed error with a specific numerical 
-value (rather than as a fraction of the correct response), use 
+value (rather than as a fraction of the larger number), use 
 the `allowedErrorIsAbsolute` attribute in combination 
 with the `allowedErrorInNumbers` attribute.
 
@@ -548,8 +559,19 @@ Use the `caseInsensitiveMatch` attribute if capitalization is not relevant for c
 <p>Compare two expressions with blanks</p>
 <p><mathInput name="mi" prefill="/x"><label>Expression with a blank</label></mathInput> = <math>/x</math></p>
 
-<p><boolean matchBlanks>$mi = /x</boolean></p>
-<p><boolean>$mi = /x</boolean></p>
+<p name="withMatchBlanks"><boolean matchBlanks>$mi = /x</boolean></p>
+<p name="withoutMatchBlanks"><boolean>$mi = /x</boolean></p>
+```
+
+```yaml expect
+expect:
+    showsOf:
+        - { name: withMatchBlanks, shows: "true" }
+        - { name: withoutMatchBlanks, shows: "false" }
+    diagnostics:
+        - { level: warning, marks: <math>/x</math> }
+        - { level: warning, marks: <boolean matchBlanks>$mi = /x</boolean> }
+        - { level: warning, marks: <boolean>$mi = /x</boolean> }
 ```
 
 

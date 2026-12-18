@@ -19,8 +19,9 @@ their cases; a statement here names the principle:
 - a reference read in its content acts as its value written there (VALUES-1.1), and what is written
   inside it is part of its value (VALUES-1.5);
 - membership and containment, and sets compared as sets, with a lone value never a set
-  (ANSWERS-1.6): a text is one value, never a set (boolean.compare-text), and an interval is the set
-  of the reals in it (boolean.intervals);
+  (ANSWERS-1.6): a list is the set of its entries (boolean.lists), an interval is the set of the
+  reals in it (boolean.intervals), and `∈` with a text on the right asks whether it occurs in the
+  text (boolean.compare-text);
 - a text is compared by its trimmed value, its runs of spaces one space (VALUES-2.10); an empty
   text is the empty string, which equals itself (VALUES-2.4);
 - an extend of a boolean is the same boolean, and an attribute written on it replaces the source's
@@ -35,11 +36,7 @@ their cases; a statement here names the principle:
   that can change (DIAGNOSTICS-2.2).
 
 Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
-`NaN`, of infinities or of complex numbers gives (#3501); with `allowedErrorInNumbers`, which of the
-two numbers the allowed error is a part of (#374); what an empty list equals, since a list of no
-entries could equal another, or be a blank, which equals nothing (VALUES-1.3); how a list of maths
-compares with one math (`<list>1</list> = 1`); and whether a list is a set in a membership or a
-containment (`1 ∈ <list>1 2</list>`).
+`NaN`, of infinities or of complex numbers gives (#3501).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean is the
 word `true` or `false`, and a reference check is a reference's exact `value`.
@@ -198,10 +195,15 @@ holds when `=` doesn't. Ordering a text against a number never holds (VALUES-1.4
 by side on one side of a comparison are one text, joined as written, as a `<text>`'s content is:
 `<text>hello</text> <text>there</text>` is `hello there`, and `<text>hello</text><text>there</text>`
 is `hellothere`. A text is one value, never split at commas: it equals a list of texts only when the
-list has exactly one entry, that text, so `<text>a, b</text>` doesn't equal a list of `a` and `b`. A
-text isn't a set, so `∈` with a text on the right is `false`, and `∉` `true`: `b ∈ abc`, with `abc` a
-text, is `false` (ANSWERS-1.6: a lone value never matches a set). Whether a text holds another is a
-pattern-matching tag's question, not a `<boolean>`'s.
+list has exactly one entry, that text, so `<text>a, b</text>` doesn't equal a list of `a` and `b`.
+`∈` with a text on the right holds when what is on the left occurs in the text, as a run of its
+characters, and `∉` when it doesn't: with `abc` a text, `b ∈ abc` and `ab ∈ abc` hold, and `ac ∈ abc`
+and `d ∈ abc` don't. Letter case counts unless `caseInsensitiveMatch` (boolean.case-insensitive):
+`B ∈ abc` holds only with it. This stands in for a way to ask whether a text holds a word, until
+there is one (#3555). With `⊂` or `⊃`, a text stays one entry, never split into its characters or
+words: `<text>b</text> ⊂ <text>abc</text>` and `<text>abc</text> ⊃ <text>b</text>` don't hold,
+`<text>hello</text> ⊂` a list of `there`, `hello` and `bye` holds, and `<text>hello there</text> ⊂`
+it doesn't.
 
 ```yaml case
 name: a text compares as text, and plain text beside it is a text
@@ -257,19 +259,29 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a text isn't a set, so membership in a text is false
+name: membership in a text asks whether it occurs in the text, following caseInsensitiveMatch
 doenetML: |
-    <p><boolean>b elementof <text>abc</text></boolean>|<boolean><text>b</text> elementof <text>abc</text></boolean>|<boolean>abc elementof <text>abc</text></boolean>|<boolean>b notelementof <text>abc</text></boolean>|<boolean>b elementof {a, b, c}</boolean></p>
-expect: { shows: "false|false|false|true|true" }
+    <p><boolean>b elementof <text>abc</text></boolean>|<boolean>ab elementof <text>abc</text></boolean>|<boolean><text>b</text> elementof <text>abc</text></boolean>|<boolean><text>b</text> elementof abc</boolean>|<boolean>abc elementof <text>abc</text></boolean>|<boolean>ac elementof <text>abc</text></boolean>|<boolean>d elementof <text>abc</text></boolean>|<boolean>b notelementof <text>abc</text></boolean>|<boolean>d notelementof <text>abc</text></boolean></p>
+    <p><boolean>B elementof <text>abc</text></boolean>|<boolean caseInsensitiveMatch>B elementof <text>abc</text></boolean>|<boolean caseInsensitiveMatch>B notelementof <text>abc</text></boolean>|<boolean caseInsensitiveMatch>D elementof <text>abc</text></boolean>|<boolean><text>b</text> subset <text>abc</text></boolean>|<boolean><text>abc</text> superset <text>b</text></boolean>|<boolean><text>b</text> notsubset <text>abc</text></boolean></p>
+expect: { shows: "true|true|true|true|true|false|false|false|true false|true|false|false|false|false|true" }
 expectedFailures:
-    js:
-        ref: "#3541"
-        reason: "a text holding another counts as membership: true|true|true|false|true"
-        fails:
-            - "after the load: shows"
     cells:
         ref: "#3541"
-        reason: "a text in a membership is unsupported: an error"
+        reason: "a text in a membership or a containment is unsupported: an error"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported at"
+```
+
+```yaml case
+name: with subset and superset a text is one entry
+doenetML: |
+    <p><boolean><text>hello</text> subset <list type="text">there hello bye</list></boolean>|<boolean><text>hello there</text> subset <list type="text">there hello bye</list></boolean>|<boolean><list type="text">there hello bye</list> superset <text>hello there</text></boolean>|<boolean><list type="text">there hello bye</list> superset <text>hello</text></boolean></p>
+expect: { shows: "true|false|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3536"
+        reason: "a list in a boolean is unsupported: an error"
         fails:
             - "after the load: shows"
             - "after the load: unexpected error cells-unsupported at"
@@ -484,11 +496,13 @@ expectedFailures:
 ### boolean.allowed-error: `allowedErrorInNumbers` lets numbers differ a little
 
 **Statement.** With `allowedErrorInNumbers`, two numbers match when they differ by at most that part
-of their size, so with `0.01`, `1.005 = 1` and `100.5 = 100` hold and `1.02 = 1` doesn't (which of
-the two numbers it is a part of is open: #374); with
+of the larger of them in size, so the order they are written in doesn't matter: with `0.01`,
+`1.005 = 1` and `100.5 = 100` hold and `1.02 = 1` doesn't, and `99.005 = 100` and `100 = 99.005`
+both hold, as `100.995 = 100` does, while `98.99 = 100` and `101.02 = 100` don't. With
 `allowedErrorIsAbsolute`, the allowed error is that amount, so `100.5 = 100` holds with `1` and not
-with `0.01`. The numbers in an expression match the same way (`1.005x = x`), but not the numbers in
-an exponent, unless `includeErrorInNumberExponents`: `x^2.01 = x^2` holds only with it.
+with `0.01`. In an expression each number is compared with its counterpart in the same way, so
+`1.005x = x` holds, and `1.0101x = x` and `x = 1.0101x` agree: both hold. The numbers in an exponent
+don't match this way unless `includeErrorInNumberExponents`: `x^2.01 = x^2` holds only with it.
 
 ```yaml case
 name: allowedErrorInNumbers, relative or absolute, and in exponents
@@ -500,6 +514,63 @@ expectedFailures:
     cells:
         ref: "#3535"
         reason: "allowedErrorInNumbers is ignored between numbers: false|false|false|false|false|false"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: the allowed error is a part of the larger number, so order doesn't matter
+doenetML: |
+    <mathInput name="i" prefill="99.005"/><p name="p"><boolean allowedErrorInNumbers="0.01">$i = 100</boolean>|<boolean allowedErrorInNumbers="0.01">100 = $i</boolean></p>
+expect:
+    showsOf:
+        - { name: p, shows: "true|true" }
+steps:
+    - do: typeMath
+      name: i
+      value: "100.995"
+      expect:
+          showsOf:
+              - { name: p, shows: "true|true" }
+    - do: typeMath
+      name: i
+      value: "98.99"
+      expect:
+          showsOf:
+              - { name: p, shows: "false|false" }
+    - do: typeMath
+      name: i
+      value: "101.02"
+      expect:
+          showsOf:
+              - { name: p, shows: "false|false" }
+expectedFailures:
+    js:
+        ref: "#374"
+        reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100"
+        fails:
+            - "after the load: p shows"
+    cells:
+        ref: "#374"
+        reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100"
+        fails:
+            - "after the load: p shows"
+```
+
+```yaml case
+name: in an expression each number is compared with its counterpart, in either order
+doenetML: |
+    <p><boolean allowedErrorInNumbers="0.01">1.0101x = x</boolean>|<boolean allowedErrorInNumbers="0.01">x = 1.0101x</boolean>|<boolean allowedErrorInNumbers="0.01">99.005x = 100x</boolean>|<boolean allowedErrorInNumbers="0.01">100x = 99.005x</boolean>|<boolean allowedErrorInNumbers="0.01">100.995 + x = 100 + x</boolean>|<boolean allowedErrorInNumbers="0.01">1.0203x = x</boolean>|<boolean allowedErrorInNumbers="0.01">x = 1.0203x</boolean>|<boolean allowedErrorInNumbers="0.01">98.99x = 100x</boolean></p>
+expect: { shows: "true|true|true|true|true|false|false|false" }
+expectedFailures:
+    js:
+        ref: "#374"
+        reason: "the allowed error is a part of the number on the left, so x = 1.0101x and 99.005x = 100x don't hold: true|false|false|true|true|false|false|false"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#374"
+        reason: "the allowed error is a part of the number on the left, so x = 1.0101x and 99.005x = 100x don't hold: true|false|false|true|true|false|false|false"
         fails:
             - "after the load: shows"
 ```
@@ -522,14 +593,21 @@ expectedFailures:
             - "unexpected error cells-unsupported-attribute"
 ```
 
-### boolean.lists: lists compare entry by entry, in order unless told otherwise
+### boolean.lists: lists compare entry by entry, in order unless told otherwise, and are sets in a membership
 
-**Statement.** Two lists with entries are equal when they have the same number of entries and each entry equals
+**Statement.** Two lists are equal when they have the same number of entries and each entry equals
 the one in its place, compared as its type compares (maths as maths, texts as texts, booleans as
 booleans): `<list>1 2</list>` equals `<list>1, 2</list>` and a `<sequence>` from 1 to 2, not
-`<list>2 1</list>`, and an empty list doesn't equal a list of one. Order doesn't count when one of the
-lists is `unordered`, or the boolean has `unorderedCompare`, which also compares a tuple's entries
-in any order: `(1,2) = (2,1)` holds with it. This is how an answer compares a list (ANSWERS-1.8).
+`<list>2 1</list>`; two empty lists are equal, and an empty list doesn't equal a list of one. A list
+of one entry equals that entry: `<list>1</list> = 1` holds, and `<list>1 2</list> = 1` doesn't.
+Order doesn't count when one of the lists is `unordered`, or the boolean has `unorderedCompare`,
+which also compares a tuple's entries in any order: `(1,2) = (2,1)` holds with it. This is how an
+answer compares a list (ANSWERS-1.8). In a membership or a containment, a list is the set of its
+entries (ANSWERS-1.6): `x ∈` a list holds when `x` equals one of its entries, so
+`1 ∈ <list>1 2</list>` holds and `3 ∈ <list>1 2</list>` doesn't, and an entry of a list of texts is
+matched whole, so `b ∈` a list whose one entry is `abc` doesn't hold; `<list>1</list> ⊂ <list>1 2</list>`
+holds, as `<list>2 1 1</list> ⊂ <list>1 2</list>` does, and `<list>1 3</list> ⊂ <list>1 2</list>`
+doesn't.
 
 ```yaml case
 name: lists compare entry by entry, in order unless one is unordered
@@ -544,6 +622,27 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "unexpected error cells-unsupported at"
+```
+
+```yaml case
+name: two empty lists are equal, a list of one equals its entry, and a list is a set in a membership
+doenetML: |
+    <p><boolean><list></list> = <list></list></boolean>|<boolean><list type="text"></list> = <list type="text"></list></boolean>|<boolean><list>1</list> = 1</boolean>|<boolean>1 = <list>1</list></boolean>|<boolean><list>1</list> = <math>1</math></boolean>|<boolean><list>1</list> = <number>1</number></boolean>|<boolean><list>1</list> = 2</boolean>|<boolean><list>1 2</list> = 1</boolean>|<boolean><list></list> = <list>1</list></boolean></p>
+    <p><boolean>1 elementof <list>1 2</list></boolean>|<boolean><math>1</math> elementof <list>1 2</list></boolean>|<boolean>2x elementof <list>x+x y</list></boolean>|<boolean>1 elementof <sequence from="1" to="2"/></boolean>|<boolean>3 elementof <list>1 2</list></boolean>|<boolean>3 notelementof <list>1 2</list></boolean>|<boolean>1 elementof <list></list></boolean>|<boolean>abc elementof <list type="text">abc def</list></boolean>|<boolean>b elementof <list type="text">abc</list></boolean></p>
+    <p><boolean><list>1</list> subset <list>1 2</list></boolean>|<boolean><list>2 1 1</list> subset <list>1 2</list></boolean>|<boolean><list>1 2</list> superset <list>2</list></boolean>|<boolean>{1} subset <list>1 2</list></boolean>|<boolean><list>1 2</list> subset {1,2,3}</boolean>|<boolean><list>1 3</list> subset <list>1 2</list></boolean>|<boolean><list>1 3</list> notsubset <list>1 2</list></boolean>|<boolean><list type="text">a b</list> subset <list type="text">b c a</list></boolean></p>
+expect: { shows: "true|true|true|true|true|true|false|false|false true|true|true|true|false|true|false|true|false true|true|true|true|true|false|true|true" }
+expectedFailures:
+    js:
+        ref: "#3556"
+        reason: "two empty lists aren't equal, and membership in a list of texts matches part of an entry"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3536"
+        reason: "a list in a boolean is unsupported: an error"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
