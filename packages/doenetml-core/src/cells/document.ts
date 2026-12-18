@@ -94,6 +94,21 @@ const DEFAULT_FLAGS: Required<
     readOnly: defaultFlags.readOnly,
 };
 
+/**
+ * A flat DAST read (`getFlatDast`) on a document made with
+ * `render: false`, which builds none. A caller that needs the flat DAST
+ * creates its document with `render: true`.
+ */
+export class NotRenderedError extends Error {
+    readonly code = "notRendered";
+    constructor() {
+        super(
+            "The document was created with `render: false`, so it has no flat DAST; create it with `render: true` to read one.",
+        );
+        this.name = "NotRenderedError";
+    }
+}
+
 /** How the message of a fatal result, a panic in the cells core, begins. */
 export const FATAL_PREFIX = "The cells core stopped:";
 
@@ -925,14 +940,12 @@ export class CellsDocument implements DoenetDocument {
     /** The flat DAST the core's view holds (ADR 0120, step 5), as the API
      * sends it. */
     _coreFlatDast(bridge: CellsBridge): FlatDastRoot {
-        let json = bridge.core.view_flat_dast_json();
-        if (!json) {
-            // A document that does not render keeps no view until one is
-            // asked for; from then on each tick keeps it.
-            this._enableView(bridge);
-            json = bridge.core.view_flat_dast_json();
-        }
-        return JSON.parse(json!) as FlatDastRoot;
+        // A document made with `render: false` keeps no view, and a read
+        // does not turn one on.
+        if (!this._render) throw new NotRenderedError();
+        const json = bridge.core.view_flat_dast_json();
+        if (!json) throw Error("The core's view is not enabled.");
+        return JSON.parse(json) as FlatDastRoot;
     }
 
     /** `e` with the props a request may change, which the core's view

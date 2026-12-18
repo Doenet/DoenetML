@@ -6,7 +6,10 @@
  * headless.ts`), which it replaces in step 7, is no longer run by them.
  *
  * Every call goes through a `DoenetDocument` made with `render: false`, so
- * every property is computed and read. A renderer action becomes the
+ * every property is computed and read. Such a document has no flat DAST,
+ * so `getFlatDast` reads a second one made with `render: true` when first
+ * asked: it replays every call the first was given, and from then on is
+ * given each one too. A renderer action becomes the
  * request or the verb it means; the translation is the adapter's, not the
  * API's, which has no renderer actions (ADR 0120, Decision 4).
  *
@@ -78,8 +81,12 @@ export async function createCellsApiHeadlessCoreFactory({
         async create(options) {
             const doc = core.createDocument({ render: false });
             try {
-                return await createCore(doc, options, dataFormatVersion, () =>
-                    core.createDocument({ render: false }),
+                return await createCore(
+                    doc,
+                    options,
+                    dataFormatVersion,
+                    () => core.createDocument({ render: false }),
+                    () => core.createDocument({ render: true }),
                 );
             } catch (e) {
                 doc.dispose();
@@ -102,8 +109,23 @@ function failed(result: CallResult): Error {
         : Error(message);
 }
 
+/** The calls that change a document, which its rendering copy is given too. */
+const CHANGES = new Set<string>([
+    "load",
+    "request",
+    "submit",
+    "trigger",
+    "revealSolution",
+    "grantSolutionView",
+    "setFlags",
+    "setLocale",
+    "setVariant",
+    "loadState",
+    "setTime",
+]);
+
 async function createCore(
-    doc: DoenetDocument,
+    reading: DoenetDocument,
     {
         doenetML,
         variantIndex = 1,
@@ -113,7 +135,40 @@ async function createCore(
     }: HeadlessCoreOptions,
     dataFormatVersion: string,
     newDocument: () => DoenetDocument,
+    newRenderingDocument: () => DoenetDocument,
 ): Promise<HeadlessCore> {
+    /** The document that renders, made at the first flat DAST read. */
+    let rendering: DoenetDocument | undefined;
+    /** Each change made before it was, to replay into it. */
+    const changes: ((d: DoenetDocument) => unknown)[] = [];
+    /** `reading`, each change also made to `rendering`, or kept for it. */
+    const doc = new Proxy(reading, {
+        get(target, prop) {
+            const value = Reflect.get(target, prop) as unknown;
+            if (typeof value !== "function") return value;
+            if (typeof prop !== "string" || !CHANGES.has(prop)) {
+                return value.bind(target);
+            }
+            return (...args: unknown[]) => {
+                const result = value.apply(target, args) as unknown;
+                const change = (d: DoenetDocument) =>
+                    (d as unknown as Record<string, Function>)[prop](...args);
+                if (rendering) change(rendering);
+                else changes.push(change);
+                return result;
+            };
+        },
+    });
+    /** The document that renders, given every change `doc` was. Its
+     * components are numbered as `doc`'s, as the same calls made them. */
+    function rendered(): DoenetDocument {
+        if (!rendering) {
+            rendering = newRenderingDocument();
+            for (const change of changes) change(rendering);
+            changes.length = 0;
+        }
+        return rendering;
+    }
     const apiFlags: Flags = {};
     for (const name of API_FLAGS) {
         if (flags[name] !== undefined) {
@@ -294,19 +349,21 @@ async function createCore(
 
         async getFlatDast() {
             live();
-            return toHeadlessFlatDast(doc.getFlatDast());
+            return toHeadlessFlatDast(rendered().getFlatDast());
         },
 
         async getAnswers() {
             live();
             const now = submittedNow();
-            const elements = doc.getFlatDast().elements;
             return doc.getAnswers().map((answer): HeadlessAnswer => {
                 // A component's index is its element's id (ADR 0120).
-                const element = elements[answer.component];
-                const componentType =
-                    types.get(answer.component) ??
-                    (element?.type === "element" ? element.name : "answer");
+                let componentType = types.get(answer.component);
+                if (componentType === undefined) {
+                    const element =
+                        rendered().getFlatDast().elements[answer.component];
+                    componentType =
+                        element?.type === "element" ? element.name : "answer";
+                }
                 types.set(answer.component, componentType);
                 return {
                     componentIdx: answer.component,
@@ -381,7 +438,8 @@ async function createCore(
         async terminate() {
             if (terminated) return;
             terminated = true;
-            doc.dispose();
+            reading.dispose();
+            rendering?.dispose();
         },
     };
 }

@@ -145,7 +145,10 @@ export interface DoenetDocument {
 
     /** The variant loaded, and how many there are. */
     readonly variant: Variant;
-    /** The whole flat DAST as it is now. */
+    /**
+     * The whole flat DAST as it is now. On a document made with
+     * `render: false` it throws a `NotRenderedError`, and builds nothing.
+     */
     getFlatDast(): FlatDastRoot;
     /** Resolve a path from the root, or from `origin`. */
     resolvePath(path: string | FlatPath, origin?: ComponentIdx): PathResolution;
@@ -203,6 +206,7 @@ export interface DocumentAnalysis {
 }
 
 export { loadCore, type LoadCoreOptions } from "./cells/core";
+export { NotRenderedError } from "./cells/document";
 export {
     createCellsApiHeadlessCoreFactory,
     type CellsApiHeadlessCoreFactoryOptions,
