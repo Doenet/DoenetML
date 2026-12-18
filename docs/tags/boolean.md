@@ -944,18 +944,11 @@ expectedFailures:
             - "after step 4 (typeText): shows"
     cells:
         ref: "#3552"
-        reason: "the input reads the boolean's value as the id of a text, so it shows nothing for false; an entered text writes its own id into the boolean, so any text but the empty one makes it true, which shows as false (only 1 shows as true), and a reload reads that id as other texts of the document run together"
+        reason: "a boolean bound into a text input is not converted, so the input is refused"
         fails:
             - "after the load: shows"
-            - "after step 1 (typeText): shows"
-            - "after step 2 (typeText): $b is"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
-            - "after step 5 (typeText): shows"
-            - "after step 6 (typeText): shows"
-            - "after step 7 (typeText): shows"
-            - "after step 8 (typeText): shows"
-            - "after a save and reload: <document>"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -997,10 +990,9 @@ expectedFailures:
             - "after step 2 (typeText): $b is"
     cells:
         ref: "#3552"
-        reason: "an entered text writes its own id into the boolean, so any text but the empty one makes it true: verdadero and TRUE pass, sí is taken and falso gives true, and a reload reads that id as other texts of the document run together (#3552); lang is not read on a document (#3537)"
+        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552), and lang is not read on a document (#3537)"
         fails:
-            - "after step 1 (typeText): $b is"
-            - "after step 3 (typeText): $b is"
-            - "after a save and reload: <document>"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
             - "unexpected error cells-unsupported-attribute"
 ```

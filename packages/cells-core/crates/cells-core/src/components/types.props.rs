@@ -415,6 +415,8 @@ impl ComponentType {
                 ("collapsible", Is(Boolean)),
                 ("openState", Is(Boolean)),
                 ("notCollapsible", Is(Boolean)),
+                // Always the missing value: a proof takes no number.
+                ("sectionNumber", Is(Text)),
             ],
             Cascade => &[
                 ("numCompleted", Is(Integer)),

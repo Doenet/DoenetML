@@ -373,12 +373,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <math>2</math>, code: doenet-w0205 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math>2</math>"'
 ```
 
 ```yaml case
@@ -391,12 +385,6 @@ expect:
           marks: $t
           quotes: [$t]
           code: doenet-w0205
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "$t"'
 ```
 
 ```yaml case
@@ -688,12 +676,6 @@ expect:
         - level: warning
           marks: <section weight="2"><answer><mathInput/><award><when>true</when></award></answer></section>
           code: doenet-w0254
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<section weight=\"2\"><answer><'
 ```
 
 ```yaml case
@@ -816,12 +798,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ```yaml case
@@ -831,12 +807,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise

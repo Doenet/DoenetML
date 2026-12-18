@@ -109,7 +109,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     }
-    let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries);
+    let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, false);
     let ops = operands_of(ctx, entries, pieces)?;
     let mode = mode_of(ty, &ops)?;
     if mode == Mode::Point {

@@ -17,9 +17,11 @@ use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+mod analysis;
 mod host;
 mod panic;
 mod positions;
+pub use analysis::Analysis;
 pub use panic::{install_panic_hooks, take_last_panic_message};
 
 /// Every diagnostic of a document, as a JSON array, from one build through
@@ -105,8 +107,9 @@ pub struct Core {
     /// The flat DAST a viewer is sent (ADR 0120, step 5), once
     /// `view_enable` asks for one: each tick then updates it.
     view: Option<cells_core::view::View>,
-    /// The last tick's change to the view's flat DAST, as JSON.
-    last_view_diff: Option<String>,
+    /// The change to the view's flat DAST since it was last taken: the
+    /// ticks', merged.
+    last_view_diff: Option<cells_core::api::FlatDastDiff>,
 }
 
 #[wasm_bindgen]
@@ -686,9 +689,13 @@ impl Core {
     /// One tick, its outcome recorded for the rebuild getters.
     fn act(&mut self, tick: impl FnOnce(&mut Document) -> cells_core::TickOutcome) -> Vec<u32> {
         let tick = tick(&mut self.doc);
-        self.last_view_diff = self.view.as_mut().map(|view| {
-            serde_json::to_string(&view.after_tick(&self.doc, &tick)).unwrap_or_default()
-        });
+        if let Some(view) = self.view.as_mut() {
+            let diff = view.after_tick(&self.doc, &tick);
+            self.last_view_diff = Some(match self.last_view_diff.take() {
+                Some(earlier) => view.merge_diffs(earlier, diff),
+                None => diff,
+            });
+        }
         self.last_rebuilt = tick.rebuilt;
         self.last_rebuild_error = tick.rebuild_error;
         self.last_rebuild_diagnostic = tick
@@ -1339,6 +1346,7 @@ impl Core {
             words,
             salt,
         ));
+        self.last_view_diff = None;
         Ok(())
     }
 
@@ -1350,10 +1358,12 @@ impl Core {
     }
 
     /// What the ticks since the last call changed in the view's flat
-    /// DAST, as the API's `FlatDastDiff` JSON, the latest tick's; none
-    /// when no tick ran or without a view.
+    /// DAST, as the API's `FlatDastDiff` JSON, every tick's since it was
+    /// last taken, merged; none when no tick ran or without a view.
     pub fn view_take_diff_json(&mut self) -> Option<String> {
-        self.last_view_diff.take()
+        self.last_view_diff
+            .take()
+            .and_then(|d| serde_json::to_string(&d).ok())
     }
 
     /// The tags of the types the view describes as the bridge does, as a

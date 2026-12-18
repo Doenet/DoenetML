@@ -714,11 +714,54 @@ fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
     ] {
         for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
             let (codes, plans) = error_codes_and_plans(&src);
-            assert_eq!(codes, ["cells-banned", "cells-boxed-referent"], "{src}");
+            assert_eq!(codes, ["cells-boxed-referent", "doenet-e0090"], "{src}");
             assert_eq!(plans, 1, "{src}");
             let doc = load(&src).unwrap();
             assert_eq!(doc.value("l", "slope"), None, "{src}");
             assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
         }
+    }
+}
+
+/// DIAGNOSTICS-2.3: an error about an attribute names it, so a viewer
+/// marks the attribute, not its element: one read as written that holds a
+/// reference (`doenet-e0090`), and a `<variantControl>`'s (CHOICES-2.9).
+#[test]
+fn an_error_about_an_attribute_names_it() {
+    for (src, code, attribute) in [
+        (
+            r#"<text name="p">x</text><sort sortByProp="$p"><point>(2,1)</point><point>(1,2)</point></sort>"#,
+            "doenet-e0090",
+            "sortByProp",
+        ),
+        (
+            r#"<text name="t">text</text><select type="$t">a b</select>"#,
+            "doenet-e0090",
+            "type",
+        ),
+        (
+            r#"<variantControl numVariants="3" variantsToInclude=""/><p>hi</p>"#,
+            "doenet-e0072",
+            "variantsToInclude",
+        ),
+        (
+            r#"<variantControl numVariants="3" variantNames="a b a"/><p>hi</p>"#,
+            "doenet-e0086",
+            "variantNames",
+        ),
+        (
+            r#"<variantControl numVariants="$n"/><number name="n">3</number><p>hi</p>"#,
+            "doenet-e0085",
+            "numVariants",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .map(|d| (d.code, d.attribute.as_deref()))
+            .collect();
+        assert_eq!(found, [(code, Some(attribute))], "{src}");
     }
 }

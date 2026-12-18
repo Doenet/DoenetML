@@ -232,6 +232,13 @@ impl AggregateTree for Stamp<'_> {
         )
     }
 
+    fn const_of(&self, c: Comp, prop: usize) -> Option<f64> {
+        match self.plan_props(c).and_then(|props| props.get(prop)) {
+            Some(Source::Leaf(Leaf::Const(v))) => Some(*v),
+            _ => None,
+        }
+    }
+
     fn follows_counts_of(&self, c: Comp) -> bool {
         self.follows_counts(c)
     }

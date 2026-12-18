@@ -1019,6 +1019,10 @@ pub struct Numbered {
     /// The 0/1 constant prop that says its sectioning children are the
     /// items of its list (a `<problems>`); never without one.
     pub as_list: Option<usize>,
+    /// Whether, by its `label`, it is a titled block (`<definition>`,
+    /// `<example>`, `<aside>`), numbered on the blocks' counter, not
+    /// among the sections (PROPERTIES-2.2).
+    pub block: fn(usize) -> bool,
 }
 
 /// What a type that is neither numbered nor structure is to the two

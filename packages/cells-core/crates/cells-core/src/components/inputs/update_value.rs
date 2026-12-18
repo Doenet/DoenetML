@@ -3,6 +3,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::values::list::Joined;
 use crate::document::ActionView;
 use crate::error::Result;
 use crate::program::Post;
@@ -64,12 +65,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
     // over a value (its own pieces, a list input's), through that value,
     // any count.
-    let over_value = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
-        ctx.reference_type(p)
-            .ok()
-            .flatten()
-            .is_some_and(crate::components::values::over_value::is_over_value)
-    };
     let list_target = match &attrs.target {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
             .operand_expr(source)
@@ -118,6 +113,42 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .map(|id| Source::Flow(Flow::MathHandle(id, Post::None))),
         _ => None,
     };
+    // True or false for a number target is no number it can take
+    // (ACTIONS-1.1, TYPES): a warning at load (`doenet-w0203`), and the
+    // click changes nothing.
+    let boolean_for_number = kind == Some(ValueKind::Number)
+        && attrs.r#type.is_none()
+        && attrs.newValue.as_ref().is_some_and(|v| match &v.value {
+            ChildValue::Text { text, .. } => {
+                let t = text.trim();
+                t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("false")
+            }
+            ChildValue::Reference(_) | ChildValue::Blank => false,
+            _ => reads_as_condition(ctx, &v.nodes),
+        });
+    if boolean_for_number {
+        let source = match attrs.newValue.as_ref().map(|v| &v.value) {
+            Some(ChildValue::Text { text, .. }) => text.trim().to_string(),
+            _ => "its newValue".to_string(),
+        };
+        ctx.warn_with(
+            "doenet-w0203",
+            &format!("`{source}` is true or false, not a number, so the <updateValue> can't set its number target to it: a click changes nothing. Write a number, such as `1` or `0`."),
+            &[
+                ("reason", "booleanAsNumber".into()),
+                ("form", "literal".into()),
+                ("source", source.clone()),
+            ],
+        );
+    }
+    // Refused, its click writes the target the value it has: nothing
+    // changes, and nothing is dropped.
+    let refused = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if boolean_for_number => {
+            Some(Wire::from(Source::reference(*p)))
+        }
+        _ => None,
+    };
     let target = match attrs.target {
         Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
         target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
@@ -127,13 +158,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         Post::None
     };
-    let new_value = new_value(
-        ctx,
-        attrs.newValue,
-        attrs.r#type.as_deref(),
-        target_expr.is_some().then_some(post),
-        &mut wiring,
-    )?;
+    let new_value = match refused {
+        Some(own) => own,
+        None => new_value(
+            ctx,
+            attrs.newValue,
+            attrs.r#type.as_deref(),
+            target_expr.is_some().then_some(post),
+            &mut wiring,
+        )?,
+    };
     let target_expr = target_expr.map_or_else(Wire::absent, Wire::from);
     wiring.set_planned(Planned {
         target,
@@ -147,6 +181,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         targetExpr: target_expr,
     });
     Ok(wiring)
+}
+
+/// Whether reference `p` names a list over a value (its own pieces, a list
+/// input's), set and read as that value, any count (ACTIONS-1.4).
+fn over_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    ctx.reference_type(p)
+        .ok()
+        .flatten()
+        .is_some_and(crate::components::values::over_value::is_over_value)
 }
 
 /// A list target's `newValue`, read as a list (ACTIONS-1.4): another
@@ -172,11 +215,38 @@ fn list_new_value(
             .map(|(k, piece)| ListEntry::Text(k as u32, piece))
             .collect(),
         ChildValue::Blank => return Ok(Wire::absent()),
+        // Text and references, read as a list's children are: `$l 4` is
+        // `$l`'s entries and then 4. Set as a whole, a list among them is
+        // its items as they are when the value is set, any count.
+        ChildValue::Math if list => {
+            let mut parts = Vec::new();
+            for piece in ctx.list_pieces(&v.nodes)? {
+                match piece {
+                    // A list over a value (its own, a list input's) is that
+                    // value, whose items join.
+                    ListPiece::Reference(p) if over_value(ctx, p) => {
+                        let id = ctx.operand_expr(&Source::reference(p)).ok_or_else(|| {
+                            crate::error::Error::Unsupported(
+                                "a list with no value in a list's new value".into(),
+                            )
+                        })?;
+                        parts.push(Joined::Value(Source::Flow(Flow::MathHandle(
+                            id,
+                            Post::None,
+                        ))));
+                    }
+                    other => parts.extend(
+                        ctx.list_entries(vec![other], f64::INFINITY)?
+                            .into_iter()
+                            .map(Joined::Entry),
+                    ),
+                }
+            }
+            return crate::components::values::list::joined_op(ctx, wiring, parts);
+        }
         ChildValue::Math => {
-            return Err(crate::error::Error::Unsupported(
-                "a list's new value of text and references: write the list it is and reference it"
-                    .into(),
-            ));
+            let pieces = ctx.list_pieces(&v.nodes)?;
+            ctx.list_entries(pieces, f64::INFINITY)?
         }
     };
     crate::components::values::list::entries_op(ctx, wiring, &entries, list)

@@ -1012,8 +1012,9 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// rise of the 0/1 prop `p` presses it ([`super::Triggers`], ADR 0042),
 /// and `numbered:
 /// Titled(include, label, f)` how a number and title read
-/// ([`super::Numbered`]), `Titled(include, label, f, item, asList)` with
-/// the props saying it is a list item and its children are (ADR 0054); `counted: Figures(number)` or `counted:
+/// ([`super::Numbered`]), `Titled(include, label, f, item, asList, block)` with
+/// the props saying it is a list item and its children are (ADR 0054),
+/// and whether its label makes it a titled block (PROPERTIES-2.2); `counted: Figures(number)` or `counted:
 /// Footnotes` the document-wide counter it takes a number from, and the
 /// prop saying whether it does ([`super::Counted`], ADR 0044). `submit: Copies(response, submitted)` says
 /// what an answer's response is, for what reads one ([`super::Submit`]).
@@ -1774,15 +1775,17 @@ macro_rules! component {
             title: $title,
             list_item: None,
             as_list: None,
+            block: $crate::components::define::always_block,
         }
     };
-    (@numbered Titled($include:ident, $label:ident, $title:path, $item:ident, $aslist:ident)) => {
+    (@numbered Titled($include:ident, $label:ident, $title:path, $item:ident, $aslist:ident, $block:path)) => {
         $crate::components::Numbered {
             include_parent: $crate::components::define::at(PROPS, stringify!($include)),
             label: $crate::components::define::at(PROPS, stringify!($label)),
             title: $title,
             list_item: Some($crate::components::define::at(PROPS, stringify!($item))),
             as_list: Some($crate::components::define::at(PROPS, stringify!($aslist))),
+            block: $block,
         }
     };
     // What `extend="$x.prop"` makes of the value.
@@ -2229,3 +2232,8 @@ macro_rules! component {
     };
 }
 pub(crate) use component;
+
+/// A titled type that is a block whatever its `label` (an `<aside>`).
+pub(crate) fn always_block(_label: usize) -> bool {
+    true
+}
