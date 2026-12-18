@@ -1876,12 +1876,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the bridge reads a cell no component marks rendered (math.hide)"
-        fails:
-            - "after the load: Error: the cells bridge read cell 48 (math.hide), which no"
 ```
 
 ```yaml case

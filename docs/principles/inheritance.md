@@ -2473,7 +2473,11 @@ expect: { shows: "8.5|8.5|8.5204|8.5|9|9|8.520385|1.54 * 10^(-17)|1.54 * 10^(-17
 **Rule.** An object's label is the first of these that exists:
 1. its `<label>` child;
 2. a label the reader wrote;
-3. its name, if `labelIsName`;
+3. its name, if `labelIsName`, split into words as camel case is: a word starts before a capital
+   that follows a lowercase letter or a digit, and before the last capital of a run of capitals that
+   a lowercase letter follows; `_` and `-` separate words and aren't shown; a letter and the digit
+   after it are never split; letter case is kept, so `AnInput` is labeled `An Input`, `my_input`
+   `my input`, `ABCdef` `AB Cdef` and `x2Go` `x2 Go` (#3621);
 4. for a list entry, the label of the component it came from;
 5. for a reference or a copy, its source's label.
 
@@ -2500,7 +2504,7 @@ with several children is refused: INTERACTION-2.2.
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
 **Status.** Known violations: #3206 (`$P.label` of a point labelled by `labelIsName` shows nothing
-in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input).
+in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
 
 **Cases.**
 
@@ -2585,6 +2589,57 @@ expectedFailures:
         reason: "$l of an input's label shows nothing"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: an input's label is its label child, or its name with labelIsName, and an extend shows its source's
+doenetML: <textInput name="ti"><label>Type something</label></textInput><textInput name="color" labelIsName/><booleanInput name="agree"><label>I agree</label></booleanInput><booleanInput name="again" extend="$agree"/>
+expect:
+    shows: "[] [] [false] [false]"
+    references:
+        - { ref: $ti.label, value: Type something }
+        - { ref: $color.label, value: color }
+        - { ref: $agree.label, value: I agree }
+        - { ref: $again.label, value: I agree }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "no label property from labelIsName, nor on an extend"
+        fails:
+            - "after the load: $color.label is"
+            - "after the load: $again.label is"
+```
+
+```yaml case
+name: labelIsName splits a name into words as camel case is, and at an underscore
+doenetML: <booleanInput name="AnInput" labelIsName/><booleanInput name="my_input" labelIsName/><booleanInput name="snake_Case_x" labelIsName/><booleanInput name="ABCdef" labelIsName/><booleanInput name="aBC" labelIsName/><booleanInput name="x2Go" labelIsName/>
+expect:
+    shows: "[false] [false] [false] [false] [false] [false]"
+    references:
+        - { ref: $AnInput.label, value: An Input }
+        - { ref: $my_input.label, value: my input }
+        - { ref: $snake_Case_x.label, value: snake Case x }
+        - { ref: $ABCdef.label, value: AB Cdef }
+        - { ref: $aBC.label, value: a BC }
+        - { ref: $x2Go.label, value: x2 Go }
+expectedFailures:
+    js:
+        ref: "#3636"
+        reason: "split before every capital, some words lowercased: A B Cdef, a b c, x2 go"
+        fails:
+            - "after the load: $ABCdef.label is"
+            - "after the load: $aBC.label is"
+            - "after the load: $x2Go.label is"
+    cells:
+        ref: "#2984"
+        reason: "no label property from labelIsName"
+        fails:
+            - "after the load: $AnInput.label is"
+            - "after the load: $my_input.label is"
+            - "after the load: $snake_Case_x.label is"
+            - "after the load: $ABCdef.label is"
+            - "after the load: $aBC.label is"
+            - "after the load: $x2Go.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
