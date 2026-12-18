@@ -33,7 +33,9 @@ the change (#3620). An input bound to nothing keeps what the reader enters, star
   (INTERACTION-2.2), a property that never takes a change (`$m.latex`). The message quotes what was
   written and says why, and offers both ways forward: bind to something that can change, or make the
   input `disabled` or `fixed` to only show the value. There is no warning when the input itself is
-  `disabled` or `fixed`, written on it or inherited.
+  `disabled` or `fixed`, written on it or inherited. A `<booleanInput>` bound to a type mix (a
+  `<number>` or a `<text>`, VALUES-1.4) can never write either, and its one warning is the type
+  mix's, at the reference (`$n`): there is no second warning at the input (#3623).
 - **An edit applies or snaps back, never half.** An entry the value can take only in part (another
   dimension, INTERACTION-1.6; another count, INTERACTION-1.7) snaps back whole, with no diagnostic:
   the reader's entry decided it, not the DoenetML.
@@ -436,7 +438,9 @@ too. While nothing is being typed, `immediateValue` is `value`, and an extend of
 input again (REFERENCES-1.3), shows the same edit. A write to an input's `immediateValue` from
 elsewhere, such as an entry in another input bound to `$ti.immediateValue`, enters it: the input's
 `value` becomes what was written (#3618). `valueChanged` is `false` until the reader enters a value in
-the input, and `true` after; `immediateValueChanged` is `false` until the reader types in it. They
+the input, and `true` after; `immediateValueChanged` is `false` until the reader types in it. An
+entry the same as the value the input already has, its own text entered again or a boolean input
+set to the value it has, isn't a change: `valueChanged` stays as it was (#3617). They
 mark only the input the reader typed into and entered, or checked: an input the change is written
 back to through a binding isn't marked, and an `<updateValue>` marks nothing (#3617). A
 `<booleanInput>` has no edit: checking or unchecking it is entering it, and it has `valueChanged`,
@@ -449,6 +453,7 @@ but neither `immediateValue` nor `immediateValueChanged` (#3622).
 | `<text name="t">can't <text>update</text> <text>me</text></text><textInput name="ti">$t</textInput>` | edit `ti` to `gone`: `can't update me [gone]`. Enter it: `can't update me [can't update me]` |
 | `<textInput name="a" prefill="hi"/><textInput name="b" bindValueTo="$a.immediateValue"/>` | type `yo` in `b` and enter it: `[yo] [yo]`, and `$a` is `yo` |
 | `<textInput name="a"/><textInput name="c" bindValueTo="$a"/>` | type `x` in `c` and enter it: `$c.valueChanged` is `true`, `$a.valueChanged` `false` |
+| `<textInput name="a" prefill="apple"/><booleanInput name="c"/>` | enter `apple` in `a`, set `c` to unchecked: `$a.valueChanged` and `$c.valueChanged` are `false` |
 | `<textInput name="a"/><booleanInput name="c"/>` | `$a.valueChanged`, `$a.immediateValueChanged` and `$c.valueChanged` are `false`. Edit `a` to `x`: `$a.immediateValueChanged` is `true`, `$a.valueChanged` `false`. Enter it: `$a.valueChanged` is `true`. Check `c`: `$c.valueChanged` is `true` |
 
 **Exceptions.** An edit not entered, once the input can't be the one being edited: SAVING-2.4. What
@@ -463,7 +468,8 @@ check an answer or set off an action. An author who wants to follow each keystro
 **Status.** Known violations: #3612 (the cells core gives `valueChanged` and
 `immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
 #3631 (the JavaScript core marks an input a change is written back to through a
-binding, and an `<updateValue>`'s target); #3460 (the cells core: a bound math input has no edit).
+binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
+value it has); #3460 (the cells core: a bound math input has no edit).
 
 **Cases.**
 
@@ -638,6 +644,73 @@ expectedFailures:
             - "after step 4 (reload): $c.valueChanged is"
             - "after step 5 (load): $a.valueChanged is"
             - "after step 5 (load): $c.valueChanged is"
+```
+
+```yaml case
+name: an entry the same as the value the input has isn't a change, and leaves valueChanged as it was
+doenetML: <textInput name="a" prefill="apple"/><booleanInput name="c"/><boolean name="f">true</boolean><booleanInput name="g">$f</booleanInput>
+expect: { shows: "[apple] [false] true [true]" }
+steps:
+    - do: typeText
+      name: a
+      value: apple
+      expect:
+          references:
+              - { ref: $a.valueChanged, value: false }
+    - do: setBoolean
+      name: c
+      value: false
+      expect:
+          references:
+              - { ref: $c.valueChanged, value: false }
+    - do: setBoolean
+      name: g
+      value: true
+      expect:
+          references:
+              - { ref: $g.valueChanged, value: false }
+    - do: typeText
+      name: a
+      value: pear
+      expect:
+          references:
+              - { ref: $a.valueChanged, value: true }
+    - do: typeText
+      name: a
+      value: pear
+      expect:
+          references:
+              - { ref: $a.valueChanged, value: true }
+    - do: setBoolean
+      name: c
+      value: true
+      expect:
+          references:
+              - { ref: $c.valueChanged, value: true }
+    - do: setBoolean
+      name: c
+      value: true
+      expect:
+          references:
+              - { ref: $c.valueChanged, value: true }
+expectedFailures:
+    js:
+        ref: "#3638"
+        reason: "a boolean input set to the value it has is marked changed"
+        fails:
+            - "after step 2 (setBoolean): $c.valueChanged is"
+            - "after step 3 (setBoolean): $g.valueChanged is"
+    cells:
+        ref: "#3612"
+        reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets its valueChanged"
+        fails:
+            - "after step 1 (typeText): $a.valueChanged is"
+            - "after step 2 (setBoolean): $c.valueChanged is"
+            - "after step 3 (setBoolean): $g.valueChanged is"
+            - "after step 4 (typeText): $a.valueChanged is"
+            - "after step 5 (typeText): $a.valueChanged is"
+            - "after step 6 (setBoolean): $c.valueChanged is"
+            - "after step 7 (setBoolean): $c.valueChanged is"
 ```
 
 ```yaml case
