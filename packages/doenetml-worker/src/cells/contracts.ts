@@ -2781,6 +2781,56 @@ for (const type of [
     };
 }
 
+// A graphical object's label in a graph (#3344): its text (`label`: a
+// `<label>` child, its `label` attribute, its name under `labelIsName`,
+// what it references), whether it holds LaTeX, where it sits (its rendered
+// `labelPosition`, where it has one), and whether it takes its color. A
+// point sends its own, with its label's style.
+for (const type of [
+    "line",
+    "lineSegment",
+    "ray",
+    "vector",
+    "circle",
+    "polygon",
+    "polyline",
+    "triangle",
+    "rectangle",
+    "regularPolygon",
+    "angle",
+    "curve",
+    "function",
+    "regionBetweenCurves",
+    "regionBetweenCurveXAxis",
+]) {
+    const contract = CONTRACTS[type];
+    if (!contract) continue;
+    const props = contract.props;
+    CONTRACTS[type] = {
+        ...contract,
+        props: (r, c, inGraph) => {
+            const own = props?.(r, c, inGraph) ?? {};
+            return inGraph ? { ...graphLabelProps(r, c), ...own } : own;
+        },
+    };
+}
+
+/** What a graphical object sends of its label (see above). */
+function graphLabelProps(r: Reads, c: number): Record<string, unknown> {
+    const text = label(r.table, c);
+    return {
+        labelForGraph: text,
+        labelHasLatex: labelHasLatex(text),
+        ...(r.table.cell(c, "labelPosition") !== undefined &&
+        !r.missing(c, "labelPosition")
+            ? { labelPosition: r.text(c, "labelPosition") }
+            : {}),
+        ...(flag(r.table, c, "applyStyleToLabel")
+            ? { applyStyleToLabel: true }
+            : {}),
+    };
+}
+
 /** What a renderer shows of a container's section-wide check work. */
 function checkWorkProps(r: Reads, c: number): Record<string, unknown> {
     return {

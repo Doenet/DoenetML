@@ -13,17 +13,19 @@ import {
     setFixed,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, POINT_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type PointData = {
-    props: PointPropsInGraph & {
-        /** Drawn hollow (an open endpoint, an unstable equilibrium). */
-        open?: boolean;
-        /** Whether a click switches `open` (`switchPoint`). */
-        switchable?: boolean;
-        /** False when a drag may not move it (ADR 0070). */
-        draggable?: boolean;
-    };
+    props: GraphLabelProps &
+        PointPropsInGraph & {
+            /** Drawn hollow (an open endpoint, an unstable equilibrium). */
+            open?: boolean;
+            /** Whether a click switches `open` (`switchPoint`). */
+            switchable?: boolean;
+            /** False when a drag may not move it (ADR 0070). */
+            draggable?: boolean;
+        };
 };
 
 /** A point. Dragging it moves it; clicking a `switchable` one switches
@@ -101,6 +103,7 @@ export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
             }
             made.wasOffGraph = !finite(x, y);
         },
+        label: { of: (made) => made.point, kind: "point", color: POINT_COLOR },
     });
     return null;
 };
