@@ -99,14 +99,26 @@ impl Linking<'_, '_> {
         // to: by the attribute's own name, `e0055`, and the module keeps
         // its default (NAMES-1.5); by a longer path, a cycle (NAMES-1.7).
         let d = self.rd.dast;
-        let reads_itself = d
-            .attr_peek(node, &attr)
-            .and_then(|a| self.rd.attr_reads_itself(self.ar, t, declared, a));
+        let written = d.attr_peek(node, &attr);
+        let reads_itself = written.and_then(|a| self.rd.attr_reads_itself(self.ar, t, declared, a));
         match reads_itself {
             Some(true) => Error::ModuleAttributeReadsItself { attr },
-            Some(false) => Error::Cycle(format!(
-                "the `{attr}` attribute of this module reads the module's own `{attr}`"
-            )),
+            // Marked at the reference it is written with (NAMES-1.7).
+            Some(false) => Error::CycleAt {
+                label: format!(
+                    "the `{attr}` attribute of this module reads the module's own `{attr}`"
+                ),
+                marks: written
+                    .map(|a| {
+                        d.attr_children(a)
+                            .iter()
+                            .copied()
+                            .filter(|&n| d.kind(n) == crate::dast::NodeKind::Macro)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                boxes: Vec::new(),
+            },
             None => Error::UnsupportedAttribute { tag, attr },
         }
     }
@@ -162,6 +174,27 @@ fn unread_attributes(
                             .any(|&c| dast.kind(c) == NodeKind::Macro)
                 })
             });
+            // An attribute outlining reads as written, before references
+            // are (a select's `type`, a choice input's `inline`): a
+            // reference in it is an error at it (ATTRIBUTES-1.2).
+            let early = ComponentType::from_tag(tag).and_then(|ty| {
+                dast.attrs(n).find(|&a| {
+                    read_as_written(ty, dast.attr_name(a))
+                        && dast
+                            .attr_children(a)
+                            .iter()
+                            .any(|&c| dast.kind(c) == NodeKind::Macro)
+                })
+            });
+            if let Some(a) = early {
+                out.push((
+                    n,
+                    Error::AttributeWrittenAsReference {
+                        attr: dast.attr_name(a).to_string(),
+                    },
+                ));
+                continue;
+            }
             if let Some(a) = layout {
                 out.push((
                     n,
@@ -265,5 +298,18 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
         .into_iter()
         .collect();
         out.push(d);
+    }
+}
+
+/// Whether attribute `attr` of `component_type` is read as written while
+/// outlining, before any reference is: a `<select>`'s `type`, which decides
+/// what its options are, and a `<choiceInput>`'s `inline`, which decides
+/// how its choices are made.
+fn read_as_written(component_type: ComponentType, attr: &str) -> bool {
+    use ComponentType as C;
+    match component_type {
+        C::Select => attr.eq_ignore_ascii_case("type"),
+        C::ChoiceInput => attr.eq_ignore_ascii_case("inline"),
+        _ => false,
     }
 }

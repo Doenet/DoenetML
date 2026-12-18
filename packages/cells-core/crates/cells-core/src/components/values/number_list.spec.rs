@@ -63,7 +63,7 @@ spec! {
     case "a list of one reads as its entry" {
         doenet r#"<list type="number" name="one">7</list>
                   <number name="n">$one</number>
-                  <math name="m">2 $one</math>"#;
+                  <math name="m">2 ($one)</math>"#;
         expect { "n.value" = 7, "m.value" = 14 }
     }
 

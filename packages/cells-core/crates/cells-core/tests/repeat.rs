@@ -499,3 +499,22 @@ fn an_index_after_an_iteration_names_a_component_of_it_by_place() {
     }
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A component a cell chooses, `$r[$n].t`, reads as its value, and
+/// follows the cell (REPEATS, "the index can come from a value").
+#[test]
+fn a_component_a_cell_chooses_reads_as_its_value() {
+    let mut doc = load(
+        r#"<repeat name="r" for="a b c" valueName="v"><text name="t">$v!</text></repeat>
+        <mathInput name="n" prefill="2"/><p name="p">$r[$n].t</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "b!");
+    let n = doc.resolve_path("n").unwrap();
+    let h = doc.parse_math_for(n, "3").unwrap();
+    let cell = doc.cell("n", "expr").unwrap();
+    doc.request(&[Request { cell, value: h }]);
+    assert_eq!(doc.rendered_text(p), "c!");
+    assert_eq!(reference::check(&doc), None);
+}

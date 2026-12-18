@@ -7,10 +7,11 @@ import {
     refresh,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type RegionData = {
-    props: {
+    props: GraphLabelProps & {
         /** Its outline, closed: along one function, back along the other
          * (or the x-axis). Empty when it has no functions to be between. */
         numericalOutline: [number, number][];
@@ -42,6 +43,7 @@ export const RegionInGraph: BasicComponent<RegionData> = ({ node }) => {
             region.dataY = numericalOutline.map(([, y]) => y);
             refresh(region);
         },
+        label: { of: (made) => made.region, kind: "shape", color: LINE_COLOR },
     });
     return null;
 };

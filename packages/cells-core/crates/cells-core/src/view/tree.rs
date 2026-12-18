@@ -82,6 +82,13 @@ impl View {
                 .and_then(|k| k.props)
                 .map(|f| f(&mut r, c))
                 .unwrap_or_default();
+            // A graphical object's label in a graph (#3344), under its own
+            // props, as the bridge sends it.
+            if in_graph && super::graph::GRAPH_LABELED.contains(&tag) {
+                for (key, value) in super::graph::graph_label_props(&mut r, c) {
+                    props.entry(key).or_insert(value);
+                }
+            }
             check_work_props(&mut r, c, &mut props);
             self.display_props(doc, c, &mut props);
             // A value in a graph is drawn at its anchor, whatever its type.

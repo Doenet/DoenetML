@@ -7,7 +7,8 @@ use crate::components::Scored;
 
 /// One answer's `justSubmitted` cell and the essential cells its credit
 /// depends on: those its credit reads, through any computation, and those
-/// its live responses read, but not the copies its submit takes.
+/// its live responses read, but not the copies its submit takes; and the
+/// edit being typed in each input whose value is one of those.
 #[derive(Debug, Clone)]
 pub(crate) struct Watch {
     /// Its `justSubmitted`, an essential cell its submit sets to 1.
@@ -20,15 +21,43 @@ impl Document {
     /// Each answer's [`Watch`], made on first use in a build.
     fn watches(&self) -> &[Watch] {
         self.built.watches.get_or_init(|| {
+            let edits = self.edits();
             CompIdx::below(self.n_components())
-                .filter_map(|c| self.watch(c))
+                .filter_map(|c| self.watch(c, &edits))
                 .collect()
         })
     }
 
+    /// The essential cells of each input that has an edit being typed in
+    /// it (`immediateEdit`), each with that edit's cell, sorted by the
+    /// first: what an answer's credit may read of the input (its value, a
+    /// math input's expression).
+    fn edits(&self) -> Vec<(CellIdx, CellIdx)> {
+        let essentials = self.essentials();
+        let mut out = Vec::new();
+        for k in CompIdx::below(self.n_components()) {
+            let ty = self.component_type(k);
+            let cells = self.comp_cells(k);
+            let Some(&edit) = ty.prop_index("immediateEdit").and_then(|pi| cells.get(pi)) else {
+                continue;
+            };
+            if !essentials.contains(&edit.index()) {
+                continue;
+            }
+            out.extend(
+                cells
+                    .iter()
+                    .filter(|&&cell| cell != edit && essentials.contains(&cell.index()))
+                    .map(|&cell| (cell, edit)),
+            );
+        }
+        out.sort_unstable();
+        out
+    }
+
     /// The [`Watch`] of `c` when it is an answer: a scored item that
-    /// submits.
-    fn watch(&self, c: CompIdx) -> Option<Watch> {
+    /// submits. `edits` are the inputs' edits ([`Self::edits`]).
+    fn watch(&self, c: CompIdx, edits: &[(CellIdx, CellIdx)]) -> Option<Watch> {
         let ty = self.component_type(c);
         ty.def().submit?;
         let Some(Scored::Item {
@@ -65,7 +94,20 @@ impl Document {
             }
             todo.extend(self.program.needs(cell).inputs());
         }
+        // The edit being typed in each input whose value it depends on,
+        // not yet entered: the first keystroke after a submit makes it not
+        // just submitted, as the current core's comparison of
+        // `immediateValue` with what was submitted does.
+        let typed: Vec<CellIdx> = out
+            .iter()
+            .filter_map(|v| {
+                let at = edits.binary_search_by_key(v, |&(value, _)| value).ok()?;
+                Some(edits[at].1)
+            })
+            .collect();
+        out.extend(typed);
         out.sort_unstable();
+        out.dedup();
         Some(Watch { just, cells: out })
     }
 
