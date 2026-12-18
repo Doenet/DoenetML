@@ -513,12 +513,14 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             Contract {
                 graph: true,
                 props: Some(|r, c| {
-                    props([
+                    let mut out = props([
                         ("xMin", r.num(c, "xmin").into()),
                         ("xMax", r.num(c, "xmax").into()),
                         ("yMin", r.num(c, "ymin").into()),
                         ("yMax", r.num(c, "ymax").into()),
-                    ])
+                    ]);
+                    graph_display(r, c, &mut out);
+                    out
                 }),
                 ..Contract::default()
             },
@@ -662,6 +664,83 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             }),
         ),
     ]
+}
+
+/// How a graph is laid out and drawn (#3345), as the bridge's
+/// `graphDisplay`: its width in pixels and its ratio, as an image's (ADR
+/// 0078); which axes, ticks and tick labels it draws; whether it has a
+/// border and navigation buttons; whether a pan or a zoom is refused
+/// (`fixAxes`); and its grid: `none`, `medium`, `dense`, or its two
+/// spacings.
+fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let x_spacing = r.num(c, "xGridSpacing");
+    let y_spacing = r.num(c, "yGridSpacing");
+    let grid = if x_spacing.is_finite() && y_spacing.is_finite() {
+        json!([x_spacing, y_spacing])
+    } else {
+        r.text(c, "grid").into()
+    };
+    out.insert(
+        "width".into(),
+        json!({ "size": r.num(c, "width"), "isAbsolute": true }),
+    );
+    out.insert("aspectRatio".into(), r.num(c, "aspectRatio").into());
+    for name in ["horizontalAlign", "displayMode"] {
+        out.insert(name.into(), r.text(c, name).into());
+    }
+    for name in [
+        "showBorder",
+        "showNavigation",
+        "fixAxes",
+        "displayXAxis",
+        "displayYAxis",
+        "displayXAxisTicks",
+        "displayYAxisTicks",
+        "displayXAxisTickLabels",
+        "displayYAxisTickLabels",
+    ] {
+        out.insert(name.into(), r.bool(c, name).into());
+    }
+    out.insert("grid".into(), grid);
+}
+
+/// The graphical types whose label is drawn in a graph (#3344), as the
+/// bridge sends it beside each one's own props; a point sends its own.
+pub(crate) const GRAPH_LABELED: &[&str] = &[
+    "line",
+    "lineSegment",
+    "ray",
+    "vector",
+    "circle",
+    "polygon",
+    "polyline",
+    "triangle",
+    "rectangle",
+    "regularPolygon",
+    "angle",
+    "curve",
+    "function",
+    "regionBetweenCurves",
+    "regionBetweenCurveXAxis",
+];
+
+/// What a graphical object sends of its label in a graph, as the bridge's
+/// `graphLabelProps`: its text, whether it holds LaTeX, where it sits (its
+/// rendered `labelPosition`, where it has one), and whether it takes its
+/// color.
+pub(crate) fn graph_label_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let text = label(r, c);
+    let mut out = props([
+        ("labelHasLatex", label_has_latex(&text).into()),
+        ("labelForGraph", text.into()),
+    ]);
+    if prop_cell(r.doc, c, "labelPosition").is_some() && !r.missing(c, "labelPosition") {
+        out.insert("labelPosition".into(), r.text(c, "labelPosition").into());
+    }
+    if flag(r.doc, c, "applyStyleToLabel") {
+        out.insert("applyStyleToLabel".into(), true.into());
+    }
+    out
 }
 
 #[cfg(test)]

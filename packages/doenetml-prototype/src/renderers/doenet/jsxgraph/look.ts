@@ -8,8 +8,8 @@ import { LAYER_OFFSETS } from "../graph";
  * Each is a function: JSXGraph writes into the attributes it is given (a
  * segment sets its straightness on them), so every element gets its own.
  */
-const LINE_COLOR = "var(--mainGreen)";
-const POINT_COLOR = "var(--mainPurple)";
+export const LINE_COLOR = "var(--mainGreen)";
+export const POINT_COLOR = "var(--mainPurple)";
 
 function stroke(color: string) {
     return {

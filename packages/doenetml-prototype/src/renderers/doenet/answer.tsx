@@ -5,7 +5,10 @@ import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
-import { AnswerJustSubmittedContext } from "./_input-credit";
+import {
+    AnswerJustSubmittedContext,
+    AnswerSubmitContext,
+} from "./_input-credit";
 import {
     CheckWorkButton,
     useSubmitWithPending,
@@ -161,7 +164,11 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
 
     return (
         <span className="answer-input" id={htmlId}>
-            {inputs}
+            <AnswerSubmitContext.Provider
+                value={disabled ? null : submitWithPending}
+            >
+                {inputs}
+            </AnswerSubmitContext.Provider>
             <CheckWorkButton
                 // The input's own when it sits with one, as `DoenetViewer`.
                 id={suffixedId(input ? input.htmlId : htmlId, "_button")}

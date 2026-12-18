@@ -432,6 +432,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `do` | With | What a reader does |
 |---|---|---|
 | `typeMath` | `name`, `value` (text) | types `value` into the math input `name` and enters it |
+| `editMath` | `name`, `value` (text) | types `value` into the math input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
@@ -444,7 +445,8 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
 the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
 core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
-with the text; for `typeText`, `updateImmediateValue` with the text and then `updateValue` on
+with the text; for `editMath`, `updateRawValue` with the LaTeX alone on both (a keystroke in the
+editor); for `typeText`, `updateImmediateValue` with the text and then `updateValue` on
 both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`,
 `updateBoolean` on both; for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
@@ -577,7 +579,9 @@ The rendered document as one line of text, in document order:
   `1 2 3`, and `(1, 23)` is not `(12, 3)`. A list the JavaScript core sends as one element, around
   the items of a tag that repeats, picks or gathers them, shows them with `, ` between them, as its
   renderer draws them.
-- A value (a math, a number, a text, a list) shows its text, `＿` for a blank.
+- A value (a math, a number, a text, a list) shows its text, `＿` for a blank. So does an operator
+  whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), and a
+  `<derivative>`, whose value is a function drawn as its formula.
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
   input.
 - A `<graph>` shows as `[graph: ` the kinds of what it draws, in document order, `]`:

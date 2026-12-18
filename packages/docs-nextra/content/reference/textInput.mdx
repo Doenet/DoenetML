@@ -27,6 +27,16 @@ component that renders a form input field for text responses from the user.
 <p>You typed: $userText</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] You typed:"
+steps:
+    - do: typeText
+      name: userText
+      value: hello there
+      expect: { shows: "[hello there] You typed: hello there" }
+```
+
 
 
 The default `<textInput/>{:dn}` blank is wide enough for approximately 2-4 words to be visible at a time.
@@ -48,6 +58,16 @@ The default `<textInput/>{:dn}` blank is wide enough for approximately 2-4 words
 <p>You typed: $longText</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] You typed:"
+steps:
+    - do: typeText
+      name: longText
+      value: a longer thing
+      expect: { shows: "[a longer thing] You typed: a longer thing" }
+```
+
 
 
 The expanded `<textInput/>{:dn}` blank spans the width available to it and is
@@ -67,6 +87,18 @@ approximately tall enough for 4-6 sentences to be visible at a time.
 </p>
 
 <p>You typed: $userName</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] You typed:"
+    references:
+        - { ref: $userName.label, value: "Enter your name:" }
+steps:
+    - do: typeText
+      name: userName
+      value: Ada
+      expect: { shows: "[Ada] You typed: Ada" }
 ```
 
 
@@ -120,6 +152,35 @@ The `<textInput/>{:dn}` can be nested in an `<answer>{:dn}` with the `handGraded
 </p>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $ans.creditAchieved, value: 0 }
+steps:
+    - do: typeText
+      name: userColor
+      value: Yellow
+      expect:
+          references:
+              - { ref: $ans.creditAchieved, value: 0 }
+    - do: submit
+      name: ans
+      expect:
+          references:
+              - { ref: $ans.creditAchieved, value: 1 }
+    - do: typeText
+      name: userColor
+      value: green
+      expect:
+          references:
+              - { ref: $ans.creditAchieved, value: 1 }
+    - do: submit
+      name: ans
+      expect:
+          references:
+              - { ref: $ans.creditAchieved, value: 0 }
+```
+
 
 
 The `<textInput/>{:dn}` can be nested in an `<answer>{:dn}` that checks the entered text against an expected value, automatically grading a closed-form text response.
@@ -147,6 +208,19 @@ The `<textInput/>{:dn}` can be nested in an `<answer>{:dn}` that checks the ente
 </graph>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $shape.anchor, value: "(0,0)" }
+steps:
+    - do: typeMath
+      name: userAnchor
+      value: "(3,4)"
+      expect:
+          references:
+              - { ref: $shape.anchor, value: "(3,4)" }
+```
+
 
 
 A `<textInput/>{:dn}` can be placed on a `<graph>{:dn}`. Use the `anchor` attribute to adjust its starting location. Click on the border of the `<textInput/>{:dn}` to drag it around.
@@ -166,9 +240,15 @@ A `<textInput/>{:dn}` can be placed on a `<graph>{:dn}`. Use the `anchor` attrib
 </p>
 ```
 
+```yaml expect
+expect:
+    shows: "[my cabin]"
+```
+
 
 
 The `prefill` attribute specifies initial text for the `<textInput/>{:dn}`.
+A `prefill` that is a reference, such as `prefill="$a"{:dn}`, is followed until the user enters a value: if `a` changes first, the `<textInput/>{:dn}` changes with it.
 
 
 
@@ -213,6 +293,26 @@ can be customized with the `width` and `height` attributes.
 
 <p>Submitted responses: $ans.submittedResponses</p>
 
+```
+
+```yaml expect
+expect:
+    shows: "Enter two colors of ROYGBIV. [] [] [answer] Submitted responses:"
+steps:
+    - do: typeText
+      name: c1
+      value: red
+      expect: { shows: "Enter two colors of ROYGBIV. [red] [] [answer] Submitted responses:" }
+    - do: typeText
+      name: c2
+      value: Blue
+      expect: { shows: "Enter two colors of ROYGBIV. [red] [Blue] [answer] Submitted responses:" }
+    - do: submit
+      name: ans
+      expect:
+          shows: "Enter two colors of ROYGBIV. [red] [Blue] [answer] Submitted responses: red, Blue"
+          references:
+              - { ref: $ans.creditAchieved, value: 1 }
 ```
 
 Specifying the attribute `forAnswer` of a `<textInput>` does two things:
@@ -317,6 +417,13 @@ are read as well. See [Sizes](../concepts/essentialConcepts#sizes).
 </textInput>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $shape.label, value: shape }
+        - { ref: $Hi.label, value: Hi }
+```
+
 
 
 The `labelIsName` attribute can be used to assign an automatic label to a `<textInput/>{:dn}`.
@@ -366,6 +473,20 @@ The `draggable` attribute can be set to false to prevent users from moving the `
 <p><c>value</c> = $ti.value</p>
 ```
 
+```yaml expect
+expect:
+    shows: "[] value ="
+steps:
+    - do: editText
+      name: ti
+      value: abc
+      expect: { shows: "[abc] value =" }
+    - do: typeText
+      name: ti
+      value: abc
+      expect: { shows: "[abc] value = abc" }
+```
+
 
 
 The `value` property contains the finalized value the user entered into the input.  It is updated when the user presses enter or navigates away.
@@ -383,6 +504,20 @@ The `value` property contains the finalized value the user entered into the inpu
 </textInput>
 
 <p><c>immediateValue</c> = $ti.immediateValue</p>
+```
+
+```yaml expect
+expect:
+    shows: "[] immediateValue ="
+steps:
+    - do: editText
+      name: ti
+      value: abc
+      expect: { shows: "[abc] immediateValue = abc" }
+    - do: typeText
+      name: ti
+      value: abcd
+      expect: { shows: "[abcd] immediateValue = abcd" }
 ```
 
 
@@ -413,6 +548,16 @@ The `immediateValue` property contains the value the user enters into the input 
 <p><c>labelIsName</c> = $ti.labelIsName</p>
 <p><c>draggable</c> = $ti.draggable</p>
 <p><c>label</c> = $ti.label</p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $ti.prefill, value: type here }
+        - { ref: $ti.expanded, value: false }
+        - { ref: $ti.labelIsName, value: false }
+        - { ref: $ti.draggable, value: true }
+        - { ref: $ti.label, value: "Name: " }
 ```
 
 

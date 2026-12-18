@@ -12,7 +12,7 @@
 //! and vectors. A mix is `doenet-e0076` (`one_type`). Bare text is split at
 //! spaces and read as `type` says (`number`, `math`, `text`, `boolean`),
 //! else as the type of the components beside it, else as numbers when
-//! every piece is a real number to the engine, else as text.
+//! every piece is a real number to the engine, else as maths (TYPES-2.6).
 //!
 //! The operands hold one kind of value, which the compile decides from the
 //! records (ADR 0053): points, when one is a point or a vector (every
@@ -296,7 +296,7 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
     let n = entries.len();
     let written = how.r#type.is_some();
-    let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries);
+    let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries, true);
     let mut ops = operands_of(ctx, entries, pieces)?;
     if out != Out::Indices {
         one_type(ty, &mut ops, written)?;
@@ -503,12 +503,14 @@ pub(crate) fn mode_of(ty: ComponentType, ops: &[Operand]) -> Result<Mode> {
     })
 }
 
-/// What bare text among `entries` is read as: `type`, else what every
-/// piece looks like. An invalid `type` is warned of and dropped.
+/// What bare text among `entries` is read as: `type`, else numbers when
+/// every piece is one, else maths where the reader compares maths
+/// (`maths`, TYPES-2.6), else texts. An invalid `type` is warned of and dropped.
 pub(crate) fn pieces_of(
     ctx: &mut PlanCtx<'_, '_>,
     ty: Option<&str>,
     entries: &[ListEntry],
+    maths: bool,
 ) -> Pieces {
     match ty.map(|t| t.trim().to_ascii_lowercase()) {
         Some(t) if t == "number" => Pieces::Number,
@@ -529,8 +531,13 @@ pub(crate) fn pieces_of(
                 ListEntry::Text(_, text) => real_number(text).is_some(),
                 _ => true,
             });
+            // Plain text is maths unless `type` says otherwise
+            // (TYPES-2.6), where the reader compares maths; pieces that
+            // are every one a real number are numbers, the same values.
             if all_numbers {
                 Pieces::Number
+            } else if maths {
+                Pieces::Math
             } else {
                 Pieces::Text
             }

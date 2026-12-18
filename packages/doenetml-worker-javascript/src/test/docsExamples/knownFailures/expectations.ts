@@ -24,17 +24,417 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     Record<string, NamedFailure>
 > = {
     js: {
+        "reference/boolean.mdx#a123486f81": {
+            ref: "#374",
+            reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
+            fails: ["after step 3 (typeMath): shows"],
+        },
+        "reference/integer.mdx#4ba5ea0a23": {
+            ref: "#3210",
+            reason: "an integer computed from the empty input is NaN, not a blank",
+            fails: ["after the load: shows"],
+        },
+        "reference/integer.mdx#a3e07053c6": {
+            ref: "#3210",
+            reason: "an integer computed from the empty input is NaN, not a blank",
+            fails: ["after the load: shows"],
+        },
         "reference/math.mdx#ff8fb21b36": {
             ref: "#3490",
             reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
             fails: ["after step 1 (typeMath): shows"],
         },
+        "reference/number.mdx#2d980d1afb": {
+            ref: "#3210",
+            reason: "a number computed from the empty input is NaN, not a blank",
+            fails: ["after the load: shows"],
+        },
     },
     cells: {
+        "reference/boolean.mdx#0ee91c1ea0": {
+            ref: "#3536",
+            reason: "a list in a boolean is unsupported: each boolean is an error",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeMath): shows",
+                "after step 2 (typeMath): shows",
+                "after step 3 (typeMath): shows",
+                "unexpected error cells-unsupported at",
+            ],
+        },
+        "reference/boolean.mdx#a123486f81": {
+            ref: "#374",
+            reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100",
+            fails: ["after step 3 (typeMath): shows"],
+        },
+        "reference/boolean.mdx#45a013ba04": {
+            ref: "#3544",
+            reason: "the value property shows as 0 or 1",
+            fails: ["after the load: shows", "after step 1 (typeMath): shows"],
+        },
+        "reference/boolean.mdx#5075d916a1": {
+            ref: "#3535",
+            reason: "caseInsensitiveMatch is not read: an error, and TTKLP doesn't match",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeText): shows",
+                "after step 2 (typeText): shows",
+                "after step 3 (typeText): shows",
+                'unexpected error cells-unsupported-attribute at "<boolean caseInsensitiveMatch>',
+            ],
+        },
+        "reference/boolean.mdx#6c0999307b": {
+            ref: "#3535",
+            reason: "a boolean has no comparison-setting properties",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop",
+            ],
+        },
+        "reference/boolean.mdx#97298e6268": {
+            ref: "#3535",
+            reason: "a boolean has no text property",
+            fails: [
+                "after the load: shows",
+                "after step 1 (typeMath): shows",
+                'unexpected error cells-unknown-prop at "$bool.text"',
+            ],
+        },
+        "reference/boolean.mdx#9b8f71f2bb": {
+            ref: "#3557",
+            reason: "a warning at the blank in the input's prefill",
+            fails: [
+                'after the load: unexpected warning cells-bad-math at "<mathInput name=\\"mi\\" prefill=\\"()/x\\">',
+            ],
+        },
+        "reference/boolean.mdx#e4a65d2128": {
+            ref: "#3535",
+            reason: "a boolean has no comparison-setting properties, and allowedErrorInNumbers isn't read between two numbers: false",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop",
+            ],
+        },
+        "reference/booleanInput.mdx#6144ac4b30": {
+            ref: "#2982, #2985",
+            reason: "hide on a circle and anchor on a boolean input are unsupported attributes: error boxes, and the circle stays drawn",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<circle radius=\\"5\\" center=\\"(1,2)\\" hide=\\"$hideCircle\\"/>"',
+                'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\\"showGrid\\" anchor=',
+                'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\\"hideCircle\\" anchor=',
+                "after step 1 (setBoolean): shows",
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<circle radius=\\"5\\" center=\\"(1,2)\\" hide=\\"$hideCircle\\"/>"',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"showGrid\\" anchor=',
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"hideCircle\\" anchor=',
+                "after step 2 (setBoolean): shows",
+                'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<circle radius=\\"5\\" center=\\"(1,2)\\" hide=\\"$hideCircle\\"/>"',
+                'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"showGrid\\" anchor=',
+                'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"hideCircle\\" anchor=',
+            ],
+        },
+        "reference/booleanInput.mdx#43e3abfd6d": {
+            ref: "#2995",
+            reason: "asToggleButton is an unsupported attribute: an error box beside the input",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\\"bool2\\" asToggleButton',
+                "after step 1 (setBoolean): shows",
+                'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"bool2\\" asToggleButton',
+                "after step 2 (setBoolean): shows",
+                'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput name=\\"bool2\\" asToggleButton',
+            ],
+        },
+        "reference/booleanInput.mdx#b44ef20e69": {
+            ref: "#2984",
+            reason: "no label property from labelIsName",
+            fails: ["after the load: $CheckMe.label is"],
+        },
+        "reference/booleanInput.mdx#680eddf878": {
+            ref: "#2982",
+            reason: "disabled is an unsupported attribute on a boolean input: an error box beside it",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
+                "after step 1 (typeText): shows",
+                'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
+                "after step 2 (typeText): shows",
+                'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
+                "after step 3 (setBoolean): shows",
+                'after step 3 (setBoolean): unexpected error cells-unsupported-attribute at "<booleanInput bindValueTo=\\"$onBoolean\\" name=\\"lightOn\\" disabled/>"',
+            ],
+        },
+        "reference/booleanInput.mdx#14f05fad20": {
+            ref: "#3611",
+            reason: "a boolean input's value property is 1 or 0, and shows as 1 or 0",
+            fails: [
+                "after the load: shows",
+                "after step 1 (setBoolean): shows",
+            ],
+        },
+        "reference/booleanInput.mdx#ca83a4bd1b": {
+            ref: "#3611",
+            reason: "a boolean input has no text property: an error box",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$bi.text"',
+                "after step 1 (setBoolean): shows",
+                'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$bi.text"',
+            ],
+        },
+        "reference/booleanInput.mdx#945052cfb5": {
+            ref: "#2995, #2984, #3611",
+            reason: "asToggleButton is unsupported, and a boolean input has no prefill, asToggleButton, labelIsName or label property",
+            fails: [
+                "after the load: $CheckMe.prefill is",
+                "after the load: $CheckMe.asToggleButton is",
+                "after the load: $CheckMe.labelIsName is",
+                "after the load: $CheckMe.label is",
+                'after the load: unexpected error cells-unsupported-attribute at "<booleanInput name=\\"CheckMe\\"',
+                'after the load: unexpected error cells-unknown-prop at "$CheckMe.prefill"',
+                'after the load: unexpected error cells-unknown-prop at "$CheckMe.asToggleButton"',
+                'after the load: unexpected error cells-unknown-prop at "$CheckMe.labelIsName"',
+                'after the load: unexpected error cells-unknown-prop at "$CheckMe.label"',
+            ],
+        },
         "reference/math.mdx#ff8fb21b36": {
             ref: "#3490",
             reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
             fails: ["after step 1 (typeMath): shows"],
+        },
+        "reference/mathInput.mdx#139439f0db": {
+            ref: "#2996",
+            reason: "prefillLatex is an unsupported attribute, and rawRendererValue an unknown prop, on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"userInput\\" prefillLatex',
+                'unexpected error cells-unknown-prop at "$userInput.rawRendererValue',
+            ],
+        },
+        "reference/mathInput.mdx#22c4fb2fcd": {
+            ref: "#2996, #3557",
+            reason: "format is unsupported on <mathInput>, so the LaTeX prefill is an error; a blank in a prefill is a warning",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-bad-math at "<mathInput name=\\"fraction1\\"',
+                'unexpected warning cells-bad-math at "<mathInput name=\\"fraction2\\"',
+                "after step 1 (typeMath): Error",
+            ],
+        },
+        "reference/mathInput.mdx#3fe5105af5": {
+            ref: "#3630, #3557",
+            reason: "the box shows the prefill in text notation; a blank in a prefill is a warning",
+            fails: [
+                "after the load: shows",
+                'unexpected warning cells-bad-math at "<mathInput name=\\"userInput\\" prefill=\\"x^() sin()\\"',
+            ],
+        },
+        "reference/mathInput.mdx#43353da025": {
+            ref: "#3598",
+            reason: "a text prefill is split whatever splitSymbols says",
+            fails: ["after the load: shows"],
+        },
+        "reference/mathInput.mdx#4efac63c51": {
+            ref: "#2996",
+            reason: "a math input's attributes aren't props, and prefillLatex is unsupported",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$mi1.prefill',
+                'unexpected error cells-unknown-prop at "$mi1.format',
+                'unexpected error cells-unknown-prop at "$mi1.functionSymbols',
+                'unexpected error cells-unknown-prop at "$mi1.splitSymbols',
+                'unexpected error cells-unknown-prop at "$mi1.unionFromU',
+                'unexpected error cells-unknown-prop at "$mi1.hideNaN',
+                'unexpected error cells-unknown-prop at "$mi1.minWidth',
+                'unexpected error cells-unsupported-attribute at "<mathInput',
+                'unexpected error cells-unknown-prop at "$mi2.prefillLatex',
+                'unexpected error cells-unknown-prop at "$mi2.format',
+            ],
+        },
+        "reference/mathInput.mdx#554437ac89": {
+            ref: "#3597",
+            reason: "the entry is read as text, not as the editor's LaTeX: it is refused",
+            fails: ["after step 1 (typeMath): shows"],
+        },
+        "reference/mathInput.mdx#61743b5c2e": {
+            ref: "#2996",
+            reason: "functionSymbols is an unsupported attribute on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"function2\\" functionSymbols',
+                "after step 2 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#638a603142": {
+            ref: "#2996",
+            reason: "latex is an unknown prop on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$mi1.latex',
+                "after step 1 (editMath): shows",
+                "after step 2 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#707c444488": {
+            ref: "#3597",
+            reason: "a keystroke, updateRawValue, is entered as the value",
+            fails: ["after step 1 (editMath): shows"],
+        },
+        "reference/mathInput.mdx#7ff7b18281": {
+            ref: "#2996",
+            reason: "hideNaN is an unsupported attribute on <mathInput>; a <number/> with no content is a blank (#3509)",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" hideNaN',
+            ],
+        },
+        "reference/mathInput.mdx#90902bac75": {
+            ref: "#3557",
+            reason: "a blank in a prefill is a warning",
+            fails: [
+                'after the load: unexpected warning cells-bad-math at "<mathInput name=\\"userFraction\\" prefill=\\" / \\"',
+            ],
+        },
+        "reference/mathInput.mdx#91e8519947": {
+            ref: "#2996",
+            reason: "text is an unknown prop on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$mi1.text',
+                "after step 1 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#9339463853": {
+            ref: "#2996",
+            reason: "unionFromU is an unsupported attribute on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"union\\" unionFromU',
+                "after step 2 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#a93b2341d0": {
+            ref: "#3630",
+            reason: "the input's box and value are not rounded to 10 digits",
+            fails: ["after the load: shows", "after step 1 (drag): shows"],
+        },
+        "reference/mathInput.mdx#b3b9fdeb08": {
+            ref: "#2996",
+            reason: "anchor is an unsupported attribute on <mathInput>, and filled on <regularPolygon> (#2921)",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"expr\\" anchor',
+                'unexpected error cells-unsupported-attribute at "<regularPolygon numSides',
+            ],
+        },
+        "reference/mathInput.mdx#ca2ef5fbdc": {
+            ref: "#2996",
+            reason: "rawRendererValue is an unknown prop on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$mi1.rawRendererValue',
+                "after step 1 (editMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#d830b32878": {
+            ref: "#3597",
+            reason: "the entry is read as text, not as the editor's LaTeX: it is refused",
+            fails: ["after step 1 (typeMath): shows"],
+        },
+        "reference/mathInput.mdx#d84fe8031c": {
+            ref: "#3610, #2996",
+            reason: "a <mathInput list> bound by its content is an error; numItems is an unknown prop",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$roots.numItems',
+                'unexpected error cells-arity-mismatch at "<mathInput name=\\"li\\" list>',
+                "after step 1 (typeMath): shows",
+                "after step 2 (typeMath): Error",
+            ],
+        },
+        "reference/mathInput.mdx#dbd75f9fe1": {
+            ref: "#3192",
+            reason: "a bare $ans.submittedResponses of an answer with two responses is an error",
+            fails: [
+                'unexpected error doenet-e0102 at "$ans.submittedResponses',
+            ],
+        },
+        "reference/mathInput.mdx#e80cfe9a6e": {
+            ref: "#2996",
+            reason: "removeStrings is an unsupported attribute on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" removeStrings',
+                "after step 2 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#e81cce0330": {
+            ref: "#2996",
+            reason: "minWidth is an unsupported attribute on <mathInput>, and has no value",
+            fails: [
+                "after the load: $mi1.minWidth is",
+                "after the load: $mi2.minWidth is",
+                "after the load: $mi3.minWidth is",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" minWidth',
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi3\\" minWidth',
+            ],
+        },
+        "reference/number.mdx#2d980d1afb": {
+            ref: "#2987",
+            reason: "valueOnNaN is an unsupported attribute, so the numbers with it are blanks or NaN",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<number',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number',
+                "after step 2 (typeMath): shows",
+                'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number',
+                "after step 3 (typeMath): shows",
+                'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number',
+            ],
+        },
+        "reference/number.mdx#3aef004efc": {
+            ref: "#2987",
+            reason: "a number has no latex property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$n1.latex"',
+            ],
+        },
+        "reference/number.mdx#5574c8df32": {
+            ref: "#3506",
+            reason: "a number counting one boolean takes 5, and the boolean stays false",
+            fails: ["after step 2 (typeMath): shows"],
+        },
+        "reference/number.mdx#7e55625e46": {
+            ref: "#3511",
+            reason: "a comparison written in a number with convertBoolean is NaN, not 1 or 0",
+            fails: ["after the load: shows"],
+        },
+        "reference/number.mdx#82a9828862": {
+            ref: "#3508",
+            reason: "a number's anchor has no value",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$n1.anchor"',
+            ],
+        },
+        "reference/number.mdx#887ea8d033": {
+            ref: "#2987",
+            reason: "a number has no text property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$n1.text"',
+            ],
+        },
+        "reference/number.mdx#ca94c5f410": {
+            ref: "#3508",
+            reason: "a number's draggable has no value",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$n1.draggable"',
+                'after the load: unexpected error cells-unknown-prop at "$n2.draggable"',
+            ],
         },
         "reference/point.mdx#1c0f86f0a1": {
             ref: "#3320",
@@ -158,6 +558,102 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 2 (drag): shows",
             ],
         },
+        "reference/textInput.mdx#00e043c9cb": {
+            ref: "#2995",
+            reason: "expanded is an unsupported attribute: an error box beside the input",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"longText\\" expanded>',
+                "after step 1 (typeText): shows",
+                'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\\"longText\\" expanded>',
+            ],
+        },
+        "reference/textInput.mdx#55583f136f": {
+            ref: "#3615",
+            reason: "a text answer whose award compares a text input outside it earns no credit",
+            fails: [
+                "after step 2 (submit): $ans.creditAchieved is",
+                "after step 3 (typeText): $ans.creditAchieved is",
+            ],
+        },
+        "reference/textInput.mdx#089a6f3eb8": {
+            ref: "#2985, #3616",
+            reason: "anchor on a text input and filled on a regular polygon are unsupported attributes: the input has no anchor",
+            fails: [
+                "after the load: $shape.anchor is",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"shape\\" anchor=',
+                'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon numSides=\\"5\\"',
+                "after step 1 (typeMath): $shape.anchor is",
+                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<textInput name=\\"shape\\" anchor=',
+                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<regularPolygon numSides=\\"5\\"',
+            ],
+        },
+        "reference/textInput.mdx#6cc66ec05f": {
+            ref: "#2995, #3640",
+            reason: "forAnswer on a text input and caseInsensitiveMatch on an answer are unsupported: error boxes, and no submission",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"c1\\" forAnswer=',
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput name=\\"c2\\" forAnswer=',
+                'after the load: unexpected error cells-unsupported at "<answer name=\\"ans\\" matchPartial caseInsensitiveMatch>',
+                "after step 1 (typeText): shows",
+                'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\\"c1\\" forAnswer=',
+                'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\\"c2\\" forAnswer=',
+                'after step 1 (typeText): unexpected error cells-unsupported at "<answer name=\\"ans\\" matchPartial caseInsensitiveMatch>',
+                "after step 2 (typeText): shows",
+                'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\\"c1\\" forAnswer=',
+                'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<textInput name=\\"c2\\" forAnswer=',
+                'after step 2 (typeText): unexpected error cells-unsupported at "<answer name=\\"ans\\" matchPartial caseInsensitiveMatch>',
+                "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer",
+            ],
+        },
+        "reference/textInput.mdx#56c274d99f": {
+            ref: "#2984, #3616",
+            reason: "no label property from labelIsName; filled on a regular polygon is an unsupported attribute",
+            fails: [
+                "after the load: $shape.label is",
+                "after the load: $Hi.label is",
+                'after the load: unexpected error cells-unsupported-attribute at "<regularPolygon numSides=\\"3\\"',
+            ],
+        },
+        "reference/textInput.mdx#08213df71f": {
+            ref: "#2995, #2984, #3611",
+            reason: "width is unsupported, and a text input has no prefill, expanded, width, labelIsName or draggable property",
+            fails: [
+                "after the load: $ti.prefill is",
+                "after the load: $ti.expanded is",
+                "after the load: $ti.labelIsName is",
+                "after the load: $ti.draggable is",
+                'after the load: unexpected error cells-unsupported-attribute at "<textInput',
+                'after the load: unexpected error cells-unknown-prop at "$ti.prefill"',
+                'after the load: unexpected error cells-unknown-prop at "$ti.expanded"',
+                'after the load: unexpected error cells-unknown-prop at "$ti.width"',
+                'after the load: unexpected error cells-unknown-prop at "$ti.labelIsName"',
+                'after the load: unexpected error cells-unknown-prop at "$ti.draggable"',
+            ],
+        },
+        "reference/text.mdx#d6efe512f6": {
+            ref: "#3579",
+            reason: "a text's anchor has no value",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$a.anchor"',
+            ],
+        },
+        "reference/text.mdx#f39e5921cc": {
+            ref: "#3579",
+            reason: "a text's draggable has no value",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$a.draggable"',
+                'after the load: unexpected error cells-unknown-prop at "$b.draggable"',
+            ],
+        },
+        "reference/variance.mdx#64a1f98073": {
+            ref: "#3589",
+            reason: "the variance of a list from a <mathInput list> shows its formula, not its value",
+            fails: ["after the load: shows", "after step 1 (typeMath): shows"],
+        },
         "reference/vector.mdx#6229994fe1": {
             ref: "#3320",
             reason: "the vector is missing from <m>v = $v</m>",
@@ -180,11 +676,9 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/vector.mdx#7299e4796f": {
-            ref: "#3292, #3320",
-            reason: "a vector's label isn't sent to the renderer, and draggable reads as a number, 1 or 0",
+            ref: "#3320",
+            reason: "draggable reads as a number, 1 or 0",
             fails: [
-                "after the load: renders v1: label is",
-                "after the load: renders v2: label is",
                 "after the load: $v1.draggable is",
                 "after the load: $v2.draggable is",
             ],
