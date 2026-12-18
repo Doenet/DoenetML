@@ -52,6 +52,22 @@ export class CellsTable {
     nodeAttrs: Record<string, Record<string, string>>;
     _cols: Columns;
     _decoder = new TextDecoder();
+    /** Per math input, the LaTeX a student is typing (MathQuill's, as
+     * sent), the expression the core parsed it to, and the input's
+     * expression it was typed over (#3359). While the input still holds
+     * that expression, its renderer is sent what was typed, so a field
+     * being typed into is not rewritten under the cursor. Entering ends
+     * it.
+     *
+     * State outside the core: when the bridge moves into Rust (ADR 0120,
+     * step 5), this must move with it, into the Rust view or a core cell,
+     * or a field being typed into is rewritten under the cursor again. A
+     * reload starts without it, which is right: a reload enters every
+     * pending edit (SAVING-2.4), so each input shows its value's LaTeX. */
+    _typedLatex = new Map<
+        number,
+        { latex: string; handle: number; base: number }
+    >();
     /** The decoded text of each string of the core's table read so far. The
      * table only grows and an id keeps its text, so an entry stays right;
      * a typed text (`core.is_typed`) is never cached, since the input's next
