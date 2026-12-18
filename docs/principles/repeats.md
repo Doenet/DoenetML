@@ -135,15 +135,6 @@ steps:
       name: n
       value: "3"
       expect: { shows: "a!, b!, c! [3] c!" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$r[$n].t, an index from a value then a name, is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$r[$n].t"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$n].t"'
 ```
 
 ```yaml case
