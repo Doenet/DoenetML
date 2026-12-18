@@ -138,7 +138,7 @@ describe("reads", () => {
     });
 
     it("refuses a property a pruned document does not compute, and reads it unpruned", () => {
-        const source = `<number name="n">5</number>`;
+        const source = `<math name="n">5</math>`;
         const rendering = core.createDocument();
         rendering.load({ source });
         const n = rendering.resolvePath("n");
@@ -146,17 +146,15 @@ describe("reads", () => {
         const idx = n.component.component;
         // What a renderer reads is computed.
         expect(rendering.readProperties(idx, ["value"])).toEqual({ value: 5 });
-        // Some property no renderer reads is not, and is refused by name.
-        // A `<number>`'s `fixed` and `fixLocation` are, outside a graph.
-        const names = ["fixed", "fixLocation"];
-        expect(() => rendering.readProperties(idx, names)).toThrow(
+        // A property no renderer reads is not, and is refused by name: a
+        // `<math>`'s `numDimensions`.
+        expect(() => rendering.readProperties(idx, ["numDimensions"])).toThrow(
             /pruned[^]*render: false/,
         );
         const reading = core.createDocument({ render: false });
         reading.load({ source });
-        expect(reading.readProperties(idx, names)).toEqual({
-            fixed: false,
-            fixLocation: false,
+        expect(reading.readProperties(idx, ["numDimensions"])).toEqual({
+            numDimensions: 1,
         });
         rendering.dispose();
         reading.dispose();
@@ -429,7 +427,7 @@ describe("property requests", () => {
         doc.dispose();
     });
     it("keeps an edit typed apart from the value until it is entered", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<textInput name="ti"/><mathInput name="mi"/><text name="t">$ti</text>`,
         });
@@ -469,7 +467,7 @@ describe("property requests", () => {
     });
 
     it("refuses moving what a draggable flag forbids, and leaves it out of writable", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<graph>
                 <point name="q">(1,2)</point>
@@ -526,7 +524,7 @@ describe("property requests", () => {
     });
 
     it("says per item what may be written where a list's items differ", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<graph>
                 <polygon name="g" verticesDraggable="false" vertices="(0,0) (2,0) (0,2)"/>
