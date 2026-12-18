@@ -1270,6 +1270,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a number in a boolean attribute is a type mix
+doenetML: <number name="n">1</number><p hide="$n">hi</p>
+expect:
+    shows: 1 hi
+    diagnostics:
+        - { level: warning, marks: $n, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole attribute"
+        fails:
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
+```
+
+```yaml case
 name: ordering a text against a number never holds
 doenetML: <text name="t">3</text><boolean>$t > 2</boolean>
 expect:
