@@ -28,7 +28,7 @@ import { ChoiceInput } from "../src/renderers/doenet/choice-input";
 import {
     initCellsCore,
     loadCellsDocument,
-} from "../../doenetml-worker/src/cells/loadCellsCore";
+} from "./cellsDocument";
 
 // The thunk sending an action to the worker becomes a plain action the
 // test store hands to the bridge.
