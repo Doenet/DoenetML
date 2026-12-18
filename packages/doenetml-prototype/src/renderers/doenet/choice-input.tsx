@@ -189,12 +189,15 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             {displayLabel && (
                 <div className="choice-input-label">{displayLabel}</div>
             )}
-            {orderedChoices.map((choice) => (
+            {orderedChoices.map((choice, i) => (
                 <label
                     key={choice.id}
                     className={choice.isDisabled ? "disabled" : undefined}
                 >
                     <input
+                        // Each choice's field, as `DoenetViewer` names it:
+                        // its place in the order shown, from 1.
+                        id={suffixedId(htmlId, `_choice${i + 1}_input`)}
                         type={inputType}
                         name={
                             inputType === "radio"

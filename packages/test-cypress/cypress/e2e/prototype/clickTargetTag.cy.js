@@ -10,9 +10,6 @@
  * choice or a disclosure's heading is drawn plain (`NoClickTargetContext`).
  *
  * Not ported here, each with its reason:
- * - "a click target inside another control stays plain": it finds a
- *   choice's radio button as `#ci_choice1_input`, which the prototype's
- *   choice input does not name yet.
  * - "a label holding a control" (half of "a label holding a control, and
  *   blank text, stay plain"; its blank-text half is ported): a `<label>`
  *   in a paragraph is not drawn on the cells core yet.
@@ -86,6 +83,33 @@ describe("Prototype click target Tests", { tags: ["@group1"] }, function () {
             cy.get(`#${name}`).should("not.match", '[role="button"]');
         }
         cy.get(".doenet-document .click-target").should("not.exist");
+    });
+
+    it("a click target inside another control stays plain", () => {
+        loadPrototype(`
+    <p><updateValue name="uv" target="$m" newValue="$m+10"><label><text name="inButton">ten</text></label></updateValue></p>
+    <p><ref name="r" to="https://www.doenet.org"><text name="inRef">link</text></ref></p>
+    <choiceInput name="ci">
+      <choice><text name="inChoice">cat</text></choice>
+      <choice>dog</choice>
+    </choiceInput>
+    <p>Count: <number name="n">0</number>, <number name="m">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$inButton $inRef $inChoice" hide />
+    `);
+
+        // The prototype draws a button's label as its text.
+        cy.get("#uv_button").should("contain.text", "ten");
+        cy.get("#inRef").should("have.text", "link");
+        cy.get("#inChoice").should("have.text", "cat");
+        cy.get(".doenet-document .click-target").should("not.exist");
+
+        cy.log("The button and the choice keep working");
+        cy.get("#uv_button").click();
+        cy.get("#m").should("have.text", "10");
+
+        cy.get("#inChoice").click();
+        cy.get("#ci_choice1_input").should("be.checked");
+        cy.get("#n").should("have.text", "0");
     });
 
     it("blank text stays plain", () => {

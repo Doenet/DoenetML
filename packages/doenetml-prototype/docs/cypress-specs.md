@@ -302,6 +302,10 @@ reload/host cases, which move to family 7.
      - `tagSpecific/codeeditor.cy.js`: later, once the prototype code editor is ready (about 6)
    - Needs contract item 4 (inputs an answer creates for itself).
 3. **Keyboard, focus and choice controls**, about 75 tests.
+   - **Started** in `test-cypress/cypress/e2e/prototype/clickTargetTag.cy.js`: five cases of
+     `tagSpecific/clickTarget.cy.js` (mouse and keyboard, fixed and blank texts, a click target
+     inside a link or a choice, a wrapping phrase). A label in a paragraph is not drawn on the
+     cells core yet, and a label is not a click target in the prototype yet.
    - Specs:
      - `tagSpecific/booleaninput.cy.js`, about 8
      - `tagSpecific/choiceinput.cy.js`, about 20
