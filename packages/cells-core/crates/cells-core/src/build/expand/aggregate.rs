@@ -54,6 +54,55 @@ impl<'c> Builder<'c> {
         self.check_work_credits(root);
         self.number_all(root);
         self.grid_sources();
+        self.value_lists();
+    }
+
+    /// Materialize every list of its iterations' values
+    /// ([`AggOp::Values`] over [`Collection::Iterations`]): the list of
+    /// each iteration's item's default prop, after the element's own port
+    /// `first` when there is one; the missing value past the most inputs
+    /// an instruction reads.
+    fn value_lists(&mut self) {
+        for c in CompIdx::below(self.components.len()) {
+            let i = self.comp_instance[c.index()];
+            if i.is_none() {
+                continue;
+            }
+            let inst = self.instances[i.index()];
+            let plans = self.compiled.plans;
+            let lists: Vec<(usize, Option<u8>)> = plans.templates[inst.template.index()]
+                .plan(inst.elem)
+                .props
+                .iter()
+                .enumerate()
+                .filter_map(|(pi, p)| match p {
+                    Source::Flow(Flow::Aggregate(Aggregate {
+                        op: AggOp::Values { first },
+                        over: Collection::Iterations,
+                    })) => Some((pi, *first)),
+                    _ => None,
+                })
+                .collect();
+            for (pi, first) in lists {
+                let mut inputs: Vec<SlotId> = first
+                    .map(|f| self.slot(c, usize::from(f)))
+                    .into_iter()
+                    .collect();
+                for item in self.child_comps(c) {
+                    let ty = self.components.component_type[item.index()];
+                    if let Some(at) = ty.default_prop().and_then(|p| ty.prop_index(p)) {
+                        inputs.push(self.slot(item, at));
+                    }
+                }
+                let s = self.slot(c, pi);
+                let source = if inputs.len() > u8::MAX as usize {
+                    BuiltSource::Const(f64::NAN)
+                } else {
+                    self.op_source(OpSpec::Sym(SymKind::ListOfMath), &inputs)
+                };
+                self.fill_aggregate(s, AggOp::Values { first }, source);
+            }
+        }
     }
 
     /// Materialize every matrix input's grid (ADR 0045): the matrix of

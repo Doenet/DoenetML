@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { DoenetEditor, DoenetViewer } from "@doenet/doenetml";
 import { Button } from "@doenet/ui-components";
-import type { CoreType } from "@doenet/doenetml-prototype";
 
 // Lazy-load the prototype renderer so its stylesheet (which starts with a
 // Tailwind preflight reset) is only applied when a spec actually renders the
@@ -68,7 +67,6 @@ export function CypressTest() {
             answerResponseCounts,
             doenetImagesUrl,
             usePrototype,
-            prototypeCoreType,
         },
         setBaseState,
     ] = useState<{
@@ -78,7 +76,6 @@ export function CypressTest() {
         answerResponseCounts?: Record<string, number>;
         doenetImagesUrl?: string;
         usePrototype?: boolean;
-        prototypeCoreType?: CoreType;
     }>({
         doenetMLstring: null,
         attemptNumber: testSettings.attemptNumber,
@@ -186,7 +183,6 @@ export function CypressTest() {
         // `doenetML`): default to the current values and only override when the
         // message explicitly includes these fields.
         let newUsePrototype: boolean | undefined = usePrototype;
-        let newPrototypeCoreType: CoreType | undefined = prototypeCoreType;
 
         if (e.data.doenetML !== undefined) {
             newDoenetMLstring = e.data.doenetML;
@@ -223,10 +219,6 @@ export function CypressTest() {
             newUsePrototype = e.data.usePrototype;
         }
 
-        if (e.data.prototypeCoreType !== undefined) {
-            newPrototypeCoreType = e.data.prototypeCoreType;
-        }
-
         if (e.data.scrollToSourceOffset !== undefined) {
             setScrollToSourceOffset(e.data.scrollToSourceOffset);
         }
@@ -255,7 +247,6 @@ export function CypressTest() {
                 answerResponseCounts: newAnswerResponseCounts,
                 doenetImagesUrl: newDoenetImagesUrl,
                 usePrototype: newUsePrototype,
-                prototypeCoreType: newPrototypeCoreType,
             });
         }
     };
@@ -743,11 +734,10 @@ export function CypressTest() {
         editorOrViewer = showEditor ? editor : viewer;
 
         if (usePrototype) {
-            // The prototype renderers are driven by the FlatDast format and can
-            // be backed by the rust core (default), the JavaScript core
-            // (`prototypeCoreType="javascript"`) or the cells core
-            // (`prototypeCoreType="cells"`, in its own `cells-worker.js`). Gated behind `usePrototype` so
-            // existing `@doenet/doenetml` specs are unaffected.
+            // The prototype renderers are driven by the FlatDast format, backed
+            // by the cells core in its own `cells-worker.js`. Gated behind
+            // `usePrototype` so existing `@doenet/doenetml` specs are
+            // unaffected.
             editorOrViewer = (
                 <React.Suspense fallback={null}>
                     <PrototypeRenderer
@@ -767,7 +757,6 @@ export function CypressTest() {
                             autoSubmit,
                         }}
                         darkMode={darkMode}
-                        coreType={prototypeCoreType ?? "rust"}
                     />
                 </React.Suspense>
             );

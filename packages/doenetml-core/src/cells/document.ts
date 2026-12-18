@@ -44,6 +44,7 @@ import {
 import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
 import { NONE } from "../../../doenetml-worker/src/cells/table";
 import { cellsWords } from "../../../doenetml-worker/src/cells/words";
+import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
     AnswerChange,
     Attempt,
@@ -322,14 +323,16 @@ export class CellsDocument implements DoenetDocument {
         // of them are one tick.
         const plain: [cell: number, value: number][] = [];
         const points: [cell: number, value: number][] = [];
-        // An edit typed (an input's `immediateValue`), or entered (its
-        // `value`), is the input's actions, a tick each after the others
-        // (#3277).
-        const acts: [
-            component: number,
-            action: string,
-            args: () => number[],
-        ][] = [];
+        // A widget edit the core makes by its own action (typing into a
+        // text input, a page turned), or an edit entered (#3277): each is a
+        // tick of its own, after the others, since an action is carried out
+        // as one tick. Its arguments are encoded when it runs: a tick drops
+        // a typed text no cell holds (ADR 0121).
+        const acts: {
+            component: ComponentIdx;
+            action: string;
+            args: () => number[];
+        }[] = [];
         // How many parts of each component the changes move (a vertex, a
         // vector's head): one moved alone is governed by its own drag flag,
         // more by `draggable` (#3369).
@@ -345,6 +348,20 @@ export class CellsDocument implements DoenetDocument {
             const c = bridge._componentById.get(change.component);
             const alone = c === undefined || (parts.get(c) ?? 0) <= 1;
             const write = this._write(bridge, change, alone);
+            if ("act" in write) {
+                acts.push({ component: change.component, ...write.act });
+                continue;
+            }
+            if ("actions" in write) {
+                write.actions.forEach((action, k) =>
+                    acts.push({
+                        component: change.component,
+                        action,
+                        args: () => (k === 0 ? [write.arg()] : []),
+                    }),
+                );
+                continue;
+            }
             if ("reason" in write) {
                 refusedChanges.push({
                     component: change.component,
@@ -354,14 +371,6 @@ export class CellsDocument implements DoenetDocument {
                         : {}),
                     reason: write.reason,
                 });
-            } else if ("actions" in write) {
-                write.actions.forEach((action, i) =>
-                    acts.push([
-                        c!,
-                        action,
-                        () => (i === 0 ? [write.arg()] : []),
-                    ]),
-                );
             } else {
                 (write.points ? points : plain).push(...write.pairs);
             }
@@ -416,22 +425,17 @@ export class CellsDocument implements DoenetDocument {
                   );
               });
         if (failed) return failed;
-        const typed =
-            acts.length === 0
-                ? undefined
-                : this._run(() => {
-                      for (const [c, action, args] of acts) {
-                          this._tick(
-                              bridge,
-                              bridge.core.act_with(
-                                  c,
-                                  action,
-                                  Float64Array.from(args()),
-                              ),
-                          );
-                      }
-                  });
-        if (typed) return typed;
+        for (const { component, action, args } of acts) {
+            const failedAct = this._run(() => {
+                const c = bridge._componentById.get(component);
+                if (c === undefined || c === NONE) return;
+                this._tick(
+                    bridge,
+                    bridge.core.act_with(c, action, Float64Array.from(args())),
+                );
+            });
+            if (failedAct) return failedAct;
+        }
         const result = this._result({
             stateChanged: any || acts.length > 0,
         });
@@ -810,12 +814,33 @@ export class CellsDocument implements DoenetDocument {
         alone: boolean,
     ):
         | { pairs: [number, number][]; points: boolean }
+        | { act: { action: string; args: () => number[] } }
         | { actions: string[]; arg: () => number }
         | { reason: RefusalReason } {
         if (this._readOnly()) return { reason: "readOnly" };
         const c = bridge._componentById.get(component);
         if (c === undefined || c === NONE) return { reason: "notWritable" };
         const type = bridge.table.componentType(c);
+        const widget = widgetOf(type, prop);
+        if (widget !== undefined) {
+            if (index !== undefined) return { reason: "notWritable" };
+            const refusal = this._widgetRefusal(bridge, c, widget);
+            if (refusal) return { reason: refusal };
+            const write: WidgetWrite = widget.write(bridge, c, value);
+            switch (write.kind) {
+                case "refused":
+                    return { reason: write.reason };
+                case "cells":
+                    return { pairs: write.pairs, points: !!write.points };
+                case "act":
+                    return {
+                        act: {
+                            action: write.action,
+                            args: () => write.args,
+                        },
+                    };
+            }
+        }
         const property = propertiesOf(type).get(prop);
         if (property === undefined) return { reason: "notWritable" };
         const core = bridge.core;
@@ -882,6 +907,25 @@ export class CellsDocument implements DoenetDocument {
         return { pairs, points: core.is_point_prop(c, target) };
     }
 
+    /** Why widget property `widget` of component `c` may not be written
+     * now: it is drawn only in a graph and `c` is in none, its guard is
+     * not writable, or a hold refuses it. None when it may be. */
+    _widgetRefusal(
+        bridge: CellsBridge,
+        c: number,
+        { guard, inGraph }: { guard?: string; inGraph?: boolean },
+    ): RefusalReason | undefined {
+        if (inGraph && !inAGraph(bridge, c)) return "notWritable";
+        if (guard === undefined) return undefined;
+        const core = bridge.core;
+        if (!core.is_writable_prop(c, guard)) return "notWritable";
+        const cells = Array.from(core.prop_cells(c, guard) as Uint32Array);
+        if (cells.some((k) => core.is_held(k))) {
+            return this._isFixed(bridge, c) ? "fixed" : "fixLocation";
+        }
+        return undefined;
+    }
+
     /** Whether component `c`'s `fixed` holds it, rather than its
      * `fixLocation` or `fixAxes`. */
     _isFixed(bridge: CellsBridge, c: number): boolean {
@@ -918,7 +962,8 @@ export class CellsDocument implements DoenetDocument {
             }
             this._writableCache.set(c, candidates);
         }
-        const properties = propertiesOf(bridge.table.componentType(c));
+        const type = bridge.table.componentType(c);
+        const properties = propertiesOf(type);
         const free = (prop: string) =>
             !Array.from(core.prop_cells(c, prop) as Uint32Array).some((k) =>
                 core.is_held(k),
@@ -949,6 +994,16 @@ export class CellsDocument implements DoenetDocument {
                 ...(items.length < count ? { items } : {}),
                 ...(whole ? {} : { whole: false as const }),
             });
+        }
+        // A widget property (ADR 0120, Decision 4): writable whole, while
+        // the core's holds and the read-only flag allow.
+        for (const [name, widget] of widgetsOf(type)) {
+            if (
+                !out.some((w) => w.prop === name) &&
+                this._widgetRefusal(bridge, c, widget) === undefined
+            ) {
+                out.push({ prop: name });
+            }
         }
         return out;
     }
@@ -1368,6 +1423,18 @@ function dragRules(bridge: CellsBridge, changes: PropChange[]): PropChange[] {
         }
     }
     return out;
+}
+
+/** Whether component `c` sits in a `<graph>`, below it in the tree. */
+function inAGraph(bridge: CellsBridge, c: number): boolean {
+    for (
+        let p = bridge.table.parent(c);
+        p !== null;
+        p = bridge.table.parent(p)
+    ) {
+        if (bridge.table.componentType(p) === "graph") return true;
+    }
+    return false;
 }
 
 /** Whether a property's value is an array, as `readProperty` reads it. */

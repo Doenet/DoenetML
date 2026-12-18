@@ -26,6 +26,7 @@
         "golden-diff": "wireit",
         "coverage": "wireit",
         "coverage:report": "node scripts/coverage-report.mjs",
+        "probe": "cargo run -q --release -p cells-bench --bin probe && prettier --write docs/property-probe.json docs/property-probe.md",
         "parse": "node scripts/parse-dast.mjs",
         "schema:cells": "cargo run -q --release -p cells-core --bin cells-schema -- schema/cells-schema.json"
     },

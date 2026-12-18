@@ -1722,6 +1722,11 @@ export const CONTRACTS: Record<string, Contract> = {
     },
     hint: {
         props: (r, c) => ({ open: r.num(c, "open") === 1 }),
+        // Of several titles, the last one written is drawn (REFERENCES-1.7),
+        // as the current core draws a hint.
+        excludeChild: (table, c, child) =>
+            table.componentType(child) === "title" &&
+            titleChild(table, c) !== child,
     },
     // A web address it links to, or the element it names (`to="$sec"`),
     // which the core resolves where the ref is written (#2947).

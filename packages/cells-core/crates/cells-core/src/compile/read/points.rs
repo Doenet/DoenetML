@@ -55,7 +55,15 @@ impl<'a> SourceReader<'a> {
                             break;
                         }
                     }
-                    let entries = expr::tuple_entries(&toks[start..i]).unwrap();
+                    // The scan above balances parentheses only; a run
+                    // they close whose other brackets don't balance,
+                    // `(1,2] 3)`, is no tuple.
+                    let Some(entries) = expr::tuple_entries(&toks[start..i]) else {
+                        return Err(Error::BadMath {
+                            text: src.text(d),
+                            reason: "unbalanced brackets".into(),
+                        });
+                    };
                     out.push(GivenPoint::Tuple(
                         self.point_from_entries(ar, &entries, src)?,
                     ));
@@ -205,6 +213,18 @@ mod tests {
         assert_eq!(codes, ["cells-point-not-numerical"]);
         assert!(value(&doc, "l.px1").is_nan() && value(&doc, "l.py1").is_nan());
         assert_eq!((value(&doc, "l.px2"), value(&doc, "l.py2")), (1.0, 2.0));
+    }
+
+    #[test]
+    fn a_tuple_whose_brackets_dont_balance_is_bad_math() {
+        // The parentheses balance and the bracket inside doesn't: a fuzz
+        // crash (#3281, #3283), which unwrapped the tuple's entries.
+        let doc = load(document([el("testList")
+            .name("l")
+            .attr("points", "(1,2] 3)")]))
+        .unwrap();
+        let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["cells-bad-math"]);
     }
 
     #[test]
