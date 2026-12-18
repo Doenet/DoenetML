@@ -435,7 +435,7 @@ expectedFailures:
 
 ### boolean.text: a boolean is shown as `true` or `false`, and its `text` is in the document's language
 
-**Statement.** A boolean is shown as the word `true` or `false`, and so is it in a text (VALUES-1.4).
+**Statement.** A boolean is shown as the word `true` or `false`, and so it is in a text (VALUES-1.4).
 Its `text` is that word in the language of the document it is in: `verdadero` or `falso` in a
 `<document lang="es">`. Its value doesn't change with the language: `true` and `false` are what it
 is, as written in DoenetML.
