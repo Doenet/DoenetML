@@ -1,6 +1,6 @@
 /**
  * The cells core behind the core API: its WebAssembly, instantiated once
- * per thread, and the documents made from it (ADR 0120).
+ * per thread, and the documents and analyses made from it (ADR 0120).
  */
 import {
     cellsCoreGeneration,
@@ -9,6 +9,7 @@ import {
     takeCellsPanicMessage,
 } from "../../../doenetml-worker/src/cells/loadCellsCore";
 import type { DocumentAnalysis, DoenetCore } from "../index";
+import { CellsAnalysis } from "./analysis";
 import { CellsDocument } from "./document";
 
 /** What a document needs of the instantiated core. */
@@ -63,10 +64,8 @@ export async function loadCore(
             const { render = true, prune } = options as CreateDocumentOptions;
             return new CellsDocument(handle, render, prune);
         },
-        analyze(): DocumentAnalysis {
-            throw Error(
-                "`analyze` is not implemented yet: it comes in migration step 11 (ADR 0120).",
-            );
+        analyze(source: string): DocumentAnalysis {
+            return new CellsAnalysis(handle, source);
         },
     };
 }

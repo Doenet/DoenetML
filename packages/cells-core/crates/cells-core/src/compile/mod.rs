@@ -62,6 +62,7 @@ use stages::parse::Parsed;
 #[doc(hidden)]
 pub mod guide {}
 
+pub(crate) mod analysis;
 pub(crate) mod api;
 pub(crate) mod compare;
 pub(crate) mod graph;
