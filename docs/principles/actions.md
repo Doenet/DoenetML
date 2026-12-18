@@ -20,8 +20,9 @@ today's (DIAGNOSTICS' Tier 3 note).
 or when one of their triggers fires:
 - `triggerWhen` fires each time its condition changes from false to true, never at load;
 - `triggerWith="$a"` fires after the action `a` acts; `triggerWith="$i"` naming an input fires each
-  time the reader enters a value in it (an edit typed and not entered doesn't fire), and setting an
-  input to the value it already has fires nothing (#3619);
+  time the reader enters a value in it (an edit typed and not entered doesn't fire), after the entry,
+  so the action reads the value entered, and setting an input to the value it already has fires
+  nothing (#3619);
 - `triggerWhenObjectsClicked` and `triggerWhenObjectsFocused` fire when a reader clicks or focuses
   one of the objects named.
 
@@ -126,6 +127,38 @@ expectedFailures:
             - "after step 2 (typeText): shows"
             - "after step 3 (typeText): shows"
             - "after step 4 (typeText): shows"
+```
+
+```yaml case
+name: an action triggered by an entry in a text input reads the value entered
+doenetML: <textInput name="ti"/><text name="h">hello</text><updateValue triggerWith="$ti" target="$h" newValue="$h$ti" type="text"/>
+expect: { shows: "[] hello" }
+steps:
+    - do: editText
+      name: ti
+      value: " bye"
+      expect: { shows: "[ bye] hello" }
+    - do: typeText
+      name: ti
+      value: " there"
+      expect:
+          shows: "[ there] hello there"
+          references:
+              - { ref: $h, value: hello there }
+    - do: typeText
+      name: ti
+      value: "!"
+      expect:
+          shows: "[!] hello there!"
+          references:
+              - { ref: $h, value: hello there! }
+expectedFailures:
+    cells:
+        ref: "#3014"
+        reason: "it fires several times for one entry: the text is added again each time"
+        fails:
+            - "after step 3 (typeText): shows"
+            - "after step 3 (typeText): $h is"
 ```
 
 ```yaml case
