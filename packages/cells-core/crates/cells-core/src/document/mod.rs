@@ -391,6 +391,52 @@ impl Document {
         }
     }
 
+    /// Parse LaTeX typed into math input `input` (what MathQuill writes,
+    /// #3359), as the current core reads it: the input's `removeStrings`
+    /// taken out, the LaTeX normalized (`unionFromU`), its words kept whole
+    /// as `splitSymbols` says ([`latex_input`](crate::sym::latex_input)),
+    /// then parsed with its `functionSymbols` and
+    /// `parseScientificNotation`. Empty LaTeX is the blank expression. A
+    /// list is refused where the input takes one value (LISTS-1.7), as
+    /// [`parse_math_for`](Self::parse_math_for) refuses one.
+    pub fn parse_math_latex_for(
+        &mut self,
+        input: CompIdx,
+        latex: &str,
+    ) -> std::result::Result<f64, String> {
+        use crate::sym::latex_input;
+        let flag = |doc: &Self, name: &str| {
+            doc.attr_text(input, name)
+                .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"))
+        };
+        let words = |doc: &Self, name: &str| {
+            doc.attr_text(input, name)
+                .map(|v| v.split_whitespace().map(str::to_string).collect::<Vec<_>>())
+        };
+        let list = self
+            .attr_text(input, "list")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
+        let scientific = flag(self, "parseScientificNotation");
+        let removed =
+            latex_input::remove_strings(latex, &words(self, "removeStrings").unwrap_or_default());
+        let normalized = latex_input::normalize(&removed, flag(self, "unionFromU"));
+        let wrapped = latex_input::wrap_words(&normalized, self.splits_symbols(input), scientific);
+        let opts = crate::sym::ParseOpts {
+            latex: true,
+            scientific,
+            function_symbols: words(self, "functionSymbols"),
+            ..Default::default()
+        };
+        let h = self.math.engine.parse_as(&wrapped, Some(&opts))?;
+        if !list && crate::sym::extract::operator(self.math.engine.expr(h)) == "list" {
+            return Err(format!(
+                "`{}` is several values separated by commas, and a math input holds one",
+                latex.trim()
+            ));
+        }
+        Ok(h.to_value())
+    }
+
     /// Whether what is typed into math input `input` has its multi-letter
     /// symbols split: unless a literal `splitSymbols="false"` is on the
     /// input, or on the answer that made it (ADR 0098).
@@ -460,6 +506,18 @@ impl Document {
             MathAt::Expr(Handle::from_value(h))
         } else {
             MathAt::Nothing
+        }
+    }
+
+    /// Expression `h` (a parsed value, as [`parse_math_latex_for`](Self::parse_math_latex_for)
+    /// returns), as text and as LaTeX: what a math input shows while it is
+    /// typed into (#3359). Empty for no expression.
+    pub fn handle_text_latex(&self, h: f64) -> (String, String) {
+        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+            let h = Handle::from_value(h);
+            (self.math.engine.text(h), self.math.engine.latex(h))
+        } else {
+            (String::new(), String::new())
         }
     }
 
