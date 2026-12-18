@@ -596,10 +596,13 @@ describe("property requests", () => {
         const result = doc.request([
             { component: b, prop: "value", value: true },
         ]);
-        const update = result.diff?.elements[q]?.newFlatDastElement;
-        expect(
-            update?.type === "element" && names(update.data.writable),
-        ).toEqual(expect.arrayContaining(["x", "y"]));
+        // Sent as the element's new `writable`, or with the element whole.
+        const update = result.diff?.elements[q];
+        const whole = update?.newFlatDastElement;
+        const writable =
+            update?.writable ??
+            (whole?.type === "element" ? whole.data.writable : []);
+        expect(names(writable)).toEqual(expect.arrayContaining(["x", "y"]));
         expect(
             doc.request([{ component: q, prop: "x", value: 5 }]).refusedChanges,
         ).toEqual([]);
