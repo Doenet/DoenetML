@@ -29,6 +29,9 @@ component! {
         draggable: by_planner { rendered },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     combined_props {
         coords: [x, y],
@@ -175,13 +178,16 @@ pub(super) fn plan_as(
             draggable,
             // Planned after (`plan_display`).
             labelPosition: Wire::absent(),
+            label: Wire::absent(),
         }
         .into_iter()
         .enumerate()
-        // A type planned as this one without a label position of its
-        // own (an equilibrium point) has its own props there.
+        // A type planned as this one without a label position or a label
+        // of its own (an equilibrium point, an endpoint) has its own props
+        // there.
         .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+            (i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some())
+                && (i != Props::AT.label || component_type.prop_index("label").is_some())
         })
         .map(|(_, w)| w)
         .chain(extra),

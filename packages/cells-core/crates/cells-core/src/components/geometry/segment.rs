@@ -38,6 +38,9 @@ component! {
         basedOnSlopeOrMidpoint: by_planner { rendered },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     combined_props {
         midpoint: [mx, my],

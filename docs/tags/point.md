@@ -1582,12 +1582,6 @@ doenetML: <graph><point name="A" labelIsName>(1,2)</point></graph>
 expect:
     references:
         - { ref: $A.label, value: "A" }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "a point has no label property: $A.label is a number with no value"
-        fails:
-            - "after the load: $A.label is"
 ```
 
 ```yaml case

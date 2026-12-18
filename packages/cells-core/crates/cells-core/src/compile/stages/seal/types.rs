@@ -295,6 +295,18 @@ impl<'s, 'a> Types<'s, 'a> {
     ) -> std::result::Result<PortType, Failure> {
         Ok(match src {
             Source::Leaf(leaf) => match leaf {
+                // A constant on a prop that holds text is the id of a
+                // string (an object's empty label, INHERITANCE-1.9).
+                Leaf::Const(_)
+                    if self
+                        .row(t, e)
+                        .component_type
+                        .prop_defs()
+                        .get(pi)
+                        .is_some_and(|d| d.text) =>
+                {
+                    PortType::Text
+                }
                 Leaf::Given(_) | Leaf::Const(_) => PortType::Num,
                 Leaf::GivenText(_) => PortType::Text,
                 Leaf::GivenMath(_) => PortType::Math,

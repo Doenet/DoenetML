@@ -35,6 +35,9 @@ component! {
         equation: by_planner { expr_of: equation },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
     }
     list {
         names: [points, endpoints],
@@ -195,13 +198,16 @@ pub(super) fn plan_as(
                 equation,
                 // Planned after (`plan_display`).
                 labelPosition: Wire::absent(),
+                label: Wire::absent(),
             }
             .into_iter()
             .enumerate()
             // A type planned as this one without a label position of its
             // own (an equilibrium point) has its own props there.
             .filter(|&(i, _)| {
-                i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+                (i != Props::AT.labelPosition
+                    || component_type.prop_index("labelPosition").is_some())
+                    && (i != Props::AT.label || component_type.prop_index("label").is_some())
             })
             .map(|(_, w)| w)
             .chain(extra),
@@ -273,13 +279,15 @@ pub(super) fn plan_as(
             basedOnDirection: based_on_direction,
             equation,
             labelPosition: Wire::absent(),
+            label: Wire::absent(),
         }
         .into_iter()
         .enumerate()
         // A type planned as this one without a label position of its
         // own (an equilibrium point) has its own props there.
         .filter(|&(i, _)| {
-            i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some()
+            (i != Props::AT.labelPosition || component_type.prop_index("labelPosition").is_some())
+                && (i != Props::AT.label || component_type.prop_index("label").is_some())
         })
         .map(|(_, w)| w)
         .chain(extra),

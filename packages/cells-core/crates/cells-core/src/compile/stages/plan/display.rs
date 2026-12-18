@@ -52,7 +52,8 @@ impl Planning<'_> {
             return Ok(());
         }
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
-            if def.from != PropFrom::Display {
+            // An object's label is planned on its own (`plan_label`).
+            if def.from != PropFrom::Display || def.name == "label" {
                 continue;
             }
             let plan = &self.tables[t.index()].plans[e.index()];

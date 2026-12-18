@@ -123,12 +123,16 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The last `<name>` child of element `e` of template `t`, as written,
-    /// for a `name` of [`CHILD_PROPS`], when its type has no prop of that
-    /// name (ADR 0075): `$P.label`, `$s.title`, `$f.caption`,
-    /// `$g.shortDescription`.
+    /// for a `name` of [`CHILD_PROPS`] (ADR 0075): `$P.label`, `$s.title`,
+    /// `$f.caption`, `$g.shortDescription`. A `<label>` child is read
+    /// before a `label` prop, which stands for a label where there is no
+    /// child (INHERITANCE-1.9): the child keeps its markup. The others are
+    /// read when the type has no prop of that name.
     fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
         let el = &self.outlined(t).elems[e.index()];
-        if !CHILD_PROPS.contains(&name) || el.component_type.prop_index(name).is_some() {
+        if !CHILD_PROPS.contains(&name)
+            || (name != "label" && el.component_type.prop_index(name).is_some())
+        {
             return None;
         }
         el.children.iter().rev().find_map(|ch| match *ch {
