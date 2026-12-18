@@ -99,6 +99,55 @@ impl<'a> SourceReader<'a> {
         t
     }
 
+    /// The plan a `$ref` child reads where its path chooses a component by
+    /// a cell, `$r[$n].t`: that is no one component to copy, so it reads
+    /// as its value, its type's default prop, where that is one value (a
+    /// point's coordinates, which show as the point, stay refused).
+    /// `p` itself for anything else, and for an `extend`, which is
+    /// planned apart and keeps the component (REFERENCES-1.1).
+    pub(in crate::compile) fn read_chosen_value(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> RefId {
+        let plan = &ar.refs[p.index()];
+        let chosen = plan
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::Iter(ip) if ip.is_dynamic()));
+        if !chosen || plan.prop.is_some() || !plan.entries.is_empty() {
+            return p;
+        }
+        let mut cur_t = self.template_up(t, plan.hops);
+        let mut last = None;
+        for step in &plan.steps {
+            match (step, last) {
+                (Step::Elem(e), _) => last = Some(*e),
+                (Step::Iter(_), Some(e)) => match self.outlined(cur_t).elems[e.index()].body {
+                    Body::Repeat { template } => {
+                        cur_t = template;
+                        last = None;
+                    }
+                    _ => return p,
+                },
+                _ => return p,
+            }
+        }
+        let Some(e) = last else { return p };
+        let ty = self.outlined(cur_t).elems[e.index()].component_type;
+        let Some(prop) = ty
+            .default_sel()
+            .map(|sel| RefProp::of(ty, sel))
+            .filter(|rp| !rp.is_own_parts())
+        else {
+            return p;
+        };
+        let mut read = plan.clone();
+        read.prop = Some(prop);
+        ar.push_ref(read)
+    }
+
     /// The element a plan names, wherever it is up the template nesting,
     /// when the path is names only (no index, no interface), with its
     /// template. The plan may name a prop of it.
