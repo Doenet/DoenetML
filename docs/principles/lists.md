@@ -1967,12 +1967,6 @@ principle: REFERENCES-1.6
 name: an extend of a list with `type` written reads its added children with that type
 doenetML: <list name="ml" type="math"><math>1</math></list><list extend="$ml"><point>(1,2)</point></list>
 expect: { shows: "1 1, (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1980,12 +1974,6 @@ principle: REFERENCES-1.6
 name: an extend of an extend takes the type written on the list it reaches
 doenetML: <list name="a" type="math">1</list><list name="b" extend="$a"/><list extend="$b"><point>(1,2)</point></list>
 expect: { shows: "1 1 1, (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1993,12 +1981,6 @@ principle: REFERENCES-1.6
 name: an extend in a `<repeat>` takes the type written on its source, whose entries name the repeat's value
 doenetML: <repeat for="1 2" valueName="v"><p><list name="ml" type="math">$v</list> <list extend="$ml"><text>a</text></list></p></repeat>
 expect: { shows: "1 1, a 2 2, a" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
