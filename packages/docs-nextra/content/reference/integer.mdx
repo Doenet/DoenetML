@@ -26,6 +26,11 @@ As a [`<number>{:dn}`](number.mdx) is, an `<integer>{:dn}` is one number, so a c
 <p>$int </p>
 ```
 
+```yaml expect
+expect:
+    shows: "2 2"
+```
+
 
 
 The named `<integer>{:dn}` stores the enclosed number as the nearest integer value.
@@ -41,6 +46,17 @@ The named `<integer>{:dn}` stores the enclosed number as the nearest integer val
 <p><mathInput name="userN"><label>Enter a number with a decimal or fractional part</label></mathInput></p>
 
 <p>The nearest integer is: <integer>$userN</integer></p>
+```
+
+```yaml expect
+expect:
+    shows: "[] The nearest integer is: ＿"
+steps:
+    - do: typeMath
+      name: userN
+      value: "2.7"
+      expect:
+          shows: "[2.7] The nearest integer is: 3"
 ```
 
 
@@ -59,6 +75,22 @@ the nearest integer value.
 <p><mathInput name="userN"><label>Enter a number</label></mathInput></p>
 <p>Plain: <integer>$userN</integer></p>
 <p>With valueOnBlank: <integer valueOnBlank="0">$userN</integer></p>
+```
+
+```yaml expect
+expect:
+    shows: "[] Plain: ＿ With valueOnBlank: 0"
+steps:
+    - do: typeMath
+      name: userN
+      value: "x"
+      expect:
+          shows: "[x] Plain: NaN With valueOnBlank: NaN"
+    - do: typeMath
+      name: userN
+      value: "2.6"
+      expect:
+          shows: "[2.6] Plain: 3 With valueOnBlank: 3"
 ```
 
 

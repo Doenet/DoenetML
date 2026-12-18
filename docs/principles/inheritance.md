@@ -2189,6 +2189,7 @@ reference sits in.
 | `<number name="n" displayDigits="2">3.14159</number><number displayDigits="4">$n+1</number>` | shows `3.1 4.142` |
 | `<section displayDigits="3"><number name="n">3.14159</number><number name="m" displayDigits="2">2.71828</number><p>$m</p></section>` | shows `3.14 2.7 2.7` |
 | `<math name="m" displayDigits="2">8.5203</math><p><math extend="$m"/> <math extend="$m.value"/> <math extend="$m.value" displayDigits="5"/> $m <math>$m</math></p>` | shows `8.5 8.5 8.5 8.5203 8.5 8.5` |
+| `<number name="d" padZeros>8</number><p><number extend="$d.value"/> <number copy="$d.value"/> <number copy="$d.value" padZeros="false"/></p>` | shows `8.00 8.00 8.00 8`: the extend and the copy of the value keep `padZeros`, and one written there wins |
 | `<math splitSymbols="false"><math>xyz</math></math><math splitSymbols="false"><math splitSymbols>xyz</math></math><math format="latex">2+<math>sqrt(4)</math></math>` | shows `xyz x y z 2 + √4`: the first `xyz` is one symbol |
 
 **Exceptions.** What a property keeps: PROPERTIES-1.1. A component whose whole content is one value
@@ -2278,6 +2279,13 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation><math>'
             - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation><math parseScientificNotation'
             - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>'
+```
+
+```yaml case
+name: a number's display settings follow an extend or a copy of its value, and one written there wins
+doenetML: |
+    <p><number name="a" displayDigits="2">8.5203845251</number>|<number extend="$a.value"/>|<number extend="$a.value" displayDigits="5"/>|<number copy="$a.value"/>|<number name="b" displayDecimals="0">8.5203845251</number>|<number extend="$b.value"/>|<number copy="$b.value" displayDecimals="6"/>|<number name="c" displaySmallAsZero="false">0.000000000000000015382487</number>|<number extend="$c.value"/>|<number copy="$c.value" displaySmallAsZero/>|<number name="d" padZeros>8</number>|<number extend="$d.value"/>|<number copy="$d.value" padZeros="false"/></p>
+expect: { shows: "8.5|8.5|8.5204|8.5|9|9|8.520385|1.54 * 10^(-17)|1.54 * 10^(-17)|0|8.00|8.00|8" }
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it

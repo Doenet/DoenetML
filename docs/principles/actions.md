@@ -373,10 +373,12 @@ decided at load, as for any reference (TYPES-1.1): a bare `$b` is `b`'s tag, an 
 holds, and a property has its type. Authors don't write `type`.
 - A `newValue` of a related type converts as REFERENCES-2.2 allows: a math written into a text
   target writes its text.
-- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a
-  non-integer for an `<integer>`, a math that doesn't parse for a `<math>`. There is a warning at the
-  `<updateValue>`, at load when the DoenetML settles it (a literal `newValue`), otherwise when it is
-  clicked, and nothing changes.
+- **A `newValue` the target can't hold is refused:** `true` or a blank for a `<number>`, a math
+  that doesn't parse for a `<math>`. There is a warning at the `<updateValue>`, at load when the
+  DoenetML settles it (a literal `newValue`), otherwise when it is clicked, and nothing changes.
+- An `<integer>` refuses only what a `<number>` refuses: a number that isn't an integer sets it to
+  that number rounded to the nearest integer, as it rounds its content, with no diagnostic, as a
+  reader's entry is (INTERACTION-1.1).
 - A target that may be of more than one type (a `<conditionalContent>` holding a `<number>` in one
   case and a `<boolean>` in another) is an error at load: `newValue` is one value, read one way,
   and nothing changes.
@@ -396,6 +398,7 @@ holds, and a property has its type. Authors don't write `type`.
 | `<textInput name="ti" prefill="hi"/><updateValue name="uv" target="$ti" newValue="bye now"/>` | click `uv`: the input holds `bye now` |
 | `<math name="m">x+1</math><text name="t">a</text><updateValue name="uv" target="$t" newValue="$m"/>` | click `uv`: `t` shows `x + 1` |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | shows `1`, a warning at the `<updateValue>` (today `w0203`); click `uv`: `1` |
+| `<integer name="j">5</integer><updateValue name="uv" target="$j" newValue="2.5"/>` | shows `5`, no diagnostic; click `uv`: `3` |
 | `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), an error box after it; click `uv`: nothing changes |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
 | the same, with `type="number"` | no diagnostic; click `uv`: `2` |
@@ -495,6 +498,22 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
             - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
             - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
+```
+
+```yaml case
+name: "a non-integer newValue sets an integer target rounded, with no diagnostic"
+doenetML: <integer name="j">5</integer><updateValue name="uv" target="$j" newValue="2.5"/><number name="k">5</number><updateValue name="uvk" target="$k" newValue="2.5"/><integer name="m">5</integer><updateValue name="uvm" target="$m" newValue="-6.5"/>
+expect: { shows: "5 5 5" }
+steps:
+    - do: click
+      name: uvk
+      expect: { shows: "5 2.5 5" }
+    - do: click
+      name: uv
+      expect: { shows: "3 2.5 5" }
+    - do: click
+      name: uvm
+      expect: { shows: "3 2.5 -6" }
 ```
 
 ```yaml case
