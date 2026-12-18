@@ -567,6 +567,11 @@ jobs:
                   BUILD_NODE_VERSION: ${{ needs.build.outputs.node-version }}
               run: |
                   set -eu
+                  # `nvm install ""` installs the newest Node, not an error.
+                  if [ -z "$BUILD_NODE_VERSION" ]; then
+                      echo "The Build job reported no Node version" >&2
+                      exit 1
+                  fi
                   # Retry only the image build (see the script for why); the
                   # tests below run once, so a real failure is never masked.
                   bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder . \
