@@ -601,13 +601,6 @@ steps:
       expect: { shows: "(1,2) (1,2) [true] false" }
     - do: reload
       expect: { shows: "(1,2) (1,2) [true] false" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change to fixLocation is dropped"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -642,12 +635,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[true]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change lands on the source"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ---

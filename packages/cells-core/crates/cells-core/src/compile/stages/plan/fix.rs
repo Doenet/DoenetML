@@ -191,7 +191,16 @@ impl<'a> Planning<'a> {
                 attr,
                 hops: 0,
             };
-            return self.giver_flag(own, name);
+            let flag = self.giver_flag(own, name)?;
+            // A literal written on the element is its own state, which a
+            // request may set where the source names the flag
+            // (ATTRIBUTES-2.4: a change to a reference's own flag stays on
+            // it).
+            return Ok(match flag {
+                f if self.flags_named[k] && is_constant(&f, 0.0) => Source::given(0.0),
+                f if self.flags_named[k] && is_constant(&f, 1.0) => Source::given(1.0),
+                f => f,
+            });
         }
         let around = match self.rd.nearest_attr(t, e, name, true) {
             Some(giver) => Some(self.giver_flag(giver, name)?),
@@ -239,6 +248,10 @@ impl<'a> Planning<'a> {
         if plan.names_nothing() || names_a_flag(plan) {
             return Ok(None);
         }
+        // An extend of a prop (`extend="$m.value"`) holds the value, not
+        // the component: its flag is its holder's as the source decides
+        // it, which no change through it reaches (ATTRIBUTES-2.4).
+        let of_prop = plan.prop.is_some() && plan.entries.is_empty();
         // What holds an entry, an item or a pick.
         let mut flag = self.ar.refs[p.index()].clone();
         flag.entries.clear();
@@ -255,6 +268,9 @@ impl<'a> Planning<'a> {
             && let Some(v) = self.static_flag(rt, re, k, 0)
         {
             return Ok(Some(Source::constant(v)));
+        }
+        if of_prop {
+            return Ok(Some(Source::constant(0.0)));
         }
         let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
             return Ok(None);
