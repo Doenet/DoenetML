@@ -255,15 +255,19 @@ when the first core is made). A host that keeps that file elsewhere names it
 with the `DOENET_HEADLESS_RESOLVER_WASM` environment variable. Another core
 plugs in by passing its factory as the `coreFactory` option of `createHeadlessCore`,
 `gradeState` or `check`; making it the default is a change to one file,
-`src/defaultCore.ts`. The cells core has one, `createCellsHeadlessCoreFactory`
-in `@doenet/doenetml-worker`'s `src/cells/headless.ts`, and no package entry
-exports it. (The principle cases run the cells core through the core API's
-adapter instead, `createCellsApiHeadlessCoreFactory` in
-`packages/doenetml-core/src/headless.ts`.) It does not grade, so
+`src/defaultCore.ts`. The cells core through the core API has one that
+grades, `createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-core`
+(`src/headless.ts`), which the principle cases run on: `check`,
+`gradeState`, `setValue` and `submit` run on it (`test/cellsApi.test.ts`).
+Its answers' stable keys are their names where a name reaches one answer
+and nothing else; a key through a repeat or a named container is not formed
+yet, so such an answer has none. The cells worker has one too,
+`createCellsHeadlessCoreFactory` in `@doenet/doenetml-worker`'s
+`src/cells/headless.ts`, and no package entry exports it. It does not grade, so
 `check` and `setValue` with an `{ answer, position }` target reject when they
-read the answers. `gradeState` rejects a state the cells core saved even
-before that: its saved-state check reads the variant the JavaScript core
-records in `coreInfo`, which the cells core does not write. `setValue` sends the JavaScript core's
+read the answers. `gradeState` reads the variant of a saved state from
+`coreInfo`, where the JavaScript core records it in
+`generatedVariantString` and the cells core as `variantIndex`. `setValue` sends the JavaScript core's
 actions, such as a `<mathInput>`'s `updateRawValue` and a point's `movePoint`,
 and the cells bridge has no entry for them; it refuses a disabled input or
 choice by reading what the cells core does not have (an input's `disabled`
