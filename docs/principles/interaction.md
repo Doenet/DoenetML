@@ -645,50 +645,78 @@ name: only the input the reader entered a value in is marked changed, not one wr
 doenetML: |
     <textInput name="a"/><textInput name="c" bindValueTo="$a"/><booleanInput name="x"/><booleanInput name="y">$x</booleanInput>
     <textInput name="t" prefill="a"/><updateValue name="u" target="$t" newValue="hello" type="text"/>
-expect: { shows: "[] [] [false] [false] [a]" }
+    <textInput name="p" prefill="apple"/><textInput name="q">$p.immediateValue</textInput>
+expect: { shows: "[] [] [false] [false] [a] [apple] [apple]" }
 steps:
+    - do: editText
+      name: c
+      value: yy
+      expect:
+          shows: "[] [yy] [false] [false] [a] [apple] [apple]"
+          references:
+              - { ref: $c.immediateValueChanged, value: true }
+              - { ref: $a.immediateValueChanged, value: false }
     - do: typeText
       name: c
       value: yy
       expect:
-          shows: "[yy] [yy] [false] [false] [a]"
+          shows: "[yy] [yy] [false] [false] [a] [apple] [apple]"
           references:
               - { ref: $c.valueChanged, value: true }
               - { ref: $a.valueChanged, value: false }
+              - { ref: $a.immediateValueChanged, value: false }
     - do: setBoolean
       name: y
       value: true
       expect:
-          shows: "[yy] [yy] [true] [true] [a]"
+          shows: "[yy] [yy] [true] [true] [a] [apple] [apple]"
           references:
               - { ref: $y.valueChanged, value: true }
               - { ref: $x.valueChanged, value: false }
     - do: click
       name: u
       expect:
-          shows: "[yy] [yy] [true] [true] [hello]"
+          shows: "[yy] [yy] [true] [true] [hello] [apple] [apple]"
           references:
               - { ref: $t.valueChanged, value: false }
               - { ref: $t.immediateValueChanged, value: false }
+    - do: typeText
+      name: q
+      value: pear
+      expect:
+          shows: "[yy] [yy] [true] [true] [hello] [pear] [pear]"
+          references:
+              - { ref: $q.valueChanged, value: true }
+              - { ref: $p.valueChanged, value: false }
+              - { ref: $p.immediateValueChanged, value: false }
 expectedFailures:
     js:
         ref: "#3631"
-        reason: "the input a change is written back to, and an updateValue's target, are marked changed"
+        reason: "the input a change is written back to, its value or its immediate value, and an updateValue's target, are marked changed"
         fails:
-            - "after step 1 (typeText): $a.valueChanged is"
-            - "after step 2 (setBoolean): $x.valueChanged is"
-            - "after step 3 (click): $t.valueChanged is"
-            - "after step 3 (click): $t.immediateValueChanged is"
+            - "after step 2 (typeText): $a.valueChanged is"
+            - "after step 2 (typeText): $a.immediateValueChanged is"
+            - "after step 3 (setBoolean): $x.valueChanged is"
+            - "after step 4 (click): $t.valueChanged is"
+            - "after step 4 (click): $t.immediateValueChanged is"
+            - "after step 5 (typeText): $p.valueChanged is"
+            - "after step 5 (typeText): $p.immediateValueChanged is"
     cells:
         ref: "#3612"
         reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
         fails:
-            - "after step 1 (typeText): $c.valueChanged is"
-            - "after step 1 (typeText): $a.valueChanged is"
-            - "after step 2 (setBoolean): $y.valueChanged is"
-            - "after step 2 (setBoolean): $x.valueChanged is"
-            - "after step 3 (click): $t.valueChanged is"
-            - "after step 3 (click): $t.immediateValueChanged is"
+            - "after step 1 (editText): $c.immediateValueChanged is"
+            - "after step 1 (editText): $a.immediateValueChanged is"
+            - "after step 2 (typeText): $c.valueChanged is"
+            - "after step 2 (typeText): $a.valueChanged is"
+            - "after step 2 (typeText): $a.immediateValueChanged is"
+            - "after step 3 (setBoolean): $y.valueChanged is"
+            - "after step 3 (setBoolean): $x.valueChanged is"
+            - "after step 4 (click): $t.valueChanged is"
+            - "after step 4 (click): $t.immediateValueChanged is"
+            - "after step 5 (typeText): $q.valueChanged is"
+            - "after step 5 (typeText): $p.valueChanged is"
+            - "after step 5 (typeText): $p.immediateValueChanged is"
 ```
 
 ```yaml case
