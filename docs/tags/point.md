@@ -743,15 +743,6 @@ steps:
       expect:
           references:
               - { ref: $Q.constraintUsed, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "constraintUsed reads as a number, 1 or 0"
-        fails:
-            - "after the load: $P.constraintUsed is"
-            - "after the load: $Q.constraintUsed is"
-            - "after the load: $R.constraintUsed is"
-            - "after step 1 (drag): $Q.constraintUsed is"
 ```
 
 ```yaml case

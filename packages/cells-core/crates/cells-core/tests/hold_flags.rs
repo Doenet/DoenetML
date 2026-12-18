@@ -149,3 +149,32 @@ fn an_extend_of_itself_loads() {
         let _ = cells_core::testing::test_utils::load(doc);
     }
 }
+
+/// `false` written on an extend can't unfix a source fixed in place, and
+/// it reports `true` (INHERITANCE-1.6); on a copy it decides
+/// (INHERITANCE-1.7).
+#[test]
+fn false_on_an_extend_cannot_unfix_its_source() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<graph><point name="F" fixLocation>(5,6)</point><point name="G" fixed>(1,1)</point></graph>
+           <graph><point name="XF" extend="$F" fixLocation="false"/><point name="CF" copy="$F" fixLocation="false"/>
+           <point name="XG" extend="$G" fixed="false"/></graph>
+           <p name="p">$XF.fixLocation $CF.fixLocation $XG.fixed</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true false true");
+}
+
+/// A shape's drag flags read as booleans, as they are (#3320).
+#[test]
+fn drag_flags_read_as_booleans() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<graph><point name="P">(1,2)</point><point name="Q" draggable="false">(1,2)</point>
+           <vector name="v" headDraggable="false"/></graph>
+           <p name="p">$P.draggable $Q.draggable $v.headDraggable $v.tailDraggable $P.constraintUsed</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true false false true false");
+}

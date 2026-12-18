@@ -26,8 +26,8 @@ component! {
         area: computed(OpSpec::Mul, [width, height]),
         perimeter: by_planner,
         // Whether a whole drag, and a vertex's, may move it (ADR 0070).
-        draggable: by_planner { rendered },
-        verticesDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        verticesDraggable: by_planner { rendered, boolean },
     }
     combined_props {
         center: [cx, cy],

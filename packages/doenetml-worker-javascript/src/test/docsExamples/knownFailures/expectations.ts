@@ -681,13 +681,11 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/vector.mdx#7299e4796f": {
-            ref: "#3292, #3320",
-            reason: "a vector's label isn't sent to the renderer, and draggable reads as a number, 1 or 0",
+            ref: "#3292",
+            reason: "a vector's label isn't sent to the renderer",
             fails: [
                 "after the load: renders v1: label is",
                 "after the load: renders v2: label is",
-                "after the load: $v1.draggable is",
-                "after the load: $v2.draggable is",
             ],
         },
         "reference/vector.mdx#a1435fd05c": {

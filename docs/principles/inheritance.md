@@ -1866,12 +1866,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
-    cells:
-        ref: "#3204"
-        reason: "$Q.fixed reports false; the drag is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -1908,10 +1902,9 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
     cells:
         ref: "#3204"
-        reason: "typing 5 changes r, not m, with no warning"
+        reason: "the write is refused with no warning"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$r</mathInput>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$r</mathInput>"'
 ```
@@ -2328,12 +2321,6 @@ steps:
               XH: { coords: [2, 2] }
 expectedFailures:
     js:
-        ref: "#3204"
-        reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
-        fails:
-            - "after the load: renders XF: movable"
-            - "after the load: $XF.fixLocation is"
-    cells:
         ref: "#3204"
         reason: "fixLocation=\"false\" on an extend of a location-fixed point unfixes it, and it reports false"
         fails:

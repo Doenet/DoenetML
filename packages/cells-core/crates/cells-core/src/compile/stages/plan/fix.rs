@@ -192,7 +192,22 @@ impl<'a> Planning<'a> {
                 attr,
                 hops: 0,
             };
-            return self.giver_flag(own, name);
+            let own = self.giver_flag(own, name)?;
+            // A reference is fixed when its source is: `false` written on
+            // it can't unfix a fixed source (INHERITANCE-1.6). A copy's
+            // own decides (INHERITANCE-1.7).
+            let referent = self.tables[t.index()].plans[e.index()].extend.or(extend);
+            if let Some(p) = referent.filter(|_| !unlinked && !cloned)
+                && !is_constant(&own, 1.0)
+                && let Some(of_referent) = self.referent_flag(t, p, name)?
+            {
+                return Ok(match (as_arg(&own), as_arg(&of_referent)) {
+                    _ if is_constant(&own, 0.0) => of_referent,
+                    (Some(a), Some(b)) => Source::Flow(Flow::op(OpSpec::Max, vec![a, b])),
+                    _ => own,
+                });
+            }
+            return Ok(own);
         }
         let around = match self.rd.nearest_attr(t, e, name, true) {
             Some(giver) => Some(self.giver_flag(giver, name)?),

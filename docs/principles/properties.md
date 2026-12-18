@@ -561,13 +561,6 @@ expect:
         - { ref: $P.fixed, value: false }
         - { ref: $S.fixLocation, value: true }
         - { ref: $P.fixLocation, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "draggable reads as a number, 1 or 0"
-        fails:
-            - "after the load: $P.draggable is"
-            - "after the load: $Q.draggable is"
 ```
 
 ### PROPERTIES-1.4: `sectionNumber` is the number shown, a text; `ownNumber` is a section's own place, a number
