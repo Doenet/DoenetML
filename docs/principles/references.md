@@ -1142,12 +1142,6 @@ expect: { shows: a ab }
 name: entries inside a list's extend come after the source's, and are its own
 doenetML: <list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>
 expect: { shows: "1, 2 1, 2, 3, 4 2 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins

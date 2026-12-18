@@ -425,8 +425,14 @@ impl Record {
                 self.values[i] = v.clone();
             }
         }
-        if matches!(self.children.content, Content::Absent) {
-            self.children.content = referent.children.content.clone();
+        match (&mut self.children.content, &referent.children.content) {
+            (Content::Absent, theirs) => self.children.content = theirs.clone(),
+            // A list's entries written inside its extend come after the
+            // referent's (REFERENCES-1.6).
+            (Content::List(own), Content::List(theirs)) => {
+                own.splice(0..0, theirs.iter().cloned());
+            }
+            _ => {}
         }
         let n = self
             .children

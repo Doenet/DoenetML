@@ -174,7 +174,17 @@ impl<'a> Planning<'a> {
                     };
                 }
                 let less = el.component_type.list_from_children().unwrap_or(0);
-                Some(n.saturating_sub(usize::from(less)))
+                // An extend of a list has its referent's entries before its
+                // own (REFERENCES-1.6); one of a prop has its own alone.
+                match el.extend {
+                    Some(q) if self.ar.refs[q.index()].prop.is_none() => {
+                        match self.splice_within(t, q, visiting, points) {
+                            Splice::Entries(k) => Some(k + n.saturating_sub(usize::from(less))),
+                            _ => None,
+                        }
+                    }
+                    _ => Some(n.saturating_sub(usize::from(less))),
+                }
             }
         };
         visiting.pop();
