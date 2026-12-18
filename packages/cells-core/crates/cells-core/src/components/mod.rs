@@ -1842,10 +1842,13 @@ mod tests {
         // as text, math and a number, its `prefill` read when it holds
         // nothing, and whether its row is a header. #2866 added
         // `sole_literal_text`, a label written as one literal text, a
-        // given value a change through `$P.label` sets. REFERENCES-1.9
-        // added `extend_shown` and `writes_child`: what a choice input's
-        // extend can't write, choices of its own and `shuffleOrder`.
-        const PLAN_CTX_METHODS: usize = 82;
+        // given value a change through `$P.label` sets. `list_pieces`
+        // reads an attribute's text and references as a list's children
+        // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
+        // REFERENCES-1.9 added `extend_shown` and `writes_child`: what a
+        // choice input's extend can't write, choices of its own and
+        // `shuffleOrder`.
+        const PLAN_CTX_METHODS: usize = 83;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -157,6 +157,23 @@ pub enum Error {
     /// is boxed too (ADR 0027).
     #[error("'${0}' names a component with an error of its own, so this cannot be planned from it")]
     BoxedReferent(String),
+    /// A reference given whole to a prop takes its value as it is, and its
+    /// type is a text where the prop's is not, or the other way round: a
+    /// `<textInput bindValueTo="$n"/>` of a number (ADR 0076 §4, ADR 0105).
+    /// What a conversion would make of it is not run there.
+    #[error(
+        "`${referent}` is {have}, and {place} takes {want}: it is not converted here, so it is refused"
+    )]
+    ValueDoesNotFit {
+        /// The reference, as written.
+        referent: String,
+        /// Its type, in an author's words ("a `<number>`").
+        have: String,
+        /// The prop it is given to: "the `value` of a `<textInput>`".
+        place: String,
+        /// The prop's type, in an author's words.
+        want: String,
+    },
     /// A reference supplies a prop with a different number of cells than the prop
     /// takes.
     #[error(
@@ -245,6 +262,26 @@ pub enum Error {
         "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
     )]
     MathListInList(String),
+    /// An item of a list, a sort or a shuffle that would make a list of
+    /// lists (`cells-list-of-lists`, LISTS-2.11): a `<group>` holding a list
+    /// or a collection, or a `<group>` of several where the entries are
+    /// values. The item shows the blank.
+    #[error(
+        "Lists of lists aren't supported yet: this `<group>` holds several values, so it can't be one item of the list. Write the list, or the values, without the `<group>`."
+    )]
+    ListOfLists,
+    /// An input written as an item of a list, a sort or an operator, which
+    /// reads its children as values (`doenet-e0100`, REFERENCES-1.11): an
+    /// input is shown where it is written. The item shows the blank.
+    #[error(
+        "This `<{input}>` is an input, which is shown where it is written, but the `<{tag}>` it is written in doesn't show its children. Write the `<{input}>` outside the `<{tag}>` with a name, such as `<{input} name=\"x\"/>`, and put `$x`, its value, in the `<{tag}>`."
+    )]
+    InputNotShown {
+        /// The input's tag.
+        input: String,
+        /// The tag it is written in.
+        tag: String,
+    },
     /// A comma outside brackets in a type's one math value, its content or
     /// an attribute (`doenet-e0098`, LISTS-1.7): the message says what to write
     /// instead (`one_value::comma_message`).
@@ -315,6 +352,16 @@ pub enum Error {
         saved: String,
         /// This core's release.
         core: String,
+    },
+    /// An attribute read as written when the document loads holds a
+    /// reference (`sortByProp="$p"`, `selectMultiple="$b"`): an error at the
+    /// attribute (ATTRIBUTES-1.2, TYPES-2.5).
+    #[error(
+        "The attribute `{attr}` can't be written with a reference: it is read when the document loads, before references are. Write its value as text."
+    )]
+    AttributeWrittenAsReference {
+        /// The attribute, as declared.
+        attr: String,
     },
     /// The source uses a form the core forbids by design, such as copying a whole
     /// `<select>` or an index after an interface name.

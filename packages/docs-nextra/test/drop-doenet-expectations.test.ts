@@ -2,16 +2,25 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { compile } from "@mdx-js/mdx";
+import remarkMath from "remark-math";
 import { dropDoenetExpectations } from "../scripts/drop-doenet-expectations";
 import { wrapDoenetExample } from "../scripts/wrap-doenet-example";
 
 /** The page `mdx` compiled with the expectations dropped, then the examples
- * wrapped, as `next.config.mjs` orders them. */
+ * wrapped, as `next.config.mjs` orders them. `remark-math` reads `$…$` and
+ * `$$…$$` as math, as the site's `latex: true` does, so a page's TeX braces
+ * aren't read as JavaScript expressions. */
 async function compiled(mdx: string, filePath = "page.mdx") {
     return String(
         await compile(
             { value: mdx, path: filePath },
-            { remarkPlugins: [dropDoenetExpectations, wrapDoenetExample] },
+            {
+                remarkPlugins: [
+                    remarkMath,
+                    dropDoenetExpectations,
+                    wrapDoenetExample,
+                ],
+            },
         ),
     );
 }

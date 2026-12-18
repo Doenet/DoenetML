@@ -149,3 +149,25 @@ fn an_extend_of_itself_loads() {
         let _ = cells_core::testing::test_utils::load(doc);
     }
 }
+
+/// A `fixed` written on the element or its container is a value a bound
+/// input writes, where a reference names it (INHERITANCE-1.1,
+/// INHERITANCE-1.5): unchecked, the point drags, and the change is the
+/// item's own, beating its container.
+#[test]
+fn a_written_fixed_takes_a_change_where_it_is_named() {
+    for src in [
+        r#"<graph><point name="P" fixed>(1,2)</point></graph>
+           <booleanInput name="b" bindValueTo="$P.fixed"/>"#,
+        r#"<graph fixed><point name="P">(1,2)</point></graph>
+           <booleanInput name="b" bindValueTo="$P.fixed"/>"#,
+    ] {
+        let mut doc = load_unpruned(src).unwrap();
+        assert_eq!(v(&doc, "P", "fixed"), 1.0, "{src}");
+        assert_eq!(dropped(&mut doc, "P", "x", 3.0), 1, "{src}");
+        assert_eq!(dropped(&mut doc, "b", "value", 0.0), 0, "{src}");
+        assert_eq!(v(&doc, "P", "fixed"), 0.0, "{src}");
+        assert_eq!(dropped(&mut doc, "P", "x", 3.0), 0, "{src}");
+        assert_eq!(v(&doc, "P", "x"), 3.0, "{src}");
+    }
+}

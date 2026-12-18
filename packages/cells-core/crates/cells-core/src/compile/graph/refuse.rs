@@ -179,7 +179,25 @@ pub(crate) fn refuse_warnings(
             }
         }
     }
-    let findings = refuse::analyze(&Cells::new(g, d), &asked);
+    // What an action that says when its write is dropped writes (an
+    // `<updateValue>`'s target): asked for whether it can ever land only.
+    let n_reader_asked = asked.len();
+    for (ci, comp) in g.comps.iter().enumerate() {
+        let (ty, np) = (comp.component_type, comp.n_public as usize);
+        if !ty.def().flags.warns_when_dropped {
+            continue;
+        }
+        for pi in 0..np {
+            let cell = d.cell_of(comp.base.offset(pi));
+            if !is_asked[cell.index()] && ty.is_action_prop(np, pi) {
+                is_asked[cell.index()] = true;
+                asked.push(cell);
+                owner.push((ci, pi, np));
+            }
+        }
+    }
+    let cells = Cells::new(g, d);
+    let findings = refuse::analyze(&cells, &asked);
     // The findings come in the order of `asked`.
     let mut at = 0;
     let mut warnings = Vec::with_capacity(findings.len());
@@ -190,6 +208,39 @@ pub(crate) fn refuse_warnings(
         let (ci, pi, _) = owner[at];
         let comp = g.comps[ci];
         let ty = comp.component_type;
+        let by_action = at >= n_reader_asked;
+        // Held by its own `fixed` or `fixLocation`, written on it or on a
+        // container around it: the author's choice.
+        let own_hold = [0, 1].iter().any(|&k| {
+            ty.hold_prop(k)
+                .filter(|&hp| hp < comp.n_public as usize && !comp.base.is_none())
+                .is_some_and(|hp| {
+                    cells
+                        .constant(d.cell_of(comp.base.offset(hp)))
+                        .is_some_and(|v| v != 0.0)
+                })
+        });
+        // An action's target: only that it can never take a write, the
+        // warning its press gives, at load (#3178, ACTIONS-1.2).
+        if by_action {
+            if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. }) && !own_hold {
+                let node = comp.elem.and_then(|(t, e)| {
+                    Some(c.plans.templates[t.index()].row(e).node).filter(|n| !n.is_none())
+                });
+                let warning = Diagnostic::warning(
+                    "doenet-w0223",
+                    node,
+                    format!(
+                        "this <{}> changes nothing: its target can never take a change (it is fixed, or computed with no way back, as a <sort>'s values are)",
+                        ty.tag()
+                    ),
+                );
+                if !warnings.contains(&warning) {
+                    warnings.push(warning);
+                }
+            }
+            continue;
+        }
         let (who, node) = match comp.elem {
             Some((t, e)) => {
                 let row = c.plans.templates[t.index()].row(e);
@@ -201,6 +252,27 @@ pub(crate) fn refuse_warnings(
             }
             None => (format!("<{}>", ty.tag()), None),
         };
+        // Only an input is bound by the author to what it changes (#3178).
+        // One held by its own `fixed` or `fixLocation`, written on it or
+        // on a container around it, or written `disabled`, takes nothing a
+        // reader enters by the author's choice: no warning.
+        if matches!(finding, Finding::Nowhere) {
+            let disabled = node.is_some_and(|n| {
+                c.dast.attr_peek(n, "disabled").is_some_and(|a| {
+                    c.dast
+                        .attr_children(a)
+                        .iter()
+                        .all(|&k| !c.dast.str(k).trim().eq_ignore_ascii_case("false"))
+                })
+            });
+            // On its value only: what the binding writes.
+            let on_value = ty
+                .default_prop()
+                .is_some_and(|name| comp.prop_name(pi).as_deref() == Some(name));
+            if ty.response().is_none() || !on_value || own_hold || disabled {
+                continue;
+            }
+        }
         let prop = match comp.prop_name(pi) {
             Some(name) => format!("{who}.{name}"),
             None => who,
@@ -214,7 +286,30 @@ pub(crate) fn refuse_warnings(
                     slot_label(g, c, d.def(source))
                 ),
             ),
-            Finding::Drops => Diagnostic::info(
+            Finding::Nowhere => {
+                // The reference the element is bound to, as written, which
+                // the message quotes.
+                let quoted = node
+                    .and_then(|n| {
+                        c.dast
+                            .children(n)
+                            .iter()
+                            .copied()
+                            .find(|&k| c.dast.kind(k) == crate::dast::NodeKind::Macro)
+                    })
+                    .map(|m| format!("`${}` ", c.dast.macro_written(m)))
+                    .unwrap_or_default();
+                Diagnostic::warning(
+                    "cells-request-lands-nowhere",
+                    node,
+                    format!(
+                        "a change to '{prop}' can never land: what it is bound to, {quoted}reaches only values that are fixed or computed with no way back, so a change is undone"
+                    ),
+                )
+            }
+            // Nothing written and nothing dropped: no inverse to report.
+            Finding::Unwritable { drops: false } => continue,
+            Finding::Drops | Finding::Unwritable { drops: true } => Diagnostic::info(
                 "cells-request-meets-no-inverse",
                 node,
                 format!(

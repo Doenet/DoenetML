@@ -62,6 +62,7 @@ use stages::parse::Parsed;
 #[doc(hidden)]
 pub mod guide {}
 
+pub(crate) mod analysis;
 pub(crate) mod api;
 pub(crate) mod compare;
 pub(crate) mod graph;
@@ -399,13 +400,14 @@ impl Compiler {
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
-        let variants = variants::analyze(dast, &settled);
+        let mut variants = variants::analyze(dast, &settled);
         // A select's `selectForVariants` that does not fit its section's
         // variants fails at the select, as the current core's does.
         let failures = variants.select_for_variants_failures(dast, &settled);
         if !failures.is_empty() {
             return Err(failures);
         }
+        ar.warnings.append(&mut variants.diagnostics);
         // The names are final: a reference's path is walked once from here.
         ar.freeze_walks();
         // The places that take another place's type, in dependency order
