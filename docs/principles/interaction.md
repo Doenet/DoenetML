@@ -439,7 +439,8 @@ input again (REFERENCES-1.3), shows the same edit. A write to an input's `immedi
 elsewhere, such as an entry in another input bound to `$ti.immediateValue`, enters it: the input's
 `value` becomes what was written (#3618). `valueChanged` is `false` until the reader enters a value in
 the input, and `true` after; `immediateValueChanged` is `false` until the reader types in it. An
-entry the same as the value the input already has, its own text entered again or a boolean input
+entry the same as the value the input already has, its own text entered again, the same expression
+as written in a math input (`x+1` entered in one holding `x+1`; `1+x` is a change), or a boolean input
 set to the value it has, isn't a change: `valueChanged` stays as it was (#3617). They
 mark only the input the reader typed into and entered, or checked: an input the change is written
 back to through a binding isn't marked, and an `<updateValue>` marks nothing (#3617). A
