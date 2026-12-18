@@ -86,6 +86,20 @@ pub(crate) fn text_of_children(
     Ok(match children.value {
         ChildValue::Blank => literal(ctx.intern("")),
         ChildValue::Text { id: Some(id), .. } => literal(id),
+        // A reference to what has no value to alias (a `<group>`): no
+        // text, refused as a bare reference elsewhere is, rather than a
+        // text value aliasing it.
+        ChildValue::Reference(p)
+            if ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                .is_some_and(|ty| ty.default_prop().is_none()) =>
+        {
+            return Err(Error::NoDefaultProp(
+                ctx.ref_shown(p).trim_start_matches('$').to_string(),
+            ));
+        }
         ChildValue::Reference(p) => of_reference(ctx, wiring, p),
         // Text, references and elements: their concatenation (ADR 0053),
         // as a text answer's content and a label's children are joined.
