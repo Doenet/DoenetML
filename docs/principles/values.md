@@ -674,8 +674,8 @@ not true. A boolean is true or false, never blank, and a condition holding a bla
 | `<mathInput name="mi"/><conditionalContent><case condition="$mi < 2">small</case><else>other</else></conditionalContent>` | shows `[] other`. Type `1` in `mi`: `[1] small` |
 
 **Exceptions.** An answer with nothing entered earns no credit, whatever its awards say:
-ANSWERS-1.9. `matchBlanks` lets a blank match a blank in an answer: ANSWERS-1.9. An empty text is
-not a blank: VALUES-2.4.
+ANSWERS-1.9. `matchBlanks` lets a blank match a blank, in an answer (ANSWERS-1.9) or a `<boolean>`
+([its spec](../tags/boolean.md)). An empty text is not a blank: VALUES-2.4.
 
 **Why.** Every comparison with a blank in it could be meant either way; a blank never matching
 anything keeps a reader's unanswered question from earning credit or satisfying a condition, and a
@@ -707,6 +707,53 @@ steps:
       name: mi
       value: "1"
       expect: { shows: "[1] small" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: an empty math, or one that doesn't parse, equals nothing
+doenetML: <p><boolean><math></math> = <math></math></boolean>|<boolean><math></math> != <math></math></boolean>|<boolean><math>/</math> = <math>-</math></boolean>|<boolean><math>/</math> != <math>-</math></boolean></p>
+expect:
+    shows: "false|true|false|true"
+    diagnostics:
+        - { level: warning, marks: <math>/</math> }
+        - { level: warning, marks: <math>-</math> }
+        - { level: warning, marks: <math>/</math> }
+        - { level: warning, marks: <math>-</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning at a math written that doesn't parse"
+        fails:
+            - 'after the load: no warning at "<math>/</math>"'
+            - 'after the load: no warning at "<math>-</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning at a math written that doesn't parse"
+        fails:
+            - 'after the load: no warning at "<math>/</math>"'
+            - 'after the load: no warning at "<math>-</math>"'
+```
+
+```yaml case
+principle: VALUES-1.4
+name: every relation and logic over a blank
+doenetML: <mathInput name="mi"/><p><boolean>$mi != $mi</boolean>|<boolean>$mi elementof {1,2}</boolean>|<boolean>$mi notelementof {1,2}</boolean>|<boolean>$mi >= 2</boolean>|<boolean>$mi &lt;= 2</boolean>|<boolean>not $mi</boolean>|<boolean>$mi and true</boolean>|<boolean>$mi or true</boolean></p>
+expect:
+    shows: "[] true|false|true|false|false|true|false|true"
+    diagnostics:
+        - { level: warning, marks: $mi, code: doenet-w0203 }
+        - { level: warning, marks: $mi, code: doenet-w0203 }
+        - { level: warning, marks: $mi, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$mi"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>not $mi</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$mi and true</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$mi or true</boolean>"'
 ```
 
 ### VALUES-2.3: what is computed from a blank: the result's type decides
@@ -1270,6 +1317,55 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
             - "after step 2 (submit): shows"
+```
+
+```yaml case
+name: a math in a boolean is a type mix; a comparison decides one
+doenetML: <mathInput name="mi" prefill="0"/><boolean>$mi</boolean><boolean>$mi != 0</boolean>
+expect:
+    shows: "[0] false false"
+    diagnostics:
+        - { level: warning, marks: $mi, code: doenet-w0203 }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect:
+          shows: "[3] false true"
+          diagnostics:
+              - { level: warning, marks: $mi, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'no warning at "$mi"'
+            - 'unexpected warning doenet-w0203 at "<boolean>$mi</boolean>"'
+```
+
+```yaml case
+name: a boolean compared with a number is a type mix
+doenetML: <boolean name="b">true</boolean><number name="n">1</number><p><boolean>$b = 1</boolean>|<boolean>$n = true</boolean>|<boolean>$b = true</boolean>|<boolean>$n = 1</boolean></p>
+expect:
+    shows: "true 1 false|false|true|true"
+    diagnostics:
+        - { level: warning, marks: $b, code: doenet-w0203 }
+        - { level: warning, marks: $n, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$b"'
+            - 'after the load: no warning at "$n"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1</boolean>"'
+            - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n = true</boolean>"'
+    cells:
+        ref: "#3539"
+        reason: "a number compared with true is true, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$n"'
 ```
 
 ---

@@ -1516,6 +1516,47 @@ steps:
       expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
 ```
 
+```yaml case
+name: "a comparison of numbers doesn't run backward: a warning, and the input snaps back"
+doenetML: <mathInput name="n" prefill="5"/><boolean name="c">$n > 3</boolean><booleanInput name="ci">$c</booleanInput><booleanInput name="free"/>
+expect:
+    shows: "[5] true [true] [false]"
+    diagnostics:
+        - level: warning
+          marks: <booleanInput name="ci">$c</booleanInput>
+          quotes: [$c]
+steps:
+    - do: setBoolean
+      name: ci
+      value: false
+      expect:
+          shows: "[5] true [true] [false]"
+          diagnostics:
+              - level: warning
+                marks: <booleanInput name="ci">$c</booleanInput>
+                quotes: [$c]
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          showsOf:
+              - { name: free, shows: "[true]" }
+          diagnostics:
+              - { level: warning, marks: '<booleanInput name="ci">$c</booleanInput>', quotes: ["$c"] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning: the input snaps back silently"
+        fails:
+            - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
+    cells:
+        ref: "#3178"
+        reason: "an info at the input, not a warning"
+        fails:
+            - 'no warning at "<booleanInput name=\"ci\">$c</booleanInput>"'
+            - 'unexpected info cells-request-meets-no-inverse at "<booleanInput name=\"ci\">$c</booleanInput>"'
+```
+
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
 
 **Rule.** When one drag or one entry writes the same value through two paths (a point `($a,$a)`, a
