@@ -432,6 +432,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `do` | With | What a reader does |
 |---|---|---|
 | `typeMath` | `name`, `value` (text) | types `value` into the math input `name` and enters it |
+| `editMath` | `name`, `value` (text) | types `value` into the math input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
@@ -444,7 +445,8 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
 the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
 core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
-with the text; for `typeText`, `updateImmediateValue` with the text and then `updateValue` on
+with the text; for `editMath`, `updateRawValue` with the LaTeX alone on both (a keystroke in the
+editor); for `typeText`, `updateImmediateValue` with the text and then `updateValue` on
 both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`,
 `updateBoolean` on both; for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on

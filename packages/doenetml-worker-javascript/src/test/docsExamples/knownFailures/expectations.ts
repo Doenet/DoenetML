@@ -120,6 +120,185 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
             fails: ["after step 1 (typeMath): shows"],
         },
+        "reference/mathInput.mdx#139439f0db": {
+            ref: "#2996",
+            reason: "prefillLatex is an unsupported attribute, and rawRendererValue an unknown prop, on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"userInput\\" prefillLatex',
+                'unexpected error cells-unknown-prop at "$userInput.rawRendererValue',
+            ],
+        },
+        "reference/mathInput.mdx#22c4fb2fcd": {
+            ref: "#2996, #3557",
+            reason: "format is unsupported on <mathInput>, so the LaTeX prefill is an error; a blank in a prefill is a warning",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-bad-math at "<mathInput name=\\"fraction1\\"',
+                'unexpected warning cells-bad-math at "<mathInput name=\\"fraction2\\"',
+                "after step 1 (typeMath): Error",
+            ],
+        },
+        "reference/mathInput.mdx#3fe5105af5": {
+            ref: "#3605, #3557",
+            reason: "the box shows the prefill in text notation; a blank in a prefill is a warning",
+            fails: [
+                "after the load: shows",
+                'unexpected warning cells-bad-math at "<mathInput name=\\"userInput\\" prefill=\\"x^() sin()\\"',
+            ],
+        },
+        "reference/mathInput.mdx#43353da025": {
+            ref: "#3598",
+            reason: "a text prefill is split whatever splitSymbols says",
+            fails: ["after the load: shows"],
+        },
+        "reference/mathInput.mdx#4efac63c51": {
+            ref: "#2996",
+            reason: "a math input's attributes aren't props, and prefillLatex is unsupported",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$mi1.prefill',
+                'unexpected error cells-unknown-prop at "$mi1.format',
+                'unexpected error cells-unknown-prop at "$mi1.functionSymbols',
+                'unexpected error cells-unknown-prop at "$mi1.splitSymbols',
+                'unexpected error cells-unknown-prop at "$mi1.unionFromU',
+                'unexpected error cells-unknown-prop at "$mi1.hideNaN',
+                'unexpected error cells-unknown-prop at "$mi1.minWidth',
+                'unexpected error cells-unsupported-attribute at "<mathInput',
+                'unexpected error cells-unknown-prop at "$mi2.prefillLatex',
+                'unexpected error cells-unknown-prop at "$mi2.format',
+            ],
+        },
+        "reference/mathInput.mdx#554437ac89": {
+            ref: "#3597",
+            reason: "the entry is read as text, not as the editor's LaTeX: it is refused",
+            fails: ["after step 1 (typeMath): shows"],
+        },
+        "reference/mathInput.mdx#61743b5c2e": {
+            ref: "#2996",
+            reason: "functionSymbols is an unsupported attribute on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"function2\\" functionSymbols',
+                "after step 2 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#638a603142": {
+            ref: "#2996",
+            reason: "latex is an unknown prop on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$mi1.latex',
+                "after step 1 (editMath): shows",
+                "after step 2 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#707c444488": {
+            ref: "#3597",
+            reason: "a keystroke, updateRawValue, is entered as the value",
+            fails: ["after step 1 (editMath): shows"],
+        },
+        "reference/mathInput.mdx#7ff7b18281": {
+            ref: "#2996",
+            reason: "hideNaN is an unsupported attribute on <mathInput>; a <number/> with no content is a blank (#3509)",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" hideNaN',
+            ],
+        },
+        "reference/mathInput.mdx#90902bac75": {
+            ref: "#3557",
+            reason: "a blank in a prefill is a warning",
+            fails: [
+                'after the load: unexpected warning cells-bad-math at "<mathInput name=\\"userFraction\\" prefill=\\" / \\"',
+            ],
+        },
+        "reference/mathInput.mdx#91e8519947": {
+            ref: "#2996",
+            reason: "text is an unknown prop on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$mi1.text',
+                "after step 1 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#9339463853": {
+            ref: "#2996",
+            reason: "unionFromU is an unsupported attribute on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"union\\" unionFromU',
+                "after step 2 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#a93b2341d0": {
+            ref: "#3605",
+            reason: "the input's box and value are not rounded to 10 digits",
+            fails: ["after the load: shows", "after step 1 (drag): shows"],
+        },
+        "reference/mathInput.mdx#b3b9fdeb08": {
+            ref: "#2996",
+            reason: "anchor is an unsupported attribute on <mathInput>, and filled on <regularPolygon> (#2921)",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"expr\\" anchor',
+                'unexpected error cells-unsupported-attribute at "<regularPolygon numSides',
+            ],
+        },
+        "reference/mathInput.mdx#ca2ef5fbdc": {
+            ref: "#2996",
+            reason: "rawRendererValue is an unknown prop on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$mi1.rawRendererValue',
+                "after step 1 (editMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#d830b32878": {
+            ref: "#3597",
+            reason: "the entry is read as text, not as the editor's LaTeX: it is refused",
+            fails: ["after step 1 (typeMath): shows"],
+        },
+        "reference/mathInput.mdx#d84fe8031c": {
+            ref: "#3610, #2996",
+            reason: "a <mathInput list> bound by its content is an error; numItems is an unknown prop",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$roots.numItems',
+                'unexpected error cells-arity-mismatch at "<mathInput name=\\"li\\" list>',
+                "after step 1 (typeMath): shows",
+                "after step 2 (typeMath): Error",
+            ],
+        },
+        "reference/mathInput.mdx#dbd75f9fe1": {
+            ref: "#3192",
+            reason: "a bare $ans.submittedResponses of an answer with two responses is an error",
+            fails: [
+                "after the load: shows",
+                'unexpected error doenet-e0102 at "$ans.submittedResponses',
+                "after step 3 (submit): shows",
+            ],
+        },
+        "reference/mathInput.mdx#e80cfe9a6e": {
+            ref: "#2996",
+            reason: "removeStrings is an unsupported attribute on <mathInput>",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" removeStrings',
+                "after step 2 (typeMath): shows",
+            ],
+        },
+        "reference/mathInput.mdx#e81cce0330": {
+            ref: "#2996",
+            reason: "minWidth is an unsupported attribute on <mathInput>, and has no value",
+            fails: [
+                "after the load: $mi1.minWidth is",
+                "after the load: $mi2.minWidth is",
+                "after the load: $mi3.minWidth is",
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi2\\" minWidth',
+                'unexpected error cells-unsupported-attribute at "<mathInput name=\\"mi3\\" minWidth',
+            ],
+        },
         "reference/number.mdx#2d980d1afb": {
             ref: "#2987",
             reason: "valueOnNaN is an unsupported attribute, so the numbers with it are blanks or NaN",

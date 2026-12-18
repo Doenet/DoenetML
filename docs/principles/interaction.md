@@ -133,7 +133,7 @@ steps:
       expect: { shows: "5 4 [5]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3607"
         reason: "bindValueTo is used: the input shows 4, and typing writes k"
         fails:
             - "after the load: shows"
@@ -366,8 +366,8 @@ steps:
       expect: { shows: "1, 2, 3 [1, 2, 3]" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        ref: "#3610"
+        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
@@ -389,8 +389,8 @@ steps:
       expect: { shows: "5 6 5, 6 [5, 6]" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        ref: "#3610"
+        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
@@ -414,12 +414,36 @@ steps:
               - { name: free, shows: "[1]" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        ref: "#3610"
+        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
+```
+
+```yaml case
+name: a fixed list and a sequence take no entry from a list input
+doenetML: |
+    <list name="l" type="math" fixed>1 2</list><mathInput name="mi" list bindValueTo="$l"/>
+    <sequence name="s" length="2"/><mathInput name="ms" list bindValueTo="$s"/>
+    <mathInput name="free"/>
+expect: { shows: "1, 2 [1, 2] 1, 2 [1, 2] []" }
+steps:
+    - do: typeMath
+      name: mi
+      value: 5,6
+      expect: { shows: "1, 2 [1, 2] 1, 2 [1, 2] []" }
+    - do: typeMath
+      name: ms
+      value: 5,6
+      expect: { shows: "1, 2 [1, 2] 1, 2 [1, 2] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
 ```
 
 ```yaml case
@@ -778,6 +802,60 @@ steps:
 ```
 
 ```yaml case
+name: a point written from inputs moves them when dragged, and they move it
+doenetML: |
+    <mathInput name="x" prefill="1"/><mathInput name="y" prefill="2"/>
+    <graph><point name="P">($x,$y)</point></graph>
+expect:
+    shows: "[1] [2] [graph]"
+    renders:
+        P: { coords: [1, 2] }
+steps:
+    - do: typeMath
+      name: x
+      value: "-3"
+      expect:
+          shows: "[-3] [2] [graph]"
+          renders:
+              P: { coords: [-3, 2] }
+    - do: drag
+      name: P
+      to: [5, -6]
+      expect:
+          shows: "[5] [-6] [graph]"
+          renders:
+              P: { coords: [5, -6] }
+```
+
+```yaml case
+name: a coordinate changed through a point lands on its entry of the tuple it is written from
+doenetML: |
+    <mathInput name="c" prefill="(1,2)"/><mathInput name="d" prefill="(1,2)"/>
+    <point name="P" coords="$c"/><point name="Q" coords="$d.immediateValue"/>
+    <mathInput name="px" bindValueTo="$P.x"/><mathInput name="qy" bindValueTo="$Q.y"/>
+expect: { shows: "[(1, 2)] [(1, 2)] (1, 2) (1, 2) [1] [2]" }
+steps:
+    - do: typeMath
+      name: px
+      value: "3"
+      expect: { shows: "[(3, 2)] [(1, 2)] (3, 2) (1, 2) [3] [2]" }
+    - do: typeMath
+      name: qy
+      value: "4"
+      expect: { shows: "[(3, 2)] [(1, 4)] (3, 2) (1, 4) [3] [4]" }
+expectedFailures:
+    cells:
+        ref: "#3444"
+        reason: "a point whose coords are a tuple from an input is an arity error"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$c\"/>"'
+            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$d.immediateValue\"/>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
 name: a point's coordinates written in attributes take its drag
 doenetML: <graph><point name="A" coords="(1,2)"/><point name="B" xs="3 4"/><point name="C" x="5" y="6"/></graph>
 expect:
@@ -1006,7 +1084,7 @@ steps:
       expect: { shows: "1 2 8 [graph]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3608"
         reason: "the sum of two changeable values is written: a becomes 5"
         fails:
             - "after step 1 (drag): shows"
@@ -1498,6 +1576,42 @@ expectedFailures:
         fails:
             - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
             - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
+```
+
+```yaml case
+name: a drag of a point written from inputs moves only the coordinates that run backward
+doenetML: |
+    <mathInput name="x" prefill="3"/><mathInput name="y" prefill="2"/>
+    <mathInput name="a" prefill="-3"/><mathInput name="b" prefill="2"/>
+    <graph><point name="P">($x^2,$y)</point><point name="Q">($a$b, -7)</point></graph>
+expect:
+    shows: "[3] [2] [-3] [2] [graph]"
+    renders:
+        P: { coords: [9, 2] }
+        Q: { coords: [-6, -7] }
+steps:
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect:
+          shows: "[3] [6] [-3] [2] [graph]"
+          renders:
+              P: { coords: [9, 6] }
+    - do: drag
+      name: Q
+      to: [5, 6]
+      expect:
+          shows: "[3] [6] [-3] [2] [graph]"
+          renders:
+              Q: { coords: [-6, 6] }
+expectedFailures:
+    cells:
+        ref: "#3608"
+        reason: "the product of two inputs is written: a becomes 2.5; an info at the point that can't run backward"
+        fails:
+            - 'unexpected info cells-request-meets-no-inverse at "<point name=\"P\">'
+            - "after step 2 (drag): shows"
+            - "after step 2 (drag): renders Q: coords"
 ```
 
 ```yaml case

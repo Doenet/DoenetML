@@ -61,7 +61,56 @@ const COMPARED_AT_LEAST = 2856;
  * the view does not port (`reason`), and what differs (`fails`, as
  * `./namedFailures.ts` reads them).
  */
-const ALLOWED: Map<string, NamedFailure> = new Map();
+const ALLOWED: Map<string, NamedFailure> = new Map([
+    [
+        "principles/saving.md: an edit typed in one place of an input shown twice shows in the other before it is entered",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: ["after step 1 (editMath): /elements/2/data/props/text"],
+        },
+    ],
+    [
+        "tags/mathInput.md: what is typed and not entered is the immediate value, not the value",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: [
+                "after step 1 (editMath): /elements/1/data/props/text",
+                "after step 2 (typeMath), its diff: /1/changedState/immediateValueLatex",
+            ],
+        },
+    ],
+    [
+        "tags/mathInput.md: an input bound to another's value or immediate value",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: ["after step 1 (editMath): /elements/1/data/props/text"],
+        },
+    ],
+    [
+        "tags/mathInput.md: a bound input writes what is entered, not what is typed",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: [
+                "after step 1 (editMath): /elements/2/data/props/text",
+                "after step 2 (typeMath), its diff: /2/changedState/immediateValueLatex",
+                "after step 3 (editMath): /elements/3/data/props/text",
+                "after step 4 (typeMath), its diff: /3/changedState/immediateValueLatex",
+            ],
+        },
+    ],
+    [
+        "tags/mathInput.md: an action triggered with the input runs on an entry, not on a keystroke",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: ["after step 1 (editMath): /elements/1/data/props/text"],
+        },
+    ],
+]);
 
 /**
  * Fields of an element's `data` (and props of its `props`) the view does

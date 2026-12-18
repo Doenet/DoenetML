@@ -403,7 +403,7 @@ expect:
         - { level: error, marks: type="$t", code: doenet-e0090 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3625"
         reason: "no error: the reference is read"
         fails:
             - 'after the load: no error at "type=\"$t\""'
@@ -417,7 +417,7 @@ expect:
         - { level: error, marks: sortByProp="$p", code: doenet-e0090 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3625"
         reason: "the error is at the whole tag, not the attribute"
         fails:
             - 'after the load: no error at "sortByProp=\"$p\""'
@@ -437,7 +437,7 @@ expectedFailures:
         fails:
             - 'after the load: no error at "componentType=\"$t\""'
     cells:
-        ref: "#3163"
+        ref: "#3625"
         reason: "the error is at the whole tag, not the attribute"
         fails:
             - 'after the load: no error at "componentType=\"$t\""'
@@ -457,7 +457,7 @@ expectedFailures:
         fails:
             - 'after the load: no error at "selectMultiple=\"$b\""'
     cells:
-        ref: "#3163"
+        ref: "#3625"
         reason: "the error is at the whole tag, not the attribute"
         fails:
             - 'after the load: no error at "selectMultiple=\"$b\""'

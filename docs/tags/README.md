@@ -297,6 +297,8 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step for <choiceInput>`: choosing a choice.
 - `typing into an answer's own input`: a step into an answer's unnamed input.
 - `a step that focuses a point`: a focus, which `triggerWhenObjectsFocused` counts.
+- `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
+- `accessibility diagnostics`: the `doenet-a…` diagnostics, which a case leaves out on both cores.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
   only a `<point>` and the other objects it lists.
