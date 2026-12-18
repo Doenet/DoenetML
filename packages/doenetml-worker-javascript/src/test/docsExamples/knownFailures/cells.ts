@@ -4,7 +4,7 @@
 import type { KnownFailure } from "./knownFailure";
 
 export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
-    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (238)
+    // error cells-unsupported-attribute: attribute '…' is not supported on <…> in this core: nothing reads it, so the tag is made without it (239)
     "concepts/references.mdx#7860ba108f": {
         ref: "#2982",
         reason: "cells-unsupported-attribute: attribute 'hide' is not supported on <group> in this core: nothing reads it, so the tag is made without it",
@@ -2075,11 +2075,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/cobwebPolyline.mdx#5c36382bf6": {
         ref: "#3412",
         reason: "cells-unsupported: unsupported: a <considerAsResponses> naming other than an input or a point, number, boolean or math",
-    },
-    // error cells-unsupported: unsupported: a list's new value of text and references: write the list it is and reference it (1)
-    "reference/updateValue.mdx#14b019e0c6": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a list's new value of text and references: write the list it is and reference it",
     },
     // error cells-unsupported: unsupported: a text value ($…) inside math (1)
     "reference/conditionalContent.mdx#7f6f16dcb7": {

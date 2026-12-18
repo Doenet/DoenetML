@@ -305,6 +305,17 @@ fn plan_and_check<T>(
             for f in failures {
                 crate::trace::count("boxed", 1);
                 let node = f.node.filter(|n| boxed.insert(*n));
+                // A cycle is marked at each reference written on it and
+                // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
+                if let Error::CycleAt { marks, boxes, .. } = &f.error
+                    && node.is_some()
+                {
+                    boxed.extend(boxes.iter().copied());
+                    for &m in marks {
+                        errors.push(Diagnostic::error(Some(m), &f.error));
+                    }
+                    continue;
+                }
                 errors.push(Diagnostic::error(node, &f.error));
                 if node.is_none() {
                     unboxed.get_or_insert(f.error);

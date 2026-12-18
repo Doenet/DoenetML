@@ -51,6 +51,22 @@ impl<'a> SourceReader<'a> {
     /// where the templates do not tell (an iteration of several
     /// components, a branch interface its branches disagree on), for a
     /// reference that names nothing, and for an object.
+    /// Whether plan `p`, read from template `t`, names a list as a whole
+    /// (`$l`, no prop, no index): a value list, or a list over a value.
+    pub(in crate::compile) fn names_a_list(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let ty = self.outlined(cur_t).elems[e.index()].component_type;
+        matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
+            || crate::components::values::over_value::is_over_value(ty)
+            || crate::components::values::list::is_list(ty)
+    }
+
     pub(in crate::compile) fn ref_value_kind(
         &self,
         ar: &Arenas,

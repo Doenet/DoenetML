@@ -50,7 +50,7 @@ component! {
         additionalPoints: by_planner { written_by_action, rendered, read_by_action },
         xMin: by_planner { rendered, read_by_action },
         xMax: by_planner { rendered, read_by_action },
-        dx: by_planner { read_by_action },
+        dx: by_planner { rendered, read_by_action },
     }
     presentation { width, height, xLabel }
     attributes {

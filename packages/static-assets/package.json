@@ -35,6 +35,9 @@
         "./attribute-names": {
             "import": "./dist/attribute-names.js"
         },
+        "./component-properties": {
+            "import": "./dist/component-properties.js"
+        },
         "./*json": {
             "import": "./dist/generated/*json"
         }

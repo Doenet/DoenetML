@@ -99,14 +99,26 @@ impl Linking<'_, '_> {
         // to: by the attribute's own name, `e0055`, and the module keeps
         // its default (NAMES-1.5); by a longer path, a cycle (NAMES-1.7).
         let d = self.rd.dast;
-        let reads_itself = d
-            .attr_peek(node, &attr)
-            .and_then(|a| self.rd.attr_reads_itself(self.ar, t, declared, a));
+        let written = d.attr_peek(node, &attr);
+        let reads_itself = written.and_then(|a| self.rd.attr_reads_itself(self.ar, t, declared, a));
         match reads_itself {
             Some(true) => Error::ModuleAttributeReadsItself { attr },
-            Some(false) => Error::Cycle(format!(
-                "the `{attr}` attribute of this module reads the module's own `{attr}`"
-            )),
+            // Marked at the reference it is written with (NAMES-1.7).
+            Some(false) => Error::CycleAt {
+                label: format!(
+                    "the `{attr}` attribute of this module reads the module's own `{attr}`"
+                ),
+                marks: written
+                    .map(|a| {
+                        d.attr_children(a)
+                            .iter()
+                            .copied()
+                            .filter(|&n| d.kind(n) == crate::dast::NodeKind::Macro)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                boxes: Vec::new(),
+            },
             None => Error::UnsupportedAttribute { tag, attr },
         }
     }
