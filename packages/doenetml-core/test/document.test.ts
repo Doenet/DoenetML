@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
     loadCore,
+    NotRenderedError,
     type CallResult,
     type DoenetCore,
     type DoenetDocument,
@@ -21,6 +22,11 @@ let core: DoenetCore;
 beforeAll(async () => {
     core = await loadCore({ wasm: fs.readFileSync(WASM) });
 });
+
+/** The props a `writable` names. */
+function names(writable: { prop: string }[]): string[] {
+    return writable.map(({ prop }) => prop);
+}
 
 /** The elements of a result's diff, by name. */
 function named(result: CallResult, name: string): FlatDastElement[] {
@@ -253,6 +259,33 @@ describe("state and the host's calls", () => {
     });
 });
 
+describe("a document that does not render", () => {
+    it("refuses a flat DAST read, and turns no view on", () => {
+        const doc = core.createDocument({ render: false });
+        expect(
+            doc.load({ source: `<math name="m">x+1</math>` }).diff,
+        ).toBeUndefined();
+        expect(() => doc.getFlatDast()).toThrow(NotRenderedError);
+        try {
+            doc.getFlatDast();
+        } catch (e) {
+            expect((e as NotRenderedError).code).toBe("notRendered");
+        }
+        // The read left the view off: the next call still returns no diff,
+        // and the core holds no flat DAST.
+        expect(doc.setFlags({ showHints: false }).diff).toBeUndefined();
+        const bridge = (
+            doc as unknown as {
+                _bridge: {
+                    core: { view_flat_dast_json(): string | undefined };
+                };
+            }
+        )._bridge;
+        expect(bridge.core.view_flat_dast_json()).toBeFalsy();
+        doc.dispose();
+    });
+});
+
 describe("a panic", () => {
     it("is the fatal result of the call that met it, until a reload", () => {
         const doc = core.createDocument();
@@ -297,14 +330,14 @@ describe("property requests", () => {
     }
 
     it("writes an input's value in the encoding it is read in, and lists what is writable", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<mathInput name="mi"/><textInput name="ti"/><booleanInput name="bi"/><math name="m">x</math>`,
         });
         const [mi, ti, bi, m] = ["mi", "ti", "bi", "m"].map((p) =>
             idOf(doc, p),
         );
-        expect(element(doc, mi).data.writable).toContain("value");
+        expect(names(element(doc, mi).data.writable)).toContain("value");
         expect(element(doc, m).data.writable).toEqual([]);
         const result = doc.request([
             { component: mi, prop: "value", value: "x+1" },
@@ -321,15 +354,19 @@ describe("property requests", () => {
     });
 
     it("refuses what may not be written, with why", () => {
+        const source = `<math name="m">x</math><mathInput name="mi"/><graph><point name="p" fixed>(1,2)</point><point name="q">(3,4)</point></graph>`;
+        // What is writable is read from the flat DAST, so from a document
+        // that renders; the requests go to one that computes every prop.
+        const shown = core.createDocument();
+        shown.load({ source });
         const doc = core.createDocument({ render: false });
-        doc.load({
-            source: `<math name="m">x</math><mathInput name="mi"/><graph><point name="p" fixed>(1,2)</point><point name="q">(3,4)</point></graph>`,
-        });
+        doc.load({ source });
         const [m, mi, p, q] = ["m", "mi", "p", "q"].map((n) => idOf(doc, n));
-        expect(element(doc, q).data.writable).toEqual(
+        expect(names(element(shown, q).data.writable)).toEqual(
             expect.arrayContaining(["x", "y"]),
         );
-        expect(element(doc, p).data.writable).not.toContain("x");
+        expect(names(element(shown, p).data.writable)).not.toContain("x");
+        shown.dispose();
         const result = doc.request([
             { component: m, prop: "value", value: "y" },
             { component: mi, prop: "nonsense", value: 1 },
@@ -348,7 +385,7 @@ describe("property requests", () => {
     });
 
     it("moves a point", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({ source: `<graph><point name="q">(3,4)</point></graph>` });
         const q = idOf(doc, "q");
         doc.request([
@@ -360,7 +397,7 @@ describe("property requests", () => {
     });
 
     it("refuses every change, and writes nothing, on a read-only document", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<mathInput name="mi"/><answer name="a">x</answer>`,
             flags: { readOnly: true },
@@ -381,14 +418,191 @@ describe("property requests", () => {
             source: `<booleanInput name="b"/><graph><point name="q" fixed="$b">(3,4)</point></graph>`,
         });
         const [b, q] = ["b", "q"].map((n) => idOf(doc, n));
-        expect(element(doc, q).data.writable).toContain("x");
+        expect(names(element(doc, q).data.writable)).toContain("x");
         const result = doc.request([
             { component: b, prop: "value", value: true },
         ]);
         const update = result.diff?.elements[q]?.newFlatDastElement;
-        expect(update?.type === "element" && update.data.writable).toEqual(
-            expect.not.arrayContaining(["x"]),
+        expect(
+            update?.type === "element" && names(update.data.writable),
+        ).toEqual(expect.not.arrayContaining(["x"]));
+        doc.dispose();
+    });
+    it("keeps an edit typed apart from the value until it is entered", () => {
+        const source = `<textInput name="ti"/><mathInput name="mi"/><text name="t">$ti</text>`;
+        const shown = core.createDocument();
+        shown.load({ source });
+        const doc = core.createDocument({ render: false });
+        doc.load({ source });
+        const [ti, mi, t] = ["ti", "mi", "t"].map((p) => idOf(doc, p));
+        expect(names(element(shown, ti).data.writable)).toContain(
+            "immediateValue",
         );
+        expect(names(element(shown, mi).data.writable)).toContain(
+            "immediateValue",
+        );
+        shown.dispose();
+        const typed = doc.request([
+            { component: ti, prop: "immediateValue", value: "hel" },
+            { component: mi, prop: "immediateValue", value: "x+" },
+        ]);
+        expect(typed.refusedChanges).toEqual([]);
+        expect(typed.stateChanged).toBe(true);
+        expect(doc.readProperties(ti, ["value", "immediateValue"])).toEqual({
+            value: "",
+            immediateValue: "hel",
+        });
+        expect(doc.readProperties(t, ["value"])).toEqual({ value: "" });
+        expect(doc.readProperties(mi, ["value"])).toEqual({ value: null });
+        // Entered: a request for `value`.
+        doc.request([{ component: ti, prop: "value", value: "hello" }]);
+        expect(doc.readProperties(ti, ["value", "immediateValue"])).toEqual({
+            value: "hello",
+            immediateValue: "hello",
+        });
+        expect(doc.readProperties(t, ["value"])).toEqual({ value: "hello" });
+        expect(
+            doc.request([{ component: ti, prop: "immediateValue", value: 3 }])
+                .refusedChanges,
+        ).toEqual([
+            { component: ti, prop: "immediateValue", reason: "invalidValue" },
+        ]);
+        doc.dispose();
+    });
+
+    it("refuses moving what a draggable flag forbids, and leaves it out of writable", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<graph>
+                <point name="q">(1,2)</point>
+                <point name="p" draggable="false">$q</point>
+                <polygon name="g" draggable="false" verticesDraggable="true" vertices="(0,0) (2,0) (0,2)"/>
+                <vector name="v" headDraggable="false" tail="(0,0)" head="(1,1)"/>
+            </graph>`,
+        });
+        const [q, p, g, v] = ["q", "p", "g", "v"].map((n) => idOf(doc, n));
+        expect(element(doc, p).data.writable).toEqual([]);
+        // A whole polygon may not move, one vertex may; `center` moves the
+        // whole.
+        expect(element(doc, g).data.writable).toEqual([
+            { prop: "vertices", whole: false },
+        ]);
+        expect(element(doc, v).data.writable).toEqual([{ prop: "tail" }]);
+        const result = doc.request([
+            { component: p, prop: "coords", value: [5, 5] },
+            {
+                component: g,
+                prop: "vertices",
+                value: [
+                    [1, 1],
+                    [3, 1],
+                    [1, 3],
+                ],
+            },
+            { component: g, prop: "center", value: [1, 1] },
+            { component: g, prop: "vertices", index: 2, value: [4, 0] },
+        ]);
+        expect(result.refusedChanges).toEqual([
+            { component: p, prop: "coords", reason: "notWritable" },
+            { component: g, prop: "vertices", reason: "notWritable" },
+            { component: g, prop: "center", reason: "notWritable" },
+        ]);
+        // One end of `v` alone, as its own flag allows.
+        expect(
+            doc.request([{ component: v, prop: "head", value: [2, 2] }])
+                .refusedChanges,
+        ).toEqual([{ component: v, prop: "head", reason: "notWritable" }]);
+        doc.request([{ component: v, prop: "tail", value: [-1, 0] }]);
+        expect(doc.readProperties(g, ["vertices"])).toEqual({
+            vertices: [0, 0, 4, 0, 0, 2],
+        });
+        expect(doc.readProperties(v, ["tail", "head"])).toEqual({
+            tail: [-1, 0],
+            head: [1, 1],
+        });
+        // The flag governs requests on its own component only: the point
+        // it shows still moves with the one it copies.
+        doc.request([{ component: q, prop: "coords", value: [3, 4] }]);
+        expect(doc.readProperties(p, ["x", "y"])).toEqual({ x: 3, y: 4 });
+        doc.dispose();
+    });
+
+    it("says per item what may be written where a list's items differ", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<graph>
+                <polygon name="g" verticesDraggable="false" vertices="(0,0) (2,0) (0,2)"/>
+                <point name="A" fixed>(0,0)</point>
+                <polygon name="h" vertices="$A (2,0) (0,2)"/>
+            </graph>`,
+        });
+        const [g, h] = ["g", "h"].map((n) => idOf(doc, n));
+        // The whole moves, no vertex alone.
+        expect(
+            element(doc, g).data.writable.find((w) => w.prop === "vertices"),
+        ).toEqual({ prop: "vertices", items: [] });
+        // A vertex written from a fixed point can't move: the others can,
+        // alone, and the whole can't.
+        expect(
+            element(doc, h).data.writable.find((w) => w.prop === "vertices"),
+        ).toEqual({ prop: "vertices", items: [2, 3], whole: false });
+        doc.dispose();
+    });
+
+    it("governs a part moved alone by its own flag, and more than one by draggable", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph>
+                <vector name="v" draggable="false" headDraggable tailDraggable tail="(0,0)" head="(1,1)"/>
+                <vector name="w" tailDraggable="false" tail="(0,0)" head="(1,1)"/>
+            </graph>`,
+        });
+        const [v, w] = ["v", "w"].map((n) => idOf(doc, n));
+        // Both ends of `v` at once are the whole vector, which may not move.
+        expect(
+            doc.request([
+                { component: v, prop: "tail", value: [2, 2] },
+                { component: v, prop: "head", value: [3, 3] },
+            ]).refusedChanges,
+        ).toEqual([
+            { component: v, prop: "tail", reason: "notWritable" },
+            { component: v, prop: "head", reason: "notWritable" },
+        ]);
+        doc.request([{ component: v, prop: "head", value: [3, 3] }]);
+        // `w` moves whole, though its tail alone may not.
+        const result = doc.request([
+            { component: w, prop: "tail", value: [2, 2] },
+            { component: w, prop: "head", value: [3, 3] },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        expect(doc.readProperties(v, ["tail", "head"])).toEqual({
+            tail: [0, 0],
+            head: [3, 3],
+        });
+        expect(doc.readProperties(w, ["tail", "head"])).toEqual({
+            tail: [2, 2],
+            head: [3, 3],
+        });
+        doc.dispose();
+    });
+
+    it("sends what a draggable flag made writable in the diff", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<booleanInput name="b"/><graph><point name="q" draggable="$b">(3,4)</point></graph>`,
+        });
+        const [b, q] = ["b", "q"].map((n) => idOf(doc, n));
+        expect(element(doc, q).data.writable).toEqual([]);
+        const result = doc.request([
+            { component: b, prop: "value", value: true },
+        ]);
+        const update = result.diff?.elements[q]?.newFlatDastElement;
+        expect(
+            update?.type === "element" && names(update.data.writable),
+        ).toEqual(expect.arrayContaining(["x", "y"]));
+        expect(
+            doc.request([{ component: q, prop: "x", value: 5 }]).refusedChanges,
+        ).toEqual([]);
         doc.dispose();
     });
 });
@@ -403,7 +617,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     function writable(doc: DoenetDocument, id: number): string[] {
         const e = doc.getFlatDast().elements[id];
         if (e?.type !== "element") throw Error(`${id} is no element`);
-        return e.data.writable ?? [];
+        return names(e.data.writable ?? []);
     }
 
     it("types into a text input, then enters it", () => {
@@ -428,12 +642,14 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("refuses typing into a fixed text input, and a value that is no text", () => {
+        const source = `<textInput name="f" fixed/><textInput name="ti"/>`;
+        const shown = core.createDocument();
+        shown.load({ source });
         const doc = core.createDocument({ render: false });
-        doc.load({
-            source: `<textInput name="f" fixed/><textInput name="ti"/>`,
-        });
+        doc.load({ source });
         const [f, ti] = ["f", "ti"].map((n) => idOf(doc, n));
-        expect(writable(doc, f)).not.toContain("immediateValue");
+        expect(writable(shown, f)).not.toContain("immediateValue");
+        shown.dispose();
         expect(
             doc.request([
                 { component: f, prop: "immediateValue", value: "a" },
@@ -454,7 +670,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("chooses one place, or several in the order chosen", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<choiceInput name="one"><choice>a</choice><choice>b</choice></choiceInput>
 <choiceInput name="many" selectMultiple><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>`,
@@ -484,7 +700,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("enters a number, and empties it", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<numberInput name="ni"/><number name="n">$ni</number>`,
         });
@@ -498,12 +714,14 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("opens and closes a collapsible section", () => {
+        const source = `<section name="s" collapsible><p>z</p></section>`;
+        const shown = core.createDocument();
+        shown.load({ source });
         const doc = core.createDocument({ render: false });
-        doc.load({
-            source: `<section name="s" collapsible><p>z</p></section>`,
-        });
+        doc.load({ source });
         const s = idOf(doc, "s");
-        expect(writable(doc, s)).toContain("open");
+        expect(writable(shown, s)).toContain("open");
+        shown.dispose();
         doc.request([{ component: s, prop: "open", value: false }]);
         expect(doc.readProperties(s, ["open"])).toEqual({ open: false });
         doc.request([{ component: s, prop: "open", value: true }]);
@@ -512,7 +730,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("turns a page, held to the pages there are", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<paginator name="pg"><page>a</page><page>b</page></paginator>`,
         });
@@ -530,7 +748,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("turns an animation on and off", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<animateFromSequence name="an" from="1" to="5"/>`,
         });
@@ -577,7 +795,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("selects an orbital diagram's row and box", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<orbitalDiagramInput name="od" prefill="(u,d) (u)" />`,
         });
@@ -600,7 +818,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("arranges a Parsons problem's blocks, in the places they are shown", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<parsons name="pa" shuffle="false" maxIndent="3"><block>a</block><block>b</block><block>c</block></parsons>`,
         });
@@ -638,7 +856,7 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
     });
 
     it("lists no widget edit on a read-only document", () => {
-        const doc = core.createDocument({ render: false });
+        const doc = core.createDocument();
         doc.load({
             source: `<textInput name="ti"/><paginator name="pg"><page>a</page></paginator>`,
             flags: { readOnly: true },
@@ -709,6 +927,29 @@ describe("points and items", () => {
             endpoint: [2, 0],
             through: [1, 1],
         });
+        doc.dispose();
+    });
+
+    it("moves a line given by a slope by its first point, as a drag of it does", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><line name="l" through="(1,1)" slope="2"/></graph>`,
+        });
+        const l = idOf(doc, "l");
+        const result = doc.request([
+            {
+                component: l,
+                prop: "points",
+                value: [
+                    [2, 2],
+                    [6, 7],
+                ],
+            },
+        ]);
+        expect(result.refusedChanges).toEqual([]);
+        const { points, slope } = doc.readProperties(l, ["points", "slope"]);
+        expect((points as number[]).slice(0, 2)).toEqual([2, 2]);
+        expect(slope).toBe(2);
         doc.dispose();
     });
 

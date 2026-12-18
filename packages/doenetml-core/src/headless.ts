@@ -5,8 +5,9 @@
  * core. The cells worker's `HeadlessCore` (`doenetml-worker/src/cells/
  * headless.ts`), which it replaces in step 7, is no longer run by them.
  *
- * Every call goes through a `DoenetDocument` made with `render: false`, so
- * every property is computed and read. A renderer action becomes the
+ * Every call goes through one `DoenetDocument` that renders, for its flat
+ * DAST, and computes every property too (the internal `prune: false`), so
+ * every property is read. A renderer action becomes the
  * request or the verb it means; the translation is the adapter's, not the
  * API's, which has no renderer actions (ADR 0120, Decision 4).
  *
@@ -30,7 +31,11 @@ import {
     type HeadlessFlatDastElement,
     type HeadlessFlatDastError,
 } from "@doenet/utils";
-import { loadCore, type LoadCoreOptions } from "./cells/core";
+import {
+    loadCore,
+    type CreateDocumentOptions,
+    type LoadCoreOptions,
+} from "./cells/core";
 import { FATAL_PREFIX } from "./cells/document";
 import type {
     CallResult,
@@ -76,7 +81,10 @@ export async function createCellsApiHeadlessCoreFactory({
     return {
         dataFormatVersion,
         async create(options) {
-            const doc = core.createDocument({ render: false });
+            const doc = core.createDocument({
+                render: true,
+                prune: false,
+            } as CreateDocumentOptions);
             try {
                 return await createCore(doc, options, dataFormatVersion, () =>
                     core.createDocument({ render: false }),
@@ -399,24 +407,37 @@ function runAction(
 ): CallResult | undefined {
     const request = (...changes: Omit<PropChange, "component">[]) =>
         doc.request(changes.map((change) => ({ component: c, ...change })));
-    /** Whether `c`'s flag `prop` lets a drag move it; a type without it is
-     * draggable (ADR 0070). The API does not hold by these flags yet
-     * (#3369): until it does, the adapter asks as a renderer would. */
-    const allows = (prop: string) =>
-        doc.readProperties(c, [prop])[prop] !== false;
+    /** The edit typed into input `c` entered: a request for `value` of
+     * its `immediateValue`, when they differ (an edit made stale by a
+     * change of `value` is `value` again). */
+    const enter = () => {
+        const { value, immediateValue } = doc.readProperties(c, [
+            "value",
+            "immediateValue",
+        ]);
+        return immediateValue === undefined || immediateValue === value
+            ? undefined
+            : request({ prop: "value", value: immediateValue });
+    };
     switch (`${type}.${actionName}`) {
+        // Typing is a request for the edit, `immediateValue`; Enter or
+        // leaving the input, one for `value`, of what was typed (#3277,
+        // ADR 0120).
         case "textInput.updateImmediateValue":
+            return request({
+                prop: "immediateValue",
+                value: String(args.text),
+            });
+        case "textInput.updateValue":
+            return enter();
         case "_pretzelResponse.updateImmediateValue":
             return request({ prop: "value", value: String(args.text) });
-        case "textInput.updateValue":
         case "_pretzelResponse.updateValue":
-            // Every keystroke was already the value (#3277).
+            // Every keystroke was already the value.
             return undefined;
         case "mathInput.updateValue":
-            // Without text (Enter or leaving the input), what was typed is
-            // already the value: `updateRawValue` wrote it.
             return args.text === undefined
-                ? undefined
+                ? enter()
                 : request({ prop: "value", value: String(args.text) });
         // What the renderer's editor holds, as the math it is: the API
         // parses it as the input parses what is typed into it.
@@ -440,11 +461,12 @@ function runAction(
         case "image.imageClicked":
             return doc.trigger(c);
         // A drag writes what was dragged, and nothing else: what the rest
-        // of the shape does is the core's (#3369).
+        // of the shape does, and whether its drag flags let it move, is the
+        // core's (#3369). A whole drag is a write of the whole prop, which
+        // `draggable` governs; one part's, of that item, which the part's
+        // flag governs.
         case "point.move":
-            return allows("draggable")
-                ? request({ prop: "coords", value: [args.x, args.y] })
-                : undefined;
+            return request({ prop: "coords", value: [args.x, args.y] });
         case "line.moveLine":
             return request({
                 prop: "points",
@@ -453,9 +475,6 @@ function runAction(
         case "lineSegment.moveLineSegment": {
             const ends = [args.point1coords, args.point2coords];
             const moved = ends.filter(Boolean).length;
-            if (!allows(moved === 1 ? "endpointsDraggable" : "draggable")) {
-                return undefined;
-            }
             return moved === 2
                 ? request({ prop: "endpoints", value: ends })
                 : request(
@@ -468,13 +487,6 @@ function runAction(
         }
         case "vector.moveVector": {
             const { tailcoords, headcoords } = args;
-            const flag =
-                tailcoords && headcoords
-                    ? "draggable"
-                    : headcoords
-                      ? "headDraggable"
-                      : "tailDraggable";
-            if (!allows(flag)) return undefined;
             return request(
                 ...(tailcoords ? [{ prop: "tail", value: tailcoords }] : []),
                 ...(headcoords ? [{ prop: "head", value: headcoords }] : []),
@@ -501,10 +513,13 @@ function runAction(
             const moves = Object.entries(
                 (args.pointCoords ?? {}) as Record<string, number[]>,
             );
-            if (
-                !allows(moves.length === 1 ? "verticesDraggable" : "draggable")
-            ) {
-                return undefined;
+            const n =
+                (doc.readProperties(c, ["vertices"]).vertices as number[])
+                    .length / 2;
+            if (moves.length > 1 && moves.length === n) {
+                const value: number[][] = [];
+                for (const [i, at] of moves) value[Number(i)] = at;
+                return request({ prop: "vertices", value });
             }
             return request(
                 ...moves.map(([i, value]) => ({
