@@ -486,11 +486,6 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "the warning comes only on the click"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
 ```yaml case
@@ -1117,11 +1112,6 @@ steps:
               - { level: warning, marks: '<updateValue name="uv" target="$s" newValue="5 6 7"/>', code: doenet-w0223 }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "the warning comes only on the click"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$s\"'
-    cells:
         ref: "#3178"
         reason: "the warning comes only on the click"
         fails:
