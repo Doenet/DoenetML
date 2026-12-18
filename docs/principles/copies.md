@@ -828,12 +828,6 @@ expect: { shows: "(1, 2) (3, 4)" }
 name: a list adds the entries written inside its copy
 doenetML: <list name="l">1 2</list><list copy="$l">3 4</list>
 expect: { shows: "1, 2 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a list's copy given entries replaces the source's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

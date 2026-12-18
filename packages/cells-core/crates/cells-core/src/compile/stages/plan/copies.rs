@@ -456,7 +456,13 @@ impl<'a> Planning<'a> {
             for &path in paths.iter().rev() {
                 theirs = self.rd.rebase_record(&mut self.ar, path, theirs);
             }
-            record = record.merged_over(&theirs);
+            // A value list's entries written inside the extend come after
+            // its referent's (REFERENCES-1.6).
+            record = if ty.list_entry().is_some() {
+                record.merged_over_list(&theirs)
+            } else {
+                record.merged_over(&theirs)
+            };
             if paths.is_empty() {
                 out.bases.push(re);
             }

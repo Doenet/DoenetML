@@ -442,6 +442,20 @@ impl Record {
         self
     }
 
+    /// [`Self::merged_over`], for a value list (REFERENCES-1.6): the
+    /// entries written inside the extend come after the referent's, where
+    /// another element's own content replaces its referent's.
+    pub(crate) fn merged_over_list(mut self, referent: &Record) -> Record {
+        if let (Content::List(own), Content::List(theirs)) =
+            (&mut self.children.content, &referent.children.content)
+        {
+            let mut joined = theirs.clone();
+            joined.append(own);
+            *own = joined;
+        }
+        self.merged_over(referent)
+    }
+
     /// The record with attribute `i` (its position among the type's
     /// declarations) given `value` where the element wrote none: an extend
     /// of a prop read as that attribute (ADR 0073).
