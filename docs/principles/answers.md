@@ -783,6 +783,12 @@ steps:
       expect: { shows: "[answer] [answer] 1 0" }
 ```
 
+```yaml case
+name: a boolean compares sets as sets, and a lone value never as a set
+doenetML: <p><boolean>{1, 2, 2} = {2, 1}</boolean>|<boolean symbolicEquality>{1, 2, 2} = {2, 1}</boolean>|<boolean>x = {x}</boolean>|<boolean>x != {x}</boolean>|<boolean>(x) = x</boolean>|<boolean>(x) = {x}</boolean>|<boolean>[x] = x</boolean></p>
+expect: { shows: "true|false|false|true|true|false|true" }
+```
+
 ### ANSWERS-1.7: an answer's `<label>` labels its one written input
 
 **Rule.** A `<label>` written in an answer labels the one input written in it, when that input has
@@ -941,6 +947,34 @@ expectedFailures:
         reason: "credit is derived, not recorded: 1 before any submission"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a response partly blank earns credit only from a condition true of it
+doenetML: <answer name="a"><mathInput name="x"/><mathInput name="y"/><award><when>$x = 1 or $y = 1</when></award></answer><answer name="b"><mathInput name="t"/><award><when>$t != 1</when></award></answer><answer name="c"><mathInput name="u"/><award><when>$u = (1,2)</when></award></answer><p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] 0 0 0" }
+steps:
+    - do: typeMath
+      name: x
+      value: "1"
+      expect: { shows: "[answer] [answer] [answer] 0 0 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] [answer] 1 0 0" }
+    - do: typeMath
+      name: t
+      value: "(1,)"
+      expect: { shows: "[answer] [answer] [answer] 1 0 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] [answer] 1 1 0" }
+    - do: typeMath
+      name: u
+      value: "(1,)"
+      expect: { shows: "[answer] [answer] [answer] 1 1 0" }
+    - do: submit
+      name: c
+      expect: { shows: "[answer] [answer] [answer] 1 1 0" }
 ```
 
 ### ANSWERS-2.1: with no inputs, its responses are the references inside its awards

@@ -1015,15 +1015,15 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'h' has no prop 'binEdges'",
     },
     "reference/boolean.mdx#6c0999307b": {
-        ref: "#3163",
+        ref: "#3535",
         reason: "cells-unknown-prop: component 'bool' has no prop 'symbolicEquality'",
     },
     "reference/boolean.mdx#97298e6268": {
-        ref: "#3163",
+        ref: "#3535",
         reason: "cells-unknown-prop: component 'bool' has no prop 'text'",
     },
     "reference/boolean.mdx#e4a65d2128": {
-        ref: "#3163",
+        ref: "#3535",
         reason: "cells-unknown-prop: component 'bool' has no prop 'allowedErrorInNumbers'",
     },
     "reference/booleanInput.mdx#ca83a4bd1b": {
@@ -1658,8 +1658,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-uncopyable-type: cannot copy a <span>",
     },
     // error cells-unsupported: unsupported: a <…> inside a <…> (7)
-    "reference/boolean.mdx#184fcd5654": {
-        ref: "#3163",
+    "reference/boolean.mdx#0ee91c1ea0": {
+        ref: "#3536",
         reason: "cells-unsupported: unsupported: a <list> inside a <boolean>",
     },
     "reference/list.mdx#f106e3dd54": {
