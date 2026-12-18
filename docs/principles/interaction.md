@@ -2201,11 +2201,11 @@ the same value. An author who wants the raw entry reads it from the input.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<number name="n">3</number><round name="r">$n</round><mathInput name="mi">$r</mathInput>` | type `3.7` in `mi`: `4 [4]` |
-| `<number name="n">1</number><floor name="f">$n</floor><mathInput name="mi">$f</mathInput>` | type `3.7` in `mi`: `3 [3]` |
-| `<number name="n">1</number><ceil name="c">$n</ceil><mathInput name="mi">$c</mathInput>` | type `3.2` in `mi`: `4 [4]` |
-| `<number name="n">3</number><clampNumber name="c" lowerValue="0" upperValue="5">$n</clampNumber><mathInput name="mi">$c</mathInput>` | type `8` in `mi`: `5 [5]` |
-| `<number name="n">-9</number><abs name="a">$n</abs><mathInput name="mi">$a</mathInput>` | shows `-9 [9]`. Type `7` in `mi`: `7 [7]`, the sign not kept |
+| `<number name="n">3</number><round name="r">$n</round><mathInput name="mi">$r</mathInput>` | type `3.7` in `mi`: `4 4 [4]` |
+| `<number name="n">1</number><floor name="f">$n</floor><mathInput name="mi">$f</mathInput>` | type `3.7` in `mi`: `3 3 [3]` |
+| `<number name="n">1</number><ceil name="c">$n</ceil><mathInput name="mi">$c</mathInput>` | type `3.2` in `mi`: `4 4 [4]` |
+| `<number name="n">3</number><clampNumber name="c" lowerValue="0" upperValue="5">$n</clampNumber><mathInput name="mi">$c</mathInput>` | type `8` in `mi`: `5 5 [5]` |
+| `<number name="n">-9</number><abs name="a">$n</abs><mathInput name="mi">$a</mathInput>` | shows `-9 9 [9]`. Type `7` in `mi`: `7 7 [7]`, the sign not kept |
 | `<number name="n">3</number><slider name="s" from="0" to="10" step="1" bindValueTo="$n"/><mathInput name="mi">$n</mathInput>` | type `3.7` in `mi`: `4 [4]` |
 
 **Why.** Applied twice, each of these operators gives what it gave once, so the value it shows is
@@ -2223,12 +2223,12 @@ unsnapped).
 ```yaml case
 name: an input bound to a round writes the rounded value back
 doenetML: <number name="n">3</number><round name="r">$n</round><mathInput name="mi">$r</mathInput>
-expect: { shows: "3 [3]" }
+expect: { shows: "3 3 [3]" }
 steps:
     - do: typeMath
       name: mi
       value: "3.7"
-      expect: { shows: "4 [4]" }
+      expect: { shows: "4 4 [4]" }
 expectedFailures:
     js:
         ref: "#3220"
@@ -2240,12 +2240,12 @@ expectedFailures:
 ```yaml case
 name: an input bound to a floor writes the floor back
 doenetML: <number name="n">1</number><floor name="f">$n</floor><mathInput name="mi">$f</mathInput>
-expect: { shows: "1 [1]" }
+expect: { shows: "1 1 [1]" }
 steps:
     - do: typeMath
       name: mi
       value: "3.7"
-      expect: { shows: "3 [3]" }
+      expect: { shows: "3 3 [3]" }
 expectedFailures:
     js:
         ref: "#3220"
@@ -2257,12 +2257,12 @@ expectedFailures:
 ```yaml case
 name: an input bound to a ceil writes the ceiling back
 doenetML: <number name="n">1</number><ceil name="c">$n</ceil><mathInput name="mi">$c</mathInput>
-expect: { shows: "1 [1]" }
+expect: { shows: "1 1 [1]" }
 steps:
     - do: typeMath
       name: mi
       value: "3.2"
-      expect: { shows: "4 [4]" }
+      expect: { shows: "4 4 [4]" }
 expectedFailures:
     js:
         ref: "#3220"
@@ -2274,23 +2274,23 @@ expectedFailures:
 ```yaml case
 name: an input bound to a clampNumber writes the clamped value back
 doenetML: <number name="n">3</number><clampNumber name="c" lowerValue="0" upperValue="5">$n</clampNumber><mathInput name="mi">$c</mathInput>
-expect: { shows: "3 [3]" }
+expect: { shows: "3 3 [3]" }
 steps:
     - do: typeMath
       name: mi
       value: "8"
-      expect: { shows: "5 [5]" }
+      expect: { shows: "5 5 [5]" }
 ```
 
 ```yaml case
 name: an input bound to an abs writes the value it shows back, sign not kept
 doenetML: <number name="n">-9</number><abs name="a">$n</abs><mathInput name="mi">$a</mathInput>
-expect: { shows: "-9 [9]" }
+expect: { shows: "-9 9 [9]" }
 steps:
     - do: typeMath
       name: mi
       value: "7"
-      expect: { shows: "7 [7]" }
+      expect: { shows: "7 7 [7]" }
 ```
 
 ```yaml case

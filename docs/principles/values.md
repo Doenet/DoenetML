@@ -896,6 +896,33 @@ doenetML: <text name="e"/><textInput name="ti"/><boolean>$e = $e</boolean><boole
 expect: { shows: "[] true true true" }
 ```
 
+```yaml case
+name: a text of a reference that names nothing now is a blank, which doesn't equal the empty text
+doenetML: |
+    <list type="text" name="l">dog</list><mathInput name="i" prefill="5"/>
+    <p><text name="x">$l[$i]</text>|<boolean>$x = <text></text></boolean>|<boolean>$x != <text></text></boolean>|<boolean><text></text> = <text/></boolean></p>
+expect:
+    shows: "dog [5] ＿|false|true|true"
+    diagnostics:
+        - { level: info, marks: "$l[$i]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect: { shows: "dog [1] dog|false|true|true" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past an end that can change has no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+```
+
 ### VALUES-2.5: `<isBlank>` and `valueOnBlank` act on a value that is wholly blank
 
 **Rule.** `<isBlank>` and `isblank()` are `true` for a value that is `＿`, or an empty text, and
@@ -1619,6 +1646,12 @@ expect: { shows: 0.5 3.14 }
 ```
 
 ```yaml case
+name: a number reads a text, written in it or a reference, as math does
+doenetML: <text name="t">1/2</text><p><number><text>4/2</text></number> <number>$t</number> <number><text>pi</text></number></p>
+expect: { shows: 1/2 2 0.5 3.14 }
+```
+
+```yaml case
 name: a number has no JavaScript literals
 doenetML: <p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>
 expect: { shows: NaN NaN NaN }
@@ -1656,7 +1689,7 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>` | shows `false true` |
+| `<isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>` | shows `false true false true` |
 | `<p><boolean>isnumber(x-x)</boolean> <boolean>isnumber(2+3)</boolean></p>` | shows `false true` |
 
 **Why.** The tag and the test are two spellings of one question, so they must agree.
@@ -1670,7 +1703,7 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 ```yaml case
 name: isNumber reads the expression as written
 doenetML: <isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>
-expect: { shows: false true }
+expect: { shows: false true false true }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -1716,7 +1749,8 @@ would compare and count differently from what is seen.
 
 **Related.** VALUES-2.4, VALUES-1.1.
 
-**Status.** Known violations: #21 (a text keeps every space written: `$t.numCharacters` is 9).
+**Status.** Known violations: #21 (a text keeps every space written, in its value on both cores: on
+the JavaScript core `$t.numCharacters` is 9, and on the cells core a comparison reads the spaces).
 
 **Cases.**
 
@@ -1731,7 +1765,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#2988"
         reason: "a text has no numCharacters property"
         fails:
             - "after the load: shows"
@@ -1748,6 +1782,28 @@ expectedFailures:
         reason: "false: the spaces are kept"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a text's value is trimmed, its runs of spaces and line breaks one space
+doenetML: |
+    <text name="t">  a   b
+       c  </text>
+expect:
+    shows: a b c
+    references:
+        - { ref: $t, value: a b c }
+expectedFailures:
+    js:
+        ref: "#21"
+        reason: "the value keeps every space and line break written"
+        fails:
+            - "after the load: $t is"
+    cells:
+        ref: "#21"
+        reason: "the value keeps every space and line break written"
+        fails:
+            - "after the load: $t is"
 ```
 
 ---
