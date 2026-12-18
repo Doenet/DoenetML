@@ -635,6 +635,9 @@ fn cut_at(n: usize, max: f64) -> usize {
 fn is_collection(ty: ComponentType) -> bool {
     !ty.plays(Role::Group)
         && (ty.list_entry().is_some()
+            // A `<list>` as written, settled later as the typed list of
+            // its entries.
+            || matches!(ty.def().settle, Some(crate::components::Settle::ListByEntry(_)))
             || ty.lists_items()
             || ty.structure_kind().is_some()
             || ty.tag().starts_with("select"))

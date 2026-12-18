@@ -78,3 +78,14 @@ fn a_wrapper_of_one_input_is_its_value() {
     assert!(errors(&doc).is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(shown(&doc, "l"), "2, 1");
 }
+
+/// A reference to a repeat whose iterations each hold a `<list>` is an
+/// error at the reference (LISTS-2.11).
+#[test]
+fn a_reference_to_a_repeat_of_lists_is_an_error_at_it() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><list>$v 9</list></repeat><list>$r</list><p>c</p>"#,
+    )
+    .unwrap();
+    assert_eq!(errors(&doc), ["cells-list-of-lists"]);
+}
