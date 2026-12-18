@@ -297,6 +297,16 @@ pub enum Error {
         /// This core's release.
         core: String,
     },
+    /// An attribute read as written when the document loads holds a
+    /// reference (`sortByProp="$p"`, `selectMultiple="$b"`): an error at the
+    /// attribute (ATTRIBUTES-1.2, TYPES-2.5).
+    #[error(
+        "The attribute `{attr}` can't be written with a reference: it is read when the document loads, before references are. Write its value as text."
+    )]
+    AttributeWrittenAsReference {
+        /// The attribute, as declared.
+        attr: String,
+    },
     /// The source uses a form the core forbids by design, such as copying a whole
     /// `<select>` or an index after an interface name.
     #[error("not allowed: {0}")]
