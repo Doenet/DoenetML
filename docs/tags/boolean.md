@@ -35,7 +35,11 @@ their cases; a statement here names the principle:
   that can change (DIAGNOSTICS-2.2).
 
 Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
-`NaN`, of infinities or of complex numbers gives (#3501).
+`NaN`, of infinities or of complex numbers gives (#3501); with `allowedErrorInNumbers`, which of the
+two numbers the allowed error is a part of (#374); what an empty list equals, since a list of no
+entries could equal another, or be a blank, which equals nothing (VALUES-1.3); how a list of maths
+compares with one math (`<list>1</list> = 1`); and whether a list is a set in a membership or a
+containment (`1 ∈ <list>1 2</list>`).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean is the
 word `true` or `false`, and a reference check is a reference's exact `value`.
@@ -480,7 +484,8 @@ expectedFailures:
 ### boolean.allowed-error: `allowedErrorInNumbers` lets numbers differ a little
 
 **Statement.** With `allowedErrorInNumbers`, two numbers match when they differ by at most that part
-of the larger, so with `0.01`, `1.005 = 1` and `100.5 = 100` hold and `1.02 = 1` doesn't; with
+of their size, so with `0.01`, `1.005 = 1` and `100.5 = 100` hold and `1.02 = 1` doesn't (which of
+the two numbers it is a part of is open: #374); with
 `allowedErrorIsAbsolute`, the allowed error is that amount, so `100.5 = 100` holds with `1` and not
 with `0.01`. The numbers in an expression match the same way (`1.005x = x`), but not the numbers in
 an exponent, unless `includeErrorInNumberExponents`: `x^2.01 = x^2` holds only with it.
@@ -519,7 +524,7 @@ expectedFailures:
 
 ### boolean.lists: lists compare entry by entry, in order unless told otherwise
 
-**Statement.** Two lists are equal when they have the same number of entries and each entry equals
+**Statement.** Two lists with entries are equal when they have the same number of entries and each entry equals
 the one in its place, compared as its type compares (maths as maths, texts as texts, booleans as
 booleans): `<list>1 2</list>` equals `<list>1, 2</list>` and a `<sequence>` from 1 to 2, not
 `<list>2 1</list>`, and an empty list doesn't equal a list of one. Order doesn't count when one of the
@@ -551,16 +556,17 @@ expect: { shows: "false|true|false" }
 
 **Statement.** In a membership or a containment, an interval is a set (ANSWERS-1.6): the set of the
 real numbers in it, each end in it or not as its bracket says. So `1 ∈ [1,2)` is `true` and
-`1 ∈ (1,2)` is `false`, `1.5 ∈ (1,2)` is `true`, and `[1,2] ⊂ [0,3]` is `true`. On the right of `∈`
-or `⊂`, and on the left of `⊃`, `(1,2)` is the open interval, since a tuple isn't a set. An interval
-written in a `<math>` is one too, and so is an intersection of intervals.
+`1 ∈ (1,2)` is `false`, `1.5 ∈ (1,2)` is `true`, and `[1,2] ⊂ [0,3]` is `true`. Where a set is
+wanted, on the right of `∈` and on either side of `⊂` or `⊃`, `(1,2)` is the open interval, since a
+tuple isn't a set: `(1,2) ⊂ (0,3)` is `true`. An interval written in a `<math>` is one too, and so is
+an intersection of intervals.
 
 ```yaml case
 name: an interval is the set of the reals in it
 doenetML: |
     <p><boolean>1 elementof [1,2)</boolean>|<boolean>1 elementof (1,2)</boolean>|<boolean>1.5 elementof (1,2)</boolean>|<boolean>1 notelementof (1,2)</boolean>|<boolean>1 elementof <math>[1,2)</math></boolean>|<boolean>3 elementof (1,4) intersect (2,5)</boolean>|<boolean>2 elementof (1,4) intersect (2,5)</boolean></p>
-    <p><boolean>[1,2] subset [0,3]</boolean>|<boolean>{1.5} subset (1,2)</boolean>|<boolean>{1} subset (1,2)</boolean>|<boolean>[1,2] subset (1,2)</boolean>|<boolean>(1,2) superset {1.5}</boolean>|<boolean>(1,2) notsubset [1,2]</boolean></p>
-expect: { shows: "true|false|true|true|true|true|false true|true|false|false|true|false" }
+    <p><boolean>[1,2] subset [0,3]</boolean>|<boolean>{1.5} subset (1,2)</boolean>|<boolean>{1} subset (1,2)</boolean>|<boolean>[1,2] subset (1,2)</boolean>|<boolean>(1,2) superset {1.5}</boolean>|<boolean>(1,2) notsubset [1,2]</boolean>|<boolean>(1,2) subset (0,3)</boolean>|<boolean>[0,3] superset (1,2)</boolean>|<boolean>(0,3) subset (1,2)</boolean></p>
+expect: { shows: "true|false|true|true|true|true|false true|true|false|false|true|false|true|true|false" }
 expectedFailures:
     cells:
         ref: "#3542"
@@ -782,7 +788,7 @@ expectedFailures:
             - "after step 4 (typeText): shows"
             - "after step 8 (typeText): shows"
     cells:
-        ref: "#3543"
+        ref: "#3552"
         reason: "the input shows the boolean as nothing or as document, and takes 1 and 0, not the words"
         fails:
             - "after the load: shows"
@@ -828,8 +834,8 @@ expectedFailures:
         fails:
             - "after step 1 (typeText): $b is"
     cells:
-        ref: "#3543"
-        reason: "lang is not read on a document, and the input takes no words"
+        ref: "#3552"
+        reason: "the input takes no words (#3552), and lang is not read on a document (#3537)"
         fails:
             - "after step 1 (typeText): $b is"
             - "after step 3 (typeText): $b is"

@@ -1152,7 +1152,8 @@ programming notation, not math.
 **Status.** Known violations: #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
-warning).
+warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
+when it isn't zero, with no warning).
 
 **Cases.**
 
@@ -1271,6 +1272,39 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>ture</boolean>"'
             - 'after the load: no warning at "<boolean>not x</boolean>"'
             - 'after the load: no warning at "<boolean>x and true</boolean>"'
+```
+
+```yaml case
+name: a number written as an expression in a boolean is a type mix
+doenetML: <p><boolean>abs(-2)</boolean>|<boolean>sqrt(4)</boolean>|<boolean>2*3</boolean>|<boolean>not abs(-2)</boolean>|<boolean>abs(-2) and true</boolean></p>
+expect:
+    shows: "false|false|false|true|false"
+    diagnostics:
+        - { level: warning, marks: <boolean>abs(-2)</boolean> }
+        - { level: warning, marks: <boolean>sqrt(4)</boolean> }
+        - { level: warning, marks: <boolean>2*3</boolean> }
+        - { level: warning, marks: <boolean>not abs(-2)</boolean> }
+        - { level: warning, marks: <boolean>abs(-2) and true</boolean> }
+expectedFailures:
+    js:
+        ref: "#3553"
+        reason: "a number made by a function is true when it isn't zero, with no warning: true|true|false|false|true"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
+            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
+            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
+            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
+    cells:
+        ref: "#3553"
+        reason: "a number made by a function or by arithmetic is true when it isn't zero, with no warning: true|true|true|false|true"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean>abs(-2)</boolean>"'
+            - 'after the load: no warning at "<boolean>sqrt(4)</boolean>"'
+            - 'after the load: no warning at "<boolean>2*3</boolean>"'
+            - 'after the load: no warning at "<boolean>not abs(-2)</boolean>"'
+            - 'after the load: no warning at "<boolean>abs(-2) and true</boolean>"'
 ```
 
 ```yaml case
