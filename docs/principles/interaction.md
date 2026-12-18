@@ -147,7 +147,7 @@ steps:
       expect: { shows: "5 4 [5]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3607"
         reason: "bindValueTo is used: the input shows 4, and typing writes k"
         fails:
             - "after the load: shows"
@@ -857,8 +857,13 @@ steps:
 any number of them; a list whose entries come from elsewhere takes the same number, writing each
 through to where it comes from; a list whose whole content is one list passes the entry to it. An
 entry the list can't take (another count where it is fixed, more than `maxNumber`, a `<sequence>`,
-`<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back whole, with no diagnostic. Bound to
-one math, the input sees a list of one entry: one entry is written to it, and more snap back.
+even one written `fixed="false"`, a `<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back
+whole, with no diagnostic at the entry. A binding that the DoenetML shows can never take an entry gives,
+at load, the warning of a binding that can never write (INTERACTION-1.1): one to a `fixed` list, a
+`<sequence>` whose entries are fixed (INHERITANCE-2.3), a `<collect>`, a `<sort>` or a `<shuffle>`.
+A `<sequence fixed="false">` gives no warning, since an entry of it can be written on its own
+(INHERITANCE-2.3), though the list input's entry snaps back. Bound to one math, the input sees a
+list of one entry: one entry is written to it, and more snap back.
 
 **Examples.**
 | Written | Result |
@@ -873,7 +878,7 @@ INTERACTION-1.6.
 
 **Related.** INTERACTION-1.1, ACTIONS-1.4, LISTS-2.5.
 
-**Status.** Holds.
+**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
 
 **Cases.**
 
@@ -890,8 +895,8 @@ steps:
       expect: { shows: "1, 2, 3 [1, 2, 3]" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        ref: "#3610"
+        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
@@ -913,8 +918,8 @@ steps:
       expect: { shows: "5 6 5, 6 [5, 6]" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        ref: "#3610"
+        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
@@ -938,12 +943,170 @@ steps:
               - { name: free, shows: "[1]" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "<mathInput list> isn't supported: an error, as the value has two entries"
+        ref: "#3610"
+        reason: "<mathInput list> bound by its content is an error, as the value has two entries"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mi\" list>$l</'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action"
+```
+
+```yaml case
+name: a fixed list and a sequence take no entry from a list input, a binding that can never write
+doenetML: |
+    <list name="l" type="math" fixed>1 2</list><mathInput name="mi" list bindValueTo="$l"/>
+    <sequence name="s" length="2"/><mathInput name="ms" list bindValueTo="$s"/>
+    <mathInput name="free"/>
+expect:
+    shows: "1, 2 [1, 2] 1, 2 [1, 2] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+        - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
+steps:
+    - do: typeMath
+      name: mi
+      value: 5,6
+      expect:
+          shows: "1, 2 [1, 2] 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+              - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
+    - do: typeMath
+      name: ms
+      value: 5,6
+      expect:
+          shows: "1, 2 [1, 2] 1, 2 [1, 2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+              - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" list bindValueTo="$l"/>', quotes: [$l] }
+              - { level: warning, marks: '<mathInput name="ms" list bindValueTo="$s"/>', quotes: [$s] }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+    cells:
+        ref: "#3178"
+        reason: "no warning: the inputs snap back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+```
+
+```yaml case
+name: a sequence with fixed="false" takes no entry from a list input, and gives no warning
+doenetML: <sequence name="s" length="2" fixed="false"/><mathInput name="ms" list bindValueTo="$s"/><mathInput name="free"/>
+expect: { shows: "1, 2 [1, 2] []" }
+steps:
+    - do: typeMath
+      name: ms
+      value: 5,6
+      expect: { shows: "1, 2 [1, 2] []" }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+```
+
+```yaml case
+name: a list input bound to a sort, a collect or a shuffle is a warning, and snaps back
+doenetML: |
+    <list name="l" type="math">2 1</list>
+    <sort name="so">$l</sort><mathInput name="mso" list bindValueTo="$so"/>
+    <group name="g"><math>1</math><math>2</math></group>
+    <collect name="c" componentType="math" from="$g"/><mathInput name="mc" list bindValueTo="$c"/>
+    <shuffle name="sh">$l</shuffle><mathInput name="msh" list bindValueTo="$sh"/>
+    <mathInput name="free"/>
+expect:
+    showsOf:
+        - { name: msh, shows: "[«o»]" }
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+        - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+        - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
+steps:
+    - do: typeMath
+      name: mso
+      value: 5,6
+      expect:
+          showsOf:
+              - { name: mso, shows: "[1, 2]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
+    - do: typeMath
+      name: msh
+      value: 5,6
+      expect:
+          showsOf:
+              - { name: msh, shows: "[«o»]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          showsOf:
+              - { name: free, shows: "[1]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
+    - do: typeMath
+      name: mc
+      value: 5,6
+      expect:
+          showsOf:
+              - { name: mc, shows: "[1, 2]" }
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mso" list bindValueTo="$so"/>' }
+              - { level: warning, marks: '<mathInput name="mc" list bindValueTo="$c"/>' }
+              - { level: warning, marks: '<mathInput name="msh" list bindValueTo="$sh"/>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning: the inputs snap back silently"
+        fails:
+            - 'no warning at "<mathInput name=\"mso\"'
+            - 'no warning at "<mathInput name=\"mc\"'
+            - 'no warning at "<mathInput name=\"msh\"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the sort's input, an info there; the shuffle's input has the warning twice, once for its value and once for its expression; the collect's bare reference is an error (#3015)"
+        fails:
+            - 'no warning at "<mathInput name=\"mso\"'
+            - 'no warning at "<mathInput name=\"mc\"'
+            - 'unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mso\"'
+            - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
+            - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
+            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
 ```yaml case
@@ -1302,6 +1465,60 @@ steps:
 ```
 
 ```yaml case
+name: a point written from inputs moves them when dragged, and they move it
+doenetML: |
+    <mathInput name="x" prefill="1"/><mathInput name="y" prefill="2"/>
+    <graph><point name="P">($x,$y)</point></graph>
+expect:
+    shows: "[1] [2] [graph]"
+    renders:
+        P: { coords: [1, 2] }
+steps:
+    - do: typeMath
+      name: x
+      value: "-3"
+      expect:
+          shows: "[-3] [2] [graph]"
+          renders:
+              P: { coords: [-3, 2] }
+    - do: drag
+      name: P
+      to: [5, -6]
+      expect:
+          shows: "[5] [-6] [graph]"
+          renders:
+              P: { coords: [5, -6] }
+```
+
+```yaml case
+name: a coordinate changed through a point lands on its entry of the tuple it is written from
+doenetML: |
+    <mathInput name="c" prefill="(1,2)"/><mathInput name="d" prefill="(1,2)"/>
+    <point name="P" coords="$c"/><point name="Q" coords="$d.immediateValue"/>
+    <mathInput name="px" bindValueTo="$P.x"/><mathInput name="qy" bindValueTo="$Q.y"/>
+expect: { shows: "[(1, 2)] [(1, 2)] (1, 2) (1, 2) [1] [2]" }
+steps:
+    - do: typeMath
+      name: px
+      value: "3"
+      expect: { shows: "[(3, 2)] [(1, 2)] (3, 2) (1, 2) [3] [2]" }
+    - do: typeMath
+      name: qy
+      value: "4"
+      expect: { shows: "[(3, 2)] [(1, 4)] (3, 2) (1, 4) [3] [4]" }
+expectedFailures:
+    cells:
+        ref: "#3444"
+        reason: "a point whose coords are a tuple from an input is an arity error"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-arity-mismatch at "<point name=\"P\" coords=\"$c\"/>"'
+            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\" coords=\"$d.immediateValue\"/>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+```
+
+```yaml case
 name: a point's coordinates written in attributes take its drag
 doenetML: <graph><point name="A" coords="(1,2)"/><point name="B" xs="3 4"/><point name="C" x="5" y="6"/></graph>
 expect:
@@ -1530,7 +1747,7 @@ steps:
       expect: { shows: "1 2 8 [graph]" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3608"
         reason: "the sum of two changeable values is written: a becomes 5"
         fails:
             - "after step 1 (drag): shows"
@@ -2022,6 +2239,42 @@ expectedFailures:
         fails:
             - 'after the load: unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
             - 'after step 1 (drag): unexpected info cells-request-meets-no-inverse at "<point name=\"P\">($y^2/10, <math'
+```
+
+```yaml case
+name: a drag of a point written from inputs moves only the coordinates that run backward
+doenetML: |
+    <mathInput name="x" prefill="3"/><mathInput name="y" prefill="2"/>
+    <mathInput name="a" prefill="-3"/><mathInput name="b" prefill="2"/>
+    <graph><point name="P">($x^2,$y)</point><point name="Q">($a$b, -7)</point></graph>
+expect:
+    shows: "[3] [2] [-3] [2] [graph]"
+    renders:
+        P: { coords: [9, 2] }
+        Q: { coords: [-6, -7] }
+steps:
+    - do: drag
+      name: P
+      to: [5, 6]
+      expect:
+          shows: "[3] [6] [-3] [2] [graph]"
+          renders:
+              P: { coords: [9, 6] }
+    - do: drag
+      name: Q
+      to: [5, 6]
+      expect:
+          shows: "[3] [6] [-3] [2] [graph]"
+          renders:
+              Q: { coords: [-6, 6] }
+expectedFailures:
+    cells:
+        ref: "#3608"
+        reason: "the product of two inputs is written: a becomes 2.5; an info at the point that can't run backward"
+        fails:
+            - 'unexpected info cells-request-meets-no-inverse at "<point name=\"P\">'
+            - "after step 2 (drag): shows"
+            - "after step 2 (drag): renders Q: coords"
 ```
 
 ```yaml case

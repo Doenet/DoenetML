@@ -306,6 +306,21 @@ expectedFailures:
             - 'after the load: renders v: tailMovable is'
 ```
 
+```yaml case
+name: an input with fixLocation, and an extend of it, still take what is typed
+doenetML: <mathInput name="mi" fixLocation/><mathInput extend="$mi" name="mi2"/><p>$mi</p>
+expect: { shows: "[] [] ＿" }
+steps:
+    - do: typeMath
+      name: mi2
+      value: "7"
+      expect: { shows: "[7] [7] 7" }
+    - do: typeMath
+      name: mi
+      value: "8"
+      expect: { shows: "[8] [8] 8" }
+```
+
 ### INHERITANCE-2.1: what counts as a component's location
 
 **Rule.** An object's location is where it is drawn: a point's coordinates, a vector's, a circle's

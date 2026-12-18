@@ -1307,24 +1307,24 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'math2' has no prop 'matrixSize'",
     },
     "reference/mathInput.mdx#4efac63c51": {
-        ref: "#3163",
+        ref: "#2996",
         reason: "cells-unknown-prop: component 'mi1' has no prop 'prefill'",
     },
     "reference/mathInput.mdx#638a603142": {
-        ref: "#3163",
+        ref: "#2996",
         reason: "cells-unknown-prop: component 'mi1' has no prop 'latex'",
     },
-    "reference/mathInput.mdx#874c9e2329": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'roots' has no prop 'numItems'",
-    },
     "reference/mathInput.mdx#91e8519947": {
-        ref: "#3163",
+        ref: "#2996",
         reason: "cells-unknown-prop: component 'mi1' has no prop 'text'",
     },
     "reference/mathInput.mdx#ca2ef5fbdc": {
-        ref: "#3163",
+        ref: "#2996",
         reason: "cells-unknown-prop: component 'mi1' has no prop 'rawRendererValue'",
+    },
+    "reference/mathInput.mdx#d84fe8031c": {
+        ref: "#2996",
+        reason: "cells-unknown-prop: component 'roots' has no prop 'numItems'",
     },
     "reference/matrix.mdx#c66354778e": {
         ref: "#3163",
@@ -1983,7 +1983,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-bad-math: cannot parse math '\\frac{a}{b}': Invalid symbol '\\' (at 0)",
     },
     "reference/mathInput.mdx#22c4fb2fcd": {
-        ref: "#3163",
+        ref: "#2996",
         reason: "cells-bad-math: cannot parse math '\\frac{ }{ }': Invalid symbol '\\' (at 0)",
     },
     // error cells-bad-math: cannot parse math '…': a missing operand (2)

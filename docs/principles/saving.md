@@ -297,6 +297,27 @@ steps:
       expect: { shows: "[y] [y] y" }
 ```
 
+```yaml case
+name: an edit typed in one place of an input shown twice shows in the other before it is entered
+doenetML: <mathInput name="mi" prefill="x+1"/><mathInput name="mi2" extend="$mi"/><p>$mi</p>
+expect: { shows: "[x + 1] [x + 1] x + 1" }
+steps:
+    - do: editMath
+      name: mi2
+      value: x+13
+      expect: { shows: "[x + 13] [x + 13] x + 1" }
+    - do: typeMath
+      name: mi
+      value: x+y
+      expect: { shows: "[x + y] [x + y] x + y" }
+expectedFailures:
+    cells:
+        ref: "#3597"
+        reason: "a keystroke, updateRawValue, is entered as the value"
+        fails:
+            - "after step 1 (editMath): shows"
+```
+
 ### SAVING-2.3: saved state is keyed by what is written, not by build order
 
 **Rule.** Each saved value is matched to its component by where the component is written: its name
