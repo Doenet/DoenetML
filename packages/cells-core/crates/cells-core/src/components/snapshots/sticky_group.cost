@@ -1,9 +1,9 @@
-polygons and a point attract when translated, through every copy: cells 60 · essential 28 · constant 18 · instrs 5 · components 21
-nothing within the threshold: no snap: cells 22 · essential 8 · constant 14 · instrs 0 · components 5
-a threshold of its own: cells 23 · essential 8 · constant 15 · instrs 0 · components 5
-a threshold relative to the graph's scales: cells 23 · essential 8 · constant 15 · instrs 0 · components 5
-members from a repeat attract: cells 36 · essential 12 · constant 24 · instrs 0 · components 11
-a shape does not stick to its own member vertex: cells 30 · essential 10 · constant 16 · instrs 2 · components 5
-a drag of a non-member that moves a member does not snap: cells 23 · essential 8 · constant 14 · instrs 1 · components 6
-a member computed from another member: cells 31 · essential 10 · constant 16 · instrs 3 · components 5
-members inside choices are the active case's and the select's picks: cells 30 · essential 12 · constant 15 · instrs 3 · components 10
+polygons and a point attract when translated, through every copy: cells 66 · essential 28 · constant 24 · instrs 5 · components 21
+nothing within the threshold: no snap: cells 26 · essential 8 · constant 18 · instrs 0 · components 5
+a threshold of its own: cells 27 · essential 8 · constant 19 · instrs 0 · components 5
+a threshold relative to the graph's scales: cells 27 · essential 8 · constant 19 · instrs 0 · components 5
+members from a repeat attract: cells 40 · essential 12 · constant 28 · instrs 0 · components 11
+a shape does not stick to its own member vertex: cells 33 · essential 10 · constant 19 · instrs 2 · components 5
+a drag of a non-member that moves a member does not snap: cells 27 · essential 8 · constant 18 · instrs 1 · components 6
+a member computed from another member: cells 34 · essential 10 · constant 19 · instrs 3 · components 5
+members inside choices are the active case's and the select's picks: cells 34 · essential 12 · constant 19 · instrs 3 · components 10

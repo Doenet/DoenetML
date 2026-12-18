@@ -20,8 +20,17 @@
  * (`serializeState`) and creates a new core from it; a load creates a new
  * core with no saved state, from the case's DoenetML or the one the step
  * gives.
+ *
+ * On the cells core, each variant ends with a save and reload round trip
+ * (`roundTrip`, exit criterion 4): the state saved after the last step,
+ * loaded into a new core, gives the same flat DAST and saves the same
+ * state again.
  */
-import type { HeadlessAction, HeadlessCore } from "@doenet/utils";
+import type {
+    HeadlessAction,
+    HeadlessCore,
+    HeadlessFlatDast,
+} from "@doenet/utils";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { shows, showsMatch, showsOf } from "./shows";
 import {
@@ -394,6 +403,85 @@ async function check(
     return failures;
 }
 
+/** What differs on `core`, loaded from `savedState`, from the core that
+ * saved it, whose flat DAST was `before`: its flat DAST, element by
+ * element, and the state it saves (exit criterion 4). */
+export async function roundTrip(
+    core: HeadlessCore,
+    before: HeadlessFlatDast,
+    savedState: unknown,
+    when: string,
+): Promise<string[]> {
+    const failures: string[] = [];
+    const after = await core.getFlatDast();
+    const [was, now] = [drawnTree(before), drawnTree(after)];
+    const difference = firstDifference(was, now, "the document");
+    if (difference) failures.push(`${when}: ${difference}`);
+    const again = await core.serializeState();
+    if (JSON.stringify(again) !== JSON.stringify(savedState)) {
+        failures.push(
+            `${when}: it saves ${JSON.stringify(again)}, was saved as ${JSON.stringify(savedState)}`,
+        );
+    }
+    return failures;
+}
+
+/** What a document draws, as a renderer walks it from the root: each
+ * element with its name and props and what it holds, its ids left out (a
+ * reload may number them anew). */
+type Drawn = string | { element: string; props: unknown; children: Drawn[] };
+
+function drawnTree(flat: HeadlessFlatDast): Drawn[] {
+    const seen = new Set<number>();
+    const walk = (children: unknown[]): Drawn[] =>
+        children.flatMap((child): Drawn[] => {
+            if (typeof child === "string") return [child];
+            const id = (child as { id?: number } | null)?.id;
+            if (id === undefined || seen.has(id)) return [];
+            const e = flat.elements[id];
+            if (!e) return [];
+            seen.add(id);
+            if (e.type === "error") {
+                return [{ element: "error", props: e.message, children: [] }];
+            }
+            return [
+                {
+                    element: e.name,
+                    props: e.data.props,
+                    children: walk(e.children ?? []),
+                },
+            ];
+        });
+    return walk(flat.children ?? []);
+}
+
+/** Where `now` first differs from `was`, both drawn at `where`, or null. */
+function firstDifference(
+    was: Drawn[],
+    now: Drawn[],
+    where: string,
+): string | null {
+    for (let i = 0; i < Math.max(was.length, now.length); i++) {
+        const [a, b] = [was[i], now[i]];
+        if (JSON.stringify(a) === JSON.stringify(b)) continue;
+        const at = `${where}'s child ${i + 1}`;
+        if (
+            typeof a === "object" &&
+            typeof b === "object" &&
+            a.element === b.element &&
+            JSON.stringify(a.props) === JSON.stringify(b.props)
+        ) {
+            return firstDifference(
+                a.children,
+                b.children,
+                `<${a.element}> (${at})`,
+            );
+        }
+        return `${at} is ${b === undefined ? "gone" : JSON.stringify(b)}, was ${a === undefined ? "absent" : JSON.stringify(a)}`;
+    }
+    return null;
+}
+
 /** The component a step names, from the document's root. */
 async function resolve(
     core: HeadlessCore,
@@ -545,6 +633,9 @@ export async function runCase(
                 failures.push(`after the load${v}: ${e}`);
                 continue;
             }
+            // Whether every step was taken, so the round trip starts from
+            // the state the case ends in.
+            let completed = true;
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
                 try {
@@ -576,6 +667,7 @@ export async function runCase(
                     }
                 } catch (e) {
                     failures.push(`${when}: ${e}`);
+                    completed = false;
                     break;
                 }
                 failures.push(
@@ -588,6 +680,25 @@ export async function runCase(
                         bound,
                     )),
                 );
+            }
+            if (completed && coreName === "cells") {
+                const when = `after a save and reload${v}`;
+                try {
+                    const savedState = await core.serializeState();
+                    const before = await core.getFlatDast();
+                    await core.terminate();
+                    core = await made.create({
+                        doenetML,
+                        variantIndex: current,
+                        savedState,
+                        references: sites[segment],
+                    });
+                    failures.push(
+                        ...(await roundTrip(core, before, savedState, when)),
+                    );
+                } catch (e) {
+                    failures.push(`${when}: ${e}`);
+                }
             }
         } finally {
             await core.terminate();
