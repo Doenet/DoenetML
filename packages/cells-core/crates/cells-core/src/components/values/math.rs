@@ -252,7 +252,11 @@ fn written_number(ctx: &PlanCtx<'_, '_>, mut wiring: ElemWiring, id: ExprId) -> 
     };
     wiring.replace(
         at.isNumber,
-        Source::computed_k(OpSpec::Sym(SymKind::MathFact(MathFact::IsNumber)), at.expr, written),
+        Source::computed_k(
+            OpSpec::Sym(SymKind::MathFact(MathFact::IsNumber)),
+            at.expr,
+            written,
+        ),
     );
     wiring
 }
