@@ -111,18 +111,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     }
-<<<<<<< HEAD
-    let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries);
+    let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, false);
     let mut ops = operands_of(ctx, entries, pieces)?;
     // Its operands have one type, decided at load (LISTS-2.5); a written
     // `type` types every one of them.
     if attrs.r#type.is_none() {
         one_type(ty, &mut ops, false)?;
     }
-=======
-    let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, false);
-    let ops = operands_of(ctx, entries, pieces)?;
->>>>>>> origin/main
     let mode = mode_of(ty, &ops)?;
     if mode == Mode::Point {
         return Err(Error::Unsupported(
