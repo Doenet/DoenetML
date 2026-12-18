@@ -33,8 +33,10 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
   dimension, INTERACTION-1.6; another count, INTERACTION-1.7) snaps back whole, with no diagnostic:
   the reader's entry decided it, not the DoenetML.
 - **A value refuses an entry it can't hold.** A `<number>` refuses an entry that isn't a number,
-  and so does an `<integer>`: the input snaps back, and nothing changes. A blank entry is refused
-  too: a bound input writes a number or nothing. There is no diagnostic: the reader's entry decided
+  and so does an `<integer>`, and a `<boolean>` refuses a text that isn't one of its words (`true`
+  or `false` in any case, or their words in the document's language: [its spec](../tags/boolean.md)):
+  the input snaps back, and nothing changes. A number refuses a blank entry too: a bound input
+  writes a number or nothing. There is no diagnostic: the reader's entry decided
   it. An `<integer>` takes a number that isn't an integer rounded to the nearest integer, as it
   rounds its content, and the input shows it rounded.
 - A blank coordinate (an array given as a point's coordinates) takes no write: a drag leaves it, and

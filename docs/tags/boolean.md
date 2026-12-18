@@ -11,14 +11,16 @@ their cases; a statement here names the principle:
   negated relation the negation of its relation, and a blank operand of `not`, `and` or `or` isn't
   true (VALUES-1.3); `isblank()` (VALUES-2.5);
 - a number, a math, a text, a point or a vector is not a boolean, nor a boolean a number: where one
-  is read as the other it is a type mix, a blank with a warning, so the boolean is `false`
+  is read as the other it is a type mix, a blank with a warning, so the boolean is `false`, and so
+  is a word or a symbol written as its content that isn't `true` or `false` (`hello`, `x`, `ture`)
   (VALUES-1.4); `true`, `false`, the operator words and the tests `isblank()`, `isnumber()` and
   `isinteger()` are keywords, in any case (VALUES-1.4, VALUES-1.6); `isnumber()` reads the
   expression as written (VALUES-2.9);
 - a reference read in its content acts as its value written there (VALUES-1.1), and what is written
   inside it is part of its value (VALUES-1.5);
 - membership and containment, and sets compared as sets, with a lone value never a set
-  (ANSWERS-1.6);
+  (ANSWERS-1.6): a text is one value, never a set (boolean.compare-text), and an interval is the set
+  of the reals in it (boolean.intervals);
 - a text is compared by its trimmed value, its runs of spaces one space (VALUES-2.10); an empty
   text is the empty string, which equals itself (VALUES-2.4);
 - an extend of a boolean is the same boolean, and an attribute written on it replaces the source's
@@ -27,14 +29,13 @@ their cases; a statement here names the principle:
 - a property with an attribute's name is the attribute's value (PROPERTIES-2.1);
 - an input bound to a boolean shows it and changes it (INTERACTION-1.1), a condition runs backward
   only as INTERACTION-2.2 says, and an `<updateValue>` sets it as an input would (ACTIONS-1.2,
-  ACTIONS-1.3); a reload keeps the change (SAVING-2.1).
+  ACTIONS-1.3); a reload keeps the change (SAVING-2.1); an entry it can't hold, a text that isn't
+  one of its words among them, is refused with no diagnostic (INTERACTION-1.1, boolean.change);
+- a diagnostic's level follows where its condition comes from: what the author wrote, or a value
+  that can change (DIAGNOSTICS-2.2).
 
 Open, and stated nowhere here: what a number is beyond the clear cases, and so what a comparison of
-`NaN`, of infinities or of complex numbers gives (#3501); what a boolean is whose content is a word,
-a symbol or a blank, or doesn't parse (`<boolean>x</boolean>`, `<boolean>ture</boolean>`,
-`<boolean>2+ = 3</boolean>`: #3540); how texts written side by side, a text against a list, and
-membership in a text compare (#3541); whether an interval is a set in a membership or a containment
-(#3542); and which texts a boolean takes when a text is written to it (#3543).
+`NaN`, of infinities or of complex numbers gives (#3501).
 
 A result reads as the principle cases do: `shows` is what the document shows, where a boolean is the
 word `true` or `false`, and a reference check is a reference's exact `value`.
@@ -47,6 +48,10 @@ word `true` or `false`, and a reference check is a reference's exact `value`.
 spaces around it (VALUES-1.4: they are keywords), or a condition: a comparison (boolean.compare) or
 logic over booleans (boolean.logic). A `<boolean>` with no content, or only spaces, is `false`. A
 `<boolean>` written as its whole content is its value, and so is a reference to one (VALUES-1.1).
+Content that doesn't parse (`x = `, `and true`, `(true`, `true or`) is `false`, with a warning at the
+`<boolean>`, as a math written that doesn't parse is (VALUES-1.3); it isn't an error. A word or a
+symbol that isn't `true` or `false` (`hello`, `x`, `ture`) is a type mix: `false`, with a warning
+(VALUES-1.4).
 
 ```yaml case
 name: true and false in any case, with spaces around them
@@ -69,6 +74,38 @@ expect:
     references:
         - { ref: $e, value: false }
         - { ref: $w, value: true }
+```
+
+```yaml case
+name: content that doesn't parse is false, with a warning at the boolean
+doenetML: <p><boolean>x = </boolean>|<boolean>and true</boolean>|<boolean>(true</boolean>|<boolean>true or</boolean>|<boolean>true</boolean>|<boolean>x = y</boolean></p>
+expect:
+    shows: "false|false|false|false|true|false"
+    diagnostics:
+        - { level: warning, marks: "<boolean>x = </boolean>" }
+        - { level: warning, marks: <boolean>and true</boolean> }
+        - { level: warning, marks: <boolean>(true</boolean> }
+        - { level: warning, marks: <boolean>true or</boolean> }
+expectedFailures:
+    js:
+        ref: "#3540"
+        reason: "no warning, and `true or` is true"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean>x = </boolean>"'
+            - 'after the load: no warning at "<boolean>and true</boolean>"'
+            - 'after the load: no warning at "<boolean>(true</boolean>"'
+            - 'after the load: no warning at "<boolean>true or</boolean>"'
+    cells:
+        ref: "#3540"
+        reason: "an error cells-bad-math, not a warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<boolean>x = </boolean>"'
+            - 'after the load: no warning at "<boolean>and true</boolean>"'
+            - 'after the load: no warning at "<boolean>(true</boolean>"'
+            - 'after the load: no warning at "<boolean>true or</boolean>"'
+            - "after the load: unexpected error cells-bad-math"
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; `not` binds first, then `and`, then `or`
@@ -153,8 +190,14 @@ expect: { shows: "true|true|false|true|true" }
 text written there is the text as written, so `$t = 1` holds when the text `t` is `1`, and
 `<text>true</text> = true` holds. Two texts are equal when they are the same characters, letter
 case included, compared by their trimmed values with each run of spaces one space (VALUES-2.10); `!=`
-holds when `=` doesn't. Ordering a text against a number never holds (VALUES-1.4). How texts written
-side by side, a text against a list of texts, and membership in a text compare is open (#3541).
+holds when `=` doesn't. Ordering a text against a number never holds (VALUES-1.4). Texts written side
+by side on one side of a comparison are one text, joined as written, as a `<text>`'s content is:
+`<text>hello</text> <text>there</text>` is `hello there`, and `<text>hello</text><text>there</text>`
+is `hellothere`. A text is one value, never split at commas: it equals a list of texts only when the
+list has exactly one entry, that text, so `<text>a, b</text>` doesn't equal a list of `a` and `b`. A
+text isn't a set, so `∈` with a text on the right is `false`, and `∉` `true`: `b ∈ abc`, with `abc` a
+text, is `false` (ANSWERS-1.6: a lone value never matches a set). Whether a text holds another is a
+pattern-matching tag's question, not a `<boolean>`'s.
 
 ```yaml case
 name: a text compares as text, and plain text beside it is a text
@@ -169,6 +212,134 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "false|false|true|false" }
+```
+
+```yaml case
+name: texts written side by side are one text, joined as written
+doenetML: |
+    <p><boolean><text>hello</text> <text>there</text> = hello there</boolean>|<boolean><text>hello</text><text>there</text> = hellothere</boolean>|<boolean>hello there = <text>hello</text> <text>there</text></boolean>|<boolean><text>hello</text> <text>there</text> = <text>hello there</text></boolean>|<boolean><text>hello</text><text>there</text> = hello there</boolean>|<boolean><text>hello</text> <text>there</text> = hellothere</boolean></p>
+expect: { shows: "true|true|true|true|false|false" }
+expectedFailures:
+    js:
+        ref: "#3541"
+        reason: "texts side by side don't equal the text they join into: false|false|false|true|false|false"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3541"
+        reason: "a text side by side with another is unsupported: an error"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported at"
+```
+
+```yaml case
+name: a text is never split at commas, so it equals a list only of that one text
+doenetML: |
+    <p><boolean><text>a</text> = <list type="text">a</list></boolean>|<boolean><list type="text">a</list> = <text>a</text></boolean>|<boolean><text>a, b</text> = <list type="text">a b</list></boolean>|<boolean><text>a,b</text> = <list type="text">a b</list></boolean>|<boolean><text>a b</text> = <list type="text">a b</list></boolean>|<boolean><text>a</text> = <list type="text">a b</list></boolean></p>
+expect: { shows: "true|true|false|false|false|false" }
+expectedFailures:
+    js:
+        ref: "#3541"
+        reason: "a text is split at its commas: true|true|true|true|false|false"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3536"
+        reason: "a list in a boolean is unsupported: an error"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported at"
+```
+
+```yaml case
+name: a text isn't a set, so membership in a text is false
+doenetML: |
+    <p><boolean>b elementof <text>abc</text></boolean>|<boolean><text>b</text> elementof <text>abc</text></boolean>|<boolean>abc elementof <text>abc</text></boolean>|<boolean>b notelementof <text>abc</text></boolean>|<boolean>b elementof {a, b, c}</boolean></p>
+expect: { shows: "false|false|false|true|true" }
+expectedFailures:
+    js:
+        ref: "#3541"
+        reason: "a text holding another counts as membership: true|true|true|false|true"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3541"
+        reason: "a text in a membership is unsupported: an error"
+        fails:
+            - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported at"
+```
+
+### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
+
+**Statement.** The sides of a comparison are maths, so a blank written in one follows
+math.display-blanks. An operator written with nothing on one side (`2+ = 3`, `/a = /a`) is likely a
+typo: a warning, at the `<boolean>` when it is written there, or at the `<math>` it is written in. An
+empty pair of brackets (`() = 1`, `() = ()`) is a blank written on purpose, with no diagnostic:
+`matchBlanks` gives it a meaning (boolean.match-blanks). Either way the side holds a blank, so the
+comparison is `false` and its negation `true` (VALUES-1.3). Where the blank comes from a value that
+can change, such as a `<math>` written in place that an input writes to, the condition is an info
+instead (DIAGNOSTICS-2.2).
+
+```yaml case
+name: an operator written with nothing on one side is a warning; empty brackets are a blank on purpose
+doenetML: <p><boolean>2+ = 3</boolean>|<boolean>/a = /a</boolean>|<boolean>2+ != 3</boolean>|<boolean>() = 1</boolean>|<boolean>() = ()</boolean>|<boolean>() != 1</boolean>|<boolean>2+() = 2+()</boolean>|<boolean>2+1 = 3</boolean></p>
+expect:
+    shows: "false|false|true|false|false|true|false|true"
+    diagnostics:
+        - { level: warning, marks: <boolean>2+ = 3</boolean> }
+        - { level: warning, marks: <boolean>/a = /a</boolean> }
+        - { level: warning, marks: <boolean>2+ != 3</boolean> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning at a missing operand"
+        fails:
+            - 'after the load: no warning at "<boolean>2+ = 3</boolean>"'
+            - 'after the load: no warning at "<boolean>/a = /a</boolean>"'
+            - 'after the load: no warning at "<boolean>2+ != 3</boolean>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning at a missing operand"
+        fails:
+            - 'after the load: no warning at "<boolean>2+ = 3</boolean>"'
+            - 'after the load: no warning at "<boolean>/a = /a</boolean>"'
+            - 'after the load: no warning at "<boolean>2+ != 3</boolean>"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: a missing operand in a math an input writes to is an info, and in one written alone a warning
+doenetML: <p><boolean><math name="m">2+</math> = 3</boolean>|<boolean><math>1+</math> = 3</boolean></p><mathInput name="mi">$m</mathInput>
+expect:
+    shows: "false|false [2+]"
+    diagnostics:
+        - { level: info, marks: <math name="m">2+</math> }
+        - { level: warning, marks: <math>1+</math> }
+steps:
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect:
+          shows: "true|false [3]"
+          diagnostics:
+              - { level: warning, marks: <math>1+</math> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no diagnostic at a missing operand"
+        fails:
+            - 'after the load: no info at "<math name=\"m\">2+</math>"'
+            - 'after the load: no warning at "<math>1+</math>"'
+            - 'after step 1 (typeMath): no warning at "<math>1+</math>"'
+    cells:
+        ref: "#3509"
+        reason: "no diagnostic at a missing operand"
+        fails:
+            - 'after the load: no info at "<math name=\"m\">2+</math>"'
+            - 'after the load: no warning at "<math>1+</math>"'
+            - 'after step 1 (typeMath): no warning at "<math>1+</math>"'
 ```
 
 ### boolean.symbolic-equality: `symbolicEquality` compares as written, and `simplifyOnCompare` and `expandOnCompare` say what is done first
@@ -250,9 +421,10 @@ expectedFailures:
 ### boolean.match-blanks: `matchBlanks` lets a blank match a blank
 
 **Statement.** With `matchBlanks`, a blank matches a blank in the same place: two wholly blank
-values are equal, and so are two maths with the same blanks in the same places (`＿/a` and `＿/a`).
-Without it, a blank equals nothing, itself included (VALUES-1.3). It works with `symbolicEquality`
-too.
+values are equal, and so are two maths with the same blanks in the same places (`＿/a` and `＿/a`),
+typed into inputs or written: empty brackets (`() = ()`, `2+() = 2+()`) and an operator with nothing
+on one side (`/a = /a`, which still warns: boolean.written-blanks). Without it, a blank equals
+nothing, itself included (VALUES-1.3). It works with `symbolicEquality` too.
 
 ```yaml case
 name: matchBlanks lets a blank match a blank
@@ -277,6 +449,32 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "false|false|false" }
+```
+
+```yaml case
+name: matchBlanks matches blanks written in place
+doenetML: <p><boolean>() = ()</boolean>|<boolean matchBlanks>() = ()</boolean>|<boolean matchBlanks>2+() = 2+()</boolean>|<boolean matchBlanks symbolicEquality>x^() = x^()</boolean>|<boolean matchBlanks>() = 1</boolean>|<boolean matchBlanks>2+() = 3+()</boolean>|<boolean matchBlanks>/a = /a</boolean>|<boolean matchBlanks symbolicEquality><math>/b</math> = /b</boolean></p>
+expect:
+    shows: "false|true|true|true|false|false|true|true"
+    diagnostics:
+        - { level: warning, marks: <boolean matchBlanks>/a = /a</boolean> }
+        - { level: warning, marks: <math>/b</math> }
+        - { level: warning, marks: <boolean matchBlanks symbolicEquality><math>/b</math> = /b</boolean> }
+expectedFailures:
+    js:
+        ref: "#3509"
+        reason: "no warning at a missing operand"
+        fails:
+            - 'after the load: no warning at "<boolean matchBlanks>/a = /a</boolean>"'
+            - 'after the load: no warning at "<math>/b</math>"'
+            - 'after the load: no warning at "<boolean matchBlanks symbolicEquality><math>/b</math> = /b</boolean>"'
+    cells:
+        ref: "#3509"
+        reason: "no warning at a missing operand"
+        fails:
+            - 'after the load: no warning at "<boolean matchBlanks>/a = /a</boolean>"'
+            - 'after the load: no warning at "<math>/b</math>"'
+            - 'after the load: no warning at "<boolean matchBlanks symbolicEquality><math>/b</math> = /b</boolean>"'
 ```
 
 ### boolean.allowed-error: `allowedErrorInNumbers` lets numbers differ a little
@@ -347,6 +545,28 @@ expectedFailures:
 name: unorderedCompare compares a tuple's entries in any order
 doenetML: <p><boolean>(1,2) = (2,1)</boolean>|<boolean unorderedCompare>(1,2) = (2,1)</boolean>|<boolean unorderedCompare>(1,2) = (2,3)</boolean></p>
 expect: { shows: "false|true|false" }
+```
+
+### boolean.intervals: an interval is the set of the reals in it
+
+**Statement.** In a membership or a containment, an interval is a set (ANSWERS-1.6): the set of the
+real numbers in it, each end in it or not as its bracket says. So `1 ∈ [1,2)` is `true` and
+`1 ∈ (1,2)` is `false`, `1.5 ∈ (1,2)` is `true`, and `[1,2] ⊂ [0,3]` is `true`. On the right of `∈`
+or `⊂`, and on the left of `⊃`, `(1,2)` is the open interval, since a tuple isn't a set. An interval
+written in a `<math>` is one too, and so is an intersection of intervals.
+
+```yaml case
+name: an interval is the set of the reals in it
+doenetML: |
+    <p><boolean>1 elementof [1,2)</boolean>|<boolean>1 elementof (1,2)</boolean>|<boolean>1.5 elementof (1,2)</boolean>|<boolean>1 notelementof (1,2)</boolean>|<boolean>1 elementof <math>[1,2)</math></boolean>|<boolean>3 elementof (1,4) intersect (2,5)</boolean>|<boolean>2 elementof (1,4) intersect (2,5)</boolean></p>
+    <p><boolean>[1,2] subset [0,3]</boolean>|<boolean>{1.5} subset (1,2)</boolean>|<boolean>{1} subset (1,2)</boolean>|<boolean>[1,2] subset (1,2)</boolean>|<boolean>(1,2) superset {1.5}</boolean>|<boolean>(1,2) notsubset [1,2]</boolean></p>
+expect: { shows: "true|false|true|true|true|true|false true|true|false|false|true|false" }
+expectedFailures:
+    cells:
+        ref: "#3542"
+        reason: "an interval is no set: each membership and containment is false, and each negation true"
+        fails:
+            - "after the load: shows"
 ```
 
 ## Properties
@@ -473,8 +693,12 @@ to it sets it (INTERACTION-1.1), as an `<updateValue>` does (ACTIONS-1.2), and a
 (SAVING-2.1). One whose whole content is one boolean, or a reference to one, passes the change on to
 it (INTERACTION-1.2). A condition takes a change only as INTERACTION-2.2 says (`not $b`, a constant
 `xor`); any other, a comparison of numbers among them, snaps back, with a warning at a binding to it
-(INTERACTION-1.1) and at an `<updateValue>` aimed at it (ACTIONS-1.2). Which texts a boolean takes
-when a text is written to it is open (#3543).
+(INTERACTION-1.1) and at an `<updateValue>` aimed at it (ACTIONS-1.2). A text written to a boolean,
+by a `<textInput>` bound to it, is taken when it is `true` or `false` in any case, with the spaces
+around it ignored, as the boolean's content is read (boolean.content), or the word for `true` or
+`false` in the document's language, which the boolean's `text` shows (boolean.text: `verdadero` and
+`falso` under `lang="es"`). Any other text (`1`, `0`, `yes`, `f`) is refused: the input snaps back,
+with no diagnostic (INTERACTION-1.1).
 
 ```yaml case
 name: a boolean written as a word or as nothing takes a change, and a reload keeps it
@@ -509,4 +733,105 @@ steps:
           shows: "[true] true [true] false [false]"
           references:
               - { ref: $inner, value: false }
+```
+
+```yaml case
+name: a text written to a boolean is taken as true or false in any case, and any other is refused
+doenetML: <boolean name="b">false</boolean><textInput name="ti">$b</textInput>
+expect: { shows: "false [false]" }
+steps:
+    - do: typeText
+      name: ti
+      value: tRuE
+      expect: { shows: "true [true]" }
+    - do: typeText
+      name: ti
+      value: " false "
+      expect: { shows: "false [false]" }
+    - do: typeText
+      name: ti
+      value: "1"
+      expect: { shows: "false [false]" }
+    - do: typeText
+      name: ti
+      value: "yes"
+      expect: { shows: "false [false]" }
+    - do: typeText
+      name: ti
+      value: TRUE
+      expect: { shows: "true [true]" }
+    - do: typeText
+      name: ti
+      value: "0"
+      expect: { shows: "true [true]" }
+    - do: typeText
+      name: ti
+      value: f
+      expect: { shows: "true [true]" }
+    - do: typeText
+      name: ti
+      value: FALSE
+      expect: { shows: "false [false]" }
+expectedFailures:
+    js:
+        ref: "#3543"
+        reason: "the spaces around a word aren't ignored, and FALSE in capitals is refused"
+        fails:
+            - "after step 2 (typeText): shows"
+            - "after step 3 (typeText): shows"
+            - "after step 4 (typeText): shows"
+            - "after step 8 (typeText): shows"
+    cells:
+        ref: "#3543"
+        reason: "the input shows the boolean as nothing or as document, and takes 1 and 0, not the words"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeText): shows"
+            - "after step 2 (typeText): shows"
+            - "after step 3 (typeText): shows"
+            - "after step 4 (typeText): shows"
+            - "after step 5 (typeText): shows"
+            - "after step 6 (typeText): shows"
+            - "after step 7 (typeText): shows"
+            - "after step 8 (typeText): shows"
+```
+
+```yaml case
+name: a text written to a boolean takes the words of the document's language
+doenetML: <document lang="es"><boolean name="b">false</boolean><textInput name="ti">$b</textInput></document>
+expect:
+    references:
+        - { ref: $b, value: false }
+steps:
+    - do: typeText
+      name: ti
+      value: verdadero
+      expect:
+          references:
+              - { ref: $b, value: true }
+    - do: typeText
+      name: ti
+      value: falso
+      expect:
+          references:
+              - { ref: $b, value: false }
+    - do: typeText
+      name: ti
+      value: "TRUE"
+      expect:
+          references:
+              - { ref: $b, value: true }
+expectedFailures:
+    js:
+        ref: "#3543"
+        reason: "verdadero is refused: the words don't follow lang (#3537)"
+        fails:
+            - "after step 1 (typeText): $b is"
+    cells:
+        ref: "#3543"
+        reason: "lang is not read on a document, and the input takes no words"
+        fails:
+            - "after step 1 (typeText): $b is"
+            - "after step 3 (typeText): $b is"
+            - "unexpected error cells-unsupported-attribute"
 ```

@@ -1114,7 +1114,9 @@ expectedFailures:
 **Rule.** A boolean is not a number, and a number, a math, a text, a point or a vector is not a
 boolean. Where one is
 read as the other (in a tag's content, an operator, an attribute), it is a type mix: a blank in its
-place, with a warning at it that says how to ask. `<number convertBoolean>` counts every boolean
+place, with a warning at it that says how to ask. A word or a symbol written as a `<boolean>`'s
+content that isn't `true` or `false` (`hello`, `x`, `ture`) is read as a math, so it is a type mix
+too, `false`, with the warning at the `<boolean>`. `<number convertBoolean>` counts every boolean
 in its expression as `1` or `0`, and a comparison (`$n != 0`, `$t = true`) decides a boolean.
 Ordering a text against a number (`<`, `>`, `≤`, `≥`) can never hold: it is `false`, with a
 warning. `true` and `false` written in a boolean or a boolean attribute are keywords, in any case.
@@ -1129,6 +1131,7 @@ asks for the count: `true` is full credit and `false` none.
 | `<boolean name="b">true</boolean><number convertBoolean>$b + 1</number>` | shows `true 2` |
 | `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, a warning at `$n` |
 | `<boolean>1</boolean>` | shows `false`, a warning at the `<boolean>` |
+| `<boolean>hello</boolean>` | shows `false`, a warning at the `<boolean>` |
 | `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, a warning at `$P` |
 | `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
 | `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
@@ -1148,7 +1151,8 @@ programming notation, not math.
 
 **Status.** Known violations: #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
-`$b $c`, a group reached by reference).
+`$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
+warning).
 
 **Cases.**
 
@@ -1235,6 +1239,38 @@ expect:
     shows: "false"
     diagnostics:
         - { level: warning, marks: <boolean>1</boolean>, code: doenet-w0203 }
+```
+
+```yaml case
+name: a word or a symbol in a boolean is a type mix
+doenetML: <p><boolean>hello</boolean>|<boolean>x</boolean>|<boolean>ture</boolean>|<boolean>not x</boolean>|<boolean>x and true</boolean>|<boolean>true</boolean>|<boolean>x = x</boolean></p>
+expect:
+    shows: "false|false|false|true|false|true|true"
+    diagnostics:
+        - { level: warning, marks: <boolean>hello</boolean> }
+        - { level: warning, marks: <boolean>x</boolean> }
+        - { level: warning, marks: <boolean>ture</boolean> }
+        - { level: warning, marks: <boolean>not x</boolean> }
+        - { level: warning, marks: <boolean>x and true</boolean> }
+expectedFailures:
+    js:
+        ref: "#3540"
+        reason: "no warning: the word is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<boolean>hello</boolean>"'
+            - 'after the load: no warning at "<boolean>x</boolean>"'
+            - 'after the load: no warning at "<boolean>ture</boolean>"'
+            - 'after the load: no warning at "<boolean>not x</boolean>"'
+            - 'after the load: no warning at "<boolean>x and true</boolean>"'
+    cells:
+        ref: "#3540"
+        reason: "no warning: the word is read as a math, with no diagnostic"
+        fails:
+            - 'after the load: no warning at "<boolean>hello</boolean>"'
+            - 'after the load: no warning at "<boolean>x</boolean>"'
+            - 'after the load: no warning at "<boolean>ture</boolean>"'
+            - 'after the load: no warning at "<boolean>not x</boolean>"'
+            - 'after the load: no warning at "<boolean>x and true</boolean>"'
 ```
 
 ```yaml case
