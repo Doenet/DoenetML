@@ -494,7 +494,7 @@ jobs:
     # Both devcontainer jobs build the image with the layers of the one
     # `devcontainer-image.yml` publishes from main as cache, so only what a
     # pull request changes in .devcontainer is rebuilt; with no cache the
-    # image build alone takes 7-20 minutes, almost all of it downloads. If the
+    # image build alone takes 5-20 minutes, almost all of it downloads. If the
     # cache image can't be pulled, the build goes on without it. So these jobs
     # don't notice when a feature's download breaks; the daily from-scratch
     # build in `devcontainer-image.yml` does.

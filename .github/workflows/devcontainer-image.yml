@@ -3,26 +3,28 @@ name: Devcontainer image
 # Builds the devcontainer image from main and pushes it to
 # ghcr.io/doenet/doenetml-devcontainer, for CI's devcontainer jobs to use as
 # layer cache (`--cache-from` in ci.yml). Without it every one of those jobs
-# builds the image from scratch, which takes 7-20 minutes, nearly all of it
+# builds the image from scratch, which takes 5-20 minutes, nearly all of it
 # downloads (Chrome, Playwright's Chromium, Rust, the Ubuntu package lists),
 # and on a slow runner that alone used up most of their 25-minute timeout.
 #
 # The image carries its own cache metadata (the devcontainer CLI builds with
 # BUILDKIT_INLINE_CACHE), so a pull request that changes nothing in
 # .devcontainer reuses every layer, and one that does rebuilds from the first
-# changed feature on. Nobody runs this image: developers' containers still
-# build from .devcontainer.
+# changed feature on, unless the base image has had a new release since the
+# last run here, which invalidates every layer. Nobody runs this image:
+# developers' containers still build from .devcontainer.
 #
 # A layer is reused whenever its feature's files and the layers before it are
 # unchanged, even if its install script downloads "latest" or "lts" (Chrome,
 # Rust, Node, Playwright's Chromium) and those have moved on. So the daily run
 # builds with `--no-cache`: it picks up those updates, and it is the one place
 # CI still builds the devcontainer from scratch, which a developer's build
-# does, so a download that has broken shows up as its failure. Runs on push
+# does, so a download that has broken shows up as its failure. The other runs
 # use the cache, so they rebuild only from the first changed feature on.
 #
-# The package must be public, so that pull requests from forks, whose token
-# can't read this organization's private packages, can pull it.
+# The package must be public: ci.yml's devcontainer jobs pull it without
+# logging in (and a fork's pull request has no token that could read a private
+# package anyway).
 
 on:
     push:
