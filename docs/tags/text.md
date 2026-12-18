@@ -330,7 +330,8 @@ expectedFailures:
 **Statement.** `$t.list` is the list of the text's items, which the commas outside matching
 brackets in it separate, each with the spaces around it trimmed, and `$t.numListItems` counts them:
 `Hello there, friend!` has the items `Hello there` and `friend!`. Brackets keep what is in them
-together: `(a, b), c` has two items, `(a, b)` and `c`. Spaces never separate items: `a b, c` has two,
+together: `(a, b), c` has two items, `(a, b)` and `c`. The brackets are LISTS-1.6's, `( [ {` and
+`) ] }`, and `⟨ ⟩`, any closer closing any opener: `[1, 2), (3, 4]` has two items. Spaces never separate items: `a b, c` has two,
 `a b` and `c`, and `a b`, with no comma, is one item. An empty text has no items: `numListItems` is
 `0` (#3583, #3585). Each entry is reached by its index (PROPERTIES-1.5), the list shows as a list
 does (LISTS-1.1), and a `<list>` of texts that reads it has its items as entries. A text's `list`
@@ -370,9 +371,10 @@ name: a text's list splits at commas outside brackets, never at spaces, and an e
 doenetML: |
     <text name="b">(a, b), c</text><text name="n">f(x, [y, z]), {p, q}, w</text>
     <text name="s">a b, c</text><text name="o">a b</text><text name="e"/>
+    <text name="i">[1, 2), (3, 4]</text>
     <p name="p">[$e.list]</p>
 expect:
-    shows: "(a, b), c f(x, [y, z]), {p, q}, w a b, c a b []"
+    shows: "(a, b), c f(x, [y, z]), {p, q}, w a b, c a b [1, 2), (3, 4] []"
     references:
         - { ref: $b.numListItems, value: 2 }
         - { ref: "$b.list[1]", value: "(a, b)" }
@@ -387,6 +389,9 @@ expect:
         - { ref: $o.numListItems, value: 1 }
         - { ref: "$o.list[1]", value: a b }
         - { ref: $e.numListItems, value: 0 }
+        - { ref: $i.numListItems, value: 2 }
+        - { ref: "$i.list[1]", value: "[1, 2)" }
+        - { ref: "$i.list[2]", value: "(3, 4]" }
 expectedFailures:
     js:
         ref: "#3583"
@@ -400,6 +405,9 @@ expectedFailures:
             - "after the load: $n.list[2] is"
             - "after the load: $n.list[3] is"
             - "after the load: $e.numListItems is"
+            - "after the load: $i.numListItems is"
+            - "after the load: $i.list[1] is"
+            - "after the load: $i.list[2] is"
     cells:
         ref: "#2988"
         reason: "a text has no numListItems or list property"
@@ -419,6 +427,9 @@ expectedFailures:
             - "after the load: $o.numListItems is"
             - "after the load: $o.list[1] is"
             - "after the load: $e.numListItems is"
+            - "after the load: $i.numListItems is"
+            - "after the load: $i.list[1] is"
+            - "after the load: $i.list[2] is"
 ```
 
 ```yaml case
@@ -508,7 +519,7 @@ name: a text written in place or empty takes a change, and a reload keeps it
 doenetML: |
     <text name="t">hello</text><textInput name="ti">$t</textInput>
     <text name="e"/><textInput name="te">$e</textInput>
-    <updateValue name="uv" target="$t" newValue="hi" type="text"/>
+    <updateValue name="uv" target="$t" newValue="hi"/>
 expect: { shows: "hello [hello] []" }
 steps:
     - do: typeText
@@ -528,6 +539,14 @@ steps:
           references:
               - { ref: $t, value: hi }
               - { ref: $e, value: new }
+expectedFailures:
+    cells:
+        ref: "#3592"
+        reason: "the updateValue empties the text: newValue isn't read as a text"
+        fails:
+            - "after step 3 (click): shows"
+            - "after step 4 (reload): shows"
+            - "after step 4 (reload): $t is"
 ```
 
 ```yaml case

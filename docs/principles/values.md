@@ -1709,7 +1709,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#2988"
         reason: "a text has no numCharacters property"
         fails:
             - "after the load: shows"
