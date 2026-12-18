@@ -377,7 +377,9 @@ behavior by specifying `splitSymbols="false"`.
 
 ```yaml expect
 expect:
-    shows: "Enter two numbers that add to 5. [] [] [answer] Submitted responses:"
+    showsOf:
+        - { name: n1, shows: "[]" }
+        - { name: n2, shows: "[]" }
 steps:
     - do: typeMath
       name: n1
@@ -390,7 +392,9 @@ steps:
     - do: submit
       name: ans
       expect:
-          shows: "Enter two numbers that add to 5. [2] [3] [answer] Submitted responses: 2, 3"
+          showsOf:
+              - { name: n1, shows: "[2]" }
+              - { name: n2, shows: "[3]" }
           references:
               - { ref: $ans.creditAchieved, value: 1 }
 ```

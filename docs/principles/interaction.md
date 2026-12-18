@@ -331,12 +331,14 @@ expectedFailures:
 **Rule.** `<mathInput list>` bound to a list writes what the reader enters to it as a whole, as
 `<updateValue target="$l">` would with that value (ACTIONS-1.4): a list of its own entries takes
 any number of them; a list whose entries come from elsewhere takes the same number, writing each
-through to where it comes from; a list whose whole content is one list passes the entry to it. An
-entry the list can't take (another count where it is fixed, more than `maxNumber`, a `<sequence>`,
-`<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back whole, with no diagnostic; a binding
-to a list that can never take one, a `fixed` list or a `<sequence>`, is the warning at load of a
-binding that can never write (INTERACTION-1.1). Bound to
-one math, the input sees a list of one entry: one entry is written to it, and more snap back.
+through to where it comes from; a list whose whole content is one list passes the entry to it; a
+`<sequence fixed="false">` takes the same number, as its entries. An entry the list can't take
+(another count where it is fixed, more than `maxNumber`, a `<sequence>` whose entries are fixed, a
+`<collect>`, `<sort>`, `<shuffle>` or `fixed` list) snaps back whole, with no diagnostic. A binding
+the DoenetML shows at load would write to a fixed value is the warning at load of a binding that
+can never write (INTERACTION-1.1): a `fixed` list, or a `<sequence>`, whose entries are fixed
+unless it is `fixed="false"` (INHERITANCE-2.3). Bound to one math, the input sees a list of one
+entry: one entry is written to it, and more snap back.
 
 **Examples.**
 | Written | Result |
@@ -351,7 +353,8 @@ INTERACTION-1.6.
 
 **Related.** INTERACTION-1.1, ACTIONS-1.4, LISTS-2.5.
 
-**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
+**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
+#3637 (a `<sequence fixed="false">` refuses an entry of its count).
 
 **Cases.**
 
@@ -486,6 +489,34 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+```
+
+```yaml case
+name: a sequence with fixed="false" takes an entry of its count from a list input, with no warning
+doenetML: <sequence name="s" length="2" fixed="false"/><mathInput name="ms" list bindValueTo="$s"/>
+expect: { shows: "1, 2 [1, 2]" }
+steps:
+    - do: typeMath
+      name: ms
+      value: 5,6
+      expect: { shows: "5, 6 [5, 6]" }
+    - do: typeMath
+      name: ms
+      value: 7,8,9
+      expect: { shows: "5, 6 [5, 6]" }
+expectedFailures:
+    js:
+        ref: "#3637"
+        reason: "the entry is refused: the input snaps back"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+    cells:
+        ref: "#3637"
+        reason: "the entry is refused: the input snaps back"
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

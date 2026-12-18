@@ -389,15 +389,24 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 const edited = (shows: string) =>
                     failures(
                         {
-                            doenetML: '<mathInput name="mi"/>',
-                            expect: { shows: "[]" },
+                            doenetML:
+                                '<mathInput name="mi"/><p name="p">$mi</p>',
+                            expect: { shows: "[] ＿" },
                             steps: [
                                 {
                                     do: "editMath",
                                     name: "mi",
                                     value: "x+1",
                                     expect: {
-                                        showsOf: [{ name: "mi", shows }],
+                                        showsOf: [
+                                            { name: "mi", shows },
+                                            // the value is unchanged; the
+                                            // cells core enters an edit
+                                            // (#3597)
+                                            ...(core === "js"
+                                                ? [{ name: "p", shows: "＿" }]
+                                                : []),
+                                        ],
                                     },
                                 },
                             ],
@@ -412,6 +421,8 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(await edited("[]")).toMatch(
                     /^after step 1 \(editMath\): mi shows /,
                 );
+                // on the JavaScript core, an edit wired as an entry changes
+                // the value, and p's check fails
             });
 
             it("a submitted answer's credit", async () => {

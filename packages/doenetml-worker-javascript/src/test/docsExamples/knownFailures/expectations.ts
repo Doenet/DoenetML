@@ -274,9 +274,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3192",
             reason: "a bare $ans.submittedResponses of an answer with two responses is an error",
             fails: [
-                "after the load: shows",
                 'unexpected error doenet-e0102 at "$ans.submittedResponses',
-                "after step 3 (submit): shows",
             ],
         },
         "reference/mathInput.mdx#e80cfe9a6e": {
