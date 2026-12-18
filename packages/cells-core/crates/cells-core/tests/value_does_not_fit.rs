@@ -121,3 +121,19 @@ fn a_binding_of_the_same_kind_is_accepted() {
         r#"<answer name="g"><booleanInput name="b"/><award><when>$b</when></award></answer><p><text>$g</text></p>"#,
     ]);
 }
+
+/// An element extending one of another type whose port it reads is a text
+/// where its own is not, or the other way round, is refused with the
+/// build's own error (`doenet-e0065`, REFERENCES-2.2): `<label
+/// extend="$m"/>`, a `<list>` from a group of maths. Before, a debug build
+/// panicked in the seal's type check first.
+#[test]
+fn an_extend_whose_port_does_not_fit_is_refused_at_load() {
+    for src in [
+        r#"<math name="m">x</math><label extend="$m"/>"#,
+        r#"<group name="g"><math>1</math><math>x</math></group><p><list name="l" extend="$g"/></p>"#,
+    ] {
+        let codes = codes(src);
+        assert!(codes.contains(&"doenet-e0065"), "{src}: {codes:?}");
+    }
+}

@@ -34,7 +34,7 @@ impl Linking<'_, '_> {
                 if self.tables[ti].is_box(e) {
                     continue;
                 }
-                if let Some(error) = self.alias_misfit(t, e, el.component_type) {
+                if let Some(error) = self.alias_misfit(t, e, el.component_type, el.extend) {
                     misfits.push((t, e, error));
                 }
             }
@@ -59,7 +59,13 @@ impl Linking<'_, '_> {
 
     /// The error for element `e` of template `t`, of type `ty`, at its first
     /// prop that aliases a whole reference whose type does not fit, if any.
-    fn alias_misfit(&self, t: TemplateId, e: ElemId, ty: ComponentType) -> Option<Error> {
+    fn alias_misfit(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+        extend: Option<RefId>,
+    ) -> Option<Error> {
         let plan = &self.tables[t.index()].plans[e.index()];
         for (pi, def) in ty.prop_defs().iter().enumerate() {
             let src = plan.props.get(pi)?;
@@ -88,6 +94,28 @@ impl Linking<'_, '_> {
                     have: "a list".into(),
                     place: format!("the `{}` of a <{}>", def.name, ty.tag()),
                     want: want.described(),
+                });
+            }
+            // An element extending one of another type, whose prop reads
+            // the referent's port as it is held, where one is a text and
+            // the other not (`<label extend="$m"/>`): the extend is refused
+            // as the build refuses one of a type it cannot make.
+            if let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(k)))) = src
+                && extend == Some(*p)
+                && self.ar.refs[p.index()].prop.is_none()
+                && let Some((rt, re)) = self.rd.static_target(self.ar, t, *p)
+                && let referent_type = self.rd.outlined(rt).elems[re.index()].component_type
+                && referent_type != ty
+                && let Some(rdef) = referent_type.prop_defs().get(*k as usize)
+                && let Some(have) = referent_type.prop_type(rdef.name)
+                && let (Some(want_text), Some(have_text)) =
+                    (want.held_as_text(), have.held_as_text())
+                && want_text != have_text
+            {
+                return Some(Error::ExtendTypeMismatch {
+                    referent: self.ar.ref_display(self.rd.dast, *p),
+                    referent_type: referent_type.tag().into(),
+                    component_type: ty.tag().into(),
                 });
             }
             let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = src else {
