@@ -1103,6 +1103,12 @@ doenetML: <math name="m" displayDecimals="1">1.23456</math><p><math extend="$m" 
 expect: { shows: 1.2 1.23 }
 ```
 
+```yaml case
+name: either spelling written on an extend of a number replaces both of the source's
+doenetML: <p><number name="a" displayDecimals="3">5.4285023408250342</number>|<number extend="$a" displayDigits="2"/>|<number name="b" displayDigits="12">234234823.34235235324</number>|<number extend="$b" displayDecimals="0"/></p>
+expect: { shows: "5.429|5.4|234234823.342|234234823" }
+```
+
 ### REFERENCES-1.6: children written inside an extend come after the source's
 
 **Rule.** Children written inside the extend of a container (REFERENCES-1.9) come after the

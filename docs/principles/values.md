@@ -260,6 +260,7 @@ the component that holds the expression.
 | `<math><math displayDigits="5">8.5203845251</math></math><math><number displayDigits="5">8.5203845251</number></math><math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>` | shows `8.5204 8.5204 8.5` |
 | `<math name="u"><math unordered>(2,3)</math></math><math name="o" unordered="false"><math unordered>(2,3)</math></math><p><boolean>$u = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) true false` |
 | `<math name="u" unordered>(2,3)</math><math name="r">$u</math><math name="o" unordered="false">$u</math><p><boolean>$r = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) (2, 3) true false` |
+| `<number><number displayDigits="3" padZeros>8</number></number><number><math displayDigits="3" padZeros>8</math>2</number><number padZeros="false"><math displayDigits="3" padZeros>8</math></number>` | shows `8.00 16 8`: an operand takes the outer number's settings, and the outer's own wins |
 
 **Exceptions.** A property keeps its source's display settings: PROPERTIES-1.1.
 
@@ -288,6 +289,12 @@ expectedFailures:
         reason: "a text of a number reference shows every digit: 5.123456"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a whole-content reference to a number in a number, a math and an m keeps its padding and small-as-zero
+doenetML: <number name="n" displayDigits="4" padZeros>22</number><p><number>$n</number>|<math>$n</math>|<m>$n</m>|<number name="s" displaySmallAsZero="false">0.000000000000005</number>|<number>$s</number>|<math>$s</math></p>
+expect: { shows: "22.00 22.00|22.00|22.00|5 * 10^(-15)|5 * 10^(-15)|5 10^{-15}" }
 ```
 
 ```yaml case
@@ -328,6 +335,19 @@ doenetML: |
     <math name="o" unordered="false">$u</math>
     <p><boolean>$r = (3,2)</boolean>|<boolean>$o = (3,2)</boolean></p>
 expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false" }
+```
+
+```yaml case
+name: a number whose whole content is one math or number takes its rounding, small-as-zero and padding; an operand doesn't, and the number's own wins
+doenetML: |
+    <p><number><math displaySmallAsZero="false">0.000000000000000015382487</math></number>|<number><number displayDigits="3" padZeros>8</number></number>|<number><math displayDigits="3" padZeros>8</math>2</number>|<number padZeros="false"><math displayDigits="3" padZeros>8</math></number>|<number displayDecimals="8"><math displayDigits="2">8.5203845251</math></number>|<number displaySmallAsZero="false"><math displaySmallAsZero>0.000000000000000015382487</math></number></p>
+expect: { shows: "1.54 * 10^(-17)|8.00|16|8|8.52038453|1.54 * 10^(-17)" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "the number doesn't take the math's small-as-zero or the number's padding: 0 and 8"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
@@ -865,6 +885,21 @@ steps:
 ```
 
 ```yaml case
+name: a number showing its valueOnBlank is an ordinary number, and an input bound to it changes what it reads
+doenetML: <mathInput name="mi"/><number name="n" valueOnBlank="0">$mi</number><boolean>isblank($n)</boolean><mathInput name="b">$n</mathInput>
+expect: { shows: "[] 0 false [0]" }
+steps:
+    - do: typeMath
+      name: b
+      value: "3"
+      expect: { shows: "[3] 3 false [3]" }
+    - do: typeMath
+      name: mi
+      value: ""
+      expect: { shows: "[] 0 false [0]" }
+```
+
+```yaml case
 name: valueOnBlank of an empty text input
 doenetML: <textInput name="ti"/><text valueOnBlank="(no answer)">$ti</text>
 expect: { shows: "[] (no answer)" }
@@ -1098,6 +1133,18 @@ expectedFailures:
 name: convertBoolean counts a boolean as 1 or 0
 doenetML: <boolean name="b">true</boolean><number convertBoolean>$b + 1</number>
 expect: { shows: true 2 }
+```
+
+```yaml case
+name: convertBoolean counts a comparison written in the number as 1 or 0
+doenetML: <p><number convertBoolean>2 = 1 + 1</number>|<number convertBoolean>1 + 1 = 1</number>|<number convertBoolean>(2 = 1 + 1) + 3</number></p>
+expect: { shows: "1|0|4" }
+expectedFailures:
+    cells:
+        ref: "#3511"
+        reason: "a comparison written in the number isn't counted: NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
