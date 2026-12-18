@@ -1425,3 +1425,5 @@ export type {
     ResolverCore,
     RustResolverAdapterOptions,
 } from "./rust-resolver-adapter";
+export { apiResolverCore } from "./api-resolver-core";
+export type { ApiAnalyzer, ApiDocumentAnalysis } from "./api-resolver-core";

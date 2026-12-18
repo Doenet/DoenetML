@@ -15,11 +15,12 @@ import {
     useGraphObjects,
     xy,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 import { OpenPolygonInGraph } from "./graph-polygon";
 
 type PolylineData = {
-    props: {
+    props: GraphLabelProps & {
         numericalVertices: [number, number][];
         /** The points a curve is drawn through, each a handle a drag
          * moves (`moveThroughPoint`). */
@@ -200,6 +201,7 @@ function Curve({
                 });
             });
         },
+        label: { of: (made) => made.curve, kind: "shape", color: LINE_COLOR },
     });
     return null;
 }

@@ -16,6 +16,37 @@ impl<'a> Planning<'a> {
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
+        // A text can't be made from a point (TYPES-2.1): a point-valued
+        // prop (`$c.center`) is no text.
+        if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
+            && component_type
+                .prop_defs()
+                .get(value)
+                .is_some_and(|d| d.text)
+            && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
+        {
+            return Err(Error::ExtendTypeMismatch {
+                referent: self.ar.ref_display(self.rd.dast, p).to_string(),
+                referent_type: "point".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
+        // A text made from a value that is no text (REFERENCES-2.2), by an
+        // extend or a copy (COPIES-1.8): planned as one with the value
+        // written in it, which shows it.
+        if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
+            && component_type
+                .prop_defs()
+                .get(value)
+                .is_some_and(|d| d.text)
+            && !matches!(
+                self.rd.ref_value_kind(&self.ar, t, p),
+                Some(ValueKind::Text) | None
+            )
+            && component_type.def().children.kind == ChildrenKind::Value
+        {
+            return self.plan_extend_prop_as_children(t, e, p);
+        }
         // A copy of a prop holds the value the prop has when the copy is
         // made (COPIES-1.5, ADR 0056): a seed of its value.
         if self.rd.own_row(t, e).copy.unlinked() {
@@ -37,36 +68,6 @@ impl<'a> Planning<'a> {
                 .collect();
             self.tables[t.index()].plans[e.index()].props = props;
             return Ok(());
-        }
-        // A text can't be made from a point (TYPES-2.1): a point-valued
-        // prop (`$c.center`) is no text.
-        if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
-            && component_type
-                .prop_defs()
-                .get(value)
-                .is_some_and(|d| d.text)
-            && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
-        {
-            return Err(Error::ExtendTypeMismatch {
-                referent: self.ar.ref_display(self.rd.dast, p).to_string(),
-                referent_type: "point".into(),
-                component_type: component_type.tag().into(),
-            });
-        }
-        // A text made from a value that is no text (REFERENCES-2.2): planned as one
-        // with the value written in it, which shows it.
-        if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
-            && component_type
-                .prop_defs()
-                .get(value)
-                .is_some_and(|d| d.text)
-            && !matches!(
-                self.rd.ref_value_kind(&self.ar, t, p),
-                Some(ValueKind::Text) | None
-            )
-            && component_type.def().children.kind == ChildrenKind::Value
-        {
-            return self.plan_extend_prop_as_children(t, e, p);
         }
         let props = match component_type.def().extend_value {
             Some(ExtendValue::Scalar(value)) => {

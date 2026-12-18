@@ -419,6 +419,7 @@ pub(super) const fn definition(
         list_item: None,
         scored: None,
         constrain_target: None,
+        drag: super::DragDecl::NONE,
         params: &[],
         planner_argument: None,
     }
@@ -452,6 +453,12 @@ impl ComponentDef {
     }
     pub(super) const fn machinery(mut self, machinery: super::Machinery) -> Self {
         self.machinery = Some(machinery);
+        self
+    }
+    /// What a reader's drag of its props means ([`super::DragDecl`], ADR
+    /// 0125).
+    pub(super) const fn drag(mut self, drag: super::DragDecl) -> Self {
+        self.drag = drag;
         self
     }
     pub(super) const fn constrain_target(mut self, target: super::ConstrainTarget) -> Self {
@@ -988,8 +995,9 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// rise of the 0/1 prop `p` presses it ([`super::Triggers`], ADR 0042),
 /// and `numbered:
 /// Titled(include, label, f)` how a number and title read
-/// ([`super::Numbered`]), `Titled(include, label, f, item, asList)` with
-/// the props saying it is a list item and its children are (ADR 0054); `counted: Figures(number)` or `counted:
+/// ([`super::Numbered`]), `Titled(include, label, f, item, asList, block)` with
+/// the props saying it is a list item and its children are (ADR 0054),
+/// and whether its label makes it a titled block (PROPERTIES-2.2); `counted: Figures(number)` or `counted:
 /// Footnotes` the document-wide counter it takes a number from, and the
 /// prop saying whether it does ([`super::Counted`], ADR 0044). `submit: Copies(response, submitted)` says
 /// what an answer's response is, for what reads one ([`super::Submit`]).
@@ -1322,6 +1330,11 @@ macro_rules! component {
             $(by_element: $ctby:ident)?
             $(polygon: $ctclosed:literal $(, vertices: $ctcount:literal)?)? $(,)?
         })?
+        $(drag {
+            $(anchors { $($anfrom:ident : [$($anto:ident),+ $(,)?]),* $(,)? })?
+            $(renames { $($rnfrom:ident : $rnto:ident),* $(,)? })?
+            $(rule: $drule:path)? $(,)?
+        })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(params { $($param:ident),* $(,)? })?
@@ -1453,6 +1466,11 @@ macro_rules! component {
                     $(by_element $ctby)?
                     $(polygon $ctclosed $($ctcount)?)?
                 )))?
+                $(.drag($crate::components::DragDecl {
+                    anchors: &[$($((stringify!($anfrom), &[$(stringify!($anto)),+])),*)?],
+                    renames: &[$($((stringify!($rnfrom), stringify!($rnto))),*)?],
+                    rule: $crate::components::define::component!(@drag_rule $($drule)?),
+                }))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
                     name: stringify!($actname),
@@ -1716,15 +1734,17 @@ macro_rules! component {
             title: $title,
             list_item: None,
             as_list: None,
+            block: $crate::components::define::always_block,
         }
     };
-    (@numbered Titled($include:ident, $label:ident, $title:path, $item:ident, $aslist:ident)) => {
+    (@numbered Titled($include:ident, $label:ident, $title:path, $item:ident, $aslist:ident, $block:path)) => {
         $crate::components::Numbered {
             include_parent: $crate::components::define::at(PROPS, stringify!($include)),
             label: $crate::components::define::at(PROPS, stringify!($label)),
             title: $title,
             list_item: Some($crate::components::define::at(PROPS, stringify!($item))),
             as_list: Some($crate::components::define::at(PROPS, stringify!($aslist))),
+            block: $block,
         }
     };
     // What `extend="$x.prop"` makes of the value.
@@ -1881,6 +1901,8 @@ macro_rules! component {
             }
         }
     };
+    (@drag_rule) => { None };
+    (@drag_rule $rule:path) => { Some($rule as $crate::components::DragRule) };
     (@constrain_target [$($port:ident),+] $op:ident) => {{
         $(
             const _: () = assert!(
@@ -2169,3 +2191,8 @@ macro_rules! component {
     };
 }
 pub(crate) use component;
+
+/// A titled type that is a block whatever its `label` (an `<aside>`).
+pub(crate) fn always_block(_label: usize) -> bool {
+    true
+}
