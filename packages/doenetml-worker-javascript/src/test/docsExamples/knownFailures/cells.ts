@@ -957,7 +957,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (138)
+    // error cells-unknown-prop: component '…' has no prop '…' (136)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -1446,20 +1446,16 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'redCircle' has no prop 'styleDescriptionWithNoun'",
     },
-    "reference/substitute.mdx#a9cb321be9": {
-        ref: "#2968",
-        reason: "doenet-e0002: unsupported tag <split>",
-    },
     "reference/tabular.mdx#9315eb150b": {
         ref: "#2866",
         reason: "cells-unknown-prop: component 'tabular1' has no prop 'width': presentation read as a prop waits on the attribute echo",
     },
     "reference/text.mdx#d6efe512f6": {
-        ref: "#3163",
+        ref: "#3579",
         reason: "cells-unknown-prop: component 'a' has no prop 'anchor'",
     },
     "reference/text.mdx#f39e5921cc": {
-        ref: "#3163",
+        ref: "#3579",
         reason: "cells-unknown-prop: component 'a' has no prop 'draggable'",
     },
     "reference/triggerSet.mdx#522806ed1a": {
@@ -1481,10 +1477,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/updateValue.mdx#dbd10c0782": {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'p' has no prop 'styleNumber'",
-    },
-    "reference/variance.mdx#b69c5847a8": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'mi' has no prop 'list'",
     },
     "reference/vector.mdx#106a55f661": {
         ref: "#3163",
@@ -1929,6 +1921,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-boxed-referent: '$steps' names a component with an error of its own, so this cannot be planned from it",
     },
+    // error cells-banned: not allowed: '…' must be written as a literal value, not with a reference (3)
+    "reference/animateFromSequence.mdx#40eafafb42": {
+        ref: "#2977",
+        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
+    },
+    "reference/graph.mdx#835840dcd3": {
+        ref: "#3163",
+        reason: "cells-banned: not allowed: 'width' must be written as a literal value, not with a reference",
+    },
+    "reference/substitute.mdx#a9cb321be9": {
+        ref: "#2968",
+        reason: "doenet-e0002: unsupported tag <split>",
+    },
     // error cells-banned: not allowed: copying a whole <…>: reference its interface names instead (3)
     "reference/fractionInput.mdx#3c107768de": {
         ref: "#3015",
@@ -2021,15 +2026,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/when.mdx#95f425af0e": {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <award caseInsensitiveMatch>",
-    },
-    // error doenet-e0090: The attribute `…` can't be written with a reference: it is read when the document loads, before references are. Write its value as text. (2)
-    "reference/animateFromSequence.mdx#40eafafb42": {
-        ref: "#2977",
-        reason: "doenet-e0002: unsupported tag <animateFromSequence>",
-    },
-    "reference/graph.mdx#835840dcd3": {
-        ref: "#3163",
-        reason: "cells-banned: not allowed: 'width' must be written as a literal value, not with a reference",
     },
     // error cells-bad-index: bad index in '…' (1)
     "reference/indexOf.mdx#a4d5b762d5": {
