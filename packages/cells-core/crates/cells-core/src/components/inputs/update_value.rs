@@ -3,6 +3,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::values::list::Joined;
 use crate::document::ActionView;
 use crate::error::Result;
 use crate::program::Post;
@@ -64,12 +65,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
     // over a value (its own pieces, a list input's), through that value,
     // any count.
-    let over_value = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
-        ctx.reference_type(p)
-            .ok()
-            .flatten()
-            .is_some_and(crate::components::values::over_value::is_over_value)
-    };
     let list_target = match &attrs.target {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
             .operand_expr(source)
@@ -149,6 +144,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+/// Whether reference `p` names a list over a value (its own pieces, a list
+/// input's), set and read as that value, any count (ACTIONS-1.4).
+fn over_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    ctx.reference_type(p)
+        .ok()
+        .flatten()
+        .is_some_and(crate::components::values::over_value::is_over_value)
+}
+
 /// A list target's `newValue`, read as a list (ACTIONS-1.4): another
 /// list's entries, or its text split as a list's is (`1 3`, `x + 1, y`),
 /// as one tuple.
@@ -172,11 +176,38 @@ fn list_new_value(
             .map(|(k, piece)| ListEntry::Text(k as u32, piece))
             .collect(),
         ChildValue::Blank => return Ok(Wire::absent()),
+        // Text and references, read as a list's children are: `$l 4` is
+        // `$l`'s entries and then 4. Set as a whole, a list among them is
+        // its items as they are when the value is set, any count.
+        ChildValue::Math if list => {
+            let mut parts = Vec::new();
+            for piece in ctx.list_pieces(&v.nodes)? {
+                match piece {
+                    // A list over a value (its own, a list input's) is that
+                    // value, whose items join.
+                    ListPiece::Reference(p) if over_value(ctx, p) => {
+                        let id = ctx.operand_expr(&Source::reference(p)).ok_or_else(|| {
+                            crate::error::Error::Unsupported(
+                                "a list with no value in a list's new value".into(),
+                            )
+                        })?;
+                        parts.push(Joined::Value(Source::Flow(Flow::MathHandle(
+                            id,
+                            Post::None,
+                        ))));
+                    }
+                    other => parts.extend(
+                        ctx.list_entries(vec![other], f64::INFINITY)?
+                            .into_iter()
+                            .map(Joined::Entry),
+                    ),
+                }
+            }
+            return crate::components::values::list::joined_op(ctx, wiring, parts);
+        }
         ChildValue::Math => {
-            return Err(crate::error::Error::Unsupported(
-                "a list's new value of text and references: write the list it is and reference it"
-                    .into(),
-            ));
+            let pieces = ctx.list_pieces(&v.nodes)?;
+            ctx.list_entries(pieces, f64::INFINITY)?
         }
     };
     crate::components::values::list::entries_op(ctx, wiring, &entries, list)
