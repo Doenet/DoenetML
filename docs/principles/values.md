@@ -1200,8 +1200,8 @@ programming notation, not math.
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
-when it isn't zero, with no warning). The cells core reads a number bound to a `<booleanInput>` as a
-boolean, with no warning (#3614).
+when it isn't zero, with no warning). The cells core reads a number or a math bound to a `<booleanInput>`
+as a boolean, with no warning (#3614).
 
 **Cases.**
 
@@ -1273,6 +1273,47 @@ expectedFailures:
             - 'after step 2 (setBoolean): no warning at "$t"'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
             - "after step 3 (setBoolean): Error"
+```
+
+```yaml case
+name: a boolean input bound to a math is bound to a type mix, with a warning, and checking it snaps back
+principle: INTERACTION-1.1
+doenetML: <math name="m">x</math><booleanInput name="bi">$m</booleanInput><booleanInput name="free"/>
+expect:
+    shows: "x [false] [false]"
+    diagnostics:
+        - { level: warning, marks: $m }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: "x [false] [false]"
+          diagnostics:
+              - { level: warning, marks: $m }
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          shows: "x [false] [true]"
+          diagnostics:
+              - { level: warning, marks: $m }
+expectedFailures:
+    js:
+        ref: "#3633"
+        reason: "the input keeps the check, though the math is unchanged"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
+    cells:
+        ref: "#3614"
+        reason: "the math is read as a boolean, with no warning, and checking writes 1 into it"
+        fails:
+            - 'after the load: no warning at "$m"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "$m"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): no warning at "$m"'
 ```
 
 ```yaml case
