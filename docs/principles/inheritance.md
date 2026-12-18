@@ -2247,9 +2247,10 @@ expect: { shows: 1 1 true }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "<text copy> of a math shows 'document'"
+        reason: "a text copy of a math is refused: its seed would be the math, not its text"
         fails:
             - "after the load: shows"
+            - "after the load: unexpected error cells-unsupported"
 ```
 
 ```yaml case
