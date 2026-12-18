@@ -1407,7 +1407,7 @@ expectedFailures:
         reason: '`type="content"` is e0099'
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "<list type=\"content\"><p>a</p><p>b</p>'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
 ```
 
 ```yaml case
@@ -1526,12 +1526,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "the error marks the whole <list>, not `type`"
-        fails:
-            - 'after the load: no error at "type=\"integer\""'
-            - 'after the load: unexpected error doenet-e0099 at "<list type=\"integer\">1 2</list>"'
 ```
 
 ```yaml case
@@ -1563,13 +1557,6 @@ expect:
     shows: a, b
     diagnostics:
         - { level: warning, marks: type="Text", code: doenet-w0197 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the warning marks the whole <list>, not `type`"
-        fails:
-            - 'after the load: no warning at "type=\"Text\""'
-            - 'after the load: unexpected warning doenet-w0197 at "<list type=\"Text\">a b</list>"'
 ```
 
 ```yaml case
@@ -2693,7 +2680,7 @@ expectedFailures:
         reason: '`type="content"` is e0099'
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0099 at "<list name=\"l\" type=\"content\"><'
+            - 'after the load: unexpected error doenet-e0099 at "type=\"content\""'
 ```
 
 ```yaml case

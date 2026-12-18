@@ -24,6 +24,8 @@ export type CellsDiagnostic = {
     code: string;
     message: string;
     node?: number;
+    /** The attribute of the element at `node` it is about, which it marks. */
+    attr?: string;
     args?: Record<string, string>;
 };
 
@@ -162,13 +164,27 @@ export function cellsDiagnosticRecord(
     if (d.code !== PARSE_ERROR_UNCODED) record.code = d.code;
     if (d.level !== undefined) record.level = d.level;
     if (args) record.args = args;
+    const node = d.node === undefined ? undefined : nodes[d.node];
+    // One about an attribute marks the attribute, `type="Text"`, where
+    // the DAST gives its position; else the node.
     let position: Position | undefined =
-        d.node === undefined ? undefined : nodes[d.node]?.position;
+        (d.attr === undefined
+            ? undefined
+            : attributeOf(node, d.attr)?.position) ?? node?.position;
     if (d.kind === "accessibility") {
         position = narrowToOpeningTag(position, source);
     }
     if (position) record.position = position;
     return record as DiagnosticRecord;
+}
+
+/** Attribute `name` of DAST element `node`, from either form the DAST
+ * writes its attributes in: a record by name, or a list. */
+function attributeOf(node: any, name: string): any {
+    const attrs = node?.attributes;
+    if (!attrs || typeof attrs !== "object") return undefined;
+    if (Array.isArray(attrs)) return attrs.find((a: any) => a?.name === name);
+    return attrs[name];
 }
 
 /** A document's diagnostics as a viewer's records, in document order (the

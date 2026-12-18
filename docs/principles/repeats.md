@@ -88,11 +88,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0189 at "<repeatForSequence from=\"1\" to=\"2\"'
     cells:
         ref: "#3163"
-        reason: "one error, but at the whole tag, with a box in place of the repeat"
+        reason: "one error at the attribute, but with a box in place of the repeat"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "indexName=\"v\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<repeatForSequence from=\"1\" to=\"2\"'
 ```
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it

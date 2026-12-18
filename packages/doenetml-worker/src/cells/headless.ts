@@ -69,6 +69,7 @@ type CellsDiagnostic = {
     code: string;
     message: string;
     node?: number;
+    attr?: string;
     level?: 1 | 2;
 };
 
