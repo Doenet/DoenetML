@@ -1,10 +1,8 @@
 import React from "react";
+import { useCoreAction } from "../../utils/use-core-action";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext, LAYER_OFFSETS } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -116,8 +114,7 @@ export function inlineLatex(
  */
 export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
-    const id = node.data.id;
+    const sendAction = useCoreAction(node);
     const name = node.name;
 
     useGraphObjects(board, node.data.props, {
@@ -144,13 +141,7 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node }) => {
                 },
             );
             label.on("drag", () => {
-                const action: Action = {
-                    component: name,
-                    actionName: moveActionOf(name),
-                    componentIdx: id,
-                    args: { x: label.X(), y: label.Y() },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                sendAction(moveActionOf(name), { x: label.X(), y: label.Y() });
             });
             label.on("up", resync);
             return { objects: [label], label, shown: content(props) };

@@ -1,9 +1,8 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
 import { AnswerJustSubmittedContext } from "./_input-credit";
 import {
@@ -98,7 +97,6 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
     htmlId,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const id = node.data.id;
     const {
         creditAchieved,
         numSubmissions,
@@ -114,17 +112,11 @@ export const Answer: BasicComponentWithPassthroughChildren<AnswerData> = ({
         showCorrectness = true,
     } = node.data.props;
 
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
 
     const submitAnswer = React.useCallback(() => {
-        const action: Action = {
-            component: "answer",
-            componentIdx: id,
-            actionName: "submitAnswer",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, id]);
+        return sendAction("submitAnswer");
+    }, [sendAction]);
     const { pending, submitWithPending } = useSubmitWithPending(submitAnswer);
 
     const toInput = Boolean(delegateCheckWorkToInput);

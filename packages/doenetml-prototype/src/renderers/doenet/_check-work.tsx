@@ -1,5 +1,5 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import {
     FaCheck,
     FaCloud,
@@ -7,9 +7,8 @@ import {
     FaSpinner,
     FaTimes,
 } from "react-icons/fa";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { suffixedId } from "../utils";
 import "./_check-work.css";
 
@@ -240,7 +239,7 @@ export function SubmitAllButton({
     htmlId?: string;
 }) {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const {
         createSubmitAllButton,
         justSubmitted,
@@ -252,14 +251,8 @@ export function SubmitAllButton({
         showCorrectness = true,
     } = node.data.props;
     const submit = React.useCallback(() => {
-        const action: Action = {
-            component: node.name,
-            componentIdx: node.data.id,
-            actionName: "submitAllAnswers",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, node.name, node.data.id]);
+        return sendAction("submitAllAnswers");
+    }, [sendAction]);
     const { pending, submitWithPending } = useSubmitWithPending(submit);
     if (!createSubmitAllButton || onServer) {
         return null;

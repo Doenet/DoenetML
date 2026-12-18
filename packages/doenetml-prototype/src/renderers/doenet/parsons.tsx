@@ -1,10 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponent } from "../types";
 import { Element } from "../element";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { processLabelWithMath } from "./_labeled-input";
 import {
     Arrangement,
@@ -84,7 +83,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     ancestors,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const props = node.data.props;
     const id = htmlId ?? `parsons-${node.data.id}`;
 
@@ -198,16 +197,10 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     function commit(newArrangement: Arrangement, message: string) {
         setArrangement(newArrangement);
         setAnnouncement(message);
-        const action: Action = {
-            component: "parsons",
-            componentIdx: node.data.id,
-            actionName: "updateArrangement",
-            args: {
-                order: newArrangement.order,
-                indents: newArrangement.indents,
-            },
-        };
-        dispatch(coreActions.dispatchAction(action));
+        sendAction("updateArrangement", {
+            order: newArrangement.order,
+            indents: newArrangement.indents,
+        });
     }
 
     function movedToSolutionMessage(

@@ -1,9 +1,8 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 
 type HintData = {
     props: {
@@ -27,10 +26,9 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
     htmlId,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const id = node.data.id;
     const open = node.data.props.open;
 
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
 
     const onToggle = React.useCallback(
         (e: React.SyntheticEvent<HTMLDetailsElement>) => {
@@ -38,15 +36,9 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
             if (nowOpen === open) {
                 return;
             }
-            const action: Action = {
-                component: "hint",
-                componentIdx: id,
-                actionName: "toggle",
-                args: { open: nowOpen },
-            };
-            dispatch(coreActions.dispatchAction(action));
+            sendAction("toggle", { open: nowOpen });
         },
-        [dispatch, id, open],
+        [sendAction, open],
     );
 
     return (

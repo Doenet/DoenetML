@@ -1,10 +1,9 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponent } from "../types";
 import { Element } from "../element";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { extendAncestorChain, suffixedId } from "../utils";
 import {
     CheckWorkButton,
@@ -58,7 +57,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
     annotation,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const id = node.data.id;
     const {
         places,
@@ -78,14 +77,8 @@ export const Pretzel: BasicComponent<PretzelData> = ({
         );
 
     const submit = React.useCallback(() => {
-        const action: Action = {
-            component: "pretzel",
-            componentIdx: id,
-            actionName: "submitAnswer",
-            args: {},
-        };
-        return dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, id]);
+        return sendAction("submitAnswer");
+    }, [sendAction]);
     const { pending, submitWithPending } = useSubmitWithPending(submit);
     const columns =
         Number.isFinite(maxNumColumns) && maxNumColumns >= 1
@@ -157,8 +150,7 @@ export const PretzelResponse: BasicComponent<PretzelResponseData> = ({
     htmlId,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
-    const id = node.data.id;
+    const sendAction = useCoreAction(node);
     const { value, disabled } = node.data.props;
     if (onServer) {
         return (
@@ -176,13 +168,7 @@ export const PretzelResponse: BasicComponent<PretzelResponseData> = ({
             disabled={disabled}
             aria-label="Enter number in sequence for this answer or X if it is a distractor"
             onChange={(e) => {
-                const action: Action = {
-                    component: "_pretzelResponse",
-                    componentIdx: id,
-                    actionName: "updateImmediateValue",
-                    args: { text: e.target.value },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                sendAction("updateImmediateValue", { text: e.target.value });
             }}
         />
     );

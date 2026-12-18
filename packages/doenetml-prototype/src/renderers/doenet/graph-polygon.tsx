@@ -1,10 +1,8 @@
 import React from "react";
+import { useCoreAction } from "../../utils/use-core-action";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     isPoints,
     refresh,
@@ -58,17 +56,13 @@ function Shape({
     actionName: "movePolygon" | "movePolyline";
 }) {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
-    const id = node.data.id;
+    const sendAction = useCoreAction(node);
     const { numericalVertices } = node.data.props;
-    // Read when a side is dragged, after the props the shape was made with.
-    const latest = React.useRef(node.data.props);
-    latest.current = node.data.props;
 
     useGraphObjects(board, node.data.props, {
         ready: ({ numericalVertices: v }) => isPoints(v) && v.length > 0,
         remake: isPoints(numericalVertices) ? numericalVertices.length : 0,
-        create: (board, { numericalVertices }, resync) => {
+        create: (board, { numericalVertices }, resync, latest) => {
             const vertices: JSG.Point[] = numericalVertices.map(() =>
                 board.create("point", [0, 0], look.vertex()),
             );
@@ -83,13 +77,7 @@ function Shape({
                 borders[borders.length - 1]?.setAttribute({ visible: false });
             }
             const move = (pointCoords: Record<number, [number, number]>) => {
-                const action: Action = {
-                    component: node.name,
-                    actionName,
-                    componentIdx: id,
-                    args: { pointCoords },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                sendAction(actionName, { pointCoords });
             };
             polygon.on("drag", () =>
                 move(Object.fromEntries(vertices.map((v, i) => [i, xy(v)]))),
@@ -99,7 +87,7 @@ function Shape({
             const borders = (polygon as any).borders as JSG.Segment[];
             borders.forEach((border, i) =>
                 border.on("drag", () => {
-                    const from = latest.current.numericalVertices;
+                    const from = latest().numericalVertices;
                     const [x, y] = xy(vertices[i]);
                     const [dx, dy] = [x - from[i][0], y - from[i][1]];
                     move(

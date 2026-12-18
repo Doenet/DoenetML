@@ -1,8 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { useInputCreditClass } from "./_input-credit";
 import "./matrix-input.css";
@@ -24,7 +22,7 @@ type MatrixInputData = {
 export const MatrixInput: BasicComponentWithPassthroughChildren<
     MatrixInputData
 > = ({ node, children, htmlId }) => {
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const {
         label,
         labelHasLatex,
@@ -48,13 +46,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         actionName: "updateNumRows" | "updateNumColumns",
         args: Record<string, number>,
     ) => {
-        const action: Action = {
-            component: "matrixInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
+        sendAction(actionName, args);
     };
     const sizeControl = (
         name: string,

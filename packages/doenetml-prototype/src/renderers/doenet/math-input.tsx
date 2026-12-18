@@ -1,5 +1,5 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { DEFAULT_MATH_INPUT_FUNCTION_NAMES } from "@doenet/utils";
 import {
     EditableMathField,
@@ -8,8 +8,6 @@ import {
 import "@doenet/ui-components/mathquill.css";
 import me from "math-expressions";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, LabeledInput, ariaProps } from "./_labeled-input";
 import { suffixedId } from "../utils";
 
@@ -60,7 +58,7 @@ export function latexToText(latex: string): string {
  * input takes LaTeX (#3359), so the field sends text (`latexToText`).
  */
 export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const { text, latex, ...labelProps } = node.data.props;
     const fromCore = latex ?? text ?? "";
     const mathField = React.useRef<MathField | null>(null);
@@ -74,14 +72,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         if (!field || field.latex() === shown.current) {
             return;
         }
-        const action: Action = {
-            component: "mathInput",
-            componentIdx: node.data.id,
-            actionName: "updateValue",
-            args: { text: latexToText(field.latex()) },
-        };
-        dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, node.data.id]);
+        sendAction("updateValue", { text: latexToText(field.latex()) });
+    }, [sendAction]);
 
     if (text === undefined) {
         return null;

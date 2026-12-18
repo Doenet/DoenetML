@@ -1,10 +1,9 @@
 import React from "react";
+import { useCoreAction } from "../../utils/use-core-action";
 import Select, { type MultiValue, type SingleValue } from "react-select";
-import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
 import { processLabelWithMath } from "./_labeled-input";
 import { useInputCreditClass } from "./_input-credit";
@@ -74,7 +73,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     ancestors,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const componentId = node.data.id;
     const props = node.data.props;
     const creditClass = useInputCreditClass(props.creditAchieved);
@@ -104,13 +103,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     }
 
     function sendSelected(selectedIndices: number[]) {
-        const action: Action = {
-            component: "choiceInput",
-            componentIdx: componentId,
-            actionName: "updateSelectedIndices",
-            args: { selectedIndices },
-        };
-        dispatch(coreActions.dispatchAction(action));
+        sendAction("updateSelectedIndices", { selectedIndices });
     }
 
     function handleChange(displayIdx: number, checked: boolean) {

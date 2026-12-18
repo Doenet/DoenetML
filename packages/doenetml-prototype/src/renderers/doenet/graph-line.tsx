@@ -1,10 +1,8 @@
 import React from "react";
+import { useCoreAction } from "../../utils/use-core-action";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -32,15 +30,11 @@ type LineData = {
  * one switches whether it is `dashed`. */
 export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
-    const id = node.data.id;
-    // Read when the line is clicked, after the props it was made with.
-    const latest = React.useRef(node.data.props);
-    latest.current = node.data.props;
+    const sendAction = useCoreAction(node);
 
     useGraphObjects(board, node.data.props, {
         ready: ({ numericalPoints }) => isPoints(numericalPoints, 2),
-        create: (board, _props, resync) => {
+        create: (board, _props, resync, latest) => {
             const line: JSG.Line = board.create(
                 "line",
                 [
@@ -50,29 +44,17 @@ export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
                 look.line(),
             );
             line.on("drag", () => {
-                const action: Action = {
-                    component: "line",
-                    actionName: "moveLine",
-                    componentIdx: id,
-                    args: {
-                        point1coords: xy(line.point1),
-                        point2coords: xy(line.point2),
-                    },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                sendAction("moveLine", {
+                    point1coords: xy(line.point1),
+                    point2coords: xy(line.point2),
+                });
             });
             line.on("up", resync);
             onClick(line, () => {
-                if (!latest.current.switchable) {
+                if (!latest().switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: "line",
-                    actionName: "switchLine",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                sendAction("switchLine");
             });
             return { objects: [line], line };
         },

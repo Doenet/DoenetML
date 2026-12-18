@@ -1,8 +1,7 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponent } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import "./subset-of-reals-input.css";
@@ -68,7 +67,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const onServer = useAppSelector(renderingOnServerSelector);
     const {
         label,
@@ -92,13 +91,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     const hasLabel = !!label?.trim();
 
     const send = (actionName: string, args: Record<string, unknown> = {}) => {
-        const action: Action = {
-            component: "subsetOfRealsInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
+        sendAction(actionName, args);
     };
 
     const toPosition = (x: number) =>

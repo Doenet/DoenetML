@@ -1,8 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { InputLabelProps, processLabelWithMath } from "./_labeled-input";
 import { OrbitalBox, OrbitalRow, describeOrbitalBox } from "./orbital-diagram";
 import "./orbital-diagram.css";
@@ -42,7 +40,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const {
         label,
         labelHasLatex,
@@ -52,13 +50,7 @@ export const OrbitalDiagramInput: BasicComponent<OrbitalDiagramInputData> = ({
         selectedBoxIndex,
     } = node.data.props;
     const act = (actionName: string, args: Record<string, unknown> = {}) => {
-        const action: Action = {
-            component: "orbitalDiagramInput",
-            componentIdx: node.data.id,
-            actionName,
-            args,
-        };
-        dispatch(coreActions.dispatchAction(action));
+        sendAction(actionName, args);
     };
     const selectRow = (index: number) => {
         if (index !== selectedRowIndex) act("selectRow", { index });

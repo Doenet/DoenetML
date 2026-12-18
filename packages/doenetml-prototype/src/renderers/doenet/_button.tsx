@@ -1,8 +1,6 @@
 import React from "react";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { Action } from "@doenet/doenetml-worker";
-import { coreActions } from "../../state/redux-slices/core";
 import { processLabelWithMath } from "./_labeled-input";
 
 import "./_button.css";
@@ -47,18 +45,12 @@ type ButtonData = {
 ```
  */
 export const Button: BasicComponent<ButtonData> = ({ node, htmlId }) => {
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const { clickAction, label, disabled, labelHasLatex } = node.data.props;
 
     const onClick = React.useCallback(() => {
-        const action: Action = {
-            component: node.name,
-            componentIdx: node.data.id,
-            actionName: clickAction,
-            args: {},
-        };
-        dispatch(coreActions.dispatchAction(action));
-    }, [dispatch, node.name, node.data.id, clickAction]);
+        sendAction(clickAction);
+    }, [sendAction, clickAction]);
 
     const displayLabel = processLabelWithMath(label, labelHasLatex);
 

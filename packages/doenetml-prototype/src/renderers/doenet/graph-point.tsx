@@ -1,10 +1,9 @@
 import React from "react";
+import { useCoreAction } from "../../utils/use-core-action";
 import type * as JSG from "jsxgraph";
-import { Action, PointPropsInGraph } from "@doenet/doenetml-worker";
+import { PointPropsInGraph } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { numberFromSerializedAst } from "../../utils/math/math-expression-utils";
 import {
     finite,
@@ -30,41 +29,25 @@ type PointData = {
  * whether it is `open`, which is drawn hollow. */
 export const PointInGraph: BasicComponent<PointData> = ({ node }) => {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
-    const id = node.data.id;
-    // Read when the point is clicked, after the props it was made with.
-    const latest = React.useRef(node.data.props);
-    latest.current = node.data.props;
+    const sendAction = useCoreAction(node);
 
     useGraphObjects(board, node.data.props, {
         ready: ({ x, y }) => x != null && y != null,
-        create: (board, _props, resync) => {
+        create: (board, _props, resync, latest) => {
             const point: JSG.Point = board.create(
                 "point",
                 [0, 0],
                 look.point(),
             );
             point.on("drag", () => {
-                const action: Action = {
-                    component: "point",
-                    actionName: "move",
-                    componentIdx: id,
-                    args: { x: point.X(), y: point.Y() },
-                };
-                dispatch(coreActions.dispatchAction(action));
+                sendAction("move", { x: point.X(), y: point.Y() });
             });
             point.on("up", resync);
             onClick(point, () => {
-                if (!latest.current.switchable) {
+                if (!latest().switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: "point",
-                    actionName: "switchPoint",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                sendAction("switchPoint");
             });
             return {
                 objects: [point],

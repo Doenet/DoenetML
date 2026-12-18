@@ -1,11 +1,9 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import {
     BasicComponent,
     BasicComponentWithPassthroughChildren,
 } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 
 import "./_button.css";
 import "./paginator.css";
@@ -58,7 +56,7 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
     node,
     htmlId,
 }) => {
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const {
         currentPage,
         numPages,
@@ -70,15 +68,9 @@ export const PaginatorControls: BasicComponent<PaginatorControlsData> = ({
 
     const setPage = React.useCallback(
         (number: number) => {
-            const action: Action = {
-                component: node.name,
-                componentIdx: node.data.id,
-                actionName: "setPage",
-                args: { number },
-            };
-            dispatch(coreActions.dispatchAction(action));
+            sendAction("setPage", { number });
         },
-        [dispatch, node.name, node.data.id],
+        [sendAction],
     );
 
     return (

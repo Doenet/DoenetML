@@ -1,4 +1,5 @@
 import React from "react";
+import { useCoreAction } from "../../utils/use-core-action";
 import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { Element } from "../element";
@@ -6,9 +7,6 @@ import type { DivisionPropsInText, XrefLabel } from "@doenet/doenetml-worker";
 import { Header } from "./_header";
 
 import classNames from "classnames";
-import type { Action } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 
 import "./division.css";
 
@@ -77,7 +75,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     htmlId,
 }) => {
     const elmType = node.name;
-    const dispatch = useAppDispatch();
+    const sendAction = useCoreAction(node);
     const { collapsible, open } = node.data.props;
     const titleElmId = node.data.props.title;
     const codeNumber = node.data.props.codeNumber;
@@ -130,13 +128,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
                     // asks the core, which redraws it open or closed.
                     e.preventDefault();
                     if (!collapsible) return;
-                    const action: Action = {
-                        component: elmType,
-                        actionName: open ? "closeSection" : "revealSection",
-                        componentIdx: node.data.id,
-                        args: {},
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    sendAction(open ? "closeSection" : "revealSection");
                 }}
                 className="summary"
             >

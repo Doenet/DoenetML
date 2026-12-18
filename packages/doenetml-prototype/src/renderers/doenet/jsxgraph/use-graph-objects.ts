@@ -21,7 +21,10 @@ export type GraphObjects = {
  *
  * `create` is handed `resync`, which draws the latest props again: after a
  * drag the core may have refused or snapped the move while JSXGraph already
- * moved the object, so on `up` it is put back where the props say.
+ * moved the object, so on `up` it is put back where the props say. It is
+ * also handed `latest`, which returns the props of the latest render, for
+ * handlers that read them when they run (a click that asks whether the
+ * element may be switched).
  */
 export function useGraphObjects<T extends GraphObjects, P>(
     board: JSG.Board | null,
@@ -33,7 +36,12 @@ export function useGraphObjects<T extends GraphObjects, P>(
         remake,
     }: {
         ready: (props: P) => boolean;
-        create: (board: JSG.Board, props: P, resync: () => void) => T;
+        create: (
+            board: JSG.Board,
+            props: P,
+            resync: () => void,
+            latest: () => P,
+        ) => T;
         update: (made: T, props: P) => void;
         remake?: unknown;
     },
@@ -53,7 +61,12 @@ export function useGraphObjects<T extends GraphObjects, P>(
                 board.updateRenderer();
             }
         };
-        const objects = create(board, latest.current, draw);
+        const objects = create(
+            board,
+            latest.current,
+            draw,
+            () => latest.current,
+        );
         made.current = objects;
         draw();
         return () => {

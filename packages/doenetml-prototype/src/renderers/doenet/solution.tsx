@@ -1,9 +1,8 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponentWithPassthroughChildren } from "../types";
-import { useAppDispatch, useAppSelector } from "../../state/hooks";
+import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
-import { coreActions } from "../../state/redux-slices/core";
 
 type SolutionData = {
     props: {
@@ -26,8 +25,7 @@ export const Solution: BasicComponentWithPassthroughChildren<SolutionData> = ({
     htmlId,
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
-    const dispatch = useAppDispatch();
-    const id = node.data.id;
+    const sendAction = useCoreAction(node);
     const { open, canBeClosed, sectionName, hide } = node.data.props;
 
     const onToggle = (e: React.SyntheticEvent<HTMLDetailsElement>) => {
@@ -35,13 +33,7 @@ export const Solution: BasicComponentWithPassthroughChildren<SolutionData> = ({
         if (nowOpen === open || (!nowOpen && !canBeClosed)) {
             return;
         }
-        const action: Action = {
-            component: "solution",
-            componentIdx: id,
-            actionName: nowOpen ? "revealSolution" : "closeSolution",
-            args: {},
-        };
-        dispatch(coreActions.dispatchAction(action));
+        sendAction(nowOpen ? "revealSolution" : "closeSolution");
     };
 
     if (hide) {

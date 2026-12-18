@@ -1,10 +1,8 @@
 import React from "react";
+import { useCoreAction } from "../../utils/use-core-action";
 import type * as JSG from "jsxgraph";
-import { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { GraphContext } from "./graph";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import {
     finite,
     isPoints,
@@ -63,33 +61,23 @@ function Curve({
     node: React.ComponentProps<BasicComponent<PolylineData>>["node"];
 }) {
     const board = React.useContext(GraphContext);
-    const dispatch = useAppDispatch();
-    const id = node.data.id;
-    // Read when the curve is clicked, after the props it was made with.
-    const latest = React.useRef(node.data.props);
-    latest.current = node.data.props;
+    const sendAction = useCoreAction(node);
     const nThrough = node.data.props.numericalThroughPoints?.length ?? 0;
 
     useGraphObjects(board, node.data.props, {
         ready: ({ numericalVertices }) => isPoints(numericalVertices),
         // A handle per through point: made anew when their number changes.
         remake: nThrough,
-        create: (board, _props, resync) => {
+        create: (board, _props, resync, latest) => {
             const curve: JSG.Curve = board.create("curve", [[], []], {
                 ...look.line(),
                 fixed: true,
             });
             onClick(curve, () => {
-                if (!latest.current.switchable) {
+                if (!latest().switchable) {
                     return;
                 }
-                const action: Action = {
-                    component: node.name,
-                    actionName: "switchCurve",
-                    componentIdx: id,
-                    args: {},
-                };
-                dispatch(coreActions.dispatchAction(action));
+                sendAction("switchCurve");
             });
             const handles = Array.from({ length: nThrough }, (_, i) => {
                 const handle: JSG.Point = board.create(
@@ -98,13 +86,10 @@ function Curve({
                     look.vertex(),
                 );
                 handle.on("drag", () => {
-                    const action: Action = {
-                        component: node.name,
-                        actionName: "moveThroughPoint",
-                        componentIdx: id,
-                        args: { throughPointInd: i, throughPoint: xy(handle) },
-                    };
-                    dispatch(coreActions.dispatchAction(action));
+                    sendAction("moveThroughPoint", {
+                        throughPointInd: i,
+                        throughPoint: xy(handle),
+                    });
                 });
                 handle.on("up", resync);
                 return handle;
@@ -132,16 +117,10 @@ function Curve({
                     handle.on("drag", () => {
                         const [px, py] = xy(handles[i]);
                         const [cx, cy] = xy(handle);
-                        const action: Action = {
-                            component: node.name,
-                            actionName: "moveControlVector",
-                            componentIdx: id,
-                            args: {
-                                controlVectorInds: [i, side],
-                                controlVector: [cx - px, cy - py],
-                            },
-                        };
-                        dispatch(coreActions.dispatchAction(action));
+                        sendAction("moveControlVector", {
+                            controlVectorInds: [i, side],
+                            controlVector: [cx - px, cy - py],
+                        });
                     });
                     handle.on("up", resync);
                     return { handle, arm };

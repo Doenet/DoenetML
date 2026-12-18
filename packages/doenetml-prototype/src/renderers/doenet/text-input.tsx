@@ -1,8 +1,6 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
+import { useCoreAction } from "../../utils/use-core-action";
 import { BasicComponent } from "../types";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
 import { suffixedId } from "../utils";
 import { useTypedText } from "./_typed-text";
@@ -24,32 +22,20 @@ type TextInputData = {
 
 /** A text field. Every keystroke is sent; Enter and blur commit it. */
 export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
-    const dispatch = useAppDispatch();
-    const id = node.data.id;
+    const sendAction = useCoreAction(node);
     const { immediateValue: value, expanded, ...labelProps } = node.data.props;
 
     const sendTyped = React.useCallback(
         (text: string) => {
-            const action: Action = {
-                component: "textInput",
-                componentIdx: id,
-                actionName: "updateImmediateValue",
-                args: { text },
-            };
             // Settles once the core's answer is in the store.
-            return dispatch(coreActions.dispatchAction(action));
+            return sendAction("updateImmediateValue", { text });
         },
-        [dispatch, id],
+        [sendAction],
     );
     const [text, type] = useTypedText(value, sendTyped);
 
     const updateValue = () => {
-        const action: Action = {
-            component: "textInput",
-            actionName: "updateValue",
-            componentIdx: id,
-        };
-        dispatch(coreActions.dispatchAction(action));
+        sendAction("updateValue");
     };
 
     // TODO: change style to gray out when disabled

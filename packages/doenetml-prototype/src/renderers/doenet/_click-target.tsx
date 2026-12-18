@@ -1,7 +1,5 @@
 import React from "react";
-import type { Action } from "@doenet/doenetml-worker";
-import { useAppDispatch } from "../../state/hooks";
-import { coreActions } from "../../state/redux-slices/core";
+import { useCoreAction } from "../../utils/use-core-action";
 import "./_click-target.css";
 
 /**
@@ -15,19 +13,7 @@ export function useClickTarget(
     id: number,
     clickTarget: boolean | undefined,
 ): React.HTMLAttributes<HTMLElement> {
-    const dispatch = useAppDispatch();
-    const send = React.useCallback(
-        (actionName: string) => {
-            const action: Action = {
-                component: type,
-                actionName,
-                componentIdx: id,
-                args: {},
-            };
-            dispatch(coreActions.dispatchAction(action));
-        },
-        [dispatch, type, id],
-    );
+    const send = useCoreAction({ name: type, data: { id } });
     if (!clickTarget) {
         return {};
     }
