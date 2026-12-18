@@ -52,10 +52,9 @@ with no content, or only spaces (REFERENCES-1.1: `<number/>` is `NaN`). A missin
 number is a blank, `＿` (VALUES-2.3). An operator with nothing on one side written in the DoenetML,
 as here, is a warning at the number; typed by a reader into an input the number reads, it gives no
 diagnostic (DIAGNOSTICS-2.2); and an empty pair of brackets, `<number>2+()+5</number>`, is a blank
-written on purpose, with no diagnostic. A
-`<number>` written inside
-a `<math>` is one operand of it, its value (VALUES-1.5): `<math>x+<number>3</number></math>` is
-`x + 3`. An extend of a number is the same number (REFERENCES-1.2).
+written on purpose, with no diagnostic. A `<number>` written inside a `<math>` is one operand of it,
+its value (VALUES-1.5): `<math>x+<number>3</number></math>` is `x + 3`. An extend of a number is the
+same number (REFERENCES-1.2).
 
 ```yaml case
 name: a number is its content evaluated
