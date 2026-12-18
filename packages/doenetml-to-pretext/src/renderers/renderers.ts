@@ -40,14 +40,6 @@ const PassThroughWithoutTagConverter: ComponentWithPassthroughChildren = {
     component: PretextComponent._PassThroughWithoutTag,
     passthroughChildren: true,
 };
-/**
- * Special converter only used for logging.
- */
-const _DEBUG_PassThroughWithLoggingConverter: ComponentWithPassthroughChildren =
-    {
-        component: PretextComponent._PassThroughWithLogging,
-        passthroughChildren: true,
-    };
 const OmitElementConverter = {
     component: PretextComponent._Omit,
     passthroughChildren: false,
