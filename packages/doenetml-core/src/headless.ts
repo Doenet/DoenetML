@@ -5,8 +5,9 @@
  * core. The cells worker's `HeadlessCore` (`doenetml-worker/src/cells/
  * headless.ts`), which it replaces in step 7, is no longer run by them.
  *
- * Every call goes through a `DoenetDocument` made with `render: false`, so
- * every property is computed and read. A renderer action becomes the
+ * Every call goes through one `DoenetDocument` that renders, for its flat
+ * DAST, and computes every property too (the internal `prune: false`), so
+ * every property is read. A renderer action becomes the
  * request or the verb it means; the translation is the adapter's, not the
  * API's, which has no renderer actions (ADR 0120, Decision 4).
  *
@@ -30,7 +31,11 @@ import {
     type HeadlessFlatDastElement,
     type HeadlessFlatDastError,
 } from "@doenet/utils";
-import { loadCore, type LoadCoreOptions } from "./cells/core";
+import {
+    loadCore,
+    type CreateDocumentOptions,
+    type LoadCoreOptions,
+} from "./cells/core";
 import { FATAL_PREFIX } from "./cells/document";
 import type {
     CallResult,
@@ -76,7 +81,10 @@ export async function createCellsApiHeadlessCoreFactory({
     return {
         dataFormatVersion,
         async create(options) {
-            const doc = core.createDocument({ render: false });
+            const doc = core.createDocument({
+                render: true,
+                prune: false,
+            } as CreateDocumentOptions);
             try {
                 return await createCore(doc, options, dataFormatVersion, () =>
                     core.createDocument({ render: false }),

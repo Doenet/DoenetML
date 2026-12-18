@@ -24,6 +24,13 @@ export type CellsCoreHandle = {
     reset(): void;
 };
 
+/**
+ * `createDocument`'s options with the internal one: `prune: false` makes a
+ * document that renders compute every property too, as the cells
+ * `HeadlessCore` reads both (`../headless.ts`). It is not the API's.
+ */
+export type CreateDocumentOptions = { render?: boolean; prune?: boolean };
+
 /** Where the cells core's WebAssembly comes from: its bytes or a compiled
  * module; left out, it is fetched from beside the script. */
 export type LoadCoreOptions = {
@@ -52,8 +59,9 @@ export async function loadCore(
         },
     };
     return {
-        createDocument({ render = true } = {}) {
-            return new CellsDocument(handle, render);
+        createDocument(options: { render?: boolean } = {}) {
+            const { render = true, prune } = options as CreateDocumentOptions;
+            return new CellsDocument(handle, render, prune);
         },
         analyze(): DocumentAnalysis {
             throw Error(
