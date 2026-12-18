@@ -1769,7 +1769,11 @@ impl<'a> SourceReader<'a> {
             && mt.tokens().iter().all(|tok| {
                 !matches!(
                     tok,
-                    Token::Comma | Token::Cell(_) | Token::Open(_) | Token::Close(_) | Token::Opaque(_)
+                    Token::Comma
+                        | Token::Cell(_)
+                        | Token::Open(_)
+                        | Token::Close(_)
+                        | Token::Opaque(_)
                 )
             })
     }

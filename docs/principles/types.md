@@ -642,13 +642,6 @@ expect:
         - level: error
           marks: <tally><number>1</number><text>a</text></tally>
           code: doenet-e0076
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no error: the tally counts both"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<tally><number>1</number><text>a</text>'
 ```
 
 ---
