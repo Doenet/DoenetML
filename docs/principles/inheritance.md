@@ -137,13 +137,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "[graph] [false] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -949,13 +942,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "[graph] [false] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -2071,7 +2057,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>a</text></'
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -2259,13 +2244,6 @@ steps:
 name: a copy as another type takes its source's fixed
 doenetML: <math name="m" fixed>1</math><text name="t" copy="$m"/><p>$t.fixed</p>
 expect: { shows: 1 1 true }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a text copy of a math is refused: its seed would be the math, not its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported"
 ```
 
 ```yaml case

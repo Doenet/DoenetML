@@ -261,6 +261,7 @@ impl Error {
             UnknownProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
+            ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             // A container made into another tag (`type-change-from-container`),
             // else two types no chain relates (`type-change-unrelated`): ADR
@@ -296,6 +297,8 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
+            ListOfLists => "cells-list-of-lists",
+            InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",

@@ -44,6 +44,7 @@ export default defineConfig({
                 "relaxng-schema": "./src/relaxng-schema.ts",
                 schema: "./src/schema.ts",
                 "attribute-names": "./src/attribute-names.ts",
+                "component-properties": "./src/component-properties.ts",
             },
             formats: ["es"],
         },

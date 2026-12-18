@@ -193,9 +193,10 @@ expect: { shows: "[x] [hi] [answer] x hi" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a text response reached by name shows nothing"
+        reason: "a text response reached by name is typed as a math, so the text is refused"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$a.currentResponses.ti\"/>"'
 ```
 
 ```yaml case

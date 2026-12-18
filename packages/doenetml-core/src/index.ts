@@ -212,6 +212,11 @@ export interface DocumentAnalysis {
 export { loadCore, type LoadCoreOptions } from "./cells/core";
 export { NotRenderedError } from "./cells/document";
 export {
+    compareVersions,
+    type EditFailure,
+    type EditReport,
+} from "./cells/compareVersions";
+export {
     createCellsApiHeadlessCoreFactory,
     type CellsApiHeadlessCoreFactoryOptions,
 } from "./headless";

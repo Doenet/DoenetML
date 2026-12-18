@@ -504,10 +504,8 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$g"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
@@ -532,7 +530,7 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<text>$g</text>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$g</text>"'
 ```
 
 ```yaml case
@@ -563,13 +561,6 @@ expectedFailures:
 name: a wrapper of one input, as an item of a list, is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><list>$g 1</list>
 expect: { shows: "[2] 2, 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$g 1</list>"'
 ```
 
 ```yaml case
@@ -582,12 +573,6 @@ expectedFailures:
         reason: "the input is sorted as a linked input, shown as an input: `[2]1, [2]`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "an error at the <sort>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$g 1</sort>"'
 ```
 
 ```yaml case
@@ -720,12 +705,6 @@ expectedFailures:
         reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "shows `＿, 3`, with no error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -1172,12 +1151,6 @@ expect: { shows: a ab }
 name: entries inside a list's extend come after the source's, and are its own
 doenetML: <list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>
 expect: { shows: "1, 2 1, 2, 3, 4 2 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
@@ -2015,11 +1988,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a bare reference to a line in a text is an error, no default prop"
+        reason: "a bare reference to a line in a text is refused: a line is not a text"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<text>$l</text>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$l</text>"'
 ```
 
 ```yaml case
