@@ -825,12 +825,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ```yaml case
@@ -840,12 +834,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise

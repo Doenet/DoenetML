@@ -36,6 +36,57 @@ const MAX_FEEDBACK_AWARDS: usize = 40;
 /// Planning, `<answer>`: its response, awards and credit. Reads the record and
 /// what outlining settled, never another element's plan (ADR 0029).
 impl<'a> Planning<'a> {
+    /// The warning that answer `el`'s `<label>` labels none of its inputs
+    /// (`doenet-w0209`, ANSWERS-1.7): it labels its one input written out
+    /// with no label of its own, as the current core marks it
+    /// (`labelTheAnswersInput`). With more than one input it labels none
+    /// and is shown only beside the answer's own check-work button; with
+    /// one that has a label of its own, it is not shown.
+    fn warn_label_on_no_input(&mut self, el: NodeId) {
+        let d = self.rd.dast;
+        let element = |n: NodeId| d.kind(n) == NodeKind::Element;
+        let Some(&label) = d
+            .children(el)
+            .iter()
+            .find(|&&n| element(n) && d.str(n) == "label")
+        else {
+            return;
+        };
+        let inputs: Vec<NodeId> = d
+            .children(el)
+            .iter()
+            .copied()
+            .filter(|&n| {
+                element(n) && ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+            })
+            .collect();
+        let message = match inputs[..] {
+            [] => return,
+            [one] => {
+                if !d
+                    .children(one)
+                    .iter()
+                    .any(|&c| element(c) && d.str(c) == "label")
+                {
+                    return;
+                }
+                format!(
+                    "The `<{}>` in this `<answer>` has a `<label>` of its own, so the answer's `<label>` is not shown. Remove one of the two labels.",
+                    d.str(one)
+                )
+            }
+            _ => format!(
+                "This `<answer>` has {} inputs, so its `<label>` labels none of them; it is shown only beside the answer's own check-work button, if it has one. Give each input a `<label>` of its own.",
+                inputs.len()
+            ),
+        };
+        let args = std::collections::BTreeMap::from([
+            ("numInputs", inputs.len().to_string()),
+            ("input", d.str(inputs[0]).to_string()),
+        ]);
+        self.ar.warn_with(label, "doenet-w0209", &message, args);
+    }
+
     pub(super) fn plan_answer(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let d = self.rd.dast;
         let Elem {
@@ -91,6 +142,7 @@ impl<'a> Planning<'a> {
                 },
             }
         }
+        self.warn_label_on_no_input(el);
         let text_nodes = self.rd.answer_content(t, e, el);
         let refuse_considered = |considered: &[ElemId]| {
             if considered.is_empty() {
