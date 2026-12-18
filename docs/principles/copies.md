@@ -1071,12 +1071,6 @@ an error at load that names the mismatch.
 name: a copy as a related type converts
 doenetML: <number name="n">3</number><text copy="$n"/>
 expect: { shows: 3 3 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'a text copy of a number shows "name"'
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

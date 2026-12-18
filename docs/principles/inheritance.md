@@ -2187,12 +2187,6 @@ steps:
 name: a copy as another type takes its source's fixed
 doenetML: <math name="m" fixed>1</math><text name="t" copy="$m"/><p>$t.fixed</p>
 expect: { shows: 1 1 true }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "<text copy> of a math shows 'document'"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
