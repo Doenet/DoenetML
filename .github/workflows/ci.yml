@@ -74,6 +74,12 @@ jobs:
                 node-version: [24.x]
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
+        # The exact Node version of this build. wireit puts it in every
+        # script's fingerprint, so a job that reuses `build-artifacts` under
+        # another Node (the devcontainer installs its own) rebuilds everything.
+        outputs:
+            node-version: ${{ steps.node.outputs.version }}
+
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js ${{ matrix.node-version }}
@@ -81,6 +87,8 @@ jobs:
               with:
                   node-version: ${{ matrix.node-version }}
                   cache: "npm"
+            - id: node
+              run: echo "version=$(node --version)" >> "$GITHUB_OUTPUT"
             - run: npm ci
 
             - name: Build
@@ -483,6 +491,17 @@ jobs:
             - name: Run browser runtime check
               run: npm run test:browser-runtime -w @doenet/prefigure
 
+    # Both devcontainer jobs build the image with the layers of the one
+    # `devcontainer-image.yml` publishes from main as cache, so only what a
+    # pull request changes in .devcontainer is rebuilt; with no cache the
+    # image build alone takes 5-20 minutes, almost all of it downloads. If the
+    # cache image can't be pulled, the build goes on without it. So these jobs
+    # don't notice when a feature's download breaks; the daily from-scratch
+    # build in `devcontainer-image.yml` does.
+    #
+    # `--skip-post-create` and running postCreateCommand.sh (or `npm ci`) in
+    # `devcontainer exec` instead installs the packages once, not twice, and a
+    # failure there fails the job rather than being retried as part of `up`.
     test-doenetml-to-pretext-devcontainer:
         name: Devcontainer Runs Tests
         runs-on: ubuntu-latest
@@ -501,10 +520,15 @@ jobs:
                   set -eu
                   # Retry only the image build (see the script for why); the
                   # tests below run once, so a real failure is never masked.
-                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder .
+                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder . \
+                      --cache-from ghcr.io/doenet/doenetml-devcontainer:latest \
+                      --skip-post-create
+                  # This job checks that a fresh checkout builds and runs in
+                  # the devcontainer, so it builds everything itself, as a
+                  # developer's does.
                   devcontainer exec --workspace-folder . /bin/bash -c '
                       set -eu
-                      bash .devcontainer/npm-install-with-rollup-check.sh npm ci
+                      bash .devcontainer/postCreateCommand.sh
                       # This package runs tests in a headless browser. If it can run, the other tests should too.
                       npm run build -w packages/doenetml-to-pretext
                       npm run test -w packages/doenetml-to-pretext
@@ -534,14 +558,42 @@ jobs:
             - name: Install devcontainer CLI
               run: npm install -g @devcontainers/cli@0
 
+            # The build artifacts are wireit caches, and wireit reuses one only
+            # when the script's fingerprint matches, which holds the absolute
+            # path of every input file and the exact Node version. So the
+            # checkout is mounted a second time at the path it has here, the
+            # path the Build job had, and the commands run there under the
+            # Build job's Node; otherwise every package is built again, which
+            # takes about 6 minutes, most of it Rust.
             - name: Build and test in devcontainer
+              env:
+                  BUILD_NODE_VERSION: ${{ needs.build.outputs.node-version }}
               run: |
                   set -eu
+                  # `nvm install ""` installs the newest Node, not an error.
+                  if [ -z "$BUILD_NODE_VERSION" ]; then
+                      echo "The Build job reported no Node version" >&2
+                      exit 1
+                  fi
                   # Retry only the image build (see the script for why); the
                   # tests below run once, so a real failure is never masked.
-                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder .
-                  devcontainer exec --workspace-folder . /bin/bash -c '
+                  bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder . \
+                      --cache-from ghcr.io/doenet/doenetml-devcontainer:latest \
+                      --skip-post-create \
+                      --mount "type=bind,source=$PWD,target=$PWD"
+                  devcontainer exec --workspace-folder . \
+                      --remote-env "BUILD_DIR=$PWD" \
+                      --remote-env "BUILD_NODE_VERSION=$BUILD_NODE_VERSION" \
+                      --remote-env "WIREIT_CACHE=local" \
+                      /bin/bash -c '
                       set -eu
+                      cd "$BUILD_DIR"
+                      # nvm.sh reads unset variables, so not under `set -u`.
+                      set +u
+                      . /usr/local/share/nvm/nvm.sh
+                      nvm install "$BUILD_NODE_VERSION"
+                      set -u
+                      node --version
                       bash .devcontainer/npm-install-with-rollup-check.sh npm ci
                       npm run build -w packages/doenetml-to-pretext
                       npm run test -w packages/doenetml-to-pretext
