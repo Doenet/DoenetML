@@ -8,6 +8,8 @@ a numToSelect that differs between iterations is refused: cells 11 · essential 
 a place inside a pick is refused: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
 a name through it needs one pick: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
 with one pick, a name through it is the pick's: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
+with one pick, a bare name is the pick's (CHOICES-1.5): cells 9 · essential 0 · constant 8 · instrs 1 · components 4
+with several picks, a bare name stays private: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
 pieces written in it are options of math: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
 pieces are options of its type: cells 9 · essential 0 · constant 9 · instrs 0 · components 13
 pieces of no type load: cells 8 · essential 0 · constant 8 · instrs 0 · components 3

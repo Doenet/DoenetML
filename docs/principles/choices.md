@@ -841,15 +841,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -873,11 +864,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "names inside a choice are private there: both are an unknown reference, the tag's marked at $x"
+        reason: "the error at $x is the reference's, but the tag made from $x is made with a blank and no error of its own"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<math extend=\"$x\"/>"'
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - 'after the load: unexpected error doenet-e0094 at "$x"'
 ```
 
 ```yaml case
@@ -889,15 +880,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 [1]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -909,15 +891,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case
@@ -932,12 +905,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        reason: "a <group> of one component doesn't match that component: e0094 at $x"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x"'
+            - 'after the load: unexpected error doenet-e0094 at "$x"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$x"'
 ```
 
 ```yaml case
@@ -952,12 +925,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
+        reason: "a repeat and a select are compared by tag, not as collections of maths: e0094 at $x[2]"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$x[2]"'
+            - 'after the load: unexpected error doenet-e0094 at "$x[2]"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$x[2]"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$x[2]"'
 ```
 
 ```yaml case
@@ -977,13 +950,6 @@ expect:
     shows: 3 [false] 2 ⟦e0105⟧
     diagnostics:
         - { level: error, marks: $x, code: doenet-e0105 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is the x beside it, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$x"'
 ```
 
 ```yaml case
@@ -991,15 +957,6 @@ name: a name every option of a one-pick select declares is visible
 doenetML: <select name="s"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>|$x|$s.x|</p>
 variants: [1, 2]
 expect: { shows: «a» |«a»|«a»| }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "names inside a choice are private there: $x is an error (unknown reference)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error doenet-w0104 at "$x"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error doenet-w0104 at "$x"'
 ```
 
 ```yaml case

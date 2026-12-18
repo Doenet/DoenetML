@@ -249,23 +249,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "$n, named in the one case, is an unknown reference outside it: error boxes, and the click changes nothing, with a warning (w0223) that the target can't take the value"
+        reason: "clicking an action in a case not shown is a warning (w0223) that the target can't take the value, not an info"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$n"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error doenet-w0104 at "$n"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$n"'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
-            - "after step 3 (click): shows"
             - 'after step 3 (click): no info at "<updateValue name=\"uv\" target=\"$n\"'
-            - 'after step 3 (click): unexpected error doenet-w0104 at "$n"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
-            - "after step 4 (setBoolean): shows"
             - 'after step 4 (setBoolean): no info at "<updateValue name=\"uv\" target=\"$n\"'
-            - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$n"'
             - 'after step 4 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
@@ -1186,14 +1174,14 @@ expectedFailures:
             - "after step 2 (click): shows"
     cells:
         ref: "#3163"
-        reason: "$a, named in every case, is an unknown reference outside: an error box, and m stays 0"
+        reason: "$a, named in every case, reaches the choice, but an action in a branch interface isn't supported: an error box at the chained action, and m stays 0"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$a"'
+            - 'after the load: unexpected error cells-unsupported at "<updateValue triggerWith='
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error doenet-w0104 at "$a"'
+            - 'after step 1 (click): unexpected error cells-unsupported at "<updateValue triggerWith='
             - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected error doenet-w0104 at "$a"'
+            - 'after step 2 (click): unexpected error cells-unsupported at "<updateValue triggerWith='
 ```
 
 ### ACTIONS-2.2: `$uv` is the same button; an `extend` or `copy` is a new button with no triggers

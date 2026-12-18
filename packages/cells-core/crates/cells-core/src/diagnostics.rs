@@ -273,7 +273,12 @@ impl Error {
             SelectVariantNotPossible(_) => "doenet-e0034",
             OtherRelease { .. } => "cells-other-release",
             Banned(_) => "cells-banned",
-            NotInInterface { .. } => "cells-not-in-interface",
+            // CHOICES-1.5: the name changes its type with the branch shown,
+            // or a branch lacks it.
+            NotInInterface {
+                types_differ: true, ..
+            } => "doenet-e0094",
+            NotInInterface { .. } => "doenet-e0093",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
             CopyWithStateRedraws { .. } => "doenet-e0068",

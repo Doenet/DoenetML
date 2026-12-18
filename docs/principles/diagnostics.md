@@ -340,14 +340,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3075"
-        reason: "an error at the `<conditionalContent>`, where the principle says an info at the reference"
+        reason: "a collect from a section in a branch interface isn't supported: an error at the collect, where the principle says an info"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$cc.S\" componentType='
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
-            - 'after step 1 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
+            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
             - 'after step 2 (setBoolean): no info at "<collect from=\"$cc.S\" componentType='
-            - 'after step 2 (setBoolean): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
 ```
 
 ```yaml case
@@ -944,13 +944,6 @@ doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition=
 expect:
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §3, §4.1"
-        reason: "marked at the `<conditionalContent>`, not the reference"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
 ```
 
 ```yaml case
@@ -959,13 +952,6 @@ doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition=
 expect:
     diagnostics:
         - { level: error, marks: $cc.x, code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "principles-alignment.md §3, §4.1"
-        reason: "marked at the `<conditionalContent>`, not the reference"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case'
 ```
 
 ```yaml case
