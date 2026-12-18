@@ -261,10 +261,10 @@ fn census() {
     // their value (#3277): the edit, the value it was typed over, whether
     // they typed, and `immediateValue` with its two operators, 27 more in
     // all, a text input's live since its renderer draws it. A math's
-    // `text`, `latex`, `number`, `isNumber`, `isNumeric`, `numRows` and
-    // `numColumns` are props (#2987), each an instruction over its
-    // expression or value where it isn't folded: 28 more, all dead.
-    assert!(golden[0] <= 200 && golden[1] == 403, "{golden:?}");
+    // `text`, `latex`, `number`, `isNumber` and `isNumeric` are props
+    // (#2987), each an instruction over its expression or value where it
+    // isn't folded: 20 more, all dead.
+    assert!(golden[0] <= 200 && golden[1] == 395, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
