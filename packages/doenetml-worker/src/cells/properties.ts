@@ -66,7 +66,14 @@ export function readProperty(
             return core.expr_text(expr);
         }
     }
-    const cells = Array.from(core.prop_cells(c, name) as Uint32Array);
+    // A value's anchor in a graph, a point the core holds as its two
+    // coordinates (`anchorX`, `anchorY`).
+    const cells =
+        name === "anchor"
+            ? ["anchorX", "anchorY"].flatMap((k) =>
+                  Array.from(core.prop_cells(c, k) as Uint32Array),
+              )
+            : Array.from(core.prop_cells(c, name) as Uint32Array);
     if (cells.length === 0) return undefined;
     const one = (cell: number): unknown => {
         const v = table.value(cell);

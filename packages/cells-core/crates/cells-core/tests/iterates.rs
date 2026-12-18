@@ -74,13 +74,16 @@ fn sir_doc() -> Document {
 
 fn check_sir(doc: &Document, s0: f64, i0: f64, r0: f64, a: f64, b: f64, n: usize) {
     let want = sir(s0, i0, r0, a, b, n);
-    assert_eq!(val(doc, "iteration", "count"), (n + 1) as f64);
+    // Iteration k is the k-th iterate; the initial value is none.
+    assert_eq!(val(doc, "iteration", "count"), n as f64);
     for (k, w) in want.iter().enumerate() {
-        let k = k + 1;
-        for (j, &want) in w.iter().enumerate() {
-            let got = val(doc, &format!("iteration[{k}]"), &format!("x{}", j + 1));
-            assert!(close(got, want), "iterate {k} entry {j}: {got} vs {want}");
+        if k > 0 {
+            for (j, &want) in w.iter().enumerate() {
+                let got = val(doc, &format!("iteration[{k}]"), &format!("x{}", j + 1));
+                assert!(close(got, want), "iterate {k} entry {j}: {got} vs {want}");
+            }
         }
+        let k = k + 1;
         for (r, j) in [("SPoints", 0), ("IPoints", 1), ("RPoints", 2)] {
             let p = format!("plot.{r}[{k}]");
             assert_eq!(val(doc, &p, "x"), (k - 1) as f64);

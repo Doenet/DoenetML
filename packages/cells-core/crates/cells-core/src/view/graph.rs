@@ -1,0 +1,703 @@
+//! Graphs and what is drawn in them (ADR 0120, step 5, PR 5): a graph's
+//! bounds, a value's anchor, points, lines, shapes and curves. Most send
+//! their in-graph props only in a graph (`Reader::in_graph`), and in text
+//! their value as math, or nothing. The bridge's contracts for them
+//! (`contracts.ts`), ported.
+
+use serde_json::{Map, Value, json};
+
+use crate::document::{CellIdx, Child, CompIdx, Document};
+use crate::program::SAMPLES;
+
+use super::elements::{Contract, Props};
+use super::inputs::{label, label_has_latex};
+use super::kinds::{TRANSPARENT, is};
+use super::read::{BLANK, Reader, children_of_type, flag, prop_cell};
+use super::values::{format_number_decimals, js_number, number_latex};
+
+fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
+    entries
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect()
+}
+
+/// A literal on/off attribute, through what `c` references, `fallback`
+/// when it is absent.
+pub(crate) fn flag_or(doc: &Document, c: CompIdx, name: &str, fallback: bool) -> bool {
+    match doc.attr_through(c, name) {
+        None => fallback,
+        Some(text) => !text.trim().eq_ignore_ascii_case("false"),
+    }
+}
+
+/// A number as a `Math` prop: the serialized AST the renderers parse.
+fn math_object(v: f64) -> Value {
+    json!({ "math_object": js_number(v) })
+}
+
+/// A number as a tuple's entry: six significant digits, as JavaScript
+/// writes `Number(v.toPrecision(6))`.
+pub(crate) fn math_number(v: f64) -> String {
+    if !v.is_finite() {
+        return js_number(v);
+    }
+    let rounded: f64 = format!("{v:.5e}").parse().unwrap_or(v);
+    js_number(rounded)
+}
+
+/// Where a value is drawn in a graph: its anchor, where it sits against
+/// it (`positionFromAnchor`), and whether a drag moves it. Only a type
+/// with an anchor has these.
+pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    if prop_cell(r.doc, c, "anchorX").is_none() {
+        return Props::new();
+    }
+    let position = r
+        .doc
+        .attr_through(c, "positionFromAnchor")
+        .map(|p| p.trim().to_lowercase())
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| "center".into());
+    props([
+        (
+            "numericalAnchor",
+            json!([r.num(c, "anchorX"), r.num(c, "anchorY")]),
+        ),
+        ("positionFromAnchor", position.into()),
+        ("draggable", flag_or(r.doc, c, "draggable", true).into()),
+    ])
+}
+
+/// LaTeX of a point's coordinates, rounded and written by its
+/// number-display settings; a missing coordinate is the blank.
+pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let (Some(x), Some(y)) = (prop_cell(r.doc, c, "x"), prop_cell(r.doc, c, "y")) else {
+        return BLANK.into();
+    };
+    let missing_x = r.missing_cell(x);
+    let missing_y = r.missing_cell(y);
+    if missing_x || missing_y {
+        let mut entry = |cell, missing| {
+            if missing {
+                BLANK.to_string()
+            } else {
+                number_latex(r.cell(cell))
+            }
+        };
+        let (ex, ey) = (entry(x, missing_x), entry(y, missing_y));
+        return format!("\\left( {ex}, {ey} \\right)");
+    }
+    let values = [r.cell(x), r.cell(y)];
+    r.display(c).coords_latex(&values)
+}
+
+/// Where a point's label sits: its `labelPosition` prop, `upperright` for
+/// a point with none.
+fn point_label_position(r: &mut Reader<'_>, c: CompIdx) -> String {
+    if prop_cell(r.doc, c, "labelPosition").is_none() || r.missing(c, "labelPosition") {
+        return "upperright".into();
+    }
+    r.text(c, "labelPosition")
+}
+
+/// The style of `c` (`selectedStyle`, ADR 0084), every key, as the core
+/// resolves it; read as the bridge reads it, without recording.
+fn style_of(doc: &Document, c: CompIdx) -> Map<String, Value> {
+    match serde_json::from_str(&doc.selected_style(c).0) {
+        Ok(Value::Object(m)) => m,
+        _ => Map::new(),
+    }
+}
+
+pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let x = r.num(c, "x");
+    let y = r.num(c, "y");
+    // A missing coordinate is NaN in a graph, which the renderer does not
+    // draw, and the blank in text (VALUES-1.2, ADR 0046).
+    if !r.in_graph {
+        return props([("coordsLatex", point_latex(r, c).into())]);
+    }
+    let doc = r.doc;
+    let mut out = props([("x", math_object(x)), ("y", math_object(y))]);
+    if doc.attr_through(c, "labelPosition").is_some() {
+        out.insert("labelPosition".into(), point_label_position(r, c).into());
+    }
+    // Sent when a drag may not move it (ADR 0070).
+    if prop_cell(doc, c, "draggable").is_some() && r.num(c, "draggable") == 0.0 {
+        out.insert("draggable".into(), false.into());
+    }
+    if !doc.movable(c) {
+        out.insert("movable".into(), false.into());
+    }
+    out.insert("selectedStyle".into(), Value::Object(style_of(doc, c)));
+    if flag(doc, c, "applyStyleToLabel") {
+        out.insert("applyStyleToLabel".into(), true.into());
+    }
+    let text = label(r, c);
+    if !text.is_empty() {
+        let labels = children_of_type(doc, c, "label");
+        let style = style_of(doc, labels.last().copied().unwrap_or(c));
+        let mut text_style = Map::new();
+        for key in ["textColor", "textColorDarkMode"] {
+            if let Some(v) = style.get(key) {
+                text_style.insert(key.into(), v.clone());
+            }
+        }
+        out.insert("labelHasLatex".into(), label_has_latex(&text).into());
+        out.insert("labelForGraph".into(), text.into());
+        out.insert("labelTextStyle".into(), Value::Object(text_style));
+    }
+    out
+}
+
+/// The points under `c`, through components that stand as their children
+/// (a shape's vertices over a repeat's points, ADR 0075).
+fn points_under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
+    for child in doc.children(c) {
+        let Child::Component(k) = child else {
+            continue;
+        };
+        let ty = doc.component_type(k);
+        if ty.tag() == "point" {
+            out.push(k);
+        } else if is(ty, TRANSPARENT) {
+            points_under(doc, k, out);
+        }
+    }
+}
+
+/// The cells of a shape's vertices: its list's (ADR 0016), or, for one
+/// over a repeat's points (ADR 0075), the points of its iterations.
+pub(crate) fn vertex_cells(doc: &Document, c: CompIdx) -> Vec<(CellIdx, CellIdx)> {
+    let cells = super::read::list_cells(doc, c);
+    if !cells.is_empty() {
+        return cells.chunks_exact(2).map(|p| (p[0], p[1])).collect();
+    }
+    let mut points = Vec::new();
+    points_under(doc, c, &mut points);
+    points
+        .into_iter()
+        .filter_map(|p| Some((prop_cell(doc, p, "x")?, prop_cell(doc, p, "y")?)))
+        .collect()
+}
+
+/// A polygon's, a polyline's, a triangle's, a rectangle's and a regular
+/// polygon's props, drawn only in a graph.
+fn polygon_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    if !r.in_graph {
+        return Props::new();
+    }
+    let vertices: Vec<Value> = vertex_cells(r.doc, c)
+        .into_iter()
+        .map(|(x, y)| json!([r.cell(x), r.cell(y)]))
+        .collect();
+    let mut out = props([
+        ("numericalVertices", vertices.into()),
+        ("draggable", r.bool(c, "draggable").into()),
+        ("verticesDraggable", r.bool(c, "verticesDraggable").into()),
+    ]);
+    if flag_or(r.doc, c, "filled", false) {
+        out.insert("filled".into(), true.into());
+    }
+    out
+}
+
+/// A line's two points.
+fn line_points(r: &mut Reader<'_>, c: CompIdx) -> [[f64; 2]; 2] {
+    [
+        [r.num(c, "x1"), r.num(c, "y1")],
+        [r.num(c, "x2"), r.num(c, "y2")],
+    ]
+}
+
+/// A line's equation, as the current core writes it from the line's two
+/// points: `0 = a x + b y + c`, a term of coefficient 0 left out and one of
+/// 1 or -1 written without it; the variables `variables`' two names, else
+/// `x` and `y`.
+pub(crate) fn line_equation_latex(
+    [x1, y1]: [f64; 2],
+    [x2, y2]: [f64; 2],
+    variables: Option<&str>,
+) -> String {
+    let names: Vec<&str> = variables
+        .unwrap_or("")
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let (vx, vy) = if names.len() == 2 {
+        (names[0], names[1])
+    } else {
+        ("x", "y")
+    };
+    if ![x1, y1, x2, y2].iter().all(|v| v.is_finite()) || (x1 == x2 && y1 == y2) {
+        return BLANK.into();
+    }
+    let terms = [(y1 - y2, vx), (x2 - x1, vy), (x1 * y2 - y1 * x2, "")];
+    let mut rhs = String::new();
+    for (k, v) in terms {
+        if k == 0.0 {
+            continue;
+        }
+        let sign = if k < 0.0 {
+            "-"
+        } else if rhs.is_empty() {
+            ""
+        } else {
+            "+"
+        };
+        let size = k.abs();
+        let coefficient = if !v.is_empty() && size == 1.0 {
+            String::new()
+        } else {
+            math_number(size)
+        };
+        let term = match (v.is_empty(), coefficient.is_empty()) {
+            (false, true) => v.to_string(),
+            (false, false) => format!("{coefficient} {v}"),
+            (true, _) => coefficient,
+        };
+        if rhs.is_empty() {
+            rhs = format!("{sign}{term}");
+        } else {
+            rhs = format!("{rhs} {sign} {term}");
+        }
+    }
+    format!("0 = {}", if rhs.is_empty() { "0" } else { &rhs })
+}
+
+/// A line, a best-fit line or an equilibrium line: in a graph its two
+/// points; in text its equation.
+fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    let [p1, p2] = line_points(r, c);
+    if r.in_graph {
+        return props([("numericalPoints", json!([p1, p2]))]);
+    }
+    let variables = r.doc.attr_through(c, "variables");
+    props([
+        (
+            "latex",
+            line_equation_latex(p1, p2, variables.as_deref()).into(),
+        ),
+        ("renderMode", "inline".into()),
+    ])
+}
+
+/// `n` consecutive cells from the prop `name` of `c` on (a curve's
+/// samples), recorded.
+pub(crate) fn run(r: &mut Reader<'_>, c: CompIdx, name: &str, n: usize) -> Vec<f64> {
+    let Some(first) = prop_cell(r.doc, c, name) else {
+        return Vec::new();
+    };
+    (0..n)
+        .map(|i| r.cell(CellIdx::new((first.index() + i) as u32)))
+        .collect()
+}
+
+/// A function's or a derivative's curve: in a graph, a polyline through
+/// its samples; none when it has no curve. In text it has no view yet.
+pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    if !r.in_graph {
+        return Props::new();
+    }
+    if !r.bool(c, "curve") {
+        return props([("numericalVertices", json!([]))]);
+    }
+    let n = SAMPLES;
+    let xmin = r.num(c, "xmin");
+    let step = (r.num(c, "xmax") - xmin) / (n as f64 - 1.0);
+    let vertices: Vec<Value> = run(r, c, "samples", n)
+        .into_iter()
+        .enumerate()
+        .map(|(i, y)| json!([xmin + step * i as f64, y]))
+        .collect();
+    props([("numericalVertices", vertices.into())])
+}
+
+/// A Bézier control's direction, by the code the core holds it as (ADR
+/// 0091).
+const CONTROL_DIRECTIONS: &[&str] = &["none", "both", "previous", "next", "symmetric"];
+
+/// Pairs of a list of cells (`x1, y1, x2, y2, ...`) as points.
+fn pairs(r: &mut Reader<'_>, cells: &[CellIdx]) -> Vec<Value> {
+    cells
+        .chunks_exact(2)
+        .map(|p| json!([r.cell(p[0]), r.cell(p[1])]))
+        .collect()
+}
+
+/// A `<curve>` (ADR 0049): a polyline through its samples; a parametric
+/// curve or a spline with its through points and Bézier controls.
+fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    if !r.in_graph {
+        return Props::new();
+    }
+    if !r.bool(c, "parametric") {
+        return curve_props(r, c);
+    }
+    let n = SAMPLES;
+    let ys = run(r, c, "samples", n);
+    let vertices: Vec<Value> = run(r, c, "samplesX", n)
+        .into_iter()
+        .zip(ys)
+        .map(|(x, y)| json!([x, y]))
+        .collect();
+    let doc = r.doc;
+    let seq = |name: &str| doc.prop_cells(c, name).unwrap_or_default();
+    let through = seq("throughPoints");
+    let previous = pairs(r, &seq("previousControlPoints"));
+    let next = pairs(r, &seq("nextControlPoints"));
+    let controls: Vec<Value> = previous
+        .into_iter()
+        .enumerate()
+        .map(|(k, p)| json!([p, next.get(k).cloned().unwrap_or(Value::Null)]))
+        .collect();
+    let directions: Vec<Value> = seq("vectorControlDirections")
+        .into_iter()
+        .map(|cell| {
+            let v = r.cell(cell);
+            let i = if v.fract() == 0.0 && v >= 0.0 {
+                v as usize
+            } else {
+                usize::MAX
+            };
+            CONTROL_DIRECTIONS.get(i).copied().unwrap_or("none").into()
+        })
+        .collect();
+    props([
+        ("numericalVertices", vertices.into()),
+        ("numericalThroughPoints", pairs(r, &through).into()),
+        ("numericalControlPoints", controls.into()),
+        ("vectorControlDirections", directions.into()),
+    ])
+}
+
+fn curve_name(doc: &Document, c: CompIdx, in_graph: bool) -> Option<&'static str> {
+    Some(if in_graph {
+        "polyline"
+    } else {
+        doc.component_type(c).tag()
+    })
+}
+
+/// A point drawn with a 0/1 flag (an equilibrium point's `stable`, an
+/// endpoint's `open`) as `open`, and whether a click switches it.
+fn flagged_point(r: &mut Reader<'_>, c: CompIdx, open: bool) -> Props {
+    let mut out = point_props(r, c);
+    if r.in_graph {
+        out.insert("open".into(), open.into());
+        out.insert(
+            "switchable".into(),
+            flag_or(r.doc, c, "switchable", false).into(),
+        );
+    }
+    out
+}
+
+fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    if r.in_graph {
+        // Its arc's radius and whether a right angle shows as a square, as
+        // the core holds them (ADR 0107).
+        let radius = r.num(c, "radius");
+        return props([
+            (
+                "numericalFirstPoint",
+                json!([r.num(c, "x1"), r.num(c, "y1")]),
+            ),
+            ("numericalVertex", json!([r.num(c, "x2"), r.num(c, "y2")])),
+            ("radians", r.num(c, "radians").into()),
+            (
+                "radius",
+                (if radius.is_finite() && radius > 0.0 {
+                    radius
+                } else {
+                    1.0
+                })
+                .into(),
+            ),
+            (
+                "emphasizeRightAngle",
+                r.bool(c, "emphasizeRightAngle").into(),
+            ),
+        ]);
+    }
+    let decimals = r.doc.attr_through(c, "displayDecimals");
+    let in_degrees = flag(r.doc, c, "inDegrees");
+    let expr_prop = if in_degrees {
+        "degreesExpr"
+    } else {
+        "radiansExpr"
+    };
+    let measure = match prop_cell(r.doc, c, expr_prop) {
+        Some(cell) if !r.cell(cell).is_nan() => r.doc.math_latex(cell),
+        _ => {
+            let name = if in_degrees { "degrees" } else { "radians" };
+            match prop_cell(r.doc, c, name) {
+                None => format_number_decimals(f64::NAN, decimals),
+                Some(cell) => {
+                    if r.missing_cell(cell) {
+                        BLANK.into()
+                    } else {
+                        format_number_decimals(r.cell(cell), decimals)
+                    }
+                }
+            }
+        }
+    };
+    props([(
+        "latex",
+        if in_degrees {
+            format!("{measure}^\\circ")
+        } else {
+            measure
+        }
+        .into(),
+    )])
+}
+
+fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
+    if !r.in_graph {
+        let (x, y) = (r.num(c, "x"), r.num(c, "y"));
+        return props([
+            (
+                "latex",
+                format!("\\left( {}, {} \\right)", math_number(x), math_number(y)).into(),
+            ),
+            ("renderMode", "inline".into()),
+        ]);
+    }
+    props([
+        (
+            "numericalEndpoints",
+            json!([
+                [r.num(c, "tailX"), r.num(c, "tailY")],
+                [r.num(c, "headX"), r.num(c, "headY")]
+            ]),
+        ),
+        ("draggable", r.bool(c, "draggable").into()),
+        ("headDraggable", r.bool(c, "headDraggable").into()),
+        ("tailDraggable", r.bool(c, "tailDraggable").into()),
+    ])
+}
+
+/// The contracts of the graph types, by tag.
+pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
+    let with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
+        props: Some(props),
+        ..Contract::default()
+    };
+    let bare_with = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
+        props: Some(props),
+        no_children: true,
+        ..Contract::default()
+    };
+    let curve = || Contract {
+        name_of: Some(curve_name),
+        props: Some(curve_props),
+        no_children: true,
+        ..Contract::default()
+    };
+    let line = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
+        name: Some("line"),
+        props: Some(props),
+        ..Contract::default()
+    };
+    let point_named = |props: fn(&mut Reader<'_>, CompIdx) -> Props| Contract {
+        name: Some("point"),
+        props: Some(props),
+        ..Contract::default()
+    };
+    vec![
+        (
+            "graph",
+            Contract {
+                graph: true,
+                props: Some(|r, c| {
+                    // Its axes' labels: the last `<xLabel>` and `<yLabel>`
+                    // child, written as a `<label>` is, and where they sit
+                    // (#3344), as the bridge sends them.
+                    let (x_label, x_latex) = super::inputs::axis_label(r, c, "xLabel");
+                    let (y_label, y_latex) = super::inputs::axis_label(r, c, "yLabel");
+                    props([
+                        ("xMin", r.num(c, "xmin").into()),
+                        ("xMax", r.num(c, "xmax").into()),
+                        ("yMin", r.num(c, "ymin").into()),
+                        ("yMax", r.num(c, "ymax").into()),
+                        ("xLabel", x_label.into()),
+                        ("xLabelHasLatex", x_latex.into()),
+                        ("yLabel", y_label.into()),
+                        ("yLabelHasLatex", y_latex.into()),
+                        ("xLabelPosition", r.text(c, "xLabelPosition").into()),
+                        ("yLabelPosition", r.text(c, "yLabelPosition").into()),
+                        ("yLabelAlignment", r.text(c, "yLabelAlignment").into()),
+                    ])
+                }),
+                ..Contract::default()
+            },
+        ),
+        ("point", with(point_props)),
+        ("line", line(line_props)),
+        ("bestFitLine", line(line_props)),
+        (
+            "equilibriumLine",
+            line(|r, c| {
+                let mut out = line_props(r, c);
+                if r.in_graph {
+                    out.insert("dashed".into(), (!r.bool(c, "stable")).into());
+                    out.insert(
+                        "switchable".into(),
+                        flag_or(r.doc, c, "switchable", false).into(),
+                    );
+                }
+                out
+            }),
+        ),
+        (
+            "lineSegment",
+            with(|r, c| {
+                if !r.in_graph {
+                    return Props::new();
+                }
+                let [p1, p2] = line_points(r, c);
+                props([
+                    ("numericalEndpoints", json!([p1, p2])),
+                    ("draggable", r.bool(c, "draggable").into()),
+                    ("endpointsDraggable", r.bool(c, "endpointsDraggable").into()),
+                ])
+            }),
+        ),
+        (
+            "circle",
+            with(|r, c| {
+                if !r.in_graph {
+                    return Props::new();
+                }
+                let mut out = props([
+                    ("numericalCenter", json!([r.num(c, "cx"), r.num(c, "cy")])),
+                    ("numericalRadius", r.num(c, "radius").into()),
+                ]);
+                if flag_or(r.doc, c, "filled", false) {
+                    out.insert("filled".into(), true.into());
+                }
+                out
+            }),
+        ),
+        ("polygon", bare_with(polygon_props)),
+        // A polygon that is not closed (ADR 0075).
+        ("polyline", bare_with(polygon_props)),
+        ("triangle", bare_with(polygon_props)),
+        ("rectangle", bare_with(polygon_props)),
+        ("regularPolygon", bare_with(polygon_props)),
+        // Its labels, in order, beside the graph's curves in order.
+        (
+            "legend",
+            bare_with(|r, c| {
+                let elements: Vec<Value> = children_of_type(r.doc, c, "label")
+                    .into_iter()
+                    .map(|l| {
+                        json!({
+                            "swatchType": "line",
+                            "label": { "value": r.doc.rendered_text(l), "hasLatex": false },
+                        })
+                    })
+                    .collect();
+                props([("legendElements", elements.into())])
+            }),
+        ),
+        ("function", curve()),
+        ("derivative", curve()),
+        ("clampFunction", curve()),
+        ("wrapFunctionPeriodic", curve()),
+        ("parabola", curve()),
+        ("piecewiseFunction", curve()),
+        (
+            "curve",
+            Contract {
+                name_of: Some(curve_name),
+                props: Some(plane_curve_props),
+                no_children: true,
+                ..Contract::default()
+            },
+        ),
+        (
+            "equilibriumCurve",
+            Contract {
+                name_of: Some(curve_name),
+                props: Some(|r, c| {
+                    if !r.in_graph {
+                        return Props::new();
+                    }
+                    let mut out = plane_curve_props(r, c);
+                    out.insert("dashed".into(), (!r.bool(c, "stable")).into());
+                    out.insert(
+                        "switchable".into(),
+                        flag_or(r.doc, c, "switchable", false).into(),
+                    );
+                    out
+                }),
+                no_children: true,
+                ..Contract::default()
+            },
+        ),
+        (
+            "ray",
+            with(|r, c| {
+                if !r.in_graph {
+                    return Props::new();
+                }
+                props([
+                    (
+                        "numericalEndpoint",
+                        json!([r.num(c, "endpointX"), r.num(c, "endpointY")]),
+                    ),
+                    (
+                        "numericalThroughpoint",
+                        json!([r.num(c, "throughX"), r.num(c, "throughY")]),
+                    ),
+                ])
+            }),
+        ),
+        ("vector", with(vector_props)),
+        ("angle", bare_with(angle_props)),
+        (
+            "equilibriumPoint",
+            point_named(|r, c| {
+                let open = r.in_graph && !r.bool(c, "stable");
+                flagged_point(r, c, open)
+            }),
+        ),
+        (
+            "endpoint",
+            point_named(|r, c| {
+                let open = r.in_graph && r.bool(c, "open");
+                flagged_point(r, c, open)
+            }),
+        ),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_equation_is_written_from_its_two_points() {
+        assert_eq!(
+            line_equation_latex([0.0, 0.0], [1.0, 1.0], None),
+            "0 = -x + y"
+        );
+        assert_eq!(
+            line_equation_latex([0.0, 2.0], [1.0, 2.0], Some("s, t")),
+            "0 = t - 2"
+        );
+        assert_eq!(
+            line_equation_latex([1.0, 1.0], [1.0, 1.0], None),
+            BLANK,
+            "two equal points make no line"
+        );
+        assert_eq!(
+            line_equation_latex([0.0, 0.0], [3.0, 1.5], None),
+            "0 = -1.5 x + 3 y"
+        );
+    }
+}

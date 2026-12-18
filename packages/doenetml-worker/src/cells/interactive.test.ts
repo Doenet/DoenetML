@@ -58,7 +58,10 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
     },
     slider: { changeValue: [{ value: 4 }] },
     numberInput: { updateValue: [{ value: 3 }] },
-    mathInput: { updateValue: [{ text: "3" }] },
+    mathInput: {
+        updateValue: [{ text: "3" }],
+        updateRawValue: [{ rawRendererValue: "\\frac{1}{2}" }],
+    },
     hint: { toggle: [{ open: true }], revealHint: [{}], closeHint: [{}] },
     answer: { submitAnswer: [{}] },
     triggerSet: { triggerActions: [{}] },
@@ -804,6 +807,50 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
 
         act("mathInput", "mi", "updateValue", {});
         expect(props("mi").text).toBe("x");
+    });
+
+    // #3359: MathQuill's LaTeX, parsed by the core with the input's
+    // options. While the student types, the field is sent back what was
+    // typed; once entered, the value's own LaTeX.
+    it("a math input takes LaTeX as typed and enters it", async () => {
+        const bridge = await loadCellsDocument(
+            normalizeDocumentDast(
+                lezerToDast(
+                    `<mathInput name="mi" prefill="x"/><mathInput name="n" bindValueTo="$k"/><number name="k">1</number>`,
+                ),
+            ),
+        );
+        const elements = () => bridge.flatDast().elements as any[];
+        const idOf = (name: string) =>
+            bridge._idByComponent.get(bridge.core.resolve_path(name))!;
+        const props = (name: string) => elements()[idOf(name)].data.props;
+        const act = (
+            name: string,
+            actionName: string,
+            args: Record<string, unknown>,
+        ) =>
+            bridge.dispatch({
+                component: "mathInput",
+                actionName,
+                componentIdx: idOf(name),
+                args,
+            });
+        act("mi", "updateRawValue", { rawRendererValue: "\\frac{1}{" });
+        // Half typed: the field keeps it, the expression is the blank.
+        expect(props("mi").rawRendererValue).toBe("\\frac{1}{");
+        act("mi", "updateRawValue", { rawRendererValue: "\\frac{1}{2}" });
+        expect(props("mi").rawRendererValue).toBe("\\frac{1}{2}");
+        expect(props("mi").text).toBe("1/2");
+        act("mi", "updateValue", {});
+        expect(props("mi").text).toBe("1/2");
+        expect(props("mi").rawRendererValue).toBe(
+            props("mi").immediateValueLatex,
+        );
+
+        // Bound to a number: the number typed, on Enter.
+        act("n", "updateRawValue", { rawRendererValue: "5" });
+        act("n", "updateValue", {});
+        expect(props("n").text).toBe("5");
     });
 
     it("a circuit's first box holds 1 and is disabled", async () => {

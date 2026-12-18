@@ -233,10 +233,15 @@ async function checkSavedState({
         }
     }
 
+    // The JavaScript core records the variant in `generatedVariantString`;
+    // the cells core, as `variantIndex`.
     let savedVariantIndex: unknown;
     try {
         const coreInfo = JSON.parse(state.coreInfo);
-        savedVariantIndex = JSON.parse(coreInfo.generatedVariantString).index;
+        savedVariantIndex =
+            typeof coreInfo.variantIndex === "number"
+                ? coreInfo.variantIndex
+                : JSON.parse(coreInfo.generatedVariantString).index;
     } catch (e) {
         throw new HeadlessError(
             "invalidState",

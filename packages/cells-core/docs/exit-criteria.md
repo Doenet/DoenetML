@@ -27,7 +27,7 @@ added once the count reaches zero.
 ## 2. Nothing an author can write is silently missing
 
 - **Tags:** every author-facing tag in the 0.8 schema is supported, or listed as
-  removed in 0.8 with a reason (#2865, #2980).
+  removed in 0.8 with a reason (#2865, #2980), in [removed-in-0.8.md](removed-in-0.8.md).
 - **Properties and attributes:** the property/attribute probe (#2981) reports no
   unexplained gap. Each schema property and attribute of a supported tag exists in
   the cells core with the same meaning, or is an accepted divergence from (1).
