@@ -210,8 +210,17 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             bare("br"),
             bare("hr"),
             plain("div"),
-            // A page (ADR 0058): on screen a block around its children.
-            named("page", "div"),
+            // A page (ADR 0058): on screen a block around its children,
+            // which says it is a page for a printout's layout (PreTeXt
+            // export lays pages out as a worksheet's).
+            (
+                "page",
+                Contract {
+                    name: Some("div"),
+                    props: Some(|_, _| props([("page", true.into())])),
+                    ..Contract::default()
+                },
+            ),
             plain("pre"),
             plain("blockQuote"),
             (

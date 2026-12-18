@@ -22,6 +22,22 @@ export type ApiFlatDast = {
     >;
 };
 
+/** What of the core API (`@doenet/doenetml-core`'s `DoenetCore`, ADR
+ * 0120) the export uses, declared here so this package doesn't depend on
+ * the core: a document loaded from source with the viewer flags, and its
+ * flat DAST. */
+export type ApiCore = {
+    createDocument(): {
+        load(input: {
+            source: string;
+            variantIndex?: number;
+            flags?: Record<string, unknown>;
+        }): { ok: boolean; diagnostics?: { message: string }[] };
+        getFlatDast(): ApiFlatDast;
+        dispose(): void;
+    };
+};
+
 /**
  * The core API's flat DAST as the PreTeXt renderers read one: its elements
  * in an array by id, each with the (empty) `attributes` the current core's
