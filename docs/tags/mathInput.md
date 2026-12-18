@@ -538,8 +538,8 @@ a comma left in makes a list, which a plain input takes as a blank (LISTS-1.7). 
 
 ```yaml case
 name: removeStrings takes text out before the entry is read
-doenetML: <mathInput name="mi1" removeStrings=","/><mathInput name="mi2" removeStrings="$ %"/><mathInput name="mi3" removeStrings=", $ % dx"/><p name="p">$mi2</p>
-expect: { shows: "[] [] [] ＿" }
+doenetML: <mathInput name="mi1" removeStrings=","/><mathInput name="mi2" removeStrings="$ %"/><mathInput name="mi3" removeStrings=", $ % dx"/><p name="p">$mi2</p><p name="q">$mi3</p>
+expect: { shows: "[] [] [] ＿ ＿" }
 steps:
     - do: typeMath
       name: mi1
@@ -563,8 +563,8 @@ steps:
       name: mi3
       value: '\$34,000\%dx'
       expect:
-          references:
-              - { ref: $mi3, value: 34000 }
+          showsOf:
+              - { name: q, shows: "34000" }
     - do: typeMath
       name: mi2
       value: "$5"
@@ -583,7 +583,7 @@ expectedFailures:
             - "after step 1 (typeMath): $mi1 is"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): $mi2 is"
-            - "after step 4 (typeMath): $mi3 is"
+            - "after step 4 (typeMath): q shows"
             - "after step 5 (typeMath): p shows"
 ```
 
@@ -1675,10 +1675,10 @@ expectedFailures:
 name: a prefill earns credit as entered, and entering it again isn't a change
 doenetML: |
     <answer name="ans"><mathInput name="mi" prefillLatex="\$10" removeStrings="$"/><award>10</award></answer>
-    <p name="p">$mi.valueChanged</p>
+    <p name="p">$mi.valueChanged $mi</p>
 expect:
     showsOf:
-        - { name: p, shows: "false" }
+        - { name: p, shows: "false 10" }
 steps:
     - do: submit
       name: ans
@@ -1690,9 +1690,7 @@ steps:
       value: '\$10'
       expect:
           showsOf:
-              - { name: p, shows: "false" }
-          references:
-              - { ref: $mi, value: 10 }
+              - { name: p, shows: "false 10" }
 expectedFailures:
     cells:
         ref: "#2996"
@@ -1702,7 +1700,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" prefillLatex'
             - "after step 1 (submit): $ans.creditAchieved is"
             - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): $mi is"
 ```
 
 ### mathInput.function-names: the editor's function names, with a warning at an entry that isn't one
