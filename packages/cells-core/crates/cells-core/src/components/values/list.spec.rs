@@ -24,6 +24,22 @@ spec! {
         expect { "l.numItems" = 2, "l.x2" = 3 }
     }
 
+    case "every comma separates two entries (LISTS-1.6)" {
+        doenet r#"<list name="l" type="text">a,,b</list><list name="m" type="text">a, b,</list>"#;
+        expect { "l.numItems" = 3, "m.numItems" = 3 }
+    }
+
+    case "a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6)" {
+        doenet r#"<math name="a">2</math><list name="l">2$a 2 $a</list><number name="n">$l[1]</number>"#;
+        expect { "l.numItems" = 3, "n.value" = 4 }
+    }
+
+    case "brackets that don't balance are ignored, with a warning (LISTS-1.6)" {
+        doenet r#"<list name="l">(1, 2</list>"#;
+        diagnostics["doenet-i0058"]
+        expect { "l.numItems" = 2 }
+    }
+
     // ADR 0041 decision 5: a string made in the tick (ADR 0053).
     case "its text is its entries joined" {
         doenet r#"<list type="text" name="tl">apple banana</list>

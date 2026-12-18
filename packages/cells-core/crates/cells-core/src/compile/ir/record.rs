@@ -970,6 +970,20 @@ impl Reader<'_> {
             &def.children,
             self.dast.str(node),
         )?;
+        // A list whose brackets don't balance is split as if it had none
+        // (LISTS-1.6): a warning at the list, an info in a list of texts,
+        // where such text is valid and often meant (`a) apple`).
+        if self.dast.str(node) == "list"
+            && def.children.kind == ChildrenKind::List
+            && !brackets_balance(self.dast, self.dast.children(node))
+        {
+            let message = "the brackets in this list don't balance, so they are ignored in splitting it into entries";
+            if component_type.tag() == "textList" {
+                ar.warn(node, "doenet-i0058", message);
+            } else {
+                ar.warn_as_warning(node, "doenet-i0058", message);
+            }
+        }
         Ok(record)
     }
 
@@ -1191,6 +1205,18 @@ impl Reader<'_> {
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
+        // Brackets that don't balance are ignored for the whole list
+        // (LISTS-1.6), with a diagnostic at the list (`parse_node_record`).
+        let balanced = brackets_balance(d, nodes);
+        let step = |c: char, depth: &mut i32| {
+            if balanced {
+                match c {
+                    '(' | '[' | '{' => *depth += 1,
+                    ')' | ']' | '}' => *depth -= 1,
+                    _ => {}
+                }
+            }
+        };
         // A comma outside brackets separates the entries, and then only a
         // comma does (`x + 1, y` is two); else the spaces do.
         let commas = {
@@ -1200,11 +1226,7 @@ impl Reader<'_> {
                 .filter(|&&n| d.kind(n) == NodeKind::Text)
                 .flat_map(|&n| d.str(n).chars())
                 .any(|c| {
-                    match c {
-                        '(' | '[' | '{' => depth += 1,
-                        ')' | ']' | '}' => depth -= 1,
-                        _ => {}
-                    }
+                    step(c, &mut depth);
                     c == ',' && depth <= 0
                 })
         };
@@ -1234,26 +1256,41 @@ impl Reader<'_> {
             }
             piece.clear();
         }
+        // With commas, every comma separates two entries, so one with
+        // nothing written between is an empty entry (LISTS-1.6): whether an
+        // element has been read since the last comma.
+        let mut element_since = false;
+        let empty_entry = |frags: &[PieceFrag], piece: &str, element_since: bool| {
+            commas && !element_since && frags.is_empty() && piece.trim().is_empty()
+        };
         for &n in nodes {
             match d.kind(n) {
                 NodeKind::Text => {
                     for c in d.str(n).chars() {
-                        match c {
-                            '(' | '[' | '{' => depth += 1,
-                            ')' | ']' | '}' => depth -= 1,
-                            _ => {}
-                        }
+                        step(c, &mut depth);
                         let at_top = depth <= 0;
                         if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
+                            if empty_entry(&frags, &piece, element_since) {
+                                pieces.push(ListPiece::Text(String::new()));
+                            }
+                            element_since = false;
                             end(&mut frags, &mut piece, &mut pieces);
                         } else {
                             piece.push(c);
                         }
                     }
                 }
+                // A reference with spaces around it is an entry of its own;
+                // one beside text is part of that text's entry (`2$a` is
+                // one, LISTS-1.6); two side by side are two (`$a$b`, each
+                // an operand of its own).
                 NodeKind::Macro if depth <= 0 && !commas => {
-                    end(&mut frags, &mut piece, &mut pieces);
-                    pieces.push(ListPiece::Reference(self.plan_ref(ar, t, scope, n)?));
+                    if piece.is_empty() {
+                        end(&mut frags, &mut piece, &mut pieces);
+                    } else {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
                 }
                 NodeKind::Macro => {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
@@ -1273,6 +1310,7 @@ impl Reader<'_> {
                         return Err(Error::MathListInList(items.join(", ")));
                     }
                     pieces.push(ListPiece::Element(self.plan_child_elem(ar, t, n)?));
+                    element_since = true;
                 }
                 NodeKind::Element => {
                     return Err(Error::Unsupported(format!(
@@ -1283,6 +1321,9 @@ impl Reader<'_> {
                 }
                 _ => {}
             }
+        }
+        if empty_entry(&frags, &piece, element_since) {
+            pieces.push(ListPiece::Text(String::new()));
         }
         end(&mut frags, &mut piece, &mut pieces);
         Ok(pieces)
@@ -1651,6 +1692,29 @@ impl Reader<'_> {
             AttrKind::After(_) => AttrValue::Bool(true),
         })
     }
+}
+
+/// Whether the brackets in the text of `nodes` balance: no closer before
+/// its opener, and every opener closed, any closer closing any opener.
+fn brackets_balance(d: &Dast, nodes: &[NodeId]) -> bool {
+    let mut depth = 0i32;
+    for c in nodes
+        .iter()
+        .filter(|&&n| d.kind(n) == NodeKind::Text)
+        .flat_map(|&n| d.str(n).chars())
+    {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth < 0 {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    depth == 0
 }
 
 /// The parse of children into the record, each kind against a type that
