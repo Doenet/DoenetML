@@ -2219,12 +2219,6 @@ steps:
       name: Q
       to: [3, 4]
       expect: { shows: "[graph] [graph] (1,2) (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the copy is fixed by its source's graph: the drag is refused"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case

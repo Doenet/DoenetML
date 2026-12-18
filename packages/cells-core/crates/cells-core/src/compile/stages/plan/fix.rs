@@ -169,6 +169,7 @@ impl<'a> Planning<'a> {
         let name = HOLD_PROPS[k];
         let row = self.rd.own_row(t, e);
         let (node, extend, cloned) = (row.node, row.extend, row.cloned);
+        let unlinked = row.copy.unlinked();
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
         {
@@ -202,6 +203,13 @@ impl<'a> Planning<'a> {
         let referent = planned.extend.or(extend);
         let of_referent = match referent {
             _ if !is_absent(&given) => Some(given),
+            // A copy (`copy="$P"`) takes what its source writes, nothing
+            // from where the source sits (INHERITANCE-1.7): a point fixed
+            // only by its graph gives a copy that drags.
+            Some(p) if unlinked => match self.written_flag(t, p, name)? {
+                Some(written) => written,
+                None => self.referent_flag(t, p, name)?,
+            },
             Some(p) => self.referent_flag(t, p, name)?,
             None => None,
         };
@@ -222,6 +230,47 @@ impl<'a> Planning<'a> {
             (None, None) if self.flags_named[k] => Source::given(0.0),
             (None, None) => Source::constant(0.0),
         })
+    }
+
+    /// Flag `name` as the element `p` names writes it, for a copy of it
+    /// planned from template `t`: `Some(None)` when it writes none, the
+    /// flag it writes when it does. None where that is not known here (a
+    /// referent in another template, or what `p` names is no element),
+    /// for [`Self::referent_flag`] to decide.
+    fn written_flag(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Option<Source>>> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.names_nothing() || names_a_flag(plan) || plan.hops != 0 {
+            return Ok(None);
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return Ok(None);
+        };
+        if rt != t {
+            return Ok(None);
+        }
+        let row = self.rd.referent_row(rt, re);
+        if row.node == NodeId::NONE || row.extend.is_some() {
+            return Ok(None);
+        }
+        let Some(attr) = self.rd.dast.attr(row.node, name) else {
+            return Ok(Some(None));
+        };
+        if self.is_attr_expression(attr) {
+            return Ok(None);
+        }
+        let giver = Giver {
+            t: rt,
+            e: re,
+            row,
+            attr,
+            hops: 0,
+        };
+        Ok(Some(Some(self.giver_flag(giver, name)?)))
     }
 
     /// Flag `name` of what `p` names, the referent of a copy: its flag of
@@ -289,6 +338,32 @@ impl<'a> Planning<'a> {
         }
         let around = self.rd.nearest_attr(t, e, name, true).map(literal);
         let of_referent = match row.extend {
+            // A copy takes only what its source writes (INHERITANCE-1.7).
+            Some(p) if row.copy.unlinked() && !names_a_flag(&self.ar.refs[p.index()]) => {
+                let plan = &self.ar.refs[p.index()];
+                if plan.names_nothing() {
+                    None
+                } else {
+                    let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+                    let source = self.rd.referent_row(rt, re);
+                    if source.extend.is_some() {
+                        return None;
+                    }
+                    match (source.node != NodeId::NONE)
+                        .then(|| self.rd.dast.attr(source.node, name))
+                        .flatten()
+                    {
+                        Some(attr) => Some(literal(Giver {
+                            t: rt,
+                            e: re,
+                            row: source,
+                            attr,
+                            hops: 0,
+                        })),
+                        None => None,
+                    }
+                }
+            }
             Some(p) if depth < 32 && !names_a_flag(&self.ar.refs[p.index()]) => {
                 let plan = &self.ar.refs[p.index()];
                 if plan.names_nothing() {
