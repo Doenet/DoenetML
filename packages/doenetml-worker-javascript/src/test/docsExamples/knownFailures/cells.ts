@@ -2068,7 +2068,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: <answer caseInsensitiveMatch> (1)
     "reference/answer2b.mdx#1913393085": {
-        ref: "#2990",
+        ref: "#3640",
         reason: "cells-unsupported: unsupported: <answer caseInsensitiveMatch>",
     },
     // error cells-unsupported: unsupported: a <…> naming other than an input or a point, number, boolean or math (1)

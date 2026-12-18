@@ -417,7 +417,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/textInput.mdx#6cc66ec05f": {
-            ref: "#2995, #2990",
+            ref: "#2995, #3640",
             reason: "forAnswer on a text input and caseInsensitiveMatch on an answer are unsupported: error boxes, and no submission",
             fails: [
                 "after the load: shows",
