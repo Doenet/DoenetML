@@ -31,8 +31,6 @@ impl Outlining<'_> {
         // reach keeps it; a conditionalContent's own body does not (ADR
         // 0096).
         let mut keeps_blank: Vec<bool> = Vec::new();
-        // The cases and else that carry a name, which names nothing.
-        let mut named_cases: Vec<NodeId> = Vec::new();
         // Each option's `selectForVariants` (ADR 0085).
         let mut for_variants: Vec<Vec<String>> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
@@ -72,9 +70,6 @@ impl Outlining<'_> {
                     NodeKind::Other => {}
                     NodeKind::Element if reactive && matches!(d.str(n), "case" | "else") => {
                         branches.push((d.attr(n, "condition"), self.branch_body(n), 1.0));
-                        if d.attr(n, "name").is_some() {
-                            named_cases.push(n);
-                        }
                         branch_keys.push(branch_key(n));
                         keeps_blank.push(self.blank_receiver);
                     }
@@ -108,19 +103,9 @@ impl Outlining<'_> {
             return Err(Error::Unsupported(format!("<{tag}> with no branches")));
         }
         // A case is made by its choice, not an element a name reaches: its
-        // name keys its saved state (ADR 0017) and names no component. The
-        // current core names it (`$c.conditionSatisfied`, an extend of
-        // it), so this core says it does not rather than ignore it.
-        for n in named_cases {
-            let what = d.str(n).to_string();
-            self.ar.warn(
-                n,
-                "cells-unsupported",
-                &format!(
-                    "a reference to a <{what}> by its name is not supported in this core: the name keeps its saved state across edits but names no component; name what is inside it and reference that through the <{tag}>"
-                ),
-            );
-        }
+        // name keys its saved state (ADR 0017) and names no component. A
+        // reference to it is the error, where it is written
+        // (`doenet-e0061`); the name alone says nothing.
         // A literal `numToSelect` is known here, for a reference to the
         // one option a select picks (`$s.x`); any other is planned with
         // the choice and evaluated by the check, which also checks the
