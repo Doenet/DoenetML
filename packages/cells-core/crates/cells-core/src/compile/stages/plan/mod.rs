@@ -210,7 +210,10 @@ impl<'a> Planning<'a> {
                 Some(e) => self.rd.child_scope(pt, e),
                 None => ROOT_SCOPE,
             };
-            let planned = self.rd.plan_ref(&mut self.ar, pt, scope, m);
+            let planned = self
+                .rd
+                .plan_ref(&mut self.ar, pt, scope, m)
+                .map(|p| self.rd.read_chosen_value(&mut self.ar, pt, p));
             let planned = match origin {
                 Some((.., mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
                 None => planned,

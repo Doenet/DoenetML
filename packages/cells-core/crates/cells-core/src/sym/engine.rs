@@ -994,6 +994,28 @@ impl Engine {
         self.push(e)
     }
 
+    /// The list of the expressions `hs`, in order, each of those `lists`
+    /// marks (bit `i` for `hs[i]`) a list value whose items join (ADR 0041
+    /// decision 5's `mergeMathLists`), none for a blank one, an empty
+    /// list's: `$l 4` read as a list's new value is `$l`'s items and then
+    /// 4 (ACTIONS-1.4). Each other is one item.
+    pub fn joined_list(&mut self, hs: &[Handle], lists: u64) -> Handle {
+        let mut items = Vec::with_capacity(hs.len());
+        for (k, &h) in hs.iter().enumerate() {
+            let e = &self.exprs[h.index()];
+            if k < 64 && lists >> k & 1 == 1 {
+                match Self::list_items(e) {
+                    Some(xs) => items.extend_from_slice(xs),
+                    None if self.is_blank(h) => {}
+                    None => items.push(e.clone()),
+                }
+            } else {
+                items.push(e.clone());
+            }
+        }
+        self.push(Expr::Seq(me::expr::SeqKind::List, items))
+    }
+
     /// The tuple of the expressions `hs`, in order: a `<math>` written as
     /// a tuple, of its entries (ADR 0064 §1).
     pub fn list(&mut self, hs: &[Handle]) -> Handle {

@@ -547,12 +547,14 @@ has no definition to paste (COPIES-1.5).
 **Exceptions.** `initialValue` is only on the value tags `<number>`, `<integer>`, `<math>`, `<text>`
 and `<boolean>`, not on graphical objects; there, copy the value (`copy="$P.value"`, or a property
 such as `.x`). With content, `copy` or `extend`, which give the value too, `initialValue` is an error.
+An input's `prefill` isn't read once: the input follows it until the reader enters a value
+(INTERACTION-1.1).
 
 **Why.** A module tested with a literal or its default works either way, and fails or reaches
 outside itself once a caller passes a reference; `initialValue` and copying the value avoid both,
 and `initialValue` says what the author means, whatever `x0` is written as.
 
-**Related.** COPIES-1.5, COPIES-1.6, PLACEMENT-1.3, INTERACTION-1.3.
+**Related.** COPIES-1.5, COPIES-1.6, PLACEMENT-1.3, INTERACTION-1.1, INTERACTION-1.3.
 
 **Status.** Known violations: #3244 (`initialValue` is not implemented).
 
@@ -821,12 +823,6 @@ expect: { shows: "(1, 2) (3, 4)" }
 name: a list adds the entries written inside its copy
 doenetML: <list name="l">1 2</list><list copy="$l">3 4</list>
 expect: { shows: "1, 2 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a list's copy given entries replaces the source's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1064,12 +1060,6 @@ an error at load that names the mismatch.
 name: a copy as a related type converts
 doenetML: <number name="n">3</number><text copy="$n"/>
 expect: { shows: 3 3 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'a text copy of a number shows "name"'
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

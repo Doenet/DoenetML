@@ -607,13 +607,6 @@ expectedFailures:
 name: an empty group shows nothing by reference
 doenetML: <group name="g"></group><p>[$g]</p>
 expect: { shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a whole <group> is an error: cannot copy a <group>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -1037,12 +1030,6 @@ expect:
     shows: (3, 4)
     diagnostics:
         - { level: warning, marks: '<point x="3" y="4">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning for content the attributes override entirely"
-        fails:
-            - 'after the load: no warning at "<point x=\"3\" y=\"4\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -1052,12 +1039,6 @@ expect:
     shows: (3, 4)
     diagnostics:
         - { level: warning, marks: '<point coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning for content the attributes override entirely"
-        fails:
-            - 'after the load: no warning at "<point coords=\"(3,4)\">(5,6)</point>"'
 ```
 
 ```yaml case

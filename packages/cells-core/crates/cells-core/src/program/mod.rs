@@ -954,8 +954,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
         }
-        SymKind::Tuple { kinds, .. } | SymKind::ListOf { kinds, .. } => {
-            let list = matches!(kind, SymKind::ListOf { .. });
+        SymKind::Tuple { kinds, .. }
+        | SymKind::ListOf { kinds, .. }
+        | SymKind::ListJoin { kinds, .. } => {
             let hs: Vec<Handle> = inputs
                 .iter()
                 .enumerate()
@@ -970,10 +971,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
-            out[0] = if list {
-                engine.list(&hs)
-            } else {
-                engine.tuple(&hs)
+            out[0] = match kind {
+                SymKind::ListOf { .. } => engine.list(&hs),
+                SymKind::ListJoin { lists, .. } => engine.joined_list(&hs, lists),
+                _ => engine.tuple(&hs),
             }
             .to_value();
         }
@@ -1060,33 +1061,43 @@ fn run_text(
         }
         SymKind::Order { n, kinds } => {
             let n = n as usize;
-            // Every input's number, when each is one: a number by kind, an
-            // expression by what it evaluates to.
-            let numbers: Option<Vec<f64>> = (0..n)
-                .map(|i| match kind_at(kinds, i) {
-                    KIND_TEXT => None,
-                    KIND_MATH => {
-                        let x = handle(v(i)).map_or(f64::NAN, |h| engine.evaluate(h, None));
-                        (!x.is_nan()).then_some(x)
-                    }
-                    _ => Some(v(i)),
-                })
-                .collect();
             let mut order: Vec<usize> = (0..n).collect();
-            match numbers {
-                Some(x) => order.sort_by(|&a, &b| {
-                    let (a, b) = (x[a], x[b]);
-                    a.is_nan()
+            let t = texts.as_deref();
+            if (0..n).any(|i| kind_at(kinds, i) == KIND_TEXT) {
+                // A text among them: every one by its text.
+                let words: Vec<String> = (0..n)
+                    .map(|i| texts::compare_text(engine, t, kind_at(kinds, i), v(i)))
+                    .collect();
+                order.sort_by(|&a, &b| words[a].cmp(&words[b]));
+            } else {
+                // Numbers and maths (LISTS-2.5): those with a numerical
+                // value first, by value, a NaN number after them; those
+                // without, after all of them, by their text.
+                let value: Vec<Option<f64>> = (0..n)
+                    .map(|i| match kind_at(kinds, i) {
+                        KIND_MATH => {
+                            let x = handle(v(i)).map_or(f64::NAN, |h| engine.evaluate(h, None));
+                            (!x.is_nan()).then_some(x)
+                        }
+                        _ => Some(v(i)),
+                    })
+                    .collect();
+                let words: Vec<Option<String>> = (0..n)
+                    .map(|i| {
+                        value[i]
+                            .is_none()
+                            .then(|| texts::compare_text(engine, t, kind_at(kinds, i), v(i)))
+                    })
+                    .collect();
+                order.sort_by(|&a, &b| match (value[a], value[b]) {
+                    (Some(a), Some(b)) => a
+                        .is_nan()
                         .cmp(&b.is_nan())
-                        .then(a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal))
-                }),
-                None => {
-                    let t = texts.as_deref();
-                    let words: Vec<String> = (0..n)
-                        .map(|i| texts::compare_text(engine, t, kind_at(kinds, i), v(i)))
-                        .collect();
-                    order.sort_by(|&a, &b| words[a].cmp(&words[b]));
-                }
+                        .then(a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) => words[a].cmp(&words[b]),
+                });
             }
             for (o, k) in out.iter_mut().zip(order) {
                 *o = (k + 1) as f64;

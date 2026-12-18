@@ -114,6 +114,7 @@ expect:
 
 The `<booleanInput>{:dn}` component is false initially by default. 
 Use the `prefill` attribute set to true to reverse this behavior.
+A `prefill` that is a reference, such as `prefill="$a"{:dn}`, is followed until the user checks or unchecks the box: if `a` changes first, the `<booleanInput/>{:dn}` changes with it.
 
 ---
 

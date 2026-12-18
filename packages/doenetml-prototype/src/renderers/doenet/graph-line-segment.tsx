@@ -15,10 +15,11 @@ import {
     useGraphObjects,
     xy,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type LineSegmentData = {
-    props: {
+    props: GraphLabelProps & {
         /** The segment's two endpoints. */
         numericalEndpoints: [[number, number], [number, number]];
         /** Whether a drag may move the whole segment (ADR 0070); true
@@ -101,6 +102,7 @@ export const LineSegmentInGraph: BasicComponent<LineSegmentData> = ({
             setCoords(point2, x2, y2);
             refresh(segment);
         },
+        label: { of: (made) => made.segment, kind: "line", color: LINE_COLOR },
     });
     return null;
 };

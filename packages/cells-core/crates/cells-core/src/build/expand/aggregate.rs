@@ -312,6 +312,20 @@ impl AggregateTree for Builder<'_> {
         matches!(self.sources[s.index()], BuiltSource::Const(v) if v != 0.0)
     }
 
+    fn const_of(&self, c: CompIdx, prop: usize) -> Option<f64> {
+        let s = self.slot(c, prop);
+        if Some(s) == self.elided {
+            return match self.plan_props(c).and_then(|props| props.get(prop)) {
+                Some(Source::Leaf(Leaf::Const(v))) => Some(*v),
+                _ => None,
+            };
+        }
+        match self.sources[s.index()] {
+            BuiltSource::Const(v) => Some(v),
+            _ => None,
+        }
+    }
+
     fn follows_counts_of(&self, c: CompIdx) -> bool {
         self.follows_counts.contains(&c)
     }
