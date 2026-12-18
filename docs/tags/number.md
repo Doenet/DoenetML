@@ -442,8 +442,9 @@ expectedFailures:
 **Statement.** A `<number convertBoolean>` whose whole content is one boolean is `1` or `0`
 (VALUES-1.4), and an input bound to it changes the boolean: `1` makes it `true`, `0` makes it
 `false`. Any other value is refused: the input snaps back, and nothing changes (INTERACTION-1.1). A
-fixed one takes no change (INHERITANCE-1.1). A formula with no boolean in it has nothing for
-`convertBoolean` to count, so it runs backward as it does without it (INTERACTION-1.3):
+fixed one takes no change (INHERITANCE-1.1), and an input bound to it is a warning at the input, as
+any binding that can never write is (INTERACTION-1.1). A formula with no boolean in it has nothing
+for `convertBoolean` to count, so it runs backward as it does without it (INTERACTION-1.3):
 `<number convertBoolean>$n0+3</number>` given `1000` makes `n0` 997.
 
 ```yaml case
