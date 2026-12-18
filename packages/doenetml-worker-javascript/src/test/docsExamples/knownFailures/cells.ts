@@ -2076,11 +2076,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3412",
         reason: "cells-unsupported: unsupported: a <considerAsResponses> naming other than an input or a point, number, boolean or math",
     },
-    // error cells-unsupported: unsupported: a list's new value of text and references: write the list it is and reference it (1)
-    "reference/updateValue.mdx#14b019e0c6": {
-        ref: "#3163",
-        reason: "cells-unsupported: unsupported: a list's new value of text and references: write the list it is and reference it",
-    },
     // error cells-unsupported: unsupported: a text value ($…) inside math (1)
     "reference/conditionalContent.mdx#7f6f16dcb7": {
         ref: "#3163",

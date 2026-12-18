@@ -449,6 +449,21 @@ pub enum SymKind {
     /// iterations ([`AggOp::Values`](crate::components::AggOp::Values)),
     /// which may hold more than [`SymKind::ListOf`] reads. One-way.
     ListOfMath,
+    /// The list of its `n` inputs, read as [`SymKind::ListOf`] reads
+    /// them, a list among them its items (ADR 0041 decision 5's
+    /// `mergeMathLists`): a list target's new value of text and
+    /// references, `$l 4`, as many entries as they hold (ACTIONS-1.4).
+    /// One-way.
+    ListJoin {
+        /// How many inputs.
+        n: u8,
+        /// Which inputs are list values (bit `i` for input `i`), whose
+        /// items join, none for a missing or blank one (an empty list's);
+        /// each other input is one entry, a missing one blank.
+        lists: u64,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
     // A line's equation read in the tick (ADR 0083).
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
     /// equation input 0 holds, linear in the symbols inputs 1 and 2 hold
@@ -1009,6 +1024,7 @@ impl SymKind {
                 self,
                 SymKind::Tuple { .. }
                     | SymKind::ListOf { .. }
+                    | SymKind::ListJoin { .. }
                     | SymKind::OdeSolution { .. }
                     | SymKind::PeriodicSet { .. }
             )
@@ -1081,6 +1097,11 @@ impl SymKind {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
             },
+            SymKind::ListJoin { n, lists, .. } => SymKind::ListJoin {
+                n,
+                lists,
+                kinds: crate::program::texts::kinds_of(types),
+            },
             SymKind::PeriodicSet { .. } => SymKind::PeriodicSet {
                 kinds: crate::program::texts::kinds_of(types),
             },
@@ -1121,6 +1142,7 @@ impl SymKind {
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
+                | SymKind::ListJoin { .. }
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Tuple { .. }
@@ -1241,6 +1263,10 @@ pub struct Instr {
     pub op: Op,
 }
 
+// A symbolic operator's entry in its program table: a variant with more
+// fields takes them in less room, or grows every entry.
+const _: () = assert!(std::mem::size_of::<SymKind>() == 32);
+
 // Four instructions to a cache line: what the tick walks. A variant that
 // needs more goes in a program table (`Operands`), as `Vec` and `Sym` do.
 const _: () = assert!(std::mem::size_of::<Instr>() == 16);
@@ -1316,7 +1342,9 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
-            OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
+            OpSpec::Sym(
+                SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
+            ) => *n as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
             // math-operators group
@@ -1572,6 +1600,11 @@ mod arity {
             OpSpec::Sym(SymKind::Interpolate { n: 2 }),
             OpSpec::Sym(SymKind::Grid),
             OpSpec::Sym(SymKind::ListOfMath),
+            OpSpec::Sym(SymKind::ListJoin {
+                n: 2,
+                lists: 0b01,
+                kinds: 0,
+            }),
             OpSpec::Sym(SymKind::MatrixSize {
                 cols: true,
                 remembers: true,
@@ -1790,12 +1823,13 @@ mod arity {
                     SymKind::OdeLatex { .. } => 87,
                     SymKind::PeriodicSet { .. } => 88,
                     SymKind::ListOfMath => 89,
+                    SymKind::ListJoin { .. } => 90,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 118;
+    const N_TAGS: usize = 119;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

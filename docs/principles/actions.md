@@ -901,14 +901,6 @@ steps:
       expect: { shows: "1, 2, 3, 4" }
     - do: reload
       expect: { shows: "1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a newValue of text and references for a list is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -939,14 +931,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "4, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a newValue of text and references for a list is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -989,11 +973,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a newValue of text and references for a list is cells-unsupported: an error box"
+        reason: "an empty list written in a list is drawn as an entry: the separator before it shows, `1, `"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\"'
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -1100,11 +1082,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a newValue of text and references for a list is cells-unsupported: an error box"
+        reason: "the refusal is a warning (w0223), not an info: the core doesn't tell a refusal a value decides from one the DoenetML does"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
 ```
 
 ```yaml case
