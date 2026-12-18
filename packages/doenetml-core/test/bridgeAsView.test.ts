@@ -7,25 +7,29 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore, loadCellsDocument } from "./loadCellsCore";
-import { CellsBridge, type ElementUpdate } from "./bridge";
-import { lineEquationLatex } from "./contracts";
+import { CellsBridge } from "../../doenetml-worker/src/cells/bridge";
+import { loadCore, type DoenetCore } from "../src";
+import { loadAsViewer } from "./viewerShim";
+type ElementUpdate = any;
+const lineEquationLatex: any = () => {
+    throw Error("contracts.ts is gone");
+};
 
-const CELLS_CORE = path.resolve(__dirname, "../../../cells-core");
+const CELLS_CORE = path.resolve(__dirname, "../../cells-core");
 
+let core: DoenetCore;
 beforeAll(async () => {
-    await initCellsCore(
-        fs.readFileSync(path.join(CELLS_CORE, "pkg/cells_wasm_bg.wasm")),
-    );
+    core = await loadCore({
+        wasm: fs.readFileSync(path.join(CELLS_CORE, "pkg-test/cells_wasm_bg.wasm")),
+    });
 });
 
-function load(source: string) {
-    return loadCellsDocument(normalizeDocumentDast(lezerToDast(source)));
+async function load(source: string): Promise<any> {
+    return loadAsViewer(core, source);
 }
 
 /** The elements of a flat DAST by their name, in id order. */
-function byName(root: ReturnType<CellsBridge["flatDast"]>, name: string) {
+function byName(root: any, name: string) {
     return root.elements.filter(
         (e) => e?.type === "element" && e.name === name,
     );
@@ -34,7 +38,7 @@ function byName(root: ReturnType<CellsBridge["flatDast"]>, name: string) {
 describe("flat DAST", () => {
     /** The children of each `<p>`, each element as `<name>` and the text
      * its props show. */
-    function paragraphs(root: ReturnType<CellsBridge["flatDast"]>) {
+    function paragraphs(root: any) {
         return byName(root, "p").map((e: any) =>
             e.children.map((c: any) => {
                 if (typeof c === "string") return c;
@@ -528,7 +532,7 @@ describe("missing values", () => {
 describe("error boxes (DIAGNOSTICS-1.2)", () => {
     /** The messages of the error elements the renderer reaches, in
      * document order. */
-    function boxes(root: ReturnType<CellsBridge["flatDast"]>): string[] {
+    function boxes(root: any): string[] {
         const out: string[] = [];
         const walk = (id: number) => {
             const e = root.elements[id] as any;
@@ -2873,7 +2877,7 @@ describe("a list over a math value (ADR 0063, LISTS-1.7)", () => {
 
 describe("sequences of letters and math, a literal repeat, a point list of an entry (ADR 0074)", () => {
     /** Each paragraph's drawn children as `<name>value`. */
-    function drawn(root: ReturnType<CellsBridge["flatDast"]>) {
+    function drawn(root: any) {
         return byName(root, "p").map((p: any) =>
             (p.children as any[])
                 .filter((c) => typeof c !== "string")
@@ -3364,7 +3368,7 @@ describe("values, chemistry, markup and math operators", () => {
      * `<name>` and what its props show, followed by its children, text
      * as written (blank text left out). */
     function shown(
-        root: ReturnType<CellsBridge["flatDast"]>,
+        root: any,
         id = 0,
     ): unknown[] {
         const e = root.elements[id] as any;

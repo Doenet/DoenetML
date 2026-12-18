@@ -9,7 +9,7 @@ import {
     cobwebVertexCells,
     parsonsAuthoredPlace,
     vertexCells,
-} from "./contracts";
+} from "./items";
 import { CellsTable } from "./table";
 
 export type Effect =
