@@ -138,7 +138,15 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "hint",
                 Contract {
-                    props: Some(|r, c| props([("open", (r.num(c, "open") == 1.0).into())])),
+                    // Whether it is open, and its title (the last `<title>`
+                    // child, drawn in its heading), as a section's.
+                    props: Some(|r, c| {
+                        let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+                        props([
+                            ("open", (r.num(c, "open") == 1.0).into()),
+                            ("title", title.map_or(Value::Null, Value::from)),
+                        ])
+                    }),
                     // Of several titles, the last one written is drawn
                     // (REFERENCES-1.7), as the current core draws a hint.
                     exclude_child: Some(|doc, k| {

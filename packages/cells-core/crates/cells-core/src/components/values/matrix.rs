@@ -141,6 +141,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut rows: Vec<Vec<ExprId>> = Vec::new();
     let mut columns: Vec<Vec<ExprId>> = Vec::new();
     let mut others = Vec::new();
+    // How many of `others` are `<math>` children (REFERENCES-1.7).
+    let mut maths = 0;
     for piece in attrs.children {
         let kind = match &piece {
             ListPiece::Element(p) => ctx.reference_type(*p)?,
@@ -150,6 +152,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Some(crate::components::ComponentType::MatrixRow) => &mut rows,
             Some(crate::components::ComponentType::MatrixColumn) => &mut columns,
             _ => {
+                maths += usize::from(kind == Some(crate::components::ComponentType::Math));
                 others.push(piece);
                 continue;
             }
@@ -165,6 +168,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         cols,
         simplify: attrs.simplify,
     };
+    // A `<math>` beside rows or columns is ignored; of several `<math>`
+    // children and nothing else, the last is used (REFERENCES-1.7). Each
+    // is a warning (`doenet-w0194`).
+    if maths > 0 && !(rows.is_empty() && columns.is_empty()) {
+        ctx.warn_with(
+            "doenet-w0194",
+            "A <math> written beside the <row> or <column> children of a <matrix> is ignored: the rows or columns give the matrix its entries.",
+            &[("reason", "rows".into())],
+        );
+    } else if maths > 1 && maths == others.len() {
+        ctx.warn_with(
+            "doenet-w0194",
+            "A <matrix> uses one <math> child, the last one written, so the others are ignored. To make one expression from several, write it in one <math>.",
+            &[("reason", "several".into())],
+        );
+        others.drain(..maths - 1);
+    }
     let mut wiring = ElemWiring::of(ctx.component_type());
     // One reference alone, with no row or column: the expression it
     // names (a matrix's copy), its size unknown here.
