@@ -1429,12 +1429,6 @@ expectedFailures:
 name: a list's hide="false" doesn't unhide an entry
 doenetML: <list hide="false"><math hide>1</math><math>2</math></list>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the hidden entry is drawn: 1, 2"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

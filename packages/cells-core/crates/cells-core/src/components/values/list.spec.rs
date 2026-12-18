@@ -24,6 +24,15 @@ spec! {
         expect { "l.numItems" = 2, "l.x2" = 3 }
     }
 
+    case "a property of an entry written as a component is that component's (LISTS-1.5)" {
+        doenet r#"<list name="l"><math name="a" hide>x</math><math name="b">y</math></list>
+                  <boolean name="h1">$l[1].hide</boolean><boolean name="h2">$l[2].hide</boolean>
+                  <booleanInput name="bi" bindValueTo="$l[2].hide"/>"#;
+        expect { "h1.value" = 1 }
+        request { "bi.value" = 1 }
+        expect { "b.hide" = 1, "h2.value" = 1 }
+    }
+
     // ADR 0041 decision 5: a string made in the tick (ADR 0053).
     case "its text is its entries joined" {
         doenet r#"<list type="text" name="tl">apple banana</list>

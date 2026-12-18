@@ -213,13 +213,13 @@ export function hiddenByHide(
     c: number,
     read: ReadCell = (cell) => table.value(cell),
 ): boolean {
-    // A collect's copy is hidden as the collect's `hide` says, when it is
-    // written (the current core passes it to its copies).
+    // A collect's copy is hidden when the collect's `hide` is true; its
+    // `hide="false"` doesn't reveal a hidden source (INHERITANCE-1.5).
     const p = table.parent(c);
     if (p !== null && table.componentType(p) === "collect") {
         const cell = table.cell(p, "hide");
         const v = cell === undefined ? NaN : read(cell);
-        if (!Number.isNaN(v)) return v !== 0;
+        if (!Number.isNaN(v) && v !== 0) return true;
     }
     for (let k: number | null = c; k !== null; k = table.referent(k)) {
         const cell = table.cell(k, "hide");

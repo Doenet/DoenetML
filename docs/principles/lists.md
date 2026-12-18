@@ -1906,11 +1906,11 @@ expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index (`$g[1].list`): cells-path-too-deep"
+        reason: "an index into the list reaches the <math> written in it, which has no list property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g[1].list"'
-            - 'after the load: unexpected error cells-path-too-deep at "$g[2].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case
@@ -3037,12 +3037,6 @@ principle: INHERITANCE-1.5
 name: a collect's hide=false doesn't reveal a hidden source
 doenetML: <collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>
 expect: { shows: y y }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the hidden source is shown"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3097,12 +3091,11 @@ expect: { shows: y true true false }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index is not supported"
+        reason: "$l[1].hide is the entry's own, but there is no hidden property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[2].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[2].hidden"'
 ```
 
 ```yaml case
@@ -3112,11 +3105,10 @@ expect: { shows: false true }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index is not supported"
+        reason: "$l[1].hide is the entry's own, but there is no hidden property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
 ```
 
 ```yaml case
@@ -3147,14 +3139,6 @@ expectedFailures:
         reason: "the change does nothing"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3163"
-        reason: "a property after an index is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$l[1].hide"'
 ```
 
 ---

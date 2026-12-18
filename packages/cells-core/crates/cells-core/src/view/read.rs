@@ -226,16 +226,17 @@ pub(crate) fn governed_by_cascade(doc: &Document, c: CompIdx) -> bool {
 /// referents whose `hide` cell is given (not NaN) says, so an extend of a
 /// hidden value is hidden unless it says `hide="false"` (ADR 0071); one
 /// made from its referent's value, of another type, is shown wherever it
-/// is (INHERITANCE-1.5). A collect's copy is hidden as the collect's
-/// `hide` says, when given.
+/// is (INHERITANCE-1.5). A collect's copy is hidden when the collect's
+/// `hide` is true; its `hide="false"` doesn't reveal a hidden source
+/// (INHERITANCE-1.5).
 pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let doc = r.doc;
     if let Some(p) = doc.parent(c)
         && is_tag(doc, p, "collect")
     {
         let v = r.num(p, "hide");
-        if !v.is_nan() {
-            return v != 0.0;
+        if !v.is_nan() && v != 0.0 {
+            return true;
         }
     }
     let mut k = Some(c);
