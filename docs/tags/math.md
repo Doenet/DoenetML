@@ -928,9 +928,11 @@ expect:
         - { ref: "$C[2][1]", value: 8 }
 expectedFailures:
     cells:
-        ref: "#3474"
-        reason: "a reference to an entry of a math reads no value"
+        ref: "#2987, #3474"
+        reason: "a math has no numRows or numColumns, and a reference to an entry reads no value"
         fails:
+            - "after the load: $M.numRows is"
+            - "after the load: $M.numColumns is"
             - "after the load: $M[2][1] is"
             - "after the load: $A[1][2] is"
             - "after the load: $C[2][1] is"

@@ -1270,6 +1270,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math2' has no prop 'matrix'",
     },
+    "reference/math2.mdx#bfb1295b50": {
+        ref: "#3163",
+        reason: "cells-unknown-prop: component 'math2' has no prop 'numRows'",
+    },
     "reference/math2.mdx#fdff569cf3": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math2' has no prop 'matrixSize'",

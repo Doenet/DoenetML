@@ -42,13 +42,10 @@ component! {
         // How many entries its value holds (ADR 0041, inside the handle).
         numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
         // Its value as a number, whether that is a number as it stands,
-        // and whether it is one evaluated, and how many rows and columns
-        // it has as a matrix (#2987).
+        // and whether it is one evaluated (#2987).
         number: computed(OpSpec::Copy, [value]),
         isNumber: computed(OpSpec::Sym(SymKind::MathFact(MathFact::IsNumber)), [expr, value]) { boolean },
         isNumeric: computed(OpSpec::IsFinite, [value]) { boolean },
-        numRows: computed(OpSpec::Sym(SymKind::MathFact(MathFact::Rows)), [expr, value]),
-        numColumns: computed(OpSpec::Sym(SymKind::MathFact(MathFact::Columns)), [expr, value]),
         // How its value shows (ADR 0058).
         displayDigits: display,
         displayDecimals: display,
@@ -250,16 +247,12 @@ fn assuming(
 fn written_number(ctx: &PlanCtx<'_, '_>, mut wiring: ElemWiring, id: ExprId) -> ElemWiring {
     let at = Props::PORTS;
     let written = match ctx.written_number(id) {
-        true => Source::constant(1.0),
-        false => Source::constant(NO_VALUE),
+        true => 1.0,
+        false => NO_VALUE,
     };
-    let written = wiring.hidden(written);
     wiring.replace(
         at.isNumber,
-        Source::computed(
-            OpSpec::Sym(SymKind::MathFact(MathFact::IsNumber)),
-            vec![at.expr, written],
-        ),
+        Source::computed_k(OpSpec::Sym(SymKind::MathFact(MathFact::IsNumber)), at.expr, written),
     );
     wiring
 }

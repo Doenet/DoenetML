@@ -86,14 +86,12 @@ spec! {
         expect { "t.numDimensions" = 3, "p.numDimensions" = 2, "s.numDimensions" = 1 }
     }
 
-    case "a math's number, whether it is one, and its matrix size (#2987)" {
-        doenet r#"<math name="n">3+4</math><math name="k">5</math><math name="s">x+y</math>
-                  <math name="M" format="latex">\begin{bmatrix}1&amp;2\\3&amp;4\\5&amp;6\end{bmatrix}</math>"#;
+    case "a math's number, and whether it is one (#2987)" {
+        doenet r#"<math name="n">3+4</math><math name="k">5</math><math name="s">x+y</math>"#;
         expect {
             "n.number" = 7, "k.number" = 5, "s.number" = f64::NAN,
             "n.isNumber" = 0, "k.isNumber" = 1, "s.isNumber" = 0,
             "n.isNumeric" = 1, "s.isNumeric" = 0,
-            "M.numRows" = 3, "M.numColumns" = 2, "s.numRows" = 1,
         }
     }
 

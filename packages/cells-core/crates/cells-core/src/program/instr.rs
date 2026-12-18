@@ -628,13 +628,6 @@ pub enum MathFact {
     /// 1 when it is a number as it stands, not yet evaluated (`5`, `-2`,
     /// a number with no handle), else 0: its `isNumber`.
     IsNumber,
-    /// How many rows it has as a matrix ([`Engine::matrix_size`]): its
-    /// `numRows`.
-    ///
-    /// [`Engine::matrix_size`]: crate::sym::Engine::matrix_size
-    Rows,
-    /// How many columns it has as a matrix: its `numColumns`.
-    Columns,
 }
 
 /// How many inputs an ODE system's operators read before its equations'

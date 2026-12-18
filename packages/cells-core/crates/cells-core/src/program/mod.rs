@@ -618,13 +618,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .map_or(MISSING, Handle::to_value)
         }
         SymKind::Count => out[0] = handle(v(0)).map_or(1.0, |h| engine.count(h) as f64),
-        SymKind::MathFact(fact) => {
-            out[0] = match (fact, handle(v(0))) {
-                (MathFact::IsNumber, None) => f64::from(u8::from(!v(1).is_nan())),
-                (MathFact::IsNumber, Some(h)) => f64::from(u8::from(engine.is_number(h))),
-                (MathFact::Rows | MathFact::Columns, None) => 1.0,
-                (MathFact::Rows, Some(h)) => f64::from(engine.matrix_size(h).0),
-                (MathFact::Columns, Some(h)) => f64::from(engine.matrix_size(h).1),
+        SymKind::MathFact(MathFact::IsNumber) => {
+            out[0] = match handle(v(0)) {
+                None => f64::from(u8::from(!v(1).is_nan())),
+                Some(h) => f64::from(u8::from(engine.is_number(h))),
             }
         }
         SymKind::ListItem => {
