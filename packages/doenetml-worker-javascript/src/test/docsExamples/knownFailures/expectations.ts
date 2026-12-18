@@ -23,8 +23,96 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
     CoreName,
     Record<string, NamedFailure>
 > = {
-    js: {},
+    js: {
+        "reference/integer.mdx#4ba5ea0a23": {
+            ref: "#3210",
+            reason: "an integer computed from the empty input is NaN, not a blank",
+            fails: ["after the load: shows"],
+        },
+        "reference/integer.mdx#a3e07053c6": {
+            ref: "#3210",
+            reason: "an integer computed from the empty input is NaN, not a blank",
+            fails: ["after the load: shows"],
+        },
+        "reference/math.mdx#ff8fb21b36": {
+            ref: "#3490",
+            reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
+            fails: ["after step 1 (typeMath): shows"],
+        },
+        "reference/number.mdx#2d980d1afb": {
+            ref: "#3210",
+            reason: "a number computed from the empty input is NaN, not a blank",
+            fails: ["after the load: shows"],
+        },
+    },
     cells: {
+        "reference/math.mdx#ff8fb21b36": {
+            ref: "#3490",
+            reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",
+            fails: ["after step 1 (typeMath): shows"],
+        },
+        "reference/number.mdx#2d980d1afb": {
+            ref: "#2987",
+            reason: "valueOnNaN is an unsupported attribute, so the numbers with it are blanks or NaN",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<number',
+                "after step 1 (typeMath): shows",
+                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<number',
+                "after step 2 (typeMath): shows",
+                'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<number',
+                "after step 3 (typeMath): shows",
+                'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<number',
+            ],
+        },
+        "reference/number.mdx#3aef004efc": {
+            ref: "#2987",
+            reason: "a number has no latex property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$n1.latex"',
+            ],
+        },
+        "reference/number.mdx#5574c8df32": {
+            ref: "#3506",
+            reason: "a number counting one boolean takes 5, and the boolean stays false",
+            fails: ["after step 2 (typeMath): shows"],
+        },
+        "reference/number.mdx#7e55625e46": {
+            ref: "#3511",
+            reason: "a comparison written in a number with convertBoolean is NaN, not 1 or 0",
+            fails: ["after the load: shows"],
+        },
+        "reference/number.mdx#82a9828862": {
+            ref: "#3508",
+            reason: "a number's anchor has no value",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$n1.anchor"',
+            ],
+        },
+        "reference/number.mdx#887ea8d033": {
+            ref: "#2987",
+            reason: "a number has no text property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$n1.text"',
+            ],
+        },
+        "reference/number.mdx#ca94c5f410": {
+            ref: "#3508",
+            reason: "a number's draggable has no value",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$n1.draggable"',
+                'after the load: unexpected error cells-unknown-prop at "$n2.draggable"',
+            ],
+        },
+        "reference/number.mdx#d9b675f813": {
+            ref: "#3510",
+            reason: "a displaySmallAsZero size written as an expression counts as true, so 8.28 * 10^(-20) is shown as 0",
+            fails: ["after the load: shows"],
+        },
         "reference/point.mdx#1c0f86f0a1": {
             ref: "#3320",
             reason: "the point is missing from <m>P = $p</m>",

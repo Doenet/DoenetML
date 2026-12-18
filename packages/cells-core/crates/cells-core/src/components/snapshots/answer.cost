@@ -73,9 +73,9 @@ simplifyOnCompare simplifies each side to its level: cells 48 · essential 11 ·
 refused: a simplifyOnCompare the current core does not name: cells 13 · essential 5 · constant 7 · instrs 1 · components 3
 splitSymbols false reads its content and its input with symbols whole: cells 47 · essential 16 · constant 14 · instrs 15 · components 5
 refused: splitSymbols written with a reference: cells 9 · essential 2 · constant 7 · instrs 0 · components 3
-the values a when reads are responses where nothing else is: cells 35 · essential 11 · constant 15 · instrs 8 · components 8
-points named as responses are recorded as tuples: cells 41 · essential 17 · constant 15 · instrs 8 · components 11
-considerAsResponses records a point, and the when reads live values: cells 40 · essential 12 · constant 17 · instrs 10 · components 10
+the values a when reads are responses where nothing else is: cells 39 · essential 11 · constant 19 · instrs 8 · components 8
+points named as responses are recorded as tuples: cells 45 · essential 17 · constant 19 · instrs 8 · components 11
+considerAsResponses records a point, and the when reads live values: cells 44 · essential 12 · constant 21 · instrs 10 · components 10
 considerAsResponses names inputs: cells 40 · essential 14 · constant 11 · instrs 14 · components 9
 a value considered a response beside an input: cells 28 · essential 9 · constant 12 · instrs 6 · components 9
 refused: considerAsResponses naming an entry: cells 13 · essential 0 · constant 13 · instrs 0 · components 6

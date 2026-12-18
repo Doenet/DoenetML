@@ -10,9 +10,40 @@ use super::elements::Props;
 use super::read::{Reader, is_tag, prop_cell};
 
 impl View {
-    /// Whether the flags withhold component `c`, with all it holds. A
-    /// `<feedback>` is a `<conditionalContent>` written as one.
+    /// Whether the flags withhold component `c`, with all it holds: one
+    /// they withhold itself, or a reference into what they withhold, as
+    /// `$h.title` is into a hint while hints are off (#3307). A reference
+    /// drawn outside withheld content would otherwise send it.
     pub(super) fn withholds(&self, doc: &Document, c: CompIdx) -> bool {
+        self.withholds_itself(doc, c) || self.refers_into_withheld(doc, c)
+    }
+
+    /// Whether `c` reaches, through its chain of referents, a component
+    /// the flags withhold or one inside such a component.
+    fn refers_into_withheld(&self, doc: &Document, c: CompIdx) -> bool {
+        let mut seen = 0;
+        let mut r = doc.components.referent(c);
+        while let Some(x) = r {
+            let mut at = Some(x);
+            while let Some(a) = at {
+                if self.withholds_itself(doc, a) {
+                    return true;
+                }
+                at = doc.parent(a);
+            }
+            // A chain of references is acyclic; the bound only guards it.
+            seen += 1;
+            if seen > doc.n_components() {
+                return false;
+            }
+            r = doc.components.referent(x);
+        }
+        false
+    }
+
+    /// Whether the flags withhold component `c` itself. A `<feedback>` is
+    /// a `<conditionalContent>` written as one.
+    fn withholds_itself(&self, doc: &Document, c: CompIdx) -> bool {
         if reveals_on_request(doc, c) {
             return self.flags.solution_display_mode == SolutionDisplayMode::None;
         }

@@ -847,6 +847,7 @@ authors ask for one.
 | `<group name="g"><text name="a" styleNumber="3">x</text><text name="b">y</text></group><collect name="c" componentType="text" from="$g" styleNumber="2"/><p>$c[1].styleNumber $c[2].styleNumber</p>` | shows `x y x, y 3 2` |
 | `<list hide="false"><math hide>1</math><math>2</math></list>` | shows `2` |
 | `<graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>` | shows `[graph] (1, 2) [graph] 2 3` |
+| `<setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup><mathInput name="sn" prefill="1"/><p><math name="a">x</math> <math name="b" styleNumber="$sn">y</math></p>` | `$a.textColor` is `black`, `$a.backgroundColor` is `none`, and `$b.textStyleDescription` is style 1's, `blue`, until `2` is typed in `sn`: `green`; and with `3`, `red with a blue background`, `$b.backgroundColor` `blue` |
 
 **Exceptions.** `fixed` and `fixLocation` through a reference: INHERITANCE-1.6. Each attribute
 through a reference: INHERITANCE-2.4. What a style draws: INHERITANCE-1.11. Display settings and a value: INHERITANCE-1.8. Values that are
@@ -1490,6 +1491,53 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "styleNumber=\"$sn\""'
 ```
 
+```yaml case
+name: a math reports the text color of its style, one defined in setup, and of a styleNumber that changes
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><math name="a">x</math>|<math name="b" styleNumber="$sn">y</math></p>
+expect:
+    shows: "[1] x|y"
+    references:
+        - { ref: $a.textColor, value: black }
+        - { ref: $a.backgroundColor, value: none }
+        - { ref: $b.textStyleDescription, value: blue }
+steps:
+    - do: typeMath
+      name: sn
+      value: "2"
+      expect:
+          shows: "[2] x|y"
+          references:
+              - { ref: $a.textColor, value: black }
+              - { ref: $b.textColor, value: green }
+              - { ref: $b.textStyleDescription, value: green }
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          shows: "[3] x|y"
+          references:
+              - { ref: $b.textColor, value: red }
+              - { ref: $b.backgroundColor, value: blue }
+              - { ref: $b.textStyleDescription, value: red with a blue background }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor, backgroundColor and textStyleDescription have no value"
+        fails:
+            - "after the load: $a.textColor is"
+            - "after the load: $a.backgroundColor is"
+            - "after the load: $b.textStyleDescription is"
+            - "after step 1 (typeMath): $a.textColor is"
+            - "after step 1 (typeMath): $b.textColor is"
+            - "after step 1 (typeMath): $b.textStyleDescription is"
+            - "after step 2 (typeMath): $b.textColor is"
+            - "after step 2 (typeMath): $b.backgroundColor is"
+            - "after step 2 (typeMath): $b.textStyleDescription is"
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -1640,11 +1688,13 @@ steps:
       expect: { shows: "3, 2 [graph] (3,4)" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4)"
+        ref: "#3163, #3462"
+        reason: "a point with a list entry as a coordinate shows (0, 0), not (1, 0); the drag writes 3 to the entry, but the point shows (2, 4); and the entry it wrote is lost on reload"
         fails:
             - "after the load: shows"
             - "after step 1 (drag): shows"
+            - "after a save and reload: <document>"
+            - "after a save and reload: it saves"
 ```
 
 ---
@@ -2234,7 +2284,9 @@ expectedFailures:
 **Rule.** A value shown directly keeps its source's `displayDigits` and the other display settings:
 `$n`, `<number>$n</number>`, an extend, and a property such as `$P.x`. An operand inside an
 expression takes the settings of the component it is in. A container's display settings pass down
-to every math and number inside it, at every level (INHERITANCE-1.5). A setting written on a
+to every math and number inside it, at every level (INHERITANCE-1.5). A `<math>`'s
+`splitSymbols`, `functionSymbols` and `parseScientificNotation`, which say how it reads its text,
+pass down the same way to a `<math>` written inside it; its `format` doesn't. A setting written on a
 component wins, and a reference keeps the setting its source writes ahead of the container the
 reference sits in.
 
@@ -2244,6 +2296,9 @@ reference sits in.
 | `<number name="n" displayDigits="2">3.14159</number><p>$n</p><number extend="$n"/><p>$n.value</p>` | shows `3.1 3.1 3.1 3.1` |
 | `<number name="n" displayDigits="2">3.14159</number><number displayDigits="4">$n+1</number>` | shows `3.1 4.142` |
 | `<section displayDigits="3"><number name="n">3.14159</number><number name="m" displayDigits="2">2.71828</number><p>$m</p></section>` | shows `3.14 2.7 2.7` |
+| `<math name="m" displayDigits="2">8.5203</math><p><math extend="$m"/> <math extend="$m.value"/> <math extend="$m.value" displayDigits="5"/> $m <math>$m</math></p>` | shows `8.5 8.5 8.5 8.5203 8.5 8.5` |
+| `<number name="d" padZeros>8</number><p><number extend="$d.value"/> <number copy="$d.value"/> <number copy="$d.value" padZeros="false"/></p>` | shows `8.00 8.00 8.00 8`: the extend and the copy of the value keep `padZeros`, and one written there wins |
+| `<math splitSymbols="false"><math>xyz</math></math><math splitSymbols="false"><math splitSymbols>xyz</math></math><math format="latex">2+<math>sqrt(4)</math></math>` | shows `xyz x y z 2 + √4`: the first `xyz` is one symbol |
 
 **Exceptions.** What a property keeps: PROPERTIES-1.1. A component whose whole content is one value
 takes that value's settings: VALUES-2.1.
@@ -2304,6 +2359,41 @@ expectedFailures:
         fails:
             - 'after the load: p1 shows'
             - 'after the load: p3 shows'
+```
+
+```yaml case
+name: a math's display settings follow an extend, its value and a reference
+doenetML: |
+    <math name="m" displayDigits="2">8.5203</math>
+    <p><math extend="$m"/>|<math extend="$m.value"/>|<math extend="$m.value" displayDigits="5"/>|$m|<math>$m</math></p>
+expect: { shows: "8.5 8.5|8.5|8.5203|8.5|8.5" }
+```
+
+```yaml case
+name: a math's reading settings pass down to a math inside it, unless it writes its own; format doesn't
+doenetML: |
+    <p><math splitSymbols="false"><math>xyz</math></math>|<math splitSymbols="false"><math splitSymbols>xyz</math></math>|<math functionSymbols="h"><math>h(x)</math></math>|<math functionSymbols="h"><math functionSymbols="f">h(x)</math></math>|<math simplify parseScientificNotation><math>2E3</math>+3</math>|<math simplify parseScientificNotation><math parseScientificNotation="false">2E3</math>+3</math>|<math format="latex">2+<math>sqrt(4)</math></math></p>
+expect: { shows: '\operatorname{xyz}|x y z|h(x)|h x|2003|2 \operatorname{E3} + 3|2 + \sqrt{4}' }
+expectedFailures:
+    cells:
+        ref: "#3473"
+        reason: "a math read with these settings can't hold a math: cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math>'
+            - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math splitSymbols>'
+            - 'after the load: unexpected error cells-unsupported at "<math functionSymbols=\"h\"><math>'
+            - 'after the load: unexpected error cells-unsupported at "<math functionSymbols=\"h\"><math functionSymbols'
+            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation><math>'
+            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation><math parseScientificNotation'
+            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>'
+```
+
+```yaml case
+name: a number's display settings follow an extend or a copy of its value, and one written there wins
+doenetML: |
+    <p><number name="a" displayDigits="2">8.5203845251</number>|<number extend="$a.value"/>|<number extend="$a.value" displayDigits="5"/>|<number copy="$a.value"/>|<number name="b" displayDecimals="0">8.5203845251</number>|<number extend="$b.value"/>|<number copy="$b.value" displayDecimals="6"/>|<number name="c" displaySmallAsZero="false">0.000000000000000015382487</number>|<number extend="$c.value"/>|<number copy="$c.value" displaySmallAsZero/>|<number name="d" padZeros>8</number>|<number extend="$d.value"/>|<number copy="$d.value" padZeros="false"/></p>
+expect: { shows: "8.5|8.5|8.5204|8.5|9|9|8.520385|1.54 * 10^(-17)|1.54 * 10^(-17)|0|8.00|8.00|8" }
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it

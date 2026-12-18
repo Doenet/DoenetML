@@ -14,7 +14,6 @@ import {
 import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
 import { _coreReducerActions } from "../core";
-import type { CoreType } from "../core/slice";
 import { initMathWasm } from "math-expressions";
 
 export const dastThunks = {
@@ -68,20 +67,15 @@ export const dastThunks = {
             {
                 source,
                 flags,
-                coreType = "rust",
                 attempt = {},
             }: {
                 source: string;
                 flags: DoenetMLFlags;
-                coreType?: CoreType;
                 attempt?: Attempt;
             },
             { dispatch, getState },
         ) => {
             leaveErrorState(dispatch, getState());
-            // Set the core type before `setSource` starts the worker, since
-            // `_loadWorker` reads it from the store to call `setCoreType`.
-            dispatch(_coreReducerActions._setCoreType(coreType));
             await dispatch(dastThunks.setSource(source));
             await dispatch(coreThunks.setFlags({ flags, attempt }));
             await dispatch(coreThunks.retrieveDast());

@@ -33,6 +33,8 @@ coordinates, and a vector its displacement, shown as a tuple.
 | `<point name="P">(1,2)</point><text>$P</text>` | shows `(1, 2) (1, 2)` |
 | `<vector name="v" tail="(1,1)" head="(2,4)"/><text>$v</text>` | shows `(1, 3) (1, 3)`: its displacement |
 | `<number name="n">2</number><sequence length="$n"/>` | shows `2 1, 2` |
+| `<number name="n">3</number><p><math>$n+1</math></p>` | shows `3 3 + 1` |
+| `<point name="P">(1,2)</point><p><math simplify>2$P</math> <math>$P + 1</math></p>` | shows `(1, 2) (2, 4) (1, 2) + 1` |
 
 **Exceptions.** A value of a type the place can't read (a boolean in a math, a text in a boolean)
 is a type mix: VALUES-1.4. A text's notation, read as math: VALUES-2.7. How it is displayed:
@@ -94,6 +96,24 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected warning doenet-w0107 at "<text>$v</text>"'
+```
+
+```yaml case
+name: a point in a math is its coordinates
+doenetML: <point name="P">(1,2)</point><p><math simplify>2$P</math>|<math>$P + 1</math></p>
+expect: { shows: "( 1, 2 ) ( 2, 4 )|( 1, 2 ) + 1" }
+```
+
+```yaml case
+name: a number reference in a math is one operand, not added up
+doenetML: <number name="n">3</number><p><math>$n+1</math></p>
+expect: { shows: "3 3 + 1" }
+expectedFailures:
+    cells:
+        ref: "#3471"
+        reason: "a math of numbers is added up, as a number would be"
+        fails:
+            - "after the load: shows"
 ```
 
 ### VALUES-1.5: what is written inside a value component is part of its value
@@ -223,24 +243,29 @@ doenetML: <section name="s"><list><number>1</number><number>2</number></list></s
 expect: { shows: "1, 2 1, 2" }
 ```
 
-### VALUES-2.1: display settings follow a reference that is the whole content, not one inside an expression
+### VALUES-2.1: display settings follow a reference or a value component that is the whole content, not one inside an expression
 
-**Rule.** A reference that is the whole content of a `<math>`, `<number>` or `<text>`, or that
-stands alone in a `<p>`, shows the referent's display settings (`displayDigits`,
-`displayDecimals`, `padZeros`, …), unless the place writes its own. A reference that is an operand
-of an expression (`$n + 1`, `($n, 1)`) is shown with the settings of the component that holds the
-expression.
+**Rule.** A reference, or a value component written there, that is the whole content of a
+`<math>`, `<number>` or `<text>`, or that stands alone in a `<p>`, shows the referent's display
+settings (`displayDigits`, `displayDecimals`, `padZeros`, …), unless the place writes its own. A
+`<math>` whose whole content is such a value also keeps its `unordered`, unless it writes its own. A
+reference that is an operand of an expression (`$n + 1`, `($n, 1)`) is shown with the settings of
+the component that holds the expression.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<number name="n" displayDigits="5">5.123456</number><math>$n</math><math>($n,1)</math><math displayDigits="2">$n</math>` | shows `5.1235 5.1235 (5.12, 1) 5.1` |
 | `<number name="n" displayDigits="5">5.123456</number><number>$n</number><text>$n</text><p>$n</p><math>$n + x</math>` | shows `5.1235 5.1235 5.1235 5.1235 5.12 + x` |
+| `<math><math displayDigits="5">8.5203845251</math></math><math><number displayDigits="5">8.5203845251</number></math><math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>` | shows `8.5204 8.5204 8.5` |
+| `<math name="u"><math unordered>(2,3)</math></math><math name="o" unordered="false"><math unordered>(2,3)</math></math><p><boolean>$u = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) true false` |
+| `<math name="u" unordered>(2,3)</math><math name="r">$u</math><math name="o" unordered="false">$u</math><p><boolean>$r = (3,2)</boolean> <boolean>$o = (3,2)</boolean></p>` | shows `(2, 3) (2, 3) (2, 3) true false` |
+| `<number><number displayDigits="3" padZeros>8</number></number><number><math displayDigits="3" padZeros>8</math>2</number><number padZeros="false"><math displayDigits="3" padZeros>8</math></number>` | shows `8.00 16 8`: an operand takes the outer number's settings, and the outer's own wins |
 
 **Exceptions.** A property keeps its source's display settings: PROPERTIES-1.1.
 
-**Why.** A reference that is the whole content is the value shown again, so it is shown as its
-source shows it; an operand is part of a new value, which has its own settings.
+**Why.** A reference, or a value component written there, that is the whole content is that value
+shown again, so it is shown as its source shows it; an operand is part of a new value, which has its own settings.
 
 **Related.** PROPERTIES-1.1, INHERITANCE-1.8.
 
@@ -262,6 +287,65 @@ expectedFailures:
     cells:
         ref: "#3163"
         reason: "a text of a number reference shows every digit: 5.123456"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a whole-content reference to a number in a number, a math and an m keeps its padding and small-as-zero
+doenetML: <number name="n" displayDigits="4" padZeros>22</number><p><number>$n</number>|<math>$n</math>|<m>$n</m>|<number name="s" displaySmallAsZero="false">0.000000000000005</number>|<number>$s</number>|<math>$s</math></p>
+expect: { shows: "22.00 22.00|22.00|22.00|5 * 10^(-15)|5 * 10^(-15)|5 10^{-15}" }
+```
+
+```yaml case
+name: a value component written as the whole content shows its display settings; the outer's own wins
+doenetML: |
+    <p><math><math displayDigits="5">8.5203845251</math></math>|<math><number displayDigits="5">8.5203845251</number></math>|<math displayDigits="2"><math displayDigits="5">8.5203845251</math></math>|<number><number displayDigits="5">8.5203845251</number></number>|<number><math displayDigits="5">8.5203845251</math></number>|<text><number displayDigits="5">8.5203845251</number></text></p>
+expect: { shows: "8.5204|8.5204|8.5|8.5204|8.5204|8.5204" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "the default digits, 8.52, and a text shows every digit, 8.520384525"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a math whose whole content is one written math keeps its unordered, unless it writes its own
+doenetML: |
+    <math name="u1"><math unordered>(2,3)</math></math>
+    <math name="o1" unordered="false"><math unordered>(2,3)</math></math>
+    <math name="o2"><math>(2,3)</math></math>
+    <math name="u2" unordered><math>(2,3)</math></math>
+    <p><boolean>$u1 = (3,2)</boolean>|<boolean>$o1 = (3,2)</boolean>|<boolean>$o2 = (3,2)</boolean>|<boolean>$u2 = (3,2)</boolean></p>
+expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "the outer math isn't unordered: false"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a math whose whole content is a reference keeps its unordered, unless it writes its own
+doenetML: |
+    <math name="u" unordered>(2,3)</math>
+    <math name="r">$u</math>
+    <math name="o" unordered="false">$u</math>
+    <p><boolean>$r = (3,2)</boolean>|<boolean>$o = (3,2)</boolean></p>
+expect: { shows: "( 2, 3 ) ( 2, 3 ) ( 2, 3 ) true|false" }
+```
+
+```yaml case
+name: a number whose whole content is one math or number takes its rounding, small-as-zero and padding; an operand doesn't, and the number's own wins
+doenetML: |
+    <p><number><math displaySmallAsZero="false">0.000000000000000015382487</math></number>|<number><number displayDigits="3" padZeros>8</number></number>|<number><math displayDigits="3" padZeros>8</math>2</number>|<number padZeros="false"><math displayDigits="3" padZeros>8</math></number>|<number displayDecimals="8"><math displayDigits="2">8.5203845251</math></number>|<number displaySmallAsZero="false"><math displaySmallAsZero>0.000000000000000015382487</math></number></p>
+expect: { shows: "1.54 * 10^(-17)|8.00|16|8|8.52038453|1.54 * 10^(-17)" }
+expectedFailures:
+    cells:
+        ref: "#3478"
+        reason: "the number doesn't take the math's small-as-zero or the number's padding: 0 and 8"
         fails:
             - "after the load: shows"
 ```
@@ -801,6 +885,21 @@ steps:
 ```
 
 ```yaml case
+name: a number showing its valueOnBlank is an ordinary number, and an input bound to it changes what it reads
+doenetML: <mathInput name="mi"/><number name="n" valueOnBlank="0">$mi</number><boolean>isblank($n)</boolean><mathInput name="b">$n</mathInput>
+expect: { shows: "[] 0 false [0]" }
+steps:
+    - do: typeMath
+      name: b
+      value: "3"
+      expect: { shows: "[3] 3 false [3]" }
+    - do: typeMath
+      name: mi
+      value: ""
+      expect: { shows: "[] 0 false [0]" }
+```
+
+```yaml case
 name: valueOnBlank of an empty text input
 doenetML: <textInput name="ti"/><text valueOnBlank="(no answer)">$ti</text>
 expect: { shows: "[] (no answer)" }
@@ -1034,6 +1133,18 @@ expectedFailures:
 name: convertBoolean counts a boolean as 1 or 0
 doenetML: <boolean name="b">true</boolean><number convertBoolean>$b + 1</number>
 expect: { shows: true 2 }
+```
+
+```yaml case
+name: convertBoolean counts a comparison written in the number as 1 or 0
+doenetML: <p><number convertBoolean>2 = 1 + 1</number>|<number convertBoolean>1 + 1 = 1</number>|<number convertBoolean>(2 = 1 + 1) + 3</number></p>
+expect: { shows: "1|0|4" }
+expectedFailures:
+    cells:
+        ref: "#3511"
+        reason: "a comparison written in the number isn't counted: NaN"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

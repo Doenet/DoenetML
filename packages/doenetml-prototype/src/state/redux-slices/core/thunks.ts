@@ -5,7 +5,6 @@ import type { LocaleData } from "@doenet/i18n";
 import { doenetGlobalConfig } from "../../../global-config";
 import { RootState } from "../../store";
 import { _coreReducerActions, selfSelector } from "./slice";
-import type { CoreType } from "./slice";
 import { _dastReducerActions } from "../dast";
 import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 import {
@@ -46,20 +45,15 @@ export function leaveErrorState(
 }
 
 /**
- * Create a DoenetCoreWorker that is wrapped in Comlink for a nice async API.
- * The cells core runs only in its own worker (`cells-worker.js`), which
- * answers the same calls (`DoenetCoreWorker`) and starts without the other
- * two cores.
+ * Create the cells core's worker (`cells-worker.js`), wrapped in Comlink for
+ * a nice async API. The prototype viewer runs only the cells core.
  */
-export function createWrappedCoreWorker(coreType?: CoreType) {
-    let url = doenetGlobalConfig.doenetWorkerUrl;
-    if (coreType === "cells") {
-        if (!doenetGlobalConfig.doenetCellsWorkerUrl) {
-            throw Error(
-                "The cells core needs its own worker (cells-worker.js), which this build does not provide",
-            );
-        }
-        url = doenetGlobalConfig.doenetCellsWorkerUrl;
+export function createWrappedCoreWorker() {
+    const url = doenetGlobalConfig.doenetCellsWorkerUrl;
+    if (!url) {
+        throw Error(
+            "The prototype viewer needs the cells core's worker (cells-worker.js), which this build does not provide",
+        );
     }
     const worker = new Worker(url, {
         type: "classic",
@@ -70,7 +64,6 @@ export function createWrappedCoreWorker(coreType?: CoreType) {
 
 export const workerCache: {
     worker: Comlink.Remote<DoenetCoreWorker>;
-    coreType: CoreType;
 }[] = [];
 // XXX: temporary for debugging
 (window as any).wc = workerCache;
@@ -82,37 +75,15 @@ export const coreThunks = {
     _loadWorker: createLoggingAsyncThunk(
         "core/loadWorker",
         async (_: void, { dispatch, getState }) => {
-            const { workerCacheKey, coreType } = selfSelector(getState());
-            const cachedWorker =
-                workerCacheKey != null
-                    ? workerCache[workerCacheKey]
-                    : undefined;
-            // Reuse the cached worker only if it is running the requested core.
-            // `setCoreType` is applied once at creation, so a worker created for
-            // a different core cannot be reused after `coreType` changes.
-            if (cachedWorker?.worker && cachedWorker.coreType === coreType) {
-                // There's already a worker loaded for this core
+            const { workerCacheKey } = selfSelector(getState());
+            if (workerCacheKey != null && workerCache[workerCacheKey]?.worker) {
+                // There's already a worker loaded
                 return;
             }
 
-            // The selected worker runs a different core. Before allocating a new
-            // one, reuse any previously-created worker for the requested core
-            // (e.g. after switching cores back and forth) so the cache doesn't
-            // grow and leave duplicate workers running.
-            const existingKey = workerCache.findIndex(
-                (entry) => entry?.worker && entry.coreType === coreType,
-            );
-            if (existingKey !== -1) {
-                dispatch(_coreReducerActions._setWorkerCacheKey(existingKey));
-                return;
-            }
-
-            // We need to load a new worker
-
-            const worker = createWrappedCoreWorker(coreType);
-            await worker.setCoreType(coreType);
+            const worker = createWrappedCoreWorker();
             const key = workerCache.length;
-            workerCache[key] = { worker, coreType };
+            workerCache[key] = { worker };
             dispatch(_coreReducerActions._setWorkerCacheKey(key));
         },
     ),
@@ -223,8 +194,7 @@ export const coreThunks = {
             }
 
             try {
-                // Every core returns the updates an action caused; the
-                // JavaScript core's worker collects the ones that core pushes.
+                // The worker returns the updates the action caused.
                 const updates = await worker.dispatchAction(action);
                 dispatch(
                     _dastReducerActions.processElementUpdates(updates.payload),

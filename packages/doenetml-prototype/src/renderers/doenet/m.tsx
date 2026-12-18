@@ -5,16 +5,9 @@ import { ResolvedStyleDefinition } from "@doenet/utils";
 import { useTextRendererStyle } from "../../utils/use-renderer-style";
 
 /**
- * The two cores represent `<m>` differently: the rust core renders its content
- * as a child `<text>` element (consumed here via passthrough children), while
- * the JavaScript core (like production `@doenet/doenetml`) puts the rendered
- * LaTeX in a `latex` prop with no children. Prefer `latex` when present and
- * fall back to children, so a single renderer works against both cores.
- *
- * This dual handling is temporary scaffolding. The longer-term fix is to make
- * the cores agree on the props each component exposes (likely normalized in the
- * JS->Dast conversion) so the renderer can assume a single representation; until
- * that prop reconciliation happens, the renderer tolerates both forms.
+ * `<m>` and the math-valued types: the LaTeX the core sends in `latex`,
+ * typeset. A type the cells bridge has no contract for is sent with its
+ * children and no props, so without `latex` the children are typeset.
  */
 type MData = {
     props: {

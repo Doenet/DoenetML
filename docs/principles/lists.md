@@ -330,7 +330,7 @@ first, second and third entries. On a scalar, or on any matrix (a row or column 
 name nothing, as does a coordinate past the last (`.z` of `(1, 2)`): the result is a blank with the
 index diagnostic, an error when the DoenetML proves it can never name anything and an info when the
 value may change (NAMES-1.3, DIAGNOSTICS-2.7). An index into a matrix gives a row: `$M[1]` is its
-first row. The value's shape decides, not the tag it came from, so a `<math>` holding a matrix and
+first row, a vector (NAMES-1.3). The value's shape decides, not the tag it came from, so a `<math>` holding a matrix and
 a `<matrix>` behave the same.
 
 **Examples.**
@@ -343,8 +343,8 @@ a `<matrix>` behave the same.
 | `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>`                                                                     | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`)                   |
 | `<math name="m">x+1</math><p>$m.x</p>`                                                                                            | shows `x + 1` and an error box; an error at `$m.x`                                                           |
 | `<math name="v">(1,2)</math><p>$v.z</p>`                                                                                          | shows `(1, 2)` and an error box; an error at `$v.z`                                                          |
-| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>`                            | shows the matrix, an error box, then its first row `\begin{bmatrix} 1 & 2 \end{bmatrix}`; an error at `$M.x` |
-| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p>$M[1]</p>` | the same                                                                                              |
+| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean> <boolean>$M[1] = $i</boolean></p>` | shows the matrix, `(1, 2)`, an error box, then `true false`: its first row is the vector `⟨1, 2⟩`, which doesn't equal an interval; an error at `$M.x` |
+| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean> <boolean>$M[1] = $i</boolean></p>` | the same |
 
 **Exceptions.** A one-shown thing: CHOICES-1.8. A tag made from a collection keeps its kind:
 REFERENCES-2.2.
@@ -359,8 +359,8 @@ everywhere.
 
 **Status.** Known violations: #2674 (a name or property after a collection is a warning, or an
 error with no error box), #3241 (`.x` of a scalar or a matrix is the whole value, or a matrix's first row,
-with no error; `.z` past the last coordinate is a silent blank; `$M[1]` of a `<matrix>` is nothing
-in JavaScript, and a `<matrix>` of `<row>`s fails to load on cells).
+with no error; `.z` past the last coordinate is a silent blank; a matrix's row is a 1×n matrix in JavaScript,
+not a vector, and a `<matrix>` of `<row>`s fails to load on cells).
 
 **Cases.**
 
@@ -449,21 +449,21 @@ expectedFailures:
 
 ```yaml case
 name: a math holding a matrix has no coordinates; an index gives a row
-doenetML: <math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>
+doenetML: <math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean>|<boolean>$M[1] = $i</boolean></p>
 expect:
-    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ⟦⟧ \begin{bmatrix} 1 & 2 \end{bmatrix}
+    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ( 1, 2 ) ⟦⟧ true|false
     diagnostics:
         - { level: error, marks: $M.x }
 expectedFailures:
     js:
         ref: "#3241"
-        reason: "`$M.x` is the whole matrix, with no error"
+        reason: "`$M.x` is the whole matrix, with no error, and `$M[1]` is a 1×n matrix, equal to neither the vector nor the interval: false|false"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
     cells:
         ref: "#3241"
-        reason: "`$M.x` and `$M[1]` are both the tuple `(1, 2)`, with no error"
+        reason: "`$M.x` is the first row, with no error, and the row is the tuple `(1, 2)`, not a vector, so it equals the open interval: true|true"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
@@ -471,15 +471,15 @@ expectedFailures:
 
 ```yaml case
 name: a matrix tag has no coordinates; an index gives a row
-doenetML: <matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p>$M[1]</p>
+doenetML: <matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><math name="i" createIntervals>(1,2)</math><p>$M.x</p><p><boolean>$M[1] = ⟨1,2⟩</boolean>|<boolean>$M[1] = $i</boolean></p>
 expect:
-    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ⟦⟧ \begin{bmatrix} 1 & 2 \end{bmatrix}
+    shows: \begin{bmatrix} 1 & 2 \ 3 & 4 \end{bmatrix} ( 1, 2 ) ⟦⟧ true|false
     diagnostics:
         - { level: error, marks: $M.x }
 expectedFailures:
     js:
         ref: "#3241"
-        reason: "`$M.x` is the whole matrix, with no error"
+        reason: "`$M.x` is the whole matrix, with no error, and `$M[1]` is a 1×n matrix, equal to neither the vector nor the interval: false|false"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
@@ -1226,6 +1226,15 @@ expect:
     shows: ⟦e0098⟧
     diagnostics:
         - { level: error, marks: "<number>1,000</number>", code: doenet-e0098 }
+```
+
+```yaml case
+name: an integer with a comma is an error
+doenetML: <integer>1, 2</integer>
+expect:
+    shows: ⟦e0098⟧
+    diagnostics:
+        - { level: error, marks: "<integer>1, 2</integer>", code: doenet-e0098 }
 ```
 
 ```yaml case
