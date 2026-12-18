@@ -1191,22 +1191,31 @@ impl Reader<'_> {
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
-        // A comma outside brackets separates the entries, and then only a
-        // comma does (`x + 1, y` is two); else the spaces do.
-        let commas = {
-            let mut depth = 0i32;
+        // Brackets that don't balance are ignored: the separators split
+        // the text wherever they are (`doenet-i0058`, which outlining
+        // gives).
+        let text = || {
             nodes
                 .iter()
                 .filter(|&&n| d.kind(n) == NodeKind::Text)
                 .flat_map(|&n| d.str(n).chars())
-                .any(|c| {
-                    match c {
-                        '(' | '[' | '{' => depth += 1,
-                        ')' | ']' | '}' => depth -= 1,
-                        _ => {}
-                    }
-                    c == ',' && depth <= 0
-                })
+        };
+        let balanced = crate::components::values::list::brackets_balance(text());
+        let bracket = |c: char| -> i32 {
+            match c {
+                '(' | '[' | '{' if balanced => 1,
+                ')' | ']' | '}' if balanced => -1,
+                _ => 0,
+            }
+        };
+        // A comma outside brackets separates the entries, and then only a
+        // comma does (`x + 1, y` is two); else the spaces do.
+        let commas = {
+            let mut depth = 0i32;
+            text().any(|c| {
+                depth += bracket(c);
+                c == ',' && depth <= 0
+            })
         };
         fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
             if frags.is_empty() {
@@ -1238,11 +1247,7 @@ impl Reader<'_> {
             match d.kind(n) {
                 NodeKind::Text => {
                     for c in d.str(n).chars() {
-                        match c {
-                            '(' | '[' | '{' => depth += 1,
-                            ')' | ']' | '}' => depth -= 1,
-                            _ => {}
-                        }
+                        depth += bracket(c);
                         let at_top = depth <= 0;
                         if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
                             end(&mut frags, &mut piece, &mut pieces);

@@ -1102,13 +1102,6 @@ expect:
     shows: ＿, 2 2
     diagnostics:
         - { level: warning, marks: '<list name="l">(1, 2</list>', code: doenet-i0058 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "one entry, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<list name=\"l\">(1, 2</list>"'
 ```
 
 ```yaml case
@@ -1121,12 +1114,6 @@ expect:
         - level: info
           marks: <list name="l" type="text">a) apple, b) banana</list>
           code: doenet-i0058
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<list name=\"l\" type=\"text\">a)'
 ```
 
 ```yaml case
