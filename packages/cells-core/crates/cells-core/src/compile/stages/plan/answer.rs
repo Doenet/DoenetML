@@ -1148,6 +1148,7 @@ impl<'a> Planning<'a> {
                     els.push(el);
                     let compare = self.compare_attrs(&els)?;
                     self.plan_when(t, w, w_el, compare)?;
+                    self.plan_superseded_whens(t, &form.superseded);
                     award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
                 }
                 None => {
@@ -1356,6 +1357,18 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// The `<when>`s an award does not read, written before its last
+    /// (`AwardForm::superseded`): each a constant 0, never holding.
+    fn plan_superseded_whens(&mut self, t: TemplateId, whens: &[ElemId]) {
+        for &w in whens {
+            let mut wiring = ElemWiring::of(Role::When.ty());
+            wiring.set_public_sources(when::Props {
+                value: Source::constant(0.0),
+            });
+            self.tables[t.index()].plans[w.index()].props = wiring.finish().0;
+        }
+    }
+
     /// `<when>` `w` (at `w_el`): its condition, its value.
     fn plan_when(
         &mut self,
@@ -1419,6 +1432,7 @@ impl<'a> Planning<'a> {
                 // Each such `$mi` is planned as its response when the
                 // condition plans it (`Settled::submitted`).
                 self.plan_when(t, w, w_el, compare)?;
+                self.plan_superseded_whens(t, &form.superseded);
                 wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.value)))
             }
             None if form.from_text => {

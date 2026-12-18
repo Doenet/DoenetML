@@ -547,16 +547,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $aw is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$aw"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$aw"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "$aw"'
 ```
 
 ```yaml case
@@ -1242,12 +1232,6 @@ expectedFailures:
             - "after step 2 (submit): shows"
             - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
             - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
-    cells:
-        ref: "#3163"
-        reason: "an award with two <when>s is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
