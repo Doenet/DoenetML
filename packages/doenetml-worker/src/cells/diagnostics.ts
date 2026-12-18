@@ -25,7 +25,22 @@ export type CellsDiagnostic = {
     message: string;
     node?: number;
     args?: Record<string, string>;
+    /** The attribute of `node`, an element, the diagnostic is about. */
+    attribute?: string;
 };
+
+/** The position of attribute `name` of DAST element `element`, compared
+ * without case, as the core reads attribute names. */
+function attributePosition(element: any, name: string): Position | undefined {
+    const attributes = element?.attributes;
+    if (!attributes || typeof attributes !== "object") return undefined;
+    const lower = name.toLowerCase();
+    for (const [key, attr] of Object.entries<any>(attributes)) {
+        const written = typeof attr?.name === "string" ? attr.name : key;
+        if (written.toLowerCase() === lower) return attr?.position;
+    }
+    return undefined;
+}
 
 /** The cells core's code for one of the parser's error nodes that names
  * no code of its own (`Diagnostic::parse`): reported with no code, as the
@@ -162,8 +177,13 @@ export function cellsDiagnosticRecord(
     if (d.code !== PARSE_ERROR_UNCODED) record.code = d.code;
     if (d.level !== undefined) record.level = d.level;
     if (args) record.args = args;
+    const element = d.node === undefined ? undefined : nodes[d.node];
+    // An attribute's diagnostic marks the attribute; its element when the
+    // DAST has no position for it.
     let position: Position | undefined =
-        d.node === undefined ? undefined : nodes[d.node]?.position;
+        (d.attribute !== undefined
+            ? attributePosition(element, d.attribute)
+            : undefined) ?? element?.position;
     if (d.kind === "accessibility") {
         position = narrowToOpeningTag(position, source);
     }

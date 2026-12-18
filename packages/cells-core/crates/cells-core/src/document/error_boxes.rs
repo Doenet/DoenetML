@@ -204,6 +204,15 @@ pub(crate) fn error_chains(
         .iter()
         .enumerate()
         .filter(|(_, d)| d.kind == Kind::Error)
+        // An error in a `<variantControl>`'s attributes, which decide the
+        // variants before anything is shown, has no place among what is
+        // shown: no box (CHOICES-2.9's cases).
+        .filter(|(_, d)| {
+            !(d.attribute.is_some()
+                && d.node.is_some_and(|n| {
+                    dast.kind(n) == NodeKind::Element && dast.str(n) == "variantControl"
+                }))
+        })
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];

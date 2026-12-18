@@ -794,12 +794,6 @@ doenetML: <boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</ch
 expect:
     diagnostics:
         - { level: error, marks: inline="$b", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "inline=\"$b\""'
 ```
 
 ```yaml case

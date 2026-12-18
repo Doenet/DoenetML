@@ -1483,10 +1483,9 @@ impl Reader<'_> {
                 | AttrKind::Length
         );
         if literal_only && self.attr_text(a).is_none() {
-            return Err(Error::Banned(format!(
-                "'{}' must be written as a literal value, not with a reference",
-                decl.name
-            )));
+            return Err(Error::AttributeWrittenAsReference {
+                attr: d.attr_name(a).to_string(),
+            });
         }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).
