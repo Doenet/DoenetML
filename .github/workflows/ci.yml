@@ -495,7 +495,9 @@ jobs:
     # `devcontainer-image.yml` publishes from main as cache, so only what a
     # pull request changes in .devcontainer is rebuilt; with no cache the
     # image build alone takes 7-20 minutes, almost all of it downloads. If the
-    # cache image can't be pulled, the build goes on without it.
+    # cache image can't be pulled, the build goes on without it. So these jobs
+    # don't notice when a feature's download breaks; the daily from-scratch
+    # build in `devcontainer-image.yml` does.
     #
     # `--skip-post-create` and running postCreateCommand.sh (or `npm ci`) in
     # `devcontainer exec` instead installs the packages once, not twice, and a
@@ -521,8 +523,9 @@ jobs:
                   bash .github/scripts/devcontainer-up-with-retry.sh --workspace-folder . \
                       --cache-from ghcr.io/doenet/doenetml-devcontainer:latest \
                       --skip-post-create
-                  # This job checks that the devcontainer works from scratch,
-                  # so it builds everything itself, as a developer's does.
+                  # This job checks that a fresh checkout builds and runs in
+                  # the devcontainer, so it builds everything itself, as a
+                  # developer's does.
                   devcontainer exec --workspace-folder . /bin/bash -c '
                       set -eu
                       bash .devcontainer/postCreateCommand.sh

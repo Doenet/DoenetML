@@ -13,9 +13,13 @@ name: Devcontainer image
 # changed feature on. Nobody runs this image: developers' containers still
 # build from .devcontainer.
 #
-# Daily, so that an update to the base image or to a feature that tracks
-# "latest" or "lts" reaches the cache within a day; when nothing changed, the
-# build is all cache hits and takes a couple of minutes.
+# A layer is reused whenever its feature's files and the layers before it are
+# unchanged, even if its install script downloads "latest" or "lts" (Chrome,
+# Rust, Node, Playwright's Chromium) and those have moved on. So the daily run
+# builds with `--no-cache`: it picks up those updates, and it is the one place
+# CI still builds the devcontainer from scratch, which a developer's build
+# does, so a download that has broken shows up as its failure. Runs on push
+# use the cache, so they rebuild only from the first changed feature on.
 #
 # The package must be public, so that pull requests from forks, whose token
 # can't read this organization's private packages, can pull it.
@@ -60,10 +64,14 @@ jobs:
               run: npm install -g @devcontainers/cli@0
 
             - name: Build the image
+              env:
+                  # `--no-cache` makes the CLI drop `--cache-from`.
+                  NO_CACHE: ${{ github.event_name == 'schedule' }}
               run: |
                   devcontainer build --workspace-folder . \
                       --image-name "$IMAGE:latest" \
                       --cache-from "$IMAGE:latest" \
+                      --no-cache="$NO_CACHE" \
                       --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}"
 
             - name: Push the image
