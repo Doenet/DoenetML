@@ -998,6 +998,17 @@ impl<'a> SourceReader<'a> {
                             )?);
                             break;
                         }
+                        // A scalar written as one has no coordinates
+                        // (LISTS-1.3, #3241): `$m.x` of `x+1` names nothing.
+                        if sel.is_none()
+                            && named_entry(name).is_some()
+                            && self.holds_scalar(cur_t, e)
+                        {
+                            return Err(Error::UnknownProp {
+                                name: self.elem_label(cur_t, e),
+                                prop: name.into(),
+                            });
+                        }
                         if sel.is_none()
                             && let Some(hsel) = component_type.handle_sel()
                             && let Some(k) = named_entry(name)
@@ -1725,6 +1736,42 @@ impl<'a> SourceReader<'a> {
         expr::tuple_entries(mt.tokens())
             .map(|entries| entries.len())
             .filter(|&n| crate::components::values::math::holds_entries(n))
+    }
+
+    /// Whether element `e` of template `t` holds a scalar written as one:
+    /// a math that holds its entries, whose content is literal text read
+    /// as one value with no comma, no bracket that opens a value with
+    /// entries and no reference, so no value it takes has coordinates.
+    fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        if el.node == NodeId::NONE
+            || el.cloned
+            || el.extend.is_some()
+            || el.component_type != el.planned_as
+            || el.component_type.resolve_prop("entries").is_none()
+        {
+            return false;
+        }
+        let d = self.dast;
+        let children = d.children(el.node);
+        if children.is_empty()
+            || d.attr_peek(el.node, "format").is_some()
+            || children
+                .iter()
+                .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
+        {
+            return false;
+        }
+        let Ok(mt) = self.math_text(children) else {
+            return false;
+        };
+        !mt.tokens().is_empty()
+            && mt.tokens().iter().all(|tok| {
+                !matches!(
+                    tok,
+                    Token::Comma | Token::Cell(_) | Token::Open(_) | Token::Close(_) | Token::Opaque(_)
+                )
+            })
     }
 
     /// An entry of the entries element `e` of template `t` holds, by
