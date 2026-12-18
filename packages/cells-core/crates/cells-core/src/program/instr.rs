@@ -380,6 +380,10 @@ pub enum SymKind {
     /// engine keeps one handle per expression, so a text read again makes
     /// no new one.
     TextAsMath,
+    /// [`SymKind::TextAsMath`] of a text in LaTeX (VALUES-2.7): a text
+    /// with `isLatex`, a `.latex` property, or one a `<math
+    /// format="latex">` reads in its own notation.
+    TextAsLatex,
     /// The letters of the number input 0 is (`1` is `a`, `27` is `aa`, as
     /// the current core's `numberToLetters`), in lower case when input 1
     /// is 1, else upper, as a string id: a sequence of letters' entry (ADR
@@ -1030,6 +1034,7 @@ impl SymKind {
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
                 | SymKind::TextAsMath
+                | SymKind::TextAsLatex
                 | SymKind::Letters
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
@@ -1127,6 +1132,7 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextAsLatex
                 | SymKind::PiecewiseCases
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
@@ -1305,7 +1311,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
-            OpSpec::Sym(SymKind::TextAsMath) => 1,
+            OpSpec::Sym(SymKind::TextAsMath | SymKind::TextAsLatex) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
@@ -1587,6 +1593,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::TextAsLatex),
             OpSpec::Sym(SymKind::LineEquation),
             OpSpec::Sym(SymKind::NumberAsMath),
             OpSpec::Sym(SymKind::Letters),
@@ -1790,12 +1797,13 @@ mod arity {
                     SymKind::OdeLatex { .. } => 87,
                     SymKind::PeriodicSet { .. } => 88,
                     SymKind::ListOfMath => 89,
+                    SymKind::TextAsLatex => 90,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 118;
+    const N_TAGS: usize = 119;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -86,6 +86,16 @@ spec! {
         expect { "t.numDimensions" = 3, "p.numDimensions" = 2, "s.numDimensions" = 1 }
     }
 
+    // VALUES-2.7: a text read as math keeps its own notation, or else
+    // takes the reader's.
+    case "a text read as math in its own notation" {
+        doenet r#"<text name="tl" isLatex>\frac{x+1}{2}</text><math name="a" format="text">$tl</math>
+                  <text name="t">\frac{x}{2}</text><math name="b" format="latex">$t</math>
+                  <text name="u" isLatex="false">x/3</text><math name="c" format="latex">$u</math>
+                  <text name="p">x+1</text><math name="d">2$p</math>"#;
+        expect { "a.expr" = "(x + 1)/2", "b.expr" = "x/2", "c.expr" = "x/3", "d.expr" = "2 (x + 1)" }
+    }
+
     // LISTS-1.7: a list in brackets is its items, beside other entries.
     case "a list in a tuple is its items" {
         doenet r#"<list name="l">1 2</list><math name="a">($l, 7)</math>

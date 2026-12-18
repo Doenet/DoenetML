@@ -23,6 +23,9 @@ component! {
     attributes {
         // Its value when it would be `＿` or empty (VALUES-2.5, VALUES-2.4).
         valueOnBlank: Text,
+        // Whether math reads it as LaTeX (VALUES-2.7), read where a math
+        // reads it (`Reader::reads_latex`).
+        isLatex: Bool(false),
     }
     // A click or a focus: what waits on it acts (ADR 0092).
     actions {

@@ -68,6 +68,10 @@ pub(in crate::compile) struct Arenas {
     /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
+    /// The references inside math whose text is read as LaTeX (VALUES-2.7):
+    /// a `.latex` property, a `<text isLatex>`, or a text a `<math
+    /// format="latex">` reads in its own notation.
+    pub(in crate::compile) latex_texts: std::collections::HashSet<RefId>,
     /// The names the math text being planned binds (ADR 0088): a
     /// `<function>`'s formula binds its variables, which a free symbol of
     /// a formula an evaluation inlines there must not be. `None` where the
