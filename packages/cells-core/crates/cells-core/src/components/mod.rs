@@ -1843,7 +1843,7 @@ mod tests {
         // nothing, and whether its row is a header. #2866 added
         // `sole_literal_text`, a label written as one literal text, a
         // given value a change through `$P.label` sets.
-        const PLAN_CTX_METHODS: usize = 80;
+        const PLAN_CTX_METHODS: usize = 81;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -1,9 +1,11 @@
 //! A `<text>` whose content is one reference to a component with no value
 //! (a `<group>`, a repeat, a `<conditionalContent>`, a `<line>`, a
 //! `<collect>`, a `<section>`, a `<graph>`) loaded with a panic in the
-//! seal's type check: the text's value aliased what has no value. It is
-//! `cells-no-default-prop` now, as the same reference among text, or in a
-//! `<math>`, a `<number>` or a `<boolean>`, already was.
+//! seal's type check: the text's value aliased what has no value. A group
+//! of one, and a conditional whose cases each hold one, stand in as that
+//! component (ADR 0076 §5), in a text and bound to a `<textInput>`; any
+//! other is `cells-no-default-prop`, as the same reference among text, or
+//! in a `<math>`, a `<number>` or a `<boolean>`, already was.
 
 use cells_core::testing::test_utils::load;
 
@@ -16,13 +18,15 @@ fn refused(sources: &[&str]) {
     }
 }
 
-/// The shapes that panicked: a text of one reference to each.
+/// The shapes that panicked and stand in as nothing: a text of one
+/// reference to each, and an input bound to one.
 #[test]
 fn a_text_of_a_valueless_component_loads_with_an_error() {
     refused(&[
-        r#"<group name="g"><text>x</text></group><p><text>$g</text></p>"#,
         r#"<group name="g">x</group><p><text>$g</text></p>"#,
-        r#"<group name="g"><number>2</number></group><p><text>$g</text></p>"#,
+        r#"<group name="g"><text>a</text><text>b</text></group><p><text>$g</text></p>"#,
+        r#"<group name="g"><text>a</text><text>b</text></group><textInput bindValueTo="$g"/>"#,
+        r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><textInput bindValueTo="$g"/>"#,
         r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><p><text>$g</text></p>"#,
         r#"<conditionalContent name="g" condition="true"><text>a</text></conditionalContent><p><text>$g</text></p>"#,
         r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
@@ -50,4 +54,52 @@ fn a_text_of_a_valued_component_is_its_text() {
         load(r#"<sequence name="g" from="1" to="2"/><p name="p"><text>$g</text></p>"#).unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1, 2");
     assert!(doc.diagnostics().is_empty());
+}
+
+/// A group of one, and a conditional whose cases each hold one, stand in as
+/// that component (ADR 0076 §5): a text shows it, and an input bound to it
+/// shows and writes it.
+#[test]
+fn a_group_or_conditional_of_one_stands_in_as_its_component() {
+    for (src, shows) in [
+        (
+            r#"<group name="g"><text>hi</text></group><p name="p"><text>$g</text></p>"#,
+            "hi",
+        ),
+        (
+            r#"<group name="g"><number>2</number></group><p name="p"><text>$g</text></p>"#,
+            "2",
+        ),
+        (
+            r#"<conditionalContent name="g"><case condition="false"><text>yes</text></case><else><text>no</text></else></conditionalContent><p name="p"><text>$g</text></p>"#,
+            "no",
+        ),
+        (
+            r#"<group name="g"><text>hi</text></group><textInput name="ti" bindValueTo="$g"/><p name="p">$ti.value</p>"#,
+            "hi",
+        ),
+    ] {
+        let doc = load(src).unwrap_or_else(|e| panic!("{src}: {e}"));
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            shows,
+            "{src}"
+        );
+        let codes: Vec<&str> = doc
+            .diagnostics()
+            .iter()
+            .map(|d| d.code)
+            .filter(|c| !c.starts_with("doenet-a"))
+            .collect();
+        assert!(codes.is_empty(), "{src}: {codes:?}");
+    }
+    // Typed into, the bound input writes the group's text.
+    let mut doc = load(
+        r#"<group name="g"><text name="t">hi</text></group><textInput name="ti" bindValueTo="$g"/><p name="p">$t</p>"#,
+    )
+    .unwrap();
+    let id = doc.typed_text("bye");
+    let cell = doc.cell("ti", "value").unwrap();
+    doc.request(&[cells_core::Request { cell, value: id }]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "bye");
 }
