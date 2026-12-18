@@ -419,6 +419,7 @@ through the reference is stored in the notation it is read in.
 | `<text name="t">\frac{x}{2}</text><math format="latex">$t</math>` | the math is `x/2` |
 | `<math name="mm">y/3</math><math>$mm.latex</math>` | the math is `y/3` |
 | `<text name="tt">x+1</text><math>2$tt</math>` | the math is `2 (x + 1)` |
+| `<textInput name="ti"/><math>$ti</math>` | type `a/b` in `ti`: the math is `a/b`. Type `\frac{a}{b}`: `＿` |
 
 **Why.** Notation decides the value itself, unlike a display setting; keeping the source's
 notation means a value read and written back through the reference round-trips.
@@ -472,6 +473,24 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$mm.latex"'
+```
+
+```yaml case
+name: what a reader types in a text input has no notation of its own, so a math reads it as text notation, not LaTeX
+doenetML: <textInput name="ti"/><p name="p"><math name="m">$ti</math></p>
+expect: { shows: "[] ＿" }
+steps:
+    - do: typeText
+      name: ti
+      value: a/b
+      expect:
+          shows: "[a/b] \\frac{a}{b}"
+          references:
+              - { ref: $m, value: a/b }
+    - do: typeText
+      name: ti
+      value: \frac{a}{b}
+      expect: { shows: "[\\frac{a}{b}] ＿" }
 ```
 
 ```yaml case
@@ -1221,16 +1240,25 @@ steps:
           diagnostics:
               - { level: warning, marks: $n }
               - { level: warning, marks: $t }
+    - do: setBoolean
+      name: bt
+      value: true
+      expect:
+          shows: "1 [false] true [false] [true]"
+          diagnostics:
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $t }
 expectedFailures:
     js:
         ref: "#3633"
-        reason: "the input keeps the check, though the number stays 1"
+        reason: "the input keeps the check, though the number or the text is unchanged"
         fails:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (setBoolean): shows"
+            - "after step 3 (setBoolean): shows"
     cells:
         ref: "#3614"
-        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is an unsupported error"
+        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is an unsupported error, and there is no input to check"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$n"'
@@ -1244,6 +1272,7 @@ expectedFailures:
             - 'after step 2 (setBoolean): no warning at "$n"'
             - 'after step 2 (setBoolean): no warning at "$t"'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
+            - "after step 3 (setBoolean): Error"
 ```
 
 ```yaml case
