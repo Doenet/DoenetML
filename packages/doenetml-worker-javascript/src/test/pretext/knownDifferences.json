@@ -15,7 +15,7 @@
         "first": "<p>"
     },
     "concepts/references.mdx#7053370a6e": {
-        "first": "the API's export throws"
+        "first": "<text>"
     },
     "concepts/references.mdx#7860ba108f": {
         "first": "<text>"
@@ -370,6 +370,9 @@
     },
     "reference/booleanInput.mdx#6144ac4b30": {
         "first": "<text>"
+    },
+    "reference/booleanInput.mdx#680eddf878": {
+        "first": "<m>"
     },
     "reference/booleanInput.mdx#945052cfb5": {
         "first": "<m>"
@@ -1382,9 +1385,6 @@
     "reference/math2.mdx#fdff569cf3": {
         "first": "<p>"
     },
-    "reference/mathInput.mdx#04bf54f724": {
-        "first": "<m>"
-    },
     "reference/mathInput.mdx#139439f0db": {
         "first": "<m>"
     },
@@ -1412,13 +1412,13 @@
     "reference/mathInput.mdx#7ff7b18281": {
         "first": "<m>"
     },
-    "reference/mathInput.mdx#874c9e2329": {
-        "first": "the current core's export throws"
-    },
     "reference/mathInput.mdx#91e8519947": {
         "first": "<p>"
     },
     "reference/mathInput.mdx#9339463853": {
+        "first": "<m>"
+    },
+    "reference/mathInput.mdx#a93b2341d0": {
         "first": "<m>"
     },
     "reference/mathInput.mdx#b3b9fdeb08": {
@@ -1429,6 +1429,9 @@
     },
     "reference/mathInput.mdx#d830b32878": {
         "first": "<c>"
+    },
+    "reference/mathInput.mdx#d84fe8031c": {
+        "first": "the current core's export throws"
     },
     "reference/mathInput.mdx#dbd75f9fe1": {
         "first": "<p>"
@@ -2666,8 +2669,8 @@
     "reference/updateValue.mdx#dbd10c0782": {
         "first": "<text>"
     },
-    "reference/variance.mdx#b69c5847a8": {
-        "first": "<text>"
+    "reference/variance.mdx#64a1f98073": {
+        "first": "<p>"
     },
     "reference/variantControl.mdx#08f0abdf7a": {
         "first": "<text>"

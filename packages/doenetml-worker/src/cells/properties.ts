@@ -1,8 +1,8 @@
 /**
  * The public properties of a component and how to read them: the schema's
  * `properties`, the public state variables of DoenetML, each read as the
- * schema types it. Shared by the headless core (`./headless.ts`) and the
- * core API's document (`@doenet/doenetml-core`, ADR 0120).
+ * schema types it. Read by the core API's document (`@doenet/doenetml-core`,
+ * ADR 0120) and its reference sites (`./showReference.ts`).
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { isTypedListTag } from "@doenet/parser";

@@ -504,10 +504,8 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$g"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
@@ -563,13 +561,6 @@ expectedFailures:
 name: a wrapper of one input, as an item of a list, is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><list>$g 1</list>
 expect: { shows: "[2] 2, 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$g 1</list>"'
 ```
 
 ```yaml case
@@ -582,12 +573,6 @@ expectedFailures:
         reason: "the input is sorted as a linked input, shown as an input: `[2]1, [2]`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "an error at the <sort>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$g 1</sort>"'
 ```
 
 ```yaml case
@@ -720,12 +705,6 @@ expectedFailures:
         reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "shows `＿, 3`, with no error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -762,6 +741,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an input written in a math input's content is an error at the input
+doenetML: <mathInput name="mi"><mathInput/></mathInput><p>c</p>
+expect:
+    shows: ⟦e0100⟧ c
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "an error at the outer <mathInput>"
+        fails:
+            - 'after the load: no error at "<mathInput/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\"><mathInput/>'
+```
+
+```yaml case
 name: a wrapper of several under a tag that shows its items is content, inputs and all
 doenetML: <shuffle><group><mathInput/> text</group></shuffle>
 expect: { shows: "[] text" }
@@ -794,12 +789,6 @@ doenetML: <boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</ch
 expect:
     diagnostics:
         - { level: error, marks: inline="$b", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "inline=\"$b\""'
 ```
 
 ```yaml case
@@ -1860,12 +1849,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the bridge reads a cell no component marks rendered (math.hide)"
-        fails:
-            - "after the load: Error: the cells bridge read cell 35 (math.hide), which no"
 ```
 
 ```yaml case
