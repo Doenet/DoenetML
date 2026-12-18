@@ -9,6 +9,7 @@
 //! the document is the state, the view what was sent of it.
 
 mod elements;
+mod graph;
 mod ids;
 mod inputs;
 mod kinds;
@@ -16,6 +17,7 @@ mod layout;
 mod math;
 mod permission;
 mod read;
+mod rest;
 mod tree;
 mod values;
 
