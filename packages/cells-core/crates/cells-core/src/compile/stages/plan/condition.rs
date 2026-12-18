@@ -953,6 +953,20 @@ impl<'t> CondParser<'t> {
                 let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
                 return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
             }
+            // `isNumber(v)` and `isInteger(v)` (VALUES-1.6): whether `v`,
+            // read as written, is a finite number or an integer, never
+            // blank itself.
+            for (name, test) in [
+                ("isnumber", OpSpec::IsFinite),
+                ("isinteger", OpSpec::IsInteger),
+            ] {
+                if let Some(inner) = self.call(&a, name) {
+                    let h = cp.sym_operand(wiring, render_tokens(inner), Post::None);
+                    let v =
+                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![h]));
+                    return Ok(wiring.hidden(Source::computed(test, vec![v])));
+                }
+            }
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (VALUES-1.4).
             if let Some(mix) = self.not_boolean(&a) {
@@ -1159,11 +1173,17 @@ impl<'t> CondParser<'t> {
 
     /// The argument of an operand that is one call `isblank(...)`.
     fn is_blank_call(&self, a: &Operand) -> Option<&'t [Token]> {
+        self.call(a, "isblank")
+    }
+
+    /// The argument of an operand that is one call of the test `name`,
+    /// written in any case (`isblank(...)`, `isNumber(...)`).
+    fn call(&self, a: &Operand, name: &str) -> Option<&'t [Token]> {
         let toks: &'t [Token] = self.toks;
         let span = a.span.clone();
         match &toks[span.clone()] {
             [Token::Ident(w), Token::LParen, .., Token::RParen]
-                if w.eq_ignore_ascii_case("isblank")
+                if w.eq_ignore_ascii_case(name)
                     && self.matching(span.start + 1).ok() == Some(span.end - 1)
                     && span.end - span.start > 3 =>
             {
