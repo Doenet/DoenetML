@@ -2831,16 +2831,28 @@ function inputCredit(r: Reads, c: number): Record<string, unknown> {
 
 // Whether a click on a text, a number or an image presses something, as
 // the core says (ADR 0092): the renderer then shows it as clickable and
-// sends its click. Fixed by the build, so it reads no cell.
+// sends its click. Fixed by the build, so it reads no cell. As in
+// `DoenetViewer`, one written `fixed`, and a text that shows nothing, is
+// none: there is nothing a reader could press.
 for (const type of ["text", "number", "image"]) {
     const contract = CONTRACTS[type];
     const props = contract.props;
     CONTRACTS[type] = {
         ...contract,
-        props: (r, c, inGraph) => ({
-            ...(props ? props(r, c, inGraph) : {}),
-            clickTarget: r.table.core.click_target(c) as boolean,
-        }),
+        props: (r, c, inGraph) => {
+            const own = props ? props(r, c, inGraph) : {};
+            const blank =
+                type === "text" &&
+                typeof own.value === "string" &&
+                own.value.trim() === "";
+            return {
+                ...own,
+                clickTarget:
+                    (r.table.core.click_target(c) as boolean) &&
+                    !flag(r.table, c, "fixed") &&
+                    !blank,
+            };
+        },
     };
 }
 

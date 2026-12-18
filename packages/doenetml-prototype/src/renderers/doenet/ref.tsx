@@ -1,4 +1,5 @@
 import React from "react";
+import { NoClickTargetContext } from "./_click-target";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
@@ -55,13 +56,17 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
                     element.scrollIntoView({ block: "start" });
                 }}
             >
-                {children}
+                <NoClickTargetContext.Provider value={true}>
+                    {children}
+                </NoClickTargetContext.Provider>
             </a>
         );
     }
     return (
         <a className="ref" id={htmlId} href={url ?? undefined}>
-            {children}
+            <NoClickTargetContext.Provider value={true}>
+                {children}
+            </NoClickTargetContext.Provider>
         </a>
     );
 };

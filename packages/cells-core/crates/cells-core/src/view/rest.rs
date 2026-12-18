@@ -580,7 +580,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ratio.into()
                     },
                 );
-                out.insert("clickTarget".into(), r.doc.click_target(c).into());
+                out.insert(
+                    "clickTarget".into(),
+                    (r.doc.click_target(c) && !flag(r.doc, c, "fixed")).into(),
+                );
                 out
             }),
         ),

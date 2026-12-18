@@ -5,14 +5,17 @@
  * itself the button (`#t[role=button]`), where `DoenetViewer` wraps it in a
  * `.doenet-click-target` span; what a reader can do with it is the same.
  *
+ * As in `DoenetViewer`, a text written `fixed`, or one that shows nothing,
+ * is no click target (the API resolves it), and one inside a link, a
+ * choice or a disclosure's heading is drawn plain (`NoClickTargetContext`).
+ *
  * Not ported here, each with its reason:
- * - "no button for a fixed target or a text without a listener", "a label
- *   holding a control, and blank text, stay plain": the cells core sends
- *   `clickTarget` for a fixed text and for an empty or blank one, which
- *   `DoenetViewer` draws plain. Resolving that belongs in the API.
- * - "a click target inside another control stays plain": the prototype
- *   does not yet draw a click target plain inside a link or a choice, as
- *   `DoenetViewer`'s `NoClickTargetContext` does.
+ * - "a click target inside another control stays plain": it finds a
+ *   choice's radio button as `#ci_choice1_input`, which the prototype's
+ *   choice input does not name yet.
+ * - "a label holding a control" (half of "a label holding a control, and
+ *   blank text, stay plain"; its blank-text half is ported): a `<label>`
+ *   in a paragraph is not drawn on the cells core yet.
  * - "number, label, image, and a reference to a text": a label is not a
  *   click target in the prototype yet, nor does an image's button carry
  *   its description.
@@ -69,6 +72,33 @@ describe("Prototype click target Tests", { tags: ["@group1"] }, function () {
         cy.log("Clicking the other text does nothing");
         cy.get("#t2").click();
         cy.get("#n").should("have.text", "3");
+    });
+
+    it("no button for a fixed target or a text without a listener", () => {
+        loadPrototype(`
+    <p><text name="fixedT" fixed>fixed</text> <text name="plain">plain</text> <text name="other">other</text></p>
+    <p>Count: <number name="n">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$fixedT" triggerWith="$plain" hide />
+    `);
+
+        cy.get("#n").should("have.text", "0");
+        for (const name of ["fixedT", "plain", "other"]) {
+            cy.get(`#${name}`).should("not.match", '[role="button"]');
+        }
+        cy.get(".doenet-document .click-target").should("not.exist");
+    });
+
+    it("blank text stays plain", () => {
+        loadPrototype(`
+    <p name="p">x<text name="empty"></text>y <text name="blank">  </text>z</p>
+    <p>Count: <number name="n">0</number></p>
+    <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$empty $blank" hide />
+    `);
+
+        cy.get("#p").should("contain.text", "xy");
+        cy.get(".doenet-document .click-target").should("not.exist");
+        cy.get('.doenet-document [role="button"]').should("not.exist");
+        cy.get("#n").should("have.text", "0");
     });
 
     it("a long clickable phrase wraps with the text around it", () => {
