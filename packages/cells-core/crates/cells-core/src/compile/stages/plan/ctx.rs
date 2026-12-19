@@ -671,6 +671,23 @@ impl<'a> PlanCtx<'_, 'a> {
             .plan_condition_content(self.t, scope, nodes, compare, wiring)
     }
 
+    /// Content `nodes`, text and references, read as a list's children
+    /// are ([`ListPiece`]): an attribute that is a list (ACTIONS-1.4).
+    pub(crate) fn list_pieces(&mut self, nodes: &[NodeId]) -> Result<Vec<ListPiece>> {
+        let scope = self.scope_for(nodes);
+        let tag = self.component_type().tag();
+        self.p
+            .rd
+            .split_list_pieces(&mut self.p.ar, self.t, scope, tag, nodes, &mut |_, n| {
+                Err(Error::Unsupported(format!(
+                    "a <{}> in a value read as a list",
+                    // The tag, for the message.
+                    "element"
+                )))
+                .map(|_: ()| unreachable!("{n:?}"))
+            })
+    }
+
     /// The entries the children `pieces` of a list (or an operator)
     /// contribute, in order, at most `max` (ADR 0041, decision 9): each
     /// reference or element child naming a static sequence spliced into

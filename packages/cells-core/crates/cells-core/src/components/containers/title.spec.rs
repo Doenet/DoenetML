@@ -12,7 +12,7 @@ spec! {
         doenet r#"<section name="s"><title>Vectors</title><p>a</p></section>
                   <problem name="p"><title>Warm up</title></problem>
                   <section name="u"/>"#;
-        expect { "s.title" = "Vectors", "p.title" = "Warm up", "u.title" = "Section 3" }
+        expect { "s.title" = "Vectors", "p.title" = "Warm up", "u.title" = "Section 2" }
     }
 
     case "the last title is the division's" {

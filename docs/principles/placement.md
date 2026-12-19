@@ -63,13 +63,6 @@ expect: { shows: ab xc }
 name: a group in a math is read as part of its expression
 doenetML: <math>1 + <group>2 3</group></math>
 expect: { shows: 1 + 2 3 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <group> inside a math is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>1 + <group>2 3</group></math>"'
 ```
 
 ```yaml case
@@ -134,10 +127,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "a <group> inside a math is cells-unsupported: an error box"
+        reason: "asList is read, with the deprecation warning the principle text names (doenet-w0108), which the case doesn't list"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>(<group asList><math>x</math><'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><math>x</math><math>t</math></group>"'
 ```
 
 ```yaml case
@@ -145,13 +137,6 @@ principle: PLACEMENT-1.4
 name: a setup in a math adds nothing to it
 doenetML: <math>1+<setup><number name="n">5</number></setup>2</math>
 expect: { shows: 1 + 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <setup> inside a math is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>1+<setup><number name=\"n\">5</'
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children

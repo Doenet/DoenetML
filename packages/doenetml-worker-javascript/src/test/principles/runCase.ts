@@ -106,6 +106,18 @@ function editText(componentIdx: number, value: string): HeadlessAction[] {
     ];
 }
 
+/** A keystroke in a math input's editor: the LaTeX it now holds, with no
+ * Enter, as the renderer sends it on both cores (`updateRawValue`). */
+function editMath(componentIdx: number, value: string): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: value },
+        },
+    ];
+}
+
 /** What a vector's renderer (`vector.tsx`) sends at the end of a drag of
  * `part`: a handle's drag gives that end alone (`headcoords` or
  * `tailcoords`), the arrow's gives both. */
@@ -194,6 +206,7 @@ const DRIVERS: Record<
     CoreName,
     {
         typeMath(componentIdx: number, value: string): HeadlessAction[];
+        editMath(componentIdx: number, value: string): HeadlessAction[];
         typeText(componentIdx: number, value: string): HeadlessAction[];
         editText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
@@ -216,6 +229,7 @@ const DRIVERS: Record<
             },
             { componentIdx, actionName: "updateValue" },
         ],
+        editMath: editMath,
         typeText: typeText,
         editText: editText,
         setBoolean: (componentIdx, value) => [
@@ -240,6 +254,7 @@ const DRIVERS: Record<
         typeMath: (componentIdx, value) => [
             { componentIdx, actionName: "updateValue", args: { text: value } },
         ],
+        editMath: editMath,
         typeText: typeText,
         editText: editText,
         setBoolean: (componentIdx, value) => [
@@ -279,6 +294,8 @@ export function stepActions(
             return driver.typeText(componentIdx, step.value);
         case "editText":
             return driver.editText(componentIdx, step.value);
+        case "editMath":
+            return driver.editMath(componentIdx, step.value);
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
         case "submit":
