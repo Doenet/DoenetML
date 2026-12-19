@@ -61,7 +61,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'displayDigitsForResponses' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer.mdx#628537f9b4": {
+    "reference/answer.mdx#6c9e2b18b1": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
@@ -93,7 +93,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer.mdx#f16e2051ae": {
+    "reference/answer.mdx#90e0e391b4": {
         ref: "#3001",
         reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
@@ -113,7 +113,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'name' is not supported on <attractToGrid> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/award.mdx#bc30f86ee2": {
+    "reference/award.mdx#aca00e6c9b": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
     },
@@ -1887,11 +1887,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together",
     },
     // error cells-unsupported: unsupported: a <…> inside an <…> (4)
-    "reference/answer.mdx#c5e91cb0d7": {
+    "reference/answer.mdx#5803827a7f": {
         ref: "#2678",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
-    "reference/award.mdx#fd48b19594": {
+    "reference/award.mdx#d6386a438e": {
         ref: "#2678",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
@@ -2014,7 +2014,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },
     // error cells-unsupported: unsupported: <award caseInsensitiveMatch> (2)
-    "reference/award.mdx#21776c1e50": {
+    "reference/award.mdx#440b599107": {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <award caseInsensitiveMatch>",
     },
@@ -2067,7 +2067,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: '$curve1.controlVectors': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControls, nextControls)",
     },
     // error cells-unsupported: unsupported: <answer caseInsensitiveMatch> (1)
-    "reference/answer.mdx#1913393085": {
+    "reference/answer.mdx#1bcfb88825": {
         ref: "#3640",
         reason: "cells-unsupported: unsupported: <answer caseInsensitiveMatch>",
     },
@@ -2097,8 +2097,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: an evaluation inside math (`$$f(x)`, an <evaluate>) of $fprime, whose formula reads <derivative>, which is no number: name an <evaluate> and write its value as a refere",
     },
     // error cells-unsupported: unsupported: an evaluation inside math read with `…`, `…` or `…` (1)
-    "reference/answer.mdx#7bc6558c2e": {
-        ref: "#3163",
+    "reference/answer.mdx#bdd73946bb": {
+        ref: "#3473",
         reason: "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`",
     },
     // error cells-unsupported: unsupported: constrainTo a <…> (1)

@@ -672,6 +672,41 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
 ```
 
+```yaml case
+principle: VALUES-1.4
+name: a blank credit counts as 0, and a boolean credit as 1 or 0
+doenetML: |
+    <setup><math name="z">()</math></setup><boolean name="b">true</boolean><boolean name="bm">not $z</boolean>
+    <answer name="a1"><award credit="$z"><when>true</when></award></answer>
+    <answer name="a2"><award credit="$bm"><when>true</when></award></answer>
+    <answer name="a3"><award credit="$b"><when>true</when></award></answer>
+    <answer name="a4"><award><when>true</when></award></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved</p>
+expect:
+    shows: "true true [answer] [answer] [answer] [answer] 0 0 0 0"
+    diagnostics:
+        - { level: warning, marks: $z }
+steps:
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: { shows: "true true [answer] [answer] [answer] [answer] 0 1 1 1" } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$z'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
+    cells:
+        ref: "#3701"
+        reason: "a blank credit is a blank, and credit shows before any submission (#3009); the warning comes again after a submission"
+        fails:
+            - "after the load: shows"
+            - 'unexpected warning doenet-w0203 at "$z'
+            - "after step 4 (submit): shows"
+```
+
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
 
 **Rule.** A blank never equals anything: a value, another blank, or itself. A comparison with a
@@ -1581,6 +1616,99 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$n"'
+```
+
+```yaml case
+principle: VALUES-1.3
+name: a boolean answer whose award holds a type mix compares the blank in its place
+doenetML: |
+    <boolean name="b">true</boolean><number name="n">2</number>
+    <answer name="a1"><booleanInput name="bi1"/><award>$b = 1</award></answer>
+    <answer name="a2"><booleanInput name="bi2"/><award>$n + 0</award></answer>
+    <answer name="a3"><booleanInput name="bi3"/><award><boolean>$n + 0</boolean></award></answer>
+    <answer name="a5"><booleanInput name="bi5"/><award>$b = true</award></answer>
+    <answer name="a6"><award><when>not ($b = 1)</when></award></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a5.creditAchieved $a6.creditAchieved</p>
+expect:
+    shows: "true 2 [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0"
+    diagnostics:
+        - { level: warning, marks: $b }
+        - { level: warning, marks: $n }
+        - { level: warning, marks: $n }
+        - { level: warning, marks: $b }
+steps:
+    - { do: setBoolean, name: bi1, value: true, expect: {} }
+    - { do: setBoolean, name: bi2, value: true, expect: {} }
+    - { do: setBoolean, name: bi3, value: true, expect: {} }
+    - { do: setBoolean, name: bi5, value: true, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a5, expect: {} }
+    - { do: submit, name: a6, expect: { shows: "true 2 [answer] [answer] [answer] [answer] [answer] 0 0 0 1 1" } }
+    - { do: setBoolean, name: bi1, value: false, expect: {} }
+    - { do: setBoolean, name: bi2, value: false, expect: {} }
+    - { do: setBoolean, name: bi3, value: false, expect: {} }
+    - { do: setBoolean, name: bi5, value: false, expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a5, expect: { shows: "true 2 [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1" } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warnings mark the whole award, <boolean> or <when>"
+        fails:
+            - 'after the load: no warning at "$b'
+            - 'after the load: no warning at "$n'
+            - 'unexpected warning doenet-w0203 at "<award>$b = 1</award>'
+            - 'unexpected warning doenet-w0203 at "<award>$n + 0</award>'
+            - 'unexpected warning doenet-w0203 at "<boolean>$n + 0</boolean>'
+            - 'unexpected warning doenet-w0203 at "<when>not ($b = 1)</when>'
+    cells:
+        ref: "#3553"
+        reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$n'
+            - 'after the load: no warning at "$b'
+            - 'unexpected warning doenet-w0203 at "$b'
+            - "after step 9 (submit): shows"
+            - "after step 17 (submit): shows"
+```
+
+```yaml case
+principle: VALUES-1.3
+name: a boolean input compared with a negated comparison that holds a type mix
+doenetML: |
+    <boolean name="b">true</boolean>
+    <answer name="a"><booleanInput name="bi"/><award><when>$bi = not ($b = 1)</when></award></answer>
+    <p>$a.creditAchieved</p>
+expect:
+    shows: "true [answer] 0"
+    diagnostics:
+        - { level: warning, marks: $b }
+steps:
+    - { do: setBoolean, name: bi, value: true, expect: {} }
+    - { do: submit, name: a, expect: { shows: "true [answer] 1" } }
+    - { do: setBoolean, name: bi, value: false, expect: {} }
+    - { do: submit, name: a, expect: { shows: "true [answer] 0" } }
+expectedFailures:
+    js:
+        ref: "#3565"
+        reason: "a boolean compared with logic in brackets is never equal; the warning marks the whole <when> (#3210)"
+        fails:
+            - 'after the load: no warning at "$b'
+            - 'unexpected warning doenet-w0203 at "<when>$bi = not ($b = 1)</when>'
+            - "after step 2 (submit): shows"
+    cells:
+        ref: "#2992"
+        reason: "a <when> in an award of a boolean answer is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$b'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><booleanInput name=\"bi\"/'
+            - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
 ```
 
 ---

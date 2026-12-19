@@ -51,11 +51,127 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "reference/answer.mdx#1bcfb88825": {
+            ref: "#3640",
+            reason: "caseInsensitiveMatch on a math answer is refused",
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"c\\" caseInsensitiveMatch>',
+                "after step 7 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
         "reference/answer.mdx#41d12ab4df": {
             ref: "#3665",
             reason: "a reference to a text as an answer's content adds a math input, not a text input",
             fails: [
                 "after step 2 (typeText): Error: the cells bridge has no renderer action mathInput.updateImmediateValue",
+            ],
+        },
+        "reference/answer.mdx#5803827a7f": {
+            ref: "#3668",
+            reason: "an answer whose content is a list is refused",
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"a\\">',
+                'unexpected error cells-unsupported at "<answer name=\\"b\\" unorderedCompare>',
+                'unexpected error cells-unsupported at "<answer name=\\"c\\">',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/answer.mdx#6c9e2b18b1": {
+            ref: "#3712, #3001, #2995",
+            reason: "simplifyOnCompare isn't applied to an answer's content, so x^2+x+x+1 earns nothing; a label's for and preselectChoice are errors",
+            fails: [
+                "after step 8 (submit): $c.creditAchieved is",
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$a\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$b\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$c\\">',
+                'unexpected error cells-unsupported-attribute at "<choiceInput name=\\"simpOnComp\\"',
+            ],
+        },
+        "reference/answer.mdx#90e0e391b4": {
+            ref: "#3712, #3001",
+            reason: "simplifyOnCompare isn't applied to an answer's content, so 1+2x+x^2 and (x+1)^2 earn nothing; a label's for is an error",
+            fails: [
+                "after step 8 (submit): $c.creditAchieved is",
+                "after step 12 (submit): $d.creditAchieved is",
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$a\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$b\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$c\\">',
+                'unexpected error cells-unsupported-attribute at "<label for=\\"$d\\">',
+            ],
+        },
+        "reference/answer.mdx#95ffae61c6": {
+            ref: "#3668",
+            reason: "a list written with commas as the content doesn't compare with the list typed: no credit",
+            fails: [
+                "after step 6 (submit): $b.creditAchieved is",
+                "after step 8 (submit): $b.creditAchieved is",
+            ],
+        },
+        "reference/answer.mdx#bdd73946bb": {
+            ref: "#3473",
+            reason: 'an answer whose content is a <math splitSymbols="false"> is refused',
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"a\\" splitSymbols=\\"false\\">',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/answer.mdx#f0172c7bca": {
+            ref: "#3700",
+            reason: "the content f() is refused: cells-bad-math",
+            fails: [
+                'unexpected error cells-bad-math at "<answer name=\\"ans\\" matchBlanks>',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/award.mdx#440b599107": {
+            ref: "#3640",
+            reason: "caseInsensitiveMatch on an award is refused",
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"b\\" type=\\"text\\">',
+                'unexpected error cells-unsupported at "<answer name=\\"c\\">',
+                "after step 5 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue",
+            ],
+        },
+        "reference/award.mdx#aca00e6c9b": {
+            ref: "#3712, #2995",
+            reason: "simplifyOnCompare isn't applied to an award's content, so x^2+x+x+1 earns nothing; preselectChoice is an error",
+            fails: [
+                "after step 8 (submit): $c.creditAchieved is",
+                'unexpected error cells-unsupported-attribute at "<choiceInput name=\\"simpOnComp\\"',
+            ],
+        },
+        "reference/award.mdx#af6f1b5780": {
+            ref: "#3668",
+            reason: "a list written with commas in an award doesn't compare with the list typed: no credit",
+            fails: [
+                "after step 6 (submit): $b.creditAchieved is",
+                "after step 8 (submit): $b.creditAchieved is",
+            ],
+        },
+        "reference/award.mdx#c05e95d2fd": {
+            ref: "#3712",
+            reason: "simplifyOnCompare isn't applied to an award's content, so 1+2x+x^2 and (x+1)^2 earn nothing",
+            fails: [
+                "after step 8 (submit): $c.creditAchieved is",
+                "after step 12 (submit): $d.creditAchieved is",
+            ],
+        },
+        "reference/award.mdx#d6386a438e": {
+            ref: "#3668",
+            reason: "an award whose content is a list is refused",
+            fails: [
+                'unexpected error cells-unsupported at "<answer name=\\"a\\">',
+                'unexpected error cells-unsupported at "<answer name=\\"b\\">',
+                'unexpected error cells-unsupported at "<answer name=\\"c\\">',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/award.mdx#ead431e993": {
+            ref: "#3700",
+            reason: "the award's content f() is refused: cells-bad-math",
+            fails: [
+                'unexpected error cells-bad-math at "<answer name=\\"ans\\">',
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
             ],
         },
         "reference/boolean.mdx#0ee91c1ea0": {
