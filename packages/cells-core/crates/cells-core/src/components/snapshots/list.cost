@@ -4,7 +4,10 @@ points written in it make a list of points: cells 15 · essential 4 · constant 
 every comma separates two entries (LISTS-1.6): cells 17 · essential 0 · constant 17 · instrs 0 · components 9
 a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6): cells 12 · essential 0 · constant 12 · instrs 0 · components 7
 brackets that don't balance are ignored, with a warning (LISTS-1.6): cells 9 · essential 0 · constant 9 · instrs 0 · components 4
-its text is its entries joined: cells 26 · essential 0 · constant 26 · instrs 0 · components 12
+entries inside its extend come after the source's (REFERENCES-1.6): cells 13 · essential 0 · constant 13 · instrs 0 · components 10
+its text is its entries joined: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
+a list's text names nothing: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
+a list's older count name names nothing: cells 11 · essential 0 · constant 11 · instrs 0 · components 6
 a type in another letter case is applied, with a warning: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a type naming no list is an error, ignored: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
 items of more than one type are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

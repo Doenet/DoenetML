@@ -425,8 +425,14 @@ impl Record {
                 self.values[i] = v.clone();
             }
         }
-        if matches!(self.children.content, Content::Absent) {
-            self.children.content = referent.children.content.clone();
+        match (&mut self.children.content, &referent.children.content) {
+            (Content::Absent, theirs) => self.children.content = theirs.clone(),
+            // A list's entries written inside its extend come after the
+            // referent's (REFERENCES-1.6).
+            (Content::List(own), Content::List(theirs)) => {
+                own.splice(0..0, theirs.iter().cloned());
+            }
+            _ => {}
         }
         let n = self
             .children
@@ -1181,15 +1187,11 @@ impl Reader<'_> {
         Ok(pieces)
     }
 
-    /// Content nodes read as a list's entries ([`ListPiece`]): text split
-    /// at the commas outside any bracket pair where there is one (`x + 1,
-    /// y` is two), else at the spaces outside them (`(1, 2) [3, 4]` is
-    /// two); a reference alone between separators one piece, planned
-    /// here, where it was written, one beside text part of its piece's
-    /// math text, and each element child, outlined as a component of the
-    /// list, a piece read through a plan naming it. A `<math>` child is one
-    /// value (LISTS-1.7): one written with a comma outside brackets is
-    /// `doenet-e0098`.
+    /// Content nodes read as a list's entries ([`ListPiece`]), as
+    /// [`SourceReader::split_list_pieces`] splits them; each element child,
+    /// outlined as a component of the list, a piece read through a plan
+    /// naming it. A `<math>` child is one value (LISTS-1.7): one written
+    /// with a comma outside brackets is `doenet-e0098`.
     fn parse_list_children(
         &self,
         ar: &mut Arenas,
@@ -1198,135 +1200,15 @@ impl Reader<'_> {
         owner: &str,
         nodes: &[NodeId],
     ) -> Result<Vec<ListPiece>> {
-        let d = self.dast;
-        let mut pieces = Vec::new();
-        // The piece being read: its references inside brackets with the
-        // text before each, and the text after the last.
-        let mut frags: Vec<PieceFrag> = Vec::new();
-        let mut piece = String::new();
-        let mut depth = 0i32;
-        // Brackets that don't balance are ignored for the whole list
-        // (LISTS-1.6), with a diagnostic at the list (`parse_node_record`).
-        let balanced = brackets_balance(d, nodes);
-        let step = |c: char, depth: &mut i32| {
-            if balanced {
-                match c {
-                    '(' | '[' | '{' => *depth += 1,
-                    ')' | ']' | '}' => *depth -= 1,
-                    _ => {}
-                }
+        self.split_list_pieces(ar, t, scope, owner, nodes, &mut |ar, n| {
+            // A math is one value (LISTS-1.7): one written with a comma
+            // outside brackets is several, which the list itself is
+            // written as.
+            if let Some(items) = self.literal_math_items(n) {
+                return Err(Error::MathListInList(items.join(", ")));
             }
-        };
-        // A comma outside brackets separates the entries, and then only a
-        // comma does (`x + 1, y` is two); else the spaces do.
-        let commas = {
-            let mut depth = 0i32;
-            nodes
-                .iter()
-                .filter(|&&n| d.kind(n) == NodeKind::Text)
-                .flat_map(|&n| d.str(n).chars())
-                .any(|c| {
-                    step(c, &mut depth);
-                    c == ',' && depth <= 0
-                })
-        };
-        fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
-            if frags.is_empty() {
-                let text = piece.trim();
-                if !text.is_empty() {
-                    pieces.push(ListPiece::Text(text.to_string()));
-                }
-            } else if let [PieceFrag::Ref(p)] = frags[..]
-                && piece.trim().is_empty()
-            {
-                // A reference alone between commas.
-                pieces.push(ListPiece::Reference(p));
-                frags.clear();
-            } else if frags.iter().all(|f| match f {
-                PieceFrag::Text(t) => t.trim().is_empty(),
-                PieceFrag::Ref(_) => false,
-            }) && piece.trim().is_empty()
-            {
-                frags.clear();
-            } else {
-                if !piece.is_empty() {
-                    frags.push(PieceFrag::Text(std::mem::take(piece)));
-                }
-                pieces.push(ListPiece::Math(std::mem::take(frags)));
-            }
-            piece.clear();
-        }
-        // With commas, every comma separates two entries, so one with
-        // nothing written between is an empty entry (LISTS-1.6): whether an
-        // element has been read since the last comma.
-        let mut element_since = false;
-        let empty_entry = |frags: &[PieceFrag], piece: &str, element_since: bool| {
-            commas && !element_since && frags.is_empty() && piece.trim().is_empty()
-        };
-        for &n in nodes {
-            match d.kind(n) {
-                NodeKind::Text => {
-                    for c in d.str(n).chars() {
-                        step(c, &mut depth);
-                        let at_top = depth <= 0;
-                        if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
-                            if empty_entry(&frags, &piece, element_since) {
-                                pieces.push(ListPiece::Text(String::new()));
-                            }
-                            element_since = false;
-                            end(&mut frags, &mut piece, &mut pieces);
-                        } else {
-                            piece.push(c);
-                        }
-                    }
-                }
-                // A reference with spaces around it is an entry of its own;
-                // one beside text is part of that text's entry (`2$a` is
-                // one, LISTS-1.6); two side by side are two (`$a$b`, each
-                // an operand of its own).
-                NodeKind::Macro if depth <= 0 && !commas => {
-                    if piece.is_empty() {
-                        end(&mut frags, &mut piece, &mut pieces);
-                    } else {
-                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
-                    }
-                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
-                }
-                NodeKind::Macro => {
-                    frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
-                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
-                }
-                // Left out of a `<list>`, with a warning outlining gave.
-                NodeKind::Element
-                    if ComponentType::from_tag(owner)
-                        .is_some_and(crate::components::values::list::is_list)
-                        && crate::components::values::list::leaves_out(d.str(n)) => {}
-                NodeKind::Element if depth <= 0 => {
-                    end(&mut frags, &mut piece, &mut pieces);
-                    // A math is one value (LISTS-1.7): one written with a comma
-                    // outside brackets is several, which the list itself
-                    // is written as.
-                    if let Some(items) = self.literal_math_items(n) {
-                        return Err(Error::MathListInList(items.join(", ")));
-                    }
-                    pieces.push(ListPiece::Element(self.plan_child_elem(ar, t, n)?));
-                    element_since = true;
-                }
-                NodeKind::Element => {
-                    return Err(Error::Unsupported(format!(
-                        "<{}> inside brackets among the children of <{}>",
-                        d.str(n),
-                        owner
-                    )));
-                }
-                _ => {}
-            }
-        }
-        if empty_entry(&frags, &piece, element_since) {
-            pieces.push(ListPiece::Text(String::new()));
-        }
-        end(&mut frags, &mut piece, &mut pieces);
-        Ok(pieces)
+            Ok(ListPiece::Element(self.plan_child_elem(ar, t, n)?))
+        })
     }
 
     /// The items of `<math>` element `n` when its content is literal text
@@ -1524,10 +1406,9 @@ impl Reader<'_> {
                 | AttrKind::Length
         );
         if literal_only && self.attr_text(a).is_none() {
-            return Err(Error::Banned(format!(
-                "'{}' must be written as a literal value, not with a reference",
-                decl.name
-            )));
+            return Err(Error::AttributeWrittenAsReference {
+                attr: d.attr_name(a).to_string(),
+            });
         }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).
@@ -1720,6 +1601,152 @@ fn brackets_balance(d: &Dast, nodes: &[NodeId]) -> bool {
 /// The parse of children into the record, each kind against a type that
 /// declares it, and the merge of an element's own children over its
 /// referent's.
+/// Reading the source, a list's pieces: text and references split as a
+/// list's entries are, by every stage that reads a list.
+impl SourceReader<'_> {
+    /// Content nodes read as a list's entries ([`ListPiece`]): text split
+    /// at the commas outside any bracket pair where there is one (`x + 1,
+    /// y` is two), else at the spaces outside them (`(1, 2) [3, 4]` is
+    /// two); a reference alone between separators one piece, planned
+    /// here, where it was written, one beside text part of its piece's
+    /// math text, and each element child outside brackets the piece
+    /// `element` makes of it. A list's children are split so, and so is an
+    /// attribute read as a list (ACTIONS-1.4).
+    pub(in crate::compile) fn split_list_pieces(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        owner: &str,
+        nodes: &[NodeId],
+        element: &mut dyn FnMut(&mut Arenas, NodeId) -> Result<ListPiece>,
+    ) -> Result<Vec<ListPiece>> {
+        let d = self.dast;
+        let mut pieces = Vec::new();
+        // The piece being read: its references inside brackets with the
+        // text before each, and the text after the last.
+        let mut frags: Vec<PieceFrag> = Vec::new();
+        let mut piece = String::new();
+        let mut depth = 0i32;
+        // Brackets that don't balance are ignored for the whole list
+        // (LISTS-1.6), with a diagnostic at the list (`parse_node_record`).
+        let balanced = brackets_balance(d, nodes);
+        let step = |c: char, depth: &mut i32| {
+            if balanced {
+                match c {
+                    '(' | '[' | '{' => *depth += 1,
+                    ')' | ']' | '}' => *depth -= 1,
+                    _ => {}
+                }
+            }
+        };
+        // A comma outside brackets separates the entries, and then only a
+        // comma does (`x + 1, y` is two); else the spaces do.
+        let commas = {
+            let mut depth = 0i32;
+            nodes
+                .iter()
+                .filter(|&&n| d.kind(n) == NodeKind::Text)
+                .flat_map(|&n| d.str(n).chars())
+                .any(|c| {
+                    step(c, &mut depth);
+                    c == ',' && depth <= 0
+                })
+        };
+        fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
+            if frags.is_empty() {
+                let text = piece.trim();
+                if !text.is_empty() {
+                    pieces.push(ListPiece::Text(text.to_string()));
+                }
+            } else if let [PieceFrag::Ref(p)] = frags[..]
+                && piece.trim().is_empty()
+            {
+                // A reference alone between commas.
+                pieces.push(ListPiece::Reference(p));
+                frags.clear();
+            } else if frags.iter().all(|f| match f {
+                PieceFrag::Text(t) => t.trim().is_empty(),
+                PieceFrag::Ref(_) => false,
+            }) && piece.trim().is_empty()
+            {
+                frags.clear();
+            } else {
+                if !piece.is_empty() {
+                    frags.push(PieceFrag::Text(std::mem::take(piece)));
+                }
+                pieces.push(ListPiece::Math(std::mem::take(frags)));
+            }
+            piece.clear();
+        }
+        // With commas, every comma separates two entries, so one with
+        // nothing written between is an empty entry (LISTS-1.6): whether an
+        // element has been read since the last comma.
+        let mut element_since = false;
+        let empty_entry = |frags: &[PieceFrag], piece: &str, element_since: bool| {
+            commas && !element_since && frags.is_empty() && piece.trim().is_empty()
+        };
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    for c in d.str(n).chars() {
+                        step(c, &mut depth);
+                        let at_top = depth <= 0;
+                        if at_top && (if commas { c == ',' } else { c.is_whitespace() }) {
+                            if empty_entry(&frags, &piece, element_since) {
+                                pieces.push(ListPiece::Text(String::new()));
+                            }
+                            element_since = false;
+                            end(&mut frags, &mut piece, &mut pieces);
+                        } else {
+                            piece.push(c);
+                        }
+                    }
+                }
+                // A reference with spaces around it is an entry of its own;
+                // one beside text is part of that text's entry (`2$a` is
+                // one, LISTS-1.6); two side by side are two (`$a$b`, each
+                // an operand of its own).
+                NodeKind::Macro if depth <= 0 && !commas => {
+                    if piece.is_empty() {
+                        end(&mut frags, &mut piece, &mut pieces);
+                    } else {
+                        frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    }
+                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                }
+                NodeKind::Macro => {
+                    frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
+                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                }
+                // Left out of a `<list>`, with a warning outlining gave.
+                NodeKind::Element
+                    if ComponentType::from_tag(owner)
+                        .is_some_and(crate::components::values::list::is_list)
+                        && crate::components::values::list::leaves_out(d.str(n)) => {}
+                NodeKind::Element if depth <= 0 => {
+                    end(&mut frags, &mut piece, &mut pieces);
+                    pieces.push(element(ar, n)?);
+                    element_since = true;
+                }
+                NodeKind::Element => {
+                    return Err(Error::Unsupported(format!(
+                        "<{}> inside brackets among the children of <{}>",
+                        d.str(n),
+                        owner
+                    )));
+                }
+                _ => {}
+            }
+        }
+        if empty_entry(&frags, &piece, element_since) {
+            pieces.push(ListPiece::Text(String::new()));
+        }
+        end(&mut frags, &mut piece, &mut pieces);
+        Ok(pieces)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

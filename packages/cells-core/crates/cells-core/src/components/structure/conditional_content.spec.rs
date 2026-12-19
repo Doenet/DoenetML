@@ -221,14 +221,16 @@ spec! {
 
     // The current core names a case (`$pos.conditionSatisfied`); here its
     // name only keys its saved state, and says so.
-    case "a case's name names no component, and says so" {
+    // The reference to it is the diagnostic, where it is written; the
+    // names themselves raise nothing (REFERENCES-1.9).
+    case "a case's name names no component" {
         doenet r#"<numberInput name="n" value="5"/>
                   <conditionalContent name="cc">
                     <case name="pos" condition="$n > 0"><number name="x">1</number></case>
                     <else name="other"><number name="x">0</number></else>
                   </conditionalContent>
                   <boolean name="b">$pos.active</boolean>"#;
-        diagnostics["cells-unsupported", "cells-unsupported", "doenet-w0104"]
+        diagnostics["doenet-w0104"]
         expect { "cc.choice" = 1, "cc.x.value" = 1, "b.value" = crate::program::MISSING }
     }
 

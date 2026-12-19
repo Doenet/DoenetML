@@ -62,6 +62,7 @@ use stages::parse::Parsed;
 #[doc(hidden)]
 pub mod guide {}
 
+pub(crate) mod analysis;
 pub(crate) mod api;
 pub(crate) mod compare;
 pub(crate) mod graph;
@@ -304,6 +305,17 @@ fn plan_and_check<T>(
             for f in failures {
                 crate::trace::count("boxed", 1);
                 let node = f.node.filter(|n| boxed.insert(*n));
+                // A cycle is marked at each reference written on it and
+                // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
+                if let Error::CycleAt { marks, boxes, .. } = &f.error
+                    && node.is_some()
+                {
+                    boxed.extend(boxes.iter().copied());
+                    for &m in marks {
+                        errors.push(Diagnostic::error(Some(m), &f.error));
+                    }
+                    continue;
+                }
                 errors.push(Diagnostic::error(node, &f.error));
                 if node.is_none() {
                     unboxed.get_or_insert(f.error);
@@ -399,13 +411,14 @@ impl Compiler {
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
-        let variants = variants::analyze(dast, &settled);
+        let mut variants = variants::analyze(dast, &settled);
         // A select's `selectForVariants` that does not fit its section's
         // variants fails at the select, as the current core's does.
         let failures = variants.select_for_variants_failures(dast, &settled);
         if !failures.is_empty() {
             return Err(failures);
         }
+        ar.warnings.append(&mut variants.diagnostics);
         // The names are final: a reference's path is walked once from here.
         ar.freeze_walks();
         // The places that take another place's type, in dependency order

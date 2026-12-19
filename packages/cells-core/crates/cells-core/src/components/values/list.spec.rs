@@ -4,6 +4,7 @@
 //! A list of its own pieces set as a whole is a list over a value, in its
 //! own spec.
 
+use crate::program::MISSING as M;
 use crate::spec;
 
 spec! {
@@ -40,13 +41,31 @@ spec! {
         expect { "l.numItems" = 2 }
     }
 
+    case "entries inside its extend come after the source's (REFERENCES-1.6)" {
+        doenet r#"<list name="l">1 2</list><list name="e" extend="$l">3 4</list>
+                  <number name="n">$e[4]</number>"#;
+        expect { "l.numItems" = 2, "e.numItems" = 4, "n.value" = 4 }
+    }
+
     // ADR 0041 decision 5: a string made in the tick (ADR 0053).
     case "its text is its entries joined" {
         doenet r#"<list type="text" name="tl">apple banana</list>
-                  <list type="number" name="nl">1 2.5 3</list>
-                  <p>Text: $tl.text</p>
-                  <p>$nl.text</p>"#;
+                  <list type="number" name="nl">1 2.5 3</list>"#;
         expect { "tl.text" = "apple, banana", "nl.text" = "1, 2.5, 3" }
+    }
+
+    // LISTS-2.3: a name after a list names its own property, and its
+    // text is its entries', not its own; `numComponents` is the older
+    // name of its count. Each names nothing, an error.
+    case "a list's text names nothing" {
+        doenet r#"<list name="l">x y</list><text name="t">$l.text</text>"#;
+        diagnostics["cells-unknown-prop"]
+    }
+
+    case "a list's older count name names nothing" {
+        doenet r#"<list name="l">1 2 3</list><number name="n">$l.numComponents</number>"#;
+        expect { "n.value" = M }
+        diagnostics["cells-unknown-prop"]
     }
 
     case "a type in another letter case is applied, with a warning" {

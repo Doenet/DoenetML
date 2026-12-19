@@ -10,6 +10,15 @@ import "./_input-credit.css";
 export const AnswerJustSubmittedContext = React.createContext(false);
 
 /**
+ * The submit of the answer an input sits in, when that answer shows its
+ * own check-work button: Enter in the input commits what was typed, then
+ * submits it, as in `DoenetViewer`. None outside such an answer.
+ */
+export const AnswerSubmitContext = React.createContext<(() => void) | null>(
+    null,
+);
+
+/**
  * The class an input takes for the credit it shows (ADR 0077): its own,
  * when its answer colors its inputs separately, else its answer's, as the
  * bridge's `creditAchieved` gives it. None when no answer reads it or the

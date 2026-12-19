@@ -98,6 +98,9 @@ export class CellsSession {
     _localeData: LocaleData | undefined = undefined;
     /** The words the latest load was given (`cellsWords`). */
     words: CellsWords | undefined = undefined;
+    /** The entropy the core's view keys its opaque html ids with: one per
+     * session, so a reload keeps the ids the viewer holds. */
+    readonly _salt = Math.random();
 
     /**
      * Load as variant `variant` (ADR 0085) and restore `state`, a state
@@ -191,9 +194,34 @@ export class CellsSession {
             bridge.autoSubmit = this._load.autoSubmit ?? false;
             bridge.display = this._display;
             bridge.words = words.bridge;
+            // What the viewer is sent is the core's own flat DAST (ADR
+            // 0120, step 5), its ids the bridge's, which the parity check
+            // holds equal. The bridge is never asked for its own, so it
+            // describes no element: it only translates renderer actions.
+            const warnings = bridge.diagnostics
+                .filter((d) => d.kind === "warning" || d.kind === "info")
+                .map((d) => ({ type: "warning" as const, message: d.message }));
+            bridge.core.view_enable(
+                JSON.stringify(this._display),
+                JSON.stringify(words.bridge),
+                this._salt,
+            );
+            const root = JSON.parse(bridge.core.view_flat_dast_json()!) as {
+                children: unknown[];
+                elements: Record<number, unknown>;
+            };
+            const elements: unknown[] = [];
+            for (const [id, e] of Object.entries(root.elements)) {
+                elements[Number(id)] = e;
+            }
             return {
-                ...bridge.flatDast(),
+                type: "root" as const,
+                children: root.children,
+                elements,
+                warnings,
                 diagnostics: this._records(bridge),
+            } as unknown as ReturnType<CellsBridge["flatDast"]> & {
+                diagnostics: DiagnosticRecord[];
             };
         });
     }
@@ -285,7 +313,24 @@ export class CellsSession {
         }
         if (!current()) return { payload: {} };
         const bridge = this.bridge;
-        return this._recovering(() => bridge.dispatch(action));
+        return this._recovering(() => {
+            bridge.dispatch(action);
+            const response = viewUpdates(bridge);
+            // A read-only document changes nothing, and the element acted
+            // on is sent its props again, so a renderer that moved ahead
+            // of the core (a drag, a keystroke) returns to them.
+            if (bridge.readOnly && !(action.componentIdx in response.payload)) {
+                const root = JSON.parse(bridge.core.view_flat_dast_json()!);
+                const sent = root.elements[action.componentIdx];
+                if (sent && sent.type === "element") {
+                    response.payload[action.componentIdx] = {
+                        type: "elementUpdate",
+                        changedState: { ...sent.data.props },
+                    } as ActionResponse["payload"][number];
+                }
+            }
+            return response;
+        });
     }
 
     /** The element a path names, from the document or, with `origin` (an
@@ -427,7 +472,10 @@ export class CellsSession {
     submitAllAnswers(): ActionResponse | undefined {
         const bridge = this.bridge;
         if (!bridge) return undefined;
-        return this._recovering(() => bridge.submitAllAnswers());
+        return this._recovering(() => {
+            bridge.submitAllAnswers();
+            return viewUpdates(bridge);
+        });
     }
 
     /** For the benchmark: where the load and the ticks since the last call
@@ -444,4 +492,20 @@ export class CellsSession {
         this.bridge = undefined;
         this._latest.clear();
     }
+}
+
+/** What the ticks since the last call changed in the core's flat DAST
+ * (ADR 0120, step 5), as the viewer takes a renderer action's updates. */
+function viewUpdates(bridge: CellsBridge): ActionResponse {
+    const json = bridge.core.view_take_diff_json();
+    const payload: ActionResponse["payload"] = {};
+    if (!json) return { payload };
+    const diff = JSON.parse(json) as { elements: Record<number, object> };
+    for (const [id, update] of Object.entries(diff.elements)) {
+        payload[Number(id)] = {
+            type: "elementUpdate",
+            ...update,
+        } as ActionResponse["payload"][number];
+    }
+    return { payload };
 }

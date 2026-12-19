@@ -33,6 +33,9 @@ pub(in crate::compile) struct AwardForm {
     /// Its one `<boolean>` child, which only a boolean answer compares
     /// (ADR 0077).
     pub(in crate::compile) boolean: Option<ElemId>,
+    /// The `<when>`s written before the last, which the award does not
+    /// read: of several, the last is used.
+    pub(in crate::compile) superseded: Vec<ElemId>,
 }
 
 impl AwardForm {
@@ -371,7 +374,8 @@ impl SourceReader<'_> {
             });
         }
         self.reject_compare_attrs(el, "award", false)?;
-        let mut when = None;
+        let mut when: Option<(ElemId, NodeId)> = None;
+        let mut superseded = Vec::new();
         // `<award><math>2 + $a</math></award>`: the math is the content;
         // `<award><text>yes</text></award>`, the text, for a text answer
         // (ADR 0067).
@@ -386,8 +390,12 @@ impl SourceReader<'_> {
             let math = matches!(ty.def().settle, Some(Settle::FromMathText(_)))
                 || ty.plays(Role::TextValue);
             match ty {
-                _ if ty.plays(Role::When) && when.is_none() => {
-                    when = Some((k, self.outlined(t).elems[k.index()].node))
+                // Of several, the last is used (REFERENCES).
+                _ if ty.plays(Role::When) => {
+                    let node = self.outlined(t).elems[k.index()].node;
+                    if let Some((before, _)) = when.replace((k, node)) {
+                        superseded.push(before);
+                    }
                 }
                 _ if ty.plays(Role::BooleanValue)
                     && boolean.is_none()
@@ -398,9 +406,6 @@ impl SourceReader<'_> {
                 }
                 _ if math && math_child.is_none() && when.is_none() => {
                     math_child = Some(self.outlined(t).elems[k.index()].node)
-                }
-                _ if ty.plays(Role::When) => {
-                    return Err(Error::Unsupported("two <when>s in an <award>".into()));
                 }
                 _ if when.is_none() && boolean.is_none() && self.is_answer_value_child(t, k) => {
                     values.push(self.outlined(t).elems[k.index()].node)
@@ -428,6 +433,7 @@ impl SourceReader<'_> {
                 })
                 .collect();
             return Ok(AwardForm {
+                superseded: superseded.clone(),
                 e: a,
                 el,
                 when: None,
@@ -461,6 +467,7 @@ impl SourceReader<'_> {
                 ));
             }
             return Ok(AwardForm {
+                superseded: superseded.clone(),
                 e: a,
                 el,
                 when,
@@ -477,6 +484,7 @@ impl SourceReader<'_> {
             )),
             (None, true) => Err(Error::Unsupported("an empty <award>".into())),
             _ => Ok(AwardForm {
+                superseded,
                 e: a,
                 el,
                 when,
