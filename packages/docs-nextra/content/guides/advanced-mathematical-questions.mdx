@@ -4,7 +4,7 @@ import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
 
 # Advanced Mathematical Questions
 
-[Writing Mathematical Questions](mathematical-questions) covers the everyday math `<answer>{:dn}` — equivalent forms, partial credit, tolerances, and lists — where the response is matched against a correct value. This guide steps up to the [`<award>{:dn}`](../reference/award2a) + [`<when>{:dn}`](../reference/when) construction, which grades a *condition* on the response instead of matching a fixed value: accepting any value that fits a rule, combining several inputs, checking that an expression is factored, comparing sets and intervals, and handling a question whose number of blanks depends on the reader.
+[Writing Mathematical Questions](mathematical-questions) covers the everyday math `<answer>{:dn}` — equivalent forms, partial credit, tolerances, and lists — where the response is matched against a correct value. This guide steps up to the [`<award>{:dn}`](../reference/award) + [`<when>{:dn}`](../reference/when) construction, which grades a *condition* on the response instead of matching a fixed value: accepting any value that fits a rule, combining several inputs, checking that an expression is factored, comparing sets and intervals, and handling a question whose number of blanks depends on the reader.
 
 It assumes you've read the basics guide. As before, every example is live: edit the source on the left and the result updates on the right.
 
@@ -12,7 +12,7 @@ It assumes you've read the basics guide. As before, every example is live: edit 
 
 ## Accept any answer that fits a condition
 
-Sometimes there is no single right answer — any value with a certain property will do. Validate the response with an [`<award>{:dn}`](../reference/award2a) whose [`<when>{:dn}`](../reference/when) child states the condition. Name the [`<mathInput>{:dn}`](../reference/mathInput) so the `<when>{:dn}` can refer to it.
+Sometimes there is no single right answer — any value with a certain property will do. Validate the response with an [`<award>{:dn}`](../reference/award) whose [`<when>{:dn}`](../reference/when) child states the condition. Name the [`<mathInput>{:dn}`](../reference/mathInput) so the `<when>{:dn}` can refer to it.
 
 ```doenet-editor-horiz
 <answer>
@@ -40,7 +40,7 @@ Because the input is written out explicitly here, the `<label>{:dn}` goes **on t
 
 ## Use several input boxes for one answer
 
-Put more than one [`<mathInput>{:dn}`](../reference/mathInput) inside the `<answer>{:dn}` and validate them together with an [`<award>{:dn}`](../reference/award2a) whose [`<when>{:dn}`](../reference/when) condition refers to each one.
+Put more than one [`<mathInput>{:dn}`](../reference/mathInput) inside the `<answer>{:dn}` and validate them together with an [`<award>{:dn}`](../reference/award) whose [`<when>{:dn}`](../reference/when) condition refers to each one.
 
 ```doenet-editor-horiz
 <p>Enter two numbers that add up to 5:
@@ -55,7 +55,7 @@ Put more than one [`<mathInput>{:dn}`](../reference/mathInput) inside the `<answ
 The `<when>{:dn}` refers to each input by name. Give each one a `<shortDescription>{:dn}` so a screen reader can tell the boxes apart.
 
 <Callout type="info">
-**What counts as a "response"?** A `<when>{:dn}` can reference *any* named component — an input, a point, a computed value — whether or not it is marked as a response, so the examples here work as written. A **response** is a separate idea: the value Doenet records as what the student submitted, so an instructor can later review what each student tried (it does not affect grading). Inputs *inside* the `<answer>{:dn}` are recorded as responses automatically; to record an input or value that lives elsewhere, link it with `forAnswer="$ans"{:dn}`, or flag it with `referencesAreResponses{:dn}` on the `<award>{:dn}` or a `<considerAsResponses>{:dn}` child. For the details, see the [advanced answer examples](../reference/answer4).
+**What counts as a "response"?** A `<when>{:dn}` can reference *any* named component — an input, a point, a computed value — whether or not it is marked as a response, so the examples here work as written. A **response** is a separate idea: the value Doenet records as what the student submitted, so an instructor can later review what each student tried (it does not affect grading). Inputs *inside* the `<answer>{:dn}` are recorded as responses automatically; to record an input or value that lives elsewhere, link it with `forAnswer="$ans"{:dn}`, or flag it with `referencesAreResponses{:dn}` on the `<award>{:dn}` or a `<considerAsResponses>{:dn}` child. For the details, see the [advanced answer examples](../reference/answer#designating-responses).
 </Callout>
 
 ---
@@ -140,7 +140,7 @@ Typing a number into the first input creates that many solution boxes. `<collect
 ## Where to go next
 
 - [Writing Mathematical Questions](mathematical-questions) — the basics this guide builds on.
-- [`<award>{:dn}`](../reference/award2a) and [`<when>{:dn}`](../reference/when) reference — the building blocks of every example here.
-- [`<answer>{:dn}`](../reference/answer1) reference — every `<answer>{:dn}` attribute and property, plus the [advanced answer examples](../reference/answer4) on designating responses.
+- [`<award>{:dn}`](../reference/award) and [`<when>{:dn}`](../reference/when) reference — the building blocks of every example here.
+- [`<answer>{:dn}`](../reference/answer) reference — every `<answer>{:dn}` attribute and property, plus the [advanced answer examples](../reference/answer#designating-responses) on designating responses.
 - [`<hasSameFactoring>{:dn}`](../reference/hasSameFactoring), [`<subsetOfReals>{:dn}`](../reference/subsetOfReals), and [`<subsetOfRealsInput>{:dn}`](../reference/subsetOfRealsInput) reference pages.
 - [Writing Accessible Activities](accessible-activities) — labeling inputs so every reader can use your questions.

@@ -331,7 +331,7 @@ describe("List awards @group2", async () => {
             ],
         ],
         // The docs examples (`guides/mathematical-questions.mdx`,
-        // `reference/award2b.mdx`).
+        // `reference/award.mdx`).
         [
             "docs: solve f(x) = 0",
             "<answer unorderedCompare matchPartial><award>2, -5</award></answer>",

@@ -155,92 +155,92 @@
     "reference/annotations.mdx#d5927f6e68": {
         "first": "<image>"
     },
-    "reference/answer1.mdx#2ef530d298": {
-        "first": "<handout>"
-    },
-    "reference/answer1.mdx#fa99e6d511": {
-        "first": "<p>"
-    },
-    "reference/answer2a.mdx#628537f9b4": {
-        "first": "<p>"
-    },
-    "reference/answer2a.mdx#93772d3103": {
-        "first": "<fillin>"
-    },
-    "reference/answer2a.mdx#993745ed67": {
-        "first": "<p>"
-    },
-    "reference/answer2a.mdx#c5e91cb0d7": {
-        "first": "<m>"
-    },
-    "reference/answer2a.mdx#ce58fce52c": {
-        "first": "<handout>"
-    },
-    "reference/answer2a.mdx#d40db3d543": {
-        "first": "<m>"
-    },
-    "reference/answer2a.mdx#f16e2051ae": {
-        "first": "<p>"
-    },
-    "reference/answer2a.mdx#fdba34f243": {
-        "first": "<fractionInput>"
-    },
-    "reference/answer2b.mdx#1913393085": {
-        "first": "<m>"
-    },
-    "reference/answer2b.mdx#352d29a931": {
-        "first": "<ol>"
-    },
-    "reference/answer2b.mdx#3cef85e983": {
-        "first": "<ol>"
-    },
-    "reference/answer2b.mdx#41d12ab4df": {
-        "first": "<p>"
-    },
-    "reference/answer2b.mdx#58fdb52773": {
-        "first": "<m>"
-    },
-    "reference/answer2b.mdx#7bc6558c2e": {
-        "first": "<c>"
-    },
-    "reference/answer2b.mdx#809bd81c43": {
-        "first": "<m>"
-    },
-    "reference/answer2b.mdx#b975f26c65": {
-        "first": "<handout>"
-    },
-    "reference/answer2b.mdx#e676bf69ae": {
-        "first": "<p>"
-    },
-    "reference/answer2b.mdx#f0172c7bca": {
-        "first": "<m>"
-    },
-    "reference/answer3.mdx#2379656f86": {
-        "first": "<p>"
-    },
-    "reference/answer3.mdx#299c403431": {
-        "first": "<p>"
-    },
-    "reference/answer3.mdx#3df1acec3f": {
-        "first": "<p>"
-    },
-    "reference/answer3.mdx#72315f3549": {
-        "first": "<m>"
-    },
-    "reference/answer3.mdx#7d36ea8d9b": {
-        "first": "<p>"
-    },
-    "reference/answer3.mdx#bfa321efe0": {
-        "first": "<p>"
-    },
-    "reference/answer3.mdx#e85e7d8e35": {
-        "first": "<m>"
-    },
-    "reference/answer4.mdx#0e5abc8a4b": {
+    "reference/answer.mdx#0e5abc8a4b": {
         "first": "<text>"
     },
-    "reference/answer4.mdx#4013041fbb": {
+    "reference/answer.mdx#1913393085": {
+        "first": "<m>"
+    },
+    "reference/answer.mdx#2379656f86": {
         "first": "<p>"
+    },
+    "reference/answer.mdx#299c403431": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#2ef530d298": {
+        "first": "<handout>"
+    },
+    "reference/answer.mdx#352d29a931": {
+        "first": "<ol>"
+    },
+    "reference/answer.mdx#3cef85e983": {
+        "first": "<ol>"
+    },
+    "reference/answer.mdx#3df1acec3f": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#4013041fbb": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#41d12ab4df": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#58fdb52773": {
+        "first": "<m>"
+    },
+    "reference/answer.mdx#628537f9b4": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#72315f3549": {
+        "first": "<m>"
+    },
+    "reference/answer.mdx#7bc6558c2e": {
+        "first": "<c>"
+    },
+    "reference/answer.mdx#7d36ea8d9b": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#809bd81c43": {
+        "first": "<m>"
+    },
+    "reference/answer.mdx#93772d3103": {
+        "first": "<fillin>"
+    },
+    "reference/answer.mdx#993745ed67": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#b975f26c65": {
+        "first": "<handout>"
+    },
+    "reference/answer.mdx#bfa321efe0": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#c5e91cb0d7": {
+        "first": "<m>"
+    },
+    "reference/answer.mdx#ce58fce52c": {
+        "first": "<handout>"
+    },
+    "reference/answer.mdx#d40db3d543": {
+        "first": "<m>"
+    },
+    "reference/answer.mdx#e676bf69ae": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#e85e7d8e35": {
+        "first": "<m>"
+    },
+    "reference/answer.mdx#f0172c7bca": {
+        "first": "<m>"
+    },
+    "reference/answer.mdx#f16e2051ae": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#fa99e6d511": {
+        "first": "<p>"
+    },
+    "reference/answer.mdx#fdba34f243": {
+        "first": "<fractionInput>"
     },
     "reference/aside.mdx#6885738138": {
         "first": "<aside>"
@@ -263,38 +263,38 @@
     "reference/attractToGrid.mdx#20164906e6": {
         "first": "<text>"
     },
-    "reference/award2a.mdx#bc30f86ee2": {
-        "first": "<em>"
-    },
-    "reference/award2a.mdx#fd48b19594": {
-        "first": "<m>"
-    },
-    "reference/award2b.mdx#21776c1e50": {
+    "reference/award.mdx#21776c1e50": {
         "first": "<fillin>"
     },
-    "reference/award2b.mdx#5563d3bef2": {
-        "first": "<text>"
-    },
-    "reference/award2b.mdx#8085815a8a": {
-        "first": "<text>"
-    },
-    "reference/award2b.mdx#e6a4a9fe7a": {
-        "first": "<m>"
-    },
-    "reference/award2b.mdx#ead431e993": {
-        "first": "<m>"
-    },
-    "reference/award2b.mdx#f5b18be343": {
-        "first": "<m>"
-    },
-    "reference/award3.mdx#550e895842": {
+    "reference/award.mdx#550e895842": {
         "first": "<p>"
     },
-    "reference/award3.mdx#cfff0edcf8": {
+    "reference/award.mdx#5563d3bef2": {
         "first": "<text>"
     },
-    "reference/award3.mdx#d92c804de9": {
+    "reference/award.mdx#8085815a8a": {
+        "first": "<text>"
+    },
+    "reference/award.mdx#bc30f86ee2": {
+        "first": "<em>"
+    },
+    "reference/award.mdx#cfff0edcf8": {
+        "first": "<text>"
+    },
+    "reference/award.mdx#d92c804de9": {
         "first": "<p>"
+    },
+    "reference/award.mdx#e6a4a9fe7a": {
+        "first": "<m>"
+    },
+    "reference/award.mdx#ead431e993": {
+        "first": "<m>"
+    },
+    "reference/award.mdx#f5b18be343": {
+        "first": "<m>"
+    },
+    "reference/award.mdx#fd48b19594": {
+        "first": "<m>"
     },
     "reference/bestFitLine.mdx#249835da9a": {
         "first": "<m>"

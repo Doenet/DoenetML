@@ -4,15 +4,15 @@ import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
 
 # Writing Mathematical Questions
 
-A math question in DoenetML is just an [`<answer>{:dn}`](../reference/answer1) with the correct expression inside it — type the answer, and Doenet grades whatever the reader enters, accepting *any mathematically equivalent form* by default. This guide starts from that one-line version and then walks through the attributes and children that change how the answer is graded: accepting several answers, awarding partial credit, requiring an exact form, allowing rounding, checking a list of values, and letting Doenet compute the answer key. Each section shows a live example — editable source beside its result — and explains what it actually does.
+A math question in DoenetML is just an [`<answer>{:dn}`](../reference/answer) with the correct expression inside it — type the answer, and Doenet grades whatever the reader enters, accepting *any mathematically equivalent form* by default. This guide starts from that one-line version and then walks through the attributes and children that change how the answer is graded: accepting several answers, awarding partial credit, requiring an exact form, allowing rounding, checking a list of values, and letting Doenet compute the answer key. Each section shows a live example — editable source beside its result — and explains what it actually does.
 
-It assumes you already know the basics of writing DoenetML — tags, attributes, and children. For the complete list of every attribute and property, see the [`<answer>{:dn}`](../reference/answer1) reference pages. See [Advanced Mathematical Questions](advanced-mathematical-questions) for a follow-up guide.
+It assumes you already know the basics of writing DoenetML — tags, attributes, and children. For the complete list of every attribute and property, see the [`<answer>{:dn}`](../reference/answer) reference page. See [Advanced Mathematical Questions](advanced-mathematical-questions) for a follow-up guide.
 
 ---
 
 ## The simplest version
 
-Put the question in a [`<label>{:dn}`](../reference/label) and the correct answer in an [`<award>{:dn}`](../reference/award2a). That is the whole recipe.
+Put the question in a [`<label>{:dn}`](../reference/label) and the correct answer in an [`<award>{:dn}`](../reference/award). That is the whole recipe.
 
 ```doenet-editor-horiz
 <answer>
@@ -126,7 +126,7 @@ On its own, `symbolicEquality{:dn}` is strict about *order* too: `1 + 2x + x^2{:
 
 Even now the factored form `(x+1)^2{:dn}` is rejected, because `simplifyOnCompare{:dn}` does not expand. If you *also* want to accept the factored form, add `expandOnCompare{:dn}`.
 
-`simplifyOnCompare{:dn}` has several levels — from no simplification, through simplifying only numbers or only reordering terms, up to full simplification — that let you tune exactly how much rearranging counts as the same answer. The [`simplifyOnCompare{:dn}` reference example](../reference/answer2a#example-simplifyoncompare) spells out each option and shows its effect.
+`simplifyOnCompare{:dn}` has several levels — from no simplification, through simplifying only numbers or only reordering terms, up to full simplification — that let you tune exactly how much rearranging counts as the same answer. The [`simplifyOnCompare{:dn}` reference example](../reference/answer#example-simplifyoncompare) spells out each option and shows its effect.
 
 ---
 
@@ -181,7 +181,7 @@ The reader is graded against `3x^2{:dn}` without your ever writing it — change
 ## Where to go next
 
 - [Advanced Mathematical Questions](advanced-mathematical-questions) — the `<award>{:dn}` + `<when>{:dn}` construction: accepting any value that fits a condition, combining several inputs, checking factored form, comparing intervals and sets, and a varying number of blanks.
-- [`<answer>{:dn}`](../reference/answer1) reference — the full list of `<answer>{:dn}` attributes and properties.
+- [`<answer>{:dn}`](../reference/answer) reference — the full list of `<answer>{:dn}` attributes and properties.
 - [`<mathInput>{:dn}`](../reference/mathInput) reference — for explicit control over the input box.
 - [`<feedback>{:dn}`](../reference/feedback) reference — more ways to show messages in response to an answer.
 - [Writing Accessible Activities](accessible-activities) — more on labeling inputs so every reader can use your questions.
