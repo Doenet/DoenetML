@@ -602,15 +602,6 @@ doenetML: <list name="l" unordered>1 2</list><list name="l2" extend="$l"/><p>$l.
 expect:
     shows: 1, 2 1, 2 true true
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`unordered` is unsupported on a list, and `$l.unordered` is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l\" unordered>1 2</list>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.unordered"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l2.unordered"'
 ```
 
 ```yaml case
@@ -2140,10 +2131,9 @@ expect: { shows: "1, 2 (1, 2) [1, 2] \\{1, 2\\} (1, 2, 7)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a list appended in brackets is not supported"
+        reason: "a list alone in ( ) or [ ] loses its brackets: 1, 2"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($l, 7)</math>"'
 ```
 
 ```yaml case
@@ -2156,11 +2146,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a list appended in brackets is not supported"
+        reason: "an empty list in brackets is the blank, with no info"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "$l"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($l, 7)</math>"'
 ```
 
 ```yaml case

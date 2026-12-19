@@ -478,6 +478,7 @@ impl Compiler {
             sym_text,
             extra_strings,
             warnings,
+            latex_texts,
             ..
         } = ar;
         let Settled {
@@ -497,6 +498,7 @@ impl Compiler {
             sym_text,
             sym_trees: HashMap::new(),
             leaf_shapes,
+            latex_texts,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),
