@@ -620,6 +620,30 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
+    /// A math's text or LaTeX (a string id), as the current core's `text`
+    /// and `latex` write it (#2987): inputs its expression (a math cell),
+    /// its value, then its `displayDigits`, `displayDecimals`,
+    /// `displaySmallAsZero`, `padZeros` and `avoidScientificNotation`, a
+    /// NaN one its default. The expression rounded as they ask, numbers as
+    /// subscripts and superscripts in their Unicode forms in the text;
+    /// else the value, a number; else the blank.
+    MathDisplay {
+        /// The LaTeX, not the text.
+        latex: bool,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
+    /// A fact of the math input 0 (#2987), a handle, else a number when
+    /// input 1 isn't NaN: see [`MathFact`].
+    MathFact(MathFact),
+}
+
+/// What a [`SymKind::MathFact`] reads of a math.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MathFact {
+    /// 1 when it is a number as it stands, not yet evaluated (`5`, `-2`,
+    /// a number with no handle), else 0: its `isNumber`.
+    IsNumber,
 }
 
 /// How many inputs an ODE system's operators read before its equations'
@@ -1013,6 +1037,7 @@ impl SymKind {
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
                 | SymKind::OdeLatex { .. }
+                | SymKind::MathDisplay { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
 
@@ -1059,6 +1084,7 @@ impl SymKind {
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
                 | SymKind::OdeLatex { .. }
+                | SymKind::MathDisplay { .. }
         )
     }
 
@@ -1118,6 +1144,10 @@ impl SymKind {
             },
             SymKind::OdeLatex { n, .. } => SymKind::OdeLatex {
                 n,
+                kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::MathDisplay { latex, .. } => SymKind::MathDisplay {
+                latex,
                 kinds: crate::program::texts::kinds_of(types),
             },
             k => k,
@@ -1295,6 +1325,7 @@ impl OpSpec {
                 | SymKind::ListAtMost { .. }
                 | SymKind::NumberAsMath,
             ) => 1,
+            OpSpec::Sym(SymKind::MathFact(_)) => 2,
             OpSpec::Sym(SymKind::LineEquation) => 6,
             OpSpec::Sym(SymKind::EvalAt | SymKind::Equals | SymKind::EqualsSyntax) => 2,
             OpSpec::Sym(
@@ -1331,6 +1362,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
+            OpSpec::Sym(SymKind::MathDisplay { .. }) => 7,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
@@ -1584,6 +1616,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::Entry),
             OpSpec::Sym(SymKind::Count),
+            OpSpec::Sym(SymKind::MathFact(crate::program::MathFact::IsNumber)),
             OpSpec::Sym(SymKind::JoinWith {
                 n: 3,
                 kinds: 0,
@@ -1617,6 +1650,10 @@ mod arity {
                 exact: false,
             }),
             OpSpec::Sym(SymKind::TextNumber),
+            OpSpec::Sym(SymKind::MathDisplay {
+                latex: true,
+                kinds: 0,
+            }),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber),
@@ -1825,12 +1862,14 @@ mod arity {
                     SymKind::PeriodicSet { .. } => 88,
                     SymKind::ListOfMath => 89,
                     SymKind::ListJoin { .. } => 90,
+                    SymKind::MathDisplay { .. } => 91,
+                    SymKind::MathFact(_) => 92,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 119;
+    const N_TAGS: usize = 121;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -174,7 +174,16 @@ impl<'c> Builder<'c> {
                 .collect();
             // One kind of value in every branch: checked when compiled
             // (ADR 0032, `compile/stages/seal/types.rs`).
-            let kind = self.value_type(branch_slots[0]);
+            // A member without the prop gives the missing value, a number,
+            // which a text stand-in holds too (ADR 0046).
+            let kind = if branch_slots
+                .iter()
+                .any(|&b| self.value_type(b) == ValueType::Text)
+            {
+                ValueType::Text
+            } else {
+                self.value_type(branch_slots[0])
+            };
             let s = self.slot(w, pi);
             let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
             let source = self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs);

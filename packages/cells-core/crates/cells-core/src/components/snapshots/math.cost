@@ -7,6 +7,7 @@ a call nothing reads is a warning, and the math a blank (DIAGNOSTICS-2.2): cells
 text that does not parse is a warning and a blank (DIAGNOSTICS-2.2); a missing operand is a blank: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 simplify and expand: cells 11 · essential 1 · constant 6 · instrs 4 · components 5
 a tuple counts its entries: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
+a math's number, and whether it is one (#2987): cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 format=latex reads LaTeX: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 LaTeX holding a reference is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 symbols split unless splitSymbols is false: cells 10 · essential 0 · constant 10 · instrs 0 · components 4

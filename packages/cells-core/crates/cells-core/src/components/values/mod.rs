@@ -403,6 +403,8 @@ pub mod number {
             convertBoolean: On,
             // Its value when it would be `＿` (VALUES-2.5).
             valueOnBlank: Scalar,
+            // Its value when it isn't a number, `＿` too (#2987).
+            valueOnNaN: Scalar,
         }
         // A click or a focus: what waits on it acts (ADR 0092).
         actions {

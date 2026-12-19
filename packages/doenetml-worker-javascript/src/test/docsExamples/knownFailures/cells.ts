@@ -593,10 +593,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2998",
         reason: "cells-unsupported-attribute: attribute 'derivVariables' is not supported on <derivative> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/number.mdx#2d980d1afb": {
-        ref: "#2987",
-        reason: "cells-unsupported-attribute: attribute 'valueOnNaN' is not supported on <number> in this core: nothing reads it, so the tag is made without it",
-    },
     "reference/number.mdx#ab345b96c0": {
         ref: "#2987",
         reason: "cells-unsupported-attribute: attribute 'renderAsMath' is not supported on <number> in this core: nothing reads it, so the tag is made without it",
@@ -1222,10 +1218,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2983",
         reason: "cells-unknown-prop: component 'A' has no prop 'styleNumber'",
     },
-    "reference/latex.mdx#2347701ce8": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'm' has no prop 'latex'",
-    },
     "reference/latex.mdx#c2a2ab82fb": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'm' has no prop 'latex'",
@@ -1270,21 +1262,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2966",
         reason: "doenet-e0002: unsupported tag <matchesPattern>",
     },
-    "reference/math2.mdx#120b6bb195": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'math1' has no prop 'number'",
-    },
-    "reference/math2.mdx#24bb2e97dc": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'math1' has no prop 'number'",
-    },
     "reference/math2.mdx#2bd0f6ae52": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math1' has no prop 'format'",
-    },
-    "reference/math2.mdx#2dfcb6559f": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'math1' has no prop 'text'",
     },
     "reference/math2.mdx#600a8b9fce": {
         ref: "#3163",
@@ -1293,10 +1273,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/math2.mdx#91e908aec8": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'math2' has no prop 'matrix'",
-    },
-    "reference/math2.mdx#ae2e912a99": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'math1' has no prop 'latex'",
     },
     "reference/math2.mdx#bfb1295b50": {
         ref: "#3163",
