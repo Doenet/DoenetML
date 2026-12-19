@@ -461,8 +461,10 @@ the order picked, which is the order the step lists them in. A `choose` fails, a
 make the choice, for a place past the choices, a text no choice shows, or one that several show
 (choose those by `index`), a choice named twice, a hidden choice, a choice input drawn with no
 choices, or more or fewer than one choice in an input without `selectMultiple`. A disabled choice is
-sent: the core, not the step, refuses it, as a disabled input refuses what is typed into it (a
-reader's renderer doesn't send it at all); for `click`, the button's own action on both (`updateValue`,
+sent, and so is the selection the input already has: a reader's renderer sends neither, but the
+core API can, and the core, not the step, refuses the one and finds no change in the other, as a
+disabled input refuses what is typed into it and an entry the same as the value isn't a change; for
+`click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
 both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with

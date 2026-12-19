@@ -85,8 +85,9 @@ REFERENCES-2.2 types parts: a bare `$y` is y's tag, a list's entry its entry typ
 inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 - A selectable type (`<select>`, `<selectFromSequence>`, a `<slider>`'s `value` and `items`,
   `<animateFromSequence>`'s `value`) is typed by its `type`.
-- A `<choiceInput>`'s values are maths when every choice holds one `<math>`, and texts otherwise,
-  also when a `<repeat>` makes the choices.
+- A `<choiceInput>`'s values are maths when every choice holds one math, a `<math>` or one written
+  in LaTeX, an `<m>`, `<me>` or `<men>` (#3723), and texts otherwise, also when a `<repeat>` makes
+  the choices.
 - A property made into points or vectors (`$c.center`, `$pl.vertices[2]`, `$v.displacement`) has
   that type: a point or a vector, not a math.
 - A property whose type would follow its value is not a property: `$g.grid` of a `<graph>` names
@@ -154,6 +155,32 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$g.grid"'
+```
+
+```yaml case
+name: a choice input whose choices each hold one math, a <math> or an <m> or <me>, has math values
+doenetML: |
+    <choiceInput name="ci"><choice><math>x + x</math></choice><choice><m>y+y</m></choice><choice><me>z+z</me></choice></choiceInput>
+    <p name="p">$ci|<math extend="$ci" simplify/></p>
+expect:
+    shows: "[] ＿|＿"
+steps:
+    - do: choose
+      name: ci
+      index: 2
+      expect: { showsOf: [{ name: p, shows: "y + y|2 y" }] }
+    - do: choose
+      name: ci
+      index: 3
+      expect: { showsOf: [{ name: p, shows: "z + z|2 z" }] }
+expectedFailures:
+    cells:
+        ref: "#3723"
+        reason: "a choice holding an <m> or <me> has no value, and the math made from a choice input isn't simplified"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (choose): p shows"
+            - "after step 2 (choose): p shows"
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load

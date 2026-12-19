@@ -232,8 +232,9 @@ function drawnElement(
  * make the choice, for a place past the choices, a text no choice shows or
  * one that several show (choose those by index), a choice named twice, a
  * hidden choice, or more or fewer than one choice in an input that selects
- * one. A disabled choice is sent: the core, not the step, refuses it, as a
- * disabled input refuses what is typed into it.
+ * one. A disabled choice is sent, and so is the selection the input already
+ * has, which a renderer sends neither of: the core, not the step, refuses
+ * the one and finds no change in the other.
  */
 export async function chosenPlaces(
     core: HeadlessCore,

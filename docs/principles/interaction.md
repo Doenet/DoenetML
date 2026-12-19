@@ -1202,6 +1202,85 @@ steps:
       expect: { shows: "[yo] [yo] yo" }
 ```
 
+```yaml case
+name: a choice input's valueChanged says whether the reader chose, and choosing the choice it has isn't a change
+doenetML: |
+    <choiceInput name="ci" preselectChoice="2"><choice>Yes</choice><choice>No</choice></choiceInput>
+    <choiceInput name="cj"><choice>Yes</choice><choice>No</choice></choiceInput>
+    <p name="p">$ci.valueChanged $cj.valueChanged</p>
+expect: { shows: "[No] [] false false" }
+steps:
+    - do: choose
+      name: ci
+      text: "No"
+      expect: { shows: "[No] [] false false" }
+    - do: choose
+      name: cj
+      text: "No"
+      expect: { shows: "[No] [No] false true" }
+    - do: choose
+      name: ci
+      text: "Yes"
+      expect: { shows: "[Yes] [No] true true" }
+    - do: reload
+      expect: { shows: "[Yes] [No] true true" }
+expectedFailures:
+    js:
+        ref: "#3697"
+        reason: "choosing the choice it has marks it changed"
+        fails:
+            - "after step 1 (choose): shows"
+            - "after step 2 (choose): shows"
+    cells:
+        ref: "#3696"
+        reason: "valueChanged is 1 or 0, not a boolean; preselectChoice is an unsupported attribute (#2995)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+            - "after step 1 (choose): shows"
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+            - "after step 2 (choose): shows"
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+            - "after step 3 (choose): shows"
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+            - "after step 4 (reload): shows"
+            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" preselectChoice=\"2\">'
+```
+
+```yaml case
+name: only the choice input the reader chose in is marked changed, not the one it is bound to
+doenetML: |
+    <choiceInput name="a" inline><choice>Yes</choice><choice>No</choice></choiceInput>
+    <choiceInput name="b" bindValueTo="$a.values"><choice>Yes</choice><choice>No</choice></choiceInput>
+    <p name="p">$a.valueChanged $b.valueChanged</p>
+expect: { shows: "[] [] false false" }
+steps:
+    - do: choose
+      name: b
+      text: "No"
+      expect: { shows: "[No] [No] false true" }
+    - do: choose
+      name: a
+      text: "Yes"
+      expect: { shows: "[Yes] [Yes] true true" }
+expectedFailures:
+    js:
+        ref: "#3631"
+        reason: "the choice input the change is written back to is marked changed"
+        fails:
+            - "after step 1 (choose): shows"
+    cells:
+        ref: "#2995"
+        reason: "bindValueTo is an unsupported attribute: the input is bound to nothing; valueChanged is 1 or 0 (#3696)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+            - "after step 1 (choose): shows"
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+            - "after step 2 (choose): shows"
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+```
+
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole
 
 **Rule.** `<mathInput list>` bound to a list writes what the reader enters to it as a whole, as

@@ -366,6 +366,41 @@ expectedFailures:
             - 'after step 4 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
+```yaml case
+name: triggerWith naming a choice input fires each time the reader chooses, not when the choice it has is chosen again
+doenetML: |
+    <choiceInput name="ci"><choice>red</choice><choice>orange</choice><choice>blue</choice></choiceInput>
+    <text name="t"></text>
+    <updateValue triggerWith="$ci" target="$t" newValue="$t $ci" type="text"/>
+expect: { shows: "[]" }
+steps:
+    - do: choose
+      name: ci
+      text: orange
+      expect: { shows: "[orange] orange" }
+    - do: choose
+      name: ci
+      text: orange
+      expect: { shows: "[orange] orange" }
+    - do: choose
+      name: ci
+      text: red
+      expect: { shows: "[red] orange red" }
+expectedFailures:
+    js:
+        ref: "#3726"
+        reason: "choosing the choice it has fires the trigger"
+        fails:
+            - "after step 2 (choose): shows"
+            - "after step 3 (choose): shows"
+    cells:
+        ref: "#3726"
+        reason: "choosing the choice it has fires the trigger"
+        fails:
+            - "after step 2 (choose): shows"
+            - "after step 3 (choose): shows"
+```
+
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
 
 **Rule.** `newValue` is computed at the moment the action acts, from the values then, and written
