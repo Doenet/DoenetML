@@ -79,6 +79,18 @@ pub(crate) fn is_list(ty: ComponentType) -> bool {
     )
 }
 
+/// Whether `ty` is a typed list a `<list>` is settled as.
+pub(crate) fn is_settled_list(ty: ComponentType) -> bool {
+    TYPES.iter().any(|&(_, t)| t == Some(ty))
+}
+
+/// Whether `name`, read on a list, names nothing (LISTS-2.3): the list's
+/// text, which is its entries' and not its own, and `numComponents`, the
+/// older name of its count. The core reads both by position.
+pub(crate) fn names_nothing(name: &str) -> bool {
+    matches!(name, "text" | "numComponents")
+}
+
 /// A list's entries as one value (ACTIONS-1.4): a hidden port per entry and the
 /// tuple of them, or with `list` the list of them, whose inverse writes
 /// each entry a value of as many entries changes, through what the entry
@@ -92,6 +104,62 @@ pub(crate) fn entries_op(
 ) -> Result<Wire> {
     let n = u8::try_from(entries.len())
         .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
+    let ports = entry_ports(ctx, wiring, entries)?;
+    let kind = if list {
+        SymKind::ListOf { n, kinds: 0 }
+    } else {
+        SymKind::Tuple { n, kinds: 0 }
+    };
+    Ok(Wire::computed(OpSpec::Sym(kind), ports))
+}
+
+/// A part of a list joined as [`joined_op`] joins them.
+pub(crate) enum Joined {
+    /// One entry.
+    Entry(ListEntry),
+    /// A value whose items, where it is a list, join: a list over a value.
+    Value(Source),
+}
+
+/// The list of `parts`, a list among them its items (ADR 0041 decision
+/// 5's `mergeMathLists`): a list target's new value of text and
+/// references, `$l 4`, whose count follows `$l`'s (ACTIONS-1.4). One-way.
+pub(crate) fn joined_op(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    parts: Vec<Joined>,
+) -> Result<Wire> {
+    let n = u8::try_from(parts.len())
+        .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
+    let mut ports = Vec::with_capacity(parts.len());
+    let mut lists = 0u64;
+    for (k, part) in parts.into_iter().enumerate() {
+        match part {
+            Joined::Entry(entry) => ports.extend(entry_ports(ctx, wiring, &[entry])?),
+            Joined::Value(source) => {
+                if k >= 64 {
+                    return Err(Error::Unsupported(
+                        "a list's new value joining a list past its 64th part".into(),
+                    ));
+                }
+                lists |= 1 << k;
+                ports.push(wiring.hidden(source));
+            }
+        }
+    }
+    Ok(Wire::computed(
+        OpSpec::Sym(SymKind::ListJoin { n, lists, kinds: 0 }),
+        ports,
+    ))
+}
+
+/// A hidden port per entry of `entries`, holding its value: an entry that
+/// holds math its expression, which a write through it writes.
+fn entry_ports(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    entries: &[ListEntry],
+) -> Result<Vec<Port>> {
     let mut ports = Vec::with_capacity(entries.len());
     for entry in entries {
         let source = match entry {
@@ -119,12 +187,7 @@ pub(crate) fn entries_op(
         };
         ports.push(wiring.hidden(source));
     }
-    let kind = if list {
-        SymKind::ListOf { n, kinds: 0 }
-    } else {
-        SymKind::Tuple { n, kinds: 0 }
-    };
-    Ok(Wire::computed(OpSpec::Sym(kind), ports))
+    Ok(ports)
 }
 
 /// What a `<list>` settles as.
