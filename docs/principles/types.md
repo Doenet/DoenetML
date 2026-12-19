@@ -158,9 +158,9 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a choice input whose choices each hold one math, a <math> or an <m> or <me>, has math values
+name: a choice input whose choices each hold one math, a <math>, an <m>, an <me> or an <men>, has math values
 doenetML: |
-    <choiceInput name="ci"><choice><math>x + x</math></choice><choice><m>y+y</m></choice><choice><me>z+z</me></choice></choiceInput>
+    <choiceInput name="ci"><choice><math>x + x</math></choice><choice><m>y+y</m></choice><choice><me>z+z</me></choice><choice><men>u+u</men></choice></choiceInput>
     <p name="p">$ci|<math extend="$ci" simplify/></p>
 expect:
     shows: "[] ＿|＿"
@@ -173,6 +173,10 @@ steps:
       name: ci
       index: 3
       expect: { showsOf: [{ name: p, shows: "z + z|2 z" }] }
+    - do: choose
+      name: ci
+      index: 4
+      expect: { showsOf: [{ name: p, shows: "u + u|2 u" }] }
 expectedFailures:
     cells:
         ref: "#3723"
@@ -181,6 +185,7 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (choose): p shows"
             - "after step 2 (choose): p shows"
+            - "after step 3 (choose): p shows"
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load

@@ -71,6 +71,11 @@ doenetML: |
     <p name="p">$ci|$ci.selectedValue|$ci.selectedIndex|$c1.selected $c2.selected $c3.selected</p>
 expect:
     shows: "[] ＿|＿|＿|false false false"
+    references:
+        - { ref: $ci.inline, value: false }
+        - { ref: $ci.shuffleOrder, value: false }
+        - { ref: $ci.preserveLastChoice, value: false }
+        - { ref: $ci.selectMultiple, value: false }
 steps:
     - do: choose
       name: ci
@@ -98,9 +103,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3722"
-        reason: "with nothing chosen, $ci and selectedValue are an empty text, not a blank"
+        reason: "with nothing chosen, $ci and selectedValue are an empty text, not a blank; inline is not a property (#2995), nor are shuffleOrder and preserveLastChoice (#3690)"
         fails:
             - "after the load: shows"
+            - "after the load: $ci.inline is"
+            - "after the load: $ci.shuffleOrder is"
+            - "after the load: $ci.preserveLastChoice is"
 ```
 
 ### choiceInput.select-multiple: with `selectMultiple` the reader chooses several
@@ -461,6 +469,40 @@ expectedFailures:
 ```
 
 ```yaml case
+name: in a shuffled input, preselectChoice counts places as shown, and of several preSelect choices the first shown starts chosen
+variants: [1, 2, 3]
+doenetML: |
+    <choiceInput name="a" shuffleOrder preselectChoice="2"><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
+    <choiceInput name="b" shuffleOrder><choice preSelect>cat</choice><choice preSelect>dog</choice></choiceInput>
+    <p name="p">$a.choiceTexts|$a.selectedIndex|$b.choiceTexts|$b.selectedIndex</p>
+expect:
+    shows: "[«a2»] [«b1»] «a1», «a2», «a3»|2|«b1», «b2»|1"
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "preselectChoice is an unsupported attribute, and so is preSelect (#3693); choiceTexts is not a property"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
+            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
+            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$a.choiceTexts"'
+            - 'after the load (variant 1): unexpected error cells-unknown-prop at "$b.choiceTexts"'
+            - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
+            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
+            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$a.choiceTexts"'
+            - 'after the load (variant 2): unexpected error cells-unknown-prop at "$b.choiceTexts"'
+            - "after the load (variant 3): shows"
+            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
+            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
+            - 'after the load (variant 3): unexpected error cells-unknown-prop at "$a.choiceTexts"'
+            - 'after the load (variant 3): unexpected error cells-unknown-prop at "$b.choiceTexts"'
+```
+
+```yaml case
 name: preselectChoice naming no choice chooses none
 doenetML: |
     <choiceInput name="e" preselectChoice="5"><choice>cat</choice><choice>dog</choice></choiceInput>
@@ -694,13 +736,14 @@ name: bound to a math input, a math names a math choice or a text choice with it
 doenetML: |
     <choiceInput name="ci" bindValueTo="$mi">
       <choice><math>x^2/2</math></choice>
+      <choice><m>y</m></choice>
       <choice>3</choice>
       <choice><text>1/e^x</text></choice>
     </choiceInput>
-    <mathInput name="mi" prefill="3"/>
+    <mathInput name="mi" prefill="y"/>
     <p name="p">$ci.selectedIndex</p>
 expect:
-    shows: "[3] [3] 2"
+    shows: "[y] [y] 2"
 steps:
     - do: choose
       name: ci
@@ -711,6 +754,10 @@ steps:
               - { name: p, shows: "1" }
           references:
               - { ref: $mi, value: "x^2/2" }
+    - do: typeMath
+      name: mi
+      value: "3"
+      expect: { shows: "[3] [3] 3" }
     - do: typeMath
       name: mi
       value: "e^{-x}"
@@ -724,14 +771,16 @@ steps:
       expect:
           showsOf:
               - { name: ci, shows: "[1/e^x]" }
-              - { name: p, shows: "3" }
+              - { name: p, shows: "4" }
     - do: choose
       name: ci
-      text: "3"
+      index: 2
       expect:
-          shows: "[3] [3] 2"
+          showsOf:
+              - { name: ci, shows: "[y]" }
+              - { name: p, shows: "2" }
           references:
-              - { ref: $mi, value: 3 }
+              - { ref: $mi, value: y }
 expectedFailures:
     cells:
         ref: "#2995"
@@ -741,15 +790,16 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
             - "after step 1 (choose): $mi is"
             - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
-            - "after step 2 (typeMath): ci shows"
-            - "after step 2 (typeMath): p shows"
+            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
             - "after step 3 (typeMath): ci shows"
             - "after step 3 (typeMath): p shows"
             - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
-            - "after step 4 (choose): shows"
-            - "after step 4 (choose): $mi is"
-            - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
+            - "after step 4 (typeMath): ci shows"
+            - "after step 4 (typeMath): p shows"
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
+            - "after step 5 (choose): $mi is"
+            - 'after step 5 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" bindValueTo=\"$mi\">'
 ```
 
 ```yaml case
@@ -822,30 +872,35 @@ doenetML: |
     <textInput name="a">$ci</textInput>
     <textInput name="b">$ci.selectedValue</textInput>
     <mathInput name="c">$ci.selectedIndex</mathInput>
+    <mathInput name="d" list>$ci.selectedIndices</mathInput>
     <p name="p">$ci</p>
 expect:
-    shows: "[] [] [] [] ＿"
+    shows: "[] [] [] [] [] ＿"
 steps:
     - do: typeText
       name: a
       value: maybe
-      expect: { shows: "[maybe] [maybe] [maybe] [3] maybe" }
+      expect: { shows: "[maybe] [maybe] [maybe] [3] [3] maybe" }
     - do: typeText
       name: a
       value: nothing
-      expect: { shows: "[maybe] [maybe] [maybe] [3] maybe" }
+      expect: { shows: "[maybe] [maybe] [maybe] [3] [3] maybe" }
     - do: typeText
       name: b
       value: NO
-      expect: { shows: "[no] [no] [no] [2] no" }
+      expect: { shows: "[no] [no] [no] [2] [2] no" }
     - do: typeMath
       name: c
       value: "4"
-      expect: { shows: "[no] [no] [no] [2] no" }
+      expect: { shows: "[no] [no] [no] [2] [2] no" }
     - do: typeMath
       name: c
       value: "1"
-      expect: { shows: "[yes] [yes] [yes] [1] yes" }
+      expect: { shows: "[yes] [yes] [yes] [1] [1] yes" }
+    - do: typeMath
+      name: d
+      value: "3"
+      expect: { shows: "[maybe] [maybe] [maybe] [3] [3] maybe" }
 expectedFailures:
     js:
         ref: "#3721"
@@ -854,13 +909,21 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
     cells:
         ref: "#3695"
-        reason: "a text written to the selected value is taken as it is, and the input chooses nothing; nothing chosen is an empty text (#3722)"
+        reason: "a text written to the selected value is taken as it is, and the input chooses nothing; a list math input bound to selectedIndices is an error; nothing chosen is an empty text (#3722)"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
             - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
             - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
             - "after step 3 (typeText): shows"
+            - 'after step 3 (typeText): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
             - "after step 4 (typeMath): shows"
+            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
+            - "after step 5 (typeMath): shows"
+            - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
+            - "after step 6 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
 ```yaml case
@@ -910,6 +973,38 @@ expectedFailures:
             - "after step 4 (typeText): shows"
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeMath): shows"
+```
+
+```yaml case
+name: a math written to a choice input of math choices chooses the choice it equals
+doenetML: |
+    <choiceInput name="ci"><choice><math>x</math></choice><choice><math>y</math></choice><choice><math>z</math></choice></choiceInput>
+    <mathInput name="m">$ci</mathInput>
+    <mathInput name="n">$ci.selectedValue</mathInput>
+expect:
+    shows: "[] [] []"
+steps:
+    - do: typeMath
+      name: m
+      value: z
+      expect: { shows: "[z] [z] [z]" }
+    - do: typeMath
+      name: n
+      value: y
+      expect: { shows: "[y] [y] [y]" }
+    - do: typeMath
+      name: n
+      value: a
+      expect: { shows: "[y] [y] [y]" }
+expectedFailures:
+    cells:
+        ref: "#3731"
+        reason: "the choice input's value is a text: a math input bound to it is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"m\">$ci</mathInput>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"n\">'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
 ## Properties
@@ -1017,6 +1112,49 @@ expectedFailures:
             - 'after the load: unexpected error cells-unknown-prop at "$c1.math"'
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error cells-unknown-prop at "$c1.math"'
+```
+
+```yaml case
+name: a choice's text writes its maths as shown, and what a reference in it gives
+doenetML: |
+    <choiceInput name="ci">
+      <choice>The function is <m>f(\xi)=\sin(\xi)</m>.</choice>
+      <choice>The sum of <math name="l">lambda^2</math> and <math name="t">2 lambda^2</math> is <math simplify>$l+$t</math>.</choice>
+      <choice>The sequence is <sequence from="1" to="5"/>.</choice>
+    </choiceInput>
+    <p name="p">$ci.selectedValue</p>
+expect:
+    shows: "[] ＿"
+steps:
+    - do: choose
+      name: ci
+      index: 1
+      expect:
+          {
+              shows: "[The function is f(ξ) = sin(ξ).] The function is f(ξ) = sin(ξ).",
+          }
+    - do: choose
+      name: ci
+      index: 2
+      expect:
+          {
+              shows: "[The sum of λ² and 2 λ² is 3 λ².] The sum of λ² and 2 λ² is 3 λ².",
+          }
+    - do: choose
+      name: ci
+      text: The sequence is 1, 2, 3, 4, 5.
+      expect:
+          {
+              shows: "[The sequence is 1, 2, 3, 4, 5.] The sequence is 1, 2, 3, 4, 5.",
+          }
+expectedFailures:
+    cells:
+        ref: "#3723"
+        reason: "a choice holding an <m> has no value, and its text is the LaTeX; a math in a choice's text is written in plain notation (#3582)"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (choose): shows"
+            - "after step 2 (choose): shows"
 ```
 
 ```yaml case

@@ -5,7 +5,8 @@ content becomes and its type, how a response is compared, what its responses are
 submission records, how credit is computed, and when submission stops and how correctness is shown.
 This is a tag spec ([README](README.md)): each statement has an id from what it says,
 `answer.content-award`, and under it the cases that check it, run on the JavaScript core and the
-cells core. `<feedback>` has its own spec, and `<choice>` goes with a later `<choiceInput>` spec.
+cells core. `<feedback>` has its own spec, and `<choice>` is stated with `<choiceInput>`, in
+[choiceInput.md](choiceInput.md).
 
 What answers share with each other is stated by the ANSWERS principles, and checked there; a
 statement here names the principle:
@@ -572,7 +573,8 @@ steps:
 choices of a `<choiceInput>` the answer adds (answer.added-input), and each choice's `credit` is
 the credit of choosing it (part D). The answer's `<label>` labels that input, and `$a.label` is the
 label, as with any input the answer adds (ANSWERS-1.7); a `<shortDescription>` describes it. What
-`<choice>` and `<choiceInput>` do is their own spec's.
+`<choice>` and `<choiceInput>` do on their own is the `<choiceInput>` spec's
+([choiceInput.md](choiceInput.md)).
 
 ```yaml case
 name: the label of an answer with choices is the answer's label
@@ -585,6 +587,41 @@ doenetML: |
     </answer>
     <p>$a.label $a.creditAchieved</p>
 expect: { shows: "[answer] Which animal is a canine? 0" }
+```
+
+```yaml case
+name: the choices of an answer are chosen in the choice input it adds, and a submission gives the credit of the choice chosen
+doenetML: |
+    <answer name="a">
+        <label>Which animal is a canine?</label>
+        <choice credit="0.5">cat</choice>
+        <choice credit="1">dog</choice>
+        <choice>monkey</choice>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - do: choose
+      name: a
+      text: dog
+      expect: { shows: "[answer] 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1" }
+    - do: choose
+      name: a
+      text: monkey
+      expect: {}
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 0" }
+    - do: choose
+      name: a
+      text: cat
+      expect: {}
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 0.5" }
 ```
 
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
