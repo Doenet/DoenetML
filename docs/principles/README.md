@@ -442,7 +442,11 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
 
-A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
+A name is resolved from the document's root, as `$name` would be (`resolvePath`). A `typeMath`,
+`editMath`, `typeText`, `editText` or `setBoolean` whose `name` is an `<answer>` acts on the
+answer's own input: the one input among its children and theirs (`getChildren`), which is the input
+the answer adds, with no name, or the one written in it. The step fails when the answer has no
+input, or more than one. Each step is
 the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
 core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
 with the text; for `editMath`, `updateRawValue` with the LaTeX alone on both (a keystroke in the

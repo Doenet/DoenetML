@@ -51,6 +51,13 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "reference/answer2b.mdx#41d12ab4df": {
+            ref: "#3665",
+            reason: "a reference to a text as an answer's content adds a math input, not a text input",
+            fails: [
+                "after step 2 (typeText): Error: the cells bridge has no renderer action mathInput.updateImmediateValue",
+            ],
+        },
         "reference/boolean.mdx#0ee91c1ea0": {
             ref: "#3536",
             reason: "a list in a boolean is unsupported: each boolean is an error",

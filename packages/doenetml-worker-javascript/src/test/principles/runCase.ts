@@ -550,6 +550,49 @@ async function checkRigid(
     }
 }
 
+/** The steps that type into, or set, an input: on an `<answer>`, they act
+ * on the answer's own input (`answersOwnInput`). */
+const TYPED_INTO = new Set<string>([
+    "typeMath",
+    "editMath",
+    "typeText",
+    "editText",
+    "setBoolean",
+]);
+
+/** The one input inside the answer `answerIdx`: the input the answer adds,
+ * which has no name, or the one written in it, found among the answer's
+ * children and theirs (`getChildren`, on both cores). An input's own
+ * children (a choice input's choices) aren't looked into. Throws when the
+ * answer has no input, or more than one, which a step can't choose
+ * between. */
+export async function answersOwnInput(
+    core: HeadlessCore,
+    answerIdx: number,
+    name: string,
+): Promise<{ componentIdx: number; componentType: string }> {
+    const inputs: { componentIdx: number; componentType: string }[] = [];
+    const seen = new Set<number>([answerIdx]);
+    const walk = async (componentIdx: number) => {
+        for (const child of await core.getChildren(componentIdx)) {
+            if (seen.has(child.componentIdx)) continue;
+            seen.add(child.componentIdx);
+            if (/Input$/.test(child.componentType)) {
+                inputs.push(child);
+            } else {
+                await walk(child.componentIdx);
+            }
+        }
+    };
+    await walk(answerIdx);
+    if (inputs.length !== 1) {
+        throw Error(
+            `the answer "${name}" has ${inputs.length === 0 ? "no input" : `${inputs.length} inputs`}: a step into its own input needs exactly one`,
+        );
+    }
+    return inputs[0];
+}
+
 /** Take `step`, one that acts on a component (not a `reload` or a
  * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector must be one its renderer can send
@@ -561,7 +604,14 @@ export async function takeStep(
     step: Exclude<Step, { do: "reload" } | { do: "load" }>,
     checkDrag = true,
 ): Promise<void> {
-    const { componentIdx: idx, componentType } = await resolve(core, step.name);
+    let { componentIdx: idx, componentType } = await resolve(core, step.name);
+    if (componentType === "answer" && TYPED_INTO.has(step.do)) {
+        ({ componentIdx: idx, componentType } = await answersOwnInput(
+            core,
+            idx,
+            step.name,
+        ));
+    }
     if (
         checkDrag &&
         step.do === "drag" &&
