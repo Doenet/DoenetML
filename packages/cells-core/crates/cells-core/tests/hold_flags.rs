@@ -150,20 +150,21 @@ fn an_extend_of_itself_loads() {
     }
 }
 
-/// `false` written on an extend can't unfix a source fixed in place, and
-/// it reports `true` (INHERITANCE-1.6); on a copy it decides
-/// (INHERITANCE-1.7).
+/// `false` written on an extend can't unfix a source fixed in place
+/// (INHERITANCE-1.6); on a copy it decides (INHERITANCE-1.7). No reference
+/// names the flags, so each is a literal: a named one is a value of its
+/// own, which decides (ATTRIBUTES-2.4).
 #[test]
 fn false_on_an_extend_cannot_unfix_its_source() {
-    let doc = cells_core::testing::test_utils::load(
+    let mut doc = load_unpruned(
         r#"<graph><point name="F" fixLocation>(5,6)</point><point name="G" fixed>(1,1)</point></graph>
            <graph><point name="XF" extend="$F" fixLocation="false"/><point name="CF" copy="$F" fixLocation="false"/>
-           <point name="XG" extend="$G" fixed="false"/></graph>
-           <p name="p">$XF.fixLocation $CF.fixLocation $XG.fixed</p>"#,
+           <point name="XG" extend="$G" fixed="false"/></graph>"#,
     )
     .unwrap();
-    let p = doc.resolve_path("p").unwrap();
-    assert_eq!(doc.rendered_text(p), "true false true");
+    assert_eq!(dropped(&mut doc, "XF", "x", 3.0), 1);
+    assert_eq!(dropped(&mut doc, "CF", "x", 3.0), 0);
+    assert_eq!(dropped(&mut doc, "XG", "x", 3.0), 1);
 }
 
 /// A shape's drag flags read as booleans, as they are (#3320).
@@ -177,4 +178,26 @@ fn drag_flags_read_as_booleans() {
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "true false false true false");
+}
+
+/// A `fixed` written on the element or its container is a value a bound
+/// input writes, where a reference names it (INHERITANCE-1.1,
+/// INHERITANCE-1.5): unchecked, the point drags, and the change is the
+/// item's own, beating its container.
+#[test]
+fn a_written_fixed_takes_a_change_where_it_is_named() {
+    for src in [
+        r#"<graph><point name="P" fixed>(1,2)</point></graph>
+           <booleanInput name="b" bindValueTo="$P.fixed"/>"#,
+        r#"<graph fixed><point name="P">(1,2)</point></graph>
+           <booleanInput name="b" bindValueTo="$P.fixed"/>"#,
+    ] {
+        let mut doc = load_unpruned(src).unwrap();
+        assert_eq!(v(&doc, "P", "fixed"), 1.0, "{src}");
+        assert_eq!(dropped(&mut doc, "P", "x", 3.0), 1, "{src}");
+        assert_eq!(dropped(&mut doc, "b", "value", 0.0), 0, "{src}");
+        assert_eq!(v(&doc, "P", "fixed"), 0.0, "{src}");
+        assert_eq!(dropped(&mut doc, "P", "x", 3.0), 0, "{src}");
+        assert_eq!(v(&doc, "P", "x"), 3.0, "{src}");
+    }
 }

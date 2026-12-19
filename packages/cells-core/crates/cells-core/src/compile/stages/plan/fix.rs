@@ -201,10 +201,21 @@ impl<'a> Planning<'a> {
                 && !is_constant(&own, 1.0)
                 && let Some(of_referent) = self.referent_flag(t, p, name)?
             {
-                return Ok(match (as_arg(&own), as_arg(&of_referent)) {
-                    _ if is_constant(&own, 0.0) => of_referent,
+                if is_constant(&own, 0.0) {
+                    return Ok(of_referent);
+                }
+                // A named literal is a value of its own a change sets, and a
+                // reload restores (INHERITANCE-1.1, ATTRIBUTES-2.4): a hidden
+                // port saved by the attribute's name, still under its
+                // source's (INHERITANCE-1.6).
+                let own = match own {
+                    Source::Leaf(Leaf::Given(_)) => Some(self.hidden_given_flag(t, e, name, own)),
+                    _ => as_arg(&own),
+                };
+                return Ok(match (own, as_arg(&of_referent)) {
                     (Some(a), Some(b)) => Source::Flow(Flow::op(OpSpec::Max, vec![a, b])),
-                    _ => own,
+                    (Some(a), None) => Source::Flow(Flow::Alias(a)),
+                    (None, _) => unreachable!("a literal flag is an argument"),
                 });
             }
             return Ok(own);
@@ -245,6 +256,27 @@ impl<'a> Planning<'a> {
             (None, None) if self.flags_named[k] => Source::given(0.0),
             (None, None) => Source::constant(0.0),
         })
+    }
+
+    /// Element `e`'s own flag `name`, a given `source`, in a hidden port
+    /// after its planned ones, saved as the attribute's given leaf is: the
+    /// argument that reads it.
+    fn hidden_given_flag(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+        source: Source,
+    ) -> Arg {
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props.push(source);
+        let port = Port::table(plan.props.len() - 1);
+        self.planned
+            .given
+            .entry((t, e))
+            .or_default()
+            .insert(GivenId::Attr(Attr::declared(name, u8::MAX), 0), port);
+        Arg::Own(port)
     }
 
     /// Flag `name` as the element `p` names writes it, for a copy of it
@@ -420,9 +452,26 @@ impl<'a> Planning<'a> {
             attr: a,
             hops,
         } = giver;
+        // A literal is a constant, which a fixed value counted as one
+        // relies on (INTERACTION-1.3); where a reference names the flag, a
+        // value of the element's own, which a change goes through to: a
+        // bound input, an action (INHERITANCE-1.1). From a container's, the
+        // item's own from then on, beating the container (INHERITANCE-1.5).
         if self.rd.attr_text(a).is_some() {
-            let on = self.rd.attr_flag(node, name);
-            return Ok(Source::constant(if on { 1.0 } else { 0.0 }));
+            let on = if self.rd.attr_flag(node, name) {
+                1.0
+            } else {
+                0.0
+            };
+            let named = HOLD_PROPS
+                .iter()
+                .position(|&p| p == name)
+                .is_some_and(|k| self.flags_named[k]);
+            return Ok(if named {
+                Source::given(on)
+            } else {
+                Source::constant(on)
+            });
         }
         // An expression a container wrote (ATTRIBUTES-1.3, ADR 0113): the
         // container's own flag, which its plan makes a condition.

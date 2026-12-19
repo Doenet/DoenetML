@@ -10,6 +10,8 @@ component! {
     tags: ["award"],
     flags: [owned],
     renders: Never,
+    // A bare reference is whether it was awarded (REFERENCES-1.3).
+    reads_as: Boolean,
     roles: [Award],
     default_prop: awarded,
     props {

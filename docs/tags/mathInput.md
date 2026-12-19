@@ -11,7 +11,8 @@ inputs among their cases; a statement here names the principle:
 
 - an input shows the value it is bound to, by a reference child or `bindValueTo`, and what is
   entered asks that value to change; it changes, or the input snaps back; a value refuses an entry
-  it can't hold; a bound input's `prefill` isn't used; a binding that can never write is a warning
+  it can't hold; an input bound to nothing follows its `prefill` until the reader enters a value,
+  and a bound input's `prefill` isn't used; a binding that can never write is a warning
   (INTERACTION-1.1); an entry runs back through a formula (INTERACTION-1.3), or snaps back
   (INTERACTION-2.2);
 - an entry never changes an object's dimension (INTERACTION-1.6), and an input bound to a list sets
@@ -533,8 +534,11 @@ read: `removeStrings="$ %"` reads `$45.23` as `45.23` and `78%` as `78`, and a `
 out whether it is written as is or escaped (`\$`, `\%`). A string may be several characters (`dx`),
 or a comma (`removeStrings=","` reads `12,345` as `12345`). Without it, `$` and `%` are units, and
 a comma left in makes a list, which a plain input takes as a blank (LISTS-1.7). It applies to a
-`prefillLatex` too, which the box still shows as written (mathInput.prefill), and not to a
-`prefill`, which is read as a math first: `prefill="$10"` is the unit `$10`.
+`prefillLatex` too, and to a `prefill`, as the box shows it: where a removed string appears in the
+LaTeX the box shows for the prefill, the value until the reader enters one is that LaTeX read as an
+entry is, strings removed, so `prefill="$10" removeStrings="$"` is `10`. Where none appears, the
+value is the prefill's math as it is. Either way the box still shows the prefill as written
+(mathInput.prefill), so entering it unchanged doesn't change the value.
 
 ```yaml case
 name: removeStrings takes text out before the entry is read
@@ -634,20 +638,85 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a prefill is read as math before removeStrings, which doesn't apply to it
+name: "with removeStrings, a prefill with a removed string in the LaTeX it shows starts as that LaTeX read as an entry"
 doenetML: <mathInput name="mi" prefill="$10" removeStrings="$"/><mathInput name="mj" prefill="10%" removeStrings="%"/><p name="p">$mi|$mj</p>
 expect:
+    shows: '[\$ 10] [10 \%] 10|10'
     showsOf:
-        - { name: p, shows: '\$ 10|10 \%' }
+        - { name: p, shows: "10|10" }
 expectedFailures:
-    cells:
-        ref: "#3639"
-        reason: "a unit in a prefill is read, with a warning; removeStrings is an unsupported attribute on <mathInput> (#2996)"
+    js:
+        ref: "#3648"
+        reason: "removeStrings isn't applied to a prefill: the values are the units $10 and 10%"
         fails:
+            - "after the load: shows"
+            - "after the load: p shows"
+    cells:
+        ref: "#2996"
+        reason: "removeStrings is an unsupported attribute on <mathInput>; a unit in a prefill is read, with a warning (#3639)"
+        fails:
+            - "after the load: shows"
+            - "after the load: p shows"
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi\" prefill=\"$10\" removeStrings'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mj\" prefill=\"10%\" removeStrings'
             - 'unexpected warning cells-bad-math at "<mathInput name=\"mi\" prefill=\"$10\"'
             - 'unexpected warning cells-bad-math at "<mathInput name=\"mj\" prefill=\"10%\"'
+```
+
+```yaml case
+name: "with removeStrings, a prefill naming another input is read as an entry while it is followed; one with no removed string keeps its math"
+principle: INTERACTION-1.1
+doenetML: |
+    <mathInput name="pf">$100</mathInput><mathInput name="mi" removeStrings="$" prefill="$pf"/>
+    <math name="h" functionSymbols="h">h(x)</math><mathInput name="mh" removeStrings="$" prefill="$h"/>
+    <p name="p">$mi|$mh</p>
+expect:
+    shows: '[\$ 100] [\$ 100] h(x) [h(x)] 100|h(x)'
+    showsOf:
+        - { name: p, shows: "100|h(x)" }
+steps:
+    - do: typeMath
+      name: pf
+      value: '\$250'
+      expect:
+          shows: '[\$250] [\$ 250] h(x) [h(x)] 250|h(x)'
+          showsOf:
+              - { name: p, shows: "250|h(x)" }
+    - do: typeMath
+      name: mi
+      value: '\$300'
+      expect:
+          shows: '[\$250] [\$300] h(x) [h(x)] 300|h(x)'
+          showsOf:
+              - { name: p, shows: "300|h(x)" }
+    - do: typeMath
+      name: pf
+      value: '\$400'
+      expect:
+          shows: '[\$400] [\$300] h(x) [h(x)] 300|h(x)'
+          showsOf:
+              - { name: p, shows: "300|h(x)" }
+expectedFailures:
+    js:
+        ref: "#3648"
+        reason: "removeStrings isn't applied to a prefill: mi is the unit $100, then $250, until the reader enters a value"
+        fails:
+            - "after the load: shows"
+            - "after the load: p shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): p shows"
+    cells:
+        ref: "#3602"
+        reason: "a prefill naming another input or a computed math is unsupported: errors, and no inputs; a unit in a math input's content is a warning (#3639)"
+        fails:
+            - "after the load: shows"
+            - "after the load: p shows"
+            - 'unexpected warning cells-bad-math at "<mathInput name=\"pf\">$100</mathInput>"'
+            - 'unexpected error cells-unsupported at "<mathInput name=\"mi\" removeStrings=\"$\" prefill=\"$pf\"/>"'
+            - 'unexpected error cells-unsupported at "<mathInput name=\"mh\" removeStrings=\"$\" prefill=\"$h\"/>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 1 (typeMath): p shows"
+            - "after step 2 (typeMath): Error"
 ```
 
 ## What it holds
@@ -1141,11 +1210,12 @@ written as a reference (`prefill="$m"`), it is the value of that math, as that m
 `format` is `text`, the default, or `latex`. `prefillLatex` gives the start as LaTeX instead, written as text or as a reference to a math or
 an `<m>`, read
 as an entry is (mathInput.entry, mathInput.remove-strings), and the box shows it as written, even
-where it can't be read, which is then a blank. A blank in a prefill, `prefill=" / "`, is a starting
-entry with blanks to fill, with no diagnostic (math.display-blanks). A prefill that changes
-changes the value until the reader enters one; after that, the reader's entry stays. A bound
+where it can't be read, which is then a blank. With `removeStrings`, a `prefill` with a removed
+string in the LaTeX the box shows is read that way too (mathInput.remove-strings). A blank in a
+prefill, `prefill=" / "`, is a starting entry with blanks to fill, with no diagnostic
+(math.display-blanks). The input follows its prefill until the reader enters a value, and a bound
 input's prefill isn't used (INTERACTION-1.1). `$mi.prefill` is the prefill, and a change to it
-changes the prefill (PROPERTIES-1.2).
+changes the prefill (PROPERTIES-1.2), which the input follows the same way.
 
 ```yaml case
 name: prefill is read with the input's settings, as text unless format is latex
@@ -1251,7 +1321,8 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a prefill that changes changes the value until the reader enters one
+name: a change to $mi.prefill changes the value until the reader enters one
+principle: INTERACTION-1.1
 doenetML: |
     <mathInput name="mi" prefill="(1,2)"/>
     <mathInput name="mipf" bindValueTo="$mi.prefill"/>

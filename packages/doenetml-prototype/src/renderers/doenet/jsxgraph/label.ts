@@ -1,0 +1,282 @@
+import type * as JSG from "jsxgraph";
+
+/**
+ * The label a graph object draws (#3344), as `DoenetViewer`'s objects draw
+ * theirs: its text, typeset when it holds LaTeX (`\(...\)`), where its
+ * `labelPosition` puts it, in the canvas's text color, or the object's
+ * own when it applies its style to its label.
+ */
+export type GraphLabelProps = {
+    /** Its text; none drawn when absent or empty. */
+    labelForGraph?: string;
+    labelHasLatex?: boolean;
+    /** Where it sits; each kind has its default. */
+    labelPosition?: string;
+    /** Drawn in the object's color rather than the text's. */
+    applyStyleToLabel?: boolean;
+};
+
+/** How a kind of object places its label: a point beside itself, a line
+ * (a segment, a ray, a vector) beside itself by JSXGraph's position, a
+ * shape where JSXGraph puts a shape's label. */
+export type LabelKind = "point" | "line" | "shape";
+
+type Placement = {
+    position?: string;
+    offset: [number, number];
+    anchorX: "left" | "right" | "middle";
+    anchorY: "top" | "bottom" | "middle";
+};
+
+/** A point's label by its `labelPosition`, as `calculatePointLabelAnchor`. */
+const POINT: Record<string, Placement> = {
+    upperright: { offset: [5, 5], anchorX: "left", anchorY: "bottom" },
+    upperleft: { offset: [-5, 5], anchorX: "right", anchorY: "bottom" },
+    lowerright: { offset: [5, -5], anchorX: "left", anchorY: "top" },
+    lowerleft: { offset: [-5, -5], anchorX: "right", anchorY: "top" },
+    top: { offset: [0, 10], anchorX: "middle", anchorY: "bottom" },
+    bottom: { offset: [0, -10], anchorX: "middle", anchorY: "top" },
+    left: { offset: [-10, 0], anchorX: "right", anchorY: "middle" },
+    right: { offset: [10, 0], anchorX: "left", anchorY: "middle" },
+};
+
+/** A line's label by its `labelPosition`, as
+ * `getLineFamilyLabelPlacementSpec`; `center` on the line itself. */
+const LINE: Record<string, Placement> = {
+    upperright: {
+        position: "urt",
+        offset: [0, 0],
+        anchorX: "left",
+        anchorY: "bottom",
+    },
+    upperleft: {
+        position: "ulft",
+        offset: [0, 0],
+        anchorX: "right",
+        anchorY: "bottom",
+    },
+    lowerright: {
+        position: "lrt",
+        offset: [0, 0],
+        anchorX: "left",
+        anchorY: "top",
+    },
+    lowerleft: {
+        position: "llft",
+        offset: [0, 0],
+        anchorX: "right",
+        anchorY: "top",
+    },
+    top: {
+        position: "top",
+        offset: [0, 0],
+        anchorX: "middle",
+        anchorY: "bottom",
+    },
+    bottom: {
+        position: "bot",
+        offset: [0, 0],
+        anchorX: "middle",
+        anchorY: "top",
+    },
+    left: {
+        position: "lft",
+        offset: [0, 0],
+        anchorX: "right",
+        anchorY: "middle",
+    },
+    right: {
+        position: "rt",
+        offset: [0, 0],
+        anchorX: "left",
+        anchorY: "middle",
+    },
+    center: {
+        position: "top",
+        offset: [0, 0],
+        anchorX: "middle",
+        anchorY: "middle",
+    },
+};
+
+/** Where a label of `kind` sits for `labelPosition`. */
+export function labelPlacement(
+    kind: LabelKind,
+    labelPosition: string | undefined,
+): Placement {
+    // Any case, as the core reads it (`upperRight`).
+    const position = (labelPosition ?? "").trim().toLowerCase();
+    if (kind === "point") {
+        return POINT[position] ?? POINT.upperright;
+    }
+    if (kind === "line") {
+        return LINE[position] ?? LINE.upperright;
+    }
+    return { offset: [0, 0], anchorX: "left", anchorY: "middle" };
+}
+
+/** The JSXGraph attributes of a label: where it sits, how it is typeset,
+ * its color. */
+export function labelAttributes(
+    kind: LabelKind,
+    props: GraphLabelProps,
+    color: string,
+): Record<string, unknown> {
+    const { position, offset, anchorX, anchorY } = labelPlacement(
+        kind,
+        props.labelPosition,
+    );
+    return {
+        ...(position ? { position } : {}),
+        offset,
+        anchorX,
+        anchorY,
+        useMathJax: Boolean(props.labelHasLatex),
+        parse: false,
+        highlight: false,
+        strokeColor: props.applyStyleToLabel ? color : "var(--canvasText)",
+        highlightStrokeColor: props.applyStyleToLabel
+            ? color
+            : "var(--canvasText)",
+        highlightStrokeOpacity: 1,
+    };
+}
+
+/** What a label was last drawn as, so it changes only when its props do. */
+export type DrawnLabel = { key: string | null };
+
+/** A label as it is drawn: none, or its text and settings. */
+function labelKey(props: GraphLabelProps): string | null {
+    const text = props.labelForGraph ?? "";
+    if (text === "") return null;
+    return JSON.stringify([
+        text,
+        Boolean(props.labelHasLatex),
+        props.labelPosition ?? null,
+        Boolean(props.applyStyleToLabel),
+    ]);
+}
+
+/**
+ * Bring `element`'s label in step with `props`: made, shown, its text and
+ * its settings changed, or hidden when it has none. `drawn` is what it was
+ * last drawn as, kept by the renderer.
+ */
+export function syncLabel(
+    element: JSG.GeometryElement,
+    drawn: DrawnLabel,
+    kind: LabelKind,
+    props: GraphLabelProps,
+    color: string,
+) {
+    const key = labelKey(props);
+    if (key === drawn.key) {
+        return;
+    }
+    drawn.key = key;
+    if (key === null) {
+        if (element.hasLabel) {
+            element.setAttribute({ withLabel: false });
+        }
+        return;
+    }
+    // Its settings before its text, so a LaTeX label is typeset as set:
+    // given to the label JSXGraph makes, and to the one it already has.
+    const attributes = labelAttributes(kind, props, color);
+    element.setAttribute({
+        withLabel: true,
+        label: attributes,
+    } as JSG.GeometryElementAttributes);
+    element.label?.setAttribute(attributes);
+    element.setName(props.labelForGraph!);
+    if (element.label) {
+        element.label.needsUpdate = true;
+        element.label.update();
+    }
+}
+
+/** What a graph sends of an axis's label: its text, whether it holds
+ * LaTeX, and where it sits. */
+export type AxisLabel = {
+    text: string;
+    hasLatex: boolean;
+    /** The x-axis's: `right` (default) or `left`; the y-axis's: `top`
+     * (default) or `bottom`. */
+    position?: string;
+    /** The y-axis's: `left` (default) or `right` of the axis. */
+    alignment?: string;
+};
+
+/** Where an axis's label sits, as `DoenetViewer`'s `createXAxis` and
+ * `createYAxis` put it: at the axis's end, beside it. */
+export function axisLabelAttributes(
+    axis: "x" | "y",
+    { position, alignment, hasLatex }: AxisLabel,
+): Record<string, unknown> {
+    let placement: {
+        position: string;
+        offset: [number, number];
+        anchorX: string;
+    };
+    if (axis === "x") {
+        placement =
+            position === "left"
+                ? { position: "lft", offset: [-5, 10], anchorX: "left" }
+                : { position: "rt", offset: [5, 10], anchorX: "right" };
+    } else {
+        const bottom = position === "bottom";
+        const right = alignment === "right";
+        placement = {
+            position: bottom ? "lft" : "rt",
+            offset: [right ? 10 : -10, bottom ? 5 : -5],
+            anchorX: right ? "left" : "right",
+        };
+    }
+    return {
+        ...placement,
+        useMathJax: hasLatex,
+        parse: false,
+        strokeColor: "var(--canvasText)",
+        highlight: false,
+    };
+}
+
+/** Bring an axis's label in step with what the graph sends: made, its
+ * text and place changed, or hidden when it has none. */
+export function syncAxisLabel(
+    axisElement: JSG.GeometryElement,
+    drawn: DrawnLabel,
+    axis: "x" | "y",
+    label: AxisLabel | null,
+) {
+    const key =
+        label && label.text !== ""
+            ? JSON.stringify([
+                  label.text,
+                  label.hasLatex,
+                  label.position ?? null,
+                  label.alignment ?? null,
+              ])
+            : null;
+    if (key === drawn.key) {
+        return;
+    }
+    drawn.key = key;
+    if (key === null) {
+        if (axisElement.hasLabel) {
+            axisElement.setAttribute({ withLabel: false });
+        }
+        return;
+    }
+    const attributes = axisLabelAttributes(axis, label!);
+    axisElement.setAttribute({
+        withLabel: true,
+        label: attributes,
+    } as JSG.GeometryElementAttributes);
+    axisElement.label?.setAttribute(attributes);
+    axisElement.setName(label!.text);
+    if (axisElement.label) {
+        axisElement.label.needsUpdate = true;
+        axisElement.label.update();
+    }
+}

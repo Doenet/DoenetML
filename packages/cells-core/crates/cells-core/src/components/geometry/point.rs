@@ -135,6 +135,48 @@ pub(super) fn plan_as(
     // else `xs`, else the `(a, b)` children, which a copy then shares; `x`
     // and `y` override each.
     let children_leaf = |j: usize| GivenId::Children(j as u32);
+    // Content its attributes give every coordinate of isn't used: a
+    // warning at the point (VALUES-2.6, `doenet-w0202`).
+    // Read as the element writes them: an extend's own, not its referent's.
+    let writes = |name: &str| ctx.written_attr_nodes(name).is_some();
+    if attrs.children.as_ref().is_some_and(|n| !n.is_empty()) && !ctx.content_nodes().is_empty() {
+        let tag = component_type.tag();
+        let unused = if writes("coords") {
+            Some((
+                "coords",
+                format!(
+                    "`coords` gives every coordinate of this `<{tag}>`, so its content isn't used. Remove the content or `coords`."
+                ),
+            ))
+        } else if !attrs.xs.is_empty() {
+            Some((
+                "xs",
+                format!(
+                    "`xs` gives every coordinate of this `<{tag}>`, so its content isn't used. Remove the content or `xs`."
+                ),
+            ))
+        } else if attrs.x.is_some() && attrs.y.is_some() {
+            Some((
+                "coordinates",
+                format!(
+                    "Every coordinate the content of this `<{tag}>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`."
+                ),
+            ))
+        } else {
+            None
+        };
+        if let Some((reason, message)) = unused {
+            let mut args = vec![
+                ("componentType", tag.to_string()),
+                ("reason", reason.to_string()),
+            ];
+            if reason == "coordinates" {
+                args.push(("attributes", "`x` and `y`".to_string()));
+                args.push(("attributesCount", "2".to_string()));
+            }
+            ctx.warn_with("doenet-w0202", &message, &args);
+        }
+    }
     let base: [Option<Wire>; 2] = if let Some(coords) = attrs.coords {
         let p = coords.point()?;
         Wire::point(&p, attr::coords, 0).map(Some)

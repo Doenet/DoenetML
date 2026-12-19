@@ -436,11 +436,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$n2.draggable"',
             ],
         },
-        "reference/number.mdx#d9b675f813": {
-            ref: "#3510",
-            reason: "a displaySmallAsZero size written as an expression counts as true, so 8.28 * 10^(-20) is shown as 0",
-            fails: ["after the load: shows"],
-        },
         "reference/point.mdx#1c0f86f0a1": {
             ref: "#3320",
             reason: "the point is missing from <m>P = $p</m>",
@@ -678,14 +673,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 "after the load: shows",
                 "after the load: unexpected error cells-unsupported-attribute at",
-            ],
-        },
-        "reference/vector.mdx#7299e4796f": {
-            ref: "#3292",
-            reason: "a vector's label isn't sent to the renderer",
-            fails: [
-                "after the load: renders v1: label is",
-                "after the load: renders v2: label is",
             ],
         },
         "reference/vector.mdx#a1435fd05c": {
