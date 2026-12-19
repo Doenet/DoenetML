@@ -247,7 +247,8 @@ Its header names the test files it covers, as a list of links after a `**Covers:
 ```
 
 Each covered file has a section, a `##` heading that is the same link, and under it a table with
-one row per test of the file, by the line its `it(` is on:
+one row per test of the file, by the line its `it(` is on (for an `it.each(table)(…)`, the line
+its `it.each(` is on):
 
 ```markdown
 | Line | Test | Sorted as | Where | Why | Tagged with |
@@ -255,7 +256,22 @@ one row per test of the file, by the line its `it(` is on:
 | 102 | point sugar a copy | tag spec case | `point.coordinates: a reference to another point's coordinates`, `INTERACTION-1.2: a coordinate copied from another point passes a drag back to it` | The same document, dragged both ways. | point.coordinates, point.drag |
 ```
 
-- **Test** is the test's name, exactly.
+- **Test** is the test's name, exactly, as its source writes it:
+  - a string: its text;
+  - a template with substitutions, as a loop's test has: its source between the backticks,
+    `${…}` kept as written;
+  - an `it.each(table)(name, …)` or `test.each`: one row for the whole `each`, whose name is
+    `name` as written, a string with its `%s` or `$var` placeholders, or a template as above.
+
+  A line break in the source, with the indentation around it, is written as one space, and a `|`
+  as `\|`, so the row stays one row. The loop at `answer.test.ts:5647`, whose name is
+  `` `flag ${typeof flagValue === "string" ? `"${flagValue}"` : String(flagValue)} means no cap` ``,
+  is the row:
+
+  ```markdown
+  | 5647 | flag ${typeof flagValue === "string" ? `"${flagValue}"` : String(flagValue)} means no cap | … | … | … | internal |
+  ```
+
 - **Sorted as** is one of the categories below.
 - **Where** names, each in a code span, what the category needs: a case, as the id it checks and
   its name (`` `point.coordinates: a reference to another point's coordinates` ``, or
@@ -267,7 +283,8 @@ one row per test of the file, by the line its `it(` is on:
 - **Why** says, in words, what the test checks and why it is sorted so.
 - **Tagged with** is the test's tags, exactly: the ids its `principle(…)` names and the tags written
   beside it (`internal`), not the tier. A test's tags say what it checks; they don't change with its
-  category (the suite is frozen).
+  category (the suite is frozen). Tags written in the options as anything else are the expression
+  as written (see "The check").
 
 ### The categories
 
@@ -321,8 +338,8 @@ The features of the case format a row may name, as `open: needs a format feature
 
 - a row's line doesn't start a test of that name in its file;
 - a row's "Tagged with" isn't the test's tags;
-- a test of a covered file isn't listed, or is listed twice, or its name isn't a string (a name
-  made from a template, which a record can't list);
+- a test of a covered file isn't listed, or is listed twice, or its name is neither a string nor a
+  template (a variable, which a record can't list);
 - a covered file has no section, or a section names a file the header doesn't cover;
 - a row's category isn't one of the above, or doesn't name what it needs;
 - what it names doesn't exist: an id the registry doesn't have, a case that doesn't check that id,
@@ -336,5 +353,12 @@ cd packages/doenetml-worker-javascript
 npx vitest run src/test/principles/screening.test.ts
 ```
 
-A test's tags are read from `principle(…)` with ids written as strings, and strings beside it in an
-array; tags written any other way, or on a `describe`, aren't read.
+A test's tags are read from its options (the argument after its name, an `it.each`'s included):
+the `tags` written there, or in an object spread into them, the last one written winning
+(`{ ...DIAG4, tags: DIAG4.tags }`). The tags are `principle(…)` with ids written as strings, and
+strings beside it in an array. A name in either, or the options themselves, may be a `const` of
+the same file, or a property written in one (`DIAG4.tags`, with
+`const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") }`), and is read through it. Tags written any
+other way (`listType === "intervalList" ? [] : ["internal"]`) aren't read: the row's "Tagged with"
+is then the `tags` value as written (or the options, when no `tags` can be found in them), in the
+form of a name above, and is compared whole. Tags on a `describe` aren't read.

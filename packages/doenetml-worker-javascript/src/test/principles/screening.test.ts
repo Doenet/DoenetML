@@ -201,16 +201,136 @@ describe("The screening check (fixtures)", () => {
     });
 
     it("fails a test whose name a record can't list", () => {
-        const withTemplate = `${source}\nfor (const t of ["a"]) it(\`made \${t}\`, async () => {});`;
+        const withVariable = `${source}\nfor (const t of ["a"]) it(t, async () => {});`;
         expect(
             checkScreeningRecord(
                 [...header, ...Object.values(good)].join("\n"),
                 recordFile,
-                { ...context, readTestFile: () => withTemplate },
+                { ...context, readTestFile: () => withVariable },
             ),
         ).eqls([
-            "thing.test.ts:11: a test whose name isn't a string, which a record can't list",
+            "thing.test.ts:11: a test whose name isn't a string or a template, which a record can't list",
         ]);
+    });
+
+    describe("a test named by a template or by it.each, and tags written as an expression", () => {
+        const more = [
+            source,
+            'const DIAG = { tags: principle("ALPHA-1.1") };', // 11
+            "for (const t of [1, 2]) {", // 12
+            "    it(", // 13
+            '        `made ${t === 1 ? `"${t}"` : t || "none"}`,', // 14
+            '        { tags: ["internal"] },', // 15
+            "        async () => {},", // 16
+            "    );", // 17
+            "}", // 18
+            "it.each([", // 19
+            '    ["a", 1],', // 20
+            '    ["b", 2],', // 21
+            '])("%s is $1", { tags: principle("thing.drag") }, async () => {});', // 22
+            'it("through a const", { ...DIAG, tags: DIAG.tags }, async () => {});', // 23
+            "for (const t of [1]) {", // 24
+            '    it("by the loop", { tags: t ? [] : ["internal"] }, async () => {});', // 25
+            "}", // 26
+            "it.skip.each([1])(`each ${1}`, async () => {});", // 27
+        ].join("\n");
+        const rows = {
+            13: '| 13 | made ${t === 1 ? `"${t}"` : t \\|\\| "none"} | open: unstated, checkable now |  | why | internal |',
+            19: "| 19 | %s is $1 | tag spec case | `thing.drag: a drag` | why | thing.drag |",
+            23: "| 23 | through a const | principle case | `ALPHA-1.1: alpha holds` | why | ALPHA-1.1 |",
+            25: '| 25 | by the loop | open: unstated, checkable now |  | why | t ? [] : ["internal"] |',
+            27: "| 27 | each ${1} | open: unstated, checkable now |  | why |  |",
+        };
+        function check(
+            changed: Partial<Record<keyof typeof rows, string | null>> = {},
+        ) {
+            const lines = (
+                Object.keys(rows) as unknown as (keyof typeof rows)[]
+            )
+                .map((k) => (k in changed ? changed[k] : rows[k]))
+                .filter((r): r is string => r !== null);
+            return checkScreeningRecord(
+                [...header, ...Object.values(good), ...lines].join("\n"),
+                recordFile,
+                { ...context, readTestFile: () => more },
+            );
+        }
+
+        it("reads them, keyed by the line each starts on", () => {
+            expect(testsInSource(more, testFile).tests.slice(4)).eqls([
+                {
+                    line: 13,
+                    name: 'made ${t === 1 ? `"${t}"` : t || "none"}',
+                    tags: ["internal"],
+                },
+                { line: 19, name: "%s is $1", tags: ["thing.drag"] },
+                { line: 23, name: "through a const", tags: ["ALPHA-1.1"] },
+                {
+                    line: 25,
+                    name: "by the loop",
+                    tags: { asWritten: 't ? [] : ["internal"]' },
+                },
+                { line: 27, name: "each ${1}", tags: [] },
+            ]);
+        });
+
+        it("passes them listed as written", () => {
+            expect(check()).eqls([]);
+        });
+
+        it("fails a template listed with another name", () => {
+            expect(
+                check({
+                    13: "| 13 | made ${t} | open: unstated, checkable now |  | why | internal |",
+                }),
+            ).eqls([
+                'thing.md:15 (line 13, "made ${t}"): the test on thing.test.ts:13 is "made ${t === 1 ? `"${t}"` : t || "none"}"',
+            ]);
+            expect(
+                check({
+                    13: "| 13 | made 1 | open: unstated, checkable now |  | why | internal |",
+                }).join("\n"),
+            ).toMatch(/the test on thing.test.ts:13 is/);
+        });
+
+        it("fails a template or an it.each test left unlisted", () => {
+            expect(check({ 13: null })).eqls([
+                'thing.test.ts:13: the test "made ${t === 1 ? `"${t}"` : t || "none"}" isn\'t listed in thing.md',
+            ]);
+            expect(check({ 19: null })).eqls([
+                'thing.test.ts:19: the test "%s is $1" isn\'t listed in thing.md',
+            ]);
+            expect(check({ 27: null })).eqls([
+                'thing.test.ts:27: the test "each ${1}" isn\'t listed in thing.md',
+            ]);
+        });
+
+        it("compares an it.each test's tags, and tags read through a const", () => {
+            expect(
+                check({
+                    19: "| 19 | %s is $1 | tag spec case | `thing.drag: a drag` | why | ALPHA-1.1 |",
+                }).join("\n"),
+            ).toMatch(
+                /"Tagged with" is "ALPHA-1.1", but the test is tagged "thing.drag"/,
+            );
+            expect(
+                check({
+                    23: "| 23 | through a const | principle case | `ALPHA-1.1: alpha holds` | why | DIAG.tags |",
+                }).join("\n"),
+            ).toMatch(
+                /"Tagged with" is "DIAG.tags", but the test is tagged "ALPHA-1.1"/,
+            );
+        });
+
+        it("compares tags it can't read as the expression written", () => {
+            expect(
+                check({
+                    25: "| 25 | by the loop | open: unstated, checkable now |  | why | internal |",
+                }),
+            ).eqls([
+                'thing.md:18 (line 25, "by the loop"): "Tagged with" is "internal", but the test\'s tags can\'t be read, so it is the expression as written: "t ? [] : ["internal"]"',
+            ]);
+        });
     });
 
     it("fails a category that isn't one, or one that doesn't name what it needs", () => {
