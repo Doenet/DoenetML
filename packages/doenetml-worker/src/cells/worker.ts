@@ -22,6 +22,7 @@ import type {
     DoenetCoreWorker,
 } from "../coreWorkerInterface";
 import { CellsSession } from "./session";
+import { clearCellsCompileCache } from "./loadCellsCore";
 import type { DisplayFlags } from "./bridge";
 import {
     type CellsEvent,
@@ -590,6 +591,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             console.error("Error terminating hosted core", err);
         } finally {
             entry.port.close();
+            // The instance keeps each source's compile for its next load
+            // (#3132); once no document is left, nothing will load it.
+            if (this._hostedCores.size === 0) clearCellsCompileCache();
         }
     }
 

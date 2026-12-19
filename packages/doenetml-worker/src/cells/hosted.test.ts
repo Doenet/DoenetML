@@ -9,7 +9,11 @@ import * as Comlink from "comlink";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import {
+    Core,
+    clear_compile_cache,
+    compile_cache_len,
+} from "@doenet/cells-core/pkg/cells_wasm.js";
 import { initCellsCore } from "./loadCellsCore";
 
 vi.hoisted(() => {
@@ -125,5 +129,24 @@ describe("several documents in one cells worker", () => {
         await host.destroyCore(docs[1].id);
         await host.destroyCore(999);
         expect(host._hostedCores.size).toBe(3);
+    });
+
+    it("shares a source's compile among its documents, and forgets it once the last is destroyed", async () => {
+        clear_compile_cache();
+        const host = new CellsCoreWorker();
+        host.setCoreType("cells");
+        const source = `<number name="n">2 * 21</number>`;
+        const a = await hosted(host, source);
+        expect(compile_cache_len()).toBe(1);
+        // The same source again takes the kept compile (#3132).
+        const b = await hosted(host, source);
+        expect(compile_cache_len()).toBe(1);
+        expect(await values(b.core)).toEqual({ n: 42 });
+
+        // While a document is left, the compile stays for its next load.
+        await host.destroyCore(a.id);
+        expect(compile_cache_len()).toBe(1);
+        await host.destroyCore(b.id);
+        expect(compile_cache_len()).toBe(0);
     });
 });

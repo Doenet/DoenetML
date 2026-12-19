@@ -7,6 +7,7 @@
 import init, {
     Core,
     __wbg_reset_state,
+    clear_compile_cache,
     take_last_panic_message,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { encodeDast } from "@doenet/cells-core/cdast-encode";
@@ -164,4 +165,18 @@ export function loadCellsDocumentNow(
     bridge.loadTiming.core = loaded - encoded;
     bridge.loadTiming.bridge = performance.now() - loaded;
     return bridge;
+}
+
+/**
+ * Forget the compiles the instance keeps for the next load of the same
+ * source (#3132), freeing their memory. Nothing to do before the instance
+ * exists. Guarded: a throw from it must not stop a document closing.
+ */
+export function clearCellsCompileCache() {
+    if (!memoryPromise) return;
+    try {
+        clear_compile_cache();
+    } catch (e) {
+        console.error(e);
+    }
 }
