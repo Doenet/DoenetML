@@ -468,16 +468,21 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(await failures(math("x", 1), core)).toMatch(
                     /^after step 2 \(submit\): \$a\.creditAchieved is \[0\], expected 1$/,
                 );
-                // an input written in the answer with no name
+                // an input written in the answer with no name: what is
+                // typed there is what is compared
                 const text = (value: string, claimed: number) =>
                     ownInput(
-                        '<answer name="a"><textInput/><award><when>true</when></award></answer>',
+                        '<answer name="a"><textInput/><award>hi</award></answer>',
                         { do: "typeText", name: "a", value, expect: {} },
                         claimed,
                     );
                 expect(await failures(text("hi", 1), core)).eq("");
                 expect(await failures(text("hi", 0), core)).toMatch(
                     /^after step 2 \(submit\): \$a\.creditAchieved is \[1\], expected 0$/,
+                );
+                expect(await failures(text("ho", 0), core)).eq("");
+                expect(await failures(text("ho", 1), core)).toMatch(
+                    /^after step 2 \(submit\): \$a\.creditAchieved is \[0\], expected 1$/,
                 );
                 // a boolean input
                 const bool = (value: boolean, claimed: number) =>
@@ -487,6 +492,27 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         claimed,
                     );
                 expect(await failures(bool(true, 1), core)).eq("");
+                expect(await failures(bool(false, 0), core)).eq("");
+                expect(await failures(bool(false, 1), core)).toMatch(
+                    /^after step 2 \(submit\): \$a\.creditAchieved is \[0\], expected 1$/,
+                );
+                // a reference to an input elsewhere, as an award's content,
+                // is its value, not a second input of the answer's
+                expect(
+                    await failures(
+                        ownInput(
+                            '<mathInput name="m" prefill="5"/><answer name="a"><award>$m</award></answer>',
+                            {
+                                do: "typeMath",
+                                name: "a",
+                                value: "5",
+                                expect: {},
+                            },
+                            1,
+                        ),
+                        core,
+                    ),
+                ).eq("");
                 // an answer drawing two inputs: the step can't choose
                 const two = await failures(
                     ownInput(

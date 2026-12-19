@@ -230,8 +230,8 @@ is read as that type. With no input in the answer, the awards' typed content dec
 references included, and so decides the input the answer adds. Whether the answer adds an input,
 and which, is decided at load from what is written, never from a value as the document runs, so
 the input never comes or goes. Authors write `type` only when nothing else decides it; it is
-matched exactly, after trimming, as a name is: a type written in another case is read as the type
-it names, with a warning at `type`.
+matched exactly, after trimming, as a name is (NAMES-1.1): for one release, a type written in
+another case is read as the type it names, with a warning at `type`.
 - A written `type` that disagrees with the input is an error at load, at `type`, and is ignored.
   A `type` that names no type is a warning at `type`.
 - Award content of another type than the input can never earn credit: a warning at load at the
@@ -2094,7 +2094,8 @@ expectedFailures:
         ref: "#3668"
         reason: "a math with a comma in an award isn't e0098"
         fails:
-            - 'shows'
+            - 'after the load: shows'
+            - 'after step 4 (submit): shows'
 ```
 
 ```yaml case
@@ -2124,7 +2125,8 @@ expectedFailures:
         ref: "#3668"
         reason: "a reference to a math in error is boxed, not missing"
         fails:
-            - 'shows'
+            - 'after the load: shows'
+            - 'after step 4 (submit): shows'
             - 'unexpected error cells-boxed-referent at "<math copy=\"$m\" name=\"c\"/>'
 ```
 
@@ -2172,7 +2174,8 @@ expectedFailures:
         ref: "#3668"
         reason: "a list award adds a plain input"
         fails:
-            - 'shows'
+            - 'after step 2 (submit): shows'
+            - 'after step 3 (reload): shows'
             - 'after step 2 (submit): $a.numSubmittedResponses is'
 ```
 
@@ -2209,7 +2212,8 @@ expectedFailures:
         ref: "#3668"
         reason: "no w0221"
         fails:
-            - 'shows'
+            - 'after the load: shows'
+            - 'after step 4 (submit): shows'
             - 'after the load: no warning at "<award>1, 2</award>" quoting ["<'
             - 'no warning at "<answer><mathInput/>1, 2</answer>"'
             - 'no warning at "<award><list>1 2</list></award>"'

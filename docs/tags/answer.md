@@ -447,7 +447,9 @@ expectedFailures:
         ref: "#2991"
         reason: "expanded is not read on an <answer>: an error beside it, which the answer otherwise ignores"
         fails:
-            - 'shows'
+            - 'after the load: shows'
+            - 'after step 2 (submit): shows'
+            - 'after step 4 (submit): shows'
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" type=\"text\" expanded>'
 ```
 
