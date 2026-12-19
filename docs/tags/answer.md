@@ -51,15 +51,16 @@ is the condition of the award the shortcut makes, not content (answer.when-condi
 ```yaml case
 name: plain text, a reference, a math, an m and an me are each the award's content
 doenetML: |
-    <setup><math name="xy">x+y</math><m name="mxy">x+y</m></setup>
+    <setup><math name="xy">x+y</math><m name="mxy">x+y</m><me name="mexy">x+y</me></setup>
     <answer name="a">x+y</answer>
     <answer name="b">$xy</answer>
     <answer name="c"><math>x+y</math></answer>
     <answer name="d"><m>x+y</m></answer>
     <answer name="e">$mxy</answer>
     <answer name="f"><me>x+y</me></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0" }
+    <answer name="g">$mexy</answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0" }
 steps:
     - { do: typeMath, name: a, value: x+y, expect: {} }
     - { do: typeMath, name: b, value: y+x, expect: {} }
@@ -67,14 +68,26 @@ steps:
     - { do: typeMath, name: d, value: x+y, expect: {} }
     - { do: typeMath, name: e, value: x+y, expect: {} }
     - { do: typeMath, name: f, value: x, expect: {} }
+    - do: typeMath
+      name: g
+      value: x+y
+      expect:
+          references:
+              - { ref: $g.currentResponse, value: x+y }
+              - { ref: $g.numSubmissions, value: 0 }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: {} }
     - do: submit
-      name: f
-      expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 0" }
+      name: g
+      expect:
+          shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 0 1"
+          references:
+              - { ref: $g.submittedResponse, value: x+y }
+              - { ref: $g.numSubmissions, value: 1 }
 expectedFailures:
     cells:
         ref: "#3666"
@@ -84,6 +97,7 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"d\"><m>x+y</m></answer>'
             - 'unexpected error cells-no-default-prop at "<answer name=\"e\">$mxy</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"f\"><me>x+y</me></answer>'
+            - 'unexpected error cells-no-default-prop at "<answer name=\"g\">$mexy</answer>'
             - 'after step 4 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -207,15 +221,16 @@ expectedFailures:
 ```yaml case
 name: texts and references side by side are one text, their spaces kept
 doenetML: |
-    <setup><text name="h">hello</text><text name="t">there</text></setup>
+    <setup><text name="h">hello</text><text name="t">there</text><text name="ht">hello there</text></setup>
     <answer name="a"><text>hello</text> there</answer>
     <answer name="b" type="text">$h $t</answer>
     <answer name="c">$h <text>there</text></answer>
     <answer name="d" type="text"><award>$h there</award></answer>
     <answer name="e"><award>$h <text>there</text></award></answer>
     <answer name="f"><award><text>hello</text> there</award></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0" }
+    <answer name="g"><text extend="$ht"/></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0" }
 steps:
     - { do: typeText, name: a, value: hello there, expect: {} }
     - { do: typeText, name: b, value: hello there, expect: {} }
@@ -223,14 +238,16 @@ steps:
     - { do: typeText, name: d, value: hellothere, expect: {} }
     - { do: typeText, name: e, value: hello there, expect: {} }
     - { do: typeText, name: f, value: hello there, expect: {} }
+    - { do: typeText, name: g, value: hello there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: {} }
     - do: submit
-      name: f
-      expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1 1" }
+      name: g
+      expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1 1 1" }
 expectedFailures:
     cells:
         ref: "#3666"
@@ -255,8 +272,9 @@ doenetML: |
     <answer name="h" type="boolean"><award>not false</award></answer>
     <answer name="i" type="boolean"><award><boolean>true</boolean></award></answer>
     <answer name="j"><award>not <boolean>false</boolean></award></answer>
-    <p>$a.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved $h.creditAchieved $i.creditAchieved $j.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0 0" }
+    <answer name="k"><award><boolean>true</boolean></award></answer>
+    <p>$a.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved $h.creditAchieved $i.creditAchieved $j.creditAchieved $k.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0 0 0" }
 steps:
     - { do: setBoolean, name: a, value: true, expect: {} }
     - { do: setBoolean, name: c, value: true, expect: {} }
@@ -267,6 +285,7 @@ steps:
     - { do: setBoolean, name: h, value: true, expect: {} }
     - { do: setBoolean, name: i, value: true, expect: {} }
     - { do: setBoolean, name: j, value: true, expect: {} }
+    - { do: setBoolean, name: k, value: true, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: {} }
@@ -275,9 +294,14 @@ steps:
     - { do: submit, name: g, expect: {} }
     - { do: submit, name: h, expect: {} }
     - { do: submit, name: i, expect: {} }
+    - { do: submit, name: j, expect: {} }
     - do: submit
-      name: j
-      expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 0 1 1 1 1 1 1" }
+      name: k
+      expect:
+          shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 0 1 1 1 1 1 1 1"
+          references:
+              - { ref: $d.submittedResponse, value: false }
+              - { ref: $k.submittedResponse, value: true }
 expectedFailures:
     cells:
         ref: "#3666"
@@ -340,15 +364,17 @@ steps:
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: typeText, name: b, value: bye, expect: {} }
     - { do: typeText, name: c, value: hello there, expect: {} }
-    - { do: typeText, name: d, value: y, expect: {} }
+    - { do: typeText, name: d, value: hello there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - do: submit
       name: d
-      expect: { shows: "[answer] [answer] [answer] [answer] 0.5 0.5 1 0" }
+      expect: { shows: "[answer] [answer] [answer] [answer] 0.5 0.5 1 1" }
     - { do: typeMath, name: a, value: y, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] [answer] [answer] [answer] 0 0.5 1 0" } }
+    - { do: typeText, name: d, value: y, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0.5 1 0" } }
 expectedFailures:
     cells:
         ref: "#3665"
@@ -372,17 +398,32 @@ name: spaces at the ends, and runs of spaces, don't change a text response's cre
 doenetML: |
     <answer name="a" type="text">hello there</answer>
     <answer name="b"><award><text>  hello there </text></award></answer>
-    <p>$a.creditAchieved $b.creditAchieved</p>
-expect: { shows: "[answer] [answer] 0 0" }
+    <answer name="c" type="text"><award>  hello there </award></answer>
+    <answer name="d" type="text" expanded>hello there</answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
 steps:
     - { do: typeText, name: a, value: " hello there ", expect: {} }
     - { do: typeText, name: b, value: "hello  there", expect: {} }
+    - { do: typeText, name: c, value: hello there, expect: {} }
+    - { do: typeText, name: d, value: "hello  there", expect: {} }
     - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] 1 1" } }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - do: submit
+      name: d
+      expect:
+          shows: "[answer] [answer] [answer] [answer] 1 1 1 1"
+          references:
+              - { ref: $a.submittedResponse, value: " hello there " }
     - { do: typeText, name: a, value: hellothere, expect: {} }
     - { do: typeText, name: b, value: hellothere, expect: {} }
+    - { do: typeText, name: c, value: hellothere, expect: {} }
+    - { do: typeText, name: d, value: hellothere, expect: {} }
     - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0" } }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" } }
 expectedFailures:
     cells:
         ref: "#3665"
@@ -390,6 +431,7 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><award><text>  hello'
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" type=\"text\"'
             - 'after step 2 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
