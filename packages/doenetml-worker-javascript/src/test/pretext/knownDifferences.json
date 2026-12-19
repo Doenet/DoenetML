@@ -101,12 +101,6 @@
     "guides/multiple-choice-questions.mdx#d062090ff3": {
         "first": "<ol>"
     },
-    "reference/Sample_Component.mdx#01378958bf": {
-        "first": "<p>"
-    },
-    "reference/Sample_Component.mdx#2c95b6280c": {
-        "first": "<p>"
-    },
     "reference/activity.mdx#1e5489b6f5": {
         "first": "<text>"
     },
@@ -242,14 +236,14 @@
     "reference/answer.mdx#fdba34f243": {
         "first": "<fractionInput>"
     },
+    "reference/aside.mdx#6885738138": {
+        "first": "<aside>"
+    },
     "reference/asList.mdx#4f08f112d7": {
         "first": "<p>"
     },
     "reference/asList.mdx#95a4a5fd5e": {
         "first": "<p>"
-    },
-    "reference/aside.mdx#6885738138": {
-        "first": "<aside>"
     },
     "reference/attractTo.mdx#0e3a5ce686": {
         "first": "<text>"
@@ -1967,16 +1961,16 @@
     "reference/ref.mdx#989fb296a7": {
         "first": "<url>"
     },
-    "reference/regionBetweenCurveXAxis.mdx#35499d34a5": {
-        "first": "<p>"
-    },
-    "reference/regionBetweenCurveXAxis.mdx#90db25ada7": {
-        "first": "<text>"
-    },
     "reference/regionBetweenCurves.mdx#c9b2efd474": {
         "first": "<p>"
     },
     "reference/regionBetweenCurves.mdx#f36cb7abfa": {
+        "first": "<text>"
+    },
+    "reference/regionBetweenCurveXAxis.mdx#35499d34a5": {
+        "first": "<p>"
+    },
+    "reference/regionBetweenCurveXAxis.mdx#90db25ada7": {
         "first": "<text>"
     },
     "reference/regionHalfPlane.mdx#aa5307ed56": {
@@ -2089,6 +2083,12 @@
     },
     "reference/row_table.mdx#d665f0fb64": {
         "first": "<table>"
+    },
+    "reference/Sample_Component.mdx#01378958bf": {
+        "first": "<p>"
+    },
+    "reference/Sample_Component.mdx#2c95b6280c": {
+        "first": "<p>"
     },
     "reference/sbsGroup.mdx#7799816dd6": {
         "first": "<sbsGroup>"

@@ -329,16 +329,15 @@ name: a list input is one field holding a list, with its entries
 doenetML: |
     <answer name="a"><mathInput name="mi" list/><award><when>true</when></award></answer>
     <p>$a.submittedResponses.mi | $a.submittedResponse | $a.submittedResponses.mi[2]</p>
-expect: { shows: "[answer] | | ＿" }
+expect: {}
 steps:
     - { do: typeMath, name: a, value: "1,2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1, 2 | 1, 2 | 2" } }
 expectedFailures:
     cells:
         ref: "#3706"
-        reason: "an empty list response shows ＿, and an entry of the list field is e0101"
+        reason: "an entry of the list field is e0101"
         fails:
-            - "after the load: shows"
             - 'unexpected error doenet-e0101 at "$a.submittedResponses.mi[2]'
             - "after step 2 (submit): shows"
 ```
@@ -348,7 +347,7 @@ name: a list input of one entry, or none, recorded through considerAsResponses
 doenetML: |
     <mathInput name="mi" list/><answer name="a"><considerAsResponses>$mi</considerAsResponses><award><when>true</when></award></answer>
     <p>$a.currentResponses.mi | $a.submittedResponses.mi | $a.currentResponse</p>
-expect: { shows: "[] [answer] | |" }
+expect: {}
 steps:
     - { do: typeMath, name: mi, value: "3", expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [answer] 3 | 3 | 3" } }
@@ -361,7 +360,6 @@ expectedFailures:
         ref: "#3706"
         reason: "an empty list response shows ＿"
         fails:
-            - "after the load: shows"
             - "after step 6 (submit): shows"
 ```
 

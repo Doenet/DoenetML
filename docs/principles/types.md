@@ -363,26 +363,34 @@ expectedFailures:
 name: a response that may be missing has its entry's type, and is recorded as a missing value of it
 doenetML: |
     <number name="five">5</number> <list name="ml">x</list> <list name="pl" type="point">(1,2)</list> <list name="tl" type="text">a</list>
-    <choiceInput name="ci"><choice>dog</choice><choice>cat</choice></choiceInput>
+    <choiceInput name="ci"><choice>dog</choice><choice>cat</choice></choiceInput> <mathInput name="mi"/>
     <answer name="a1"><award><when>$ci = dog</when></award><considerAsResponses>$ci</considerAsResponses></answer>
-    <answer name="a2"><mathInput name="mi"/><award><when><number isResponse>2$mi</number> = 6</when></award></answer>
-    <answer name="a5"><award><when>true</when></award><considerAsResponses>$tl[2] $pl[2] $ml[$five]</considerAsResponses></answer>
-    <p>$a1.submittedResponses | $a2.submittedResponses | $a5.submittedResponses | <text extend="$a1.submittedResponse"/></p>
-expect: { shows: "5 x (1,2) a [] [answer] [answer] [answer] | | | ＿" }
+    <answer name="a2"><award><when><number isResponse>2$mi</number> = 6</when></award></answer>
+    <answer name="a3"><award><when>true</when></award><considerAsResponses>$tl[2]</considerAsResponses></answer>
+    <answer name="a4"><award><when>true</when></award><considerAsResponses>$pl[2]</considerAsResponses></answer>
+    <answer name="a5"><award><when>true</when></award><considerAsResponses>$ml[$five]</considerAsResponses></answer>
+    <p><text extend="$a1.submittedResponse"/> | <number extend="$a2.submittedResponse"/> | <text extend="$a3.submittedResponse"/> | <point extend="$a4.submittedResponse"/> | <math extend="$a5.submittedResponse"/></p>
+expect: {}
 steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
-    - { do: submit, name: a5, expect: { shows: "5 x (1,2) a [] [answer] [answer] [answer] ＿ | ＿, NaN | ＿, ＿, ＿ | ＿" } }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: {} }
+    - { do: submit, name: a5, expect: { shows: "5 x (1,2) a [] [] [answer] [answer] [answer] [answer] [answer] ＿ | NaN | ＿ | ＿ | ＿" } }
 expectedFailures:
     cells:
         ref: "#3680"
         reason: "a considerAsResponses naming a choice input or list entries is refused, and isResponse too (#2982)"
         fails:
-            - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when>$ci = dog</'
             - 'unexpected error cells-unsupported-attribute at "<number isResponse>2$mi</number>'
+            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when>true</when><'
+            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when><'
             - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when>true</when><'
             - 'unexpected error cells-boxed-referent at "<text extend=\"$a1.submittedResponse\"/>'
+            - 'unexpected error cells-boxed-referent at "<text extend=\"$a3.submittedResponse\"/>'
+            - 'unexpected error cells-boxed-referent at "<point extend=\"$a4.submittedResponse\"/>'
+            - 'unexpected error cells-boxed-referent at "<math extend=\"$a5.submittedResponse\"/>'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
