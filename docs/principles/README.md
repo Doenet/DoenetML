@@ -459,8 +459,8 @@ editor); for `typeText`, `updateImmediateValue` with the text and then `updateVa
 both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`,
 `updateBoolean` on both; for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
-both for an answer, a pretzel, a matching or a card sort, and `submitAllAnswers` for any other component, a container's
-check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
+both for an answer, a pretzel, a matching or a card sort (and for a component a core refused, an error box), and
+`submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
 end of a drag. On the cells core, the core API's `HeadlessCore` turns each action into the

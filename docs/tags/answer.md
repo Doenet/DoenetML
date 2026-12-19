@@ -1045,7 +1045,7 @@ expectedFailures:
             - 'after step 2 (typeText): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
             - "after step 3 (submit): shows"
             - 'after step 3 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAllAnswers"
+            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case

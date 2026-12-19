@@ -195,8 +195,17 @@ function drag(
 }
 
 /** The components with a check-work button of their own, which submits
- * only them (`submitAnswer`): an answer, and the tags graded as one. */
-const SUBMITS_ITSELF = new Set(["answer", "pretzel", "matching", "cardSort"]);
+ * only them (`submitAnswer`): an answer, and the tags graded as one. A
+ * component a core refused (`_error`, an error box with no button) is sent
+ * `submitAnswer` too, as every component was before a container's button
+ * could be clicked: its failure line is unchanged. */
+const SUBMITS_ITSELF = new Set([
+    "answer",
+    "pretzel",
+    "matching",
+    "cardSort",
+    "_error",
+]);
 
 /** A check-work button, the same on both cores: an answer's, a pretzel's,
  * a matching's or a card sort's own (`submitAnswer`), or, for any other
