@@ -443,6 +443,10 @@ pub enum Error {
         name: String,
         /// Which branch lacks it, or gives it another type.
         reason: String,
+        /// Whether every branch has it, with types that differ
+        /// (`doenet-e0094`), rather than a branch lacking it
+        /// (`doenet-e0093`).
+        types_differ: bool,
     },
 }
 

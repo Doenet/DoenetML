@@ -312,10 +312,13 @@ impl<'a> SourceReader<'a> {
                     t = bt;
                     cur = Some(be);
                     // A case's one component: the type every case's joins at.
+                    // A name: the type its components join at, a number
+                    // beside a math a math (CHOICES-1.5).
                     ty = if id.is_empty() {
                         self.branches_type(&self.choice(cid).branches)
                     } else {
-                        Some(self.outlined(bt).elems[be.index()].component_type)
+                        self.iface_join(cid, &id)
+                            .or(Some(self.outlined(bt).elems[be.index()].component_type))
                     };
                 }
             }
@@ -598,6 +601,15 @@ impl<'a> SourceReader<'a> {
         // answer; the path after it is walked as a reference from the
         // answer is, and its input's response read at the end (ANSWERS-1.2).
         let mut responses_from: Option<(TemplateId, ElemId, bool, usize)> = None;
+        // `$x` naming a component inside a choice's branches, which the
+        // name table registers at the choice (CHOICES-1.5): `$cc.x`.
+        if let Some((tpl, x)) =
+            self.bare_iface(cur_t, e0, names[0], parts[0], &display, &mut steps)?
+        {
+            cur_t = tpl;
+            at = At::Elem(x);
+            after_iface = true;
+        }
         for (i, &part) in parts.iter().enumerate() {
             // An element outlined as a box (an earlier compile's, or one
             // outlining could not read) has no props, children or items: a
@@ -1440,6 +1452,9 @@ impl<'a> SourceReader<'a> {
             ));
         }
         drop(path);
+        // The interface name a path ends at is read through a stand-in of
+        // its type: one none can be made for is refused here.
+        self.iface_stand_in(&steps)?;
         // A `$mi` in a `<when>` that names an input stands for the answer's
         // submitted copy of it (`Settled::submitted`), a fact outlining
         // settled: the path planned to the input is planned to the copy,
@@ -1870,7 +1885,128 @@ impl<'a> SourceReader<'a> {
         // A branch carries the name, so the name table has it. Which
         // names references use is sealing's to gather (ADR 0031).
         let id = self.names().id(name).expect("a name a branch carries");
+        self.iface_names_one(cid, name, id)?;
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
+    }
+
+    /// A bare `$x` (first name `name`, first part `part`) whose lookup
+    /// found choice `e0` of template `t` by a name of its branches: the
+    /// steps into the interface, pushed on `steps`, and where it lands.
+    fn bare_iface(
+        &self,
+        t: TemplateId,
+        e0: ElemId,
+        name: StrId,
+        part: crate::dast::PathPart,
+        display: &dyn std::fmt::Display,
+        steps: &mut Vec<Step>,
+    ) -> Result<Option<(TemplateId, ElemId)>> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e0.index()];
+        let Body::Choice(cid) = el.body else {
+            return Ok(None);
+        };
+        if el.name != StrId::NONE && self.names().id_of(d, el.name) == self.names().id_of(d, name) {
+            return Ok(None);
+        }
+        if !self.choice(cid).reactive {
+            steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+        }
+        let (step, tpl, x) = self.iface_step(cid, d.strings.get(name), display)?;
+        steps.push(step);
+        if d.part_indices(part).next().is_some() {
+            return Err(Error::Banned(format!(
+                "'${display}': an index after an interface name"
+            )));
+        }
+        Ok(Some((tpl, x)))
+    }
+
+    /// The type interface path `id` of choice `cid` joins at over the
+    /// branches that have it, a number beside a math a math (CHOICES-1.5).
+    fn iface_join(&self, cid: ChoiceId, id: &[NameId]) -> Option<ComponentType> {
+        let types: Vec<ComponentType> = self
+            .choice(cid)
+            .branches
+            .iter()
+            .filter_map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => Some(self.outlined(b).elems[x.index()].component_type),
+                _ => None,
+            })
+            .collect();
+        crate::components::types::join(&types)
+    }
+
+    /// A path ending at an interface name is read through a stand-in of
+    /// its type: a type none can be made for is refused at the reference,
+    /// which the choice outlives (sealing refuses the planned type).
+    fn iface_stand_in(&self, steps: &[Step]) -> Result<()> {
+        if let Some(Step::Iface(cid, id)) = steps.last()
+            && !id.is_empty()
+            && let Some(ty) = self.iface_join(*cid, id)
+            && (!ty.copyable() || ty.symbolic())
+        {
+            return Err(Error::Unsupported(format!(
+                "a <{}> in a branch interface ('{}')",
+                ty.tag(),
+                self.names().path_text(id)
+            )));
+        }
+        Ok(())
+    }
+
+    /// That every branch of choice `cid` declares interface name `name`
+    /// (`id`) once, with types that join (CHOICES-1.5): else an error at
+    /// the reference, decided at load, which names nothing. A conditional
+    /// content with no else lacks it only while no case is shown, when it
+    /// is the missing value. Types as outlining made them; sealing checks
+    /// the planned ones.
+    fn iface_names_one(&self, cid: ChoiceId, name: &str, id: NameId) -> Result<()> {
+        let def = self.choice(cid);
+        let what = if def.reactive { "case" } else { "option" };
+        let (t, e) = def.at;
+        let fail = |reason: String, types_differ: bool| Error::NotInInterface {
+            choice: self.elem_label(t, e),
+            name: name.to_string(),
+            reason,
+            types_differ,
+        };
+        let mut types = Vec::with_capacity(def.branches.len());
+        for (k, &b) in def.branches.iter().enumerate() {
+            match self.iface_hit(b, &[id]) {
+                NameHit::One(x) => {
+                    types.push((k, self.outlined(b).elems[x.index()].component_type))
+                }
+                NameHit::Ambiguous => {
+                    return Err(fail(
+                        format!("{what} {} has several components named '{name}'", k + 1),
+                        false,
+                    ));
+                }
+                NameHit::None => {
+                    return Err(fail(format!("{what} {} has no '{name}'", k + 1), false));
+                }
+            }
+        }
+        let all: Vec<ComponentType> = types.iter().map(|&(_, ty)| ty).collect();
+        if crate::components::types::join(&all).is_none()
+            && let (Some(&(k0, t0)), Some(&(k1, t1))) = (
+                types.first(),
+                types.iter().find(|&&(_, ty)| ty != types[0].1),
+            )
+        {
+            return Err(fail(
+                format!(
+                    "'{name}' is a <{}> in {what} {} but a <{}> in {what} {}",
+                    t0.tag(),
+                    k0 + 1,
+                    t1.tag(),
+                    k1 + 1
+                ),
+                true,
+            ));
+        }
+        Ok(())
     }
 
     /// What interface path `path` of choice `cid` names in the first
@@ -1924,6 +2060,7 @@ fn is_names_nothing(e: &Error) -> bool {
         e,
         Error::UnknownName(_)
             | Error::AmbiguousName(_)
+            | Error::NotInInterface { .. }
             | Error::UnknownProp { .. }
             | Error::NotIndexable(_)
             | Error::PathTooDeep(_)
