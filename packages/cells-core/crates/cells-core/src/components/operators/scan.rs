@@ -87,10 +87,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
         // each output after it.
         let scan_head = Source::vector(op, args);
         let head = wiring.hidden(scan_head);
-        let mut numbers = vec![head];
-        for k in 1..n {
-            numbers.push(wiring.hidden(Source::Flow(Flow::VecOut(head, byte(k)))));
-        }
+        let numbers = wiring.outputs(head, n);
         let entries = (0..n)
             .map(|k| match &exprs {
                 None => Wire::own(numbers[k]),
