@@ -624,23 +624,15 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a copy of a repeat is not allowed (`cells-banned`)"
+        reason: "a child written inside a copy of a repeat sees the source's valueName: the copy's body is rebuilt as one template"
         fails:
             - 'after the load: no error at "$v"'
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\"><number>2$v</number'
 ```
 
 ```yaml case
 name: a copy of a repeat writes its own valueName
 doenetML: <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>
 expect: { shows: "1, 2 12, 24" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copy of a repeat is not allowed (`cells-banned`)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\" valueName=\"v\"><'
 ```
 
 ```yaml case

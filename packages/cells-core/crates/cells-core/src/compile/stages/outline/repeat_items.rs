@@ -23,7 +23,7 @@ impl Outlining<'_> {
                 continue;
             }
             let el = &self.outlined(t).elems[e.index()];
-            let (node, name_scope) = (el.node, el.name_scope);
+            let (node, name_scope) = (el.attr_node(self.dast, "for"), el.name_scope);
             let Body::Repeat { template: sub } = el.body else {
                 continue;
             };
@@ -37,7 +37,10 @@ impl Outlining<'_> {
             }
             // Over a literal list (`for="1 2 3"`), a value of its type
             // (ADR 0074).
-            if let Some(kind) = crate::compile::stages::plan::literal_for(&self.rd(), node) {
+            if let Some(kind) = crate::compile::stages::plan::literal_for(
+                &self.rd(),
+                &self.outlined(t).elems[e.index()],
+            ) {
                 let item = crate::compile::stages::plan::item_type(kind);
                 let it = &mut self.outlined_mut(sub).elems[0];
                 it.component_type = item;

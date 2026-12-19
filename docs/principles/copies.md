@@ -855,13 +855,6 @@ expectedFailures:
 name: children written inside a copy of a repeat are added to every iteration
 doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>
 expect: { shows: "1, 2 1x, 2x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"><text>x<'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
@@ -922,13 +915,6 @@ expect: { shows: I like apple. I like banana. }
 name: an attribute deciding a repeat's iterations applies on a copy
 doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence></p><p><repeatForSequence copy="$r" to="3"/></p>
 expect: { shows: "1, 2 1, 2, 3" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copy of a repeat is banned"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"'
 ```
 
 ```yaml case
@@ -1132,13 +1118,6 @@ case shows, `$cc[1].r`).
 name: a repeat is copied from a repeat
 doenetML: <p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat copy="$r"/></p>
 expect: { shows: "1, 2 1, 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a copy of a repeat is banned"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeat copy=\"$r\"/>"'
 ```
 
 ```yaml case
