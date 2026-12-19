@@ -436,6 +436,91 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a step into an answer's own input, which has no name", async () => {
+                /** `value` typed (or set) in the answer `a` itself, then
+                 * submitted, its credit claimed `claimed`. */
+                const ownInput = (
+                    doenetML: string,
+                    step: Step,
+                    claimed: number,
+                ): RunnableCase => ({
+                    doenetML,
+                    expect: {
+                        references: [{ ref: "$a.creditAchieved", value: 0 }],
+                    },
+                    steps: [
+                        step,
+                        { do: "submit", name: "a", expect: credit(claimed) },
+                    ],
+                });
+                const math = (value: string, claimed: number) =>
+                    ownInput(
+                        '<answer name="a">x+y</answer>',
+                        { do: "typeMath", name: "a", value, expect: {} },
+                        claimed,
+                    );
+                // the math input the answer adds
+                expect(await failures(math("x+y", 1), core)).eq("");
+                expect(await failures(math("x+y", 0), core)).toMatch(
+                    /^after step 2 \(submit\): \$a\.creditAchieved is \[1\], expected 0$/,
+                );
+                expect(await failures(math("x", 0), core)).eq("");
+                expect(await failures(math("x", 1), core)).toMatch(
+                    /^after step 2 \(submit\): \$a\.creditAchieved is \[0\], expected 1$/,
+                );
+                // an input written in the answer with no name
+                const text = (value: string, claimed: number) =>
+                    ownInput(
+                        '<answer name="a"><textInput/><award><when>true</when></award></answer>',
+                        { do: "typeText", name: "a", value, expect: {} },
+                        claimed,
+                    );
+                expect(await failures(text("hi", 1), core)).eq("");
+                expect(await failures(text("hi", 0), core)).toMatch(
+                    /^after step 2 \(submit\): \$a\.creditAchieved is \[1\], expected 0$/,
+                );
+                // a boolean input
+                const bool = (value: boolean, claimed: number) =>
+                    ownInput(
+                        '<answer name="a"><boolean>true</boolean></answer>',
+                        { do: "setBoolean", name: "a", value, expect: {} },
+                        claimed,
+                    );
+                expect(await failures(bool(true, 1), core)).eq("");
+                // an answer drawing two inputs: the step can't choose
+                const two = await failures(
+                    ownInput(
+                        '<answer name="a"><mathInput/><mathInput/><award><when>true</when></award></answer>',
+                        { do: "typeMath", name: "a", value: "x", expect: {} },
+                        1,
+                    ),
+                    core,
+                );
+                expect(two).toMatch(
+                    /after step 1 \(typeMath\): .*the answer "a" has 2 inputs/,
+                );
+                // and none: an answer whose inputs are written elsewhere
+                const none = await failures(
+                    {
+                        doenetML:
+                            '<mathInput name="mi" forAnswer="$a"/><answer name="a"><award><when>$mi = x</when></award></answer>',
+                        expect: {},
+                        steps: [
+                            {
+                                do: "typeMath",
+                                name: "a",
+                                value: "x",
+                                expect: {},
+                            },
+                        ],
+                    },
+                    core,
+                );
+                expect(none).toMatch(
+                    /after step 1 \(typeMath\): .*the answer "a" has no input/,
+                );
+            });
+
             it("a step naming a component the document doesn't have", async () => {
                 const step = (name: string) =>
                     failures(
