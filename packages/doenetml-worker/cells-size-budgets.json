@@ -28,7 +28,7 @@
         },
         "dist-cells/cells-worker.js": {
             "maxBytes": 174700,
-            "observedBytes": 161800,
+            "observedBytes": 162100,
             "maxBrotliBytes": 39800,
             "observedBrotliBytes": 36800,
             "note": "The worker: the bridge (src/cells), the wasm's JavaScript glue, and the Fluent runtime that renders the document's words in its language (#2945; about 50 kB raw, 11 kB brotli, of the growth from 80,986 / 21,232 when first set). A megabyte here means the wasm, a math core or a locale's catalogs got inlined (vite.cells.config.ts keeps the wasm and the locale loaders out)."

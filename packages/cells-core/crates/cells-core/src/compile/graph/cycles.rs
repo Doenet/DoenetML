@@ -347,12 +347,152 @@ fn check_scc(
         .find(named)
         .or_else(|| by_order.iter().find(|n| comp(**n).is_some()))
         .unwrap_or(&by_order[0]);
-    Err(cycle_at(
+    let mut failure = cycle_at(
         c,
         g,
         comp_of_node(g, *at).map(|(k, _)| k),
         node_label(c, g, *at),
-    ))
+    );
+    let (marks, boxes) = loop_references(c, g, members, failure.node);
+    if !marks.is_empty()
+        && let Error::Cycle(label) = &failure.error
+    {
+        failure.error = Error::CycleAt {
+            label: label.clone(),
+            marks,
+            boxes,
+        };
+    }
+    Err(failure)
+}
+
+/// The references written on the loop of `members` (NAMES-1.7,
+/// DIAGNOSTICS-2.4): those written directly in a member element's
+/// attributes or content whose path names another member element, in
+/// document order; and the member elements' nodes other than `named`,
+/// which the cycle boxes too. A reference to a declared module attribute
+/// is read through the attribute, whose own reference is the one marked,
+/// so it is left out when another is found. No reference is found for a
+/// loop through a made component alone, or a path the plans don't name by
+/// element: the cycle is then marked where it is boxed. Searched only when
+/// a document has a cycle.
+fn loop_references(
+    c: CompiledRef<'_>,
+    g: &TemplateGraph,
+    members: &[GraphNode],
+    named: Option<NodeId>,
+) -> (Vec<NodeId>, Vec<NodeId>) {
+    let tpls = &c.plans.templates;
+    let mut elems: Vec<(TemplateId, ElemId)> = members
+        .iter()
+        .filter_map(|&n| match comp_of_node(g, n)? {
+            (Comp::Elem(t, e), _) => Some((t, e)),
+            (Comp::Made(_), _) => None,
+        })
+        .collect();
+    elems.sort_unstable();
+    elems.dedup();
+    let d = c.dast;
+    // Each macro node's plan.
+    let plan_of: FxMap<NodeId, &RefPlan> = c
+        .plans
+        .refs
+        .iter()
+        .filter(|p| p.node != NodeId::NONE)
+        .map(|p| (p.node, p))
+        .collect();
+    // The element plan `p`, read from template `t`, names: the last
+    // element step, in the template `p.hops` levels up.
+    let target = |t: TemplateId, p: &RefPlan| -> Option<(TemplateId, ElemId)> {
+        let mut at = t;
+        for _ in 0..p.hops {
+            at = tpls[at.index()].parent?.0;
+        }
+        if !p.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        match p.steps.last()? {
+            Step::Elem(x) => Some((at, *x)),
+            _ => None,
+        }
+    };
+    // The source in document order (an element's attributes, then its
+    // children), and the elements a `<moduleAttributes>` declares.
+    let mut order: FxMap<NodeId, usize> = FxMap::default();
+    // Each declared module attribute's node, with its module's node.
+    let mut declared_nodes: FxMap<NodeId, NodeId> = FxMap::default();
+    let mut module_of: FxMap<NodeId, NodeId> = FxMap::default();
+    let mut todo = vec![crate::dast::Dast::ROOT];
+    while let Some(n) = todo.pop() {
+        order.insert(n, order.len());
+        if d.kind(n) != crate::dast::NodeKind::Element {
+            continue;
+        }
+        if d.str(n) == "moduleAttributes" {
+            let module = module_of.get(&n).copied().unwrap_or(NodeId::NONE);
+            declared_nodes.extend(d.children(n).iter().map(|&k| (k, module)));
+        }
+        for &k in d.children(n) {
+            module_of.insert(k, n);
+        }
+        let below: Vec<NodeId> = d
+            .attrs(n)
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .chain(d.children(n).iter().copied())
+            .collect();
+        todo.extend(below.into_iter().rev());
+    }
+    // Whether element `x` is a declared module attribute.
+    let declared =
+        |(t, x): (TemplateId, ElemId)| declared_nodes.contains_key(&tpls[t.index()].row(x).node);
+    let mut marks: Vec<(bool, NodeId)> = Vec::new();
+    let mut boxes = Vec::new();
+    for &(t, e) in &elems {
+        let node = tpls[t.index()].row(e).node;
+        if node == NodeId::NONE {
+            continue;
+        }
+        if Some(node) != named {
+            boxes.push(node);
+        }
+        // A declared module attribute's value is also written on its
+        // module, as the attribute of its name.
+        let given = declared_nodes
+            .get(&node)
+            .filter(|&&module| module != NodeId::NONE)
+            .and_then(|&module| {
+                let name = tpls[t.index()].row(e).name;
+                (name != StrId::NONE)
+                    .then(|| d.attr_peek(module, d.strings.get(name).trim()))
+                    .flatten()
+            })
+            .map(|a| d.attr_children(a).to_vec())
+            .unwrap_or_default();
+        let written: Vec<NodeId> = d
+            .attrs(node)
+            .flat_map(|a| d.attr_children(a).iter().copied())
+            .chain(d.children(node).iter().copied())
+            .chain(given)
+            .collect();
+        for m in written {
+            if d.kind(m) != crate::dast::NodeKind::Macro {
+                continue;
+            }
+            let Some(p) = plan_of.get(&m) else { continue };
+            if let Some(x) = target(t, p)
+                && elems.binary_search(&x).is_ok()
+            {
+                marks.push((declared(x), m));
+            }
+        }
+    }
+    if marks.iter().any(|&(d, _)| !d) {
+        marks.retain(|&(d, _)| !d);
+    }
+    let mut marks: Vec<NodeId> = marks.into_iter().map(|(_, m)| m).collect();
+    marks.sort_unstable_by_key(|m| order.get(m).copied().unwrap_or(usize::MAX));
+    marks.dedup();
+    (marks, boxes)
 }
 
 /// Whether the graph has a cycle whose total of `sign * shift` is at most

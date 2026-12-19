@@ -99,6 +99,55 @@ impl<'a> SourceReader<'a> {
         t
     }
 
+    /// The plan a `$ref` child reads where its path chooses a component by
+    /// a cell, `$r[$n].t`: that is no one component to copy, so it reads
+    /// as its value, its type's default prop, where that is one value (a
+    /// point's coordinates, which show as the point, stay refused).
+    /// `p` itself for anything else, and for an `extend`, which is
+    /// planned apart and keeps the component (REFERENCES-1.1).
+    pub(in crate::compile) fn read_chosen_value(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> RefId {
+        let plan = &ar.refs[p.index()];
+        let chosen = plan
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::Iter(ip) if ip.is_dynamic()));
+        if !chosen || plan.prop.is_some() || !plan.entries.is_empty() {
+            return p;
+        }
+        let mut cur_t = self.template_up(t, plan.hops);
+        let mut last = None;
+        for step in &plan.steps {
+            match (step, last) {
+                (Step::Elem(e), _) => last = Some(*e),
+                (Step::Iter(_), Some(e)) => match self.outlined(cur_t).elems[e.index()].body {
+                    Body::Repeat { template } => {
+                        cur_t = template;
+                        last = None;
+                    }
+                    _ => return p,
+                },
+                _ => return p,
+            }
+        }
+        let Some(e) = last else { return p };
+        let ty = self.outlined(cur_t).elems[e.index()].component_type;
+        let Some(prop) = ty
+            .default_sel()
+            .map(|sel| RefProp::of(ty, sel))
+            .filter(|rp| !rp.is_own_parts())
+        else {
+            return p;
+        };
+        let mut read = plan.clone();
+        read.prop = Some(prop);
+        ar.push_ref(read)
+    }
+
     /// The element a plan names, wherever it is up the template nesting,
     /// when the path is names only (no index, no interface), with its
     /// template. The plan may name a prop of it.
@@ -126,7 +175,7 @@ impl<'a> SourceReader<'a> {
     /// for a `name` of [`CHILD_PROPS`], when its type has no prop of that
     /// name (ADR 0075): `$P.label`, `$s.title`, `$f.caption`,
     /// `$g.shortDescription`.
-    fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
+    pub(super) fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
         let el = &self.outlined(t).elems[e.index()];
         if !CHILD_PROPS.contains(&name) || el.component_type.prop_index(name).is_some() {
             return None;
@@ -290,8 +339,8 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Find a name: from the referencing element `from` (or `ROOT_SCOPE`)
-    /// walk up the ancestors; at each, the ancestor's own name wins, then a
-    /// unique descendant with the name; several descendants are an
+    /// walk up the ancestors; at each, a unique descendant with the name
+    /// wins, then the ancestor's own name; several descendants are an
     /// ambiguity. Then continue in the enclosing template from the repeat
     /// or choice element. Returns (hops, element).
     pub(in crate::compile) fn lookup(
@@ -309,7 +358,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// `lookup` of name `id`; `Err` when the name is ambiguous.
-    fn lookup_id(
+    pub(super) fn lookup_id(
         &self,
         mut t: TemplateId,
         mut from: ElemId,
@@ -321,16 +370,18 @@ impl<'a> SourceReader<'a> {
             let tpl = self.outlined(t);
             let mut a = from;
             loop {
+                // Inside a component, a descendant of its name comes before
+                // it (NAMES-1.2).
+                match names.at_id(t, a, id) {
+                    NameHit::One(e) => return Ok(Some((hops, e))),
+                    NameHit::Ambiguous => return Err(()),
+                    NameHit::None => {}
+                }
                 if a != ROOT_SCOPE {
                     let own = tpl.elems[a.index()].name;
                     if own != StrId::NONE && names.id_of(self.dast, own) == Some(id) {
                         return Ok(Some((hops, a)));
                     }
-                }
-                match names.at_id(t, a, id) {
-                    NameHit::One(e) => return Ok(Some((hops, e))),
-                    NameHit::Ambiguous => return Err(()),
-                    NameHit::None => {}
                 }
                 if a == ROOT_SCOPE {
                     break;
@@ -1015,6 +1066,12 @@ impl<'a> SourceReader<'a> {
                             component_type.canonical_prop(name) != "numItems"
                                 || !self.selects_one(cur_t, e)
                         });
+                        // A list's text and its older count name are no
+                        // props of it (LISTS-2.3).
+                        let sel = sel.filter(|_| {
+                            !(crate::components::values::list::is_settled_list(component_type)
+                                && crate::components::values::list::names_nothing(name))
+                        });
                         let Some(sel) = sel else {
                             return Err(Error::UnknownProp {
                                 name: self.elem_label(cur_t, e),
@@ -1596,14 +1653,14 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 /// Whether index text that is no integer is still a number (`2.5`, `NaN`),
 /// so the index names nothing rather than being refused (ADR 0041,
 /// decision 3: an index is never rounded).
-fn names_nothing(text: &str) -> bool {
+pub(super) fn names_nothing(text: &str) -> bool {
     text.trim().parse::<f64>().is_ok()
 }
 
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no
 /// leading whitespace, trailing whitespace allowed: one optional sign, then
 /// ASCII digits, within `i64`.
-fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> {
+pub(super) fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> {
     let mut first = chars.next()?;
     let negative = first == '-';
     if first == '-' || first == '+' {

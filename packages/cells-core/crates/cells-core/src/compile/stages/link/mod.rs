@@ -1,7 +1,8 @@
 //! Linking: what is left once every element is planned. Readers of boxes
 //! are boxed to a fixpoint, elements with an attribute nothing read are
-//! boxed, and the given leaves copies share are tied between the elements
-//! left.
+//! boxed, so are elements a whole reference gives a value of the wrong
+//! kind to (`fit`), and the given leaves copies share are tied between
+//! the elements left.
 //!
 //! A dependency between elements is in one of three places, and each has
 //! its way of reaching a box (ADR 0050, decision 2):
@@ -17,6 +18,7 @@
 //! call, and [`referent_type`](SourceReader::referent_type) is the one
 //! function that makes it.
 
+mod fit;
 mod unread;
 
 use crate::compile::*;
@@ -76,7 +78,9 @@ impl Linking<'_, '_> {
                 .map_err(|error| Failure { error, node: None })
         };
         box_readers(self)?;
-        let warnings = crate::trace::span("unread attributes").run(|| self.box_unread_attributes());
+        let mut warnings =
+            crate::trace::span("unread attributes").run(|| self.box_unread_attributes());
+        warnings.extend(crate::trace::span("alias fit").run(|| self.box_aliases_that_do_not_fit()));
         box_readers(self)?;
         crate::trace::span("given leaves").run(|| self.link_given_leaves());
         Ok(warnings)

@@ -15,10 +15,11 @@ import {
     useGraphObjects,
     xy,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type VectorData = {
-    props: {
+    props: GraphLabelProps & {
         /** The vector's tail, then its head. */
         numericalEndpoints: [[number, number], [number, number]];
         headDraggable: boolean;
@@ -96,6 +97,7 @@ export const VectorInGraph: BasicComponent<VectorData> = ({ node }) => {
             setCoords(head, x2, y2);
             refresh(arrow);
         },
+        label: { of: (made) => made.arrow, kind: "line", color: LINE_COLOR },
     });
     return null;
 };
