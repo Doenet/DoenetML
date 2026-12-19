@@ -12,7 +12,7 @@ use crate::program::SAMPLES;
 use super::elements::{Contract, Props};
 use super::inputs::{label, label_has_latex};
 use super::kinds::{TRANSPARENT, is};
-use super::read::{BLANK, Reader, children_of_type, flag, prop_cell};
+use super::read::{BLANK, Reader, children_of_type, flag, kept_child, prop_cell};
 use super::values::{format_number_decimals, js_number, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
@@ -136,8 +136,7 @@ pub(crate) fn point_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     }
     let text = label(r, c);
     if !text.is_empty() {
-        let labels = children_of_type(doc, c, "label");
-        let style = style_of(doc, labels.last().copied().unwrap_or(c));
+        let style = style_of(doc, kept_child(doc, c, "label").unwrap_or(c));
         let mut text_style = Map::new();
         for key in ["textColor", "textColorDarkMode"] {
             if let Some(v) = style.get(key) {

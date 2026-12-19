@@ -13,7 +13,7 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::inputs;
 use super::layout;
-use super::read::{Reader, children_of_type, flag, is_tag, prop_cell, shown_parent};
+use super::read::{Reader, flag, is_tag, kept_child, prop_cell, shown_parent, superseded};
 use super::values::js_number;
 
 /// An element's props, by name.
@@ -142,20 +142,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             ("title", title.map_or(Value::Null, Value::from)),
                         ])
                     }),
-                    // Of several titles, the last one written is drawn
+                    // Of several titles, the one it uses is drawn
                     // (REFERENCES-1.7), as the current core draws a hint.
-                    exclude_child: Some(|doc, k| {
-                        is_tag(doc, k, "title")
-                            && doc.parent(k).is_some_and(|p| {
-                                doc.children(p)
-                                    .filter_map(|ch| match ch {
-                                        Child::Component(t) if is_tag(doc, t, "title") => Some(t),
-                                        _ => None,
-                                    })
-                                    .last()
-                                    != Some(k)
-                            })
-                    }),
+                    exclude_child: Some(|doc, k| is_tag(doc, k, "title") && superseded(doc, k)),
                     ..Contract::default()
                 },
             ),
@@ -371,7 +360,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "table",
                 Contract {
                     props: Some(table_props),
-                    exclude_child: Some(not_title),
+                    // The title it uses (REFERENCES-1.7) is the child its
+                    // renderer draws after its name (`titleChildName`).
+                    exclude_child: Some(|doc, k| is_tag(doc, k, "title") && superseded(doc, k)),
                     ..Contract::default()
                 },
             ),
@@ -386,7 +377,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "figure",
                 Contract {
                     props: Some(figure_props),
-                    exclude_child: Some(|doc, k| is_tag(doc, k, "caption")),
+                    // The caption it uses (REFERENCES-1.7) is the child
+                    // its renderer draws under its name (`captionChildName`).
+                    exclude_child: Some(|doc, k| is_tag(doc, k, "caption") && superseded(doc, k)),
                     ..Contract::default()
                 },
             ),
@@ -446,10 +439,10 @@ const SECTION_KINDS: &[(&str, &str)] = &[
     ("exercises", "Exercises"),
 ];
 
-/// The last `<title>` child: of several, the last one written is used, so
-/// one added inside an extend replaces the referent's.
+/// The `<title>` child it uses: of several, the last one written
+/// (REFERENCES-1.7), so one added inside an extend replaces the referent's.
 fn title_child(doc: &Document, c: CompIdx) -> Option<CompIdx> {
-    children_of_type(doc, c, "title").last().copied()
+    kept_child(doc, c, "title")
 }
 
 /// A section's full number ("2.1"), as the core composes it (ADR 0054).
@@ -586,6 +579,7 @@ fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     props([
         ("title", title_id.map_or(Value::Null, Value::from)),
+        ("titleChildName", title_id.map_or(Value::Null, Value::from)),
         ("titlePrefix", prefix.into()),
         ("codeNumber", ident.clone().into()),
         ("divisionDepth", section_depth(r.doc, c).into()),
@@ -611,7 +605,7 @@ fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
 }
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let caption = children_of_type(r.doc, c, "caption").first().copied();
+    let caption = kept_child(r.doc, c, "caption");
     let name = match r.counter(c) {
         Some(n) => format!("Figure {n}"),
         None => "Figure".into(),
@@ -621,6 +615,10 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("caption", "".into()),
         (
             "captionChild",
+            caption_child.map_or(Value::Null, Value::from),
+        ),
+        (
+            "captionChildName",
             caption_child.map_or(Value::Null, Value::from),
         ),
         (

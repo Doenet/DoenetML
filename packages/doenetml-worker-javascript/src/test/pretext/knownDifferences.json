@@ -44,6 +44,9 @@
     "concepts/references.mdx#ecf0fdf564": {
         "first": "the API's export throws"
     },
+    "guides/accessible-activities.mdx#1ba75ce16e": {
+        "first": "<figure>"
+    },
     "guides/accessible-activities.mdx#33214472db": {
         "first": "the API's export throws"
     },
@@ -410,6 +413,9 @@
     "reference/callAction.mdx#dae6760c4a": {
         "first": "the API's export throws"
     },
+    "reference/caption.mdx#9ee6300866": {
+        "first": "<shortdescription>"
+    },
     "reference/cardSort.mdx#6b38745eac": {
         "first": "the API's export throws"
     },
@@ -437,11 +443,20 @@
     "reference/case.mdx#b7c3ecbf9d": {
         "first": "the API's export throws"
     },
+    "reference/cell.mdx#64447cad18": {
+        "first": "<table>"
+    },
     "reference/cell.mdx#691a04f471": {
+        "first": "<table>"
+    },
+    "reference/cell.mdx#93379050ff": {
         "first": "<table>"
     },
     "reference/cell.mdx#bd0fbda5f0": {
         "first": "the API's export throws"
+    },
+    "reference/cell.mdx#c982fb9773": {
+        "first": "<table>"
     },
     "reference/cellBlock.mdx#5ca430e633": {
         "first": "<tabular>"
@@ -998,6 +1013,12 @@
     "reference/figure.mdx#8a22a46d1b": {
         "first": "<p>"
     },
+    "reference/figure.mdx#c1d385e5fd": {
+        "first": "<figure>"
+    },
+    "reference/figure.mdx#d4b2db9c6a": {
+        "first": "<figure>"
+    },
     "reference/footnote.mdx#29d9b271af": {
         "first": "the API's export throws"
     },
@@ -1132,6 +1153,12 @@
     },
     "reference/hr.mdx#1afcb19e20": {
         "first": "the API's export throws"
+    },
+    "reference/image.mdx#1fadf30e0d": {
+        "first": "<figure>"
+    },
+    "reference/image.mdx#26c3d8f9c9": {
+        "first": "<figure>"
     },
     "reference/image.mdx#2a57edead7": {
         "first": "the API's export throws"
@@ -2568,6 +2595,12 @@
         "first": "<table>"
     },
     "reference/table.mdx#18e429cb66": {
+        "first": "<table>"
+    },
+    "reference/table.mdx#9b02eed004": {
+        "first": "<table>"
+    },
+    "reference/table.mdx#f149060875": {
         "first": "<table>"
     },
     "reference/tabular.mdx#6024ad2a23": {

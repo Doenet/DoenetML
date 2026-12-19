@@ -1235,11 +1235,6 @@ expectedFailures:
         reason: "draws B, but `$t.title` is A"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no title is drawn"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1252,11 +1247,6 @@ expectedFailures:
         reason: "the source's title isn't drawn, the extend draws New after its tabular, and `$t2.title` is Old"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no title is drawn"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1267,11 +1257,6 @@ expectedFailures:
     js:
         ref: "#3245"
         reason: "draws B, but `$f.caption` is A"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "no caption is drawn"
         fails:
             - "after the load: shows"
 ```

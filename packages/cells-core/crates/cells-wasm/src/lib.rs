@@ -375,6 +375,25 @@ impl Core {
         .unwrap_or_else(|_| "[]".into())
     }
 
+    /// Per type, in the order of `type_tags()`, the types of child it uses
+    /// only one of (REFERENCES-1.7, `ComponentDef::read_once`), by
+    /// discriminant: JSON array of arrays.
+    pub fn type_read_once(&self) -> String {
+        serde_json::to_string(
+            &cells_core::components::ComponentType::ALL
+                .iter()
+                .map(|k| {
+                    k.def()
+                        .read_once
+                        .iter()
+                        .map(|&t| t as u16)
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>(),
+        )
+        .unwrap_or_else(|_| "[]".into())
+    }
+
     /// Prop names per type, JSON array of arrays, in the order of `type_tags()`.
     pub fn type_props(&self) -> String {
         serde_json::to_string(
