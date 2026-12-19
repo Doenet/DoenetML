@@ -831,6 +831,27 @@ expectedFailures:
             - "after a save and reload: <document> (the document's child 1)'s child 1 is {"
 ```
 
+```yaml case
+name: isResponse written with no value is true
+doenetML: |
+    <mathInput name="mi" prefill="x"/> <textInput name="ti" prefill="t"/>
+    <answer name="a"><award><when><math extend="$mi" isResponse/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[x] [t] [answer] 0 0" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[x] [t] [answer] 2 1" } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused, and numSubmittedResponses is unknown (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse/>'
+            - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 1 (submit): shows"
+```
+
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
 
 **Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the
