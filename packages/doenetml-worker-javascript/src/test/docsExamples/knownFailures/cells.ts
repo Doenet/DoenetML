@@ -1823,18 +1823,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "doenet-e0002: unsupported tag <cardSort>",
     },
-    "reference/matching.mdx#3411bfa0c4": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/matching.mdx#d35433b019": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
-    "reference/matching.mdx#dfd7d674c5": {
-        ref: "#3163",
-        reason: "doenet-e0002: unsupported tag <matching>",
-    },
     // error cells-not-indexable: '…' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed (4)
     "concepts/references.mdx#30d80f2a14": {
         ref: "#3163",

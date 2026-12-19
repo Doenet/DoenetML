@@ -108,8 +108,11 @@ function textModeElements(elements: FlatElement[], rootId: number) {
         if (!element || element.type !== "element") return;
         found.push(element);
         // A graph draws its objects on its board, not as elements, and a
-        // hint or a solution draws its content only once it is opened.
-        if (["graph", "hint", "solution"].includes(element.name)) return;
+        // hint or a solution draws its content only once it is opened. A
+        // matching draws its premises and responses itself, by the order
+        // shown, and for now not at all (a note in their place, #3349).
+        if (["graph", "hint", "solution", "matching"].includes(element.name))
+            return;
         for (const child of element.children) {
             if (typeof child === "object") {
                 visit(child.id);

@@ -17,12 +17,20 @@
 <card>                             #3349  matching and cardSort
 <cardSort>                         #3349  matching and cardSort
 <else>                             #3052  a branch its parent reads: the export lists types
-<match>                            #3349  matching and cardSort
-<matching>                         #3349  matching and cardSort
 <option>                           #3052  a branch its parent reads: the export lists types
 <pile>                             #3349  matching and cardSort
-<premise>                          #3349  matching and cardSort
 <response>                         #3349  matching and cardSort
+
+# Matching and cardSort (#3349): what the first cut leaves out.
+match.styleNumber                  #3349
+match@asList                       #3349
+match@rendered                     #3349
+matching.styleNumber               #3349
+matching@colorCorrectness          #3349
+matching@showCorrectness           #3349
+matching@submitLabel               #3349
+premise.styleNumber                #3349
+premise.text                       #3349
 
 # On every type: hide, disabled, isResponse; hidden, disabled, doenetML.
 *@disabled                         #2982
