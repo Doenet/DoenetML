@@ -1066,6 +1066,12 @@ impl<'a> SourceReader<'a> {
                             component_type.canonical_prop(name) != "numItems"
                                 || !self.selects_one(cur_t, e)
                         });
+                        // A list's text and its older count name are no
+                        // props of it (LISTS-2.3).
+                        let sel = sel.filter(|_| {
+                            !(crate::components::values::list::is_settled_list(component_type)
+                                && crate::components::values::list::names_nothing(name))
+                        });
                         let Some(sel) = sel else {
                             return Err(Error::UnknownProp {
                                 name: self.elem_label(cur_t, e),

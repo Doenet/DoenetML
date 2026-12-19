@@ -1,6 +1,7 @@
 import React from "react";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
+import { AnswerSubmitContext } from "./_input-credit";
 import { useAppDispatch } from "../../state/hooks";
 import { coreActions } from "../../state/redux-slices/core";
 import { ariaProps, InputLabelProps, LabeledInput } from "./_labeled-input";
@@ -42,6 +43,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         [dispatch, id],
     );
     const [text, type] = useTypedText(value, sendTyped);
+    const submit = React.useContext(AnswerSubmitContext);
 
     const updateValue = () => {
         const action: Action = {
@@ -64,6 +66,8 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
         onKeyUp: (e: React.KeyboardEvent) => {
             if (e.key === "Enter") {
                 updateValue();
+                // Enter submits the answer it sits in.
+                if (!expanded) submit?.();
             }
         },
     };

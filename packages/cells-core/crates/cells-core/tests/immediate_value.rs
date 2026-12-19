@@ -172,3 +172,36 @@ fn an_inputs_edit_bookkeeping_is_no_prop() {
         assert!(!unknown, "{src}: {:?}", doc.diagnostics());
     }
 }
+
+/// After a submit, the first keystroke in the answer's input makes it not
+/// just submitted, before the edit is entered (ANSWERS-1.1), as the JS
+/// core's comparison of `immediateValue` with what was submitted does.
+/// Entering with nothing typed changes nothing.
+#[test]
+fn a_keystroke_after_a_submit_makes_an_answer_not_just_submitted() {
+    let mut doc = load(
+        r#"<answer name="a" type="text"><textInput name="ti"/><award><text>hi</text></award></answer>
+           <answer name="b"><mathInput name="mi"/><award>x</award></answer>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "hi");
+    enter(&mut doc, "ti");
+    type_math(&mut doc, "mi", "x");
+    enter(&mut doc, "mi");
+    for name in ["a", "b"] {
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "submitAnswer", &[]);
+        assert_eq!(v(&doc, name, "justSubmitted"), 1.0, "{name}");
+    }
+    enter(&mut doc, "ti");
+    enter(&mut doc, "mi");
+    assert_eq!(v(&doc, "a", "justSubmitted"), 1.0);
+    assert_eq!(v(&doc, "b", "justSubmitted"), 1.0);
+    type_text(&mut doc, "ti", "hiz");
+    assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+    assert_eq!(v(&doc, "b", "justSubmitted"), 1.0);
+    type_math(&mut doc, "mi", "x+1");
+    assert_eq!(v(&doc, "b", "justSubmitted"), 0.0);
+    assert_eq!(v(&doc, "a", "credit"), 1.0);
+    assert_eq!(v(&doc, "b", "credit"), 1.0);
+}
