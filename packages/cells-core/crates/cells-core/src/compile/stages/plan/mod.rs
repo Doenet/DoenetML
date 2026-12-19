@@ -315,13 +315,7 @@ impl<'a> Planning<'a> {
         };
         let record = self.parsed.record(t, e)?;
         let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, Vec::new(), None))?;
-        if !wiring.given().is_empty() {
-            self.planned.given.insert((t, e), wiring.given().clone());
-        }
-        let (props, list) = wiring.finish();
-        let elem_plan = &mut self.tables[t.index()].plans[e.index()];
-        elem_plan.props = props;
-        elem_plan.list = list;
+        self.store_wiring(t, e, wiring);
         Ok(())
     }
 
@@ -359,14 +353,20 @@ impl<'a> Planning<'a> {
             None => inherited_math,
         };
         let wiring = plan(&mut ctx::PlanCtx::new(self, t, e, record, bases, math))?;
+        self.store_wiring(t, e, wiring);
+        Ok(())
+    }
+
+    /// Stores `wiring` as element `e`'s plan: its props and list, and its
+    /// given leaves where it has any.
+    fn store_wiring(&mut self, t: TemplateId, e: ElemId, wiring: ElemWiring) {
         if !wiring.given().is_empty() {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
         let (props, list) = wiring.finish();
-        let elem_plan = &mut self.tables[t.index()].plans[e.index()];
-        elem_plan.props = props;
-        elem_plan.list = list;
-        Ok(())
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props = props;
+        plan.list = list;
     }
 
     /// Whether `node` is the document's root element: the `<document>`

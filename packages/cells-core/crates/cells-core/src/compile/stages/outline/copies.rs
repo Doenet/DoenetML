@@ -194,16 +194,14 @@ impl Outlining<'_> {
                         stop,
                     )?;
                     self.clone_stops.insert((t, ne), stop);
-                    let plan = RefPlan {
-                        hops: 0,
-                        steps: vec![Step::Elem(c)],
-                        prop: None,
-                        entries: Vec::new(),
-                        display: RefDisplay::Spelled(
+                    let plan = RefPlan::made(
+                        0,
+                        vec![Step::Elem(c)],
+                        None,
+                        RefDisplay::Spelled(
                             format!("(copy of {})", self.rd().elem_label(ft, c)).into(),
                         ),
-                        node: NodeId::NONE,
-                    };
+                    );
                     let ep = self.ar.push_ref(plan);
                     // An original in another template is named through the
                     // copy's path.
