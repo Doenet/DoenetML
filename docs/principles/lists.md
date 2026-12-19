@@ -2430,13 +2430,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$r"'
-    cells:
-        ref: "#3163"
-        reason: "an error for another reason: the repeat has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r</list>"'
 ```
 
 ```yaml case
@@ -2453,13 +2446,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$r"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: the repeat has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r</list>"'
 ```
 
 ```yaml case
