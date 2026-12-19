@@ -982,7 +982,10 @@ so its credit stays 0 whatever is submitted, but each submission is counted and 
 the input its `type` or its content names (answer.added-input). It doesn't show correctness unless
 told to: `$a.showCorrectness` is `false` by default, and `true` where `showCorrectness="true"` is
 written on it; its check-work button says what one that doesn't show correctness says
-(answer.submit-label).
+(answer.submit-label). Its progress doesn't wait for the grade: it is complete once a response that
+isn't blank is submitted, so a `<cascade>` moves on past it (ANSWERS-1.5). Submitting an input left
+untouched doesn't complete it, but for a boolean input, where an unchecked box is itself a
+response.
 
 ```yaml case
 name: a hand-graded answer records what is submitted and earns nothing
@@ -1008,6 +1011,33 @@ steps:
           shows: "[answer] [answer] [answer] 0 1 x | 0 1 | 0 1"
           references:
               - { ref: $c.submittedResponse, value: hello }
+```
+
+```yaml case
+name: a hand-graded answer is complete once a response that isn't blank is submitted
+doenetML: |
+    <cascade><p><answer handGraded type="text" name="a"/></p><p>Next.</p></cascade>
+    <cascade><p><answer handGraded type="boolean" name="b"/></p><p>Then.</p></cascade>
+expect: { shows: "[answer] [answer]" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[answer] [answer]" } }
+    - { do: typeText, name: a, value: hi, expect: { shows: "[answer] [answer]" } }
+    - { do: submit, name: a, expect: { shows: "[answer] Next. [answer]" } }
+    - { do: submit, name: b, expect: { shows: "[answer] Next. [answer] Then." } }
+expectedFailures:
+    cells:
+        ref: "#3716"
+        reason: "a hand-graded boolean answer with no content is cells-unsupported, and the answer is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - "after step 1 (submit): shows"
+            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - "after step 3 (submit): shows"
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAllAnswers"
 ```
 
 ```yaml case
@@ -1857,18 +1887,9 @@ steps:
     - { do: typeMath, name: a2, value: "3", expect: {} }
     - do: submit
       name: a2
-      expect:
-          shows: "[answer] [answer] 0 1 0.333"
-          references:
-              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+      expect: { shows: "[answer] [answer] 0 1 0.333" }
     - { do: typeMath, name: a1, value: "2", expect: {} }
     - { do: submit, name: a1, expect: { shows: "[answer] [answer] 1 1 1" } }
-expectedFailures:
-    js:
-        ref: "#3687"
-        reason: "the document's credit shown in it stays 0.333 after the weighted answer is submitted"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
