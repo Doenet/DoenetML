@@ -143,7 +143,8 @@ input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput na
   the input instead. When the responses share a type, `<list extend="$a.submittedResponses"/>` is a
   list of them.
 - **Before the first submission,** every response is a blank, `＿`, in every form: `$a`,
-  `$a.submittedResponse`, and each field. A response whose input has no name, beside another
+  `$a.submittedResponse`, and each field, a response holding a list among them. Once submitted, a
+  list response holding nothing shows nothing (VALUES-1.2). A response whose input has no name, beside another
   response, can't be reached by name: name the input.
 - A host is sent each submission's responses in order, each with the path of its input.
 
@@ -329,17 +330,44 @@ name: a list input is one field holding a list, with its entries
 doenetML: |
     <answer name="a"><mathInput name="mi" list/><award><when>true</when></award></answer>
     <p>$a.submittedResponses.mi | $a.submittedResponse | $a.submittedResponses.mi[2]</p>
-expect: {}
+expect: { shows: "[answer] ＿ | ＿ | ＿" }
 steps:
     - { do: typeMath, name: a, value: "1,2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1, 2 | 1, 2 | 2" } }
 expectedFailures:
+    js:
+        ref: "#3747"
+        reason: "the list response shows nothing before the first submission"
+        fails:
+            - "after the load: shows"
     cells:
         ref: "#3706"
         reason: "an entry of the list field is e0101"
         fails:
+            - "after the load: shows"
             - 'unexpected error doenet-e0101 at "$a.submittedResponses.mi[2]'
             - "after step 2 (submit): shows"
+```
+
+```yaml case
+name: a list response is a blank before the first submission, and holds nothing once submitted empty
+doenetML: |
+    <answer name="a" matchBlanks><mathInput name="mi" list/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>true</when></award></answer>
+    <p>[$a.submittedResponses.mi] [$a.submittedResponses.ci]</p>
+expect: { shows: "[answer] [＿] [＿]" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[answer] [] []" } }
+expectedFailures:
+    js:
+        ref: "#3747"
+        reason: "the list responses show nothing before the first submission"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3746"
+        reason: "an answer holding both list inputs stops the core at load"
+        fails:
+            - "does not load: RuntimeError: unreachable: The cells core stopped:"
 ```
 
 ```yaml case

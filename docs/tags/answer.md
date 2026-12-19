@@ -626,6 +626,8 @@ what one of them names being a response (answer.references-are-responses); and a
 (answer.consider-as-responses). Once any value is designated, only the designated values and the
 answer's inputs are responses, and a reference that isn't one is no field of the record
 (ANSWERS-1.2). Designating changes no credit: the awards compare what they compare.
+`isResponse` designates only a component written in an award: on one written elsewhere, which an
+award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1).
 
 ```yaml case
 name: components marked isResponse are the responses, and the other references are not
@@ -850,6 +852,55 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 1 (submit): shows"
+```
+
+```yaml case
+name: isResponse on a component outside the awards designates nothing, a warning at it
+doenetML: |
+    <graph><point name="P" isResponse>(1,2)</point></graph> <mathInput name="mi"/>
+    <answer name="a"><award><when>$P.x > 0 and $mi = 1</when></award></answer>
+    <p>$a.submittedResponses.mi $a.creditAchieved</p><p>$a.submittedResponse</p>
+expect:
+    shows: "[graph] [] [answer] ＿ 0 ⟦e0102⟧"
+    diagnostics:
+        - { level: warning, marks: isResponse }
+        - { level: error, marks: $a.submittedResponse, code: doenet-e0102 }
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          diagnostics:
+              - { level: warning, marks: isResponse }
+              - { level: error, marks: $a.submittedResponse, code: doenet-e0102 }
+    - do: submit
+      name: a
+      expect:
+          shows: "[graph] [1] [answer] 1 1 ⟦e0102⟧"
+          diagnostics:
+              - { level: warning, marks: isResponse }
+              - { level: error, marks: $a.submittedResponse, code: doenet-e0102 }
+expectedFailures:
+    js:
+        ref: "#3748"
+        reason: "no warning at isResponse"
+        fails:
+            - 'after the load: no warning at "isResponse'
+            - 'after step 1 (typeMath): no warning at "isResponse'
+            - 'after step 2 (submit): no warning at "isResponse'
+    cells:
+        ref: "#3748"
+        reason: "isResponse is refused with an error, not a warning, and the singular shows a blank with no error (#2982)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "isResponse'
+            - 'after the load: no error at "$a.submittedResponse'
+            - 'unexpected error cells-unsupported-attribute at "<point name=\"P\" isResponse>(1,2)</point>'
+            - 'after step 1 (typeMath): no warning at "isResponse'
+            - 'after step 1 (typeMath): no error at "$a.submittedResponse'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): no warning at "isResponse'
+            - 'after step 2 (submit): no error at "$a.submittedResponse'
 ```
 
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated

@@ -1620,7 +1620,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 60",
     },
-    "reference/attractTo.mdx#2238bab28f": {
+    "reference/attractTo.mdx#3b8fbbc7ed": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
@@ -2102,7 +2102,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`",
     },
     // error cells-unsupported: unsupported: constrainTo a <…> (1)
-    "reference/attractTo.mdx#0e3a5ce686": {
+    "reference/attractTo.mdx#d61025ba17": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: constrainTo a <intersection>",
     },
