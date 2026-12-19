@@ -14,7 +14,8 @@ statement here names the principle:
   answer's type; with none, the awards' typed content or a reference's type decides it, and so the
   input the answer adds; `type` is written only when nothing else decides, and the diagnostics when
   they disagree (ANSWERS-1.3);
-- an award whose content is a list compares with a list input the answer adds (ANSWERS-1.8);
+- an award whose content is a list compares with a list input the answer adds, in order unless
+  told otherwise (ANSWERS-1.8);
 - credit records the last submission (ANSWERS-1.1); an answer's responses are its inputs, reached
   by name (ANSWERS-1.2), and with no input, the references in its awards (ANSWERS-2.1);
 - `maxNumAttempts` and `disableAfterCorrect` stop submission (ANSWERS-1.4); a part with nothing to
@@ -398,31 +399,36 @@ reader typed is kept in the input and the response as typed (#3624). An answer w
 `expanded`, whose text input spans the width available, compares the same way.
 
 ```yaml case
-name: spaces at the ends, and runs of spaces, don't change a text response's credit
+name: spaces at the ends, and runs of spaces, in the response or the award, don't change a text response's credit; a space taken out does
 doenetML: |
     <answer name="a" type="text">hello there</answer>
     <answer name="b"><award><text>  hello there </text></award></answer>
     <answer name="c" type="text"><award>  hello there </award></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] 0 0 0" }
+    <answer name="d" type="text"><award>hello   there</award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
 steps:
     - { do: typeText, name: a, value: " hello there ", expect: {} }
     - { do: typeText, name: b, value: "hello  there", expect: {} }
     - { do: typeText, name: c, value: hello there, expect: {} }
+    - { do: typeText, name: d, value: hello there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
     - do: submit
-      name: c
+      name: d
       expect:
-          shows: "[answer] [answer] [answer] 1 1 1"
+          shows: "[answer] [answer] [answer] [answer] 1 1 1 1"
           references:
               - { ref: $a.submittedResponse, value: " hello there " }
     - { do: typeText, name: a, value: hellothere, expect: {} }
     - { do: typeText, name: b, value: hellothere, expect: {} }
     - { do: typeText, name: c, value: hellothere, expect: {} }
+    - { do: typeText, name: d, value: hellothere, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 0 0" } }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" } }
 expectedFailures:
     cells:
         ref: "#3665"

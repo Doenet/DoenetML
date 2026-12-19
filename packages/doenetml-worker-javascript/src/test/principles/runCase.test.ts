@@ -545,6 +545,32 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(none).toMatch(
                     /after step 1 \(typeMath\): .*the answer "a" has no input/,
                 );
+                // an edit (a keystroke, not entered) reaches the answer's
+                // own input too: an <answer> itself has no such action. (The
+                // edit is entered at the reload the runner adds, SAVING-2.4,
+                // so only the step is checked.)
+                for (const [doenetML, step] of [
+                    ['<answer name="a">x+y</answer>', "editMath"],
+                    ['<answer name="a" type="text">hi</answer>', "editText"],
+                ] as const) {
+                    expect(
+                        await failures(
+                            {
+                                doenetML,
+                                expect: {},
+                                steps: [
+                                    {
+                                        do: step,
+                                        name: "a",
+                                        value: "x",
+                                        expect: {},
+                                    },
+                                ],
+                            },
+                            core,
+                        ),
+                    ).not.toMatch(/after step 1/);
+                }
             });
 
             it("a step naming a component the document doesn't have", async () => {

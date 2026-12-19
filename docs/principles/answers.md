@@ -502,23 +502,26 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a type that agrees with the input, or with typed content, is allowed
+name: a type that agrees with the input or with typed content is allowed, and none is needed where they decide
 doenetML: |
     <answer name="a" type="text"><textInput name="ti"/>hello there</answer>
     <answer name="b" type="text">hello there</answer>
     <answer name="c"><text>hello there</text></answer>
     <answer name="d"><textInput name="tj"/><award><text>hello there</text></award></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
+    <answer name="e" type="text"><text>hello there</text></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] 0 0 0 0 0" }
 steps:
     - { do: typeText, name: ti, value: hello there, expect: {} }
     - { do: typeText, name: b, value: hello there, expect: {} }
     - { do: typeText, name: c, value: hello there, expect: {} }
     - { do: typeText, name: tj, value: hello there, expect: {} }
+    - { do: typeText, name: e, value: hello there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
-    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 1" } }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: e, expect: { shows: "[answer] [answer] [answer] [answer] [answer] 1 1 1 1 1" } }
 ```
 
 ```yaml case
@@ -772,28 +775,34 @@ name: content of another type than the input earns nothing, also for an input ad
 doenetML: |
     <setup><text name="t">hi</text></setup>
     <answer name="a"><textInput name="ti"/><math>2</math></answer>
-    <answer type="math"><award><number>2</number></award><award>$t</award></answer>
-    <answer><booleanInput/><award><number>1</number></award></answer>
-    <p>$a.creditAchieved</p>
+    <answer name="b" type="math"><award><number>2</number></award><award>$t</award></answer>
+    <answer name="c"><booleanInput/><award><number>1</number></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] 0"
+    shows: "[answer] [answer] [answer] 0 0 0"
     diagnostics:
         - { level: warning, marks: <math>2</math> }
         - { level: warning, marks: $t, quotes: [$t] }
         - { level: warning, marks: <number>1</number> }
 steps:
-    - do: typeText
-      name: ti
-      value: "2"
+    - { do: typeText, name: ti, value: "2", expect: { diagnostics: [{ level: warning, marks: <math>2</math> }, { level: warning, marks: $t }, { level: warning, marks: <number>1</number> }] } }
+    - { do: typeMath, name: b, value: hi, expect: { diagnostics: [{ level: warning, marks: <math>2</math> }, { level: warning, marks: $t }, { level: warning, marks: <number>1</number> }] } }
+    - { do: setBoolean, name: c, value: true, expect: { diagnostics: [{ level: warning, marks: <math>2</math> }, { level: warning, marks: $t }, { level: warning, marks: <number>1</number> }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <math>2</math> }, { level: warning, marks: $t }, { level: warning, marks: <number>1</number> }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: <math>2</math> }, { level: warning, marks: $t }, { level: warning, marks: <number>1</number> }] } }
+    - do: submit
+      name: c
       expect:
+          shows: "[answer] [answer] [answer] 0 0 0"
           diagnostics:
               - { level: warning, marks: <math>2</math> }
               - { level: warning, marks: $t }
               - { level: warning, marks: <number>1</number> }
+    - { do: typeMath, name: b, value: "2", expect: { diagnostics: [{ level: warning, marks: <math>2</math> }, { level: warning, marks: $t }, { level: warning, marks: <number>1</number> }] } }
     - do: submit
-      name: a
+      name: b
       expect:
-          shows: "[answer] [answer] [answer] 0"
+          shows: "[answer] [answer] [answer] 0 1 0"
           diagnostics:
               - { level: warning, marks: <math>2</math> }
               - { level: warning, marks: $t }
@@ -801,11 +810,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3665"
-        reason: "no w0205 for content of another type than the input"
+        reason: "no w0205 for content of another type than the input, and a text reference earns credit in a math answer"
         fails:
             - 'no warning at "<math>2</math>"'
             - 'after the load: no warning at "$t" quoting ["$t"]'
             - 'no warning at "$t"'
+            - 'after step 6 (submit): shows'
 ```
 
 ```yaml case
@@ -863,29 +873,25 @@ expectedFailures:
 name: with several inputs, content in an award or in the answer earns nothing, a warning at it
 doenetML: |
     <answer name="a"><textInput name="ti"/><mathInput/><award>hello</award></answer>
-    <answer><textInput/><mathInput/>hello</answer>
+    <answer name="b"><textInput name="tb"/><mathInput/>hello</answer>
     <answer><textInput name="tj"/><mathInput name="mj"/><award><when>$tj = hello and $mj = x</when></award></answer>
-    <p>$a.creditAchieved</p>
+    <p>$a.creditAchieved $b.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] 0"
+    shows: "[answer] [answer] [answer] 0 0"
     diagnostics:
         - { level: warning, marks: <award>hello</award> }
-        - { level: warning, marks: <answer><textInput/><mathInput/>hello</answer> }
+        - { level: warning, marks: <answer name="b"><textInput name="tb"/><mathInput/>hello</answer> }
 steps:
-    - do: typeText
-      name: ti
-      value: hello
-      expect:
-          diagnostics:
-              - { level: warning, marks: <award>hello</award> }
-              - { level: warning, marks: <answer><textInput/><mathInput/>hello</answer> }
+    - { do: typeText, name: ti, value: hello, expect: { diagnostics: [{ level: warning, marks: <award>hello</award> }, { level: warning, marks: <answer name="b"><textInput name="tb"/><mathInput/>hello</answer> }] } }
+    - { do: typeText, name: tb, value: hello, expect: { diagnostics: [{ level: warning, marks: <award>hello</award> }, { level: warning, marks: <answer name="b"><textInput name="tb"/><mathInput/>hello</answer> }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <award>hello</award> }, { level: warning, marks: <answer name="b"><textInput name="tb"/><mathInput/>hello</answer> }] } }
     - do: submit
-      name: a
+      name: b
       expect:
-          shows: "[answer] [answer] [answer] 0"
+          shows: "[answer] [answer] [answer] 0 0"
           diagnostics:
               - { level: warning, marks: <award>hello</award> }
-              - { level: warning, marks: <answer><textInput/><mathInput/>hello</answer> }
+              - { level: warning, marks: <answer name="b"><textInput name="tb"/><mathInput/>hello</answer> }
 expectedFailures:
     cells:
         ref: "#3667"
@@ -893,9 +899,9 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "<award>hello</award>"'
-            - 'after the load: no warning at "<answer><textInput/><mathInput/>hello</answer>"'
+            - 'after the load: no warning at "<answer name=\"b\"><textInput name=\"tb\"/><mathInput/>hello</answer>"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><textInput name=\"ti\'
-            - 'after the load: unexpected error cells-unsupported at "<answer><textInput/><mathInput/>hello</'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><textInput name=\"tb\'
             - 'after step 1 (typeText): Error: "ti" does not resolve: notFound'
 ```
 
