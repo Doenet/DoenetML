@@ -58,7 +58,7 @@ import type {
  * example. */
 export type RunnableCase = Pick<
     Case,
-    "doenetML" | "expect" | "steps" | "variants"
+    "doenetML" | "expect" | "steps" | "variants" | "flags"
 >;
 
 // ---- The cores ---------------------------------------------------------------
@@ -194,9 +194,19 @@ function drag(
     };
 }
 
-/** An answer's check-work button, the same on both cores. */
-function submitAnswer(componentIdx: number): HeadlessAction[] {
-    return [{ componentIdx, actionName: "submitAnswer", args: {} }];
+/** A check-work button, the same on both cores: an answer's or a
+ * pretzel's own (`submitAnswer`), or, for any other component, the button
+ * of a container with section-wide check work (`submitAllAnswers`), which
+ * submits every answer in it. */
+function submitAnswer(
+    componentIdx: number,
+    componentType: string,
+): HeadlessAction[] {
+    const actionName =
+        componentType === "answer" || componentType === "pretzel"
+            ? "submitAnswer"
+            : "submitAllAnswers";
+    return [{ componentIdx, actionName, args: {} }];
 }
 
 /** What each core's renderer sends for a step: the actions of the inputs
@@ -211,7 +221,7 @@ const DRIVERS: Record<
         editText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
         click(componentIdx: number, componentType: string): HeadlessAction[];
-        submit(componentIdx: number): HeadlessAction[];
+        submit(componentIdx: number, componentType: string): HeadlessAction[];
         drag(
             componentIdx: number,
             componentType: string,
@@ -299,7 +309,7 @@ export function stepActions(
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
         case "submit":
-            return driver.submit(componentIdx);
+            return driver.submit(componentIdx, componentType);
         case "drag":
             return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
@@ -676,6 +686,7 @@ export async function runCase(
             core = await made.create({
                 doenetML,
                 variantIndex: variant,
+                flags: c.flags,
                 references: sites[segment],
             });
         } catch (e) {
@@ -712,6 +723,7 @@ export async function runCase(
                         core = await made.create({
                             doenetML,
                             variantIndex: current,
+                            flags: c.flags,
                             savedState,
                             references: sites[segment],
                         });
@@ -722,6 +734,7 @@ export async function runCase(
                         core = await made.create({
                             doenetML,
                             variantIndex: (current = step.variant ?? current),
+                            flags: c.flags,
                             references: sites[++segment],
                         });
                     } else {
@@ -757,6 +770,7 @@ export async function runCase(
                     core = await made.create({
                         doenetML,
                         variantIndex: current,
+                        flags: c.flags,
                         savedState,
                         references: sites[segment],
                     });
