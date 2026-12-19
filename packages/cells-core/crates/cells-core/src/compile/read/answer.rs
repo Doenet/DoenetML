@@ -390,11 +390,13 @@ impl SourceReader<'_> {
             let math = matches!(ty.def().settle, Some(Settle::FromMathText(_)))
                 || ty.plays(Role::TextValue);
             match ty {
-                // Of several, the last is used (REFERENCES).
+                // Of several, the last is used: the award declares that
+                // it reads one (REFERENCES-1.7).
                 _ if ty.plays(Role::When) => {
-                    let node = self.outlined(t).elems[k.index()].node;
-                    if let Some((before, _)) = when.replace((k, node)) {
-                        superseded.push(before);
+                    if self.superseded(t, k) {
+                        superseded.push(k);
+                    } else {
+                        when = Some((k, self.outlined(t).elems[k.index()].node));
                     }
                 }
                 _ if ty.plays(Role::BooleanValue)

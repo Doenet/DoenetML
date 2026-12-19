@@ -420,6 +420,7 @@ pub(super) const fn definition(
         scored: None,
         constrain_target: None,
         drag: super::DragDecl::NONE,
+        read_once: super::DESCRIBING,
         params: &[],
         planner_argument: None,
     }
@@ -459,6 +460,11 @@ impl ComponentDef {
     /// 0125).
     pub(super) const fn drag(mut self, drag: super::DragDecl) -> Self {
         self.drag = drag;
+        self
+    }
+    /// The children it uses only one of ([`super::ComponentDef::read_once`]).
+    pub(super) const fn read_once(mut self, read_once: &'static [super::ComponentType]) -> Self {
+        self.read_once = read_once;
         self
     }
     pub(super) const fn constrain_target(mut self, target: super::ConstrainTarget) -> Self {
@@ -1199,6 +1205,7 @@ macro_rules! component {
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(presentation { $($prname:ident),* $(,)? })?
         $(value_attributes { $($vaname:ident),* $(,)? })?
+        $(read_once { $($roty:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
@@ -1233,6 +1240,7 @@ macro_rules! component {
                 $(.submit($crate::components::define::component!(@submit $sbkind($($sbarg)+))))?
                 $(.presentation(&[$(stringify!($prname)),*]))?
                 $(.value_attributes(&[$(stringify!($vaname)),*]))?
+                $(.read_once(&[$($crate::components::ComponentType::$roty),*]))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
                     name: stringify!($actname),
@@ -1335,6 +1343,7 @@ macro_rules! component {
             $(renames { $($rnfrom:ident : $rnto:ident),* $(,)? })?
             $(rule: $drule:path)? $(,)?
         })?
+        $(read_once { $($roty:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
         $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
         $(params { $($param:ident),* $(,)? })?
@@ -1471,6 +1480,7 @@ macro_rules! component {
                     renames: &[$($((stringify!($rnfrom), stringify!($rnto))),*)?],
                     rule: $crate::components::define::component!(@drag_rule $($drule)?),
                 }))?
+                $(.read_once(&[$($crate::components::ComponentType::$roty),*]))?
                 .attributes(ATTRS)
                 $(.actions(&[$($crate::components::ActionDecl {
                     name: stringify!($actname),
