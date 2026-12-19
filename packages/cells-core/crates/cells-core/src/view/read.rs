@@ -6,10 +6,8 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::dast::StrId;
 use crate::document::{CellIdx, Child, CompIdx, Document, Revealed};
 use crate::program::is_missing;
-use crate::program::texts::TYPED_BASE;
 
 use super::kinds::{TRANSPARENT, is};
 
@@ -173,12 +171,11 @@ pub(crate) fn list_cells(doc: &Document, c: CompIdx) -> &[CellIdx] {
 }
 
 /// The text a text cell's value names: a string of the table, or a text
-/// typed at runtime.
+/// typed at runtime. A value that names none (a number in a text cell, as
+/// a restored state can leave, #3552) is the empty text: the view never
+/// panics on a cell's value.
 pub(crate) fn string(doc: &Document, id: f64) -> String {
-    if id >= TYPED_BASE {
-        return doc.session.typed.get(id).unwrap_or("").to_string();
-    }
-    doc.strings.get(StrId::from_value(id)).to_string()
+    doc.text_of(id).unwrap_or("").to_string()
 }
 
 /// Whether `c` is of the type whose tag is `tag`.

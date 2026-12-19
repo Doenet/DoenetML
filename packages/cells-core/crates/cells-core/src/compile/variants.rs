@@ -115,6 +115,10 @@ pub(crate) struct Variants {
     /// The samplers whose samples the variant does not determine (no
     /// `variantDeterminesSeed`): they draw from the load's own seed.
     pub(crate) free_draws: HashSet<(TemplateId, ElemId)>,
+    /// The errors in the `<variantControl>`s' attributes, each at its
+    /// attribute (CHOICES-2.9): for the document's list, taken out before
+    /// the variants are shared.
+    pub(crate) diagnostics: Vec<crate::Diagnostic>,
 }
 
 /// The variant a load picked for the document (ADR 0085).
@@ -682,6 +686,8 @@ pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
         for el in &tpl.elems {
             if el.component_type.creates_variants() == Some(VariantDecl::Control) {
                 let _ = a.control(el.node);
+                let found = a.control_diagnostics(el.node);
+                a.out.diagnostics.extend(found);
             }
         }
     }
@@ -788,6 +794,87 @@ impl<'a> Analysis<'a> {
         Some(text.split_whitespace().map(str::to_string).collect())
     }
 
+    /// The errors in the attributes of the `<variantControl>` at `n`, each
+    /// at its attribute, as the current core's (`utils/variants.ts`):
+    /// a reference in any of them (`doenet-e0085`: the variants are
+    /// decided before anything is read, so it is ignored), a name
+    /// `variantNames` repeats (`doenet-e0086`: the first is kept), and an
+    /// empty `variantsToInclude` (`doenet-e0072`: ignored).
+    fn control_diagnostics(&self, n: NodeId) -> Vec<crate::Diagnostic> {
+        let d = self.rd.dast;
+        let error = |attribute: &str,
+                     code: &'static str,
+                     message: String,
+                     args: &[(&'static str, String)]| {
+            crate::Diagnostic {
+                kind: crate::DiagnosticKind::Error,
+                level: None,
+                code,
+                message,
+                node: Some(n),
+                args: args.iter().cloned().collect(),
+                attribute: Some(attribute.to_string()),
+            }
+        };
+        let mut out = Vec::new();
+        for a in d.attrs(n) {
+            let name = d.attr_name(a).to_string();
+            if self.rd.attr_text(a).is_none() {
+                out.push(error(
+                    &name,
+                    "doenet-e0085",
+                    format!("`{name}` of `<variantControl>` holds a reference. A document's variants are decided before anything else in it, so references can't be read there and are ignored. Write the value itself."),
+                    &[("attribute", name.clone())],
+                ));
+            }
+        }
+        if let Some(a) = d.attr_peek(n, "variantNames")
+            && let Some(text) = self.rd.attr_text(a)
+        {
+            let mut seen: Vec<String> = Vec::new();
+            let mut repeated: Vec<String> = Vec::new();
+            for w in text.split_whitespace() {
+                let lower = w.to_lowercase();
+                if !seen.contains(&lower) {
+                    seen.push(lower);
+                } else if !repeated.iter().any(|r| r.to_lowercase() == lower) {
+                    repeated.push(w.to_string());
+                }
+            }
+            if !repeated.is_empty() {
+                let quoted: Vec<String> = repeated.iter().map(|r| format!("`{r}`")).collect();
+                let names = match quoted.as_slice() {
+                    [one] => one.clone(),
+                    [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                    [] => unreachable!(),
+                };
+                let tail = if repeated.len() == 1 {
+                    "The name is kept where it is first written, and the repeat is ignored."
+                } else {
+                    "Each name is kept where it is first written, and the repeats are ignored."
+                };
+                out.push(error(
+                    d.attr_name(a),
+                    "doenet-e0086",
+                    format!("`variantNames` names {names} again. Variant names are compared without case, so each must be different. {tail}"),
+                    &[("names", names.clone()), ("namesCount", repeated.len().to_string())],
+                ));
+            }
+        }
+        if let Some(a) = d.attr_peek(n, "variantsToInclude")
+            && self.rd.attr_text(a).is_some_and(|t| t.trim().is_empty())
+        {
+            let name = d.attr_name(a);
+            out.push(error(
+                name,
+                "doenet-e0072",
+                format!("The `{name}` attribute is empty, and it needs a value. Write one, as `{name}=\"…\"`, or remove the attribute."),
+                &[("attribute", name.to_string())],
+            ));
+        }
+        out
+    }
+
     fn control(&self, n: NodeId) -> Control {
         let d = self.rd.dast;
         let num_variants = d
@@ -802,9 +889,25 @@ impl<'a> Analysis<'a> {
         let lower = |v: Vec<String>| v.into_iter().map(|s| s.to_lowercase()).collect();
         Control {
             num_variants,
-            variant_names: self.words(n, "variantNames").map(lower),
+            // A repeated name is kept where it is first written.
+            variant_names: self
+                .words(n, "variantNames")
+                .map(lower)
+                .map(|v: Vec<String>| {
+                    let mut kept: Vec<String> = Vec::new();
+                    for name in v {
+                        if !kept.contains(&name) {
+                            kept.push(name);
+                        }
+                    }
+                    kept
+                }),
             seeds: self.words(n, "seeds"),
-            include: self.words(n, "variantsToInclude").map(lower),
+            // An empty `variantsToInclude` is ignored, with an error.
+            include: self
+                .words(n, "variantsToInclude")
+                .filter(|v| !v.is_empty())
+                .map(lower),
             exclude: self.words(n, "variantsToExclude").map(lower),
             unique,
         }

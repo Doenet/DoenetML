@@ -12,3 +12,4 @@ two waiting on each other stop after the cap on follow-ups: cells 9 · essential
 inside a trigger set, only the set presses it: cells 12 · essential 3 · constant 8 · instrs 1 · components 8
 a new value of text joins its text and references: cells 12 · essential 2 · constant 9 · instrs 1 · components 6
 a click on a text presses what waits on it: cells 17 · essential 1 · constant 14 · instrs 2 · components 8
+true for a number target is refused, with a warning: cells 8 · essential 1 · constant 7 · instrs 0 · components 4

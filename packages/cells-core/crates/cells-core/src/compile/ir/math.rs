@@ -55,7 +55,7 @@ impl MathSrc<'_> {
 /// reference's path. Other elements are skipped, as tokenizing skips them.
 pub(in crate::compile) fn spell_math(dast: &Dast, nodes: &[NodeId]) -> String {
     let mut text = String::new();
-    for &n in nodes {
+    for &n in spliced(dast, nodes).iter() {
         match dast.kind(n) {
             NodeKind::Text => text.push_str(dast.str(n)),
             NodeKind::Macro => {
@@ -66,6 +66,39 @@ pub(in crate::compile) fn spell_math(dast: &Dast, nodes: &[NodeId]) -> String {
         }
     }
     text
+}
+
+/// `nodes` with each `<group>` among them its children, as math text reads
+/// a group written in it (PLACEMENT-1.1), and each `<setup>` nothing.
+/// Text with neither is borrowed as it is.
+pub(in crate::compile) fn spliced<'n>(
+    dast: &'n Dast,
+    nodes: &'n [NodeId],
+) -> std::borrow::Cow<'n, [NodeId]> {
+    if !nodes.iter().any(|&n| splices_in_math(dast, n)) {
+        return std::borrow::Cow::Borrowed(nodes);
+    }
+    let mut out = Vec::with_capacity(nodes.len());
+    for &n in nodes {
+        if !splices_in_math(dast, n) {
+            out.push(n);
+        } else if dast.str(n) == "group" {
+            out.extend_from_slice(&spliced(dast, dast.children(n)));
+        }
+    }
+    std::borrow::Cow::Owned(out)
+}
+
+/// Whether node `n`, written in math text, is read as its content there, a
+/// `<group>`'s, or as nothing, a `<setup>`'s (PLACEMENT-1.1). A group
+/// `rendered` names a condition for is a choice, which is not.
+pub(in crate::compile) fn splices_in_math(dast: &Dast, n: NodeId) -> bool {
+    dast.kind(n) == NodeKind::Element
+        && match dast.str(n) {
+            "group" => dast.attr_peek(n, "rendered").is_none(),
+            "setup" => true,
+            _ => false,
+        }
 }
 
 /// The symbolic engine's text of a math template, spelled only when the
@@ -111,7 +144,7 @@ impl SymText {
             SymText::Nodes { nodes, plans, .. } => {
                 let mut text = String::new();
                 let mut plans = plans.iter();
-                for &n in nodes.iter() {
+                for &n in spliced(dast, nodes).iter() {
                     match dast.kind(n) {
                         NodeKind::Text => text.push_str(dast.str(n)),
                         // Spaces keep `2$a` from reading as one token.

@@ -149,6 +149,9 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     },
     paginator: PassThroughWithoutTagConverter,
     paginatorControls: OmitElementConverter,
+    // An action with nothing to print. The core API sends it as an
+    // element (for its writable props); the current core sends nothing.
+    animateFromSequence: OmitElementConverter,
     pluralize: showAttrOnly("text"),
     hasSameFactoring: {
         component: PretextComponent.Boolean,

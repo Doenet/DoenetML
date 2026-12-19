@@ -15,10 +15,11 @@ import {
     useGraphObjects,
     xy,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type CircleData = {
-    props: {
+    props: GraphLabelProps & {
         numericalCenter: [number, number];
         numericalRadius: number;
         /** Its inside shaded. */
@@ -72,6 +73,7 @@ export const CircleInGraph: BasicComponent<CircleData> = ({ node }) => {
             radius.current = r;
             refresh(circle);
         },
+        label: { of: (made) => made.circle, kind: "shape", color: LINE_COLOR },
     });
     return null;
 };

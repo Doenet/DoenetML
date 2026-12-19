@@ -17,12 +17,14 @@ spec! {
         }
     }
 
-    case "the divisions of every tag share one counter" {
+    case "sections and titled blocks are numbered on two counters (PROPERTIES-2.2)" {
         doenet r#"<section name="a"/><example name="b"/><problem name="c"/><theorem name="d"/>
-                  <definition name="e"/><note name="f"/><question name="g"/><activity name="h"/>"#;
+                  <definition name="e"/><note name="f"/><question name="g"/><activity name="h"/>
+                  <section name="i"/>"#;
         expect {
-            "a.number" = 1, "b.number" = 2, "c.number" = 3, "d.number" = 4,
-            "e.number" = 5, "f.number" = 6, "g.number" = 7, "h.number" = 8,
+            "a.number" = 1, "b.number" = 1, "c.number" = 2, "d.number" = 3,
+            "e.number" = 4, "f.number" = 5, "g.number" = 6, "h.number" = 7,
+            "i.number" = 2,
         }
     }
 
@@ -40,12 +42,12 @@ spec! {
 
     case "boxed is the renderer's" {
         doenet r#"<section name="s" boxed><title>Boxed</title></section><objectives name="o" boxed="false"/>"#;
-        expect { "s.number" = 1, "o.number" = 2 }
+        expect { "s.number" = 1, "o.number" = 1 }
     }
 
     case "a division given by its type" {
         doenet r#"<division name="t" type="theorem"/><division name="s" type="section"/>"#;
-        expect { "t.label" = 10, "s.label" = 0, "t.number" = 1, "s.number" = 2 }
+        expect { "t.label" = 10, "s.label" = 0, "t.number" = 1, "s.number" = 1 }
     }
 
     case "only a section shows its parent's number by default" {
@@ -59,8 +61,8 @@ spec! {
             "n.includeParentNumber" = 0, "pa.includeParentNumber" = 0,
             "o.includeParentNumber" = 0, "q.includeParentNumber" = 0,
             "t2.includeParentNumber" = 1,
-            "t.number" = 1, "d.number" = 2, "n.number" = 3, "pa.number" = 4,
-            "o.number" = 5, "q.number" = 6, "t2.number" = 7,
+            "t.number" = 1, "d.number" = 2, "n.number" = 3, "pa.number" = 1,
+            "o.number" = 4, "q.number" = 5, "t2.number" = 6,
         }
     }
 
@@ -161,13 +163,13 @@ spec! {
         }
     }
 
-    case "the types of division share one sequence through a div" {
+    case "titled blocks share one sequence through a div" {
         doenet r#"<section name="a"/>
                   <div><example name="b"/><problem name="c"/><aside name="d"/></div>
                   <theorem name="e"/>"#;
         expect {
-            "a.sectionNumber" = "1", "b.sectionNumber" = "2", "c.sectionNumber" = "3",
-            "d.number" = 4, "e.sectionNumber" = "5",
+            "a.sectionNumber" = "1", "b.sectionNumber" = "1", "c.sectionNumber" = "2",
+            "d.number" = 3, "e.sectionNumber" = "4",
         }
     }
 
@@ -207,8 +209,8 @@ spec! {
                   </section>"#;
         expect {
             "p.sectionNumber" = "1", "a.sectionNumber" = "1.1", "b.sectionNumber" = "1.2",
-            "s.sectionNumber" = "2", "c.sectionNumber" = "2.1", "d.sectionNumber" = "2.2",
-            "e.sectionNumber" = "2.3",
+            "s.sectionNumber" = "1", "c.sectionNumber" = "1.1", "d.sectionNumber" = "1.2",
+            "e.sectionNumber" = "1.3",
         }
     }
 
@@ -237,8 +239,8 @@ spec! {
                     <subsection name="e" includeParentNumber="false"/>
                   </problem>"#;
         expect {
-            "a.sectionNumber" = "1", "b.sectionNumber" = "3", "c.number" = 3,
-            "d.sectionNumber" = "5", "e.sectionNumber" = "5",
+            "a.sectionNumber" = "1", "b.sectionNumber" = "3", "c.number" = 1,
+            "d.sectionNumber" = "5", "e.sectionNumber" = "4",
         }
     }
 
@@ -381,10 +383,10 @@ spec! {
             "d.sectionNumber" = "2", "d.title" = "Section 2",
             "e.sectionNumber" = "2.1", "e.title" = "Section 2.1",
             // A problem shows no parent's number.
-            "f.sectionNumber" = "2", "f.title" = "Problem 2",
-            "g.sectionNumber" = "1.3", "g.title" = "",
-            "h.sectionNumber" = "1.4", "h.title" = "Section",
-            "i.sectionNumber" = "1.5", "i.title" = "1.5",
+            "f.sectionNumber" = "1", "f.title" = "Problem 1",
+            "g.sectionNumber" = "1.2", "g.title" = "",
+            "h.sectionNumber" = "1.3", "h.title" = "Section",
+            "i.sectionNumber" = "1.4", "i.title" = "1.4",
             "ps.sectionNumber" = "2", "ps.title" = "Tasks 2",
             // Items of the list, and parts, show no parent's number.
             "j.sectionNumber" = "1", "j.title" = "Problem 1",
@@ -460,9 +462,9 @@ spec! {
                   </section>"#;
         expect {
             "a.title" = "Question 1", "b.title" = "Activity 2", "c.title" = "Definition 3",
-            "d.title" = "Note 4", "e.title" = "Theorem 5", "f.title" = "Paragraphs 6",
-            "g.title" = "Objectives 7", "h.title" = "Section 1.8", "i.title" = "Problems 9",
-            "j.title" = "Part 1", "k.title" = "Task 2", "l.title" = "Exercises 10",
+            "d.title" = "Note 4", "e.title" = "Theorem 5", "f.title" = "Paragraphs 1",
+            "g.title" = "Objectives 6", "h.title" = "Section 1.2", "i.title" = "Problems 3",
+            "j.title" = "Part 1", "k.title" = "Task 2", "l.title" = "Exercises 4",
             "i1.title" = "Problem 1",
         }
     }

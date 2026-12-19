@@ -4,7 +4,9 @@
  * gives its renderers (`HeadlessCore.getFlatDast`). The same function for
  * every core: what it reads is what a renderer reads.
  *
- * - Text is as written. A value shows its text, `＿` for a blank.
+ * - Text is as written. A value shows its text, `＿` for a blank. An
+ *   operator (`<variance>`, `<and>`, `<pluralize>`) is a value, and so is
+ *   a `<derivative>`, a function drawn as its formula.
  * - A list the JavaScript core wraps as one element (`asList`, around a
  *   composite's items) shows its children with `, ` between them, as its
  *   renderer draws them; the cells core sends those commas as text.
@@ -38,7 +40,10 @@ const BLANK = "＿";
  * element shows its children in its place. */
 const OPAQUE = new Set(["answer"]);
 
-/** Elements that show a value: its text, from the props a renderer draws. */
+/** Elements that show a value: its text, from the props a renderer draws.
+ * An operator is one (`<variance>`, `<and>`, `<pluralize>`): the cores name
+ * its element by its tag and send its value as a math's, a boolean's or a
+ * text's. A `<derivative>` is a function, sent as a math is: its formula. */
 const VALUES = new Set([
     "math",
     "matrix",
@@ -49,8 +54,6 @@ const VALUES = new Set([
     "mdn",
     "number",
     "integer",
-    "sum",
-    "mean",
     "angle",
     "text",
     "latex",
@@ -58,6 +61,53 @@ const VALUES = new Set([
     "vector",
     "point",
     "coords",
+    // Operators whose value is a math or a number.
+    "sum",
+    "product",
+    "mean",
+    "median",
+    "variance",
+    "standardDeviation",
+    "count",
+    "min",
+    "max",
+    "argMin",
+    "argMax",
+    "indexOf",
+    "searchSorted",
+    "round",
+    "ceil",
+    "floor",
+    "abs",
+    "sign",
+    "mod",
+    "gcd",
+    "lcm",
+    "clampNumber",
+    "wrapNumberPeriodic",
+    "setSmallToZero",
+    "convertSetToList",
+    "extractMath",
+    "evaluate",
+    // An operator whose value is a function, drawn as its formula.
+    "derivative",
+    // Operators whose value is a boolean.
+    "and",
+    "or",
+    "not",
+    "xor",
+    "implies",
+    "iff",
+    "isInteger",
+    "isNumber",
+    "isBetween",
+    "isBlank",
+    "matchesPattern",
+    "hasSameFactoring",
+    // Operators whose value is a text.
+    "pluralize",
+    "intComma",
+    "extractMathOperator",
 ]);
 
 /** Elements that draw nothing. */
