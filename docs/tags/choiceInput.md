@@ -638,8 +638,8 @@ whose text is the same, letter case and the spaces around it ignored (#3695): a 
 choice shows none chosen, and the value keeps it. Choosing writes the choice's text. A math names
 the choice a math choice equals, or a text choice whose text is the math's text, and choosing
 writes the choice's math, or its text read as a math. With `selectMultiple`, a text is split at its
-commas, and each item names a choice so: an item naming none is passed over, and a choice named
-twice is chosen once; choosing writes the texts of the choices chosen, in the order shown, with
+commas, and each item names a choice so: an item naming none is passed over, a choice named
+twice is chosen once, and the choices named are chosen in the order shown; choosing writes the texts of the choices chosen, in the order shown, with
 `, ` between them. A choice input bound to a value that can't change, a `fixed` one, is a warning at
 load (INTERACTION-1.1): choosing snaps back to the choice the value names.
 
@@ -1176,20 +1176,29 @@ doenetML: |
       <choice name="d1">The expression <conditionalContent><case condition="$d1.selected">factors</case><else>stays</else></conditionalContent></choice>
       <choice>other</choice>
     </choiceInput>
-    <p name="p">$c1.text</p>
+    <p name="p">$c1.text|$d1.text</p>
 expect:
-    shows: "[] [] false"
+    shows: "[] [] false|The expression stays"
 steps:
     - do: choose
       name: ci
       index: 1
-      expect: { shows: "[true] [] true" }
+      expect: { shows: "[true] [] true|The expression stays" }
     - do: choose
       name: ci
       text: cat
-      expect: { shows: "[cat] [] false" }
+      expect: { shows: "[cat] [] false|The expression stays" }
     - do: choose
       name: cj
       index: 1
-      expect: { shows: "[cat] [The expression factors] false" }
+      expect: { shows: "[cat] [The expression factors] false|The expression factors" }
+expectedFailures:
+    cells:
+        ref: "#3745"
+        reason: "the text of a choice holding a <conditionalContent> is NaN"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (choose): shows"
+            - "after step 2 (choose): shows"
+            - "after step 3 (choose): shows"
 ```
