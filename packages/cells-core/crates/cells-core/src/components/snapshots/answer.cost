@@ -49,7 +49,7 @@ refused: numAwardsCredited given by a reference: cells 7 · essential 0 · const
 refused: an award's feedback: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: choices beside other content: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-refused: an award outside an answer: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+an award outside an answer does nothing, and gets no warning: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award with both a when and content: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: an award extending one with a when: cells 13 · essential 5 · constant 7 · instrs 1 · components 3

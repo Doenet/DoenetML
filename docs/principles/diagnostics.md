@@ -357,14 +357,6 @@ expect:
     shows: a
     diagnostics:
         - { level: warning, marks: <section><constrainToGrid/></section>, code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<section><constrainToGrid/></section>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
 ```
 
 ```yaml case
@@ -376,14 +368,6 @@ expect:
         - level: warning
           marks: <section><group><constrainToGrid/></group></section>
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <constrainToGrid> outside a <point> is an error (cells-unsupported), a box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<section><group><constrainToGrid/></'
-            - 'after the load: unexpected error cells-unsupported at "<constrainToGrid/>"'
 ```
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from

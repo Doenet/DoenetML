@@ -313,15 +313,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an <award> outside an <answer> is cells-unsupported, so its copy is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<award name=\"aw\">hello</award>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<answer name=\"a\"><textInput'
-            - 'after step 1 (typeText): Error: "ti" does not resolve: notFound'
 ```
 
 ```yaml case
