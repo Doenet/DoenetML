@@ -335,6 +335,9 @@ The features of the case format a row may name, as `open: needs a format feature
   anchor, which today drags only a `<point>` and the other objects it lists.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
+- `a step for <matrixInput>`: entering a matrix input's entries.
+- `the events a host is sent`: the `submitted` event a core sends a host, with its responses and
+  their sources.
 
 ### The check
 
