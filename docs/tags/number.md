@@ -274,12 +274,6 @@ name: displaySmallAsZero gives the size below which a number is shown as 0
 doenetML: |
     <p><number>10.1^(-21)</number>|<number displaySmallAsZero="false">10.1^(-21)</number>|<number displaySmallAsZero="10^(-20)">10.1^(-19)</number>|<number displaySmallAsZero="10.1^(-20)">10.1^(-21)</number>|<number displaySmallAsZero="0.00001">0.000002</number></p>
 expect: { shows: "0|8.11 * 10^(-22)|8.28 * 10^(-20)|0|0" }
-expectedFailures:
-    cells:
-        ref: "#3510"
-        reason: "a size written as an expression counts as true: 8.28 * 10^(-20) is shown as 0"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -525,14 +519,6 @@ steps:
               - { level: warning, marks: '<mathInput name="mif">$f</mathInput>', quotes: ["$f"] }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the input bound to the fixed number: it snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mif\">$f</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mif\">$f</mathInput>"'
-    cells:
         ref: "#3178"
         reason: "no warning at the input bound to the fixed number: it snaps back silently"
         fails:

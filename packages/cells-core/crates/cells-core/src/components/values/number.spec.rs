@@ -7,6 +7,11 @@ use crate::spec;
 spec! {
     number;
 
+    case "a display setting written as math text is read as math (ATTRIBUTES-1.1)" {
+        doenet r#"<number name="n" displayDigits="2+2">1.23456</number>"#;
+        expect { "n.displayDigits" = 4 }
+    }
+
     case "its content is math text, evaluated" {
         doenet r#"<numberInput name="a" value="3"><label>a</label></numberInput>
                   <number name="lit">3</number>

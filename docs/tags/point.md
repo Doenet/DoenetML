@@ -360,12 +360,6 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3" y="4">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3370"
-        reason: "no warning for the content not used"
-        fails:
-            - 'after the load: no warning at "<point name=\"P\" x=\"3\"'
 ```
 
 ```yaml case
@@ -375,12 +369,6 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3370"
-        reason: "no warning for the content not used"
-        fails:
-            - 'after the load: no warning at "<point name=\"P\" coords=\"(3,4)\">(5,6'
 ```
 
 ```yaml case
@@ -407,12 +395,6 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" xs="3 4">(5,6)</point>' }
-expectedFailures:
-    cells:
-        ref: "#3370"
-        reason: "no warning for the content not used"
-        fails:
-            - 'after the load: no warning at "<point name=\"P\" xs=\"3 4\">(5,6)</point>"'
 ```
 
 ```yaml case

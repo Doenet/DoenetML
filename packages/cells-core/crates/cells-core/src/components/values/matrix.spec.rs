@@ -78,4 +78,18 @@ spec! {
         doenet r#"<number name="n">2</number><matrix name="A" numRows="$n"/>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // REFERENCES-1.7: a matrix uses one <math> child, the last written, and
+    // a <math> beside rows is ignored; each is a warning (`doenet-w0194`).
+    case "of several maths, the last is used, with a warning" {
+        doenet r#"<matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\end{bmatrix}</math><math format="latex">\begin{bmatrix}5\\6\end{bmatrix}</math></matrix>"#;
+        diagnostics["doenet-w0194"]
+        expect { "M.expr" = "[[5], [6]]", "M.matrixSize" = [2, 1] }
+    }
+
+    case "a math beside rows is ignored, with a warning" {
+        doenet r#"<matrix name="M"><row>1 2</row><math>5</math></matrix><number name="c">$M.numColumns</number>"#;
+        diagnostics["doenet-w0194"]
+        expect { "c.value" = 2 }
+    }
 }

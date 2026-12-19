@@ -193,9 +193,10 @@ expect: { shows: "[x] [hi] [answer] x hi" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a text response reached by name shows nothing"
+        reason: "a text response reached by name is typed as a math, so the text is refused"
         fails:
             - "after the load: shows"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text extend=\"$a.currentResponses.ti\"/>"'
 ```
 
 ```yaml case
@@ -551,12 +552,6 @@ principle: LISTS-2.5
 name: a piece that is no number leaves the others maths, sorted by value before it
 doenetML: <sort>10 9 x</sort>
 expect: { shows: "9, 10, x" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the pieces are read as texts, so the sort shows 10, 9, x"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

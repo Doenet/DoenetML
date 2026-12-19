@@ -2,7 +2,7 @@ import React from "react";
 import { useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { _ServerSafeMath } from "./_server-safe-math";
-import { useInputCreditClass } from "./_input-credit";
+import { AnswerSubmitContext, useInputCreditClass } from "./_input-credit";
 import "./text-input.css";
 import { suffixedId } from "../utils";
 
@@ -93,6 +93,7 @@ export function CommitField({
     // What the student has typed and not yet committed
     const [text, setText] = React.useState(current);
     React.useEffect(() => setText(current), [current]);
+    const submit = React.useContext(AnswerSubmitContext);
     const send = () => {
         if (text !== current) {
             commit(text);
@@ -115,6 +116,8 @@ export function CommitField({
                 onKeyUp={(e) => {
                     if (e.key === "Enter") {
                         send();
+                        // Enter submits the answer it sits in.
+                        submit?.();
                     }
                 }}
             />

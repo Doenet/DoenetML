@@ -840,6 +840,7 @@ expectedFailures:
         ref: "#2987"
         reason: "a text written to a math's text changes nothing"
         fails:
+            - "after the load: unexpected warning doenet-w0223 at"
             - "after step 1 (click): shows"
             - "after step 1 (click): $m3.text is"
             - "after step 1 (click): unexpected warning doenet-w0223 at"
