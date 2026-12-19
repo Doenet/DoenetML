@@ -725,15 +725,6 @@ steps:
       expect:
           references:
               - { ref: $Q.constraintUsed, value: false }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "constraintUsed reads as a number, 1 or 0"
-        fails:
-            - "after the load: $P.constraintUsed is"
-            - "after the load: $Q.constraintUsed is"
-            - "after the load: $R.constraintUsed is"
-            - "after step 1 (drag): $Q.constraintUsed is"
 ```
 
 ```yaml case
@@ -1515,13 +1506,6 @@ steps:
           renders:
               P1: { coords: [-3, -5] }
               P2: { coords: [9, 4] }
-expectedFailures:
-    cells:
-        ref: "#3328"
-        reason: "the drag solves x from the dropped y: (2,5) where (-3,-5) is meant"
-        fails:
-            - "after step 1 (drag): renders P1: coords"
-            - "after step 2 (drag): renders P1: coords"
 ```
 
 ### point.reference: a reference to a point is the point; a copy is a new point

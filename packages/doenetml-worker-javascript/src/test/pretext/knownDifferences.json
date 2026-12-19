@@ -1316,9 +1316,6 @@
     "reference/lineSegment.mdx#1c0d149906": {
         "first": "the API's export throws"
     },
-    "reference/lineSegment.mdx#20c3ce18cc": {
-        "first": "<p>"
-    },
     "reference/lineSegment.mdx#3cbab03d40": {
         "first": "the API's export throws"
     },
@@ -1333,9 +1330,6 @@
     },
     "reference/lineSegment.mdx#8f90cf92e5": {
         "first": "the API's export throws"
-    },
-    "reference/lineSegment.mdx#a384bac198": {
-        "first": "<p>"
     },
     "reference/lineSegment.mdx#c43746baef": {
         "first": "the API's export throws"
@@ -1910,9 +1904,6 @@
     "reference/point.mdx#f280ac0c4c": {
         "first": "<p>"
     },
-    "reference/polygon.mdx#1bbfae365c": {
-        "first": "<p>"
-    },
     "reference/polygon.mdx#4930435dee": {
         "first": "<p>"
     },
@@ -1925,23 +1916,14 @@
     "reference/polygon.mdx#abb15b1dbb": {
         "first": "the API's export throws"
     },
-    "reference/polygon.mdx#ba1ba0a003": {
-        "first": "<p>"
-    },
     "reference/polygon.mdx#ef266b7977": {
         "first": "the API's export throws"
-    },
-    "reference/polyline.mdx#19b4a864c2": {
-        "first": "<p>"
     },
     "reference/polyline.mdx#1e65e574bc": {
         "first": "<p>"
     },
     "reference/polyline.mdx#2fc4cff209": {
         "first": "the API's export throws"
-    },
-    "reference/polyline.mdx#70429bfa70": {
-        "first": "<p>"
     },
     "reference/polyline.mdx#db224aa31c": {
         "first": "the API's export throws"
@@ -2675,14 +2657,8 @@
     "reference/triangle.mdx#2c91a48ba2": {
         "first": "the API's export throws"
     },
-    "reference/triangle.mdx#4029f972a7": {
-        "first": "<p>"
-    },
     "reference/triangle.mdx#6fe5540a3f": {
         "first": "the API's export throws"
-    },
-    "reference/triangle.mdx#711cb5b3f1": {
-        "first": "<p>"
     },
     "reference/triangle.mdx#747754fce4": {
         "first": "the API's export throws"
@@ -2774,9 +2750,6 @@
     "reference/vector.mdx#6e2d17fb9d": {
         "first": "the API's export throws"
     },
-    "reference/vector.mdx#7299e4796f": {
-        "first": "<p>"
-    },
     "reference/vector.mdx#98ba1e89ec": {
         "first": "<p>"
     },
@@ -2787,9 +2760,6 @@
         "first": "<p>"
     },
     "reference/vector.mdx#d574c6c88c": {
-        "first": "<p>"
-    },
-    "reference/vector.mdx#e771928fa6": {
         "first": "<p>"
     },
     "reference/vector.mdx#f459825c4b": {

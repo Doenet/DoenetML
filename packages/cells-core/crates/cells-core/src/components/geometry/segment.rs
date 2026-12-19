@@ -30,8 +30,8 @@ component! {
         slope: by_planner,
         length: by_planner,
         // Whether a whole drag, and an endpoint's, may move it (ADR 0070).
-        draggable: by_planner { rendered },
-        endpointsDraggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
+        endpointsDraggable: by_planner { rendered, boolean },
         // 1 when a midpoint, slope or length places it, so a renderer's
         // drag of one end asks for the other where it is, as the current
         // core's moveLineSegment does.

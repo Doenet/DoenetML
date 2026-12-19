@@ -24,9 +24,9 @@ component! {
         // A boolean in the current core; here a 0/1 cell.
         hide: by_planner { rendered },
         // Whether any of its constraints applied (ADR 0080), 0/1.
-        constraintUsed: by_planner,
+        constraintUsed: by_planner { boolean },
         // Whether a drag may move it (ADR 0070), 0/1.
-        draggable: by_planner { rendered },
+        draggable: by_planner { rendered, boolean },
         // Where its label sits (ADR 0089).
         labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }

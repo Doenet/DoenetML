@@ -67,7 +67,7 @@ computed does.
 - When two requests in one group or tick reach one essential cell, the later
   one wins, as everywhere in this core; the current core keeps the first.
   (Amended 2026-12-09: a group of several points whose writes disagree is
-  dropped, below.)
+  dropped, below. Amended 2026-12-18: the first wins, below.)
 
 ## Amendment: which points an inverse moves as one group (2026-11-30)
 
@@ -118,3 +118,33 @@ shift, and such a drag lands as before.
   considered: refusing at build time by counting a `Centroid`'s inputs as
   separate paths (ADR 0026, which counts a vector operator as one node).
   That would refuse `$P` and `$P+(2,0)` too, which move together.
+
+## Amendment: the first write wins (2026-12-18)
+
+INTERACTION-2.4 says: "When one drag or one entry writes the same value
+through two paths, the first write wins: for a point, its first
+coordinate's" (#3328). The later write winning made the result follow the
+order the inversion resolved the writes in, not the order they were asked
+in: `<point>($a,$a)</point>` dragged to (3, 5) set `a` to 5, and
+`(3, 2$P1.x+1)` dragged to (-3, 5) landed at (2, 5), `x` solved from the
+dropped `y`.
+
+- **Each write has a rank:** the place, among the requests asked, of the
+  one it descends from. A point's x ranks before its y. A point group ranks
+  before the scalar requests beside it, which are what a sticky group's
+  snap added (the members it moves along). What an inverse writes takes the
+  lowest rank among the outputs asked of it.
+- **Of two writes to one essential cell, the lower rank's is kept**, the
+  earlier one's at equal rank. So the first coordinate's write wins
+  whichever path reaches the cell first: `(2$P2.y+1, 3)` dragged to
+  (9, -7) lands at (9, 4).
+- **A group whose writes disagree is still dropped whole** (the amendment of
+  2026-12-09): `conflicting` is set as before.
+- **The compile's refusal is unchanged.** A value that reaches the asked
+  cell along two paths of one operator (`$n * $n`, ADR 0015) is still
+  refused. A typed entry into `($a,$a)` is one request on a symbolic
+  tuple, which that analysis refuses; it is left for a change to it.
+
+The tick holds one rank per write and per pending cell, 16 bytes more per
+tick in the perf gate's counts.
+

@@ -2721,12 +2721,6 @@ steps:
       name: P
       to: [3, 5]
       expect: { shows: "3 [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3328"
-        reason: "the last write wins: a becomes 5"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -2829,12 +2823,6 @@ steps:
       name: s
       to: [[2, 1], [3, 3]]
       expect: { shows: "2 [graph]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the second end's write wins: x becomes 1.5, not 2"
-        fails:
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
