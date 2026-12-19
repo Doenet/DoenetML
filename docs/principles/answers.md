@@ -373,12 +373,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <math>2</math>, code: doenet-w0205 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<math>2</math>"'
 ```
 
 ```yaml case
@@ -391,12 +385,6 @@ expect:
           marks: $t
           quotes: [$t]
           code: doenet-w0205
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "$t"'
 ```
 
 ```yaml case
@@ -703,12 +691,6 @@ expect:
         - level: warning
           marks: <section weight="2"><answer><mathInput/><award><when>true</when></award></answer></section>
           code: doenet-w0254
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<section weight=\"2\"><answer><'
 ```
 
 ```yaml case
@@ -831,12 +813,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ```yaml case
@@ -846,12 +822,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <label>Speed</label>, code: doenet-w0209 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>Speed</label>"'
 ```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise
@@ -962,6 +932,36 @@ expectedFailures:
         reason: "credit is derived, not recorded: 1 before any submission"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: an empty text input is nothing entered, unless the answer has matchBlanks
+doenetML: |
+    <answer name="a"><textInput name="ti"/><award><when>$ti != hello</when></award></answer>
+    <answer name="b" matchBlanks><textInput name="tb"/><award><when>$tb != hello</when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 0 0" }
+    - do: submit
+      name: b
+      expect: { shows: "[answer] [answer] 0 1" }
+    - do: typeText
+      name: ti
+      value: bye
+      expect: { shows: "[answer] [answer] 0 1" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] [answer] 1 1" }
+expectedFailures:
+    cells:
+        ref: "#3009"
+        reason: "credit is derived, not recorded: 1 for the matchBlanks answer before it is submitted"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (submit): shows"
 ```
 
 ```yaml case
@@ -1133,5 +1133,6 @@ expectedFailures:
 
 - **The check-work button has one label,** `submitLabel`, whose default depends on
   `showCorrectness`; `submitLabelNoCorrectness` is retired.
-- **Counting a set's elements** (`numListItems` is 1 for a set) waits until authors need it.
+- **Counting a set's elements** (a math holding a set has `numDimensions` 1, whatever its
+  elements) waits until authors need it.
 - **A `"submitted"` event's `timestamp`** is ISO 8601 UTC, and the event `version` is `0.2.0`.

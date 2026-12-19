@@ -1842,8 +1842,12 @@ mod tests {
         // as text, math and a number, its `prefill` read when it holds
         // nothing, and whether its row is a header. #2866 added
         // `sole_literal_text`, a label written as one literal text, a
-        // given value a change through `$P.label` sets.
-        const PLAN_CTX_METHODS: usize = 81;
+        // given value a change through `$P.label` sets. `list_pieces`
+        // reads an attribute's text and references as a list's children
+        // (an `<updateValue>`'s `newValue="$l 4"`, ACTIONS-1.4).
+        // `stand_in` plans a group or conditional content of one
+        // component, read for its text, as that component.
+        const PLAN_CTX_METHODS: usize = 82;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

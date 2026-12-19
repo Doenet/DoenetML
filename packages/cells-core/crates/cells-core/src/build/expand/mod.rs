@@ -1577,7 +1577,10 @@ impl<'c> Builder<'c> {
                         component_type.tag()
                     )));
                 }
-                if !component_type.copyable() {
+                // A type a bare reference reads as a value (an award's,
+                // whether it was awarded) is no copy of it.
+                let read_as_value = !through_iteration && component_type.reads_as().is_some();
+                if !component_type.copyable() && !read_as_value {
                     return Err(Error::UncopyableType(component_type.tag().into()));
                 }
                 // A bare reference to an input is its value (ADR 0025):
