@@ -1870,8 +1870,9 @@ export const CONTRACTS: Record<string, Contract> = {
     br: { noChildren: true },
     hr: { noChildren: true },
     div: {},
-    // A page (ADR 0058): on screen a block around its children.
-    page: { name: () => "div" },
+    // A page (ADR 0058): on screen a block around its children, which says it is a page for
+    // a printout's layout (PreTeXt export lays pages out as a worksheet's).
+    page: { name: () => "div", props: () => ({ page: true }) },
     pre: {},
     blockQuote: {},
     // Document-structure blocks beside the numbered divisions.

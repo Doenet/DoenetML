@@ -253,6 +253,11 @@ const renderer = reconciler(HOST_CONFIG);
  */
 export function renderReactToXast(element: React.ReactNode): Xast.Root {
     const xastRoot: Xast.Root = { type: "root", children: [] };
+    // An error a renderer throws, which React reports here (its
+    // `onUncaughtError`) after unmounting the whole tree: thrown once the
+    // render is done, so a failed export is an error, not an empty
+    // document.
+    let uncaught: { error: unknown } | undefined;
     const container = renderer.createContainer(
         xastRoot,
         0,
@@ -260,7 +265,9 @@ export function renderReactToXast(element: React.ReactNode): Xast.Root {
         false,
         null,
         "xastRoot",
-        console.log,
+        (error: unknown) => {
+            uncaught ??= { error };
+        },
         (error: Error) => console.error(error),
         (error: Error) => console.error(error),
         () => {},
@@ -281,5 +288,6 @@ export function renderReactToXast(element: React.ReactNode): Xast.Root {
     // useEffect cleanup blocks to run.
     renderer.updateContainer(null, container);
 
+    if (uncaught) throw uncaught.error;
     return ret;
 }
