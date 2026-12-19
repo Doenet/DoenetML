@@ -1975,7 +1975,7 @@ describe("sectioning and document-structure blocks", () => {
         expect(send("closeSolution")).toEqual({ open: false });
     });
 
-    it("draws a figure's caption, the child it names, and a footnote's text", async () => {
+    it("draws a figure's caption from a prop, and a footnote's text", async () => {
         const { props, ids, childIds } = await open(`<figure>
 <caption>A graph</caption><graph/></figure>
 <figure suppressFigureNameInCaption><graph/></figure>
@@ -1984,14 +1984,11 @@ describe("sectioning and document-structure blocks", () => {
         expect(props("figure")).toEqual({
             caption: "",
             captionChild: caption,
-            captionChildName: caption,
             figureName: "Figure 1",
             figureNamePrefix: "Figure 1: ",
             suppressFigureNameInCaption: false,
         });
-        // The caption it uses is a child, which its renderer draws under
-        // its name (`captionChildName`, REFERENCES-1.7).
-        expect(childIds("figure")).toContain(caption);
+        expect(childIds("figure")).not.toContain(caption);
         expect(props("figure", 1)).toMatchObject({
             captionChild: null,
             figureName: "Figure 2",
@@ -2107,7 +2104,7 @@ describe("the layout containers and the formatted values", () => {
         ]);
     });
 
-    it("draws a table's title, the child it names", async () => {
+    it("draws a table's title from a prop", async () => {
         const { all, props } = await open(`<section>
 <table><title>Data</title><tabular><row><cell>1</cell></row></tabular></table>
 <table suppressTableNameInTitle><tabular><row><cell>2</cell></row></tabular></table>
@@ -2117,7 +2114,6 @@ describe("the layout containers and the formatted values", () => {
         expect(props("table")).toEqual([
             {
                 title: title.data.id,
-                titleChildName: title.data.id,
                 titlePrefix: "Table 1: ",
                 codeNumber: "1",
                 divisionDepth: 2,
@@ -2131,9 +2127,7 @@ describe("the layout containers and the formatted values", () => {
             },
             expect.objectContaining({ title: null, titlePrefix: "" }),
         ]);
-        // The title it uses is a child, which its renderer draws after its
-        // name (`titleChildName`, REFERENCES-1.7).
-        expect(table.children).toContainEqual(
+        expect(table.children).not.toContainEqual(
             expect.objectContaining({ id: title.data.id }),
         );
         expect(all("tabular")).toHaveLength(2);

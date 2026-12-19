@@ -1259,6 +1259,11 @@ expectedFailures:
         reason: "draws B, but `$f.caption` is A"
         fails:
             - "after the load: shows"
+    cells:
+        ref: "#3163"
+        reason: "no caption is drawn"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

@@ -1912,11 +1912,10 @@ export const CONTRACTS: Record<string, Contract> = {
     introduction: {},
     conclusion: {},
     statement: {},
-    // A figure's caption, the one it uses (REFERENCES-1.7), is the child
-    // its renderer draws under its name (`captionChildName`); one it
-    // supersedes is not drawn. Its number runs through the document apart
-    // from the sections, shared with the tables (ADR 0044): "Figure 2", or
-    // "Figure" with `number="false"`.
+    // A figure's caption, the one it uses (REFERENCES-1.7), is drawn from
+    // `captionChild`, not as a child. Its number runs through the document
+    // apart from the sections, shared with the tables (ADR 0044): "Figure
+    // 2", or "Figure" with `number="false"`.
     figure: {
         props: (r, c) => {
             const caption = keptChild(r.table, c, "caption");
@@ -1924,7 +1923,6 @@ export const CONTRACTS: Record<string, Contract> = {
             return {
                 caption: "",
                 captionChild: caption === null ? null : r.idOf(caption),
-                captionChildName: caption === null ? null : r.idOf(caption),
                 figureName: name,
                 figureNamePrefix: caption === null ? name : `${name}: `,
                 suppressFigureNameInCaption: flag(
@@ -1935,7 +1933,7 @@ export const CONTRACTS: Record<string, Contract> = {
             };
         },
         excludeChild: (table, _c, child) =>
-            table.componentType(child) === "caption" && table.superseded(child),
+            table.componentType(child) === "caption",
     },
     caption: {},
     // Its text is the marker's tooltip, and the marker its number among
@@ -2106,7 +2104,6 @@ export const CONTRACTS: Record<string, Contract> = {
             const name = counterName("Table", number);
             return {
                 title: title === null ? null : r.idOf(title),
-                titleChildName: title === null ? null : r.idOf(title),
                 titlePrefix: flag(r.table, c, "suppressTableNameInTitle")
                     ? ""
                     : title === null
@@ -2123,11 +2120,8 @@ export const CONTRACTS: Record<string, Contract> = {
                 },
             };
         },
-        // The title it uses (REFERENCES-1.7) is the child its renderer
-        // draws after its name (`titleChildName`); one it supersedes is not
-        // drawn.
         excludeChild: (table, _c, child) =>
-            table.componentType(child) === "title" && table.superseded(child),
+            table.componentType(child) === "title",
     },
     // Its side-by-sides one above the other; each takes the group's
     // `widths` when it gives none.

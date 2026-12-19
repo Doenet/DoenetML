@@ -360,9 +360,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "table",
                 Contract {
                     props: Some(table_props),
-                    // The title it uses (REFERENCES-1.7) is the child its
-                    // renderer draws after its name (`titleChildName`).
-                    exclude_child: Some(|doc, k| is_tag(doc, k, "title") && superseded(doc, k)),
+                    exclude_child: Some(not_title),
                     ..Contract::default()
                 },
             ),
@@ -377,9 +375,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 "figure",
                 Contract {
                     props: Some(figure_props),
-                    // The caption it uses (REFERENCES-1.7) is the child
-                    // its renderer draws under its name (`captionChildName`).
-                    exclude_child: Some(|doc, k| is_tag(doc, k, "caption") && superseded(doc, k)),
+                    exclude_child: Some(|doc, k| is_tag(doc, k, "caption")),
                     ..Contract::default()
                 },
             ),
@@ -579,7 +575,6 @@ fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     props([
         ("title", title_id.map_or(Value::Null, Value::from)),
-        ("titleChildName", title_id.map_or(Value::Null, Value::from)),
         ("titlePrefix", prefix.into()),
         ("codeNumber", ident.clone().into()),
         ("divisionDepth", section_depth(r.doc, c).into()),
@@ -615,10 +610,6 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("caption", "".into()),
         (
             "captionChild",
-            caption_child.map_or(Value::Null, Value::from),
-        ),
-        (
-            "captionChildName",
             caption_child.map_or(Value::Null, Value::from),
         ),
         (

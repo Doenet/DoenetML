@@ -21,8 +21,9 @@
  *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
  * - A box drawn inside a value, an input, a graph or an answer shows right
  *   after it, since none of them shows a box among its own content.
- * - A `<table>` shows the title child its renderer draws in its heading
- *   (`titleChildName`) first, then its content.
+ * - A `<table>` whose `title` prop names an element (the cells core's: its
+ *   renderer draws that element in its heading) shows it first, then its
+ *   content.
  * - What is not drawn (hidden, a `<setup>`) shows nothing.
  * - A value sent with nothing to draw (no `latex`, `text` or `value`) is a
  *   blank, `＿`.
@@ -256,19 +257,16 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
-        // A table's renderer draws the title child its `titleChildName`
-        // names in its heading, before its content, wherever the child
-        // stands among its children (an extend's own title, after the
-        // source's content).
-        if (el.name === "table" && props.titleChildName != null) {
-            const isTitle = (c: HeadlessFlatDastContent) =>
-                elementOf(c)?.data?.id === props.titleChildName;
-            return [
-                ...el.children.filter(isTitle),
-                ...el.children.filter((c) => !isTitle(c)),
-            ]
-                .map(render)
-                .join("");
+        // A table's renderer draws the title element its `title` prop names
+        // in its heading, before its content.
+        if (
+            el.name === "table" &&
+            typeof props.title === "number" &&
+            flatDast.elements[props.title]
+        ) {
+            return (
+                render({ id: props.title }) + el.children.map(render).join("")
+            );
         }
         return el.children.map(render).join("");
     }
