@@ -1759,6 +1759,9 @@ steps:
 ```
 
 ```yaml case
+# Pinning: no statement decides whether `+-3s`, `+(-3s)` and `-3s`, or `-0y` and `+0y`, are
+# written the same under symbolicEquality. Both cores agree; the case marks what they do, so that a
+# change shows.
 name: "under symbolicEquality a term with 1 or 0 written counts, and + - is -"
 doenetML: |
     <mathInput name="resp"/><setup><math name="m">1x-0y+-3s</math></setup><answer name="s"><award symbolicEquality="true"><when>$resp=$m</when></award></answer><answer name="n"><award><when>$resp=$m</when></award></answer>
@@ -2151,13 +2154,13 @@ steps:
     - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 1" } }
 expectedFailures:
     js:
-        ref: "#1005"
+        ref: "#3744"
         reason: "compared numerically, 10.002 matches 10 within 0.0001 under includeErrorInNumberExponents, and an exponent of 2.00005 matches 2 without it"
         fails:
             - "after step 12 (submit): shows"
             - "after step 16 (submit): shows"
     cells:
-        ref: "#1005"
+        ref: "#3744"
         reason: "compared numerically, 10.002 matches 10 within 0.0001 under includeErrorInNumberExponents, and an exponent of 2.00005 matches 2 without it"
         fails:
             - "after step 12 (submit): shows"
@@ -2590,7 +2593,8 @@ matches, times the award's `credit`:
   (`{3,a,2,1}` earns 3/4 of `{1,2,3}`, `{2,1}` 2/3); a lone value earns nothing against a set
   (ANSWERS-1.6).
 - **An interval** earns half for each end it matches when its brackets are the interval's (`(3,2)`
-  earns 1/2 of `(1,2)`); one with other brackets, a reversed one, and a lone number earn nothing.
+  earns 1/2 of `(1,2)`); one with other brackets, one whose ends are the award's swapped (`[2,1)`
+against `[1,2)`), and a lone number earn nothing.
 - **A list of tuples, vectors or intervals** earns the part of its entries matched, each entry
   compared whole: partial credit and `unorderedCompare` don't reach inside an entry.
 - **Conditions joined with `and`** earn the mean of their parts' credit, each part its own partial
@@ -3114,6 +3118,20 @@ expectedFailures:
         reason: "a lone number typed earns half credit against an open interval under matchPartial"
         fails:
             - "after step 99 (submit): cr shows"
+```
+
+```yaml case
+name: an interval with its ends swapped earns nothing
+doenetML: |
+    <mathInput name="resp"/>
+    <answer name="a"><award matchPartial><when>$resp = <math>[1,2)</math></when></award></answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[] [answer] 0" }
+steps:
+    - { do: typeMath, name: resp, value: "[1,3)", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[[1,3)] [answer] 0.5" } }
+    - { do: typeMath, name: resp, value: "[2,1)", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[[2,1)] [answer] 0" } }
 ```
 
 ```yaml case

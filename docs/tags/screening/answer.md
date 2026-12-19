@@ -16,7 +16,8 @@ The `<answer>` spec is written in five parts, and the file's tests are split amo
 each part screens the rows of its own sub-table below, and a row a later part hasn't screened yet is
 sorted `open: unstated, checkable now`, its Why naming the part. The other files the parts screen
 whole have records of their own: part A's, `answerTypeFromInput.test.ts` and `listAwards.test.ts`,
-are in [answer-type.md](answer-type.md).
+are in [answer-type.md](answer-type.md), and part B's, ten files of `answerValidation/`, are in
+[answer-compare.md](answer-compare.md).
 
 The last column is the tags each test carries: the id of each statement or principle it checks,
 whatever it is sorted as, and `internal` for a test that reads private state

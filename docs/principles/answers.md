@@ -1823,7 +1823,7 @@ steps:
 
 ```yaml case
 name: matched blanks in a set count as often as written under symbolicEquality
-principle: VALUES-1.2
+principle: VALUES-1.3
 doenetML: |
   <answer name="a" matchBlanks><mathInput prefill="{x,}"/>{x, ()}</answer>
   <answer name="b" matchBlanks><mathInput prefill="{x,,}"/>{x, ()}</answer>
@@ -1871,7 +1871,7 @@ expectedFailures:
 
 ```yaml case
 name: a set with a blank element is compared by value, its blank equal to nothing
-principle: VALUES-1.2
+principle: VALUES-1.3
 doenetML: |
   <answer name="a"><mathInput prefill="{x,}"/>{x}</answer>
   <answer name="b"><mathInput prefill="{x,x,}"/>{x}</answer>
