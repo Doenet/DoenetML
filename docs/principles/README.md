@@ -436,6 +436,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
@@ -443,7 +444,7 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
 
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). A `typeMath`,
-`editMath`, `typeText`, `editText` or `setBoolean` whose `name` is an `<answer>` acts on the
+`editMath`, `typeText`, `editText`, `setBoolean` or `choose` whose `name` is an `<answer>` acts on the
 answer's own input: the one input among its children and theirs (`getChildren`), which is the input
 the answer adds, with no name, or the one written in it. The step fails when the answer has no
 input, or more than one. Each step is
@@ -452,7 +453,16 @@ core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's 
 with the text; for `editMath`, `updateRawValue` with the LaTeX alone on both (a keystroke in the
 editor); for `typeText`, `updateImmediateValue` with the text and then `updateValue` on
 both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`,
-`updateBoolean` on both; for `click`, the button's own action on both (`updateValue`,
+`updateBoolean` on both; for `choose`, `updateSelectedIndices` on both, with the places of
+every choice selected now, as shown, which the step reads from what the input draws (its
+`choiceTexts`, in the order shown, which `shuffleOrder` changes), a choice's text matched with the
+spaces around it ignored: a list of checkboxes sends them in increasing order, an inline dropdown in
+the order picked, which is the order the step lists them in. A `choose` fails, as a reader couldn't
+make the choice, for a place past the choices, a text no choice shows, or one that several show
+(choose those by `index`), a choice named twice, a hidden choice, a choice input drawn with no
+choices, or more or fewer than one choice in an input without `selectMultiple`. A disabled choice is
+sent: the core, not the step, refuses it, as a disabled input refuses what is typed into it (a
+reader's renderer doesn't send it at all); for `click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
 both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
@@ -587,7 +597,9 @@ The rendered document as one line of text, in document order:
   whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), and a
   `<derivative>`, whose value is a function drawn as its formula.
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
-  input.
+  input. A `<choiceInput>` shows the texts of the choices selected, in the order it sends them,
+  with `, ` between them (`[dog]`, `[cat, dog]`), and `[]` with none selected: its choices
+  themselves aren't shown.
 - A `<graph>` shows as `[graph: ` the kinds of what it draws, in document order, `]`:
   `[graph: point, point, circle]`, with no coordinates, labels or styles (those are `renders`'
   part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript

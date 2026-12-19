@@ -436,6 +436,236 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 );
             });
 
+            it("a choice chosen by its text or by its place as shown", async () => {
+                const chosen = (step: Step, shows: string) =>
+                        failures(
+                            {
+                                doenetML:
+                                    '<choiceInput name="ci"><choice>cat</choice><choice>dog</choice><choice>  bird </choice></choiceInput><p name="p">$ci</p>',
+                                expect: {
+                                    showsOf: [{ name: "ci", shows: "[]" }],
+                                },
+                                steps: [
+                                    step,
+                                    {
+                                        do: "choose",
+                                        name: "ci",
+                                        index: 1,
+                                        expect: {
+                                            showsOf: [
+                                                { name: "ci", shows: "[cat]" },
+                                                { name: "p", shows: "cat" },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            },
+                            core,
+                        ).then((f) => f.replace(/\n?after step 2[^\n]*/g, "")),
+                    byText = (text: string | string[], shows: string) =>
+                        chosen(
+                            {
+                                do: "choose",
+                                name: "ci",
+                                text,
+                                expect: {
+                                    showsOf: [
+                                        { name: "ci", shows: `[${shows}]` },
+                                        { name: "p", shows },
+                                    ],
+                                },
+                            },
+                            shows,
+                        ),
+                    byIndex = (index: number, shows: string) =>
+                        chosen(
+                            {
+                                do: "choose",
+                                name: "ci",
+                                index,
+                                expect: {
+                                    showsOf: [
+                                        { name: "ci", shows: `[${shows}]` },
+                                        { name: "p", shows },
+                                    ],
+                                },
+                            },
+                            shows,
+                        );
+                expect(await byText("dog", "dog")).eq("");
+                expect(await byText("dog", "cat")).toMatch(
+                    /^after step 1 \(choose\): ci shows "\[dog\]", expected "\[cat\]"/,
+                );
+                // spaces around a choice's text, or around the text given,
+                // are ignored
+                expect(await byText(" bird", "bird")).eq("");
+                expect(await byIndex(2, "dog")).eq("");
+                expect(await byIndex(3, "bird")).eq("");
+                expect(await byIndex(2, "cat")).toMatch(
+                    /^after step 1 \(choose\): ci shows "\[dog\]"/,
+                );
+                // what a reader couldn't choose fails the step
+                expect(await byText("mouse", "mouse")).toMatch(
+                    /^after step 1 \(choose\): Error: no choice of "ci" shows "mouse"/,
+                );
+                expect(await byIndex(4, "")).toMatch(
+                    /^after step 1 \(choose\): Error: the choice input "ci" shows 3 choices: it has no choice 4/,
+                );
+                expect(await byText(["cat", "dog"], "cat, dog")).toMatch(
+                    /^after step 1 \(choose\): Error: the choice input "ci" selects one choice/,
+                );
+                expect(await byText([], "")).toMatch(
+                    /^after step 1 \(choose\): Error: the choice input "ci" selects one choice/,
+                );
+                // the second step's claim is checked too: a step that
+                // chose nothing would fail it
+                expect(
+                    await failures(
+                        {
+                            doenetML:
+                                '<choiceInput name="ci"><choice>cat</choice><choice>dog</choice></choiceInput>',
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "choose",
+                                    name: "ci",
+                                    index: 2,
+                                    expect: {
+                                        showsOf: [{ name: "ci", shows: "[]" }],
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    ),
+                ).toMatch(/^after step 1 \(choose\): ci shows "\[dog\]"/);
+            });
+
+            it("a choose step that can't say which choice it means", async () => {
+                const step = (doenetML: string, chosen: Partial<Step>) =>
+                    failures(
+                        {
+                            doenetML,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "choose",
+                                    name: "ci",
+                                    ...chosen,
+                                    expect: {},
+                                } as Step,
+                            ],
+                        },
+                        core,
+                    );
+                expect(
+                    await step(
+                        '<choiceInput name="ci"><choice>cat</choice><choice>cat</choice></choiceInput>',
+                        { text: "cat" },
+                    ),
+                ).toMatch(
+                    /^after step 1 \(choose\): Error: 2 choices of "ci" show "cat": choose by index/,
+                );
+                expect(
+                    await step(
+                        '<choiceInput name="ci" selectMultiple><choice>cat</choice><choice>dog</choice></choiceInput>',
+                        { index: [2, 2] },
+                    ),
+                ).toMatch(
+                    /^after step 1 \(choose\): Error: a choose step names each choice of "ci" once/,
+                );
+                expect(
+                    await step('<textInput name="ci"/>', { text: "cat" }),
+                ).toMatch(
+                    /^after step 1 \(choose\): Error: "ci" is a <textInput>: a choose step chooses in a choice input/,
+                );
+                expect(
+                    await step(
+                        '<choiceInput name="ci" hide><choice>cat</choice></choiceInput>',
+                        { text: "cat" },
+                    ),
+                ).toMatch(
+                    /^after step 1 \(choose\): Error: the choice input "ci" draws no choices/,
+                );
+            });
+
+            it("several choices chosen, in the order the renderer sends them", async () => {
+                const several = (
+                    inline: boolean,
+                    text: string[],
+                    shows: string,
+                ) =>
+                    failures(
+                        {
+                            doenetML: `<choiceInput name="ci" selectMultiple${inline ? " inline" : ""}><choice>cat</choice><choice>dog</choice><choice>bird</choice></choiceInput>`,
+                            expect: {},
+                            steps: [
+                                {
+                                    do: "choose",
+                                    name: "ci",
+                                    text,
+                                    expect: {
+                                        showsOf: [{ name: "ci", shows }],
+                                    },
+                                },
+                                {
+                                    do: "choose",
+                                    name: "ci",
+                                    text: [],
+                                    expect: {
+                                        showsOf: [{ name: "ci", shows: "[]" }],
+                                    },
+                                },
+                            ],
+                        },
+                        core,
+                    );
+                // checkboxes send the places in increasing order
+                expect(await several(false, ["bird", "cat"], "[cat, bird]")).eq(
+                    "",
+                );
+                expect(
+                    await several(false, ["bird", "cat"], "[bird, cat]"),
+                ).toMatch(/^after step 1 \(choose\): ci shows "\[cat, bird\]"/);
+                // a dropdown in the order they were picked
+                expect(await several(true, ["bird", "cat"], "[bird, cat]")).eq(
+                    "",
+                );
+                expect(
+                    await several(true, ["bird", "cat"], "[cat, bird]"),
+                ).toMatch(/^after step 1 \(choose\): ci shows "\[bird, cat\]"/);
+            });
+
+            it("a choice chosen in a shuffled input is the one drawn with that text", async () => {
+                // The place sent is the place the choice is drawn at: a
+                // reader's choice of `c` shows `[c]`, whatever the order.
+                for (const variant of [1, 2, 3]) {
+                    expect(
+                        await failures(
+                            {
+                                doenetML:
+                                    '<choiceInput name="ci" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice></choiceInput>',
+                                variants: [variant],
+                                expect: {},
+                                steps: [
+                                    {
+                                        do: "choose",
+                                        name: "ci",
+                                        text: "c",
+                                        expect: {
+                                            showsOf: [
+                                                { name: "ci", shows: "[c]" },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            },
+                            core,
+                        ),
+                    ).eq("");
+                }
+            });
+
             it("a step into an answer's own input, which has no name", async () => {
                 /** `value` typed (or set) in the answer `a` itself, then
                  * submitted, its credit claimed `claimed`. */
@@ -494,6 +724,19 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(await failures(bool(true, 1), core)).eq("");
                 expect(await failures(bool(false, 0), core)).eq("");
                 expect(await failures(bool(false, 1), core)).toMatch(
+                    /^after step 2 \(submit\): \$a\.creditAchieved is \[0\], expected 1$/,
+                );
+                // a choice input: the one the answer adds for its choices
+                const chose = (text: string, claimed: number) =>
+                    ownInput(
+                        '<answer name="a"><choice credit="0.5">cat</choice><choice credit="1">dog</choice><choice>bird</choice></answer>',
+                        { do: "choose", name: "a", text, expect: {} },
+                        claimed,
+                    );
+                expect(await failures(chose("dog", 1), core)).eq("");
+                expect(await failures(chose("cat", 0.5), core)).eq("");
+                expect(await failures(chose("bird", 0), core)).eq("");
+                expect(await failures(chose("bird", 1), core)).toMatch(
                     /^after step 2 \(submit\): \$a\.creditAchieved is \[0\], expected 1$/,
                 );
                 // a reference to an input elsewhere, as an award's content,

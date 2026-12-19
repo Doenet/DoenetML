@@ -194,6 +194,111 @@ function drag(
     };
 }
 
+/** A choice made in a choice input: the places, as shown, of the choices
+ * selected now, which the renderer sends whole, the same on both cores. */
+function choose(componentIdx: number, places: number[]): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "updateSelectedIndices",
+            args: { selectedIndices: places },
+        },
+    ];
+}
+
+/** The element a core draws for `componentIdx` in `flatDast`, if any. */
+function drawnElement(
+    flatDast: HeadlessFlatDast,
+    componentIdx: number,
+): { name: string; props: Record<string, unknown> } | null {
+    for (const e of flatDast.elements) {
+        if (e?.type === "element" && e.data.id === componentIdx) {
+            return { name: e.name, props: e.data.props ?? {} };
+        }
+    }
+    return null;
+}
+
+/**
+ * The places, from 1, of the choices the `choose` step `step` selects in
+ * the choice input `componentIdx`, in the order its renderer sends them,
+ * read from what the input draws (its `choiceTexts`, in the order shown,
+ * which `shuffleOrder` changes) and nothing of a core's own: by `index`,
+ * the places themselves; by `text`, the place of the one choice shown with
+ * each text, spaces around it ignored. The renderer sends every choice
+ * selected now, so the step's list is the whole selection: a list of
+ * checkboxes sends the places in increasing order, an inline dropdown in
+ * the order they were picked, the order given. Throws, as a reader couldn't
+ * make the choice, for a place past the choices, a text no choice shows or
+ * one that several show (choose those by index), a choice named twice, a
+ * hidden choice, or more or fewer than one choice in an input that selects
+ * one. A disabled choice is sent: the core, not the step, refuses it, as a
+ * disabled input refuses what is typed into it.
+ */
+export async function chosenPlaces(
+    core: HeadlessCore,
+    componentIdx: number,
+    componentType: string,
+    step: Extract<Step, { do: "choose" }>,
+): Promise<number[]> {
+    if (componentType !== "choiceInput") {
+        throw Error(
+            `"${step.name}" is a <${componentType}>: a choose step chooses in a choice input`,
+        );
+    }
+    const element = drawnElement(await core.getFlatDast(), componentIdx);
+    const props = element?.props ?? {};
+    const texts = props.choiceTexts;
+    if (!Array.isArray(texts)) {
+        throw Error(
+            `the choice input "${step.name}" draws no choices (it is hidden, or inside something hidden)`,
+        );
+    }
+    const hidden = Array.isArray(props.choicesHidden)
+        ? props.choicesHidden
+        : [];
+    let places: number[];
+    if (step.index !== undefined) {
+        places = [step.index].flat();
+        for (const place of places) {
+            if (place > texts.length) {
+                throw Error(
+                    `the choice input "${step.name}" shows ${texts.length} choices: it has no choice ${place}`,
+                );
+            }
+        }
+    } else {
+        places = [step.text ?? []].flat().map((text) => {
+            const shownWith = texts.flatMap((shown, i) =>
+                String(shown).trim() === text.trim() ? [i + 1] : [],
+            );
+            if (shownWith.length !== 1) {
+                throw Error(
+                    shownWith.length === 0
+                        ? `no choice of "${step.name}" shows ${JSON.stringify(text)}: it shows ${JSON.stringify(texts)}`
+                        : `${shownWith.length} choices of "${step.name}" show ${JSON.stringify(text)}: choose by index`,
+                );
+            }
+            return shownWith[0];
+        });
+    }
+    if (new Set(places).size !== places.length) {
+        throw Error(`a choose step names each choice of "${step.name}" once`);
+    }
+    const hiddenPlace = places.find((place) => hidden[place - 1] === true);
+    if (hiddenPlace !== undefined) {
+        throw Error(
+            `choice ${hiddenPlace} of "${step.name}" is hidden: a reader can't choose it`,
+        );
+    }
+    if (props.selectMultiple !== true && places.length !== 1) {
+        throw Error(
+            `the choice input "${step.name}" selects one choice: a choose step names one`,
+        );
+    }
+    return props.inline === true ? places : [...places].sort((a, b) => a - b);
+}
+
 /** An answer's check-work button, the same on both cores. */
 function submitAnswer(componentIdx: number): HeadlessAction[] {
     return [{ componentIdx, actionName: "submitAnswer", args: {} }];
@@ -279,15 +384,19 @@ const DRIVERS: Record<
 
 /** The actions `coreName`'s renderer sends for `step`, a step that acts on
  * the element `componentIdx` of type `componentType` (not `load` or
- * `reload`). */
+ * `reload`); for a `choose` step, with the places it selects
+ * (`chosenPlaces`). */
 export function stepActions(
     coreName: CoreName,
     step: Exclude<Step, { do: "load" } | { do: "reload" }>,
     componentIdx: number,
     componentType: string,
+    places: number[] = [],
 ): HeadlessAction[] {
     const driver = DRIVERS[coreName];
     switch (step.do) {
+        case "choose":
+            return choose(componentIdx, places);
         case "typeMath":
             return driver.typeMath(componentIdx, step.value);
         case "typeText":
@@ -550,7 +659,7 @@ async function checkRigid(
     }
 }
 
-/** The steps that type into, or set, an input: on an `<answer>`, they act
+/** The steps that type into, set or choose in an input: on an `<answer>`, they act
  * on the answer's own input (`answersOwnInput`). */
 const TYPED_INTO = new Set<string>([
     "typeMath",
@@ -558,6 +667,7 @@ const TYPED_INTO = new Set<string>([
     "typeText",
     "editText",
     "setBoolean",
+    "choose",
 ]);
 
 /** The one input inside the answer `answerIdx`: the input the answer adds,
@@ -620,7 +730,11 @@ export async function takeStep(
     ) {
         await checkRigid(core, idx, step.to);
     }
-    const actions = stepActions(coreName, step, idx, componentType);
+    const places =
+        step.do === "choose"
+            ? await chosenPlaces(core, idx, componentType, step)
+            : [];
+    const actions = stepActions(coreName, step, idx, componentType, places);
     for (const action of actions) {
         await core.dispatchAction(action);
     }
