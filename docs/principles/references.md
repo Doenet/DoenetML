@@ -1481,13 +1481,6 @@ expect:
         - level: error
           marks: <choiceInput extend="$ci"><choice>c</choice></choiceInput>
           code: doenet-e0058
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choiceInput extend=\"$ci\"><choice>c</'
 ```
 
 ```yaml case
@@ -1499,13 +1492,6 @@ expect:
         - level: error
           marks: <choiceInput extend="$ci" shuffleOrder/>
           code: doenet-e0059
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<choiceInput extend=\"$ci\"'
 ```
 
 ```yaml case

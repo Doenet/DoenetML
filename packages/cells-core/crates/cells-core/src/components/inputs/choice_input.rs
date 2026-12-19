@@ -151,11 +151,28 @@ pub(crate) fn matches_partial(record: &Record) -> bool {
     Attrs::of(record).matchPartial
 }
 
+/// What an `extend` of a choice input can't write (REFERENCES-1.9): it
+/// shares its selection with its referent, so it takes neither choices
+/// of its own (`doenet-e0058`) nor `shuffleOrder` (`doenet-e0059`).
+fn extend_errors(ctx: &PlanCtx<'_, '_>) -> Result<()> {
+    let Some(referent) = ctx.extend_shown() else {
+        return Ok(());
+    };
+    if ctx.written_attr_nodes("shuffleOrder").is_some() {
+        return Err(Error::ExtendChoiceInputShuffleOrder { referent });
+    }
+    if ctx.writes_child("choice") {
+        return Err(Error::ExtendChoiceInputChoices { referent });
+    }
+    Ok(())
+}
+
 /// Its choices must be `<choice>` elements. `choiceOrder` is the
 /// positions in order, or a shuffle of them by a draw (of all but the
 /// last, with `preserveLastChoice`). With `selectMultiple`, what is
 /// chosen is its choices' flags.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    extend_errors(ctx)?;
     let attrs = Attrs::of(ctx.record());
     let multiple = attrs.selectMultiple;
     if multiple && attrs.selectedIndex.is_some() {

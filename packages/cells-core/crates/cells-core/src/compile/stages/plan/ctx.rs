@@ -961,6 +961,23 @@ impl<'a> PlanCtx<'_, 'a> {
         found.map(str::to_string)
     }
 
+    /// The reference the element extends, as written, when it is an
+    /// `extend` written in the source.
+    pub(crate) fn extend_shown(&self) -> Option<String> {
+        let p = self.elem().extend?;
+        (self.node() != NodeId::NONE && self.elem().copy == crate::dast::CopyKind::Extend)
+            .then(|| format!("${}", self.p.ar.ref_display(self.p.rd.dast, p)))
+    }
+
+    /// Whether the element writes an element of tag `tag` among its own
+    /// children.
+    pub(crate) fn writes_child(&self, tag: &str) -> bool {
+        let d = self.p.rd.dast;
+        self.content_nodes()
+            .into_iter()
+            .any(|n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == tag)
+    }
+
     pub(crate) fn type_mix(&mut self, at: Option<RefId>, message: &str) -> Source {
         // A reference the compile made itself (an element child's) is
         // warned at the element.
