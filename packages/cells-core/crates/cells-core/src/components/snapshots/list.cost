@@ -2,7 +2,10 @@ text alone is a list of maths, split at its commas: cells 11 · essential 0 · c
 a literal type names the entry type: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 points written in it make a list of points: cells 15 · essential 4 · constant 11 · instrs 0 · components 5
 a property of an entry written as a component is that component's (LISTS-1.5): cells 15 · essential 2 · constant 13 · instrs 0 · components 7
-its text is its entries joined: cells 26 · essential 0 · constant 26 · instrs 0 · components 12
+entries inside its extend come after the source's (REFERENCES-1.6): cells 13 · essential 0 · constant 13 · instrs 0 · components 10
+its text is its entries joined: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
+a list's text names nothing: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
+a list's older count name names nothing: cells 11 · essential 0 · constant 11 · instrs 0 · components 6
 a type in another letter case is applied, with a warning: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a type naming no list is an error, ignored: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
 items of more than one type are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

@@ -53,6 +53,20 @@ spec! {
         expect { "A.coords" = (6, 5) }
     }
 
+    // VALUES-2.6: content its attributes give every coordinate of isn't
+    // used, with a warning; an extend's attributes are its own.
+    case "content coords, xs, or x and y override entirely is a warning" {
+        doenet r#"<graph>
+                    <point name="A" coords="(3,4)">(5,6)</point>
+                    <point name="B" xs="3 4">(5,6)</point>
+                    <point name="C" x="3" y="4">(5,6)</point>
+                    <point name="D" x="3">(5,6)</point>
+                    <point name="E" extend="$D" y="7"/>
+                  </graph>"#;
+        expect { "A.x" = 3, "B.y" = 4, "C.x" = 3, "D.y" = 6, "E.y" = 7 }
+        diagnostics ["doenet-w0202", "doenet-w0202", "doenet-w0202"]
+    }
+
     case "hide and draggable are flags" {
         doenet r#"<graph>
                     <point name="P" hide>(1, 2)</point>

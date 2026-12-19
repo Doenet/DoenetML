@@ -905,7 +905,10 @@ steps:
     - do: typeText
       name: ti
       value: " false "
-      expect: { shows: "false [false]" }
+      expect:
+          shows: "false [false]"
+          references:
+              - { ref: $b, value: false }
     - do: typeText
       name: ti
       value: "1"
@@ -916,7 +919,7 @@ steps:
       expect: { shows: "false [false]" }
     - do: typeText
       name: ti
-      value: TRUE
+      value: "TRUE"
       expect: { shows: "true [true]" }
     - do: typeText
       name: ti
@@ -928,30 +931,24 @@ steps:
       expect: { shows: "true [true]" }
     - do: typeText
       name: ti
-      value: FALSE
+      value: "FALSE"
       expect: { shows: "false [false]" }
 expectedFailures:
     js:
         ref: "#3543"
-        reason: "the spaces around a word aren't ignored, and FALSE in capitals is refused"
+        reason: "the spaces around a word aren't ignored: ' false ' is refused, and steps 3 and 4 start from the true it leaves"
         fails:
             - "after step 2 (typeText): shows"
+            - "after step 2 (typeText): $b is"
             - "after step 3 (typeText): shows"
             - "after step 4 (typeText): shows"
-            - "after step 8 (typeText): shows"
     cells:
         ref: "#3552"
-        reason: "the input shows the boolean as nothing or as document, and takes 1 and 0, not the words"
+        reason: "a boolean bound into a text input is not converted, so the input is refused"
         fails:
             - "after the load: shows"
-            - "after step 1 (typeText): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
-            - "after step 5 (typeText): shows"
-            - "after step 6 (typeText): shows"
-            - "after step 7 (typeText): shows"
-            - "after step 8 (typeText): shows"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -961,6 +958,12 @@ expect:
     references:
         - { ref: $b, value: false }
 steps:
+    - do: typeText
+      name: ti
+      value: sí
+      expect:
+          references:
+              - { ref: $b, value: false }
     - do: typeText
       name: ti
       value: verdadero
@@ -984,12 +987,12 @@ expectedFailures:
         ref: "#3543"
         reason: "verdadero is refused: the words don't follow lang (#3537)"
         fails:
-            - "after step 1 (typeText): $b is"
+            - "after step 2 (typeText): $b is"
     cells:
         ref: "#3552"
-        reason: "the input takes no words (#3552), and lang is not read on a document (#3537)"
+        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552), and lang is not read on a document (#3537)"
         fails:
-            - "after step 1 (typeText): $b is"
-            - "after step 3 (typeText): $b is"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
             - "unexpected error cells-unsupported-attribute"
 ```

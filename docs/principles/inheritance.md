@@ -137,13 +137,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "[graph] [false] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -306,6 +299,21 @@ expectedFailures:
             - 'after the load: renders v: tailMovable is'
 ```
 
+```yaml case
+name: an input with fixLocation, and an extend of it, still take what is typed
+doenetML: <mathInput name="mi" fixLocation/><mathInput extend="$mi" name="mi2"/><p>$mi</p>
+expect: { shows: "[] [] ＿" }
+steps:
+    - do: typeMath
+      name: mi2
+      value: "7"
+      expect: { shows: "[7] [7] 7" }
+    - do: typeMath
+      name: mi
+      value: "8"
+      expect: { shows: "[8] [8] 8" }
+```
+
 ### INHERITANCE-2.1: what counts as a component's location
 
 **Rule.** An object's location is where it is drawn: a point's coordinates, a vector's, a circle's
@@ -361,13 +369,6 @@ steps:
               - { level: warning, marks: '<mathInput name="mi">$c.radius</mathInput>' }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding; typing snaps back"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding; typing snaps back"
         fails:
@@ -934,13 +935,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "[graph] [false] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -1532,6 +1526,63 @@ expectedFailures:
             - "after step 2 (typeMath): $b.textStyleDescription is"
 ```
 
+```yaml case
+name: a text reports the text color of its style, one defined in setup, and of a styleNumber that changes
+doenetML: |
+    <setup><styleDefinition styleNumber="2" textColor="green"/><styleDefinition styleNumber="3" textColor="red" backgroundColor="blue"/></setup>
+    <mathInput name="sn" prefill="1"/>
+    <p><text name="a">One</text>|<text name="f" styleNumber="2">Two</text>|<text name="b" styleNumber="$sn">Three</text></p>
+expect:
+    shows: "[1] One|Two|Three"
+    references:
+        - { ref: $a.textColor, value: black }
+        - { ref: $a.backgroundColor, value: none }
+        - { ref: $a.textStyleDescription, value: black }
+        - { ref: $f.textColor, value: green }
+        - { ref: $f.backgroundColor, value: none }
+        - { ref: $b.textStyleDescription, value: blue }
+steps:
+    - do: typeMath
+      name: sn
+      value: "2"
+      expect:
+          references:
+              - { ref: $a.textColor, value: black }
+              - { ref: $f.textColor, value: green }
+              - { ref: $b.textColor, value: green }
+              - { ref: $b.backgroundColor, value: none }
+    - do: typeMath
+      name: sn
+      value: "3"
+      expect:
+          references:
+              - { ref: $a.textStyleDescription, value: black }
+              - { ref: $f.textStyleDescription, value: green }
+              - { ref: $b.textColor, value: red }
+              - { ref: $b.backgroundColor, value: blue }
+              - { ref: $b.textStyleDescription, value: red with a blue background }
+expectedFailures:
+    cells:
+        ref: "#2983"
+        reason: "textColor, backgroundColor and textStyleDescription have no value"
+        fails:
+            - "after the load: $a.textColor is"
+            - "after the load: $a.backgroundColor is"
+            - "after the load: $a.textStyleDescription is"
+            - "after the load: $f.textColor is"
+            - "after the load: $f.backgroundColor is"
+            - "after the load: $b.textStyleDescription is"
+            - "after step 1 (typeMath): $a.textColor is"
+            - "after step 1 (typeMath): $f.textColor is"
+            - "after step 1 (typeMath): $b.textColor is"
+            - "after step 1 (typeMath): $b.backgroundColor is"
+            - "after step 2 (typeMath): $a.textStyleDescription is"
+            - "after step 2 (typeMath): $f.textStyleDescription is"
+            - "after step 2 (typeMath): $b.textColor is"
+            - "after step 2 (typeMath): $b.backgroundColor is"
+            - "after step 2 (typeMath): $b.textStyleDescription is"
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -1993,7 +2044,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>a</text></'
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -2181,12 +2231,6 @@ steps:
 name: a copy as another type takes its source's fixed
 doenetML: <math name="m" fixed>1</math><text name="t" copy="$m"/><p>$t.fixed</p>
 expect: { shows: 1 1 true }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "<text copy> of a math shows 'document'"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2395,7 +2439,11 @@ expect: { shows: "8.5|8.5|8.5204|8.5|9|9|8.520385|1.54 * 10^(-17)|1.54 * 10^(-17
 **Rule.** An object's label is the first of these that exists:
 1. its `<label>` child;
 2. a label the reader wrote;
-3. its name, if `labelIsName`;
+3. its name, if `labelIsName`, split into words as camel case is: a word starts before a capital
+   that follows a lowercase letter or a digit, and before the last capital of a run of capitals that
+   a lowercase letter follows; `_` and `-` separate words and aren't shown; a letter and the digit
+   after it are never split; letter case is kept, so `AnInput` is labeled `An Input`, `my_input`
+   `my input`, `ABCdef` `AB Cdef` and `x2Go` `x2 Go` (#3621);
 4. for a list entry, the label of the component it came from;
 5. for a reference or a copy, its source's label.
 
@@ -2422,7 +2470,7 @@ with several children is refused: INTERACTION-2.2.
 **Related.** PROPERTIES-1.1, REFERENCES-1.8, INHERITANCE-1.7, INTERACTION-2.2.
 
 **Status.** Known violations: #3206 (`$P.label` of a point labelled by `labelIsName` shows nothing
-in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input).
+in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input); #3636 (the JavaScript core splits before every capital, and changes the case of some words: `ABCdef` is `A B Cdef`, `aBC` `a b c`, `x2Go` `x2 go`).
 
 **Cases.**
 
@@ -2507,6 +2555,57 @@ expectedFailures:
         reason: "$l of an input's label shows nothing"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: an input's label is its label child, or its name with labelIsName, and an extend shows its source's
+doenetML: <textInput name="ti"><label>Type something</label></textInput><textInput name="color" labelIsName/><booleanInput name="agree"><label>I agree</label></booleanInput><booleanInput name="again" extend="$agree"/>
+expect:
+    shows: "[] [] [false] [false]"
+    references:
+        - { ref: $ti.label, value: Type something }
+        - { ref: $color.label, value: color }
+        - { ref: $agree.label, value: I agree }
+        - { ref: $again.label, value: I agree }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "no label property from labelIsName, nor on an extend"
+        fails:
+            - "after the load: $color.label is"
+            - "after the load: $again.label is"
+```
+
+```yaml case
+name: labelIsName splits a name into words as camel case is, and at an underscore
+doenetML: <booleanInput name="AnInput" labelIsName/><booleanInput name="my_input" labelIsName/><booleanInput name="snake_Case_x" labelIsName/><booleanInput name="ABCdef" labelIsName/><booleanInput name="aBC" labelIsName/><booleanInput name="x2Go" labelIsName/>
+expect:
+    shows: "[false] [false] [false] [false] [false] [false]"
+    references:
+        - { ref: $AnInput.label, value: An Input }
+        - { ref: $my_input.label, value: my input }
+        - { ref: $snake_Case_x.label, value: snake Case x }
+        - { ref: $ABCdef.label, value: AB Cdef }
+        - { ref: $aBC.label, value: a BC }
+        - { ref: $x2Go.label, value: x2 Go }
+expectedFailures:
+    js:
+        ref: "#3636"
+        reason: "split before every capital, some words lowercased: A B Cdef, a b c, x2 go"
+        fails:
+            - "after the load: $ABCdef.label is"
+            - "after the load: $aBC.label is"
+            - "after the load: $x2Go.label is"
+    cells:
+        ref: "#2984"
+        reason: "no label property from labelIsName"
+        fails:
+            - "after the load: $AnInput.label is"
+            - "after the load: $my_input.label is"
+            - "after the load: $snake_Case_x.label is"
+            - "after the load: $ABCdef.label is"
+            - "after the load: $aBC.label is"
+            - "after the load: $x2Go.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

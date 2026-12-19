@@ -419,6 +419,7 @@ through the reference is stored in the notation it is read in.
 | `<text name="t">\frac{x}{2}</text><math format="latex">$t</math>` | the math is `x/2` |
 | `<math name="mm">y/3</math><math>$mm.latex</math>` | the math is `y/3` |
 | `<text name="tt">x+1</text><math>2$tt</math>` | the math is `2 (x + 1)` |
+| `<textInput name="ti"/><math>$ti</math>` | type `a/b` in `ti`: the math is `a/b`. Type `\frac{a}{b}`: `＿` |
 
 **Why.** Notation decides the value itself, unlike a display setting; keeping the source's
 notation means a value read and written back through the reference round-trips.
@@ -472,6 +473,24 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$mm.latex"'
+```
+
+```yaml case
+name: what a reader types in a text input has no notation of its own, so a math reads it as text notation, not LaTeX
+doenetML: <textInput name="ti"/><p name="p"><math name="m">$ti</math></p>
+expect: { shows: "[] ＿" }
+steps:
+    - do: typeText
+      name: ti
+      value: a/b
+      expect:
+          shows: "[a/b] \\frac{a}{b}"
+          references:
+              - { ref: $m, value: a/b }
+    - do: typeText
+      name: ti
+      value: \frac{a}{b}
+      expect: { shows: "[\\frac{a}{b}] ＿" }
 ```
 
 ```yaml case
@@ -601,13 +620,6 @@ expectedFailures:
 name: an empty group shows nothing by reference
 doenetML: <group name="g"></group><p>[$g]</p>
 expect: { shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a whole <group> is an error: cannot copy a <group>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -896,6 +908,33 @@ doenetML: <text name="e"/><textInput name="ti"/><boolean>$e = $e</boolean><boole
 expect: { shows: "[] true true true" }
 ```
 
+```yaml case
+name: a text of a reference that names nothing now is a blank, which doesn't equal the empty text
+doenetML: |
+    <list type="text" name="l">dog</list><mathInput name="i" prefill="5"/>
+    <p><text name="x">$l[$i]</text>|<boolean>$x = <text></text></boolean>|<boolean>$x != <text></text></boolean>|<boolean><text></text> = <text/></boolean></p>
+expect:
+    shows: "dog [5] ＿|false|true|true"
+    diagnostics:
+        - { level: info, marks: "$l[$i]" }
+steps:
+    - do: typeMath
+      name: i
+      value: "1"
+      expect: { shows: "dog [1] dog|false|true|true" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past an end that can change has no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after the load: no info at "$l[$i]"'
+```
+
 ### VALUES-2.5: `<isBlank>` and `valueOnBlank` act on a value that is wholly blank
 
 **Rule.** `<isBlank>` and `isblank()` are `true` for a value that is `＿`, or an empty text, and
@@ -1004,12 +1043,6 @@ expect:
     shows: (3, 4)
     diagnostics:
         - { level: warning, marks: '<point x="3" y="4">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning for content the attributes override entirely"
-        fails:
-            - 'after the load: no warning at "<point x=\"3\" y=\"4\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -1019,12 +1052,6 @@ expect:
     shows: (3, 4)
     diagnostics:
         - { level: warning, marks: '<point coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning for content the attributes override entirely"
-        fails:
-            - 'after the load: no warning at "<point coords=\"(3,4)\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -1135,6 +1162,7 @@ asks for the count: `true` is full credit and `false` none.
 | `<point name="P">(1,2)</point><boolean>$P</boolean>` | shows `(1, 2) false`, a warning at `$P` |
 | `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
 | `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
+| `<number name="n">1</number><booleanInput>$n</booleanInput>` | shows `1 [false]`, a warning at `$n` |
 | `<text name="t">3</text><boolean>$t > 2</boolean>` | shows `3 false`, a warning at `$t` |
 | `<p hide="TRUE">hi</p><p>shown</p>` | shows `shown` |
 | `<boolean name="b">true</boolean><text>$b</text>` | shows `true true` |
@@ -1153,7 +1181,8 @@ programming notation, not math.
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
-when it isn't zero, with no warning).
+when it isn't zero, with no warning). The cells core reads a number or a math bound to a `<booleanInput>`
+as a boolean, with no warning (#3614).
 
 **Cases.**
 
@@ -1164,6 +1193,108 @@ expect:
     shows: true ＿ + 1
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
+```
+
+```yaml case
+name: a boolean input bound to a number or a text is bound to a type mix, with a warning, and checking it snaps back
+principle: INTERACTION-1.1
+doenetML: <number name="n">1</number><booleanInput name="bi">$n</booleanInput><text name="t">true</text><booleanInput name="bt">$t</booleanInput><booleanInput name="free"/>
+expect:
+    shows: "1 [false] true [false] [false]"
+    diagnostics:
+        - { level: warning, marks: $n }
+        - { level: warning, marks: $t }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: "1 [false] true [false] [false]"
+          diagnostics:
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $t }
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          shows: "1 [false] true [false] [true]"
+          diagnostics:
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $t }
+    - do: setBoolean
+      name: bt
+      value: true
+      expect:
+          shows: "1 [false] true [false] [true]"
+          diagnostics:
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $t }
+expectedFailures:
+    js:
+        ref: "#3633"
+        reason: "the input keeps the check, though the number or the text is unchanged"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
+            - "after step 3 (setBoolean): shows"
+    cells:
+        ref: "#3614"
+        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is an unsupported error, and there is no input to check"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$n"'
+            - 'after the load: no warning at "$t"'
+            - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "$n"'
+            - 'after step 1 (setBoolean): no warning at "$t"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): no warning at "$n"'
+            - 'after step 2 (setBoolean): no warning at "$t"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
+            - "after step 3 (setBoolean): Error"
+```
+
+```yaml case
+name: a boolean input bound to a math is bound to a type mix, with a warning, and checking it snaps back
+principle: INTERACTION-1.1
+doenetML: <math name="m">x</math><booleanInput name="bi">$m</booleanInput><booleanInput name="free"/>
+expect:
+    shows: "x [false] [false]"
+    diagnostics:
+        - { level: warning, marks: $m }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          shows: "x [false] [false]"
+          diagnostics:
+              - { level: warning, marks: $m }
+    - do: setBoolean
+      name: free
+      value: true
+      expect:
+          shows: "x [false] [true]"
+          diagnostics:
+              - { level: warning, marks: $m }
+expectedFailures:
+    js:
+        ref: "#3633"
+        reason: "the input keeps the check, though the math is unchanged"
+        fails:
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (setBoolean): shows"
+    cells:
+        ref: "#3614"
+        reason: "the math is read as a boolean, with no warning, and checking writes 1 into it"
+        fails:
+            - 'after the load: no warning at "$m"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no warning at "$m"'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): no warning at "$m"'
 ```
 
 ```yaml case
@@ -1566,6 +1697,12 @@ expect: { shows: 0.5 3.14 }
 ```
 
 ```yaml case
+name: a number reads a text, written in it or a reference, as math does
+doenetML: <text name="t">1/2</text><p><number><text>4/2</text></number> <number>$t</number> <number><text>pi</text></number></p>
+expect: { shows: 1/2 2 0.5 3.14 }
+```
+
+```yaml case
 name: a number has no JavaScript literals
 doenetML: <p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>
 expect: { shows: NaN NaN NaN }
@@ -1603,7 +1740,7 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>` | shows `false true` |
+| `<isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>` | shows `false true false true` |
 | `<p><boolean>isnumber(x-x)</boolean> <boolean>isnumber(2+3)</boolean></p>` | shows `false true` |
 
 **Why.** The tag and the test are two spellings of one question, so they must agree.
@@ -1617,7 +1754,7 @@ number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
 ```yaml case
 name: isNumber reads the expression as written
 doenetML: <isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>
-expect: { shows: false true }
+expect: { shows: false true false true }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -1655,12 +1792,16 @@ reference all read that value.
 | `<text name="t">  a   b  </text><p>$t.numCharacters</p>` | shows `a b 3` |
 | `<text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>` | shows `a b a b true` |
 
+**Exceptions.** The trimming is of what an author writes: the spaces a reader types into a
+`<textInput>` are kept in its value, since they are what was typed (#3624).
+
 **Why.** A reader sees `a b`; a value that kept the spaces the layout of the DoenetML put there
 would compare and count differently from what is seen.
 
 **Related.** VALUES-2.4, VALUES-1.1.
 
-**Status.** Known violations: #21 (a text keeps every space written: `$t.numCharacters` is 9).
+**Status.** Known violations: #21 (a text keeps every space written, in its value on both cores: on
+the JavaScript core `$t.numCharacters` is 9, and on the cells core a comparison reads the spaces).
 
 **Cases.**
 
@@ -1675,7 +1816,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
+        ref: "#2988"
         reason: "a text has no numCharacters property"
         fails:
             - "after the load: shows"
@@ -1692,6 +1833,28 @@ expectedFailures:
         reason: "false: the spaces are kept"
         fails:
             - "after the load: shows"
+```
+
+```yaml case
+name: a text's value is trimmed, its runs of spaces and line breaks one space
+doenetML: |
+    <text name="t">  a   b
+       c  </text>
+expect:
+    shows: a b c
+    references:
+        - { ref: $t, value: a b c }
+expectedFailures:
+    js:
+        ref: "#21"
+        reason: "the value keeps every space and line break written"
+        fails:
+            - "after the load: $t is"
+    cells:
+        ref: "#21"
+        reason: "the value keeps every space and line break written"
+        fails:
+            - "after the load: $t is"
 ```
 
 ---

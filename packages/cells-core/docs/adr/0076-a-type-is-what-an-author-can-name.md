@@ -532,3 +532,25 @@ Each step leaves the tests passing.
    `$ref` child of several cells (`<p>$P.coords</p>`) showed only the
    first; one that is its referent's own value now shows as the referent
    (ADR 0024), and another pair as a point.
+
+## Amendment: several as an item, 2026-12-17
+
+§5's composites, as items of a list, a sort or a shuffle (LISTS-2.11):
+
+- A `<group>` of one component stands in as it. The item is the component,
+  and an input written that way is an error at the input (`doenet-e0100`,
+  REFERENCES-1.11).
+- A `<group>` holding a list or a collection, among them a select whose
+  `numToSelect` is anything but a literal 1, is several wherever it is an
+  item (CHOICES-1.8). In a typed list, a sort or a shuffle it is an error
+  at the item (`cells-list-of-lists`), which shows the blank. A referenced
+  count is never one, whatever it is at run time.
+- A `<group>` of several components is several where the list converts its
+  entries (a typed list): the same error. Elsewhere it is one content item.
+
+This is decided in one place, where a list's children become entries
+(`Planning::list_entries`), from the source's structure alone. A list of
+values shows its entries, so the box of an item's error follows the list
+(DIAGNOSTICS-2.5, `move_out`). A bare `$g` written where its owner shows its
+children is a container copy of the group (REFERENCES-1.3). Where a value
+is read, it stays a reference.

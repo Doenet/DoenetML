@@ -1833,7 +1833,6 @@ proof.maxNumAttempts               #2866
 proof.numAttemptsLeft              #2866
 proof.numSubmissions               #2866
 proof.percentCreditAchieved        #2866
-proof.sectionNumber                #2866
 proof.sectionWideCheckWork         #2866
 proof.styleNumber                  #2866
 proof.title                        #2866

@@ -15,10 +15,11 @@ import {
     useGraphObjects,
     xy,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type LineData = {
-    props: {
+    props: GraphLabelProps & {
         /** Two points the line passes through. */
         numericalPoints: [[number, number], [number, number]];
         /** Drawn dashed (an unstable equilibrium line). */
@@ -89,6 +90,7 @@ export const LineInGraph: BasicComponent<LineData> = ({ node }) => {
             setCoords(line.point2, x2, y2);
             refresh(line);
         },
+        label: { of: (made) => made.line, kind: "line", color: LINE_COLOR },
     });
     return null;
 };
