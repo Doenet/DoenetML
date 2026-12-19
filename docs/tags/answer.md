@@ -834,12 +834,12 @@ expectedFailures:
 ```yaml case
 name: isResponse written with no value is true
 doenetML: |
-    <mathInput name="mi" prefill="x"/> <textInput name="ti" prefill="t"/>
-    <answer name="a"><award><when><math extend="$mi" isResponse/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+    <mathInput name="mi" prefill="x"/> <textInput name="ti" prefill="t"/> <number name="n">1</number>
+    <answer name="a"><award><when><math extend="$mi" isResponse/> = x and <text isResponse>$ti</text> = t and $n = 1</when></award></answer>
     <p>$a.numSubmittedResponses $a.creditAchieved</p>
-expect: { shows: "[x] [t] [answer] 0 0" }
+expect: { shows: "[x] [t] 1 [answer] 0 0" }
 steps:
-    - { do: submit, name: a, expect: { shows: "[x] [t] [answer] 2 1" } }
+    - { do: submit, name: a, expect: { shows: "[x] [t] 1 [answer] 2 1" } }
 expectedFailures:
     cells:
         ref: "#2982"
@@ -857,8 +857,8 @@ expectedFailures:
 **Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the
 component they are written on or name, and a reference to that component doesn't carry them: in
 `<math extend="$mi" isResponse name="v"/>`, `$v` written in another award is not a second response,
-nor is a reference to a `<math name="m">$mi</math>` that `referencesAreResponses="$mi"` marked, or
-to its `value`. The answer has one response, and each award compares as written.
+nor is a reference to a `<math extend="$mi" name="v"/>` or a `<math name="m">$mi</math>` that
+`referencesAreResponses="$mi"` marked, or to its `value`. The answer has one response, and each award compares as written.
 
 ```yaml case
 name: a reference to a component marked isResponse is no second response
@@ -908,6 +908,34 @@ steps:
     - { do: submit, name: a, expect: { shows: "[y] [answer] y 0.9" } }
     - { do: typeMath, name: mi, value: z, expect: {} }
     - { do: submit, name: a, expect: { shows: "[z] [answer] z 0.8" } }
+```
+
+```yaml case
+name: a reference to a math made with extend that referencesAreResponses marked is no second response
+doenetML: |
+    <mathInput name="mi" />
+    <answer name="a">
+      <award referencesAreResponses="$mi"><when><math extend="$mi" name="v" /> = x</when></award>
+      <award credit="0.9"><when>$v = y</when></award>
+      <award credit="0.8"><when>$v = z</when></award>
+    </answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[] [answer] ＿ 0" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[x] [answer] x 1" } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[y] [answer] y 0.9" } }
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[z] [answer] z 0.8" } }
+expectedFailures:
+    cells:
+        ref: "#3679"
+        reason: "a referencesAreResponses naming an input the <when> reads through a <math extend> is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <award referencesAreResponses=\"$mi\"><when><math extend'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### answer.references-are-responses: a reference is a response when it reaches what `referencesAreResponses` names
@@ -1136,7 +1164,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3680"
-        reason: "a considerAsResponses naming an angle is refused"
+        reason: "an angle alone in a considerAsResponses is taken with no diagnostic, but records nothing: the submitted response stays a blank"
         fails:
             - "after step 1 (submit): shows"
             - "after step 1 (submit): $m is"
@@ -1339,8 +1367,8 @@ steps:
     - { do: submit, name: b, expect: { shows: "[answer] x x [answer] hello|hello [answer] true true" } }
 expectedFailures:
     cells:
-        ref: "#3015"
-        reason: "a math, text or boolean made with extend from a response, or a bare answer, is e0065 or a copy of the answer"
+        ref: "#3597"
+        reason: "an edit not entered is entered as the input's value, so the current response follows it; and a missing text response shows nothing, not ＿ (#3743)"
         fails:
             - "after the load: shows"
             - "after step 1 (editMath): shows"
@@ -1636,13 +1664,18 @@ doenetML: |
     <answer name="d"><mathInput name="md" />1.23456789</answer>
     <answer name="s" displayDigitsForResponses="3"><mathInput name="ms" />1.23456789</answer>
     <p><math extend="$d.currentResponse"/> <math extend="$d.submittedResponse"/> | <math extend="$s.currentResponse"/> <number extend="$s.currentResponse"/> $s.submittedResponse $s.creditAchieved</p>
-expect: { shows: "[answer] [answer] ＿ ＿ | ＿ NaN ＿ 0" }
+expect: { shows: "[answer] [answer] ＿ ＿ | ＿ ＿ ＿ 0" }
 steps:
     - { do: typeMath, name: md, value: "1.23456789", expect: {} }
     - { do: typeMath, name: ms, value: "1.23456789", expect: { shows: "[answer] [answer] 1.23456789 ＿ | 1.23 1.23 ＿ 0" } }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: s, expect: { shows: "[answer] [answer] 1.23456789 1.23456789 | 1.23 1.23 1.23 1" } }
 expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number made from the blank current response is NaN, not a blank (VALUES-2.3)"
+        fails:
+            - "after the load: shows"
     cells:
         ref: "#2991"
         reason: "displayDigitsForResponses is refused; a math made from a response shows a math's default digits"

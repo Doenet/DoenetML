@@ -514,30 +514,41 @@ saved, and saved state carries no type (SAVING-2.3).
 
 ```yaml case
 name: a reload gives the types the DoenetML gives
-doenetML: <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/></p><point extend="$a.currentResponses.ti"/>
+doenetML: <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <math extend="$a.submittedResponses.mi"/></p><point extend="$a.currentResponses.ti"/><point extend="$a.submittedResponses.ti"/>
 expect:
-    shows: "[answer] ＿ ⟦e0065⟧"
+    shows: "[answer] ＿ ＿ ⟦e0065⟧ ⟦e0065⟧"
     diagnostics:
-        - level: error
-          marks: <point extend="$a.currentResponses.ti"/>
-          code: doenet-e0065
+        - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+        - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
 steps:
     - do: typeMath
       name: mi
       value: x
       expect:
-          shows: "[answer] x ⟦e0065⟧"
+          shows: "[answer] x ＿ ⟦e0065⟧ ⟦e0065⟧"
           diagnostics:
-              - level: error
-                marks: <point extend="$a.currentResponses.ti"/>
-                code: doenet-e0065
+              - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+              - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
+    - do: typeText
+      name: ti
+      value: hi
+      expect:
+          diagnostics:
+              - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+              - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
+    - do: submit
+      name: a
+      expect:
+          shows: "[answer] x x ⟦e0065⟧ ⟦e0065⟧"
+          diagnostics:
+              - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+              - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
     - do: reload
       expect:
-          shows: "[answer] x ⟦e0065⟧"
+          shows: "[answer] x x ⟦e0065⟧ ⟦e0065⟧"
           diagnostics:
-              - level: error
-                marks: <point extend="$a.currentResponses.ti"/>
-                code: doenet-e0065
+              - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+              - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
 ```
 
 ### TYPES-2.5: a type, tag or property named in an attribute is written literally
