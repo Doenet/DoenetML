@@ -629,12 +629,6 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[true]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the change lands on the source"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ---
