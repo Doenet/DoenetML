@@ -618,9 +618,11 @@ each is written in (`1+2x+x^2` matches `x^2+2x+1`), in any notation a math reads
 (`cbrt(-2)`, `(-2)^(1/3)`, `nthroot(-2,3)`, `\sqrt[3]{-2}` in LaTeX and `-1.2599…` are one
 number). Texts compare as texts
 (`boolean.compare-text`, answer.text-response), and lists entry by entry (`boolean.lists`,
-ANSWERS-1.8). Content that doesn't read as a math (`x^`, with nothing after the `^`) is a blank,
-which matches nothing, under any setting (VALUES-1.3): a warning at load, as for a `<math>` written
-so (`boolean.written-blanks`).
+ANSWERS-1.8). Content with an operator missing its operand (`x^`, with nothing after the `^`)
+holds a blank (`math.display-blanks`), which equals nothing (VALUES-1.3), so no response matches it,
+with `symbolicEquality` or without; only `matchBlanks` lets `x^` typed match it
+(`boolean.match-blanks`). It is a warning at load, as for a `<math>` written so
+(`boolean.written-blanks`).
 
 
 ```yaml case
@@ -644,28 +646,34 @@ steps:
 ```
 
 ```yaml case
-name: content that doesn't read as a math matches nothing, with a warning
+name: content with an operator missing its operand matches nothing but itself under matchBlanks, with a warning
 doenetML: |
     <answer name="a">x^</answer>
     <answer name="b" symbolicEquality>x^</answer>
     <answer name="c">x^2</answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+    <answer name="d" matchBlanks>x^</answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
 expect:
-    shows: "[answer] [answer] [answer] 0 0 0"
+    shows: "[answer] [answer] [answer] [answer] 0 0 0 0"
     diagnostics:
         - { level: warning, marks: <answer name="a">x^</answer> }
         - { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }
+        - { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }
 steps:
     - { do: typeMath, name: a, value: "x^", expect: {} }
     - { do: typeMath, name: b, value: "x^", expect: {} }
     - { do: typeMath, name: c, value: "x^2", expect: {} }
+    - { do: typeMath, name: d, value: "x^", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 0 1" } }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 1 1" } }
     - { do: typeMath, name: a, value: "x^2", expect: {} }
     - { do: typeMath, name: b, value: "x^2", expect: {} }
+    - { do: typeMath, name: d, value: "x^2", expect: {} }
     - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] [answer] 0 0 1" } }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 1 0" } }
 expectedFailures:
     js:
         ref: "#3509"
@@ -673,6 +681,7 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<answer name=\"a\">x^</answer>'
             - 'after the load: no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
+            - 'after the load: no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
     cells:
         ref: "#3700"
         reason: "the answers are refused: cells-bad-math"
@@ -680,8 +689,10 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<answer name=\"a\">x^</answer>'
             - 'after the load: no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
+            - 'after the load: no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
             - 'unexpected error cells-bad-math at "<answer name=\"a\">x^</answer>'
             - 'unexpected error cells-bad-math at "<answer name=\"b\" symbolicEquality>x^</'
+            - 'unexpected error cells-bad-math at "<answer name=\"d\" matchBlanks>x^</'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
@@ -2594,7 +2605,7 @@ matches, times the award's `credit`:
   (ANSWERS-1.6).
 - **An interval** earns half for each end it matches when its brackets are the interval's (`(3,2)`
   earns 1/2 of `(1,2)`); one with other brackets, one whose ends are the award's swapped (`[2,1)`
-against `[1,2)`), and a lone number earn nothing.
+  against `[1,2)`), and a lone number earn nothing.
 - **A list of tuples, vectors or intervals** earns the part of its entries matched, each entry
   compared whole: partial credit and `unorderedCompare` don't reach inside an entry.
 - **Conditions joined with `and`** earn the mean of their parts' credit, each part its own partial
@@ -4084,6 +4095,41 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - "after step 4 (submit): shows"
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
+```
+
+```yaml case
+principle: [VALUES-1.4, VALUES-1.3]
+name: a blank credit counts as 0, and a boolean credit as 1 or 0
+doenetML: |
+    <setup><math name="z">()</math></setup><boolean name="b">true</boolean><boolean name="bm">not $z</boolean>
+    <answer name="a1"><award credit="$z"><when>true</when></award></answer>
+    <answer name="a2"><award credit="$bm"><when>true</when></award></answer>
+    <answer name="a3"><award credit="$b"><when>true</when></award></answer>
+    <answer name="a4"><award><when>true</when></award></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved</p>
+expect:
+    shows: "true true [answer] [answer] [answer] [answer] 0 0 0 0"
+    diagnostics:
+        - { level: warning, marks: $z }
+steps:
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: { shows: "true true [answer] [answer] [answer] [answer] 0 1 1 1" } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "the warning marks the whole <boolean>"
+        fails:
+            - 'after the load: no warning at "$z'
+            - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
+    cells:
+        ref: "#3701"
+        reason: "a blank credit is a blank, and credit shows before any submission (#3009); the warning comes again after a submission"
+        fails:
+            - "after the load: shows"
+            - 'unexpected warning doenet-w0203 at "$z'
+            - "after step 4 (submit): shows"
 ```
 
 ## C. Responses and submission

@@ -672,41 +672,6 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point name=\"P\">$mi</point>"'
 ```
 
-```yaml case
-principle: VALUES-1.4
-name: a blank credit counts as 0, and a boolean credit as 1 or 0
-doenetML: |
-    <setup><math name="z">()</math></setup><boolean name="b">true</boolean><boolean name="bm">not $z</boolean>
-    <answer name="a1"><award credit="$z"><when>true</when></award></answer>
-    <answer name="a2"><award credit="$bm"><when>true</when></award></answer>
-    <answer name="a3"><award credit="$b"><when>true</when></award></answer>
-    <answer name="a4"><award><when>true</when></award></answer>
-    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved</p>
-expect:
-    shows: "true true [answer] [answer] [answer] [answer] 0 0 0 0"
-    diagnostics:
-        - { level: warning, marks: $z }
-steps:
-    - { do: submit, name: a1, expect: {} }
-    - { do: submit, name: a2, expect: {} }
-    - { do: submit, name: a3, expect: {} }
-    - { do: submit, name: a4, expect: { shows: "true true [answer] [answer] [answer] [answer] 0 1 1 1" } }
-expectedFailures:
-    js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
-        fails:
-            - 'after the load: no warning at "$z'
-            - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
-    cells:
-        ref: "#3701"
-        reason: "a blank credit is a blank, and credit shows before any submission (#3009); the warning comes again after a submission"
-        fails:
-            - "after the load: shows"
-            - 'unexpected warning doenet-w0203 at "$z'
-            - "after step 4 (submit): shows"
-```
-
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false
 
 **Rule.** A blank never equals anything: a value, another blank, or itself. A comparison with a
