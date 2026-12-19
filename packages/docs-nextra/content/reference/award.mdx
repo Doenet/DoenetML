@@ -619,7 +619,7 @@ text is delivered through the answer's `feedbacks` property, so the
 </graph>
 
 <answer name="ans">
-  <award referencesAreResponses="$P">
+  <award referencesAreResponses="$P.x $P.y">
     <when>
       $P.x > $threshold
       and $P.y > $threshold
@@ -627,15 +627,20 @@ text is delivered through the answer's `feedbacks` property, so the
   </award>
 </answer>
 
-<p>Responses recorded as data:
-$ans.submittedResponses
+<p>Number of responses recorded as data:
+$ans.numResponses
 </p>
+```
+
+```yaml expect
+expect: { shows: "6 Move the point so its coordinates are larger than 6. [graph: point] [answer] Number of responses recorded as data: 2" }
 ```
 
 If an `<answer>{:dn}` has an embedded input field, then Doenet knows that input is the user's response.  
 Absent such input, Doenet will guess that any value copied into an award is the user's response.  
-One way to tell Doenet what is the user's response is by setting the `referencesAreResponses` to names of components. 
-Then any values copied into the `<award>{:dn}` from those components will be considered the user's response.
+One way to tell Doenet what is the user's response is by setting `referencesAreResponses` to references written in the
+award. Then only those references in the `<award>{:dn}` will be considered the user's response: here `$P.x` and `$P.y`,
+but not `$threshold`.
 
 
 
