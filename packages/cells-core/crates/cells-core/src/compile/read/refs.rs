@@ -1037,8 +1037,28 @@ impl<'a> SourceReader<'a> {
                             if i + 1 != parts.len() {
                                 return Err(Error::PathTooDeep(display.to_string()));
                             }
+                            // A number or a boolean is a sequence of one: a
+                            // literal index past it names nothing, an error
+                            // at load (NAMES-1.3, DIAGNOSTICS-2.7).
+                            let scalar = component_type
+                                .prop_type(name)
+                                .and_then(|pt| pt.value_kind())
+                                .is_some_and(|k| {
+                                    matches!(k, ValueKind::Number | ValueKind::Boolean)
+                                });
                             for expr in d.part_indices(part) {
                                 let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                                if scalar
+                                    && let Some(entry) = index.constant_value()
+                                    && index.entry_in(1).is_none()
+                                {
+                                    return Err(Error::NoEntry {
+                                        display: display.to_string(),
+                                        entry,
+                                        referent: format!("${}.{name}", self.elem_label(cur_t, e)),
+                                        has: "has 1 entry".into(),
+                                    });
+                                }
                                 entries.push(EntryIndex {
                                     index,
                                     width: EntryIndex::IN_HANDLE,
@@ -1092,6 +1112,17 @@ impl<'a> SourceReader<'a> {
                                 &mut entries,
                             )?);
                             break;
+                        }
+                        // A scalar written as one has no coordinates
+                        // (LISTS-1.3, #3241): `$m.x` of `x+1` names nothing.
+                        if sel.is_none()
+                            && named_entry(name).is_some()
+                            && self.holds_scalar(cur_t, e)
+                        {
+                            return Err(Error::UnknownProp {
+                                name: self.elem_label(cur_t, e),
+                                prop: name.into(),
+                            });
                         }
                         if sel.is_none()
                             && let Some(hsel) = component_type.handle_sel()
@@ -1826,6 +1857,46 @@ impl<'a> SourceReader<'a> {
         expr::tuple_entries(mt.tokens())
             .map(|entries| entries.len())
             .filter(|&n| crate::components::values::math::holds_entries(n))
+    }
+
+    /// Whether element `e` of template `t` holds a scalar written as one:
+    /// a math that holds its entries, whose content is literal text read
+    /// as one value with no comma, no bracket that opens a value with
+    /// entries and no reference, so no value it takes has coordinates.
+    fn holds_scalar(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        if el.node == NodeId::NONE
+            || el.cloned
+            || el.extend.is_some()
+            || el.component_type != el.planned_as
+            || el.component_type.resolve_prop("entries").is_none()
+        {
+            return false;
+        }
+        let d = self.dast;
+        let children = d.children(el.node);
+        if children.is_empty()
+            || d.attr_peek(el.node, "format").is_some()
+            || children
+                .iter()
+                .any(|&c| d.kind(c) != crate::dast::NodeKind::Text)
+        {
+            return false;
+        }
+        let Ok(mt) = self.math_text(children) else {
+            return false;
+        };
+        !mt.tokens().is_empty()
+            && mt.tokens().iter().all(|tok| {
+                !matches!(
+                    tok,
+                    Token::Comma
+                        | Token::Cell(_)
+                        | Token::Open(_)
+                        | Token::Close(_)
+                        | Token::Opaque(_)
+                )
+            })
     }
 
     /// An entry of the entries element `e` of template `t` holds, by

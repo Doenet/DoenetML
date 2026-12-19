@@ -416,12 +416,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$m.x"'
-    cells:
-        ref: "#3241"
-        reason: "`$m.x` is the whole value, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$m.x"'
 ```
 
 ```yaml case
