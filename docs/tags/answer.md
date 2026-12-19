@@ -72,6 +72,7 @@ steps:
       name: g
       value: x+y
       expect:
+          shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0"
           references:
               - { ref: $g.currentResponse, value: x+y }
               - { ref: $g.numSubmissions, value: 0 }
@@ -235,7 +236,7 @@ steps:
     - { do: typeText, name: a, value: hello there, expect: {} }
     - { do: typeText, name: b, value: hello there, expect: {} }
     - { do: typeText, name: c, value: hello there, expect: {} }
-    - { do: typeText, name: d, value: hellothere, expect: {} }
+    - { do: typeText, name: d, value: hello there, expect: {} }
     - { do: typeText, name: e, value: hello there, expect: {} }
     - { do: typeText, name: f, value: hello there, expect: {} }
     - { do: typeText, name: g, value: hello there, expect: {} }
@@ -247,7 +248,9 @@ steps:
     - { do: submit, name: f, expect: {} }
     - do: submit
       name: g
-      expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1 1 1" }
+      expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 1" }
+    - { do: typeText, name: d, value: hellothere, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1 1 1" } }
 expectedFailures:
     cells:
         ref: "#3666"
@@ -391,7 +394,8 @@ expectedFailures:
 is read (VALUES-2.10): spaces at its ends are dropped and each run of spaces is one space, so
 ` hello there ` and `hello  there` both match `hello there`, the award's own spaces read the same
 way. Spaces aren't added or taken away inside it: `hellothere` doesn't match `hello there`. What the
-reader typed is kept in the input and the response as typed (#3624).
+reader typed is kept in the input and the response as typed (#3624). An answer written
+`expanded`, whose text input spans the width available, compares the same way.
 
 ```yaml case
 name: spaces at the ends, and runs of spaces, don't change a text response's credit
@@ -399,31 +403,26 @@ doenetML: |
     <answer name="a" type="text">hello there</answer>
     <answer name="b"><award><text>  hello there </text></award></answer>
     <answer name="c" type="text"><award>  hello there </award></answer>
-    <answer name="d" type="text" expanded>hello there</answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] 0 0 0" }
 steps:
     - { do: typeText, name: a, value: " hello there ", expect: {} }
     - { do: typeText, name: b, value: "hello  there", expect: {} }
     - { do: typeText, name: c, value: hello there, expect: {} }
-    - { do: typeText, name: d, value: "hello  there", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: {} }
     - do: submit
-      name: d
+      name: c
       expect:
-          shows: "[answer] [answer] [answer] [answer] 1 1 1 1"
+          shows: "[answer] [answer] [answer] 1 1 1"
           references:
               - { ref: $a.submittedResponse, value: " hello there " }
     - { do: typeText, name: a, value: hellothere, expect: {} }
     - { do: typeText, name: b, value: hellothere, expect: {} }
     - { do: typeText, name: c, value: hellothere, expect: {} }
-    - { do: typeText, name: d, value: hellothere, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: {} }
-    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" } }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 0 0" } }
 expectedFailures:
     cells:
         ref: "#3665"
@@ -431,8 +430,25 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<answer name=\"b\"><award><text>  hello'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" type=\"text\"'
             - 'after step 2 (typeText): Error: the cells bridge has no renderer action _error.'
+```
+
+```yaml case
+name: an expanded text answer compares the same
+doenetML: <answer name="d" type="text" expanded>hello there</answer><p>$d.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeText, name: d, value: "hello  there", expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] 1" } }
+    - { do: typeText, name: d, value: hellothere, expect: {} }
+    - { do: submit, name: d, expect: { shows: "[answer] 0" } }
+expectedFailures:
+    cells:
+        ref: "#2991"
+        reason: "expanded is not read on an <answer>: an error beside it, which the answer otherwise ignores"
+        fails:
+            - 'shows'
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"d\" type=\"text\" expanded>'
 ```
 
 ### answer.text-list: an award holding a list of texts compares with a list of texts typed
@@ -444,7 +460,7 @@ maths compares with a `<mathInput list>` (ANSWERS-1.8): the answer adds a `<text
 split at spaces (#3585), and the list is compared entry by entry, in order unless told otherwise,
 with per-entry credit under `matchPartial`. Each entry is compared as a text response is
 (answer.text-response). Two texts compared in a `<when>` as lists of texts are compared the same
-way.
+way, each text one entry, a comma in it kept.
 
 ```yaml case
 name: a list of texts as the answer's content or an award's compares entry by entry
@@ -489,6 +505,13 @@ steps:
     - { do: typeText, name: ti2, value: " there ", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[hello] [there] [answer] [answer] 1 1" } }
+    - { do: typeText, name: ti1, value: "hello,there", expect: {} }
+    - { do: typeText, name: ti2, value: "", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[hello,there] [] [answer] [answer] 0 0" } }
+    - { do: typeText, name: ti1, value: there, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[there] [] [answer] [answer] 0.5 0.5" } }
 expectedFailures:
     cells:
         ref: "#3668"
@@ -544,7 +567,7 @@ label, as with any input the answer adds (ANSWERS-1.7); a `<shortDescription>` d
 `<choice>` and `<choiceInput>` do is their own spec's.
 
 ```yaml case
-name: choices with a label make a labeled choice input
+name: the label of an answer with choices is the answer's label
 doenetML: |
     <answer name="a">
         <label>Which animal is a canine?</label>
