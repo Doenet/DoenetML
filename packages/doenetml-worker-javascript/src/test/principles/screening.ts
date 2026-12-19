@@ -35,14 +35,15 @@
  *
  * The tests of a file are read from its source with the TypeScript parser,
  * not run: an `it(…)` or `test(…)` call (`it.skip(…)` and the like
- * included), and an `it.each(table)(…)` or `test.each(table)(…)` call as
- * one test, with its line, its name and its tags, the ids given to
+ * included), and an `it.each(table)(…)`, `test.for(table)(…)` or
+ * `it.skipIf(condition)(…)` call as one test, with its line, its name and its tags, the ids given to
  * `principle(…)` and the strings written beside it in `tags`.
  *
  * A name is a string's text, or, for a template with substitutions, the
  * template's source between its backticks, `${…}` kept as written
- * (`sourceText`). Tags written as a `const` of the file (`DIAG4.tags`) are
- * read through it; tags written any other way are compared as written.
+ * (`sourceText`). Tags written as a `const` of the file (`DIAG4.tags`),
+ * whose name the file binds nowhere else, are read through it; tags written
+ * any other way are compared as written.
  */
 import path from "node:path";
 import ts from "typescript";
@@ -285,23 +286,38 @@ function bare(node: ts.Expression): ts.Expression {
     return node;
 }
 
-/** The `const` declarations of a file with an initializer, by name; a name
- * declared more than once is left out. */
+/** The `const` declarations of a file with an initializer, by name. A name
+ * the file binds anywhere else too (another declaration, in any scope, a
+ * loop's `const`, a parameter, a destructured name, a function, a class or
+ * an import) is left out, since a use of it may not be the `const`. */
 function constsOf(sf: ts.SourceFile): Map<string, ts.Expression> {
     const consts = new Map<string, ts.Expression | null>();
+    function bind(name: ts.Node | undefined, value: ts.Expression | null) {
+        if (name === undefined || !ts.isIdentifier(name)) return;
+        consts.set(name.text, consts.has(name.text) ? null : value);
+    }
     function visit(node: ts.Node) {
-        if (
-            ts.isVariableDeclarationList(node) &&
-            node.flags & ts.NodeFlags.Const
+        if (ts.isVariableDeclaration(node)) {
+            const isConst =
+                ts.isVariableDeclarationList(node.parent) &&
+                (node.parent.flags & ts.NodeFlags.Const) !== 0;
+            bind(
+                node.name,
+                isConst && node.initializer ? node.initializer : null,
+            );
+        } else if (
+            ts.isParameter(node) ||
+            ts.isBindingElement(node) ||
+            ts.isFunctionDeclaration(node) ||
+            ts.isFunctionExpression(node) ||
+            ts.isClassDeclaration(node) ||
+            ts.isClassExpression(node) ||
+            ts.isImportClause(node) ||
+            ts.isImportSpecifier(node) ||
+            ts.isNamespaceImport(node) ||
+            ts.isImportEqualsDeclaration(node)
         ) {
-            for (const d of node.declarations) {
-                if (ts.isIdentifier(d.name) && d.initializer) {
-                    consts.set(
-                        d.name.text,
-                        consts.has(d.name.text) ? null : d.initializer,
-                    );
-                }
-            }
+            bind(node.name, null);
         }
         ts.forEachChild(node, visit);
     }
@@ -401,7 +417,8 @@ function tagsOf(
     sf: ts.SourceFile,
     consts: Map<string, ts.Expression>,
 ): ScreenedTest["tags"] {
-    if (options === undefined) return [];
+    // A number there is a timeout (`it(name, 1000, fn)`), not options.
+    if (options === undefined || ts.isNumericLiteral(options)) return [];
     const asWritten = (node: ts.Node) => ({ asWritten: sourceText(node, sf) });
     /** The `tags` of an object: the value, none (null), or unreadable. */
     function tagsIn(
@@ -437,8 +454,13 @@ function tagsOf(
     return tagsValue(value, consts) ?? asWritten(value);
 }
 
+/** The modifiers of `it` that make a test from an argument
+ * (`it.each(table)`, `it.skipIf(condition)`): the call they return is the
+ * test. */
+const TEST_MAKERS = ["each", "for", "skipIf", "runIf"];
+
 /** Whether `callee` is `it`, `test`, or one of their modifiers
- * (`it.skip`, `test.fails`), but not `it.each`. */
+ * (`it.skip`, `test.fails`), but not a maker (`it.each`). */
 function isTestCallee(callee: ts.Expression): boolean {
     if (ts.isIdentifier(callee)) {
         return callee.text === "it" || callee.text === "test";
@@ -448,24 +470,24 @@ function isTestCallee(callee: ts.Expression): boolean {
         ts.isIdentifier(callee.expression) &&
         (callee.expression.text === "it" ||
             callee.expression.text === "test") &&
-        callee.name.text !== "each"
+        !TEST_MAKERS.includes(callee.name.text)
     );
 }
 
-/** Whether `callee` is `it.each(table)` or `test.each(table)` (or
- * `it.skip.each(table)`, or with a tagged template table), whose call is
- * one test. */
+/** Whether `callee` is a maker's call, `it.each(table)`, `test.for(table)`
+ * or `it.skipIf(condition)` (or `it.skip.each(table)`, or with a tagged
+ * template table), whose own call is one test. */
 function isEachCallee(callee: ts.Expression): boolean {
-    const each = ts.isCallExpression(callee)
+    const maker = ts.isCallExpression(callee)
         ? callee.expression
         : ts.isTaggedTemplateExpression(callee)
           ? callee.tag
           : undefined;
     return (
-        each !== undefined &&
-        ts.isPropertyAccessExpression(each) &&
-        each.name.text === "each" &&
-        isTestCallee(each.expression)
+        maker !== undefined &&
+        ts.isPropertyAccessExpression(maker) &&
+        TEST_MAKERS.includes(maker.name.text) &&
+        isTestCallee(maker.expression)
     );
 }
 
@@ -522,8 +544,16 @@ export function testsInSource(
 /** What a "Where" cell names: its code spans, sorted by what they are, and
  * the issues written outside them. */
 export function namesInWhere(where: string) {
-    const spans = [...where.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-    const outside = where.replace(/`[^`]*`/g, "");
+    // A code span opens and closes with the same number of backticks, so a
+    // test name with a backtick in it is written in ``…`` (one space inside
+    // each end, as markdown strips, when the name starts or ends with one).
+    const codeSpan = /(?<!`)(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g;
+    const spans = [...where.matchAll(codeSpan)].map((m) =>
+        /^ [\s\S]* $/.test(m[2]) && m[2].trim() !== ""
+            ? m[2].slice(1, -1)
+            : m[2],
+    );
+    const outside = where.replace(codeSpan, "");
     const idPattern = String.raw`[A-Z]+-[12]\.\d+|[a-z][A-Za-z0-9]*\.[a-z0-9]+(?:-[a-z0-9]+)*`;
     const caseRef = new RegExp(`^(${idPattern}): (.+)$`);
     const idRef = new RegExp(`^(${idPattern})$`);

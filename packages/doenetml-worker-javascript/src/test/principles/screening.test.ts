@@ -233,6 +233,13 @@ describe("The screening check (fixtures)", () => {
             '    it("by the loop", { tags: t ? [] : ["internal"] }, async () => {});', // 25
             "}", // 26
             "it.skip.each([1])(`each ${1}`, async () => {});", // 27
+            'it.skipIf(false)("when not skipped", async () => {});', // 28
+            'test.for([1])("for %s", async () => {});', // 29
+            'const OPTS = { tags: ["internal"] };', // 30
+            "function f(OPTS) {", // 31
+            '    it("options named like a const", OPTS, async () => {});', // 32
+            "}", // 33
+            'it("the template again", async () => {}, 1000);', // 34
         ].join("\n");
         const rows = {
             13: '| 13 | made ${t === 1 ? `"${t}"` : t \\|\\| "none"} | open: unstated, checkable now |  | why | internal |',
@@ -240,6 +247,10 @@ describe("The screening check (fixtures)", () => {
             23: "| 23 | through a const | principle case | `ALPHA-1.1: alpha holds` | why | ALPHA-1.1 |",
             25: '| 25 | by the loop | open: unstated, checkable now |  | why | t ? [] : ["internal"] |',
             27: "| 27 | each ${1} | open: unstated, checkable now |  | why |  |",
+            28: "| 28 | when not skipped | open: unstated, checkable now |  | why |  |",
+            29: "| 29 | for %s | open: unstated, checkable now |  | why |  |",
+            32: "| 32 | options named like a const | open: unstated, checkable now |  | why | OPTS |",
+            34: '| 34 | the template again | duplicate | `` 13: made ${t === 1 ? `"${t}"` : t \\|\\| "none"} `` | why |  |',
         };
         function check(
             changed: Partial<Record<keyof typeof rows, string | null>> = {},
@@ -271,7 +282,16 @@ describe("The screening check (fixtures)", () => {
                     tags: { asWritten: 't ? [] : ["internal"]' },
                 },
                 { line: 27, name: "each ${1}", tags: [] },
+                { line: 28, name: "when not skipped", tags: [] },
+                { line: 29, name: "for %s", tags: [] },
+                {
+                    line: 32,
+                    name: "options named like a const",
+                    tags: { asWritten: "OPTS" },
+                },
+                { line: 34, name: "the template again", tags: [] },
             ]);
+            expect(testsInSource(more, testFile).unnamed).eqls([]);
         });
 
         it("passes them listed as written", () => {
@@ -303,6 +323,10 @@ describe("The screening check (fixtures)", () => {
             expect(check({ 27: null })).eqls([
                 'thing.test.ts:27: the test "each ${1}" isn\'t listed in thing.md',
             ]);
+            expect(check({ 28: null, 29: null })).eqls([
+                'thing.test.ts:28: the test "when not skipped" isn\'t listed in thing.md',
+                'thing.test.ts:29: the test "for %s" isn\'t listed in thing.md',
+            ]);
         });
 
         it("compares an it.each test's tags, and tags read through a const", () => {
@@ -320,6 +344,26 @@ describe("The screening check (fixtures)", () => {
             ).toMatch(
                 /"Tagged with" is "DIAG.tags", but the test is tagged "ALPHA-1.1"/,
             );
+        });
+
+        it("names a template test in a code span of two backticks", () => {
+            expect(
+                check({
+                    34: "| 34 | the template again | duplicate | `13: made ${t}` | why |  |",
+                }),
+            ).eqls([
+                'thing.md:23 (line 34, "the template again"): no test "made ${t}" starts on line 13',
+            ]);
+        });
+
+        it("doesn't read a name the file binds again through its const", () => {
+            expect(
+                check({
+                    32: "| 32 | options named like a const | open: unstated, checkable now |  | why | internal |",
+                }),
+            ).eqls([
+                'thing.md:22 (line 32, "options named like a const"): "Tagged with" is "internal", but the test\'s tags can\'t be read, so it is the expression as written: "OPTS"',
+            ]);
         });
 
         it("compares tags it can't read as the expression written", () => {

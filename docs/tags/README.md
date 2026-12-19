@@ -247,8 +247,8 @@ Its header names the test files it covers, as a list of links after a `**Covers:
 ```
 
 Each covered file has a section, a `##` heading that is the same link, and under it a table with
-one row per test of the file, by the line its `it(` is on (for an `it.each(table)(…)`, the line
-its `it.each(` is on):
+one row per test of the file, by the line its `it(` is on (for an `it.each(table)(…)` or an
+`it.skipIf(condition)(…)`, the line its `it.each(` or `it.skipIf(` is on):
 
 ```markdown
 | Line | Test | Sorted as | Where | Why | Tagged with |
@@ -260,8 +260,10 @@ its `it.each(` is on):
   - a string: its text;
   - a template with substitutions, as a loop's test has: its source between the backticks,
     `${…}` kept as written;
-  - an `it.each(table)(name, …)` or `test.each`: one row for the whole `each`, whose name is
-    `name` as written, a string with its `%s` or `$var` placeholders, or a template as above.
+  - an `it.each(table)(name, …)` (or `test.each`, `it.skip.each`, `test.for`, or with a tagged
+    template table): one row for the whole `each`, whose name is `name` as written, a string with
+    its `%s` or `$var` placeholders, or a template as above;
+  - an `it.skipIf(condition)(name, …)` or `it.runIf`: `name`, as for an `it(`.
 
   A line break in the source, with the indentation around it, is written as one space, and a `|`
   as `\|`, so the row stays one row. The loop at `answer.test.ts:5647`, whose name is
@@ -277,7 +279,9 @@ its `it.each(` is on):
   its name (`` `point.coordinates: a reference to another point's coordinates` ``, or
   `` `INTERACTION-2.4: a drag writing one value twice: the first write wins` ``); a principle or a
   tag statement, by its id (`` `INTERACTION-1.6` ``, `` `point.constraints` ``); another test of the file, by its line and name
-  (`` `3411: point constrained to union of lines and attracted to intersections` ``); a format
+  (`` `3411: point constrained to union of lines and attracted to intersections` ``, or, for a name
+  with a backtick in it, in a code span of two backticks with a space inside each end:
+  ``` `` 5647: flag ${typeof flagValue === "string" ? `"${flagValue}"` : String(flagValue)} means no cap `` ```); a format
   feature from the list below; another spec (`` `<graph>` ``); an issue, written as `#3284`. It may
   name more, such as the cases that check the rest of a test that is open.
 - **Why** says, in words, what the test checks and why it is sorted so.
@@ -357,7 +361,8 @@ A test's tags are read from its options (the argument after its name, an `it.eac
 the `tags` written there, or in an object spread into them, the last one written winning
 (`{ ...DIAG4, tags: DIAG4.tags }`). The tags are `principle(…)` with ids written as strings, and
 strings beside it in an array. A name in either, or the options themselves, may be a `const` of
-the same file, or a property written in one (`DIAG4.tags`, with
+the same file whose name the file binds nowhere else (not as another variable, in any scope, a
+loop's `const`, a parameter or an import), or a property written in one (`DIAG4.tags`, with
 `const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") }`), and is read through it. Tags written any
 other way (`listType === "intervalList" ? [] : ["internal"]`) aren't read: the row's "Tagged with"
 is then the `tags` value as written (or the options, when no `tags` can be found in them), in the
