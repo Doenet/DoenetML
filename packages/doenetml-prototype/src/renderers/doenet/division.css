@@ -15,12 +15,12 @@
     }
 
     .division.boxed {
-        &[open] > .summary .heading,
-        &[open] > .heading,
+        &.open > .summary .heading,
+        &.open > .heading,
         &:not(.collapsible) > .heading {
             @apply border-black border-b-2;
         }
-        &.collapsible:not([open]) {
+        &.collapsible:not(.open) {
             > .summary .heading,
             > .heading {
                 @apply border-gray-300 border-b-2 rounded-b-md;
@@ -46,7 +46,7 @@
             margin-bottom: 0.3em;
             margin-left: -0.3em;
         }
-        &[open] > summary .heading::before {
+        &.open > summary .heading::before {
             transform: rotate(45deg);
         }
 
@@ -55,7 +55,7 @@
             @apply text-gray-700 float-right;
             content: "(click to open)";
         }
-        &[open] > .summary .heading::after {
+        &.open > .summary .heading::after {
             content: "(click to close)";
         }
     }

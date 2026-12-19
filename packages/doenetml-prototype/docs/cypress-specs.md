@@ -316,6 +316,12 @@ reload/host cases, which move to family 7.
    - **Started** in `test-cypress/cypress/e2e/prototype/hintTag.cy.js`: hints with and
      without a title (the hint's heading draws its title, sent as a section's is). The copied
      hint's case needs qualified names (#3352); the read-only case is the host's (family 7).
+   - **Started** in `test-cypress/cypress/e2e/prototype/disclosureTag.cy.js`: five cases of
+     `accessibility/disclosureToggleAccessibility.cy.js` (a collapsible section, its heading box,
+     an aside, a solution, a host page's button styles). Their toggles are native buttons with
+     `aria-expanded` and `aria-controls`, as in `DoenetViewer`. The hint's cases follow its title
+     (#3594); a collapsible list item and MathJax out of a control's tab order are not in the
+     prototype yet.
    - Specs:
      - `tagSpecific/booleaninput.cy.js`, about 8
      - `tagSpecific/choiceinput.cy.js`, about 20
