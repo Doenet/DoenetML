@@ -117,7 +117,6 @@ macro_rules! value_list {
                     rendered: true,
                 }
                 alternate_names {
-                    numValues: numComponents,
                     // A `<list>`'s count (LISTS-1.8).
                     numItems: numComponents,
                 }

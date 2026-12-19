@@ -17,7 +17,7 @@ component! {
     /// expression it names. `numRows`, `numColumns` and `matrixSize` are
     /// its size.
     tags: ["matrix"],
-    flags: [copyable],
+    flags: [copyable, no_num_values],
     text: Math(expr, value),
     child_types { row: MatrixRow, column: MatrixColumn }
     extend_value: Expr(extended),
@@ -52,7 +52,7 @@ pub(crate) mod row {
         /// `<row>` under a `<matrix>`: a list of entries, one per piece
         /// of its text and per reference, as a `<mathList>`'s.
         tags: ["matrixRow"],
-        flags: [copyable, internal],
+        flags: [copyable, internal, no_num_values],
         default_prop: maths,
         props {
             numComponents: by_planner,
@@ -86,7 +86,7 @@ pub(crate) mod column {
     component! {
         /// `<column>` under a `<matrix>`: a list of entries, as a row's.
         tags: ["matrixColumn"],
-        flags: [copyable, internal],
+        flags: [copyable, internal, no_num_values],
         default_prop: maths,
         props {
             numComponents: by_planner,

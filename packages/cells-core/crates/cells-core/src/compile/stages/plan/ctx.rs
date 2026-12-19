@@ -818,7 +818,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 .iter()
                 .map(|d| d.name)
                 .chain(ty.def().combined_props.iter().map(|(n, _)| *n))
-                .chain(ty.def().alternate_names.iter().map(|(n, _)| *n))
+                .chain(ty.alternate_names().map(|(n, _)| n))
                 .find(|n| n.eq_ignore_ascii_case(name))?;
             ty.resolve_prop(spelled)
         })?;

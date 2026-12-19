@@ -28,9 +28,6 @@ component! {
         values: number of Number, entries: children,
         rendered: true,
     }
-    alternate_names {
-        numValues: numComponents,
-    }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
     attributes {

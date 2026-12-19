@@ -50,9 +50,6 @@ component! {
         live: numComponents,
         sequences: [categories],
     }
-    alternate_names {
-        numValues: numComponents,
-    }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
     attributes {
