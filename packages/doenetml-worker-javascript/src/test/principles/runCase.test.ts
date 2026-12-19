@@ -587,6 +587,18 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 ).toMatch(
                     /^after step 1 \(choose\): Error: the choice input "ci" draws no choices/,
                 );
+                // a hidden choice, which only the JavaScript core draws
+                // hidden (the cells core refuses `hide` on a choice, #3693)
+                if (core === "js") {
+                    expect(
+                        await step(
+                            '<choiceInput name="ci"><choice>cat</choice><choice hide>dog</choice></choiceInput>',
+                            { text: "dog" },
+                        ),
+                    ).toMatch(
+                        /^after step 1 \(choose\): Error: choice 2 of "ci" is hidden: a reader can't choose it/,
+                    );
+                }
             });
 
             it("several choices chosen, in the order the renderer sends them", async () => {

@@ -2654,11 +2654,13 @@ name: a choice input's label is its label child, or its name with labelIsName, a
 doenetML: |
     <choiceInput name="ci" inline><label>Select an option</label><choice>Yes</choice><choice>No</choice></choiceInput>
     <choiceInput name="cx" extend="$ci"/>
+    <choiceInput name="cy"><choice>Yes</choice><choice>No</choice><label>Select another option</label></choiceInput>
     <choiceInput name="color" labelIsName><choice>red</choice><choice>blue</choice></choiceInput>
 expect:
     references:
         - { ref: $ci.label, value: Select an option }
         - { ref: $cx.label, value: Select an option }
+        - { ref: $cy.label, value: Select another option }
         - { ref: $color.label, value: color }
 expectedFailures:
     cells:

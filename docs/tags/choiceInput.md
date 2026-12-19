@@ -68,9 +68,9 @@ doenetML: |
       <choice name="c2">dog</choice>
       <choice name="c3">monkey</choice>
     </choiceInput>
-    <p name="p">$ci|$ci.selectedValue|$ci.selectedIndex|$c1.selected $c2.selected $c3.selected</p>
+    <p name="p">$ci|$ci.selectedValue|$ci.selectedIndex|$ci.selectedValues|$ci.selectedIndices|$c1.selected $c2.selected $c3.selected</p>
 expect:
-    shows: "[] ＿|＿|＿|false false false"
+    shows: "[] ＿|＿|＿|||false false false"
     references:
         - { ref: $ci.inline, value: false }
         - { ref: $ci.shuffleOrder, value: false }
@@ -81,7 +81,7 @@ steps:
       name: ci
       text: cat
       expect:
-          shows: "[cat] cat|cat|1|true false false"
+          shows: "[cat] cat|cat|1|cat|1|true false false"
           references:
               - { ref: $ci.selectedValue, value: cat }
               - { ref: "$ci.selectedIndices[1]", value: 1 }
@@ -90,20 +90,20 @@ steps:
       name: ci
       text: monkey
       expect:
-          shows: "[monkey] monkey|monkey|3|false false true"
+          shows: "[monkey] monkey|monkey|3|monkey|3|false false true"
           references:
               - { ref: $ci.selectedIndex, value: 3 }
               - { ref: "$ci.selectedValues[1]", value: monkey }
     - do: choose
       name: ci
       index: 2
-      expect: { shows: "[dog] dog|dog|2|false true false" }
+      expect: { shows: "[dog] dog|dog|2|dog|2|false true false" }
     - do: reload
-      expect: { shows: "[dog] dog|dog|2|false true false" }
+      expect: { shows: "[dog] dog|dog|2|dog|2|false true false" }
 expectedFailures:
     cells:
         ref: "#3722"
-        reason: "with nothing chosen, $ci and selectedValue are an empty text, not a blank; inline is not a property (#2995), nor are shuffleOrder and preserveLastChoice (#3690)"
+        reason: "with nothing chosen, $ci and selectedValue are an empty text, not a blank, and selectedValues and selectedIndices a blank (#3691); inline is not a property (#2995), nor are shuffleOrder and preserveLastChoice (#3690)"
         fails:
             - "after the load: shows"
             - "after the load: $ci.inline is"
@@ -201,8 +201,8 @@ expectedFailures:
 **Statement.** With `inline`, a choice input is drawn as a dropdown, which shows its `placeHolder`
 while nothing is chosen. Nothing else changes: the reader chooses the same way, it holds the same
 values, and everything said of a choice input holds of it. `$ci.inline` says which form it has,
-`false` where it isn't written (PROPERTIES-2.1). An extend may write its own `inline`, a dropdown of
-the source's choices or a list of buttons of a dropdown's (REFERENCES-1.5).
+`false` where it isn't written (PROPERTIES-2.1). An extend has its source's `inline`, or one it writes, a
+dropdown of the source's choices or a list of buttons of a dropdown's (REFERENCES-1.5).
 
 ```yaml case
 name: a dropdown chooses as a list of buttons does, and an extend may change the form
@@ -212,18 +212,19 @@ doenetML: |
       <choice>dog</choice>
     </choiceInput>
     <choiceInput name="cb" extend="$ci" inline="false"/>
-    <p name="p">$ci|$cb|$ci.inline $cb.inline</p>
+    <choiceInput name="cc" extend="$ci"/>
+    <p name="p">$ci|$cb|$ci.inline $cb.inline $cc.inline</p>
 expect:
-    shows: "[] [] ＿|＿|true false"
+    shows: "[] [] [] ＿|＿|true false true"
 steps:
     - do: choose
       name: ci
       text: dog
-      expect: { shows: "[dog] [dog] dog|dog|true false" }
+      expect: { shows: "[dog] [dog] [dog] dog|dog|true false true" }
     - do: choose
       name: cb
       text: cat
-      expect: { shows: "[cat] [cat] cat|cat|true false" }
+      expect: { shows: "[cat] [cat] [cat] cat|cat|true false true" }
 expectedFailures:
     cells:
         ref: "#3692"
@@ -232,9 +233,11 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$ci.inline"'
             - 'after the load: unexpected error cells-unknown-prop at "$cb.inline"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc.inline"'
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error cells-unknown-prop at "$ci.inline"'
             - 'after step 1 (choose): unexpected error cells-unknown-prop at "$cb.inline"'
+            - 'after step 1 (choose): unexpected error cells-unknown-prop at "$cc.inline"'
             - 'after step 2 (choose): Error: no choice of "cb" shows "cat": it shows []'
 ```
 
@@ -296,7 +299,7 @@ expectedFailures:
 
 **Statement.** With `shuffleOrder`, a choice input shows its choices in an order drawn from the
 document's variant (CHOICES-1.1), with `preserveLastChoice` all but the last, which stays last. The order is the
-same through a reload (SAVING-2.1), and an extend shows the same order (REFERENCES-1.3). A choice's
+same through a reload (SAVING-2.1), and an extend shows the same order, its `shuffleOrder` the source's (REFERENCES-1.3). A choice's
 place, `$ci.selectedIndex`, is where it is shown, and `$ci.choiceTexts` lists the choices' texts in
 the order shown. `$ci.shuffleOrder` and `$ci.preserveLastChoice` are the attributes' values, `false`
 where they aren't written (PROPERTIES-2.1).
@@ -319,6 +322,7 @@ expect:
     references:
         - { ref: $ci.shuffleOrder, value: true }
         - { ref: $ci.preserveLastChoice, value: false }
+        - { ref: $cx.shuffleOrder, value: true }
 steps:
     - do: choose
       name: ci
@@ -338,6 +342,7 @@ expectedFailures:
             - "after the load (variant 1): shows"
             - "after the load (variant 1): $ci.shuffleOrder is"
             - "after the load (variant 1): $ci.preserveLastChoice is"
+            - "after the load (variant 1): $cx.shuffleOrder is"
             - 'after the load (variant 1): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - 'after the load (variant 1): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 1 (choose) (variant 1): shows"
@@ -350,6 +355,7 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - "after the load (variant 2): $ci.shuffleOrder is"
             - "after the load (variant 2): $ci.preserveLastChoice is"
+            - "after the load (variant 2): $cx.shuffleOrder is"
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 1 (choose) (variant 2): shows"
@@ -362,6 +368,7 @@ expectedFailures:
             - "after the load (variant 3): shows"
             - "after the load (variant 3): $ci.shuffleOrder is"
             - "after the load (variant 3): $ci.preserveLastChoice is"
+            - "after the load (variant 3): $cx.shuffleOrder is"
             - 'after the load (variant 3): unexpected error cells-unknown-prop at "$ci.choiceTexts"'
             - 'after the load (variant 3): unexpected error cells-unknown-prop at "$cx.choiceTexts"'
             - "after step 1 (choose) (variant 3): shows"
@@ -1169,19 +1176,20 @@ doenetML: |
       <choice name="d1">The expression <conditionalContent><case condition="$d1.selected">factors</case><else>stays</else></conditionalContent></choice>
       <choice>other</choice>
     </choiceInput>
+    <p name="p">$c1.text</p>
 expect:
-    shows: "[] []"
+    shows: "[] [] false"
 steps:
     - do: choose
       name: ci
       index: 1
-      expect: { shows: "[true] []" }
+      expect: { shows: "[true] [] true" }
     - do: choose
       name: ci
       text: cat
-      expect: { shows: "[cat] []" }
+      expect: { shows: "[cat] [] false" }
     - do: choose
       name: cj
       index: 1
-      expect: { shows: "[cat] [The expression factors]" }
+      expect: { shows: "[cat] [The expression factors] false" }
 ```

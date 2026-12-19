@@ -1256,19 +1256,21 @@ doenetML: |
 expect: { shows: "[] [] false false" }
 steps:
     - do: choose
+      name: a
+      text: "Yes"
+      expect: { shows: "[Yes] [Yes] true false" }
+    - do: load
+      expect: { shows: "[] [] false false" }
+    - do: choose
       name: b
       text: "No"
       expect: { shows: "[No] [No] false true" }
-    - do: choose
-      name: a
-      text: "Yes"
-      expect: { shows: "[Yes] [Yes] true true" }
 expectedFailures:
     js:
         ref: "#3631"
         reason: "the choice input the change is written back to is marked changed"
         fails:
-            - "after step 1 (choose): shows"
+            - "after step 3 (choose): shows"
     cells:
         ref: "#2995"
         reason: "bindValueTo is an unsupported attribute: the input is bound to nothing; valueChanged is 1 or 0 (#3696)"
@@ -1277,8 +1279,10 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
-            - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+            - "after step 2 (load): shows"
+            - 'after step 2 (load): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
+            - "after step 3 (choose): shows"
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
 ```
 
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole
