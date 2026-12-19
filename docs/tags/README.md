@@ -247,8 +247,9 @@ Its header names the test files it covers, as a list of links after a `**Covers:
 ```
 
 Each covered file has a section, a `##` heading that is the same link, and under it a table with
-one row per test of the file, by the line its `it(` is on (for an `it.each(table)(…)` or an
-`it.skipIf(condition)(…)`, the line its `it.each(` or `it.skipIf(` is on):
+one row per test of the file, by the line its `it(` is on (for an `it.each(table)(…)`,
+`test.for(table)(…)`, `it.skipIf(condition)(…)` or `it.runIf(condition)(…)`, the line it starts
+on):
 
 ```markdown
 | Line | Test | Sorted as | Where | Why | Tagged with |
@@ -361,9 +362,11 @@ A test's tags are read from its options (the argument after its name, an `it.eac
 the `tags` written there, or in an object spread into them, the last one written winning
 (`{ ...DIAG4, tags: DIAG4.tags }`). The tags are `principle(…)` with ids written as strings, and
 strings beside it in an array. A name in either, or the options themselves, may be a `const` of
-the same file whose name the file binds nowhere else (not as another variable, in any scope, a
-loop's `const`, a parameter or an import), or a property written in one (`DIAG4.tags`, with
+the same file whose name the file binds nowhere else, in any scope (not as another variable, a
+loop's `const`, a parameter, a destructured name, a `catch` variable, a function, a class, an
+`enum`, a `namespace` or an import), or a property written in one (`DIAG4.tags`, with
 `const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") }`), and is read through it. Tags written any
 other way (`listType === "intervalList" ? [] : ["internal"]`) aren't read: the row's "Tagged with"
 is then the `tags` value as written (or the options, when no `tags` can be found in them), in the
-form of a name above, and is compared whole. Tags on a `describe` aren't read.
+form of a name above, and is compared whole. A number written in place of the options
+(`it(name, 1000, fn)`, a timeout) is no tags. Tags on a `describe` aren't read.

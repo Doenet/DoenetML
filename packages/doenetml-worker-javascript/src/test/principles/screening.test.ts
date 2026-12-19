@@ -239,7 +239,12 @@ describe("The screening check (fixtures)", () => {
             "function f(OPTS) {", // 31
             '    it("options named like a const", OPTS, async () => {});', // 32
             "}", // 33
-            'it("the template again", async () => {}, 1000);', // 34
+            'it("the template again", 1000, async () => {});', // 34
+            'const E = { tags: ["internal"] };', // 35
+            "enum E {", // 36
+            "    A,", // 37
+            "}", // 38
+            'it("options named like an enum", E, async () => {});', // 39
         ].join("\n");
         const rows = {
             13: '| 13 | made ${t === 1 ? `"${t}"` : t \\|\\| "none"} | open: unstated, checkable now |  | why | internal |',
@@ -251,6 +256,7 @@ describe("The screening check (fixtures)", () => {
             29: "| 29 | for %s | open: unstated, checkable now |  | why |  |",
             32: "| 32 | options named like a const | open: unstated, checkable now |  | why | OPTS |",
             34: '| 34 | the template again | duplicate | `` 13: made ${t === 1 ? `"${t}"` : t \\|\\| "none"} `` | why |  |',
+            39: "| 39 | options named like an enum | open: unstated, checkable now |  | why | E |",
         };
         function check(
             changed: Partial<Record<keyof typeof rows, string | null>> = {},
@@ -290,6 +296,11 @@ describe("The screening check (fixtures)", () => {
                     tags: { asWritten: "OPTS" },
                 },
                 { line: 34, name: "the template again", tags: [] },
+                {
+                    line: 39,
+                    name: "options named like an enum",
+                    tags: { asWritten: "E" },
+                },
             ]);
             expect(testsInSource(more, testFile).unnamed).eqls([]);
         });

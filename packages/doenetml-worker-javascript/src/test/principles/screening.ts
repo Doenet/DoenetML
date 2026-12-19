@@ -315,7 +315,9 @@ function constsOf(sf: ts.SourceFile): Map<string, ts.Expression> {
             ts.isImportClause(node) ||
             ts.isImportSpecifier(node) ||
             ts.isNamespaceImport(node) ||
-            ts.isImportEqualsDeclaration(node)
+            ts.isImportEqualsDeclaration(node) ||
+            ts.isEnumDeclaration(node) ||
+            ts.isModuleDeclaration(node)
         ) {
             bind(node.name, null);
         }
