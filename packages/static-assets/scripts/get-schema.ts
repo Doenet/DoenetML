@@ -115,7 +115,7 @@ function isMathExpression(
  * The slug declared by a component class (or its default).
  * - undefined `docsSlug` field (or missing) → falls back to the component type.
  * - explicit `null` → intentionally undocumented.
- * - explicit string → override (e.g. `"answer1"` for `<answer>`).
+ * - explicit string → override (e.g. `"cardSort"` for `<pile>`).
  *
  * Explicit `undefined` (e.g. `{ ...other, docsSlug: undefined }` from a spread)
  * is treated the same as a missing field — only `null` reserves the
@@ -314,7 +314,7 @@ type ComponentClass = {
         /**
          * Reference-page slug for this component, used to link from editor help.
          * - Undefined → default to the component type (e.g. "abs" → /reference/abs).
-         * - String → explicit override (e.g. "answer" → /reference/answer1).
+         * - String → explicit override (e.g. "pile" → /reference/cardSort).
          * - null → component is intentionally undocumented; no link is shown.
          */
         docsSlug?: string | null;

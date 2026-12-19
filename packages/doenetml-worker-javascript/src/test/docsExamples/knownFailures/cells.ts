@@ -45,57 +45,57 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'displayClosedSwatches' is not supported on <legend> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer1.mdx#2ef530d298": {
+    "reference/answer.mdx#0e5abc8a4b": {
+        ref: "#2983",
+        reason: "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'",
+    },
+    "reference/answer.mdx#2ef530d298": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2a.mdx#628537f9b4": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#93772d3103": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#ce58fce52c": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#d40db3d543": {
-        ref: "#2982",
-        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2a.mdx#f16e2051ae": {
-        ref: "#3001",
-        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer2b.mdx#352d29a931": {
+    "reference/answer.mdx#352d29a931": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#58fdb52773": {
+    "reference/answer.mdx#58fdb52773": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'displayDigitsForResponses' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#809bd81c43": {
+    "reference/answer.mdx#628537f9b4": {
+        ref: "#3001",
+        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#72315f3549": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#809bd81c43": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'displayDigitsForCreditAchieved' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer2b.mdx#b975f26c65": {
+    "reference/answer.mdx#93772d3103": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'inline' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#b975f26c65": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer3.mdx#72315f3549": {
+    "reference/answer.mdx#ce58fce52c": {
+        ref: "#2991",
+        reason: "cells-unsupported-attribute: attribute 'expanded' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#d40db3d543": {
+        ref: "#2982",
+        reason: "cells-unsupported-attribute: attribute 'disabled' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#e85e7d8e35": {
         ref: "#2991",
         reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/answer3.mdx#e85e7d8e35": {
-        ref: "#2991",
-        reason: "cells-unsupported-attribute: attribute 'disableAfterCorrect' is not supported on <answer> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/answer4.mdx#0e5abc8a4b": {
-        ref: "#2983",
-        reason: "cells-unknown-prop: component 'fPrime' has no prop 'styleNumber'",
+    "reference/answer.mdx#f16e2051ae": {
+        ref: "#3001",
+        reason: "cells-unsupported-attribute: attribute 'for' is not supported on <label> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/aside.mdx#6885738138": {
         ref: "#3163",
@@ -113,7 +113,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'name' is not supported on <attractToGrid> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/award2a.mdx#bc30f86ee2": {
+    "reference/award.mdx#bc30f86ee2": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
     },
@@ -986,15 +986,15 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2977",
         reason: "doenet-e0002: unsupported tag <animateFromSequence>",
     },
-    "reference/answer3.mdx#2379656f86": {
+    "reference/answer.mdx#2379656f86": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numSubmittedResponses'",
     },
-    "reference/answer3.mdx#299c403431": {
+    "reference/answer.mdx#299c403431": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
-    "reference/answer3.mdx#3df1acec3f": {
+    "reference/answer.mdx#3df1acec3f": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
@@ -1006,25 +1006,25 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'al' has no prop 'latex'",
     },
-    "reference/award2b.mdx#5563d3bef2": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/award2b.mdx#f5b18be343": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/award3.mdx#550e895842": {
+    "reference/award.mdx#550e895842": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'",
     },
-    "reference/award3.mdx#cfff0edcf8": {
+    "reference/award.mdx#5563d3bef2": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/award3.mdx#d92c804de9": {
+    "reference/award.mdx#cfff0edcf8": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/award.mdx#d92c804de9": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/award.mdx#f5b18be343": {
+        ref: "#2993",
+        reason: "cells-unsupported-attribute: attribute 'feedbackCodes' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/bestFitLine.mdx#2fc40efb28": {
         ref: "#3163",
@@ -1887,11 +1887,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together",
     },
     // error cells-unsupported: unsupported: a <…> inside an <…> (4)
-    "reference/answer2a.mdx#c5e91cb0d7": {
+    "reference/answer.mdx#c5e91cb0d7": {
         ref: "#2678",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
-    "reference/award2a.mdx#fd48b19594": {
+    "reference/award.mdx#fd48b19594": {
         ref: "#2678",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
@@ -1956,11 +1956,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: '$animalSelect' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
     },
     // error doenet-e0102: '…' names the one response of an answer that has several: name the input, as $… (3)
-    "reference/answer3.mdx#7d36ea8d9b": {
+    "reference/answer.mdx#7d36ea8d9b": {
         ref: "#3163",
         reason: "doenet-e0102: '$ans1.submittedResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
     },
-    "reference/answer3.mdx#bfa321efe0": {
+    "reference/answer.mdx#bfa321efe0": {
         ref: "#3163",
         reason: "doenet-e0102: '$ans1.currentResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
     },
@@ -1978,11 +1978,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-bad-math: cannot parse math '\\frac{ }{ }': Invalid symbol '\\' (at 0)",
     },
     // error cells-bad-math: cannot parse math '…': a missing operand (2)
-    "reference/answer2b.mdx#f0172c7bca": {
+    "reference/answer.mdx#f0172c7bca": {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'f()': unexpected token RParen",
     },
-    "reference/award2b.mdx#ead431e993": {
+    "reference/award.mdx#ead431e993": {
         ref: "#3163",
         reason: "cells-bad-math: cannot parse math 'f()': unexpected token RParen",
     },
@@ -2014,7 +2014,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: '$inputs' names a component by a cell, which only a value can be read through: name a prop of it",
     },
     // error cells-unsupported: unsupported: <award caseInsensitiveMatch> (2)
-    "reference/award2b.mdx#21776c1e50": {
+    "reference/award.mdx#21776c1e50": {
         ref: "#2990",
         reason: "cells-unsupported: unsupported: <award caseInsensitiveMatch>",
     },
@@ -2067,7 +2067,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: '$curve1.controlVectors': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControls, nextControls)",
     },
     // error cells-unsupported: unsupported: <answer caseInsensitiveMatch> (1)
-    "reference/answer2b.mdx#1913393085": {
+    "reference/answer.mdx#1913393085": {
         ref: "#3640",
         reason: "cells-unsupported: unsupported: <answer caseInsensitiveMatch>",
     },
@@ -2097,7 +2097,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: an evaluation inside math (`$$f(x)`, an <evaluate>) of $fprime, whose formula reads <derivative>, which is no number: name an <evaluate> and write its value as a refere",
     },
     // error cells-unsupported: unsupported: an evaluation inside math read with `…`, `…` or `…` (1)
-    "reference/answer2b.mdx#7bc6558c2e": {
+    "reference/answer.mdx#7bc6558c2e": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`",
     },

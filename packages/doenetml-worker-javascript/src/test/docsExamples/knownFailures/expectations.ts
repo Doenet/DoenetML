@@ -51,7 +51,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
-        "reference/answer2b.mdx#41d12ab4df": {
+        "reference/answer.mdx#41d12ab4df": {
             ref: "#3665",
             reason: "a reference to a text as an answer's content adds a math input, not a text input",
             fails: [

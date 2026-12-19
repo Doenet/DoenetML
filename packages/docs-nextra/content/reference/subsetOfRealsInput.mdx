@@ -21,9 +21,9 @@ A few caveats unusual among Doenet's input-shaped components:
 
 - Despite its name, `<subsetOfRealsInput>{:dn}` does **not** inherit from
   the `Input` base class. As a result it cannot be placed *inside* an
-  [`<answer>{:dn}`](answer1); for answer validation, name it, leave it
+  [`<answer>{:dn}`](answer); for answer validation, name it, leave it
   outside the `<answer>{:dn}`, and reference it from an
-  [`<award>{:dn}`](award2b) via `referencesAreResponses` plus a
+  [`<award>{:dn}`](award#attribute-example-referencesareresponses) via `referencesAreResponses` plus a
   [`<when>{:dn}`](when) check.
 - It is block-level, so it cannot sit inside a [`<p>{:dn}`](p).
 - Its one child is a [`<label>{:dn}`](label), shown above the widget, which it
@@ -77,7 +77,7 @@ with `$S`, returning a [`<subsetOfReals>{:dn}`](subsetOfReals).
 
 The widget itself sits *outside* the `<answer>{:dn}` (placing it inside
 would render nothing — see the caveat above). The
-[`<award>{:dn}`](award2b) names `$userSet` as a *response* via
+[`<award>{:dn}`](award#attribute-example-referencesareresponses) names `$userSet` as a *response* via
 `referencesAreResponses`, then a [`<when>{:dn}`](when) child compares the
 referenced subset against the expected `[-2, 2]`. Any equivalent
 representation of $[-2, 2]$ is accepted because `=` on subsets compares the
