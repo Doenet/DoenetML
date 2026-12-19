@@ -435,6 +435,71 @@ expectedFailures:
             - 'after step 2 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
+### answer.text-list: an award holding a list of texts compares with a list of texts typed
+
+**Statement.** An award whose content is a list of texts, by what is written (a `<list
+type="text">`, or a reference to one), compares with a list of texts the reader types, as a list of
+maths compares with a `<mathInput list>` (ANSWERS-1.8): the answer adds a `<textInput list>`
+(#3586), whose entry is split at commas outside matching brackets, each entry trimmed and never
+split at spaces (#3585), and the list is compared entry by entry, in order unless told otherwise,
+with per-entry credit under `matchPartial`. Each entry is compared as a text response is
+(answer.text-response). Two texts compared in a `<when>` as lists of texts are compared the same
+way.
+
+```yaml case
+name: a list of texts as the answer's content or an award's compares entry by entry
+doenetML: |
+    <answer name="a" matchPartial><list type="text">hello there</list></answer>
+    <answer name="b"><award matchPartial><list type="text">  hello there </list></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - { do: typeText, name: a, value: " hello  , there ", expect: {} }
+    - { do: typeText, name: b, value: "hello,then", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 1 0.5" } }
+    - { do: typeText, name: a, value: hello there, expect: {} }
+    - { do: typeText, name: b, value: there, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3668"
+        reason: "a list of texts in an answer or an award is cells-unsupported"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" matchPartial><list'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
+            - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
+```
+
+```yaml case
+name: texts compared in a when as lists of texts, with partial credit per entry
+doenetML: |
+    <textInput name="ti1"/><textInput name="ti2"/>
+    <answer name="a"><award matchPartial><when><list type="text" isResponse>$ti1 $ti2</list> = <list type="text">hello there</list></when></award></answer>
+    <answer name="b"><award matchPartial><when><list type="text">$ti1 $ti2</list> = <list type="text">hello there</list></when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[] [] [answer] [answer] 0 0" }
+steps:
+    - { do: typeText, name: ti1, value: hello, expect: {} }
+    - { do: typeText, name: ti2, value: then, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[hello] [then] [answer] [answer] 0.5 0.5" } }
+    - { do: typeText, name: ti2, value: " there ", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[hello] [there] [answer] [answer] 1 1" } }
+expectedFailures:
+    cells:
+        ref: "#3668"
+        reason: "a <list> inside a <when> is cells-unsupported"
+        fails:
+            - 'after the load: shows'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial><'
+            - 'unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
+            - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.'
+```
+
 ### answer.added-input: an answer with no input adds one of its type
 
 **Statement.** An answer with no input written in it, and none naming it with `forAnswer`, adds
