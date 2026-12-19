@@ -471,8 +471,10 @@ impl Outlining<'_> {
     /// type, standing where the reference is, whose children are clones of
     /// the referent's. It has no name, so its clones are reached by no
     /// name, only by where they stand. A reference to a composite, which
-    /// stands as its children (a group, a repeat), stays a `$ref` child,
-    /// and so does any other the build copies or refuses.
+    /// stands as its children (a repeat, a choice), stays a `$ref` child,
+    /// and so does any other the build copies or refuses. A group is copied
+    /// where its owner shows its children, and stays a `$ref` child where
+    /// a value is read.
     pub(super) fn make_container_refs(&mut self) {
         let macros = std::mem::take(&mut self.work.macros);
         for (t, id) in macros {
@@ -519,10 +521,18 @@ impl Outlining<'_> {
             let r = self.rd().plan_elem_target(&self.ar, t, p)?;
             let el = &self.outlined(t).elems[r.index()];
             let ty = el.component_type;
+            // A `<group>` written where its owner shows its children is
+            // copied as a container is, its body being its children
+            // (REFERENCES-1.3): it shows what the group shows. Where a
+            // value is read, it stays a `$ref` child, a group of one
+            // standing in as its component (ADR 0076 §5).
+            let group_shown = matches!(el.body, Body::Plain)
+                && owner
+                    .is_none_or(|o| self.outlined(t).elems[o.index()].component_type.container());
             (el.node != NodeId::NONE
                 && ty.container()
                 && !ty.copyable()
-                && ty.structure_kind().is_none()
+                && (ty.structure_kind().is_none() || group_shown)
                 && ty.def().machinery.is_none()
                 && !self.tables[t.index()].is_box(r))
             .then_some((p, ty))

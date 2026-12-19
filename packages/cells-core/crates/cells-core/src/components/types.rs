@@ -438,8 +438,14 @@ impl ComponentType {
                 prop: "equation",
                 ty: Math,
             })),
+            // An award shows whether it was awarded, and nothing further
+            // (REFERENCES-1.3).
+            Award => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+                prop: "awarded",
+                ty: Boolean,
+            })),
             Circle | LineSegment | Polygon | Polyline | Ray | Parabola | Curve
-            | Function | Answer | Award | UpdateValue | CallAction | TriggerSet
+            | Function | Answer | UpdateValue | CallAction | TriggerSet
             | Choice | ConstrainTo | ConstrainToGrid | AttractTo | AttractToGrid
             | ConstrainToGraph | ConstrainToInterior | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell

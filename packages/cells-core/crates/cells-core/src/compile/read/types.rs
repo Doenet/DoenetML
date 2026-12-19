@@ -96,6 +96,36 @@ impl SourceReader<'_> {
         join(&types?)
     }
 
+    /// Whether reference `p`, planned from template `t`, names a repeat or
+    /// a collect itself, whole: no prop, no entry. That is a list, not one
+    /// value (ADR 0076 §5), which [`ref_type`](Self::ref_type) leaves
+    /// [`Typed::Unknown`].
+    pub(in crate::compile) fn ref_names_a_list(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let mut t = t;
+        for _ in 0..plan.hops {
+            let Some((pt, _)) = self.outlined(t).parent else {
+                return false;
+            };
+            t = pt;
+        }
+        match plan.steps.last() {
+            Some(Step::Elem(e)) if plan.steps.len() == 1 => matches!(
+                self.outlined(t).elems[e.index()].body,
+                Body::Repeat { .. } | Body::Collect { .. }
+            ),
+            _ => false,
+        }
+    }
+
     /// The type of reference `p`, planned from template `t`, walked along
     /// its path (ADR 0076 §8).
     pub(in crate::compile) fn ref_type(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Typed {
@@ -209,15 +239,21 @@ impl SourceReader<'_> {
                 }
             }
             // What an answer's input decides (ANSWERS-1.3): a text answer's
-            // response is a text.
+            // response is a text, a boolean answer's a boolean, any other
+            // answer's a math.
             Some(PropType::ByElement)
                 if ty.def().machinery == Some(crate::components::Machinery::Answer)
-                    && let Some(c) = cur
-                    && self
-                        .answer_is_text(t, c, self.elem(t, c).node)
-                        .unwrap_or(false) =>
+                    && let Some(c) = cur =>
             {
-                Some(PropType::Is(Role::TextValue.ty()))
+                let node = self.elem(t, c).node;
+                match self.answer_is_text(t, c, node) {
+                    Ok(true) => Some(PropType::Is(Role::TextValue.ty())),
+                    Ok(false) if self.answer_is_boolean(t, c, node) => {
+                        Some(PropType::Is(Role::BooleanValue.ty()))
+                    }
+                    Ok(false) => Some(PropType::Is(Role::MathValue.ty())),
+                    Err(_) => read,
+                }
             }
             other => other,
         };
@@ -344,8 +380,12 @@ mod tests {
     }
 
     #[test]
-    fn a_group_of_one_stands_in_as_it() {
+    fn a_bare_group_in_prose_is_a_copy_not_a_reference() {
+        // `$g` among a `<p>`'s children is a container copy of the group
+        // (REFERENCES-1.3), as `$p` of a `<p>` is: no `$ref` child is left
+        // to type. Where a value is read, a group of one stands in as its
+        // component (`elem_author_type`).
         let src = r#"<group name="g"><text>hi</text></group><p>$g</p>"#;
-        assert_eq!(types(src), [Typed::Is(Is(C::Text))]);
+        assert_eq!(types(src), []);
     }
 }

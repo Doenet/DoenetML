@@ -633,13 +633,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "e0005 marks the first tag, and the second is a separate cells-choice-domain error"
+        reason: "no info that some variants may repeat"
         fails:
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
             - 'after the load: no info at "<selectFromSequence name=\"a\"'
-            - 'after the load: unexpected error doenet-e0005 at "<selectFromSequence name=\"a\"'
-            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence name=\"b\"'
 ```
 
 ### CHOICES-2.8: every option, case and template is checked, picked or not
@@ -1255,12 +1251,6 @@ expect:
     shows: hi
     diagnostics:
         - { level: error, marks: variantsToInclude="", code: doenet-e0072 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the cells core ignores <variantControl>: no error"
-        fails:
-            - 'after the load: no error at "variantsToInclude=\"\""'
 ```
 
 ```yaml case
@@ -1270,12 +1260,6 @@ expect:
     shows: hi
     diagnostics:
         - { level: error, marks: variantNames="a b a", code: doenet-e0086 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the cells core ignores <variantControl>: no error"
-        fails:
-            - 'after the load: no error at "variantNames=\"a b a\""'
 ```
 
 ```yaml case
@@ -1285,12 +1269,6 @@ expect:
     shows: 3 hi
     diagnostics:
         - { level: error, marks: numVariants="$n", code: doenet-e0085 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the cells core ignores <variantControl>: no error"
-        fails:
-            - 'after the load: no error at "numVariants=\"$n\""'
 ```
 
 ### CHOICES-2.10: unique variants are different combinations of the document's selections
