@@ -397,6 +397,18 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The one descendant of `e` of template `t` named `name` written in
+    /// it, not a clone a copy made: what a reference in an attribute of
+    /// `e` names first (NAMES-2.1). None when no such descendant, or
+    /// several, carry the name.
+    fn written_child(&self, t: TemplateId, e: ElemId, name: StrId) -> Option<ElemId> {
+        let id = self.names().id_of(self.dast, name)?;
+        match self.names().at_id(t, e, id) {
+            NameHit::One(x) if !self.outlined(t).elems[x.index()].cloned => Some(x),
+            _ => None,
+        }
+    }
+
     /// A unique descendant of `e` with `name`, for a dotted path.
     pub(in crate::compile) fn child_named(
         &self,
@@ -535,9 +547,27 @@ impl<'a> SourceReader<'a> {
         let parts: Vec<_> = d.macro_parts(m).collect();
         drop(g);
         let g = crate::trace::tally("lookup");
-        let (hops, e0) = self
-            .lookup(t, scope, names[0])?
-            .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?;
+        // A reference in an attribute of an element where `scope` is the
+        // element's own scope resolves from the element: as if written in
+        // a child of its tag, so its children come first (NAMES-2.1).
+        // What a copy holds as clones of its referent's children is no
+        // child written in it: an attribute of the copy sees only those
+        // written inside it (NAMES-2.1).
+        let own_child = match self.settled.attr_owner.get(&m) {
+            Some(owner) => match self.settled.elem_at.get(&(t, *owner)) {
+                Some(&e) if self.outlined(t).elems[e.index()].name_scope == scope => {
+                    self.written_child(t, e, names[0])
+                }
+                _ => None,
+            },
+            None => None,
+        };
+        let (hops, e0) = match own_child {
+            Some(x) => (0, x),
+            None => self
+                .lookup(t, scope, names[0])?
+                .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?,
+        };
         let mut cur_t = self.template_up(t, hops);
         drop(g);
         let path = crate::trace::tally("path");

@@ -131,6 +131,12 @@ pub(in crate::compile) struct Settled {
     /// The references in a text answer's whens that name its input: each
     /// stands for the answer's submitted text (ADR 0067), with the answer.
     pub(in crate::compile) text_reads: HashMap<NodeId, ElemId>,
+    /// Each reference written in an element's attribute, with the
+    /// element's node: an attribute resolves as if it were written in a
+    /// child of its tag (NAMES-2.1).
+    pub(in crate::compile) attr_owner: HashMap<NodeId, NodeId>,
+    /// By (template, node), the element outlining made of the node.
+    pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:
