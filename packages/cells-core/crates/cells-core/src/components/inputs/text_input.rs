@@ -71,7 +71,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
         (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
-            Source::reference(bound(ctx, p)?).into()
+            Source::reference(bound(ctx, p)).into()
         }
         (ChildValue::Blank, None) => {
             let id = ctx.intern(&attrs.prefill.unwrap_or_default());
@@ -90,18 +90,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// What reference `p` binds the input to: the component it names, or,
 /// for one with no value of its own, what it stands in as (a group of
 /// one's component, a conditional's chosen one; ADR 0076 §5). Any other
-/// with no value is refused, as a bare reference to it is.
-fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
+/// is bound as it is, which linking refuses as a value that doesn't fit.
+fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> RefId {
     let valueless = ctx
         .reference_type(p)
         .ok()
         .flatten()
         .is_some_and(|ty| ty.default_prop().is_none());
-    if !valueless {
-        return Ok(p);
+    if valueless {
+        ctx.stand_in(p).unwrap_or(p)
+    } else {
+        p
     }
-    ctx.stand_in(p)
-        .ok_or_else(|| Error::NoDefaultProp(ctx.ref_shown(p).trim_start_matches('$').to_string()))
 }
 
 /// A text input's wiring from its `value`: the edit, the value it was
