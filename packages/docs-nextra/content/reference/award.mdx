@@ -30,12 +30,23 @@ See the following pages for additional examples on using the attributes and prop
 
 ```doenet-example
 <p>
-  <answer>
+  <answer name="a">
     <mathInput name="ans1"><label>1. Enter <m>a</m> or <m>b</m></label></mathInput>
     <award>a</award>
     <award>b</award>
   </answer>
 </p>  
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: ans1, value: a, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: ans1, value: b, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: ans1, value: c, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
 ```
 
 
@@ -52,13 +63,22 @@ See the following pages for additional examples on using the attributes and prop
 
 ```doenet-example
 <p>
-  <answer>
+  <answer name="a">
     <mathInput name="input1"><label>Enter a number greater than 2</label></mathInput>
     <award>
       <when>$input1 > 2</when>
     </award>
   </answer>
 </p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: input1, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: input1, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
 ```
 
 

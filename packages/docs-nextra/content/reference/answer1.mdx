@@ -39,7 +39,16 @@ given expression and receive full credit in this case. See further examples on h
 
 ### Example: Default text  `<answer>{:dn}`
 ```doenet-example
-<p><answer type="text"><label>Type <c>banana</c></label>banana</answer></p>
+<p><answer name="a" type="text"><label>Type <c>banana</c></label>banana</answer></p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeText, name: a, value: " banana ", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeText, name: a, value: Banana, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
 ```
 
 
@@ -51,7 +60,7 @@ provided response, excluding white space at the beginning and end.
 
 ### Example: `<answer>{:dn}` with multiple awards
 ```doenet-editor-horiz
-<p><answer>
+<p><answer name="a">
     <label>Enter a prime number between 0 and 10</label>
     <award>2</award>
     <award>3</award>
@@ -59,6 +68,17 @@ provided response, excluding white space at the beginning and end.
     <award>7</award>
   </answer>
 </p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: a, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
 ```
 
 One or more  `<award>{:dn}` components enclosing correct responses may be nested inside 
@@ -99,13 +119,24 @@ To count each element as often as it is written, see
 ### Example: `<answer>{:dn}`  with basic logic
 ```doenet-editor-horiz
 <p>
-<answer>
+<answer name="a">
   <mathInput name="userNumber"><label>Enter an even number greater than 6</label></mathInput>
   <award>
     <when>$userNumber > 6 and <mod>$userNumber 2</mod> = 0</when>
   </award>
 </answer>
 </p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: userNumber, value: "8", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: userNumber, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: userNumber, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
 ```
 
 This example illustrates the use of some simple validation logic that can be constructed 

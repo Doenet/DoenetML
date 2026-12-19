@@ -230,7 +230,8 @@ is read as that type. With no input in the answer, the awards' typed content dec
 references included, and so decides the input the answer adds. Whether the answer adds an input,
 and which, is decided at load from what is written, never from a value as the document runs, so
 the input never comes or goes. Authors write `type` only when nothing else decides it; it is
-matched exactly, after trimming.
+matched exactly, after trimming, as a name is: a type written in another case is read as the type
+it names, with a warning at `type`.
 - A written `type` that disagrees with the input is an error at load, at `type`, and is ignored.
   A `type` that names no type is a warning at `type`.
 - Award content of another type than the input can never earn credit: a warning at load at the
@@ -269,7 +270,8 @@ DIAGNOSTICS-2.4.
 
 **Status.** Known violations: #2764 (an answer whose award is a point past the end of a list, or in
 error, has no input), #2580 (an answer adds a `<mathInput>` for a copied award whose source isn't
-known at load), #2647 (`type` in another case has no `w0197` yet).
+known at load), #2647 (`type` in another case has no `w0197` yet), #3670 (a `type` that names no
+type is also an info at the whole answer when the answer adds a math input).
 
 **Cases.**
 
@@ -952,6 +954,7 @@ expectedFailures:
 
 ```yaml case
 name: a when written in the answer is its award's condition, beside several inputs or a forAnswer input
+principle: answer.when-condition
 doenetML: |
     <answer name="a"><mathInput name="mi"/><mathInput/><when>$mi = x</when></answer>
     <mathInput name="mf" forAnswer="$b"/><answer name="b"><when>$mf = x</when></answer>
@@ -975,6 +978,7 @@ expectedFailures:
 
 ```yaml case
 name: a when with other content beside it is content, compared with neither input
+principle: answer.when-condition
 doenetML: <answer name="a"><mathInput name="mi"/><mathInput/><award><when>$mi = x</when> y</award></answer><p>$a.creditAchieved</p>
 expect:
     shows: "[answer] 0"
@@ -1006,6 +1010,7 @@ expectedFailures:
 
 ```yaml case
 name: a when a composite shows is the condition, and a composite with no when is content
+principle: answer.when-condition
 doenetML: |
     <group name="g"><when>$i4 = x</when></group>
     <answer name="a1"><mathInput name="i1"/><mathInput/><award><group><when>$i1 = x</when></group></award></answer>
@@ -1060,6 +1065,7 @@ expectedFailures:
 
 ```yaml case
 name: a copy of a composite with no when, or a when inside a p, is content; a copy of one holding a when is a condition
+principle: answer.when-condition
 doenetML: |
     <group name="g"><math>1</math></group>
     <group name="h"><when>$mi1 = 1</when></group>
@@ -1087,6 +1093,7 @@ expectedFailures:
 
 ```yaml case
 name: an indexed reference to a repeat of whens is a condition
+principle: answer.when-condition
 doenetML: |
     <repeat name="r" for="1 2" valueName="v"><when>$mi1 = $v</when></repeat>
     <answer><mathInput name="mi1"/><mathInput/><award>$r[1]</award></answer>
@@ -1103,6 +1110,7 @@ expectedFailures:
 
 ```yaml case
 name: a reference to a when is its boolean value, content of a boolean answer
+principle: answer.when-condition
 doenetML: |
     <setup><number name="n">1</number><when name="w">$n = 1</when></setup>
     <answer name="a">$w</answer>

@@ -501,7 +501,7 @@ reference to such a composite. A `<when>` with other content beside it is conten
 answer's type, and a composite that shows no `<when>` is content too. A reference to a `<when>`
 itself is its value, a boolean, which is content.
 
-The cases are under ANSWERS-1.3, whose diagnostics they check.
+The cases are under ANSWERS-1.3, whose diagnostics they check, and name this statement too.
 
 ## B. Comparing a response
 
