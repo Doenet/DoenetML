@@ -11,7 +11,7 @@
  *   (a point's coordinates as a tuple, whether a core gives them as a tree
  *   or one entry each); a math with a unit (`$10`, `10%`) matches only a
  *   math with the same units, and never a number, since math-expressions
- *   would compare `$10` with `10` and `10%` with `0.1`;
+ *   evaluates `$10` to `10` and `10%` to `0.1`, and has `10%` equal `0.1`;
  * - a boolean, and a text (or a label's), as they are;
  * - a list entry by entry: each component the reference makes, or each
  *   entry of the one value it makes.
@@ -58,20 +58,29 @@ function asMath(value: unknown): any | null {
     return null;
 }
 
-/** The units in a math-expressions tree, sorted: `["unit", "$", 10]` has
- * `$` written before its number, `["unit", 10, "%"]` has `%` after it. */
+/** The unit symbols math-expressions reads: `$` before its value, `%` and
+ * `deg` (`\circ` in LaTeX) after it; `circ` only in a tree built by hand. */
+const UNIT_SYMBOLS = new Set(["$", "%", "deg", "circ"]);
+
+/** The units in a math-expressions tree, each once, sorted:
+ * `["unit", "$", 10]` has `$` written before its value, `["unit", 10, "%"]`
+ * has `%` after it. The value may be a symbol too (`["unit", "$", "x"]`), so
+ * the unit is the operand that is a unit symbol, as math-expressions reads
+ * it. Each unit is counted once, so `$10 + $5` has the units of `$15`, which
+ * math-expressions has equal to it. */
 function unitsOf(tree: unknown): string[] {
     if (!Array.isArray(tree)) return [];
     const units = tree.slice(1).flatMap((entry) => unitsOf(entry));
     if (tree[0] === "unit") {
-        const [, first, second] = tree;
-        const unit =
-            typeof first === "string" && typeof second !== "string"
-                ? first
-                : second;
-        if (typeof unit === "string") units.push(unit);
+        const unit = tree
+            .slice(1)
+            .find(
+                (entry): entry is string =>
+                    typeof entry === "string" && UNIT_SYMBOLS.has(entry),
+            );
+        if (unit !== undefined) units.push(unit);
     }
-    return units.sort();
+    return [...new Set(units)].sort();
 }
 
 /** `value` as a number, if it is one: a math with a unit isn't. */
