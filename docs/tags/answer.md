@@ -572,7 +572,9 @@ steps:
 **Statement.** `<choice>` children written in an answer, with no input written in it, are the
 choices of a `<choiceInput>` the answer adds (answer.added-input), and each choice's `credit` is
 the credit of choosing it (part D). The answer's `<label>` labels that input, and `$a.label` is the
-label, as with any input the answer adds (ANSWERS-1.7); a `<shortDescription>` describes it. What
+label, as with any input the answer adds (ANSWERS-1.7); a `<shortDescription>` describes it.
+`selectMultiple`, `inline`, `shuffleOrder` and `preserveLastChoice` written on the answer are that
+input's (choiceInput.select-multiple, choiceInput.inline, choiceInput.shuffle). What
 `<choice>` and `<choiceInput>` do on their own is the `<choiceInput>` spec's
 ([choiceInput.md](choiceInput.md)).
 
@@ -622,6 +624,26 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 0.5" }
+```
+
+```yaml case
+name: selectMultiple written on an answer with choices lets the reader choose several
+doenetML: |
+    <answer name="a" selectMultiple>
+        <choice credit="1">2</choice>
+        <choice credit="1">3</choice>
+        <choice>4</choice>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - do: choose
+      name: a
+      text: ["2", "3"]
+      expect: { shows: "[answer] 0" }
+    - do: submit
+      name: a
+      expect: { shows: "[answer] 1" }
 ```
 
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition

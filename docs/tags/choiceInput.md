@@ -1075,8 +1075,9 @@ expectedFailures:
 **Statement.** A `<choice>` shows what is written in it, as inline content: text, maths, references
 and what they give, a `<conditionalContent>`. `$c.text` is that content's text, a math in it written
 as shown, and the choice input's `choiceTexts` are its choices' texts; a choice is chosen by that
-text (choiceInput.bind). A choice whose content is one math, a `<math>`, an `<m>`, an `<me>` or a
-`<men>` (TYPES-2.1, #3723), has that math as `$c.math`; another has a blank. `$c.selected` is
+text (choiceInput.bind). A choice whose content is one math and nothing else, a `<math>`, a
+`<number>`, an `<m>`, an `<me>` or a `<men>` (TYPES-2.1, #3723), has that math as `$c.math`; another
+has a blank. `$c.selected` is
 whether it is chosen. Content of a choice may read the choice's own `selected`, and follows it.
 
 ```yaml case

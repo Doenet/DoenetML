@@ -85,9 +85,9 @@ REFERENCES-2.2 types parts: a bare `$y` is y's tag, a list's entry its entry typ
 inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 - A selectable type (`<select>`, `<selectFromSequence>`, a `<slider>`'s `value` and `items`,
   `<animateFromSequence>`'s `value`) is typed by its `type`.
-- A `<choiceInput>`'s values are maths when every choice holds one math, a `<math>` or one written
-  in LaTeX, an `<m>`, `<me>` or `<men>` (#3723), and texts otherwise, also when a `<repeat>` makes
-  the choices.
+- A `<choiceInput>`'s values are maths when every choice holds one math and nothing else, not even
+  space around it: a `<math>`, a `<number>`, or one written in LaTeX, an `<m>`, `<me>` or `<men>`
+  (#3723). They are texts otherwise, also when a `<repeat>` makes the choices.
 - A property made into points or vectors (`$c.center`, `$pl.vertices[2]`, `$v.displacement`) has
   that type: a point or a vector, not a math.
 - A property whose type would follow its value is not a property: `$g.grid` of a `<graph>` names
@@ -186,6 +186,23 @@ expectedFailures:
             - "after step 1 (choose): p shows"
             - "after step 2 (choose): p shows"
             - "after step 3 (choose): p shows"
+```
+
+```yaml case
+name: a choice holding a number is a math choice, and one with space around its math a text choice
+doenetML: |
+    <choiceInput name="a"><choice><number>1</number></choice><choice><math>(3,4)</math></choice></choiceInput>
+    <choiceInput name="b"><choice> <math>(1,2)</math> </choice><choice><math>(3,4)</math></choice></choiceInput>
+    <point extend="$a.selectedValue"/><point extend="$b.selectedValue"/>
+expect:
+    diagnostics:
+        - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
+expectedFailures:
+    cells:
+        ref: "#3731"
+        reason: "the choice input's values are texts: a point made from them is an error"
+        fails:
+            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
