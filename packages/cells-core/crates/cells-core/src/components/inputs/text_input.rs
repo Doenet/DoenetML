@@ -70,7 +70,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 "<textInput> with content other than one reference".into(),
             ));
         }
-        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Source::reference(p).into(),
+        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
+            Source::reference(bound(ctx, p)).into()
+        }
         (ChildValue::Blank, None) => {
             let id = ctx.intern(&attrs.prefill.unwrap_or_default());
             Wire::given_text(GivenId::Children(0), id)
@@ -83,6 +85,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let empty = ctx.intern("");
     Ok(wiring_of(value, empty))
+}
+
+/// What reference `p` binds the input to: the component it names, or,
+/// for one with no value of its own, what it stands in as (a group of
+/// one's component, a conditional's chosen one; ADR 0076 §5). Any other
+/// is bound as it is, which linking refuses as a value that doesn't fit.
+fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> RefId {
+    let valueless = ctx
+        .reference_type(p)
+        .ok()
+        .flatten()
+        .is_some_and(|ty| ty.default_prop().is_none());
+    if valueless {
+        ctx.stand_in(p).unwrap_or(p)
+    } else {
+        p
+    }
 }
 
 /// A text input's wiring from its `value`: the edit, the value it was

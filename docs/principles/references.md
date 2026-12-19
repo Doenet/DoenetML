@@ -518,13 +518,6 @@ steps:
 name: a group of one input in a text is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="7"/></group><p><text>$g</text></p>
 expect: { shows: "[7] 7" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $g is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$g</text>"'
 ```
 
 ```yaml case

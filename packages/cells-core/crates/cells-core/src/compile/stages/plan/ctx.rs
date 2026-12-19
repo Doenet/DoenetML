@@ -420,6 +420,13 @@ impl<'a> PlanCtx<'_, 'a> {
         Ok(Arg::Ref(self.with_prop(p, prop)?, Sel::Whole))
     }
 
+    /// The plan the component reference `p` stands in as (ADR 0076 §5):
+    /// a group of one's element, or a reactive choice's chosen one-element
+    /// case. None for any other reference.
+    pub(crate) fn stand_in(&mut self, p: RefId) -> Option<RefId> {
+        self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
+    }
+
     /// The component type of the element a reference names, when it
     /// names one in this template (`$l`, not `$l.x` or `$r[2]`), as
     /// outlining settled it (a `<math>` may be a point).
