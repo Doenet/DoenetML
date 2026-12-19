@@ -1315,11 +1315,12 @@ steps:
 
 **Statement.** `$a.currentResponses`, and `$a.currentResponse` for an answer with one response,
 hold each response as it is now: what is entered in its input (what is typed and not yet entered is
-not, INTERACTION-1.8), or the designated value as it is. They are read by reference, for the record
-an answer keeps; a write to them, from an input bound to one or an action, changes nothing, and the
-binding snaps back (QUESTION). A response read through a reference keeps its type: a math response is
-a math in an expression outside the answer, a text response a text, a boolean response a boolean
-(TYPES-2.2).
+not, INTERACTION-1.8), or the designated value as it is. They, and the submitted responses, are read
+by reference only: a submission is the only thing that writes the record. An input bound to one of
+them (`bindValueTo`) can never write it, so the binding is a warning at load, at `bindValueTo`, as
+for other bindings that can never write, and an entry in it snaps back. A response read through a
+reference keeps its type: a math response is a math in an expression outside the answer, a text
+response a text, a boolean response a boolean (TYPES-2.2).
 
 ```yaml case
 name: the current response follows what is entered, the submitted one waits for a submission
@@ -1347,30 +1348,68 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an input bound to the current or the submitted response doesn't change it
+name: an input bound to the current or the submitted response is a warning, and an entry in it snaps back
 doenetML: |
     <answer name="a"><mathInput name="mia" />x</answer>
     <p><math extend="$a.currentResponse" /> <math extend="$a.submittedResponse" /></p>
     <p><mathInput bindValueTo="$a.currentResponse" name="micr" /> <mathInput bindValueTo="$a.submittedResponse" name="misr" /> <mathInput name="free"/></p>
-expect: { shows: "[answer] ＿ ＿ [] [] []" }
+expect:
+    shows: "[answer] ＿ ＿ [] [] []"
+    diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }]
 steps:
-    - { do: typeMath, name: micr, value: y, expect: { shows: "[answer] ＿ ＿ [] [] []" } }
-    - { do: typeMath, name: misr, value: z, expect: { shows: "[answer] ＿ ＿ [] [] []" } }
-    - { do: typeMath, name: free, value: w, expect: { shows: "[answer] ＿ ＿ [] [] [w]" } }
-    - { do: typeMath, name: mia, value: x, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] x x [x] [x] [w]" } }
-    - { do: typeMath, name: micr, value: y, expect: { shows: "[answer] x x [x] [x] [w]" } }
-    - { do: typeMath, name: misr, value: z, expect: { shows: "[answer] x x [x] [x] [w]" } }
+    - { do: typeMath, name: micr, value: y, expect: { shows: "[answer] ＿ ＿ [] [] []", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: misr, value: z, expect: { shows: "[answer] ＿ ＿ [] [] []", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: free, value: w, expect: { shows: "[answer] ＿ ＿ [] [] [w]", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: mia, value: x, expect: { diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: submit, name: a, expect: { shows: "[answer] x x [x] [x] [w]", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: micr, value: y, expect: { shows: "[answer] x x [x] [x] [w]", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: misr, value: z, expect: { shows: "[answer] x x [x] [x] [w]", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
 expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the bound inputs write the current and the submitted response"
+    js:
+        ref: "#3735"
+        reason: "no warning at either binding"
         fails:
+            - 'after the load: no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after the load: no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+    cells:
+        ref: "#3735"
+        reason: "no warning, and the bound inputs write the current and the submitted response"
+        fails:
+            - 'after the load: no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after the load: no warning at "bindValueTo=\"$a.submittedResponse\"'
             - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
             - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
             - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.submittedResponse\"'
             - "after step 6 (typeMath): shows"
+            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
             - "after step 7 (typeMath): shows"
+            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
 ```
 
 ```yaml case
@@ -1443,13 +1482,16 @@ expectedFailures:
             - "after step 3 (reload): shows"
 ```
 
-### answer.just-submitted: `justSubmitted` is true from a submission until a response is changed
+### answer.just-submitted: `justSubmitted` is true from a submission until a change that can change the credit
 
-**Statement.** `$a.justSubmitted` is false until the answer is submitted, and true from a submission
-until a response changes: any edit in one of its inputs, even one not entered, or one that comes
-back to the value submitted, or a value an award compares with changing (ANSWERS-1.1). The credit
-recorded stays. It is kept through a reload, and a condition can read it. A submission whose award
-compares with a value that is not a number (`0/0`) is still a submission.
+**Statement.** `$a.justSubmitted` says whether the result shown is that of the answer as it is now:
+false until the answer is submitted, and true from a submission until a change that could change
+the credit. That is an edit in an input whose response an award reads, even one not entered, or
+one that comes back to the value submitted; a value an award compares with changing (ANSWERS-1.1);
+or a change in whether anything is entered (ANSWERS-1.9). A change to a response no award reads
+leaves it true. The credit recorded stays. It is kept through a reload, and a condition can read
+it. A submission whose award compares with a value that is not a number (`0/0`) is still a
+submission.
 
 ```yaml case
 name: justSubmitted is true from a submission until an edit, entered or not
@@ -1469,22 +1511,26 @@ steps:
 ```
 
 ```yaml case
-name: justSubmitted turns false when a response the credit doesn't read changes
+name: a response no award reads changing leaves justSubmitted true, unless it changes whether anything is entered
 doenetML: |
     <mathInput name="a"/> <mathInput name="b"/>
     <answer name="ans"><award><when>$a != 5</when></award><considerAsResponses>$a $b</considerAsResponses></answer>
     <p>$ans.creditAchieved $ans.justSubmitted</p>
 expect: { shows: "[] [] [answer] 0 false" }
 steps:
-    - { do: typeMath, name: b, value: "3", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[] [] [answer] 0 true" } }
+    - { do: typeMath, name: b, value: "3", expect: { shows: "[] [3] [answer] 0 false" } }
     - { do: submit, name: ans, expect: { shows: "[] [3] [answer] 1 true" } }
-    - { do: typeMath, name: b, value: "4", expect: { shows: "[] [4] [answer] 1 false" } }
+    - { do: typeMath, name: b, value: "4", expect: { shows: "[] [4] [answer] 1 true" } }
+    - { do: typeMath, name: b, value: "", expect: { shows: "[] [] [answer] 1 false" } }
+    - { do: submit, name: ans, expect: { shows: "[] [] [answer] 0 true" } }
+    - { do: typeMath, name: a, value: "6", expect: { shows: "[6] [] [answer] 0 false" } }
 expectedFailures:
-    js:
-        ref: "#3163"
-        reason: "justSubmitted stays true when a response the credit doesn't read changes"
+    cells:
+        ref: "#3737"
+        reason: "any change to a response turns justSubmitted false"
         fails:
-            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1511,48 +1557,50 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] true 0" } }
 ```
 
-### answer.own-response: an award that reads its own answer's response
+### answer.own-response: an award reading its own answer's response is an error at load
 
-**Statement.** An award may read its own answer's submitted response (`$a.submittedResponse`, the
-record or a field), but it then compares with the response submitted before this submission, not
-the one being submitted: a warning at the answer says so (DIAGNOSTICS-2.1), and the answer earns its
-credit only from a second submission of the same response (QUESTION). Reading its current response
-is a cycle: an error at the reference, at load (NAMES-1.7), and the rest of the document renders.
+**Statement.** An award can't read its own answer's responses, current or submitted (`$a`,
+`$a.currentResponse`, `$a.submittedResponse`, the record or a field): the answer reads its awards to
+find its responses, and its submission writes the record the award would read. Such a reference is
+an error at load, at the reference, as a cycle is (NAMES-1.7); the award reads it as a blank, and the
+rest of the document renders.
 
 ```yaml case
-name: an award reading its own submitted response is a warning, and reads the previous submission
+name: an award reading its own submitted response is an error at the reference, and earns nothing
 doenetML: |
     <answer name="ans"><mathInput name="mi"/><award><when>$ans.submittedResponse = 5</when></award></answer>
-    <p>$ans.creditAchieved $ans.justSubmitted</p>
+    <p>$ans.creditAchieved</p>
 expect:
-    shows: "[answer] 0 false"
-    diagnostics:
-        - { level: warning, marks: '<answer name="ans"><mathInput name="mi"/><award><when>$ans.submittedResponse = 5</when></award></answer>', code: doenet-w0069 }
+    shows: "[answer] ⟦⟧ 0"
+    diagnostics: [{ level: error, marks: $ans.submittedResponse }]
 steps:
-    - { do: typeMath, name: ans, value: "5", expect: { diagnostics: [{ level: warning, marks: '<answer name="ans"><mathInput name="mi"/><award><when>$ans.submittedResponse = 5</when></award></answer>', code: doenet-w0069 }] } }
-    - do: submit
-      name: ans
-      expect:
-          shows: "[answer] 0 false"
-          diagnostics:
-              - { level: warning, marks: '<answer name="ans"><mathInput name="mi"/><award><when>$ans.submittedResponse = 5</when></award></answer>', code: doenet-w0069 }
-    - do: submit
-      name: ans
-      expect:
-          shows: "[answer] 1 true"
-          diagnostics:
-              - { level: warning, marks: '<answer name="ans"><mathInput name="mi"/><award><when>$ans.submittedResponse = 5</when></award></answer>', code: doenet-w0069 }
+    - { do: typeMath, name: ans, value: "5", expect: { diagnostics: [{ level: error, marks: $ans.submittedResponse }] } }
+    - { do: submit, name: ans, expect: { shows: "[answer] ⟦⟧ 0", diagnostics: [{ level: error, marks: $ans.submittedResponse }] } }
+    - { do: submit, name: ans, expect: { shows: "[answer] ⟦⟧ 0", diagnostics: [{ level: error, marks: $ans.submittedResponse }] } }
 expectedFailures:
+    js:
+        ref: "#3736"
+        reason: "a warning at the answer instead of the error, and the second submission earns credit"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$ans.submittedResponse'
+            - 'unexpected warning doenet-w0069 at "<answer name=\"ans\"><mathInput name=\"mi\"/>'
+            - 'after step 1 (typeMath): no error at "$ans.submittedResponse'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): no error at "$ans.submittedResponse'
+            - "after step 3 (submit): shows"
+            - 'after step 3 (submit): no error at "$ans.submittedResponse'
     cells:
         ref: "#3682"
-        reason: "no warning, and the answer never earns the credit"
+        reason: "no error, though the answer earns nothing"
         fails:
-            - 'after the load: no warning at "<answer name=\"ans\"><mathInput name=\"mi\"/>'
-            - 'after step 1 (typeMath): no warning at "<answer name=\"ans\"><mathInput name=\"mi\"/>'
+            - "after the load: shows"
+            - 'after the load: no error at "$ans.submittedResponse'
+            - 'after step 1 (typeMath): no error at "$ans.submittedResponse'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no warning at "<answer name=\"ans\"><mathInput name=\"mi\"/>'
+            - 'after step 2 (submit): no error at "$ans.submittedResponse'
             - "after step 3 (submit): shows"
-            - 'after step 3 (submit): no warning at "<answer name=\"ans\"><mathInput name=\"mi\"/>'
+            - 'after step 3 (submit): no error at "$ans.submittedResponse'
 ```
 
 ```yaml case
