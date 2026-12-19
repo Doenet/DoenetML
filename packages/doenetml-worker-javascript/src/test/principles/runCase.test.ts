@@ -573,7 +573,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 }
             });
 
-            it("a case's flags reach the core, at the load and at a reload", async () => {
+            it("a case's flags reach the core, at the load, a reload and a load step", async () => {
                 /** `x` typed into `mi` after the load (and again after a
                  * reload), with the host's `flags`, claimed to show
                  * `claimed`. Under `readOnly` the document refuses every
@@ -601,6 +601,13 @@ for (const core of ["js", "cells"] as CoreName[]) {
                                     value: "x",
                                     expect: { shows: claimed },
                                 },
+                                { do: "load", expect: {} },
+                                {
+                                    do: "typeMath",
+                                    name: "mi",
+                                    value: "x",
+                                    expect: { shows: claimed },
+                                },
                             ],
                         },
                         core,
@@ -611,11 +618,49 @@ for (const core of ["js", "cells"] as CoreName[]) {
                 expect(await typed(undefined, "[] ＿")).toMatch(
                     /^after step 1 \(typeMath\): shows "\[x\][^"]*x"/,
                 );
-                // the flag is lost at the reload: the second entry is taken
+                // the flag is lost at the reload and at the load: the second
+                // and third entries are taken
                 expect(await typed({ readOnly: true }, "[x] x")).toMatch(
-                    /^after step 1 \(typeMath\): shows "\[\][^"]*＿", expected "\[x\] x"\nafter step 3 \(typeMath\): shows "\[\][^"]*＿"/,
+                    /^after step 1 \(typeMath\): shows "\[\][^"]*＿", expected "\[x\] x"\nafter step 3 \(typeMath\): shows "\[\][^"]*＿", expected "\[x\] x"\nafter step 5 \(typeMath\): shows "\[\][^"]*＿", expected "\[x\] x"$/,
                 );
             });
+
+            it.runIf(core === "js")(
+                "a submit naming a matching clicks its own check-work button",
+                async () => {
+                    /** The matching `m`, with nothing matched, submitted,
+                     * its submissions claimed `claimed`. A matching is
+                     * graded as one, as an answer is: its button is its
+                     * own. */
+                    const submitted = (claimed: number): Promise<string> =>
+                        failures(
+                            {
+                                doenetML:
+                                    '<matching name="m"><premise>A</premise><response>1</response></matching>',
+                                expect: {},
+                                steps: [
+                                    {
+                                        do: "submit",
+                                        name: "m",
+                                        expect: {
+                                            references: [
+                                                {
+                                                    ref: "$m.numSubmissions",
+                                                    value: claimed,
+                                                },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            },
+                            core,
+                        );
+                    expect(await submitted(1)).eq("");
+                    expect(await submitted(0)).toMatch(
+                        /^after step 1 \(submit\): \$m\.numSubmissions is \[1\], expected 0$/,
+                    );
+                },
+            );
 
             it("a submit naming a container clicks its check-work button", async () => {
                 /** `x` typed into `a`, whose right response is `x`, then

@@ -194,18 +194,21 @@ function drag(
     };
 }
 
-/** A check-work button, the same on both cores: an answer's or a
- * pretzel's own (`submitAnswer`), or, for any other component, the button
- * of a container with section-wide check work (`submitAllAnswers`), which
- * submits every answer in it. */
+/** The components with a check-work button of their own, which submits
+ * only them (`submitAnswer`): an answer, and the tags graded as one. */
+const SUBMITS_ITSELF = new Set(["answer", "pretzel", "matching", "cardSort"]);
+
+/** A check-work button, the same on both cores: an answer's, a pretzel's,
+ * a matching's or a card sort's own (`submitAnswer`), or, for any other
+ * component, the button of a container with section-wide check work
+ * (`submitAllAnswers`), which submits every answer in it. */
 function submitAnswer(
     componentIdx: number,
     componentType: string,
 ): HeadlessAction[] {
-    const actionName =
-        componentType === "answer" || componentType === "pretzel"
-            ? "submitAnswer"
-            : "submitAllAnswers";
+    const actionName = SUBMITS_ITSELF.has(componentType)
+        ? "submitAnswer"
+        : "submitAllAnswers";
     return [{ componentIdx, actionName, args: {} }];
 }
 

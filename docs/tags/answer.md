@@ -855,11 +855,14 @@ expectedFailures:
 ```yaml case
 name: a flag of 0 allows no submission
 flags: { maxNumAttempts: 0 }
-doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft $a.creditAchieved $a.numSubmissions $a.disabled</p>
-expect: { shows: "[answer] 0 0 0 0 true" }
+doenetML: |
+    <answer name="a">x</answer><mathInput name="free"/>
+    <p>$a.maxNumAttempts $a.numAttemptsLeft $a.creditAchieved $a.numSubmissions $a.disabled $free</p>
+expect: { shows: "[answer] [] 0 0 0 0 true ＿" }
 steps:
     - { do: typeMath, name: a, value: x, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] 0 0 0 0 true" } }
+    - { do: submit, name: a, expect: { shows: "[answer] [] 0 0 0 0 true ＿" } }
+    - { do: typeMath, name: free, value: y, expect: { shows: "[answer] [y] 0 0 0 0 true y" } }
 expectedFailures:
     cells:
         ref: "#3675"
@@ -867,16 +870,20 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 2 (submit): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
 name: a flag below 0 allows no submission
 flags: { maxNumAttempts: -.inf }
-doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numSubmissions $a.disabled</p>
-expect: { shows: "[answer] 0 0 true" }
+doenetML: |
+    <answer name="a">x</answer><mathInput name="free"/>
+    <p>$a.maxNumAttempts $a.numSubmissions $a.disabled $free</p>
+expect: { shows: "[answer] [] 0 0 true ＿" }
 steps:
     - { do: typeMath, name: a, value: x, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] 0 0 true" } }
+    - { do: submit, name: a, expect: { shows: "[answer] [] 0 0 true ＿" } }
+    - { do: typeMath, name: free, value: y, expect: { shows: "[answer] [y] 0 0 true y" } }
 expectedFailures:
     cells:
         ref: "#3675"
@@ -884,6 +891,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 2 (submit): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1522,7 +1530,8 @@ expectedFailures:
 `<li>`, an `<ol>` or a `<ul>`, a `<div>`, a `<span>`, the `<document>`) has one check-work button,
 which submits every answer in it, at any level, and only those. `$s.numSubmissions` counts its
 clicks, and the container scores as one part, weighted by what it holds (ANSWERS-1.5). An answer
-in it can still be submitted on its own.
+in it can still be submitted on its own, by a `<callAction>`, say, and that submission uses none of
+the container's attempts.
 
 The container's `maxNumAttempts` limits its button: `$s.numAttemptsLeft` counts down from it, the
 answers in it report the same attempts left, and once none is left they are disabled
@@ -1687,6 +1696,18 @@ expectedFailures:
         reason: "the core API's adapter doesn't translate a container's check-work button"
         fails:
             - "after step 4 (submit): Error: the cells bridge has no renderer action div.submitAllAnswers"
+```
+
+```yaml case
+name: an answer in it submitted on its own uses none of the container's attempts
+doenetML: |
+    <section name="s" sectionWideCheckWork maxNumAttempts="1"><answer name="a">x</answer><answer name="b">y</answer></section>
+    <callAction name="submitA" target="$a" actionName="submitAnswer"/>
+    <p>$a.creditAchieved $a.numSubmissions $b.numSubmissions | $s.numSubmissions $s.numAttemptsLeft $a.numAttemptsLeft</p>
+expect: { shows: "[answer] [answer] 0 0 0 | 0 1 1" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: click, name: submitA, expect: { shows: "[answer] [answer] 1 1 0 | 0 1 1" } }
 ```
 
 ```yaml case
