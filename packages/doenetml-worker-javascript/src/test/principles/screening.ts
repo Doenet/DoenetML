@@ -35,8 +35,15 @@
  *
  * The tests of a file are read from its source with the TypeScript parser,
  * not run: an `it(…)` or `test(…)` call (`it.skip(…)` and the like
- * included) whose name is a string, with its line and its tags, the ids
- * given to `principle(…)` and the strings written beside it in `tags`.
+ * included), and an `it.each(table)(…)`, `test.for(table)(…)` or
+ * `it.skipIf(condition)(…)` call as one test, with its line, its name and its tags, the ids given to
+ * `principle(…)` and the strings written beside it in `tags`.
+ *
+ * A name is a string's text, or, for a template with substitutions, the
+ * template's source between its backticks, `${…}` kept as written
+ * (`sourceText`). Tags written as a `const` of the file (`DIAG4.tags`),
+ * whose name the file binds nowhere else, are read through it; tags written
+ * any other way are compared as written.
  */
 import path from "node:path";
 import ts from "typescript";
@@ -60,10 +67,13 @@ export type ScreeningCategory = (typeof SCREENING_CATEGORIES)[number];
 /** A test of a test file, as its source writes it. */
 export type ScreenedTest = {
     line: number;
+    /** A string's text, or a template's source between its backticks. */
     name: string;
-    /** The ids given to `principle(…)` and the strings in `tags`, or
-     * undefined when `tags` isn't written in a form read here. */
-    tags: string[] | undefined;
+    /** The ids given to `principle(…)` and the strings in `tags`, or, when
+     * they aren't written in a form read here, the expression as written
+     * (`sourceText`): the `tags` value, or the options when no `tags` can be
+     * found in them. */
+    tags: string[] | { asWritten: string };
 };
 
 /** A row of a record's table. */
@@ -75,7 +85,10 @@ export type ScreeningRow = {
     category: string;
     where: string;
     why: string;
+    /** The "Tagged with" cell, split on commas. */
     taggedWith: string[];
+    /** The "Tagged with" cell whole, for tags compared as written. */
+    taggedWithCell: string;
 };
 
 /** A section of a record: a covered file and its rows. */
@@ -205,6 +218,7 @@ export function readScreeningRecord(
                 .split(",")
                 .map((t) => t.trim())
                 .filter((t) => t !== ""),
+            taggedWithCell: cells[5],
         });
     }
     return { covers, sections, problems };
@@ -240,6 +254,122 @@ function literalStrings(nodes: readonly ts.Node[]): string[] | undefined {
     return strings;
 }
 
+/** A node's source as a row writes it: each line break, with the
+ * indentation around it, one space. (A `|` in it is written `\|` in the
+ * row, which `tableCells` reads back.) */
+export function sourceText(node: ts.Node, sf: ts.SourceFile): string {
+    return node.getText(sf).replace(/\s*\n\s*/g, " ");
+}
+
+/** A test's name: a string's text, or a template's source between its
+ * backticks. Undefined when it is neither. */
+function nameOf(
+    node: ts.Node | undefined,
+    sf: ts.SourceFile,
+): string | undefined {
+    if (node === undefined) return undefined;
+    if (ts.isTemplateExpression(node)) {
+        return sourceText(node, sf).slice(1, -1);
+    }
+    return literalStrings([node])?.[0];
+}
+
+/** `node` without parentheses, `as …` and `satisfies …`. */
+function bare(node: ts.Expression): ts.Expression {
+    while (
+        ts.isParenthesizedExpression(node) ||
+        ts.isAsExpression(node) ||
+        ts.isSatisfiesExpression(node)
+    ) {
+        node = node.expression;
+    }
+    return node;
+}
+
+/** The `const` declarations of a file with an initializer, by name. A name
+ * the file binds anywhere else too (another declaration, in any scope, a
+ * loop's `const`, a parameter, a destructured name, a function, a class or
+ * an import) is left out, since a use of it may not be the `const`. */
+function constsOf(sf: ts.SourceFile): Map<string, ts.Expression> {
+    const consts = new Map<string, ts.Expression | null>();
+    function bind(name: ts.Node | undefined, value: ts.Expression | null) {
+        if (name === undefined || !ts.isIdentifier(name)) return;
+        consts.set(name.text, consts.has(name.text) ? null : value);
+    }
+    function visit(node: ts.Node) {
+        if (ts.isVariableDeclaration(node)) {
+            const isConst =
+                ts.isVariableDeclarationList(node.parent) &&
+                (node.parent.flags & ts.NodeFlags.Const) !== 0;
+            bind(
+                node.name,
+                isConst && node.initializer ? node.initializer : null,
+            );
+        } else if (
+            ts.isParameter(node) ||
+            ts.isBindingElement(node) ||
+            ts.isFunctionDeclaration(node) ||
+            ts.isFunctionExpression(node) ||
+            ts.isClassDeclaration(node) ||
+            ts.isClassExpression(node) ||
+            ts.isImportClause(node) ||
+            ts.isImportSpecifier(node) ||
+            ts.isNamespaceImport(node) ||
+            ts.isImportEqualsDeclaration(node) ||
+            ts.isEnumDeclaration(node) ||
+            ts.isModuleDeclaration(node)
+        ) {
+            bind(node.name, null);
+        }
+        ts.forEachChild(node, visit);
+    }
+    visit(sf);
+    return new Map(
+        [...consts].filter((e): e is [string, ts.Expression] => e[1] !== null),
+    );
+}
+
+/** What an expression is, through the file's `const`s: an identifier is
+ * its initializer, `X.p` the property `p` written in the object `X` is.
+ * The expression itself when it is neither. */
+function resolve(
+    node: ts.Expression,
+    consts: Map<string, ts.Expression>,
+    depth = 0,
+): ts.Expression {
+    node = bare(node);
+    if (depth > 10) return node;
+    if (ts.isIdentifier(node) && consts.has(node.text)) {
+        return resolve(consts.get(node.text)!, consts, depth + 1);
+    }
+    if (ts.isPropertyAccessExpression(node)) {
+        const object = resolve(node.expression, consts, depth + 1);
+        if (ts.isObjectLiteralExpression(object)) {
+            const value = propertyOf(object, node.name.text);
+            if (value) return resolve(value, consts, depth + 1);
+        }
+    }
+    return node;
+}
+
+/** The value written for `name` in an object literal: the last property of
+ * that name. */
+function propertyOf(
+    object: ts.ObjectLiteralExpression,
+    name: string,
+): ts.Expression | undefined {
+    for (const p of [...object.properties].reverse()) {
+        if (
+            ts.isPropertyAssignment(p) &&
+            (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
+            p.name.text === name
+        ) {
+            return p.initializer;
+        }
+    }
+    return undefined;
+}
+
 /** The arguments of a `principle(…)` call, when `node` is one. */
 function principleArgs(node: ts.Node): string[] | undefined {
     if (
@@ -252,30 +382,25 @@ function principleArgs(node: ts.Node): string[] | undefined {
     return undefined;
 }
 
-/** A test's tags as its options write them: `principle(…)`, or an array of
- * `...principle(…)` and strings. Undefined when written otherwise. */
-function tagsOf(options: ts.Expression | undefined): string[] | undefined {
-    if (options === undefined || !ts.isObjectLiteralExpression(options)) {
-        return [];
-    }
-    const prop = options.properties.find(
-        (p): p is ts.PropertyAssignment =>
-            ts.isPropertyAssignment(p) &&
-            ts.isIdentifier(p.name) &&
-            p.name.text === "tags",
-    );
-    if (!prop) return [];
-    const direct = principleArgs(prop.initializer);
+/** A `tags` value: `principle(…)`, or an array of `...principle(…)` and
+ * strings, read through the file's `const`s. Undefined when written
+ * otherwise. */
+function tagsValue(
+    value: ts.Expression,
+    consts: Map<string, ts.Expression>,
+): string[] | undefined {
+    value = resolve(value, consts);
+    const direct = principleArgs(value);
     if (direct) return direct;
-    if (!ts.isArrayLiteralExpression(prop.initializer)) return undefined;
+    if (!ts.isArrayLiteralExpression(value)) return undefined;
     const tags: string[] = [];
-    for (const element of prop.initializer.elements) {
+    for (const element of value.elements) {
         if (ts.isSpreadElement(element)) {
-            const args = principleArgs(element.expression);
-            if (!args) return undefined;
-            tags.push(...args);
+            const spread = tagsValue(element.expression, consts);
+            if (!spread) return undefined;
+            tags.push(...spread);
         } else {
-            const strings = literalStrings([element]);
+            const strings = literalStrings([resolve(element, consts)]);
             if (!strings) return undefined;
             tags.push(...strings);
         }
@@ -283,8 +408,61 @@ function tagsOf(options: ts.Expression | undefined): string[] | undefined {
     return tags;
 }
 
+/** A test's tags as its options write them. The options are an object,
+ * written or a `const` of the file; its `tags` is the last one written in
+ * it or in an object spread into it (`{ ...DIAG4, tags: DIAG4.tags }`), and
+ * is read by `tagsValue`. No `tags` is no tags. When the `tags`, or an
+ * object spread after the last `tags`, can't be read, the tags are the
+ * expression as written: the `tags` value, or the options. */
+function tagsOf(
+    options: ts.Expression | undefined,
+    sf: ts.SourceFile,
+    consts: Map<string, ts.Expression>,
+): ScreenedTest["tags"] {
+    // A number there is a timeout (`it(name, 1000, fn)`), not options.
+    if (options === undefined || ts.isNumericLiteral(options)) return [];
+    const asWritten = (node: ts.Node) => ({ asWritten: sourceText(node, sf) });
+    /** The `tags` of an object: the value, none (null), or unreadable. */
+    function tagsIn(
+        node: ts.Expression,
+        depth = 0,
+    ): ts.Expression | null | undefined {
+        const object = resolve(node, consts);
+        if (!ts.isObjectLiteralExpression(object) || depth > 10) {
+            return undefined;
+        }
+        for (const p of [...object.properties].reverse()) {
+            if (ts.isSpreadAssignment(p)) {
+                const inner = tagsIn(p.expression, depth + 1);
+                if (inner !== null) return inner;
+            } else if (
+                ts.isPropertyAssignment(p) &&
+                (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
+                p.name.text === "tags"
+            ) {
+                return p.initializer;
+            } else if (
+                ts.isShorthandPropertyAssignment(p) &&
+                p.name.text === "tags"
+            ) {
+                return p.name;
+            }
+        }
+        return null;
+    }
+    const value = tagsIn(options);
+    if (value === null) return [];
+    if (value === undefined) return asWritten(options);
+    return tagsValue(value, consts) ?? asWritten(value);
+}
+
+/** The modifiers of `it` that make a test from an argument
+ * (`it.each(table)`, `it.skipIf(condition)`): the call they return is the
+ * test. */
+const TEST_MAKERS = ["each", "for", "skipIf", "runIf"];
+
 /** Whether `callee` is `it`, `test`, or one of their modifiers
- * (`it.skip`, `test.fails`). */
+ * (`it.skip`, `test.fails`), but not a maker (`it.each`). */
 function isTestCallee(callee: ts.Expression): boolean {
     if (ts.isIdentifier(callee)) {
         return callee.text === "it" || callee.text === "test";
@@ -294,12 +472,30 @@ function isTestCallee(callee: ts.Expression): boolean {
         ts.isIdentifier(callee.expression) &&
         (callee.expression.text === "it" ||
             callee.expression.text === "test") &&
-        callee.name.text !== "each"
+        !TEST_MAKERS.includes(callee.name.text)
     );
 }
 
-/** The tests of a test file's source, in order, and those whose name isn't
- * a string (a template with substitutions), which a record can't list. */
+/** Whether `callee` is a maker's call, `it.each(table)`, `test.for(table)`
+ * or `it.skipIf(condition)` (or `it.skip.each(table)`, or with a tagged
+ * template table), whose own call is one test. */
+function isEachCallee(callee: ts.Expression): boolean {
+    const maker = ts.isCallExpression(callee)
+        ? callee.expression
+        : ts.isTaggedTemplateExpression(callee)
+          ? callee.tag
+          : undefined;
+    return (
+        maker !== undefined &&
+        ts.isPropertyAccessExpression(maker) &&
+        TEST_MAKERS.includes(maker.name.text) &&
+        isTestCallee(maker.expression)
+    );
+}
+
+/** The tests of a test file's source, in order, and those whose name is
+ * neither a string nor a template (a variable, say), which a record can't
+ * list. */
 export function testsInSource(
     source: string,
     fileName: string,
@@ -311,25 +507,30 @@ export function testsInSource(
         true,
         ts.ScriptKind.TS,
     );
+    const consts = constsOf(sf);
     const tests: ScreenedTest[] = [];
     const unnamed: number[] = [];
     function visit(node: ts.Node) {
-        if (ts.isCallExpression(node) && isTestCallee(node.expression)) {
+        if (
+            ts.isCallExpression(node) &&
+            (isTestCallee(node.expression) || isEachCallee(node.expression))
+        ) {
             const line =
                 sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
             const [nameArg, options] = node.arguments;
-            const name =
-                nameArg !== undefined ? literalStrings([nameArg]) : undefined;
-            if (name) {
+            const name = nameOf(nameArg, sf);
+            if (name !== undefined) {
                 tests.push({
                     line,
-                    name: name[0],
+                    name,
                     tags: tagsOf(
                         options !== undefined &&
                             !ts.isArrowFunction(options) &&
                             !ts.isFunctionExpression(options)
                             ? options
                             : undefined,
+                        sf,
+                        consts,
                     ),
                 });
             } else {
@@ -345,8 +546,16 @@ export function testsInSource(
 /** What a "Where" cell names: its code spans, sorted by what they are, and
  * the issues written outside them. */
 export function namesInWhere(where: string) {
-    const spans = [...where.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-    const outside = where.replace(/`[^`]*`/g, "");
+    // A code span opens and closes with the same number of backticks, so a
+    // test name with a backtick in it is written in ``…`` (one space inside
+    // each end, as markdown strips, when the name starts or ends with one).
+    const codeSpan = /(?<!`)(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g;
+    const spans = [...where.matchAll(codeSpan)].map((m) =>
+        /^ [\s\S]* $/.test(m[2]) && m[2].trim() !== ""
+            ? m[2].slice(1, -1)
+            : m[2],
+    );
+    const outside = where.replace(codeSpan, "");
     const idPattern = String.raw`[A-Z]+-[12]\.\d+|[a-z][A-Za-z0-9]*\.[a-z0-9]+(?:-[a-z0-9]+)*`;
     const caseRef = new RegExp(`^(${idPattern}): (.+)$`);
     const idRef = new RegExp(`^(${idPattern})$`);
@@ -421,7 +630,7 @@ export function checkScreeningRecord(
         const { tests, unnamed } = testsInSource(source, section.file);
         for (const line of unnamed) {
             problems.push(
-                `${base}:${line}: a test whose name isn't a string, which a record can't list`,
+                `${base}:${line}: a test whose name isn't a string or a template, which a record can't list`,
             );
         }
         const byLine = new Map(tests.map((t) => [t.line, t]));
@@ -442,10 +651,12 @@ export function checkScreeningRecord(
                 problems.push(
                     `${where(row)}: the test on ${base}:${row.line} is "${test.name}"`,
                 );
-            } else if (test.tags === undefined) {
-                problems.push(
-                    `${where(row)}: the test's tags aren't written as principle(…) and strings, so they can't be compared`,
-                );
+            } else if (!Array.isArray(test.tags)) {
+                if (row.taggedWithCell !== test.tags.asWritten) {
+                    problems.push(
+                        `${where(row)}: "Tagged with" is "${row.taggedWithCell}", but the test's tags can't be read, so it is the expression as written: "${test.tags.asWritten}"`,
+                    );
+                }
             } else {
                 const want = [...new Set(test.tags)].sort();
                 const have = [...row.taggedWith].sort();
