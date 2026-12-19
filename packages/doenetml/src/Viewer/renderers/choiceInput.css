@@ -1,10 +1,15 @@
 /* CUSTOM STYLING FOR RADIO BUTTON */
 
-/* Customize the label (the container) */
+/*
+ * Customize the label (the container). A flex row, so the marker is centred on
+ * the choice's line (#401) whatever the line's height: a tall line from math
+ * or an inline image keeps its marker in the middle, not at the top.
+ */
 .doenet-viewer .radio-container {
-    display: block;
+    display: flex;
+    align-items: center;
+    column-gap: 6px;
     position: relative;
-    padding-inline-start: 24px;
     margin-bottom: 4px;
     min-height: 24px;
     cursor: pointer;
@@ -43,9 +48,8 @@
 
 /* Create a custom radio button */
 .doenet-viewer .radio-checkmark {
-    position: absolute;
-    top: 0;
-    inset-inline-start: 0;
+    position: relative;
+    flex: none;
     height: 18px;
     width: 18px;
     background-color: var(--mainGray);
@@ -127,11 +131,15 @@
 
 /* CUSTOM STYLING FOR CHECKBOX */
 
-/* Customize the label (the container) */
+/*
+ * Customize the label (the container). A flex row, so the marker is centred on
+ * the choice's line (#401), as for the radio button above.
+ */
 .doenet-viewer .checkbox-container {
-    display: block;
+    display: flex;
+    align-items: center;
+    column-gap: 6px;
     position: relative;
-    padding-inline-start: 24px;
     margin-bottom: 4px;
     min-height: 24px;
     cursor: pointer;
@@ -172,9 +180,8 @@
 
 /* Create a custom checkbox */
 .doenet-viewer .checkbox-checkmark {
-    position: absolute;
-    top: 0;
-    inset-inline-start: 0;
+    position: relative;
+    flex: none;
     height: 18px;
     width: 18px;
     background-color: var(--mainGray);
