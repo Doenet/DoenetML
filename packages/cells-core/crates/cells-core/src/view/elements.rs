@@ -103,10 +103,15 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             props([("value", super::rest::diagram_rows(&r.text(c, "value")))])
                         }
                         Some(_) => super::math::electron_configuration(r, c),
-                        None => props([
-                            ("value", r.text(c, "value").into()),
-                            ("clickTarget", r.doc.click_target(c).into()),
-                        ]),
+                        None => {
+                            let value = r.text(c, "value");
+                            // None for a text written `fixed`, or one
+                            // that shows nothing, as the bridge's.
+                            let click = r.doc.click_target(c)
+                                && !flag(r.doc, c, "fixed")
+                                && !value.trim().is_empty();
+                            props([("value", value.into()), ("clickTarget", click.into())])
+                        }
                     }),
                     name_of: Some(|doc, c, _| atom_prop_name(doc, c)),
                     no_children: true,

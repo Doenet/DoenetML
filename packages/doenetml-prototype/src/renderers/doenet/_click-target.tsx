@@ -5,6 +5,14 @@ import { coreActions } from "../../state/redux-slices/core";
 import "./_click-target.css";
 
 /**
+ * Set around content already inside an interactive element (a link, a
+ * choice, a disclosure's heading): a click target there is drawn plain,
+ * since HTML does not allow one interactive element inside another, as in
+ * `DoenetViewer`.
+ */
+export const NoClickTargetContext = React.createContext(false);
+
+/**
  * What makes a text, a number or an image a click target (ADR 0092): when
  * the core says something waits on a click of it (a button's
  * `triggerWhenObjectsClicked`), a click, Enter or Space sends the core
@@ -16,6 +24,7 @@ export function useClickTarget(
     clickTarget: boolean | undefined,
 ): React.HTMLAttributes<HTMLElement> {
     const dispatch = useAppDispatch();
+    const inControl = React.useContext(NoClickTargetContext);
     const send = React.useCallback(
         (actionName: string) => {
             const action: Action = {
@@ -28,7 +37,7 @@ export function useClickTarget(
         },
         [dispatch, type, id],
     );
-    if (!clickTarget) {
+    if (!clickTarget || inControl) {
         return {};
     }
     return {

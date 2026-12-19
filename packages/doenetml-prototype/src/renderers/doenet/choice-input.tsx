@@ -1,4 +1,5 @@
 import React from "react";
+import { NoClickTargetContext } from "./_click-target";
 import Select, { type MultiValue, type SingleValue } from "react-select";
 import type { Action } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
@@ -158,7 +159,11 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                 options={orderedChoices.map((choice) => ({
                     value: choice.displayIdx + 1,
                     label: props.choiceTexts?.[choice.displayIdx] ?? "",
-                    content: <Element id={choice.id} ancestors={ancestors} />,
+                    content: (
+                        <NoClickTargetContext.Provider value={true}>
+                            <Element id={choice.id} ancestors={ancestors} />
+                        </NoClickTargetContext.Provider>
+                    ),
                     isDisabled: choice.isDisabled,
                 }))}
                 selectedIndices={props.selectedIndices}
@@ -184,12 +189,15 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
             {displayLabel && (
                 <div className="choice-input-label">{displayLabel}</div>
             )}
-            {orderedChoices.map((choice) => (
+            {orderedChoices.map((choice, i) => (
                 <label
                     key={choice.id}
                     className={choice.isDisabled ? "disabled" : undefined}
                 >
                     <input
+                        // Each choice's field, as `DoenetViewer` names it:
+                        // its place in the order shown, from 1.
+                        id={suffixedId(htmlId, `_choice${i + 1}_input`)}
                         type={inputType}
                         name={
                             inputType === "radio"
@@ -203,7 +211,9 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
                             handleChange(choice.displayIdx, e.target.checked)
                         }
                     />
-                    <Element id={choice.id} ancestors={ancestors} />
+                    <NoClickTargetContext.Provider value={true}>
+                        <Element id={choice.id} ancestors={ancestors} />
+                    </NoClickTargetContext.Provider>
                 </label>
             ))}
         </div>

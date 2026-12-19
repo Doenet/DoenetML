@@ -316,6 +316,10 @@ reload/host cases, which move to family 7.
    - **Started** in `test-cypress/cypress/e2e/prototype/hintTag.cy.js`: hints with and
      without a title (the hint's heading draws its title, sent as a section's is). The copied
      hint's case needs qualified names (#3352); the read-only case is the host's (family 7).
+   - **Started** in `test-cypress/cypress/e2e/prototype/clickTargetTag.cy.js`: five cases of
+     `tagSpecific/clickTarget.cy.js` (mouse and keyboard, fixed and blank texts, a click target
+     inside a link or a choice, a wrapping phrase). A label in a paragraph is not drawn on the
+     cells core yet, and a label is not a click target in the prototype yet.
    - Specs:
      - `tagSpecific/booleaninput.cy.js`, about 8
      - `tagSpecific/choiceinput.cy.js`, about 20

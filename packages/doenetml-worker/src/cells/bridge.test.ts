@@ -31,6 +31,24 @@ function byName(root: ReturnType<CellsBridge["flatDast"]>, name: string) {
     );
 }
 
+describe("click targets", () => {
+    it("are what a click presses, but not a fixed or a blank text", async () => {
+        const bridge =
+            await load(`<p><text name="t">here</text> <text name="f" fixed>fixed</text>
+<text name="e"></text> <text name="b">  </text> <number name="num">5</number>
+<number name="fnum" fixed>6</number> <text name="other">other</text></p>
+<p><number name="n">0</number></p>
+<updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t $f $e $b $num $fnum" hide />`);
+        const clickable = bridge
+            .flatDast()
+            .elements.filter(
+                (e: any) => e?.type === "element" && e.data.props?.clickTarget,
+            )
+            .map((e: any) => e.data.htmlId);
+        expect(clickable).toEqual(["t", "num"]);
+    });
+});
+
 /** What a graphical object in a graph sends of a label it doesn't have
  * (#3344): no text, and where its label would sit, its default. */
 const noLabel = (labelPosition?: string) => ({
