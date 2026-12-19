@@ -353,7 +353,26 @@ impl<'a> SourceReader<'a> {
         let Some(id) = names.id_of(self.dast, name) else {
             return Ok(None);
         };
-        self.lookup_id(t, from, id)
+        let doc = crate::compile::ir::names::elem_doc(self.dast, &self.outlined(t).elems, from);
+        self.lookup_id(t, from, id, doc)
+            .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
+    }
+
+    /// [`Self::lookup`] for a reference written in source document `doc`
+    /// (NAMES-1.6): it sees that document's names, whatever scope it is
+    /// resolved from.
+    pub(in crate::compile) fn lookup_in_doc(
+        &self,
+        t: TemplateId,
+        from: ElemId,
+        name: StrId,
+        doc: u32,
+    ) -> Result<Option<(u32, ElemId)>> {
+        let names = self.names();
+        let Some(id) = names.id_of(self.dast, name) else {
+            return Ok(None);
+        };
+        self.lookup_id(t, from, id, doc)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
     }
 
@@ -363,13 +382,26 @@ impl<'a> SourceReader<'a> {
         mut t: TemplateId,
         mut from: ElemId,
         id: NameId,
+        doc: u32,
     ) -> std::result::Result<Option<(u32, ElemId)>, ()> {
         let names = self.names();
         let mut hops = 0;
+        // A reference inside content another document gave sees that
+        // document's names, and none of the document around it: it reaches
+        // no further out than the edge holding it (NAMES-1.6).
         loop {
             let tpl = self.outlined(t);
             let mut a = from;
             loop {
+                if a != ROOT_SCOPE
+                    && crate::compile::ir::names::elem_doc(self.dast, &tpl.elems, a) != doc
+                {
+                    return match names.sealed_at(t, a, id) {
+                        NameHit::One(e) => Ok(Some((hops, e))),
+                        NameHit::Ambiguous => Err(()),
+                        NameHit::None => Ok(None),
+                    };
+                }
                 // Inside a component, a descendant of its name comes before
                 // it (NAMES-1.2).
                 match names.at_id(t, a, id) {
@@ -405,8 +437,14 @@ impl<'a> SourceReader<'a> {
         name: StrId,
     ) -> Result<Option<ElemId>> {
         let names = self.names();
+        // A name of the element's own document first; else one of content
+        // another document gave that it holds, reached through it as the
+        // edge (NAMES-1.6): a local name beats an external one.
         let hit = match names.id_of(self.dast, name) {
-            Some(id) => names.at_id(t, e, id),
+            Some(id) => match names.at_id(t, e, id) {
+                NameHit::None => names.sealed_at(t, e, id),
+                hit => hit,
+            },
             None => NameHit::None,
         };
         match hit {
@@ -535,8 +573,14 @@ impl<'a> SourceReader<'a> {
         let parts: Vec<_> = d.macro_parts(m).collect();
         drop(g);
         let g = crate::trace::tally("lookup");
+        // The document the reference is written in (NAMES-1.6).
+        let doc = if d.has_source_docs() {
+            d.source_doc(m)
+        } else {
+            0
+        };
         let (hops, e0) = self
-            .lookup(t, scope, names[0])?
+            .lookup_in_doc(t, scope, names[0], doc)?
             .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?;
         let mut cur_t = self.template_up(t, hops);
         drop(g);
