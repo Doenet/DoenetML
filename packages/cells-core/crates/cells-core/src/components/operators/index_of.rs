@@ -131,7 +131,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // How bare text is read, and so how the operands compare: as text when
     // any is a text, as booleans when `type` says so, else as numbers.
-    let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces);
+    let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, false);
     let ops = operands_of(ctx, pieces.clone(), read)?;
     let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
     let as_boolean = !as_text && read == Pieces::Boolean;

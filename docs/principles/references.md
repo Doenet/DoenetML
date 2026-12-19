@@ -373,12 +373,6 @@ expect:
     shows: a ⟦e0061⟧
     diagnostics:
         - { level: error, marks: $c, code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a named case is refused with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
@@ -504,10 +498,8 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$g"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
@@ -532,7 +524,7 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<text>$g</text>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$g</text>"'
 ```
 
 ```yaml case
@@ -547,16 +539,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $aw is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$aw"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$aw"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "$aw"'
 ```
 
 ```yaml case
@@ -707,12 +689,6 @@ expectedFailures:
         reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "shows `＿, 3`, with no error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -749,6 +725,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: an input written in a math input's content is an error at the input
+doenetML: <mathInput name="mi"><mathInput/></mathInput><p>c</p>
+expect:
+    shows: ⟦e0100⟧ c
+    diagnostics:
+        - { level: error, marks: <mathInput/>, code: doenet-e0100 }
+expectedFailures:
+    cells:
+        ref: "#3075"
+        reason: "an error at the outer <mathInput>"
+        fails:
+            - 'after the load: no error at "<mathInput/>"'
+            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\"><mathInput/>'
+```
+
+```yaml case
 name: a wrapper of several under a tag that shows its items is content, inputs and all
 doenetML: <shuffle><group><mathInput/> text</group></shuffle>
 expect: { shows: "[] text" }
@@ -781,12 +773,6 @@ doenetML: <boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</ch
 expect:
     diagnostics:
         - { level: error, marks: inline="$b", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "inline=\"$b\""'
 ```
 
 ```yaml case
@@ -1067,6 +1053,20 @@ steps:
               v6: { tail: [1, 3], head: [6, 2] }
 ```
 
+```yaml case
+name: along a chain of extends of a boolean each link's own comparison setting wins
+doenetML: |
+    <boolean name="b">x+x = 2x</boolean>
+    <p><boolean name="b1" extend="$b" symbolicEquality/>|<boolean name="b2" extend="$b1" symbolicEquality="false"/>|<boolean name="b3" extend="$b2" symbolicEquality="true"/>|<boolean name="b4" extend="$b1" simplifyOnCompare/>|<boolean name="b5" extend="$b4" simplifyOnCompare="false"/>|<boolean name="b6" extend="$b5" simplifyOnCompare="true"/></p>
+expect: { shows: "true false|true|false|true|false|true" }
+expectedFailures:
+    cells:
+        ref: "#3535"
+        reason: "simplifyOnCompare=\"false\" on an extend doesn't replace the source's: b5 is true"
+        fails:
+            - "after the load: shows"
+```
+
 ### REFERENCES-2.5: writing either spelling of an attribute that has two replaces both of the source's
 
 **Rule.** When an attribute has another spelling (`displayDigits`/`displayDecimals`,
@@ -1088,6 +1088,12 @@ both of the source's.
 name: either spelling of an attribute replaces both of the source's
 doenetML: <math name="m" displayDecimals="1">1.23456</math><p><math extend="$m" displayDigits="3"/></p>
 expect: { shows: 1.2 1.23 }
+```
+
+```yaml case
+name: either spelling written on an extend of a number replaces both of the source's
+doenetML: <p><number name="a" displayDecimals="3">5.4285023408250342</number>|<number extend="$a" displayDigits="2"/>|<number name="b" displayDigits="12">234234823.34235235324</number>|<number extend="$b" displayDecimals="0"/></p>
+expect: { shows: "5.429|5.4|234234823.342|234234823" }
 ```
 
 ### REFERENCES-1.6: children written inside an extend come after the source's
@@ -1129,12 +1135,6 @@ expect: { shows: a ab }
 name: entries inside a list's extend come after the source's, and are its own
 doenetML: <list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>
 expect: { shows: "1, 2 1, 2, 3, 4 2 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
@@ -1223,12 +1223,6 @@ expectedFailures:
             - "after step 2 (submit): shows"
             - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
             - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
-    cells:
-        ref: "#3163"
-        reason: "an award with two <when>s is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1291,13 +1285,6 @@ expect:
         - level: warning
           code: doenet-w0194
           marks: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "both maths are used, as a matrix of two matrices, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<matrix name=\"M\"><math'
 ```
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
@@ -1561,12 +1548,6 @@ expect:
     shows: a ⟦e0061⟧
     diagnostics:
         - { level: error, marks: <case extend="$c"/>, code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a named case is refused with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ```yaml case
@@ -1827,12 +1808,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the bridge reads a cell no component marks rendered (math.hide)"
-        fails:
-            - "after the load: Error: the cells bridge read cell 35 (math.hide), which no"
 ```
 
 ```yaml case
@@ -1978,11 +1953,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a bare reference to a line in a text is an error, no default prop"
+        reason: "a bare reference to a line in a text is refused: a line is not a text"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<text>$l</text>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$l</text>"'
 ```
 
 ```yaml case

@@ -155,6 +155,11 @@ pub(crate) mod proof {
             openState: by_planner { interactive, rendered },
             notCollapsible: computed(OpSpec::Not, [collapsible]),
             open: computed(OpSpec::Max, [notCollapsible, openState]),
+            // It takes no number: a section's numbers, always the missing
+            // value (PROPERTIES, "a component that shows no number has
+            // neither number").
+            ownNumber: by_planner,
+            sectionNumber: by_planner { text },
         }
         presentation { boxed, postponeRendering }
         attributes {
@@ -171,6 +176,8 @@ pub(crate) mod proof {
         wiring.set_planned(Planned {
             collapsible: Wire::scalar(attrs.collapsible, GivenId::Attr(attr::collapsible, 0)),
             openState: Wire::scalar(attrs.startOpen, GivenId::Attr(attr::startOpen, 0)),
+            ownNumber: Source::constant(crate::program::MISSING).into(),
+            sectionNumber: Source::constant(crate::program::MISSING).into(),
         });
         Ok(wiring)
     }
