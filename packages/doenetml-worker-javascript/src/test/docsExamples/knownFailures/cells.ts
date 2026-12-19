@@ -961,11 +961,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (137)
-    "concepts/essentialConcepts.mdx#97d533b67f": {
-        ref: "#3163",
-        reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
-    },
+    // error cells-unknown-prop: component '…' has no prop '…' (136)
     "concepts/references.mdx#ecf0fdf564": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'myMath' has no prop 'splitSymbols'",
