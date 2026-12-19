@@ -18,7 +18,7 @@
         "first": "the API's export throws"
     },
     "concepts/references.mdx#7053370a6e": {
-        "first": "the API's export throws"
+        "first": "<text>"
     },
     "concepts/references.mdx#7860ba108f": {
         "first": "the API's export throws"
@@ -381,6 +381,9 @@
         "first": "the API's export throws"
     },
     "reference/booleanInput.mdx#6144ac4b30": {
+        "first": "the API's export throws"
+    },
+    "reference/booleanInput.mdx#680eddf878": {
         "first": "the API's export throws"
     },
     "reference/booleanInput.mdx#945052cfb5": {
@@ -1043,9 +1046,6 @@
     "reference/function2.mdx#17e798e862": {
         "first": "<p>"
     },
-    "reference/function2.mdx#e5016e694c": {
-        "first": "<m>"
-    },
     "reference/function3.mdx#15c44c621b": {
         "first": "the API's export throws"
     },
@@ -1436,9 +1436,6 @@
     "reference/math2.mdx#fdff569cf3": {
         "first": "the API's export throws"
     },
-    "reference/mathInput.mdx#04bf54f724": {
-        "first": "<m>"
-    },
     "reference/mathInput.mdx#139439f0db": {
         "first": "the API's export throws"
     },
@@ -1466,14 +1463,14 @@
     "reference/mathInput.mdx#7ff7b18281": {
         "first": "the API's export throws"
     },
-    "reference/mathInput.mdx#874c9e2329": {
-        "first": "the API's export throws"
-    },
     "reference/mathInput.mdx#91e8519947": {
         "first": "the API's export throws"
     },
     "reference/mathInput.mdx#9339463853": {
         "first": "the API's export throws"
+    },
+    "reference/mathInput.mdx#a93b2341d0": {
+        "first": "<m>"
     },
     "reference/mathInput.mdx#b3b9fdeb08": {
         "first": "the API's export throws"
@@ -1483,6 +1480,9 @@
     },
     "reference/mathInput.mdx#d830b32878": {
         "first": "<c>"
+    },
+    "reference/mathInput.mdx#d84fe8031c": {
+        "first": "the API's export throws"
     },
     "reference/mathInput.mdx#dbd75f9fe1": {
         "first": "the API's export throws"
@@ -1627,9 +1627,6 @@
     },
     "reference/number.mdx#ca94c5f410": {
         "first": "the API's export throws"
-    },
-    "reference/number.mdx#d9b675f813": {
-        "first": "<text>"
     },
     "reference/objectives.mdx#5cf3659392": {
         "first": "<objectives>"
@@ -2420,12 +2417,6 @@
     "reference/sort.mdx#0feaa19247": {
         "first": "<text>"
     },
-    "reference/sort.mdx#27cb506dc7": {
-        "first": "<p>"
-    },
-    "reference/sort.mdx#a21b9b2a6d": {
-        "first": "<p>"
-    },
     "reference/sort.mdx#ae40cf201b": {
         "first": "the API's export throws"
     },
@@ -2721,7 +2712,7 @@
         "first": "the API's export throws"
     },
     "reference/updateValue.mdx#14b019e0c6": {
-        "first": "the API's export throws"
+        "first": "<p>"
     },
     "reference/updateValue.mdx#26876ad457": {
         "first": "the API's export throws"
@@ -2741,8 +2732,8 @@
     "reference/updateValue.mdx#dbd10c0782": {
         "first": "the API's export throws"
     },
-    "reference/variance.mdx#b69c5847a8": {
-        "first": "the API's export throws"
+    "reference/variance.mdx#64a1f98073": {
+        "first": "<p>"
     },
     "reference/variantControl.mdx#08f0abdf7a": {
         "first": "<text>"
