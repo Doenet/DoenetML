@@ -473,7 +473,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $b is"
-            - 'unexpected error cells-banned at "<textInput name=\"b\" prefill=\"$a\"/>"'
+            - 'unexpected error doenet-e0090 at "prefill=\"$a\""'
             - "after step 1 (typeText): shows"
             - "after step 1 (typeText): $b is"
             - "after step 1 (typeText): $b.valueChanged is"
@@ -632,8 +632,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: $b is"
-            - 'unexpected error cells-banned at "<textInput name=\"b\" prefill=\"$a\"/>"'
-            - 'unexpected error cells-banned at "<textInput name=\"c\" prefill=\"$a\"/>"'
+            - 'unexpected error doenet-e0090 at "prefill=\"$a\""'
             - "after step 1 (typeText): Error"
 ```
 
@@ -686,7 +685,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - 'unexpected error cells-banned at "<textInput name=\"t\" prefill=\"$s\"/>"'
+            - 'unexpected error doenet-e0090 at "prefill=\"$s\""'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeText): shows"
             - "after step 3 (setBoolean): shows"
@@ -728,13 +727,6 @@ steps:
               - { level: warning, marks: '<mathInput name="mi">$m</mathInput>', quotes: ["$m"] }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning: the input snaps back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$m</mathInput>"'
-    cells:
         ref: "#3178"
         reason: "no warning: the input snaps back silently"
         fails:

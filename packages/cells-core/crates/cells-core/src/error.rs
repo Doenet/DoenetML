@@ -138,6 +138,23 @@ pub enum Error {
     /// is boxed too (ADR 0027).
     #[error("'${0}' names a component with an error of its own, so this cannot be planned from it")]
     BoxedReferent(String),
+    /// A reference given whole to a prop takes its value as it is, and its
+    /// type is a text where the prop's is not, or the other way round: a
+    /// `<textInput bindValueTo="$n"/>` of a number (ADR 0076 §4, ADR 0105).
+    /// What a conversion would make of it is not run there.
+    #[error(
+        "`${referent}` is {have}, and {place} takes {want}: it is not converted here, so it is refused"
+    )]
+    ValueDoesNotFit {
+        /// The reference, as written.
+        referent: String,
+        /// Its type, in an author's words ("a `<number>`").
+        have: String,
+        /// The prop it is given to: "the `value` of a `<textInput>`".
+        place: String,
+        /// The prop's type, in an author's words.
+        want: String,
+    },
     /// A reference supplies a prop with a different number of cells than the prop
     /// takes.
     #[error(
@@ -169,6 +186,17 @@ pub enum Error {
     /// Values depend on each other in a loop, at load or in a later build.
     #[error("dependency cycle involving component '{0}'")]
     Cycle(String),
+    /// [`Error::Cycle`], marked at each reference written on the loop and
+    /// boxing each component on it (NAMES-1.7, DIAGNOSTICS-2.4, 2.5).
+    #[error("dependency cycle involving component '{label}'")]
+    CycleAt {
+        /// The component the cycle is named by.
+        label: String,
+        /// The references' macro nodes, each an error.
+        marks: Vec<crate::dast::NodeId>,
+        /// The other components on the loop, boxed with the one it names.
+        boxes: Vec<crate::dast::NodeId>,
+    },
     /// A reference's index has a form the core cannot plan.
     #[error(
         "index in '${0}' is not supported: a repeat, collect or point list takes a literal integer, an iteration index name (plus or minus a literal) or one reference to a cell; a point's coordinates and a list's points take a literal integer or one reference to a cell"

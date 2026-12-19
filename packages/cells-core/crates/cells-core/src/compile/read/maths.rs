@@ -63,9 +63,12 @@ impl SourceReader<'_> {
         lenient: bool,
     ) -> Result<(Vec<Token>, Vec<NodeId>)> {
         let _s = crate::trace::tally("math text");
-        let d = self.dast;
         let mut toks = Vec::new();
         let mut macros = Vec::new();
+        let d = self.dast;
+        // A group written in the math is its content there; a setup
+        // holds what other elements read, nothing shown (PLACEMENT-1.1).
+        let nodes = &spliced(d, nodes)[..];
         for (i, &n) in nodes.iter().enumerate() {
             match d.kind(n) {
                 NodeKind::Text => {
@@ -133,7 +136,11 @@ impl SourceReader<'_> {
         scope: ElemId,
         mt: &MathText,
     ) -> Result<(Vec<Token>, Vec<RefId>)> {
-        self.resolve_tokens(ar, t, scope, &mt.toks, &mt.macros)
+        let binds = ar.formula_binds.clone();
+        // A `<math>`'s own text is one value, where a list outside
+        // brackets is a type mismatch (LISTS-1.7).
+        let one_value = mt.read.is_some();
+        self.resolve_tokens_at(ar, t, scope, &mt.toks, &mt.macros, 0, &binds, one_value)
     }
 
     /// `toks` with each placeholder the plan of its `$ref` in `macros`,
@@ -148,11 +155,12 @@ impl SourceReader<'_> {
         macros: &[NodeId],
     ) -> Result<(Vec<Token>, Vec<RefId>)> {
         let binds = ar.formula_binds.clone();
-        self.resolve_tokens_at(ar, t, scope, toks, macros, 0, &binds)
+        self.resolve_tokens_at(ar, t, scope, toks, macros, 0, &binds, false)
     }
 
     /// [`Self::resolve_tokens`], `depth` evaluations deep, in text that
-    /// binds `binds` ([`Arenas::formula_binds`]).
+    /// binds `binds` ([`Arenas::formula_binds`]); `one_value` where the
+    /// text is a `<math>`'s own, one value.
     #[allow(clippy::too_many_arguments)]
     fn resolve_tokens_at(
         &self,
@@ -163,11 +171,12 @@ impl SourceReader<'_> {
         macros: &[NodeId],
         depth: u32,
         binds: &Binds,
+        one_value: bool,
     ) -> Result<(Vec<Token>, Vec<RefId>)> {
         let _s = crate::trace::tally("resolve math");
         let mut plans = Vec::with_capacity(macros.len());
         let mut pieces: Vec<Vec<Token>> = Vec::with_capacity(macros.len());
-        for &m in macros {
+        for (k, &m) in macros.iter().enumerate() {
             // An evaluation of a plain function is inlined; any other
             // was built as an `<evaluate>`, read as the value it is (ADR
             // 0088, amended). In a condition every one takes the inlining
@@ -199,6 +208,14 @@ impl SourceReader<'_> {
             {
                 let display = self.dast.macro_display(m);
                 ar.mix_ref(p, &boolean_as_number(&display))
+            } else if one_value
+                && !ar.booleans_in_math
+                && self.dast.kind(m) == NodeKind::Macro
+                && self.names_a_list(ar, t, p)
+                && !placeholder_bracketed(toks, k)
+            {
+                let display = self.dast.macro_display(m);
+                ar.mix_ref(p, &list_in_math(&display))
             } else {
                 p
             };
@@ -321,7 +338,7 @@ impl SourceReader<'_> {
         let (ftoks, fmacros) = self.tokenize_math(&nodes)?;
         let inner = Some(Some(vars.clone()));
         let (ftoks, fplans) =
-            self.resolve_tokens_at(ar, ft, fe, &ftoks, &fmacros, depth + 1, &inner)?;
+            self.resolve_tokens_at(ar, ft, fe, &ftoks, &fmacros, depth + 1, &inner, false)?;
         for &p in &fplans {
             if self.ref_value_kind(ar, ft, p) != Some(ValueKind::Number) {
                 return Err(not_plain(&format!(
@@ -462,7 +479,7 @@ impl SourceReader<'_> {
                 }
             }
             let (toks, _) =
-                self.resolve_tokens_at(ar, t, scope, &toks, &macros, depth + 1, binds)?;
+                self.resolve_tokens_at(ar, t, scope, &toks, &macros, depth + 1, binds, false)?;
             out.push(toks);
         }
         // One tuple over several variables is spread over them.
@@ -736,6 +753,36 @@ impl SourceReader<'_> {
             Error::BadMath { text, reason }
         })
     }
+}
+
+/// Whether placeholder `k` (0-based, in order) of math tokens `toks` sits
+/// inside brackets, where a list is its items (LISTS-2.9); outside them it
+/// is a type mismatch (LISTS-1.7).
+fn placeholder_bracketed(toks: &[Token], k: usize) -> bool {
+    let mut open = 0u32;
+    let mut seen = 0;
+    for tok in toks {
+        if tok.opens() {
+            open += 1;
+        } else if tok.closes() {
+            open = open.saturating_sub(1);
+        } else if matches!(tok, Token::Cell(p) if *p == RefId::NONE) {
+            if seen == k {
+                return open > 0;
+            }
+            seen += 1;
+        }
+    }
+    true
+}
+
+/// The warning for list `$display` read as one value in math, outside
+/// brackets (LISTS-1.7).
+pub(in crate::compile) fn list_in_math(display: &str) -> String {
+    let w = written(display);
+    format!(
+        "`{w}` is a list, not one value: in math, write it inside brackets, `({w})`, for a tuple of its items"
+    )
 }
 
 /// The warning for boolean `$display` read as a number (VALUES-1.4).

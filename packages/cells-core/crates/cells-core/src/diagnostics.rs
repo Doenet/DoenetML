@@ -261,6 +261,7 @@ impl Error {
             UnknownProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
+            ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             // A container made into another tag (`type-change-from-container`),
             // else two types no chain relates (`type-change-unrelated`): ADR
@@ -280,7 +281,7 @@ impl Error {
             BadValue { .. } => "cells-bad-attribute-value",
             BadLiteralParam(_) => "cells-bad-literal-param",
             // composite-circular-dependency
-            Cycle(_) => "doenet-e0005",
+            Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
             BadIndex(_) => "cells-bad-index",
             NotIndexable(_) => "cells-not-indexable",

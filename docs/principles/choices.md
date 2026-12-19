@@ -633,13 +633,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "e0005 marks the first tag, and the second is a separate cells-choice-domain error"
+        reason: "no info that some variants may repeat"
         fails:
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
             - 'after the load: no info at "<selectFromSequence name=\"a\"'
-            - 'after the load: unexpected error doenet-e0005 at "<selectFromSequence name=\"a\"'
-            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence name=\"b\"'
 ```
 
 ### CHOICES-2.8: every option, case and template is checked, picked or not

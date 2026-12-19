@@ -1043,12 +1043,6 @@ expect:
     shows: (3, 4)
     diagnostics:
         - { level: warning, marks: '<point x="3" y="4">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning for content the attributes override entirely"
-        fails:
-            - 'after the load: no warning at "<point x=\"3\" y=\"4\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -1058,12 +1052,6 @@ expect:
     shows: (3, 4)
     diagnostics:
         - { level: warning, marks: '<point coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no warning for content the attributes override entirely"
-        fails:
-            - 'after the load: no warning at "<point coords=\"(3,4)\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -1251,21 +1239,19 @@ expectedFailures:
             - "after step 3 (setBoolean): shows"
     cells:
         ref: "#3614"
-        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is an unsupported error, and there is no input to check"
+        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is refused (cells-value-does-not-fit), and there is no input to check"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$n"'
             - 'after the load: no warning at "$t"'
-            - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no warning at "$n"'
             - 'after step 1 (setBoolean): no warning at "$t"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): no warning at "$n"'
             - 'after step 2 (setBoolean): no warning at "$t"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<booleanInput name=\"bt\">$t</booleanInput>"'
             - "after step 3 (setBoolean): Error"
+            - 'unexpected error cells-value-does-not-fit at "<booleanInput name=\"bt\">$t</booleanInput>"'
 ```
 
 ```yaml case

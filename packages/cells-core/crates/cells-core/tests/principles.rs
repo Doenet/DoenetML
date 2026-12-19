@@ -27,14 +27,14 @@ fn placement_1_1_an_element_inside_math_is_its_value() {
     assert_eq!(text(&doc, "m"), "x y");
     assert_eq!(text(&doc, "h"), "5 + x");
     assert_eq!(v(&doc, "n", "value"), 6.0);
-    for src in [
-        r#"<math name="m">2 <group>3</group></math>"#,
-        r#"<number name="m">2 <group>3</group></number>"#,
-    ] {
-        let (code, message) = load_error(src);
-        assert_eq!(code, "cells-unsupported", "{src}");
-        assert!(message.contains("inside math"), "{src}: {message}");
-    }
+    // A group there is its content, read as part of the expression.
+    let doc = load(
+        r#"<math name="m">2 <group>x</group></math>
+           <number name="n">2 <group>3</group></number>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "m"), "2 x");
+    assert_eq!(v(&doc, "n", "value"), 6.0);
     // A label is presentation, not content.
     let doc = load(r#"<graph><point name="P">(1,2)<label>A</label></point></graph>"#).unwrap();
     assert_eq!(v(&doc, "P", "x"), 1.0);
@@ -1148,4 +1148,22 @@ fn lists_2_8_an_extend_of_a_type_in_another_case_warns_once() {
         .filter(|d| d.code == "doenet-w0197")
         .count();
     assert_eq!(warnings, 1, "{:?}", doc.diagnostics());
+}
+
+/// NAMES-1.2: from outside, a name inside a component of the same name is
+/// behind it; inside, the same-named child comes first.
+#[test]
+fn names_1_2_the_nearest_of_two_nested_names_wins() {
+    let doc = load(
+        r#"<group name="y"><number name="y">1</number><number>2</number></group><number name="a">$y.y</number>
+           <p name="P"><number name="P">3</number><number name="b">$P</number></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.value("a", "value"), Some(1.0));
+    assert_eq!(doc.value("b", "value"), Some(3.0));
 }

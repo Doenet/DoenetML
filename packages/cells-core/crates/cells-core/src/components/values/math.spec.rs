@@ -281,17 +281,19 @@ spec! {
         expect { "m.expr" = "2 (1, 2)", "mt.expr" = "(1, 2, 3)" }
     }
 
-    case "a list is a list of its entries" {
+    // In brackets a list is the list of its entries (ADR 0089, decision 1);
+    // outside them it is a type mismatch (LISTS-1.7, the case below).
+    case "a list in brackets is a list of its entries" {
         doenet r#"<numberInput name="a" value="1"><label>a</label></numberInput>
                   <list type="number" name="nl">$a 2.5 3</list>
-                  <math name="m">$nl</math>
-                  <math name="m2">$nl + 1</math>
+                  <math name="m">($nl)</math>
+                  <math name="m2">($nl) + 1</math>
                   <list name="ml">x y+1 (a,b)</list>
-                  <math name="mm">$ml + 1</math>
+                  <math name="mm">($ml) + 1</math>
                   <sequence name="s" to="4"/>
-                  <math name="ms">$s</math>
+                  <math name="ms">($s)</math>
                   <list type="point" name="pl">(1,2) (3,4)</list>
-                  <math name="mp">$pl</math>
+                  <math name="mp">($pl)</math>
                   <math name="mp2">$pl[2]</math>"#;
         // A point list's entries are tuples, and an entry is one.
         expect {
@@ -302,11 +304,20 @@ spec! {
         expect { "m.expr" = "7, 2.5, 3" }
     }
 
-    case "a list of one is its value, and a list of none the blank" {
-        doenet r#"<list type="number" name="one">7</list><math name="m">2 $one</math>
-                  <list type="number" name="none"/><math name="m0">$none</math>
-                  <math name="m1">$none + 1</math>
-                  <list name="noneM"/><math name="m2">$noneM + 1</math>"#;
+    // A list outside brackets is no one value: the blank, with a warning
+    // at the reference, whatever its count (LISTS-1.7).
+    case "a list outside brackets is a type mismatch, whatever its count" {
+        doenet r#"<list type="number" name="nl">1 2 3</list><math name="m">$nl + 1</math>
+                  <list type="number" name="one">7</list><math name="m1">2 $one</math>"#;
+        expect { "m.expr" = "＿ + 1", "m1.expr" = "2 ＿" }
+        diagnostics["doenet-w0203", "doenet-w0203"]
+    }
+
+    case "a list of one in brackets is its value, and a list of none the blank" {
+        doenet r#"<list type="number" name="one">7</list><math name="m">2 ($one)</math>
+                  <list type="number" name="none"/><math name="m0">($none)</math>
+                  <math name="m1">($none) + 1</math>
+                  <list name="noneM"/><math name="m2">($noneM) + 1</math>"#;
         expect { "m.value" = 14, "m0.expr" = "＿", "m1.expr" = "＿ + 1", "m2.expr" = "＿ + 1" }
     }
 
@@ -314,11 +325,11 @@ spec! {
     // of one is its value, a number.
     case "a copy of a list whose count only a build knows" {
         doenet r#"<list type="number" name="nl">1 2 3</list><list type="number" name="c" extend="$nl"/>
-                  <math name="m">$c</math>
+                  <math name="m">($c)</math>
                   <list type="number" name="one">1</list><list type="number" name="c1" extend="$one"/>
-                  <math name="m1">$c1 + 1</math>
+                  <math name="m1">($c1) + 1</math>
                   <list type="point" name="pl">(1,2)</list><list type="point" name="cp" extend="$pl"/>
-                  <math name="mp">$cp + 1</math>"#;
+                  <math name="mp">($cp) + 1</math>"#;
         expect { "m.expr" = "1, 2, 3", "m1.value" = 2, "mp.expr" = "(1, 2) + 1" }
     }
 
@@ -331,7 +342,7 @@ spec! {
     }
 
     case "a list of texts in a math is refused" {
-        doenet r#"<list type="text" name="tl">a b</list><math name="m">$tl</math>"#;
+        doenet r#"<list type="text" name="tl">a b</list><math name="m">($tl)</math>"#;
         diagnostics["cells-unsupported"]
     }
 
