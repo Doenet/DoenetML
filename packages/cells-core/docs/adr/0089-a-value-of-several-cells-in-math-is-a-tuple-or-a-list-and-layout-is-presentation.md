@@ -8,6 +8,9 @@ numeric or symbolic by its operands' types), ADR 0041 (every list is a
 sequence), ADR 0083 (math text is read as the current core reads it) and
 ADR 0021 (an attribute nothing reads is refused).
 
+Amended 2026-12-18: a list outside brackets in a `<math>` is a type mismatch
+(LISTS-1.7); see the amendment below.
+
 ## Context
 
 A reference inside math text (`$P` in `<math>$P + x</math>`) is a leaf
@@ -197,3 +200,30 @@ cycle of two or more text-valued extends (`<text name="P"
 extend="$Q"/><text name="Q" extend="$P"/>`), which trips the seal's
 type assertion, as it did before this change. Tested by
 `tests/settings.rs`.
+
+## Amendment: a list outside brackets is a type mismatch, 2026-12-18
+
+Decision 1 read a list anywhere in a `<math>` as the list of its
+entries, and a list of one as that entry (`2 $one` was `2 * 7`). LISTS-1.7
+of the principles decides otherwise: a `<math>` holds one value, so a list
+in its own text outside brackets is a type mismatch, whatever its count.
+It is the blank in its place, with a warning at the reference
+(`doenet-w0203`, "a list, not one value"), as a boolean read as a number
+is (VALUES-1.4). In brackets it is still the list of its entries, as
+decision 1 says (LISTS-2.9): `($l)`, `($one)`, `$$f($l)`. Following the
+principle makes the core simpler, with no exception for a count of one.
+
+- Only a `<math>`'s own text, which is one value, is checked
+  (`MathText::read`). A function's input and an attribute read as math
+  keep decision 1: `$$f($l)` takes the list's items as its arguments
+  (LISTS-1.7).
+- A reference names a list when it names a value list, a list over a
+  value or an untyped `<list>`, with no prop and no index
+  (`SourceReader::names_a_list`). An entry (`$pl[2]`) and a prop
+  (`$P.xs`) are not lists here.
+- Whether a reference sits in brackets is read from the tokens, only when
+  it names a list (`placeholder_bracketed`), so other math is not slowed.
+
+Tested by the component specs "a list outside brackets is a type mismatch,
+whatever its count" and "a list in brackets is a list of its entries", and
+by the LISTS-1.7 principle case.

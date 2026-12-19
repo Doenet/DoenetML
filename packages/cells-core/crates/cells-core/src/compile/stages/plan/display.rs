@@ -100,6 +100,32 @@ impl Planning<'_> {
                 Some(text) if def.name == "hide" && self.hide_named => {
                     Source::given(literal_setting(def.name, &text))
                 }
+                // A number setting written as math text (`displayDigits=
+                // "2+2"`) is read as math: plain text is read as the
+                // attribute's type, a number (ATTRIBUTES-1.1).
+                Some(text)
+                    if def.name != "hide"
+                        && literal_setting(def.name, &text).is_nan()
+                        && !text.trim().is_empty() =>
+                {
+                    // Text that is no math leaves the setting not given,
+                    // as before.
+                    let n = self.ar.refs.len();
+                    match self.rd.plan_value(
+                        &mut self.ar,
+                        t,
+                        scope,
+                        def.name,
+                        d.attr_children(a),
+                        None,
+                    ) {
+                        Ok(source) => source,
+                        Err(_) => {
+                            self.ar.truncate_refs(n);
+                            Source::constant(f64::NAN)
+                        }
+                    }
+                }
                 Some(text) => Source::constant(literal_setting(def.name, &text)),
                 // `hide` as a condition (`hide="not $s"`, VALUES-1.3): its
                 // ports after the plan's.

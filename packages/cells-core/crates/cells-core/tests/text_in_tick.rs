@@ -55,7 +55,9 @@ fn a_sort_of_texts_is_alphabetical() {
         text(&doc, "p"),
         "apple, banana, cherry, grape, passion fruit"
     );
-    assert_eq!(text(&doc, "bare"), "10, 2, x");
+    // Bare text that is not every piece a number is maths (TYPES-2.6):
+    // those with a numerical value first, by value.
+    assert_eq!(text(&doc, "bare"), "2, 10, x");
     assert_eq!(text(&doc, "typed"), "above, apple, orange");
     assert_eq!(reference::check(&doc), None);
 }
@@ -111,7 +113,11 @@ fn bare_text_is_numbers_when_every_piece_is_one() {
         ("d a b", "a, b, d"),
         ("10 2 1", "1, 2, 10"),
         ("1/2 2 1", "0.5, 1, 2"),
-        ("1e3 5e2 2e4", "1e3, 2e4, 5e2"),
+        // Not every piece is a number: maths (TYPES-2.6), each with no
+        // numerical value, compared by their text.
+        ("1e3 5e2 2e4", "1 e3, 2 e4, 5 e2"),
+        // Maths with a numerical value first, by value (TYPES-2.6).
+        ("10 9 x", "9, 10, x"),
     ] {
         let doc = load(&format!(r#"<p name="p"><sort>{children}</sort></p>"#)).unwrap();
         assert_eq!(text(&doc, "p"), sorted, "{children}");

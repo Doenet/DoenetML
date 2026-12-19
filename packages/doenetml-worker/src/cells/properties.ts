@@ -1,43 +1,31 @@
 /**
  * The public properties of a component and how to read them: the schema's
  * `properties`, the public state variables of DoenetML, each read as the
- * schema types it. Shared by the headless core (`./headless.ts`) and the
- * core API's document (`@doenet/doenetml-core`, ADR 0120).
+ * schema types it. Read by the core API's document (`@doenet/doenetml-core`,
+ * ADR 0120) and its reference sites (`./showReference.ts`).
  */
 import type { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
 import { isTypedListTag } from "@doenet/parser";
-import { doenetSchema } from "@doenet/static-assets/schema";
+import {
+    type ComponentProperty,
+    propertiesOfTag,
+} from "@doenet/static-assets/component-properties";
 import type { CellsTable } from "./table";
 
 /** A property as the schema describes it: its type (`""` where the schema
  * gives none, as for a `<slider>`'s `value`) and whether it is an array. */
-export type PropertyType = { type: string; isArray: boolean };
+export type PropertyType = ComponentProperty;
 
-/** Properties by component type: the schema's `properties`, the public
- * state variables of DoenetML, with each one's type. A typed list
- * (`numberList`, …), which is not a tag (the parser rewrites a typed list
- * tag to a `<list>`), has the properties of a `<list>`. */
-let propertiesByType: Map<string, Map<string, PropertyType>> | null = null;
-
+/** The properties of a component type: the schema's `properties`, the
+ * public state variables of DoenetML, with each one's type, from the
+ * schema's table of them alone (`@doenet/static-assets/component-properties`,
+ * which keeps the whole schema out of the cells worker). A typed list
+ * (`numberList`, …), which is not a tag (the parser rewrites a typed list tag
+ * to a `<list>`), has the properties of a `<list>`. */
 export function propertiesOf(componentType: string): Map<string, PropertyType> {
-    if (!propertiesByType) {
-        propertiesByType = new Map(
-            doenetSchema.elements.map((element: any) => [
-                element.name,
-                new Map(
-                    (element.properties ?? []).map((p: any) => [
-                        p.name,
-                        { type: p.type ?? "", isArray: p.isArray === true },
-                    ]),
-                ),
-            ]),
-        );
-    }
     return (
-        propertiesByType.get(componentType) ??
-        (isTypedListTag(componentType)
-            ? propertiesByType.get("list")
-            : undefined) ??
+        propertiesOfTag(componentType) ??
+        (isTypedListTag(componentType) ? propertiesOfTag("list") : undefined) ??
         new Map()
     );
 }

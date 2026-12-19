@@ -1,5 +1,11 @@
 import React from "react";
 import * as JSG from "jsxgraph";
+import {
+    type DrawnLabel,
+    type GraphLabelProps,
+    type LabelKind,
+    syncLabel,
+} from "./label";
 
 /** What a graph element made on its board. */
 export type GraphObjects = {
@@ -22,6 +28,10 @@ export type GraphObjects = {
  * `create` is handed `resync`, which draws the latest props again: after a
  * drag the core may have refused or snapped the move while JSXGraph already
  * moved the object, so on `up` it is put back where the props say.
+ *
+ * `label` names the object that carries the element's label, how it is
+ * placed and the element's color: after each update its label is brought
+ * in step with the props' `labelForGraph` (#3344).
  */
 export function useGraphObjects<T extends GraphObjects, P>(
     board: JSG.Board | null,
@@ -31,14 +41,33 @@ export function useGraphObjects<T extends GraphObjects, P>(
         create,
         update,
         remake,
+        label,
     }: {
         ready: (props: P) => boolean;
         create: (board: JSG.Board, props: P, resync: () => void) => T;
         update: (made: T, props: P) => void;
         remake?: unknown;
+        label?: {
+            of: (made: T) => JSG.GeometryElement;
+            kind: LabelKind;
+            color: string;
+        };
     },
 ): void {
     const made = React.useRef<T | null>(null);
+    const drawnLabel = React.useRef<DrawnLabel>({ key: null });
+    const updateWithLabel = (objects: T, current: P) => {
+        update(objects, current);
+        if (label) {
+            syncLabel(
+                label.of(objects),
+                drawnLabel.current,
+                label.kind,
+                current as GraphLabelProps,
+                label.color,
+            );
+        }
+    };
     const latest = React.useRef(props);
     latest.current = props;
     const isReady = ready(props);
@@ -49,12 +78,13 @@ export function useGraphObjects<T extends GraphObjects, P>(
         }
         const draw = () => {
             if (made.current && ready(latest.current)) {
-                update(made.current, latest.current);
+                updateWithLabel(made.current, latest.current);
                 board.updateRenderer();
             }
         };
         const objects = create(board, latest.current, draw);
         made.current = objects;
+        drawnLabel.current = { key: null };
         draw();
         return () => {
             made.current = null;
@@ -65,7 +95,7 @@ export function useGraphObjects<T extends GraphObjects, P>(
     }, [board, isReady, remake]);
 
     if (board && made.current && isReady) {
-        update(made.current, props);
+        updateWithLabel(made.current, props);
         board.updateRenderer();
     }
 }

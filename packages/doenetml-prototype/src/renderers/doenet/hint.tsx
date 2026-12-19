@@ -9,11 +9,15 @@ type HintData = {
     props: {
         /** Whether the student has opened the hint; kept by the core. */
         open: boolean;
+        /** The id of its title (its last `<title>` child), drawn in its
+         * heading; none for "Hint". */
+        title?: number | null;
     };
 };
 
 /**
- * Hint renders a disclosure that shows its children when opened.
+ * Hint renders a disclosure that shows its children when opened. Its
+ * heading is its title, else "Hint", as in `DoenetViewer`.
  *
  * Sample code
  * -----------
@@ -28,7 +32,18 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
 }) => {
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = node.data.id;
-    const open = node.data.props.open;
+    const { open, title } = node.data.props;
+    // Its title is drawn in its heading, not with its content.
+    const titleAt =
+        title == null
+            ? -1
+            : node.children.findIndex(
+                  (c) => typeof c === "object" && c.id === title,
+              );
+    const childList = React.Children.toArray(children);
+    const heading = titleAt === -1 ? "Hint" : childList[titleAt];
+    const content =
+        titleAt === -1 ? children : childList.filter((_, i) => i !== titleAt);
 
     const dispatch = useAppDispatch();
 
@@ -56,8 +71,8 @@ export const Hint: BasicComponentWithPassthroughChildren<HintData> = ({
             open={open}
             onToggle={onServer ? undefined : onToggle}
         >
-            <summary>Hint</summary>
-            {open ? children : null}
+            <summary data-test="hint-heading">{heading}</summary>
+            {open ? content : null}
         </details>
     );
 };

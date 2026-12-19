@@ -261,19 +261,15 @@ grades, `createCellsApiHeadlessCoreFactory` in `@doenet/doenetml-core`
 `gradeState`, `setValue` and `submit` run on it (`test/cellsApi.test.ts`).
 Its answers' stable keys are their names where a name reaches one answer
 and nothing else; a key through a repeat or a named container is not formed
-yet, so such an answer has none. The cells worker has one too,
-`createCellsHeadlessCoreFactory` in `@doenet/doenetml-worker`'s
-`src/cells/headless.ts`, and no package entry exports it. It does not grade, so
-`check` and `setValue` with an `{ answer, position }` target reject when they
-read the answers. `gradeState` reads the variant of a saved state from
+yet, so such an answer has none. `gradeState` reads the variant of a saved state from
 `coreInfo`, where the JavaScript core records it in
 `generatedVariantString` and the cells core as `variantIndex`. `setValue` sends the JavaScript core's
-actions, such as a `<mathInput>`'s `updateRawValue` and a point's `movePoint`,
-and the cells bridge has no entry for them; it refuses a disabled input or
-choice by reading what the cells core does not have (an input's `disabled`
-property, a `<choice disabled>` drawn disabled in its flat DAST). On the cells
-core it sets only a text, boolean or choice input, and does not refuse a
-disabled one. The principle cases drive the cells core with its own actions.
+actions, which the adapter translates into requests, except a point's
+`movePoint` (the adapter takes the renderer's `move`); it refuses a disabled
+input or choice by reading what the cells core does not have (an input's
+`disabled` property, a `<choice disabled>` drawn disabled in its flat DAST).
+On the cells core it sets a text, math, boolean or choice input, and does not
+refuse a disabled one.
 
 The JavaScript core computes in English, even for a document that declares
 another language with `lang` or that a viewer shows with a non-English

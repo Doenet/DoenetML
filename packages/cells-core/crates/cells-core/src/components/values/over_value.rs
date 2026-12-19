@@ -149,8 +149,11 @@ fn plan_over(
                         })?,
                 )
             };
+            // No pieces: the empty list, no entry (ACTIONS-1.4), where a
+            // blank math would be one blank entry.
+            let tree = tree.unwrap_or(crate::sym::Tree::Shape(crate::sym::Shape::List, vec![]));
             return Ok((
-                capped(Source::Leaf(Leaf::given_math(tree))),
+                capped(Source::Leaf(Leaf::given_math(Some(tree)))),
                 Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
             ));
         }
