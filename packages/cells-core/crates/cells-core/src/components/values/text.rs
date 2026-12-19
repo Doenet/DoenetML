@@ -15,6 +15,9 @@ component! {
     value: Text,
     props {
         value: children { text, rendered },
+        // How many characters its value holds, after it is trimmed and its
+        // spaces collapsed (VALUES-1: `$t.numCharacters`).
+        numCharacters: computed(OpSpec::Sym(SymKind::TextLength), [value]),
         // Shown neither drawn nor in its parent's text; planned as a
         // display setting is (ADR 0071).
         hide: display,

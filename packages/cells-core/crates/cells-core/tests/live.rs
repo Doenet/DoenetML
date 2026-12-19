@@ -260,8 +260,10 @@ fn census() {
     // text input and a math input keep the edit being typed apart from
     // their value (#3277): the edit, the value it was typed over, whether
     // they typed, and `immediateValue` with its two operators, 27 more in
-    // all, a text input's live since its renderer draws it.
-    assert!(golden[0] <= 200 && golden[1] == 375, "{golden:?}");
+    // all, a text input's live since its renderer draws it. A text's
+    // `numCharacters` (VALUES-2.10), which a choice's interface stand-in
+    // chooses among the cases' too: 2 more, dead.
+    assert!(golden[0] <= 200 && golden[1] == 377, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
