@@ -699,20 +699,25 @@ steps:
 name: with no attribute, a write is stored, rounded, and kept after a reload
 doenetML: |
     <answer name="a">x</answer>
+    <answer name="b" maxNumAttempts="5">x</answer>
     <updateValue name="uv" target="$a.maxNumAttempts" newValue="2.5" type="number"/>
-    <p>$a.maxNumAttempts $a.numAttemptsLeft</p>
-expect: { shows: "[answer] ∞ ∞" }
+    <updateValue name="uvb" target="$b.maxNumAttempts" newValue="2.5" type="number"/>
+    <p>$a.maxNumAttempts $a.numAttemptsLeft | $b.maxNumAttempts $b.numAttemptsLeft</p>
+expect: { shows: "[answer] [answer] ∞ ∞ | 5 5" }
 steps:
-    - { do: click, name: uv, expect: { shows: "[answer] 3 3" } }
-    - { do: reload, expect: { shows: "[answer] 3 3" } }
+    - { do: click, name: uv, expect: { shows: "[answer] [answer] 3 3 | 5 5" } }
+    - { do: click, name: uvb, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
+    - { do: reload, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
 expectedFailures:
     cells:
         ref: "#3678"
-        reason: "a write to maxNumAttempts with no attribute changes nothing, with w0223"
+        reason: "a write with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
         fails:
             - "after step 1 (click): shows"
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
-            - "after step 2 (reload): shows"
+            - "after step 2 (click): shows"
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
+            - "after step 3 (reload): shows"
 ```
 
 ### answer.host-attempts: the host's `maxNumAttempts` flag only lowers the limit
@@ -906,21 +911,32 @@ expectedFailures:
 ```
 
 ```yaml case
-name: a write can't raise the limit above the flag
+name: a write can't raise the limit above the flag, and can lower it
 flags: { maxNumAttempts: 2 }
 doenetML: |
+    <number name="n">3</number>
     <answer name="a" maxNumAttempts="1">x</answer>
+    <answer name="b" maxNumAttempts="$n">x</answer>
+    <answer name="c">x</answer>
     <updateValue name="uv" target="$a.maxNumAttempts" newValue="5"/>
-    <p>$a.maxNumAttempts $a.numAttemptsLeft</p>
-expect: { shows: "[answer] 1 1" }
+    <updateValue name="uvb" target="$b.maxNumAttempts" newValue="1"/>
+    <updateValue name="uvc" target="$c.maxNumAttempts" newValue="1"/>
+    <p>$a.maxNumAttempts $a.numAttemptsLeft | $b.maxNumAttempts $b.numAttemptsLeft $n | $c.maxNumAttempts $c.numAttemptsLeft</p>
+expect: { shows: "3 [answer] [answer] [answer] 1 1 | 2 2 3 | 2 2" }
 steps:
-    - { do: click, name: uv, expect: { shows: "[answer] 2 2" } }
+    - { do: click, name: uv, expect: { shows: "3 [answer] [answer] [answer] 2 2 | 2 2 3 | 2 2" } }
+    - { do: click, name: uvb, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 2 2" } }
+    - { do: click, name: uvc, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 1 1" } }
 expectedFailures:
     cells:
-        ref: "#3675"
-        reason: "the core API's adapter drops the host's maxNumAttempts flag, so the write raises the limit to 5"
+        ref: "#3675, #3678"
+        reason: "the adapter drops the host's maxNumAttempts flag, and a write with no attribute changes nothing"
         fails:
+            - "after the load: shows"
             - "after step 1 (click): shows"
+            - "after step 2 (click): shows"
+            - "after step 3 (click): shows"
+            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -992,6 +1008,35 @@ steps:
           shows: "[answer] [answer] [answer] 0 1 x | 0 1 | 0 1"
           references:
               - { ref: $c.submittedResponse, value: hello }
+```
+
+```yaml case
+name: with several inputs, or responses it names, a hand-graded answer earns nothing
+doenetML: |
+    <mathInput name="mi1"/><mathInput name="mi2"/>
+    <answer handGraded name="a"><mathInput name="mj"/><textInput name="tj"/></answer>
+    <answer handGraded name="b"><considerAsResponses>$mi1$mi2</considerAsResponses></answer>
+    <p>$a.creditAchieved $a.numSubmissions | $b.creditAchieved $b.numSubmissions $b.submittedResponses</p>
+expect: { shows: "[] [] [answer] [answer] 0 0 | 0 0" }
+steps:
+    - { do: typeMath, name: mj, value: x, expect: {} }
+    - { do: typeText, name: tj, value: hello, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[] [] [answer] [answer] 0 1 | 0 0" } }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: a, expect: {} }
+    - do: submit
+      name: b
+      expect: { shows: "[x] [a] [answer] [answer] 0 1 | 0 1 x, a" }
+expectedFailures:
+    cells:
+        ref: "#3667"
+        reason: "a text input beside a math input, and a considerAsResponses with no award, are cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"a\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"b\">'
+            - 'after the load: unexpected error doenet-e0102 at "$b.submittedResponses"'
+            - 'after step 1 (typeMath): Error: "mj" does not resolve: notFound'
 ```
 
 ```yaml case
