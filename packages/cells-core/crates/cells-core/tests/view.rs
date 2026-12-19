@@ -397,6 +397,78 @@ fn a_graph_draws_what_is_in_it() {
     );
 }
 
+/// A list of problems shows its items alone, as the current core renders
+/// one: no text and nothing but its divisions, cascades, pages,
+/// introduction and conclusion. With `asList="false"` it shows everything.
+#[test]
+fn a_division_shown_as_a_list_shows_its_items_alone() {
+    let src = |as_list: &str| {
+        format!(
+            r#"<problems name="ps" {as_list}><title>Two</title>
+                 <p>Instructions</p>
+                 <introduction><p>Start here.</p></introduction>
+                 <problem><p>One</p></problem>
+                 <problem><p>Two</p></problem>
+               </problems>"#
+        )
+    };
+    for (attr, expected) in [
+        ("", vec!["introduction", "division", "division"]),
+        (
+            r#"asList="false""#,
+            vec!["p", "introduction", "division", "division"],
+        ),
+    ] {
+        let doc = load(&src(attr)).unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "ps") else {
+            panic!("a division");
+        };
+        let names: Vec<String> = children
+            .iter()
+            .filter_map(|c| match c {
+                FlatDastContent::Element(e) => match &root.elements[&e.id] {
+                    FlatDastElement::Element { name, .. } => Some(name.clone()),
+                    FlatDastElement::Error { .. } => Some("error".into()),
+                },
+                FlatDastContent::Text(_) => None,
+            })
+            .collect();
+        assert_eq!(names, expected, "{attr}");
+        let has_text = children
+            .iter()
+            .any(|c| matches!(c, FlatDastContent::Text(t) if !t.trim().is_empty()));
+        assert!(!has_text, "{attr}");
+        let has_space = children
+            .iter()
+            .any(|c| matches!(c, FlatDastContent::Text(_)));
+        assert_eq!(has_space, !attr.is_empty(), "{attr}");
+    }
+}
+
+/// An angle in degrees is shown in degrees, also through a reference to it,
+/// which reads `inDegrees` where it was written.
+#[test]
+fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
+    let doc = load(
+        r#"<graph><angle name="a" inDegrees degrees="30"/></graph>
+           <p name="p">$a</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "p") else {
+        panic!("a paragraph");
+    };
+    let FlatDastContent::Element(e) = &children[0] else {
+        panic!("an element");
+    };
+    let FlatDastElement::Element { name, data, .. } = &root.elements[&e.id] else {
+        panic!("an angle");
+    };
+    assert_eq!(name, "angle");
+    assert_eq!(data.props["latex"], Value::from("30^\\circ"));
+}
+
 /// Diffs taken after several ticks (an action that submits as it
 /// changes, the worker's `submitAllAnswers`): an element only one tick
 /// changed keeps its change, and one both changed is sent whole, as it
