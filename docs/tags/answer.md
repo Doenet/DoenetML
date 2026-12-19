@@ -1650,40 +1650,46 @@ expectedFailures:
 ```yaml case
 name: matchBlanks on the answer, its award or a when lets a blank match a blank
 doenetML: |
-    <answer name="a">_6^14C</answer>
-    <answer name="b" matchBlanks>_6^14C</answer>
-    <answer name="c" matchBlanks><award>_6^14C</award></answer>
-    <answer name="d"><mathInput name="mi" /><award><when>$mi = _6^14C</when></award></answer>
-    <answer name="e"><mathInput name="mj" /><award><when matchBlanks>$mj = _6^14C</when></award></answer>
-    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved</p>
-expect: { shows: "[answer] [answer] [answer] [answer] [answer] 0 0 0 0 0" }
+    <answer name="a">()_6^14C</answer>
+    <answer name="b" matchBlanks>()_6^14C</answer>
+    <answer name="c" matchBlanks><award>()_6^14C</award></answer>
+    <answer name="d"><award matchBlanks>()_6^14C</award></answer>
+    <answer name="e"><mathInput name="mi" /><award><when>$mi = ()_6^14C</when></award></answer>
+    <answer name="f"><mathInput name="mj" /><award><when matchBlanks>$mj = ()_6^14C</when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0" }
 steps:
     - { do: typeMath, name: a, value: "_6^{14}C", expect: {} }
     - { do: typeMath, name: b, value: "_6^{14}C", expect: {} }
     - { do: typeMath, name: c, value: "_6^{14}C", expect: {} }
     - { do: typeMath, name: d, value: "_6^{14}C", expect: {} }
     - { do: typeMath, name: e, value: "_6^{14}C", expect: {} }
+    - { do: typeMath, name: f, value: "_6^{14}C", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: {} }
-    - { do: submit, name: e, expect: { shows: "[answer] [answer] [answer] [answer] [answer] 0 1 1 0 1" } }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 1 1 1 0 1" } }
     - { do: typeMath, name: b, value: "C_6^{14}", expect: {} }
     - { do: typeMath, name: c, value: "C_6^{14}", expect: {} }
-    - { do: typeMath, name: e, value: "C_6^{14}", expect: {} }
+    - { do: typeMath, name: d, value: "C_6^{14}", expect: {} }
+    - { do: typeMath, name: f, value: "C_6^{14}", expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
-    - { do: submit, name: e, expect: { shows: "[answer] [answer] [answer] [answer] [answer] 0 0 0 0 0" } }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0" } }
 expectedFailures:
     cells:
         ref: "#3700"
-        reason: "content with a missing part is refused, and matchBlanks isn't read on a <when> (#3710)"
+        reason: "the content ()_6^14C is refused, and matchBlanks isn't read on a <when> (#3710)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\">_6^14C</answer>'
-            - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>_6^14C</'
+            - 'unexpected error cells-bad-math at "<answer name=\"a\">()_6^14C</answer>'
+            - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>()_6^14C</'
             - 'unexpected error cells-bad-math at "<answer name=\"c\" matchBlanks><award>'
-            - 'unexpected error cells-unsupported-attribute at "<when matchBlanks>$mj = _6^14C</when>'
+            - 'unexpected error cells-bad-math at "<answer name=\"d\"><award matchBlanks>'
+            - 'unexpected error cells-unsupported-attribute at "<when matchBlanks>$mj = ()_6^14C</when>'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
@@ -2138,11 +2144,24 @@ steps:
     - { do: typeMath, name: a, value: 10.002x^(2.0002)-4.0008, expect: {} }
     - { do: typeMath, name: b, value: 10.002x^(2.0002)-4.0008, expect: {} }
     - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 1" } }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0" } }
     - { do: typeMath, name: a, value: 10.001x^(2.00005)-4.0004, expect: {} }
     - { do: typeMath, name: b, value: 10.001x^(2.00005)-4.0004, expect: {} }
     - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: { shows: "[answer] [answer] 1 1" } }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 1" } }
+expectedFailures:
+    js:
+        ref: "#1005"
+        reason: "compared numerically, 10.002 matches 10 within 0.0001 under includeErrorInNumberExponents, and an exponent of 2.00005 matches 2 without it"
+        fails:
+            - "after step 12 (submit): shows"
+            - "after step 16 (submit): shows"
+    cells:
+        ref: "#1005"
+        reason: "compared numerically, 10.002 matches 10 within 0.0001 under includeErrorInNumberExponents, and an exponent of 2.00005 matches 2 without it"
+        fails:
+            - "after step 12 (submit): shows"
+            - "after step 16 (submit): shows"
 ```
 
 ```yaml case
@@ -3907,19 +3926,37 @@ steps:
   - { do: submit, name: a, expect: { shows: "[answer] 1" } }
   - { do: typeMath, name: x, value: "9.5", expect: {} }
   - { do: submit, name: a, expect: { shows: "[answer] 0" } }
-  - { do: typeMath, name: x, value: "x^2", expect: {} }
-  - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+  - do: typeMath
+    name: x
+    value: "x^2"
+    expect:
+        diagnostics:
+            - { level: info, marks: credit="$$f($x)" }
+  - do: submit
+    name: a
+    expect:
+        shows: "[answer] 0"
+        diagnostics:
+            - { level: info, marks: credit="$$f($x)" }
   - { do: typeMath, name: x, value: "11.9", expect: { shows: "[answer] 0" } }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.8090169943749475 } ] } }
 expectedFailures:
+    js:
+        ref: "#3733"
+        reason: "no info while the credit isn't a number"
+        fails:
+            - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
+            - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
         ref: "#3009"
-        reason: "credit follows the response before a submission, a blank before any response, and NaN for one that isn't a number"
+        reason: "credit follows the response before a submission, a blank before any response; NaN for one that isn't a number, with no info (#3734)"
         fails:
             - "after the load: shows"
             - "after step 1 (submit): shows"
             - "after step 2 (typeMath): shows"
+            - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - "after step 7 (submit): shows"
+            - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
             - "after step 8 (typeMath): shows"
 ```
 
