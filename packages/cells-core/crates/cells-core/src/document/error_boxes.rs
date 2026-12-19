@@ -164,15 +164,26 @@ impl Document {
     }
 
     /// An error box at `c`, `place`, moved out to where the document shows
-    /// one: before the outermost component not shown around a component
-    /// not shown, and after the outermost graph around one in a graph,
-    /// which shows no error box among its objects.
+    /// one: after a list of values around an item it doesn't draw; before
+    /// the outermost component not shown around a component not shown;
+    /// and after the outermost graph around one in a graph, which shows no
+    /// error box among its objects.
     fn move_out(
         &self,
         mut c: CompIdx,
         mut place: BoxPlace,
         rendered: &[bool],
     ) -> (CompIdx, BoxPlace) {
+        // An item of a list of values, which draws its entries and not its
+        // children: after the list (LISTS-2.11).
+        if !rendered[c.index()]
+            && let Some(p) = self.parent(c)
+            && rendered[p.index()]
+            && self.component_type(p).list_entry().is_some()
+        {
+            c = p;
+            place = BoxPlace::After;
+        }
         if !rendered[c.index()] {
             while let Some(p) = self.parent(c) {
                 if rendered[p.index()] {

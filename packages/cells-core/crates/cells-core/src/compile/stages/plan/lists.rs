@@ -296,6 +296,17 @@ impl<'a> Planning<'a> {
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
+                    // A reference to a repeat whose iterations each hold a
+                    // collection would make its items lists: an error at
+                    // the reference, which shows the blank (LISTS-2.11).
+                    None if self.repeat_of_collections(t, p) => {
+                        let plan = &self.ar.refs[p.index()];
+                        if plan.node != NodeId::NONE {
+                            let shown = format!("`${}`", display_of(self.rd.dast, plan));
+                            self.ar.error_at(plan.node, &Error::RepeatOfLists(shown));
+                        }
+                        entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                    }
                     Some(GroupItem::Several { .. }) | None => {
                         self.push_spliced(t, e, p, &mut entries)
                     }
@@ -407,6 +418,27 @@ impl<'a> Planning<'a> {
                 Some(GroupItem::Several { collection })
             }
         }
+    }
+
+    /// Whether reference `p`, planned from template `t`, names a repeat
+    /// by its path alone whose iterations each hold a collection
+    /// ([`Self::is_collection`]): its items would be lists (LISTS-2.11).
+    fn repeat_of_collections(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let Body::Repeat { template } = self.rd.referent_row(rt, x).body else {
+            return false;
+        };
+        self.rd
+            .template_elems(template)
+            .into_iter()
+            .any(|y| self.is_collection(self.rd.referent_row(template, y)))
     }
 
     /// Whether `el` holds any number of components: a repeat, a collect, a

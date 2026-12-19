@@ -85,6 +85,13 @@ pub enum Error {
     /// A reference path goes past `$name.prop` (or past what an index allows).
     #[error("reference path '${0}' is too deep; only $name and $name.prop are supported")]
     PathTooDeep(String),
+    /// A reference, as an item of a `<list>`, a `<sort>` or a `<shuffle>`,
+    /// to a repeat whose iterations each hold a collection: its items would
+    /// be lists (LISTS-2.11).
+    #[error(
+        "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
+    )]
+    RepeatOfLists(String),
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),
