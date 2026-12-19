@@ -1,0 +1,32 @@
+# What a job that needs the Build job's output sets up: the Build job's
+# Node.js, the dependencies, and the wireit caches Build uploaded, then a
+# build from them, which hits the caches. The job checks out first, so this
+# action is there to use.
+name: From the Build job
+description: Node.js, npm ci, the Build job's wireit caches, and a cached build
+inputs:
+    node-version:
+        description: The Build job's Node.js version
+        required: true
+    build:
+        description: The npm script to build from the caches, or empty for none
+        default: build:all-no-docs
+runs:
+    using: composite
+    steps:
+        - uses: actions/setup-node@v6
+          with:
+              node-version: ${{ inputs.node-version }}
+              cache: "npm"
+        - run: npm ci
+          shell: bash
+        - uses: actions/download-artifact@v8
+          with:
+              name: build-artifacts
+        # With the wireit cache restored, this build should be fast.
+        - if: inputs.build != ''
+          run: npm run ${{ inputs.build }}
+          shell: bash
+          env:
+              NODE_OPTIONS: "--max_old_space_size=6114"
+              WIREIT_CACHE: "local"

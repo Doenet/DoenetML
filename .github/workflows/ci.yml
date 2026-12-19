@@ -120,11 +120,6 @@ jobs:
               env:
                   WIREIT_CACHE: "local"
 
-            - name: Debug Build Artifacts
-              run: |
-                  ls -la ./packages/*/.wireit/ || echo "No .wireit directory found"
-                  du -sh ./packages/*/.wireit/*/
-
             # upload all the .wireit directories so that the test job can use them.
             - name: Upload build artifacts
               uses: actions/upload-artifact@v7
@@ -151,24 +146,10 @@ jobs:
                 node-version: [24.x]
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
-                  cache: "npm"
-            - run: npm ci
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
-
-            # with the wireit cache saved, this build step should be fast.
-            - name: Build (cached)
-              run: |
-                  export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build:all-no-docs
-              env:
-                  WIREIT_CACHE: "local"
 
             # Nothing else in CI runs `tsc`: `Lint Typescript Code` is Prettier
             # plus a filename-collision check, and the packages built with
@@ -232,28 +213,10 @@ jobs:
                 # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
-                  cache: "npm"
-            - run: npm ci
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
-
-            - name: Debug Build Artifacts
-              run: |
-                  ls -la ./packages/*/.wireit/ || echo "No .wireit directory found"
-
-            # with the wireit cache saved, this build step should be fast.
-            - name: Build (cached)
-              run: |
-                  export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build:all-no-docs
-              env:
-                  WIREIT_CACHE: "local"
 
             - name: Lint message catalogs
               run: npm run lint:i18n
@@ -295,20 +258,11 @@ jobs:
                 test-group: ${{ fromJSON(needs.changes.outputs.worker_js_groups) }}
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
-                  cache: "npm"
-            - run: npm ci
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
-
-            - name: Debug Build Artifacts
-              run: |
-                  ls -la ./packages/*/.wireit/ || echo "No .wireit directory found"
+                  build: ""
 
             # with the wireit cache saved, this build step should be fast.
             - name: Build (cached)
@@ -334,24 +288,11 @@ jobs:
         needs: build
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || '24.x' }}
-                  cache: "npm"
-            - run: npm ci
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
-
-            # with the wireit cache saved, this build step should be fast.
-            - name: Build (cached)
-              run: |
-                  export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build -w packages/doenetml-worker
-              env:
-                  WIREIT_CACHE: "local"
+                  build: build -w packages/doenetml-worker
 
             - name: Test the principle cases
               run: npm run test:principles -w packages/doenetml-worker-javascript
@@ -381,24 +322,11 @@ jobs:
         needs: build
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || '24.x' }}
-                  cache: "npm"
-            - run: npm ci
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
-
-            # with the wireit cache saved, this build step should be fast.
-            - name: Build (cached)
-              run: |
-                  export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build -w packages/doenetml-worker
-              env:
-                  WIREIT_CACHE: "local"
+                  build: build -w packages/doenetml-worker
 
             - name: Measure the census and load time of each fixture
               run: |
@@ -443,20 +371,11 @@ jobs:
             CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
-                  cache: "npm"
-            - run: npm ci
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
-
-            - name: Debug Build Artifacts
-              run: |
-                  ls -la ./packages/*/.wireit/ || echo "No .wireit directory found"
+                  build: ""
 
             # with the wireit cache saved, this build step should be fast.
             - name: Build (cached)
@@ -529,17 +448,11 @@ jobs:
             CYPRESS_INSTALL_BINARY: ""
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
-                  cache: "npm"
-            - run: npm ci
-
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
+                  build: ""
 
             - name: Build (cached)
               run: |
@@ -728,31 +641,11 @@ jobs:
               with:
                   fetch-depth: 0
                   filter: blob:none
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
-                  cache: "npm"
-            - run: npm ci
-
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
-
-            - name: Debug Build Artifacts
-              run: |
-                  ls -la ./packages/*/.wireit/ || echo "No .wireit directory found"
-                  du -sh ./packages/*/.wireit/*/ || echo "No .wireit cache entries found"
-
-            # Rebuild only the docs prerequisites first so docs doesn't depend on a perfect artifact restore.
-            # With the wireit cache saved, this should usually be a fast cache hit.
-            - name: Build (cached prerequisites)
-              run: |
-                  export NODE_OPTIONS="--max_old_space_size=6114"
-                  npm run build:docs-prereqs
-              env:
-                  WIREIT_CACHE: "local"
+                  build: build:docs-prereqs
 
             # With the wireit cache saved, this build step should be fast.
             - name: Build Docs
@@ -880,16 +773,11 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
-                  cache: "npm"
-            - run: npm ci
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
+                  build: ""
 
             # Regenerates packages/static-assets/src/generated/* from
             # componentInfoObjects (read by vite-node). build:schema imports that
@@ -952,16 +840,11 @@ jobs:
 
         steps:
             - uses: actions/checkout@v6
-            - name: Use the Build job's Node.js
-              uses: actions/setup-node@v6
+            - name: From the Build job
+              uses: ./.github/actions/from-build
               with:
                   node-version: ${{ needs.build.outputs.node-version || matrix.node-version }}
-                  cache: "npm"
-            - run: npm ci
-            - name: Download build artifacts
-              uses: actions/download-artifact@v8
-              with:
-                  name: build-artifacts
+                  build: ""
 
             # The docs-coverage script imports componentInfoObjects from source,
             # which needs @doenet/utils (and friends) built. Like build:schema in
