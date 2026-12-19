@@ -178,6 +178,24 @@ export function flatDastUpdateFromJS(
         }
     }
 
+    // A new element carries the action names its child instruction in this
+    // batch gives, as `flatDastFromJS` gives an element at load.
+    const actionNamesByIdx: Record<number, string[]> = {};
+    for (const instruction of updateInstructions) {
+        for (const rendererState of instruction.rendererStatesToUpdate) {
+            for (const childInstruction of rendererState.childrenInstructions ??
+                []) {
+                if (
+                    childInstruction != null &&
+                    typeof childInstruction !== "string"
+                ) {
+                    actionNamesByIdx[childInstruction.componentIdx] =
+                        Object.keys(childInstruction.actions);
+                }
+            }
+        }
+    }
+
     for (const instruction of updateInstructions) {
         for (const rendererState of instruction.rendererStatesToUpdate) {
             const { componentIdx, stateValues, childrenInstructions } =
@@ -222,7 +240,13 @@ export function flatDastUpdateFromJS(
                 name: componentIdxToName[componentIdx] ?? "",
                 attributes: {},
                 children: wrappedChildren,
-                data: { id: componentIdx, props: { ...stateValues } },
+                data: {
+                    id: componentIdx,
+                    props: { ...stateValues },
+                    ...(actionNamesByIdx[componentIdx] && {
+                        action_names: actionNamesByIdx[componentIdx],
+                    }),
+                },
             };
 
             applyElementJsToRustFixups(element, doenetIdToComponentIdx);
