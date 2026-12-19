@@ -725,7 +725,7 @@ expectedFailures:
 **Statement.** A host's `maxNumAttempts` flag caps every answer: an answer takes the smaller of
 its own `maxNumAttempts` and the flag, so the flag never raises a limit, and caps an answer with
 none (ANSWERS-1.4). `$a.maxNumAttempts` is the limit that applies, and `$a.numAttemptsLeft` counts
-down from it. A flag that is no number (`null`, an infinity, an empty or unreadable text) sets no
+down from it. A flag that is no number (`null`, positive infinity, an empty or unreadable text) sets no
 cap; a number written as text is a number; a fraction rounds down; a flag of 0, or below, allows no
 submission. A `maxNumAttempts` that can't be read is an error at it, and the answer is made as if
 it weren't written (ATTRIBUTES-1.1), so the flag caps it. A write can't raise the limit above the
@@ -1375,6 +1375,25 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a container's button says the same, and an authored label is used either way
+doenetML: |
+    <section name="s1" sectionWideCheckWork><answer>x</answer></section>
+    <section name="s2" sectionWideCheckWork showCorrectness="false"><answer>x</answer></section>
+    <section name="s3" sectionWideCheckWork submitLabel="Go" showCorrectness="false"><answer>x</answer></section>
+    <p>$s1.submitLabel|$s2.submitLabel|$s3.submitLabel</p>
+expect: { shows: "[answer] [answer] [answer] Check Work|Submit Response|Go" }
+expectedFailures:
+    cells:
+        ref: "#2994"
+        reason: "a section has no submitLabel property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$s1.submitLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s2.submitLabel"'
+            - 'after the load: unexpected error cells-unknown-prop at "$s3.submitLabel"'
+```
+
+```yaml case
 name: submitLabelNoCorrectness is read as submitLabel, with a warning
 doenetML: <answer name="a" submitLabelNoCorrectness="Guess" showCorrectness="false">x</answer><p>$a.submitLabel</p>
 expect:
@@ -1394,7 +1413,8 @@ expectedFailures:
 
 **Statement.** A `<label>` written in an answer is the answer's label, `$a.label`, as written, the
 math in it as LaTeX in `\(…\)`; with `labelIsName`, and no `<label>`, the label is the answer's name
-in words (INHERITANCE-1.9). The input an answer adds takes its label. The one input written in an
+in words (INHERITANCE-1.9). The input an answer adds takes its label, which no case reads yet: that
+input has no name to read it by. The one input written in an
 answer, with no label of its own, takes its `<label>` too (ANSWERS-1.7), whatever its type; a
 label from `labelIsName` is not a `<label>`, and labels no input. An input with a label of its own
 keeps it, and with several inputs none takes the answer's: each is a warning at the `<label>`
@@ -1509,7 +1529,8 @@ expect: { shows: "[answer] [answer] Hello!" }
 
 **Statement.** `$a.focused` is `true` while one of the answer's inputs has the reader's focus: the
 input it adds, one written in it, or one written elsewhere with `forAnswer` naming it; and `false`
-otherwise, so always for an answer with no input.
+otherwise, so always for an answer with no input. That an input's focus makes it `true` isn't
+checked yet (a format feature, `a step that focuses an input`).
 
 ```yaml case
 name: an answer with no input is never focused
@@ -1530,8 +1551,8 @@ expectedFailures:
 `<li>`, an `<ol>` or a `<ul>`, a `<div>`, a `<span>`, the `<document>`) has one check-work button,
 which submits every answer in it, at any level, and only those. `$s.numSubmissions` counts its
 clicks, and the container scores as one part, weighted by what it holds (ANSWERS-1.5). An answer
-in it can still be submitted on its own, by a `<callAction>`, say, and that submission uses none of
-the container's attempts.
+in it can still be submitted on its own, by a `<callAction>`, say, and so can a container with check
+work nested in it: such a submission uses none of the container's attempts.
 
 The container's `maxNumAttempts` limits its button: `$s.numAttemptsLeft` counts down from it, the
 answers in it report the same attempts left, and once none is left they are disabled
@@ -1699,6 +1720,27 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a problem's check work submits the answers in it, and only those
+doenetML: |
+    <problem name="prob" sectionWideCheckWork>1: <answer name="a1">1</answer>, 2: <answer name="a2">2</answer></problem>
+    <p>3: <answer name="a3">3</answer></p>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $prob.numSubmissions</p>
+expect: { shows: "1: [answer], 2: [answer] 3: [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: typeMath, name: a3, value: "3", expect: {} }
+    - do: submit
+      name: prob
+      expect: { shows: "1: [answer], 2: [answer] 3: [answer] 1 0 0 1" }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the core API's adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 3 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
+```
+
+```yaml case
 name: an answer in it submitted on its own uses none of the container's attempts
 doenetML: |
     <section name="s" sectionWideCheckWork maxNumAttempts="1"><answer name="a">x</answer><answer name="b">y</answer></section>
@@ -1708,6 +1750,20 @@ expect: { shows: "[answer] [answer] 0 0 0 | 0 1 1" }
 steps:
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: click, name: submitA, expect: { shows: "[answer] [answer] 1 1 0 | 0 1 1" } }
+```
+
+```yaml case
+name: a check work nested in it, submitted on its own, uses none of its attempts
+doenetML: |
+    <section name="outer" sectionWideCheckWork maxNumAttempts="2"><section name="inner" sectionWideCheckWork><answer name="a">x</answer></section></section>
+    <callAction name="submitInner" target="$inner" actionName="submitAllAnswers"/>
+    <p>$a.creditAchieved $inner.numSubmissions $outer.numSubmissions | $outer.numAttemptsLeft $inner.numAttemptsLeft $a.numAttemptsLeft</p>
+expect: { shows: "[answer] 0 0 0 | 2 2 2" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - do: click
+      name: submitInner
+      expect: { shows: "[answer] 1 1 0 | 2 2 2" }
 ```
 
 ```yaml case

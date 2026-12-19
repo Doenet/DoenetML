@@ -328,8 +328,9 @@ The features of the case format a row may name, as `open: needs a format feature
 - `a step that focuses an input`: a focus and a blur of an input, which its `focused` reports.
 - `the "submitted" event`: the event a host receives when an answer, a pretzel or a container's
   check work is submitted, with its credit and attempts.
-- `a correctness display`: how an input, or a check-work button, shows a submission's correctness
-  (its color, and whether it was just submitted), which a renderer reads and no property holds.
+- `a correctness display`: how an input, or a container's check-work button, shows a submission's
+  correctness (its color, and whether it was just submitted), which a renderer reads and no property
+  holds.
 - `accessibility diagnostics`: the `doenet-a…` diagnostics, which a case leaves out on both cores.
 - `a drag with a third coordinate`: a drag that gives a point a `z`.
 - `a drag of an <endpoint> or <equilibriumPoint>`: a drag step for those tags, which today drags
