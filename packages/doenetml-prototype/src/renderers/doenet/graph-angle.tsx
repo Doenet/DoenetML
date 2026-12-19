@@ -10,10 +10,11 @@ import {
     setVisible,
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
-import { look } from "./jsxgraph/look";
+import { look, LINE_COLOR } from "./jsxgraph/look";
+import type { GraphLabelProps } from "./jsxgraph/label";
 
 type AngleData = {
-    props: {
+    props: GraphLabelProps & {
         /** A point on the ray it turns from. */
         numericalFirstPoint: [number, number];
         /** Its vertex. */
@@ -91,6 +92,7 @@ export const AngleInGraph: BasicComponent<AngleData> = ({ node }) => {
             );
             refresh(angle);
         },
+        label: { of: (made) => made.angle, kind: "shape", color: LINE_COLOR },
     });
     return null;
 };

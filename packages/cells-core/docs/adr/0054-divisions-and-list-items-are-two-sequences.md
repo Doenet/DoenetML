@@ -172,3 +172,18 @@ as the current core's `mathDisplayString` writes it.
    `<math>` and a `<number>`, so one given by a reference follows it.
    Still open: a sole child's settings, and the props on a point and the
    operators.
+
+## Amendment (2026-12-18): titled blocks have a counter of their own
+
+PROPERTIES-2.2 numbers the titled blocks apart from the sections: within
+a section, the sections inside it (`<section>` and its subsections,
+`<paragraphs>`, `<problems>`, `<exercises>`) count among themselves, and
+the titled blocks (`<aside>`, `<definition>`, `<example>`, `<problem>`,
+`<theorem>`, …) share another counter, also from 1, as PreTeXt numbers
+them. The walk keeps a third counter beside the two above, which passes
+through what the division counter passes through and is settled after a
+repeat the same way. A block takes the next block number, takes no
+place among the divisions, and advances the list items as a division
+does. `Numbered::block` says, from a type's `label`, whether it is a
+block: an `<aside>` always is, and a section's tag decides
+(`section::is_block`).

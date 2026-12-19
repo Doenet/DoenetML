@@ -899,3 +899,11 @@ otherwise.
    a reference to it. A list written in a condition stays refused (no
    element-wise operation on lists), and a list keeps reading its element
    children as entries (decision 9).
+
+## Amendment: a sequence of one is a representation, 2026-12-17
+
+A scalar is held as a sequence of one (decision 1). That is a
+representation, not a type. Under ADR 0076 a refinement may narrow an
+author's type but never contradict it. So `$m[1]` of a `<math>` holding `5`
+is not `5`: an index after a scalar is `doenet-w0100`, "this value has no
+entries" (ADR 0064 §2, LISTS-1.3).
