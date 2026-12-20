@@ -440,13 +440,15 @@ function runAction(
         doc.request(changes.map((change) => ({ component: c, ...change })));
     /** The edit typed into input `c` entered: a request for `value` of
      * its `immediateValue`, when they differ (an edit made stale by a
-     * change of `value` is `value` again). */
+     * change of `value` is `value` again). A math input bound to a number
+     * has no edit (its `immediateValue` reads null): Enter with nothing
+     * typed leaves its value as it is, as the JavaScript core does. */
     const enter = () => {
         const { value, immediateValue } = doc.readProperties(c, [
             "value",
             "immediateValue",
         ]);
-        return immediateValue === undefined || immediateValue === value
+        return immediateValue == null || immediateValue === value
             ? undefined
             : request({ prop: "value", value: immediateValue });
     };

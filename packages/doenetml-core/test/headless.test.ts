@@ -383,6 +383,41 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    // One bound to a number has no edit: Enter with nothing typed (a
+    // renderer's blur, or Enter after a reload) leaves the number as it
+    // is, as the JavaScript core does; it isn't entered as no number.
+    it("leaves a number bound to a math input as it is on Enter with nothing typed", async () => {
+        const doenetML = `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/>`;
+        const core = await factory.create({ doenetML });
+        const [t, mi] = await Promise.all(
+            ["t", "mi"].map((name) => componentIdx(core, name)),
+        );
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateValue",
+        });
+        expect(await core.readProperties(t, ["value"])).toEqual({ value: 3 });
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "5" },
+        });
+        const savedState = await core.serializeState();
+        await core.terminate();
+
+        const restored = await factory.create({ doenetML, savedState });
+        await restored.dispatchAction({
+            componentIdx: await componentIdx(restored, "mi"),
+            actionName: "updateValue",
+        });
+        expect(
+            await restored.readProperties(await componentIdx(restored, "t"), [
+                "value",
+            ]),
+        ).toEqual({ value: 3 });
+        await restored.terminate();
+    });
+
     // #3675: the host's cap on attempts.
     it.each([
         [2, 2],
