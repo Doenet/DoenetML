@@ -494,12 +494,20 @@ export class CellsDocument implements DoenetDocument {
                     return true;
             }
             // A container with section-wide check work: its button submits
-            // every answer in it (ADR 0097, #3675).
-            const [checkWork] = bridge.core.prop_cells(
-                c,
-                "sectionWideCheckWork",
-            ) as Uint32Array;
-            if (checkWork !== undefined && bridge.table.value(checkWork)) {
+            // every answer in it (ADR 0097, #3675). A document that renders
+            // leaves a literal `sectionWideCheckWork` uncomputed (it is
+            // pruned), and there whether it shows its button decides.
+            const on = (prop: string) => {
+                const [cell] = bridge.core.prop_cells(c, prop) as Uint32Array;
+                return cell === undefined || !bridge.core.is_live(cell)
+                    ? undefined
+                    : bridge.table.value(cell) === 1;
+            };
+            if (
+                on("sectionWideCheckWork") ??
+                on("createSubmitAllButton") ??
+                false
+            ) {
                 this._tick(
                     bridge,
                     bridge.core.act_by_name(c, "submitAllAnswers"),
@@ -905,11 +913,21 @@ export class CellsDocument implements DoenetDocument {
         // A math input's value given as LaTeX is what its editor holds,
         // typed and entered as Enter enters it (#3597); as text, or bound
         // to a number, a plain write of its expression.
-        const typedAndEntered =
+        const typed =
             type === "mathInput" &&
-            prop === "value" &&
             latexOf(value) !== undefined &&
-            !boundToNumber(bridge.table, c);
+            index === undefined;
+        // One bound to a number has no edit: LaTeX typed into it changes
+        // nothing until it is entered, as the cells bridge keeps it.
+        if (
+            typed &&
+            prop === "immediateValue" &&
+            boundToNumber(bridge.table, c)
+        ) {
+            return { pairs: [], points: false };
+        }
+        const typedAndEntered =
+            typed && prop === "value" && !boundToNumber(bridge.table, c);
         const actions =
             index !== undefined
                 ? []

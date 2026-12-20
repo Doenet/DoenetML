@@ -124,7 +124,9 @@ export interface DoenetDocument {
      * its entry marks `whole: false`, or a write of one item its `items`
      * leave out. A math may be given as `{ latex }`, the LaTeX a math
      * input's editor holds, read as the input reads it (#3597): on a
-     * `<mathInput>`'s `value` it is typed and entered, as Enter enters it.
+     * `<mathInput>`'s `value` it is typed and entered, as Enter enters it;
+     * on the `immediateValue` of one bound to a number, which has no edit,
+     * it changes nothing.
      */
     request(changes: PropChange[]): CallResult;
     /**

@@ -528,7 +528,15 @@ describe("property requests", () => {
         // Text keeps its meaning: read as text.
         doc.request([{ component: mi, prop: "value", value: "sqrt(4)" }]);
         expect(read(mi).value).toBe("sqrt(4)");
-        // Bound to a number: the number typed.
+        // Bound to a number: no edit, and the number typed.
+        const typed = doc.request([
+            { component: mn, prop: "immediateValue", value: { latex: "5" } },
+        ]);
+        expect(typed.refusedChanges).toEqual([]);
+        expect(typed.stateChanged).toBe(false);
+        expect(doc.readProperties(idOf(doc, "n"), ["value"])).toEqual({
+            value: 1,
+        });
         doc.request([{ component: mn, prop: "value", value: { latex: "5" } }]);
         expect(doc.readProperties(idOf(doc, "n"), ["value"])).toEqual({
             value: 5,
@@ -571,6 +579,24 @@ describe("property requests", () => {
             numSubmissions: 0,
         });
         doc.dispose();
+    });
+
+    // A document that renders leaves a literal `sectionWideCheckWork`
+    // uncomputed; its button is there.
+    it("submits a container's answers on a document that renders", () => {
+        for (const source of [
+            `<section name="s" sectionWideCheckWork><answer name="a">x</answer></section>`,
+            `<document name="s" sectionWideCheckWork><answer name="a">x</answer></document>`,
+        ]) {
+            const doc = core.createDocument({ render: true });
+            doc.load({ source });
+            const [s, a] = ["s", "a"].map((p) => idOf(doc, p));
+            expect(doc.submit(s).ok).toBe(true);
+            expect(doc.readProperties(a, ["numSubmissions"])).toEqual({
+                numSubmissions: 1,
+            });
+            doc.dispose();
+        }
     });
 
     it("refuses moving what a draggable flag forbids, and leaves it out of writable", () => {

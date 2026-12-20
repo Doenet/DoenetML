@@ -164,6 +164,10 @@ async function createCore(
     });
     if (!loaded.ok) throw failed(loaded);
     if (saved) {
+        // The host's cap is this session's flag, as the JavaScript core
+        // reads it, not the one the state was saved under.
+        const { maxNumAttempts: _, ...rest } = saved.attempt ?? {};
+        saved.attempt = { ...rest, ...attempt };
         // A state is restored as the core saved it, or not at all.
         const restored = doc.loadState(saved);
         if (!restored.ok) throw failed(restored);
@@ -484,15 +488,12 @@ function runAction(
         // edit and not its value until it is entered (#3277), read with
         // the input's options; LaTeX that does not parse is the blank
         // (#3597), as the cells bridge reads it. An input bound to a
-        // number has no edit (its `immediateValue` is null): its LaTeX
+        // number has no edit, and the API leaves it as it is: its LaTeX
         // waits for Enter, as the bridge keeps it.
         case "mathInput.updateRawValue": {
             const latex = String(args.rawRendererValue ?? "");
             typedLatex.set(c, latex);
-            return doc.readProperties(c, ["immediateValue"]).immediateValue ===
-                null
-                ? undefined
-                : request({ prop: "immediateValue", value: { latex } });
+            return request({ prop: "immediateValue", value: { latex } });
         }
         case "booleanInput.updateBoolean":
             return request({ prop: "value", value: Boolean(args.boolean) });

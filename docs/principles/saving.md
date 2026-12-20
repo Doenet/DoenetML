@@ -439,8 +439,6 @@ expectedFailures:
             - 'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
-            - "after a save and reload: <p>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case

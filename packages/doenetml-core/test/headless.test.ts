@@ -254,9 +254,9 @@ describe("cells headless core", () => {
     });
 
     // LaTeX typed and not entered (#3359) is entered on a reload
-    // (SAVING-2.4), so the input shows its value, not a blank. Not yet
-    // through the API: a known gap, #3456.
-    it.fails("enters LaTeX typed and not entered on a reload", async () => {
+    // (SAVING-2.4), so the input shows its value, not a blank: into an
+    // empty input too, whose `immediateValue` reads null (#3782).
+    it("enters LaTeX typed and not entered on a reload", async () => {
         const doenetML = `<mathInput name="mi" /><math name="m">$mi</math>`;
         const core = await factory.create({ doenetML });
         await core.dispatchAction({
@@ -346,6 +346,34 @@ describe("cells headless core", () => {
             await restored.terminate();
         },
     );
+
+    it("takes the host's cap from this session's flags after a reload", async () => {
+        const doenetML = `<answer name="a">x</answer>`;
+        const core = await factory.create({
+            doenetML,
+            flags: { maxNumAttempts: 2 },
+        });
+        const a = await componentIdx(core, "a");
+        const savedState = await core.serializeState();
+        await core.terminate();
+        for (const [maxNumAttempts, left] of [
+            [null, Infinity],
+            [1, 1],
+            [5, 5],
+        ]) {
+            const restored = await factory.create({
+                doenetML,
+                flags: { maxNumAttempts },
+                savedState,
+            });
+            expect(await componentIdx(restored, "a")).toBe(a);
+            expect(
+                (await restored.readProperties(a, ["numAttemptsLeft"]))
+                    .numAttemptsLeft,
+            ).toBe(left);
+            await restored.terminate();
+        }
+    });
 
     it("reports the credit an answer would get, whatever the host's cap", async () => {
         const core = await factory.create({

@@ -24,7 +24,8 @@
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step,
  * loaded into a new core, gives the same flat DAST and saves the same
- * state again.
+ * state again. A variant that ends with an edit typed and not entered has
+ * none, since the reload enters it (SAVING-2.4).
  */
 import type {
     HeadlessAction,
@@ -869,8 +870,19 @@ export async function runCase(
             // Whether every step was taken, so the round trip starts from
             // the state the case ends in.
             let completed = true;
+            // The inputs with an edit typed and not entered: a reload
+            // enters it (SAVING-2.4), so a document left with one isn't
+            // drawn or saved the same after a reload.
+            const edited = new Set<string>();
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
+                if (step.do === "editMath" || step.do === "editText") {
+                    edited.add(step.name);
+                } else if (step.do === "typeMath" || step.do === "typeText") {
+                    edited.delete(step.name);
+                } else if (step.do === "reload" || step.do === "load") {
+                    edited.clear();
+                }
                 try {
                     if (step.do === "reload") {
                         const savedState = await core.serializeState();
@@ -916,7 +928,7 @@ export async function runCase(
                     )),
                 );
             }
-            if (completed && coreName === "cells") {
+            if (completed && coreName === "cells" && edited.size === 0) {
                 const when = `after a save and reload${v}`;
                 try {
                     const savedState = await core.serializeState();

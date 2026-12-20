@@ -267,7 +267,8 @@ pub struct SavedState {
 /// `{ "latex": "..." }`, the LaTeX a math input's editor holds, read as the
 /// input reads it from its editor (with its options; LaTeX that does not
 /// parse is the blank). On a `<mathInput>`'s `value` it is typed and
-/// entered, as Enter enters it (#3597).
+/// entered, as Enter enters it (#3597); on the `immediateValue` of one
+/// bound to a number, which has no edit, it changes nothing.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]
