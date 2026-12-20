@@ -442,7 +442,10 @@ function runAction(
      * its `immediateValue`, when they differ (an edit made stale by a
      * change of `value` is `value` again). A math input bound to a number
      * has no edit (its `immediateValue` reads null): Enter with nothing
-     * typed leaves its value as it is, as the JavaScript core does. */
+     * typed leaves its value as it is, as the JavaScript core does. A
+     * keystroke not entered before a reload is lost there, where the
+     * JavaScript core enters it: the cells core keeps no edit for such
+     * an input (#3460). */
     const enter = () => {
         const { value, immediateValue } = doc.readProperties(c, [
             "value",

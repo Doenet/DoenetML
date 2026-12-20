@@ -384,8 +384,10 @@ describe("cells headless core", () => {
     });
 
     // One bound to a number has no edit: Enter with nothing typed (a
-    // renderer's blur, or Enter after a reload) leaves the number as it
-    // is, as the JavaScript core does; it isn't entered as no number.
+    // renderer's blur, or Enter after a reload with nothing typed) leaves
+    // the number as it is, as the JavaScript core does; it isn't entered
+    // as no number. (A keystroke not entered before a reload is lost on
+    // the cells core, which keeps no edit for such an input, #3460.)
     it("leaves a number bound to a math input as it is on Enter with nothing typed", async () => {
         const doenetML = `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/>`;
         const core = await factory.create({ doenetML });
