@@ -702,7 +702,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3762"
-        reason: "the response is the choice's place, not its text; and every variant has the written order (#3690)"
+        reason: "the response is the choice's place, not its text"
         fails:
             - "after step 4 (choose): p shows"
             - "after step 6 (choose): p shows"
