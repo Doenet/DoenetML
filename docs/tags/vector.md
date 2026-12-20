@@ -1519,12 +1519,12 @@ expectedFailures:
 ```yaml case
 name: xs gives a function the components, and a change to an item of xs changes the displacement
 doenetML: |
-    <function name="f" variables="x y">x+y</function>
+    <setup><function name="f" variables="x y">x+y</function></setup>
     <graph><vector name="v" xs="3 4" tail="(1,1)"/></graph>
     <p name="p"><m>$$f($v.xs)</m> <m>$$f($v.x, $v.y)</m></p>
     <updateValue name="u" target="$v.xs[1]" newValue="5"/>
 expect:
-    shows: "x + y [graph: vector] 7 7"
+    shows: "[graph: vector] 7 7"
     renders:
         v: { tail: [1, 1], head: [4, 5] }
 steps:
@@ -1537,8 +1537,8 @@ steps:
               - { ref: $v.displacement, value: "(5,4)" }
 expectedFailures:
     cells:
-        ref: "#2989, #3645"
-        reason: "a vector has no xs property: an error box, and the updateValue changes nothing; a function in text shows a blank"
+        ref: "#2989"
+        reason: "a vector has no xs property: an error box, and the updateValue changes nothing"
         fails:
             - 'after the load: shows'
             - 'cells-unknown-prop at'
