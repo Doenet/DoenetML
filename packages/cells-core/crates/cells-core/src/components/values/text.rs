@@ -120,9 +120,29 @@ fn of_reference(
             Some(kind) => shown(ctx, wiring, p, kind)
                 .unwrap_or_else(|| Source::reference(p))
                 .into(),
-            None => Source::reference(p).into(),
+            None => valueless(ctx, p)
+                .unwrap_or_else(|| Source::reference(p))
+                .into(),
         },
     }
+}
+
+/// Reference `p`, as a `<text>`'s content, when it names a component with
+/// no value to show (a `<line>`): the blank, with a warning at the
+/// reference, read past what the component stands in as (REFERENCES-2.2,
+/// `doenet-w0203`). None for anything else, a prop included, whose type
+/// no reference type tells.
+fn valueless(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
+    let ty = ctx.reference_type(p).ok().flatten()?;
+    if ty.default_prop().is_some() || ty.plays(crate::components::Role::Group) {
+        return None;
+    }
+    let shown = ctx.ref_shown(p);
+    let message = format!(
+        "{shown} is a <{}>, which has no value a <text> can show. To show one of its properties, name it, as {shown}.prop",
+        ty.tag()
+    );
+    Some(ctx.type_mix(Some(p), &message))
 }
 
 /// The text of reference `p` among other content: a static sequence's
@@ -134,7 +154,7 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
     }
     match ctx.entry_kind(&ListEntry::Ref(p)) {
         Some(kind) => shown(ctx, wiring, p, kind),
-        None => None,
+        None => valueless(ctx, p),
     }
     .unwrap_or_else(|| Source::reference(p))
 }
