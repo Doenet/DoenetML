@@ -126,7 +126,7 @@ On its own, `symbolicEquality{:dn}` is strict about *order* too: `1 + 2x + x^2{:
 
 Even now the factored form `(x+1)^2{:dn}` is rejected, because `simplifyOnCompare{:dn}` does not expand. If you *also* want to accept the factored form, add `expandOnCompare{:dn}`.
 
-`simplifyOnCompare{:dn}` has several levels — from no simplification, through simplifying only numbers or only reordering terms, up to full simplification — that let you tune exactly how much rearranging counts as the same answer. The [`simplifyOnCompare{:dn}` reference example](../reference/answer#example-simplifyoncompare) spells out each option and shows its effect.
+`simplifyOnCompare{:dn}` has several levels — from no simplification, through simplifying only numbers or only reordering terms, up to full simplification — that let you tune exactly how much rearranging counts as the same answer. The [`simplifyOnCompare{:dn}` reference example](../reference/answer#attribute-example-simplifyoncompare) spells out each option and shows its effect.
 
 ---
 
