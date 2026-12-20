@@ -7653,8 +7653,8 @@ steps:
     - { do: click, name: uvc, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 1 1" } }
 expectedFailures:
     cells:
-        ref: "#3678"
-        reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (no issue yet)"
+        ref: "#3678, #3786"
+        reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
         fails:
             - "after step 3 (click): shows"
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
