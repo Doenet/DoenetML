@@ -491,6 +491,13 @@ function rendersProblems(renders: unknown, where: string): string[] {
                     `${where}: renders ${name}: ${field} is not a list of points, each a list of numbers`,
                 );
             } else if (
+                field === "radius" &&
+                !(typeof value === "number" || value === null)
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: radius is not a number`,
+                );
+            } else if (
                 BOOLEAN_LIST_FIELDS.has(field) &&
                 !(
                     Array.isArray(value) &&

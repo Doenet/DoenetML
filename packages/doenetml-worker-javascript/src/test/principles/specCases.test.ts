@@ -551,6 +551,7 @@ describe("Spec-file cases", () => {
                         [3, null],
                     ],
                     center: [0, 0],
+                    radius: 2,
                     verticesMovable: [true, false],
                     style: { fillColor: "red", lineStyle: "dashed" },
                 },
@@ -563,6 +564,7 @@ describe("Spec-file cases", () => {
                     vertices: [[1, "a"]],
                     center: [[0, 0]],
                     verticesMovable: true,
+                    radius: "3",
                 },
             }),
         ).eqls([
@@ -570,6 +572,7 @@ describe("Spec-file cases", () => {
             "expect: renders s: vertices is not a list of points, each a list of numbers",
             "expect: renders s: center is not a list of numbers",
             "expect: renders s: verticesMovable is not a list of booleans",
+            "expect: renders s: radius is not a number",
         ]);
     });
 

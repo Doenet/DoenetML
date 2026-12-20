@@ -591,6 +591,12 @@ An `expect` has any of:
     - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
       fill and no `labelPosition`.
 
+  A circle's and a polygon's `filled` is a field of its own, not of its `style` as a point's
+  `filled` is: it says whether the shape is filled, which is written on it, not how a marker is
+  drawn. A shape is described even where the JavaScript renderer draws nothing (a circle whose
+  radius isn't more than 0, a polygon with fewer than two vertices, a line in three dimensions):
+  a case about such a shape checks its values, not what it `renders`.
+
   A component not drawn in a graph (hidden, or outside one) fails the check, and so does a style a
   core doesn't send (`style.markerColor is not sent, expected "#D4042D"`), and a field its kind
   doesn't have (`coords` of a vector): a mismatch names the field that differs. What else a core

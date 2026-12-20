@@ -156,6 +156,9 @@ export type RayDescription = LineLikeCommon & {
 export type CircleDescription = LineLikeCommon & {
     kind: "circle";
     center: (number | null)[];
+    /** Its radius. The JavaScript renderer draws the circle only when its
+     * center is two numbers and its radius is more than 0; it is
+     * described all the same. */
     radius: number | null;
     filled: boolean;
 };
