@@ -165,7 +165,7 @@ smaller value of the `credit` attribute cause the `<award>{:dn}` to give partial
 ### Attribute Example: matchPartial
 ```doenet-editor-horiz
 <p>
-  <answer>
+  <answer name="a">
     <mathInput name="userNumber"><label>Enter an even number greater than 6</label></mathInput>
     <award matchPartial>
       <when>$userNumber > 6 and <mod>$userNumber 2</mod> = 0</when>
@@ -174,10 +174,25 @@ smaller value of the `credit` attribute cause the `<award>{:dn}` to give partial
 </p>
 
 <p>
-  <answer>
+  <answer name="b">
     <label>What is <m>(1,2,3)+(4,5,6)</m>?</label>
     <award matchPartial>(5,7,9)</award></answer>
 </p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "8", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: a, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "(5,7,9)", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "(5,7,10,9)", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0.75 }] } }
 ```
 
 
@@ -202,18 +217,31 @@ the partial credit algorithm.
 ```doenet-editor-horiz
 <p>Your responses to these questions must exactly match our answers!</p>
 <p>
-  <answer>
+  <answer name="a">
     <label><m>2x + 5x = </m></label>
     <award symbolicEquality>7x</award>
   </answer>
 </p>
 
 <p>
-  <answer>
+  <answer name="b">
     <label><m>x^2 + 2x^2 + 3x + x</m></label>
     <award symbolicEquality>3x^2 + 4x</award>
   </answer>
 </p> 
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "2x+5x", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: a, value: "7x", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "3x^2+4x", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "4x+3x^2", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
 ```
 
 
@@ -233,19 +261,19 @@ numerical checker), combine `symbolicEquality` with the `simplifyOnCompare` and
 ### Attribute Example: symbolicEquality with simplifyOnCompare
 ```doenet-editor-horiz
 <p>
-  <answer>
+  <answer name="a">
     <label>Enter anything mathematically equivalent to <m>x^2+2x+1</m></label>
     <award>x^2+2x+1</award>
   </answer></p>
 
 <p>
-  <answer>
+  <answer name="b">
     <label>Enter <m>x^2+2x+1</m> exactly</label>
     <award symbolicEquality>x^2+2x+1</award>
   </answer></p>
 
 <p>
-  <answer>
+  <answer name="c">
     <label>Enter <m>x^2+2x+1</m> or some mathematically equivalent forms (not factored)</label>
     <award symbolicEquality simplifyOnCompare>x^2+2x+1</award>
   </answer></p>
@@ -262,10 +290,29 @@ numerical checker), combine `symbolicEquality` with the `simplifyOnCompare` and
 </p>
 
 <p>
-  <answer>
+  <answer name="d">
     <label>Enter <m>x^2+2x+1</m></label>
     <award symbolicEquality simplifyOnCompare="$simpOnComp">x^2+2x+1</award>
   </answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "x^2+2x+1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "x^2+x+x+1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: c, value: "x^2+x+x+1", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: c, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: d, value: "1+2x+x^2", expect: {} }
+    - { do: submit, name: d, expect: { references: [{ ref: $d.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: d, value: "x^2+2x+1", expect: {} }
+    - { do: submit, name: d, expect: { references: [{ ref: $d.creditAchieved, value: 1 }] } }
 ```
 
 
@@ -293,28 +340,45 @@ Note: if `symbolicEquality` is not specified, `simplifyOnCompare` has no effect.
 ### Attribute Example: symbolicEquality with expandOnCompare
 ```doenet-editor-horiz
 <p>
-  <answer>
+  <answer name="a">
     <label>Enter anything mathematically equivalent to <m>x^2+2x+1</m></label>
     <award>x^2+2x+1</award>
   </answer></p>
 
 <p>
-  <answer>
+  <answer name="b">
     <label>Enter <m>x^2+2x+1</m> exactly</label>
     <award symbolicEquality>x^2+2x+1</award>
   </answer></p>
 
 <p>
-  <answer>
+  <answer name="c">
     <label>Enter <m>x^2+2x+1</m> or some mathematically equivalent forms (not factored)</label>
     <award symbolicEquality simplifyOnCompare>x^2+2x+1</award>
   </answer></p>
 
 <p>
-  <answer>
+  <answer name="d">
     <label>Enter <m>x^2+2x+1</m> in factored or unfactored form</label>
     <award symbolicEquality simplifyOnCompare expandOnCompare>x^2+2x+1</award>
   </answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "x^2+2x+1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "1+2x+x^2", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: c, value: "1+2x+x^2", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: c, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: d, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: d, expect: { references: [{ ref: $d.creditAchieved, value: 1 }] } }
 ```
 
 The default comparison is a numerical answer-checker with a liberal definition of 
@@ -332,7 +396,7 @@ Note: if `symbolicEquality` is not specified, `expandOnCompare` has no effect.
 ### Attribute Example: unorderedCompare and unordered
 ```doenet-editor-horiz
 <p>
-  <answer>
+  <answer name="a">
     <label>Enter <m>1,2,3,4,5</m></label>
     <award>
       <list>1 2 3 4 5</list>
@@ -340,7 +404,7 @@ Note: if `symbolicEquality` is not specified, `expandOnCompare` has no effect.
   </answer></p>
 
 <p>
-  <answer>
+  <answer name="b">
     <label>Now enter <m>1,2,3,4,5</m>, but scramble the order up</label>
     <award unorderedCompare>
       <list>1 2 3 4 5</list>
@@ -348,12 +412,25 @@ Note: if `symbolicEquality` is not specified, `expandOnCompare` has no effect.
   </answer></p>
 
 <p>
-  <answer>
+  <answer name="c">
     <label>Again, enter <m>1,2,3,4,5</m>, but scramble the order up</label>
     <award>
       <list unordered>1 2 3 4 5</list>
     </award>
   </answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "1,2,3,4,5", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "2,1,3,4,5", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "5,4,3,2,1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: c, value: "5,4,3,2,1", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 1 }] } }
 ```
 
 
@@ -373,15 +450,28 @@ be used when comparing it to anything else.
 
 ### Attribute Example: matchByExactPositions
 ```doenet-example
-  <answer>
+  <answer name="a">
     <label>Earn partial credit by getting some of the components of <m>(1,2,3,4)</m> correct</label>
     <award matchPartial matchByExactPositions>(1,2,3,4)</award>
   </answer>
 
-  <answer>
+  <answer name="b">
     <label>Earn partial credit by getting some of the numbers <m>1,2,3,4</m> entered in order</label>
     <award matchPartial>1,2,3,4</award>
   </answer>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "(1,2,3,5)", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.75 }] } }
+    - { do: typeMath, name: a, value: "(4,1,2,3)", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "2,3,4,1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0.75 }] } }
+    - { do: typeMath, name: b, value: "1,2,3,4", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
 ```
 
 
@@ -408,14 +498,14 @@ and `unordered` are ignored.
 ### Attribute Example: allowedErrorInNumbers and allowedErrorIsAbsolute
 ```doenet-editor-horiz
 <p>
-  <answer>
+  <answer name="a">
     <label>Enter a number within about <m>1\%</m> of <m>100</m></label>
     <award allowedErrorInNumbers="0.01">100</award>
   </answer>
 </p>
 
 <p>
-  <answer>
+  <answer name="b">
     <label>Enter a number within 0.01 of <m>100</m></label>
     <award allowedErrorInNumbers="0.01" allowedErrorIsAbsolute>100</award>
   </answer>
@@ -427,6 +517,19 @@ and `unordered` are ignored.
     <award allowedErrorInNumbers="0.1" symbolicEquality>sin(pi x)</award>
   </answer>
 </p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "100.5", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "102", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "100.005", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "100.5", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
 ```
 
 
@@ -449,18 +552,31 @@ The `allowedErrorIsAbsolute` attribute will change the tolerance to be specified
 ### Attribute Example: allowedErrorIsAbsolute
 ```doenet-editor-horiz
 <p>
-  <answer>
+  <answer name="a">
     <label>Enter a number within <m>1</m> of <m>100</m></label>
     <award allowedErrorInNumbers="1" allowedErrorIsAbsolute>100</award>
   </answer>
 </p>
 
 <p>
-  <answer>
+  <answer name="b">
     <label>Enter a number within <m>10</m> of <m>100</m></label>
     <award allowedErrorInNumbers="10" allowedErrorIsAbsolute>100</award>
   </answer>
 </p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "100.9", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "101.5", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "109", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "111", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
 ```
 
 To specify an allowed error with a specific numerical value (rather than as a fraction of the correct response), 
@@ -471,17 +587,30 @@ use the `allowedErrorIsAbsolute` attribute in combination with the `allowedError
 ### Attribute Example: includeErrorInNumberExponents
 ```doenet-example
   <p>
-    <answer>
+    <answer name="a">
       <label>Allow a 1% error in <m>2x^3+4</m>, but only in the coefficient 2 and constant 4</label>
       <award allowedErrorInNumbers="0.01" symbolicEquality>2x^3+4</award>
     </answer>
   </p>
   <p>
-    <answer>
+    <answer name="b">
       <label>Allow a 1% error in <m>2x^3+4</m>, in any of the 3 numbers</label>
       <award allowedErrorInNumbers="0.01" symbolicEquality includeErrorInNumberExponents>2x^3+4</award>
     </answer>
   </p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "2.01x^3+4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "2x^(3.01)+4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "2x^(3.01)+4", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "2x^(3.1)+4", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
 ```
 
 
@@ -498,25 +627,38 @@ the `includeErrorInNumberExponents` attribute, preferably with the `symbolicEqua
 ### Attribute Example: caseInsensitiveMatch
 ```doenet-editor-horiz
 <p>
-  <answer type="text">
+  <answer name="a" type="text">
     <label>Enter tTkLp</label>
     <award>tTkLp</award>
   </answer>
 </p>
 
 <p>
-  <answer type="text">
+  <answer name="b" type="text">
     <label>Enter tTkLp with any capitalization</label>
     <award caseInsensitiveMatch>ttklp</award>
   </answer>
 </p>
 
 <p>
-  <answer>
+  <answer name="c">
     <label>Either <m>x^2</m> or <m>X^2</m> is acceptable</label>
     <award caseInsensitiveMatch>x^2</award>
   </answer>
 </p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeText, name: a, value: "ttklp", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeText, name: a, value: "tTkLp", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeText, name: b, value: "TTKLP", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: c, value: "X^2", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 1 }] } }
 ```
 
 Use the `caseInsensitiveMatch` attribute if capitalization is not relevant for validation.
@@ -531,6 +673,15 @@ Use the `caseInsensitiveMatch` attribute if capitalization is not relevant for v
         <award matchBlanks>f()</award>
       </answer>
     </p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: ans, value: "f()", expect: {} }
+    - { do: submit, name: ans, expect: { references: [{ ref: $ans.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: ans, value: "f(x)", expect: {} }
+    - { do: submit, name: ans, expect: { references: [{ ref: $ans.creditAchieved, value: 0 }] } }
 ```
 
 
@@ -713,7 +864,7 @@ The `creditAchieved` property of the named `<award>{:dn}` renders the credit tha
 
 ```doenet-example
       <p>
-        <answer>
+        <answer name="a">
           <mathInput name="input"><label>Enter a number larger than 1.  (Partial credit for number larger than 0.)</label></mathInput>
           <award name="aw1"><when>$input > 1</when></award>
           <award credit="0.5" name="aw2"><when>$input > 0</when></award>
@@ -721,6 +872,27 @@ The `creditAchieved` property of the named `<award>{:dn}` renders the credit tha
       </p>
       <p>Fraction satisified for first award: $aw1.fractionSatisfied</p>
       <p>Fraction satisified for second award: $aw2.fractionSatisfied</p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: input, value: "2", expect: {} }
+    - do: submit
+      name: a
+      expect:
+          references:
+              - { ref: $aw1.fractionSatisfied, value: 1 }
+              - { ref: $aw2.fractionSatisfied, value: 1 }
+              - { ref: $a.creditAchieved, value: 1 }
+    - { do: typeMath, name: input, value: "0.5", expect: {} }
+    - do: submit
+      name: a
+      expect:
+          references:
+              - { ref: $aw1.fractionSatisfied, value: 0 }
+              - { ref: $aw2.fractionSatisfied, value: 1 }
+              - { ref: $a.creditAchieved, value: 0.5 }
 ```
 
 
