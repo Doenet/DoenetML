@@ -411,8 +411,9 @@ steps:
 ### feedback.award-condition: a condition reading an award changes with what the award was awarded
 
 **Statement.** A condition reads an award by name: `$aw` alone is whether it was awarded at the last
-submission, the same as `$aw.awarded` (REFERENCES-1.3); `$aw.creditAchieved` is the credit it gave;
-`$aw.fractionSatisfied` is the part of its condition the response satisfied. So a feedback for
+submission, the same as `$aw.awarded` (REFERENCES-1.3); `$aw.creditAchieved` is the credit it earned
+and `$aw.fractionSatisfied` the part of its condition the response satisfied, at the last
+submission, whether or not the answer used it (`answer.awards-credited`). So a feedback for
 each award shows the feedback of the award awarded, and none before the first submission. Which
 award is awarded is the answer's (the answer spec's credit statements, answer.md, part D); an award
 copied into another answer (ANSWERS-2.2) is awarded in that answer, by its own credit there.
@@ -914,7 +915,7 @@ expectedFailures:
 ### feedback.award-feedback: an award's `feedbackText` and codes are its feedback, shown while it is awarded
 
 **Statement.** An award's feedback is its `feedbackText` and the text of each code its
-`feedbackCodes` names (`feedback.codes`), in that order. While the award is awarded (at the last
+`feedbackCodes` names (`feedback.codes`). While the award is awarded (at the last
 submission), `$aw.feedbacks` shows them, each as a feedback, `$aw.feedback` shows the first, and
 `$aw.numFeedbacks` counts them; while it isn't, it gives none: `$aw.feedbacks` shows nothing,
 `$aw.numFeedbacks` is 0, and a bare `$aw.feedback` is missing, `＿` (REFERENCES-1.1), while
@@ -1084,8 +1085,8 @@ name: with numAwardsCredited, the feedback of each award credited
 doenetML: |
     <answer name="ans" numAwardsCredited="2">
       <mathInput name="mi" />
-      <award credit="0.5" feedbackText="A"><when>$mi > 1</when></award>
-      <award credit="0.5" feedbackText="B"><when>$mi > 2</when></award>
+      <award credit="0.4" feedbackText="A"><when>$mi > 1</when></award>
+      <award credit="0.6" feedbackText="B"><when>$mi > 2</when></award>
       <award credit="0" feedbackText="C"><when>$mi > 3</when></award>
     </answer>
     <div>all: $ans.feedbacks | n: $ans.numFeedbacks | $ans.creditAchieved</div>
@@ -1094,7 +1095,7 @@ steps:
     - { do: typeMath, name: mi, value: "5", expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] all: A B | n: 2 | 1" } }
     - { do: typeMath, name: mi, value: "1.5", expect: {} }
-    - { do: submit, name: ans, expect: { shows: "[answer] all: A | n: 1 | 0.5" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] all: A | n: 1 | 0.4" } }
 expectedFailures:
     cells:
         ref: "#2991"

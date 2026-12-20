@@ -2199,25 +2199,25 @@ expect: { shows: "[0.5] [answer] [answer] [] [0] 0.5, 1, 0" }
 steps:
     - { do: typeMath, name: mi, value: "3", expect: { shows: "[3] [answer] [answer] [] [0] 1, 1, 0" } }
     - { do: typeMath, name: mi, value: "0.2", expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 1, 0" } }
-    - { do: click, name: uv1, expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 1, 0" } }
     - { do: click, name: uv2, expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 0.3, 0" } }
-    - { do: typeMath, name: bind, value: "4", expect: { shows: "[0.2] [answer] [answer] [] [1] 0.2, 0.3, 1" } }
-    - { do: typeMath, name: bind, value: "0.5", expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 0.3, 0.5" } }
+    - { do: click, name: uv1, expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 1, 0" } }
+    - { do: typeMath, name: bind, value: "4", expect: { shows: "[0.2] [answer] [answer] [] [1] 0.2, 1, 1" } }
+    - { do: typeMath, name: bind, value: "0.5", expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 1, 0.5" } }
     - { do: typeMath, name: x, value: "1", expect: {} }
     - { do: submit, name: ans, expect: { references: [{ ref: $ans.creditAchieved, value: 0.2 }] } }
+    - { do: click, name: uv2, expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 0.3, 0.5" } }
     - { do: typeMath, name: y, value: "1", expect: {} }
     - { do: submit, name: ans2, expect: { references: [{ ref: $ans2.creditAchieved, value: 0.3 }] } }
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "a write to an award's credit changes nothing, with a warning, and a choice's bound credit stays 0"
+        reason: "a write to an award's credit changes nothing, with a warning, and a choice's credit written through a bound input is lost at a reload"
         fails:
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue='
-            - "after step 4 (click): shows"
+            - "after step 3 (click): shows"
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue='
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 10 (submit): $ans2.creditAchieved is"
+            - "after step 9 (click): shows"
+            - "after step 11 (submit): $ans2.creditAchieved is"
             - "after a save and reload"
 ```
 
@@ -2442,6 +2442,19 @@ steps:
 ```
 
 ```yaml case
+name: numAwardsCredited larger than the number of awards adds up every award that holds
+doenetML: |
+    <answer name="a" numAwardsCredited="5"><mathInput name="mi"/><award credit="0.3"><when>$mi > 0</when></award><award credit="0.4"><when>$mi > 1</when></award></answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.7" } }
+    - { do: typeMath, name: mi, value: "0.5", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.3" } }
+```
+
+```yaml case
 name: credits that add up to 1 give full credit
 doenetML: |
     <booleanInput name="b1"/><booleanInput name="b2"/><booleanInput name="b3"/>
@@ -2564,7 +2577,8 @@ that follows a value, such as a choice made by a repeat whose credit reads an in
 submission. With `selectMultiple`, the right choices are those whose credit is 1 (a credit above 1
 counts as 1): the answer gives 1 when exactly the right choices are chosen, and 0 otherwise; with
 `matchPartial`, written on the answer or the choice input, it gives the right choices chosen over the
-choices that are right or chosen. An answer with an award of its own compares as its awards do,
+choices that are right or chosen. With none chosen it gives 0, with or without `matchPartial`, even
+where no choice is right: nothing entered earns nothing (ANSWERS-1.9). An answer with an award of its own compares as its awards do,
 and its choices' credits give nothing: a `credit` written on one of its choices is a warning at it
 (DIAGNOSTICS-2.8). An award may compare the choice input's value with a choice's text.
 
@@ -2700,6 +2714,32 @@ steps:
     - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "0 0.333 0.333 0.333" }] } }
     - { do: choose, name: d, text: [monkey], expect: {} }
     - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "0 0.333 0.333 0" }] } }
+```
+
+```yaml case
+name: with selectMultiple, none chosen gives 0, even where no choice is right
+doenetML: |
+    <answer name="a"><choiceInput name="ca" selectMultiple><choice credit="1">cat</choice><choice>dog</choice></choiceInput></answer>
+    <answer name="b"><choiceInput name="cb" selectMultiple><choice>cat</choice><choice>dog</choice></choiceInput></answer>
+    <answer name="c"><choiceInput name="cc" selectMultiple matchPartial><choice>cat</choice><choice>dog</choice></choiceInput></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] 0 0 0" }
+steps:
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0 0 0" }] } }
+    - { do: choose, name: ca, text: [cat], expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0 0" }] } }
+    - { do: choose, name: ca, text: [], expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0 0 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3774"
+        reason: "with no right choice, nothing chosen gives 1"
+        fails:
+            - "after step 3 (submit): p shows"
+            - "after step 5 (submit): p shows"
+            - "after step 7 (submit): p shows"
 ```
 
 ```yaml case
