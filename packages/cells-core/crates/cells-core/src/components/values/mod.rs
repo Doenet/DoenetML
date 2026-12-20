@@ -349,6 +349,11 @@ pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans:
     if ports.is_empty() {
         return Source::constant(crate::program::MISSING);
     }
+    join(ports, booleans)
+}
+
+/// `ports` joined into one text, as a list's text joins its entries.
+pub(crate) fn join(ports: Vec<crate::compile::api::Port>, booleans: bool) -> Source {
     let op = crate::program::OpSpec::Sym(SymKind::Join {
         n: crate::limits::byte(ports.len()),
         kinds: 0,
@@ -364,13 +369,7 @@ pub(crate) fn joined_entries(wiring: &ElemWiring, n: usize, booleans: bool) -> S
         // No entries: the missing value (ADR 0041 decision 5).
         return Source::constant(crate::program::MISSING);
     }
-    let ports: Vec<_> = (0..n).map(|k| wiring.entry(k)).collect();
-    let op = crate::program::OpSpec::Sym(SymKind::Join {
-        n: crate::limits::byte(n),
-        kinds: 0,
-        booleans,
-    });
-    Source::computed(op, ports)
+    join((0..n).map(|k| wiring.entry(k)).collect(), booleans)
 }
 
 /// `<number>`: a numeric value.
@@ -412,9 +411,6 @@ pub mod number {
         children: Value,
         planner: Props,
     }
-
-    /// The position of `value`: the number.
-    pub const VALUE: usize = Props::AT.value;
 }
 
 /// `mathValue`: a `$ref` child naming a math cell that stands for no
@@ -796,16 +792,6 @@ pub mod response {
         let at = Props::AT;
         vec![view.request(at.submitted, view.value(at.response))]
     }
-
-    /// The position of `response`: the input's live expression.
-    pub const RESPONSE: usize = Props::AT.response;
-    /// The position of `submitted`: the response as last submitted.
-    pub const SUBMITTED: usize = Props::AT.submitted;
-    /// The position of `value`: the submitted response, evaluated.
-    pub const VALUE: usize = Props::AT.value;
-    /// The position of `creditAchieved`: its input's own credit, when its
-    /// answer colors inputs separately.
-    pub const CREDIT_ACHIEVED: usize = Props::AT.creditAchieved;
 }
 
 pub(crate) mod clamp_number {
@@ -876,11 +862,6 @@ pub mod tuple {
         PROPS_LEN == 2 + MAX_TUPLE,
         "a tuple holds MAX_TUPLE entries"
     );
-
-    /// The position of `n`: how many entries the tuple has.
-    pub const N: usize = Props::AT.n;
-    /// The first entry; entry k (0-based) is at `X1 + k`.
-    pub const X1: usize = Props::AT.x1;
 
     /// A tuple's props: its entry count, its entries, and NaN in the
     /// entries past them.

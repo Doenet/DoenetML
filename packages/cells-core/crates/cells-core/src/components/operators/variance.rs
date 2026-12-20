@@ -74,7 +74,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // Over math, a population written as a literal: the expression's
     // shape depends on it.
-    let population = over_math::literal(&attrs.population).map(|v| v != 0.0);
+    let population = attrs.population.literal().map(|v| v != 0.0);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
     let expr = match population {
         Some(population) if !pieces.is_empty() && kind != Kind::Numeric => {

@@ -78,25 +78,17 @@ pub(crate) struct Planned {
     pub(crate) reported: ReportedParams,
 }
 
-/// The literal value of `s`, if it is one.
-fn literal(s: &Source) -> Option<f64> {
-    match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
-        _ => None,
-    }
-}
-
 /// The literal values of `params`, when every one is a literal (a missing
 /// one NaN, as [`Source::absent`] is).
 fn literals(params: &[Source]) -> Option<Vec<f64>> {
-    params.iter().map(literal).collect()
+    params.iter().map(Source::literal).collect()
 }
 
 /// A deviation given as a variance: its square root, of a literal. A
 /// variance that is no literal is refused: the root would be an operator
 /// over a draw's parameter, which a draw reads as written.
 fn root(tag: &str, attr: &str, variance: &Source) -> Result<(Source, f64)> {
-    match literal(variance) {
+    match variance.literal() {
         Some(v) => Ok((Source::constant(v.sqrt()), v)),
         None => Err(Error::Unsupported(format!(
             "<{tag} {attr}> that is no number"
@@ -315,7 +307,7 @@ fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
             return "not set".into();
         }
         list.iter()
-            .map(|s| literal(s).map_or("?".into(), |v| v.to_string()))
+            .map(|s| s.literal().map_or("?".into(), |v| v.to_string()))
             .collect::<Vec<_>>()
             .join(", ")
     };

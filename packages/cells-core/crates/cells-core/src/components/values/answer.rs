@@ -117,22 +117,6 @@ const RESPONSE_INDICES: usize = 0;
 /// The named sequence of a list response's submitted entries.
 const SUBMITTED_INDICES: usize = 1;
 
-/// The position of `response`: the live response a submit takes.
-pub const RESPONSE: usize = Props::AT.response;
-/// The position of `correct`: what the response is compared with.
-pub const CORRECT: usize = Props::AT.correct;
-/// The position of `submitted`: the response as last submitted.
-pub const SUBMITTED: usize = Props::AT.submitted;
-/// The position of `credit`: the credit the submitted response earns.
-pub const CREDIT: usize = Props::AT.credit;
-/// The position of `weight`: how much its credit counts in an aggregate.
-pub const WEIGHT: usize = Props::AT.weight;
-/// The position of `numSubmissions`: how many submits there have been.
-pub const NUM_SUBMISSIONS: usize = Props::AT.numSubmissions;
-/// The position of `justSubmitted`: 1 from its submit until a change of
-/// what its credit depends on (ADR 0097).
-pub const JUST_SUBMITTED: usize = Props::AT.justSubmitted;
-
 #[cfg(all(test, feature = "testing"))]
 #[path = "answer.spec.rs"]
 mod spec;
