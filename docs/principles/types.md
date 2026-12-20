@@ -87,7 +87,7 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
   `<animateFromSequence>`'s `value`) is typed by its `type`.
 - A `<choiceInput>`'s values are maths when every choice holds one math and nothing else, not even
   space around it: a `<math>`, a `<number>`, or one written in LaTeX, an `<m>`, `<me>` or `<men>`
-  (#3723). They are texts otherwise, also when a `<repeat>` makes the choices.
+  (#3723). They are texts otherwise. Either way, also when a `<repeat>` makes the choices.
 - A property made into points or vectors (`$c.center`, `$pl.vertices[2]`, `$v.displacement`) has
   that type: a point or a vector, not a math.
 - A property whose type would follow its value is not a property: `$g.grid` of a `<graph>` names
@@ -108,7 +108,8 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 **Related.** TYPES-1.1, TYPES-2.2, TYPES-2.6, REFERENCES-2.2, CHOICES-1.5, LISTS-2.5.
 
 **Status.** Known violations: #2646 (`<text extend="$pl.vertices"/>` of all a polyline's vertices
-is an empty text with no error).
+is an empty text with no error; the values of a choice input whose math choices a `<repeat>` makes
+are `e0091`).
 
 **Cases.**
 
@@ -212,6 +213,37 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
+            - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
+```
+
+```yaml case
+name: math choices a repeat makes give the choice input math values, decided at load
+doenetML: |
+    <choiceInput name="b"><repeat for="1 2" valueName="v"><choice><math>($v, 2)</math></choice></repeat></choiceInput>
+    <point extend="$b.selectedValue"/>
+expect:
+    shows: "[]"
+steps:
+    - do: choose
+      name: b
+      index: 2
+      expect: { shows: "[(2, 2)] (2, 2)" }
+expectedFailures:
+    js:
+        ref: "#2646"
+        reason: "the type isn't read through the repeat (the issue's item 5): e0091 at the point"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
+            - "after step 1 (choose): shows"
+            - 'after step 1 (choose): unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
+    cells:
+        ref: "#3694"
+        reason: "a repeat among the choices is an error, and there is no choice input"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
+            - 'after the load: unexpected error cells-boxed-referent at "<point extend=\"$b.selectedValue\"/>"'
             - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
 ```
 
