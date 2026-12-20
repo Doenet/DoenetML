@@ -492,7 +492,7 @@ impl<'a> Planning<'a> {
                                 plan.prop,
                                 plan.entries.is_empty(),
                             ) && children.contains(x)
-                                && self.rd.owned_row(t, e, *x).component_type == row
+                                && stands_as_row(self.rd.owned_row(t, e, *x).component_type, row)
                                 && k < n
                             {
                                 rows.push((k as u32, *x));
@@ -719,4 +719,22 @@ fn cut_at(n: usize, max: f64) -> usize {
     } else {
         max.floor() as usize
     }
+}
+
+/// Whether an element child of type `child` is an entry's row of type
+/// `row` as it stands: one of the row's type, or the value tag the row
+/// holds the value of (a `<math>` for a math value, a `<number>` for a
+/// number, a `<text>`, a `<boolean>`), so the entry the author wrote is
+/// drawn as written, hidden where it is hidden (LISTS-1.5), and its props
+/// are an index's (`$l[1].hide`).
+fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
+    use crate::components::Role;
+    child == row
+        || matches!(
+            (child.tag(), row),
+            ("math", r) if r == Role::MathValue.ty()
+        )
+        || matches!((child.tag(), row), ("number", r) if r == Role::Value.ty())
+        || matches!((child.tag(), row), ("text", r) if r == Role::TextValue.ty())
+        || matches!((child.tag(), row), ("boolean", r) if r == Role::BooleanValue.ty())
 }

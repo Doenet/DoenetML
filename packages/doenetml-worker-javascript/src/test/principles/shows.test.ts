@@ -3,6 +3,8 @@
  * rule of `shows` in `docs/principles/README.md` ("Cases"), apart from any
  * core. The cases run it on both cores' own flat DAST.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type {
     HeadlessFlatDast,
@@ -13,9 +15,11 @@ import type {
 import {
     canonicalShows,
     latexToText,
+    NOT_VALUES,
     shows,
     showsMatch,
     showsOf,
+    VALUES,
 } from "./shows";
 
 type Node =
@@ -100,6 +104,56 @@ describe("shows", () => {
                 }),
             ),
         ).toBe("1.67 false true apples ＿");
+    });
+
+    it("shows a function and any other element drawn as math as a value", () => {
+        // What each core sends under these names (#3590): the JavaScript
+        // core a function, an interval, a set of reals, a system of ODEs and
+        // the chemistry tags under their own names; the cells core a line
+        // outside a graph, a substitute and a tuple. Each with a `latex` of
+        // the kind it sends (the JavaScript core sends `＿` for a clamp or a
+        // periodic wrap function).
+        const sent: [string, string][] = [
+            ["function", "x^{2}"],
+            ["piecewiseFunction", "x"],
+            ["clampFunction", "\\_\\_"],
+            ["wrapFunctionPeriodic", "x"],
+            ["interval", "\\left( 1, 2 \\right]"],
+            ["subsetOfReals", "\\left\\{ 5 \\right\\}"],
+            ["line", "0 = -x + y"],
+            ["substitute", "y + 1"],
+            ["odeSystem", "x(0) &= 0"],
+            ["rightHandSide", "x^{2}"],
+            ["tuple", "\\left( 2, 2 \\right)"],
+            ["atom", "\\text{H}"],
+            ["ion", "\\text{Na}^+"],
+            ["ionicCompound", "\\text{Na} \\text{Cl}"],
+            ["electronConfiguration", "1 s^{2}"],
+        ];
+        expect(
+            sent.map(([name, latex]) =>
+                shows(flat({ name, props: { latex }, children: ["kept"] })),
+            ),
+        ).toEqual([
+            "x^{2}",
+            "x",
+            "＿",
+            "x",
+            "( 1, 2 ]",
+            "\\{ 5 \\}",
+            "0 = -x + y",
+            "y + 1",
+            "x(0) &= 0",
+            "x^{2}",
+            "( 2, 2 )",
+            "\\text{H}",
+            "\\text{Na}^+",
+            "\\text{Na} \\text{Cl}",
+            "1 s^{2}",
+        ]);
+        // Sent with nothing to draw, as the cells core sends a function in
+        // text (#3645): a blank.
+        expect(shows(flat({ name: "function", props: {} }))).toBe("＿");
     });
 
     it("shows a blank as ＿: a value with nothing to draw, a missing reference, a LaTeX blank", () => {
@@ -432,5 +486,48 @@ describe("showsMatch", () => {
         expect(showsMatch("|«a», |«b»", "|, 5, |, 7", new Map())).toBe(false);
         expect(showsMatch("«a» x", "5, x", new Map())).toBe(false);
         expect(showsMatch("x «a»", "x 1, 2", new Map())).toBe(true);
+    });
+});
+
+describe("the values `shows` reads", () => {
+    /** The elements the prototype's renderer map draws in text as a value:
+     * a math (`M`), a number, a boolean, a text, an angle or a point, or one
+     * of their props (`showAttrOnly`), read from its source. */
+    function drawnAsValues(): Set<string> {
+        const source = readFileSync(
+            path.resolve(
+                import.meta.dirname,
+                "../../../../doenetml-prototype/src/renderers/renderers.ts",
+            ),
+            "utf8",
+        );
+        const start = source.indexOf("export const TEXT_MODE_COMPONENTS");
+        const end = source.indexOf("\n};", start);
+        expect(start).toBeGreaterThan(-1);
+        const map = source.slice(start, end);
+        const names = new Set<string>();
+        // An entry is `name: { ..., component: M, ... }`, on one line or
+        // several and with `component` anywhere in it, or
+        // `name: showAttrOnly(...)`.
+        const entry =
+            /^\s*(\w+):\s*(?:\{[^{}]*?\bcomponent:\s*(M|Number|Boolean|Text|Angle|PointInText)\b|showAttrOnly\()/gm;
+        for (const [, name] of map.matchAll(entry)) names.add(name);
+        return names;
+    }
+
+    it("reads every element the renderer map draws as a value, or lists why not", () => {
+        const drawn = drawnAsValues();
+        // The map is read: these are drawn as values in it.
+        for (const name of ["math", "function", "intComma", "boolean", "tuple"])
+            expect(drawn).toContain(name);
+        const unread = [...drawn].filter(
+            (name) => !VALUES.has(name) && !NOT_VALUES.has(name),
+        );
+        expect(unread).toEqual([]);
+        // An element listed as not a value is drawn as one, and not read.
+        for (const name of NOT_VALUES.keys()) {
+            expect(drawn).toContain(name);
+            expect(VALUES.has(name)).toBe(false);
+        }
     });
 });

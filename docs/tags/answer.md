@@ -127,12 +127,20 @@ steps:
 ```yaml case
 name: a component that computes a math is content
 doenetML: <function name="f">x^2</function><answer name="a"><derivative>$f</derivative></answer><p>$a.creditAchieved</p>
-expect: { shows: "[answer] 0" }
+expect: { shows: "x^{2} [answer] 0" }
 steps:
     - { do: typeMath, name: a, value: 2x/2, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+    - { do: submit, name: a, expect: { shows: "x^{2} [answer] 0" } }
     - { do: typeMath, name: a, value: 2x, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+    - { do: submit, name: a, expect: { shows: "x^{2} [answer] 1" } }
+expectedFailures:
+    cells:
+        ref: "#3645"
+        reason: "a function in text has no view: it shows a blank"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -4605,13 +4613,13 @@ doenetML: |
   <function name="f">cos(2*pi*x)</function>
   <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
   <p>$a.creditAchieved</p>
-expect: { shows: "[answer] 0" }
+expect: { shows: "\\cos(2 \\pi x) [answer] 0" }
 steps:
-  - { do: submit, name: a, expect: { shows: "[answer] 0" } }
-  - { do: typeMath, name: x, value: "-14", expect: { shows: "[answer] 0" } }
-  - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+  - { do: submit, name: a, expect: { shows: "\\cos(2 \\pi x) [answer] 0" } }
+  - { do: typeMath, name: x, value: "-14", expect: { shows: "\\cos(2 \\pi x) [answer] 0" } }
+  - { do: submit, name: a, expect: { shows: "\\cos(2 \\pi x) [answer] 1" } }
   - { do: typeMath, name: x, value: "9.5", expect: {} }
-  - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+  - { do: submit, name: a, expect: { shows: "\\cos(2 \\pi x) [answer] 0" } }
   - do: typeMath
     name: x
     value: "x^2"
@@ -4621,10 +4629,10 @@ steps:
   - do: submit
     name: a
     expect:
-        shows: "[answer] 0"
+        shows: "\\cos(2 \\pi x) [answer] 0"
         diagnostics:
             - { level: info, marks: credit="$$f($x)" }
-  - { do: typeMath, name: x, value: "11.9", expect: { shows: "[answer] 0" } }
+  - { do: typeMath, name: x, value: "11.9", expect: { shows: "\\cos(2 \\pi x) [answer] 0" } }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.8090169943749475 } ] } }
 expectedFailures:
     js:
@@ -4634,12 +4642,14 @@ expectedFailures:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3009"
-        reason: "credit follows the response before a submission, a blank before any response; NaN for one that isn't a number, with no info (#3734)"
+        ref: "#3009, #3645"
+        reason: "credit follows the response before a submission, a blank before any response; NaN for one that isn't a number, with no info (#3734); a function in text shows a blank"
         fails:
             - "after the load: shows"
             - "after step 1 (submit): shows"
             - "after step 2 (typeMath): shows"
+            - "after step 3 (submit): shows"
+            - "after step 5 (submit): shows"
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - "after step 7 (submit): shows"
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
@@ -4653,23 +4663,23 @@ doenetML: |
   <function name="f">$magnitude cos(2*pi*(x-$offset)/$period)</function>
   <answer name="a"><mathInput name="x"/><award credit="$$f($x)"><when>true</when></award></answer>
   <p>$a.creditAchieved</p>
-expect: { shows: "[0] [1] [1] [answer] 0" }
+expect: { shows: "[0] [1] [1] 1 \\cos(\\frac{2 \\pi (x - 0)}{1}) [answer] 0" }
 steps:
   - { do: typeMath, name: offset, value: "3", expect: {} }
   - { do: typeMath, name: period, value: "2", expect: {} }
   - { do: typeMath, name: magnitude, value: "0.5", expect: {} }
   - { do: typeMath, name: x, value: "7", expect: {} }
-  - { do: submit, name: a, expect: { shows: "[3] [2] [0.5] [answer] 0.5" } }
-  - { do: typeMath, name: magnitude, value: "2", expect: { shows: "[3] [2] [2] [answer] 0.5" } }
-  - { do: submit, name: a, expect: { shows: "[3] [2] [2] [answer] 1" } }
+  - { do: submit, name: a, expect: { shows: "[3] [2] [0.5] 0.5 \\cos(\\frac{2 \\pi (x - 3)}{2}) [answer] 0.5" } }
+  - { do: typeMath, name: magnitude, value: "2", expect: { shows: "[3] [2] [2] 2 \\cos(\\frac{2 \\pi (x - 3)}{2}) [answer] 0.5" } }
+  - { do: submit, name: a, expect: { shows: "[3] [2] [2] 2 \\cos(\\frac{2 \\pi (x - 3)}{2}) [answer] 1" } }
   - { do: typeMath, name: x, value: "6", expect: {} }
-  - { do: submit, name: a, expect: { shows: "[3] [2] [2] [answer] 0" } }
+  - { do: submit, name: a, expect: { shows: "[3] [2] [2] 2 \\cos(\\frac{2 \\pi (x - 3)}{2}) [answer] 0" } }
   - { do: typeMath, name: x, value: "10/3", expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 1 } ] } }
 expectedFailures:
     cells:
-        ref: "#3719"
-        reason: "$$f($x) of a function whose formula reads an input is cells-unsupported"
+        ref: "#3719, #3645"
+        reason: "$$f($x) of a function whose formula reads an input is cells-unsupported; a function in text shows a blank"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"x\"/><award credit='

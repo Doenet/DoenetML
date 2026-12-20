@@ -1015,12 +1015,12 @@ expect: { shows: 1.23 1.2 1.2 }
 ```yaml case
 name: a copy of an extend of a line follows what the line's equation refers to
 doenetML: <mathInput name="a" prefill="2"/><line name="l" equation="y=$a x"/><line name="r" extend="$l"/><line copy="$r" name="c"/><p>$c.equation</p>
-expect: { shows: "[2] y = 2 x" }
+expect: { shows: "[2] y = 2 x y = 2 x y = 2 x y = 2 x" }
 steps:
     - do: typeMath
       name: a
       value: "3"
-      expect: { shows: "[3] y = 3 x" }
+      expect: { shows: "[3] y = 3 x y = 3 x y = 3 x y = 3 x" }
 expectedFailures:
     cells:
         ref: "#3163"

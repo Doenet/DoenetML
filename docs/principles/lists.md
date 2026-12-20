@@ -1227,11 +1227,11 @@ expect:
 ```yaml case
 name: a function given a list takes its items as arguments
 doenetML: <function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>
-expect: { shows: "1, 2 3" }
+expect: { shows: "x + y 1, 2 3" }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a list"
+        ref: "#3163, #3645"
+        reason: "unsupported: an evaluation inside a math given a list; a function in text shows a blank"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<math simplify>$$f($l)</math>"'
@@ -1241,13 +1241,13 @@ expectedFailures:
 name: a group of several given to a function is a type mismatch
 doenetML: <group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>
 expect:
-    shows: 1 2 ＿
+    shows: 1 2 x + y ＿
     diagnostics:
         - { level: warning, marks: $g, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "unsupported: an evaluation inside a math given a group"
+        ref: "#3163, #3645"
+        reason: "unsupported: an evaluation inside a math given a group; a function in text shows a blank"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$g"'
@@ -1757,7 +1757,7 @@ principle: VALUES-1.4
 name: a line in a list of points is a blank with a warning, as `<point>` will make it
 doenetML: <line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>
 expect:
-    shows: ＿, (1, 2) c
+    shows: 0 = -x + y ＿, (1, 2) c
     diagnostics:
         - { level: warning, marks: $k }
 expectedFailures:
@@ -1816,7 +1816,7 @@ expect: { shows: "\\frac{\\pi}{2}, 2" }
 ```yaml case
 name: a line in a list of maths is its equation, as in a `<math>`
 doenetML: <line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>
-expect: { shows: "0 = -x + y, 2" }
+expect: { shows: "0 = -x + y 0 = -x + y, 2" }
 expectedFailures:
     cells:
         ref: "#3163"
@@ -1843,7 +1843,7 @@ expectedFailures:
 name: "a line in a list of numbers is an error: `<number>` can't read it"
 doenetML: <line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>
 expect:
-    shows: ⟦e0076⟧ c
+    shows: 0 = -x + y ⟦e0076⟧ c
     diagnostics:
         - { level: error, marks: <list type="number">$k 2</list>, code: doenet-e0076 }
 ```
@@ -1889,11 +1889,11 @@ expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index (`$g[1].list`): cells-path-too-deep"
+        reason: "an index into the list reaches the <math> written in it, which has no list property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g[1].list"'
-            - 'after the load: unexpected error cells-path-too-deep at "$g[2].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case
@@ -2067,7 +2067,7 @@ principle: VALUES-1.4
 name: a line in a list of intervals is a blank with a warning, as `<interval>` will make it
 doenetML: <line name="k" through="(0,0) (1,1)"/><list name="l" type="interval" hide>$k [1,2]</list><p><math>$l[2]</math></p>
 expect:
-    shows: "[1, 2]"
+    shows: "0 = -x + y [1, 2]"
     diagnostics:
         - { level: warning, marks: $k }
 expectedFailures:
@@ -2908,7 +2908,7 @@ expect: { shows: "2 1, 2" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a hidden entry is drawn"
+        reason: "$l[1] of a hidden entry is placed as a value, which shows"
         fails:
             - "after the load: shows"
 ```
@@ -2928,7 +2928,7 @@ expect: { shows: "y y (x, y)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a hidden entry is drawn; brackets are dropped"
+        reason: "the brackets around the list are dropped: ($l) shows x, y"
         fails:
             - "after the load: shows"
 ```
@@ -2938,12 +2938,6 @@ principle: INHERITANCE-1.5
 name: a collect's hide=false doesn't reveal a hidden source
 doenetML: <collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>
 expect: { shows: y y }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the hidden source is shown"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2998,12 +2992,11 @@ expect: { shows: y true true false }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index is not supported"
+        reason: "$l[1].hide is the entry's own, but there is no hidden property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[2].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[2].hidden"'
 ```
 
 ```yaml case
@@ -3013,11 +3006,10 @@ expect: { shows: false true }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index is not supported"
+        reason: "$l[1].hide is the entry's own, but there is no hidden property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
 ```
 
 ```yaml case
@@ -3048,14 +3040,6 @@ expectedFailures:
         reason: "the change does nothing"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3163"
-        reason: "a property after an index is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$l[1].hide"'
 ```
 
 ---
