@@ -381,7 +381,7 @@ describe("describeLine", () => {
 });
 
 describe("describeLineSegment", () => {
-    it("describes a line segment from either core's props", () => {
+    it("describes a line segment from the cells core's props: no style", () => {
         const sent = {
             draggable: true,
             endpointsDraggable: true,
@@ -447,7 +447,7 @@ describe("describeLineSegment", () => {
 });
 
 describe("describeRay", () => {
-    it("describes a ray from either core's props", () => {
+    it("describes a ray from the cells core's props: draggable, as its renderer draws it, and no style", () => {
         expect(
             describeRay({
                 labelForGraph: "",
@@ -632,7 +632,7 @@ describe("describePolygon", () => {
         ).toEqual([true, true, true, true]);
     });
 
-    it("holds the whole with draggable false, and the vertices with fixed or fixLocation", () => {
+    it("holds the whole with draggable false, the vertices with verticesDraggable false, and both with fixed or fixLocation", () => {
         const base = {
             draggable: true,
             verticesDraggable: true,
@@ -643,6 +643,12 @@ describe("describePolygon", () => {
         ).toMatchObject({
             movable: false,
             verticesMovable: [true, true, true],
+        });
+        expect(
+            describePolygon("polygon", { ...base, verticesDraggable: false }),
+        ).toMatchObject({
+            movable: true,
+            verticesMovable: [false, false, false],
         });
         for (const hold of [{ fixed: true }, { fixLocation: true }]) {
             expect(
@@ -975,6 +981,9 @@ describe("rendersDifferences", () => {
                 circle,
             ),
         ).toEqual(['it is not filled: no style.fillColor, expected "#D4042D"']);
+        expect(rendersDifferences({ radius: 2 }, circle)).toEqual([
+            "radius is 3, expected 2",
+        ]);
         expect(rendersDifferences({ labelPosition: "center" }, circle)).toEqual(
             ["it is drawn as a circle, which has no labelPosition"],
         );

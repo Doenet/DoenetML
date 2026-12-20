@@ -586,7 +586,7 @@ An `expect` has any of:
       `verticesMovable`, one entry per vertex, whether a reader can drag that vertex alone (it is
       drawn with a handle): none when `verticesDraggable="false"`, `fixLocation` or `fixed` holds
       it. Which vertices of a regular polygon offer a handle is an open question
-      (#3804): the JavaScript core sends one, the cells core every vertex, so no case checks
+      (#3804): the JavaScript core sends one (`vertexIndicesDraggable`), the cells core sends none, so every vertex has one there, and no case checks
       it. No `labelPosition`.
     - A `<polyline>`'s, `kind: polyline`: `vertices` and `verticesMovable`, as a polygon's. No
       fill and no `labelPosition`.
@@ -655,7 +655,9 @@ The rendered document as one line of text, in document order:
   `<equilibriumPoint>` are each a `point` on both cores. A `<curve>` and a `<function>` are each
   a `curve`: the JavaScript core sends a `curve`, and the cells core a `polyline` of points along
   it with no `draggable`, which its renderer draws as a curve (a `<polyline>` it sends with
-  `draggable`). A `<triangle>`, a `<rectangle>` and a `<regularPolygon>` keep their own kinds. **`[graph]` written in a case
+  `draggable`). A `<triangle>`, a `<rectangle>` and a `<regularPolygon>` keep their own kinds. An
+  `<equilibriumLine>` is an `equilibriumLine` on the JavaScript core and a `line` on the cells
+  core, so a case lists only kinds both cores agree on. **`[graph]` written in a case
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
