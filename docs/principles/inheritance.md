@@ -351,7 +351,7 @@ steps:
 ```
 
 ```yaml case
-name: a line and a polyline with fixLocation can't be dragged, and are drawn with no part movable
+name: a line with fixLocation can't be dragged; it and a polyline with fixLocation are drawn with no part movable
 doenetML: |
     <graph>
       <line name="l" fixLocation through="(1,2) (3,5)"/>
