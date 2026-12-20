@@ -10,7 +10,8 @@ is always a choice of a choice input, so it is stated here, as `choiceInput.choi
 
 What exists only in an answer is the `<answer>` spec's ([answer.md](answer.md)): a choice's
 `credit`, `disableWrongChoices`, credit with `selectMultiple` (`matchPartial`), and what a choice
-answer's submission records (part D). An answer with `<choice>` children makes the choice input
+answer's submission records (`answer.choice-credit`, `answer.disable-wrong-choices`,
+`answer.choice-response`). An answer with `<choice>` children makes the choice input
 for them (`answer.choices`), and what is said here holds of it.
 
 What every input shares is stated by the principles, and checked there, with choice inputs among
@@ -551,13 +552,13 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>'
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
             - "after step 2 (reload): shows"
             - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" preselectChoice=\"2\">'
-            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choice preSelect>'
+            - 'after step 2 (reload): unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
 ```
 
 ```yaml case
@@ -586,8 +587,8 @@ expectedFailures:
             - 'after the load: no warning at "preselectChoice=\"1\""'
             - 'after the load: no warning at "preSelect=\"true\""'
             - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"c\" preselectChoice=\"1\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect=\"true\">'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect=\"true\">monkey</choice>"'
 ```
 
 ```yaml case
@@ -616,22 +617,22 @@ expectedFailures:
             - "after the load (variant 1): shows"
             - 'after the load (variant 1): no warning at "preSelect"'
             - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>'
-            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>'
+            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - 'after the load (variant 1): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
             - 'after the load (variant 1): unexpected error cells-unknown-prop at "$a.choiceTexts"'
             - 'after the load (variant 1): unexpected error cells-unknown-prop at "$b.choiceTexts"'
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): no warning at "preSelect"'
             - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>'
-            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>'
+            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - 'after the load (variant 2): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$a.choiceTexts"'
             - 'after the load (variant 2): unexpected error cells-unknown-prop at "$b.choiceTexts"'
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): no warning at "preSelect"'
             - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choiceInput name=\"a\" shuffleOrder preselectChoice=\"2\">'
-            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>'
-            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>'
+            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - 'after the load (variant 3): unexpected error cells-unsupported-attribute at "<choice preSelect>dog</choice>"'
             - 'after the load (variant 3): unexpected error cells-unknown-prop at "$a.choiceTexts"'
             - 'after the load (variant 3): unexpected error cells-unknown-prop at "$b.choiceTexts"'
 ```
@@ -762,11 +763,11 @@ expectedFailures:
         reason: "preSelect is an unsupported attribute: nothing starts chosen"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>'
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>'
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice preSelect>monkey</choice>"'
 ```
 
 ## Disabled choices
@@ -813,19 +814,19 @@ expectedFailures:
         reason: "disabled is an unsupported attribute on a choice, and not a property: the choice is chosen"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - 'after the load: unexpected error cells-unknown-prop at "$c1.disabled"'
             - 'after the load: unexpected error cells-unknown-prop at "$c3.disabled"'
             - "after step 1 (choose): shows"
-            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>'
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - 'after step 1 (choose): unexpected error cells-unknown-prop at "$c1.disabled"'
             - 'after step 1 (choose): unexpected error cells-unknown-prop at "$c3.disabled"'
             - "after step 2 (choose): shows"
-            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>'
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - 'after step 2 (choose): unexpected error cells-unknown-prop at "$c1.disabled"'
             - 'after step 2 (choose): unexpected error cells-unknown-prop at "$c3.disabled"'
             - "after step 3 (choose): shows"
-            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>'
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choice name=\"c3\" disabled>monkey</choice>"'
             - 'after step 3 (choose): unexpected error cells-unknown-prop at "$c1.disabled"'
             - 'after step 3 (choose): unexpected error cells-unknown-prop at "$c3.disabled"'
 ```
@@ -1211,7 +1212,7 @@ expectedFailures:
         reason: "the choice input's value is a text: a math input bound to it is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"m\">'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"m\">$ci</mathInput>"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"n\">'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```

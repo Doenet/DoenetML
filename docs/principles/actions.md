@@ -91,10 +91,10 @@ expectedFailures:
         reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and the click acts"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
+            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case
@@ -206,10 +206,10 @@ expectedFailures:
         reason: "disabled on a <section> is an unsupported attribute: an error box, and the click acts"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<section disabled>'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<section disabled>'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
+            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
 ```
 
 ```yaml case
@@ -266,10 +266,10 @@ expectedFailures:
         reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and both act"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
+            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
 ```
 
 ```yaml case
@@ -598,7 +598,7 @@ holds, and a property has its type. Authors don't write `type`.
 | `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), an error box after it; click `uv`: nothing changes |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
 | the same, with `type="number"` | no diagnostic; click `uv`: `2` |
-| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/><updateValue name="uv2" target="$ci" newValue="c"/>` | click `uv`: `b` is selected, and the `<p>` shows `b`. Click `uv2`: nothing changes, a warning at `uv2` |
+| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/><updateValue name="uv2" target="$ci" newValue="c"/>` | a warning at `uv2`, whose `c` names no choice; click `uv`: `b` is chosen, and the `<p>` shows `b`. Click `uv2`: nothing changes |
 
 **Exceptions.** A list target: ACTIONS-1.4. Which types are related: REFERENCES-2.2.
 
