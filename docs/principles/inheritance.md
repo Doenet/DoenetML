@@ -1773,15 +1773,27 @@ steps:
     - do: typeMath
       name: a
       value: "21"
-      expect: { shows: "[1] [2] 1, 3, 5, 7 [1] [7]" }
+      expect:
+          shows: "[1] [2] 1, 3, 5, 7 [1] [7]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
     - do: typeMath
       name: from
       value: "2"
-      expect: { shows: "[2] [2] 2, 4, 6 [2] []" }
+      expect:
+          shows: "[2] [2] 2, 4, 6 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
     - do: typeMath
       name: step
       value: "1"
-      expect: { shows: "[2] [1] 2, 3, 4, 5, 6, 7 [2] [5]" }
+      expect:
+          shows: "[2] [1] 2, 3, 4, 5, 6, 7 [2] [5]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="a" bindValueTo="$s[1]"/>' }
+              - { level: warning, marks: '<mathInput name="b" bindValueTo="$s[4]"/>' }
 expectedFailures:
     js:
         ref: "#3178"
@@ -1789,12 +1801,24 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after the load: no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
     cells:
         ref: "#3178"
         reason: "no warning at a binding that can never write"
         fails:
             - 'after the load: no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
             - 'after the load: no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"a\" bindValueTo=\"$s[1]\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"b\" bindValueTo=\"$s[4]\"/>"'
 ```
 
 ```yaml case
@@ -2058,22 +2082,32 @@ steps:
     - do: typeMath
       name: r[2].mi
       value: "7"
-      expect: { shows: "1 [1], 2 [2] []" }
+      expect:
+          shows: "1 [1], 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: <mathInput name="mi">$ind</mathInput> }
     - do: typeMath
       name: free
       value: "7"
-      expect: { shows: "1 [1], 2 [2] [7]" }
+      expect:
+          shows: "1 [1], 2 [2] [7]"
+          diagnostics:
+              - { level: warning, marks: <mathInput name="mi">$ind</mathInput> }
 expectedFailures:
     js:
         ref: "#3178"
         reason: "no warning at a binding that can never write"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
     cells:
         ref: "#3178"
         reason: "no warning at a binding that can never write"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits

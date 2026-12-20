@@ -37,7 +37,8 @@ numbers from 1 to 10. What isn't written is found from what is:
   `from="5" to="1" step="-1"` counts down.
 - With `to` and no `from`, the sequence ends at `to`: it has `length` values, or as many as it
   would have from 1, counted back from `to` by the step (`to="21" step="3"` is 3, 6, …, 21).
-- With `from`, `to` and `length`, the step is what spaces `length` values from `from` to `to`.
+- With `from`, `to` and `length`, the step is what spaces `length` values from `from` to `to`; a
+  `length` of 1 is `from` alone.
 - With all four written, `from`, `to` and `step` decide, and `length` is ignored, with a warning at
   `length` (DIAGNOSTICS-2.8, an attribute that overspecifies).
 
@@ -87,6 +88,12 @@ expect: { shows: "a9, 7, 5, 3b cd ef 5, 4, 3, 2, 1" }
 name: from, to and length give the step
 doenetML: <p><sequence from="-5" to="5" length="6"/></p>
 expect: { shows: "-5, -3, -1, 1, 3, 5" }
+```
+
+```yaml case
+name: a length of 0 has no values, and a length of 1 with from and to is from
+doenetML: <p>a<sequence length="0"/>b</p><p>c<sequence from="3" to="5" length="0"/>d</p><p>e<sequence from="2" to="5" length="1"/>f</p>
+expect: { shows: "ab cd e2f" }
 ```
 
 ```yaml case
@@ -153,8 +160,8 @@ expectedFailures:
 **Statement.** With `type="letters"`, the values are letters, counted as a column of a spreadsheet
 is named: `a` to `z`, then `aa`, `ab`, …, `az`, `ba`, …. `from` and `to` are letters, read without
 regard to case, and `step` and `length` are numbers, as for numbers; with nothing written, the
-letters are `a` to `j`. The values are lowercase, or uppercase when `from` is (`A` when there is
-no `from`), whatever the case of `to`. Counted back from `to`, a sequence of letters never goes
+letters are `a` to `j`. The values are lowercase, or uppercase when `from` is, whatever the case of
+`to`; with no `from`, they take the case of `to`. Counted back from `to`, a sequence of letters never goes
 before `a`: it has fewer values instead.
 
 ```yaml case
@@ -170,9 +177,15 @@ expect: { shows: "c, f, i, l, o Y, U, Q, M, I A, B, C" }
 ```
 
 ```yaml case
+name: with no from, the case comes from to
+doenetML: <p><sequence type="letters" to="E"/></p><p><sequence type="letters" to="Q" step="3" length="3"/></p><p><sequence type="letters" to="q" step="3" length="3"/></p>
+expect: { shows: "A, B, C, D, E K, N, Q k, n, q" }
+```
+
+```yaml case
 name: past z come two letters, counted as a spreadsheet's columns
-doenetML: <p><sequence type="letters" from="z" length="3"/></p><p><sequence type="letters" from="aZ" step="3" length="4"/></p>
-expect: { shows: "z, aa, ab az, bc, bf, bi" }
+doenetML: <p><sequence type="letters" from="z" length="3"/></p><p><sequence type="letters" from="aZ" step="3" length="4"/></p><p><sequence type="letters" from="zz" length="3"/></p>
+expect: { shows: "z, aa, ab az, bc, bf, bi zz, aaa, aab" }
 ```
 
 ```yaml case
@@ -309,8 +322,8 @@ expectedFailures:
 ### sequence.invalid: an invalid parameter
 
 **Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a whole number 0 or
-more, a `step` or a `from` that isn't a number in a sequence of numbers, a `from` that isn't
-letters in a sequence of letters, a `type` that isn't `number`, `letters` or `math`, is an error at
+more, a `from`, `to` or `step` that isn't a number in a sequence of numbers, a `from` or `to` that
+isn't letters in a sequence of letters, a `type` that isn't `number`, `letters` or `math`, is an error at
 the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
 that reads a value that can change, such as an input, and is invalid while it holds what it holds
 (blank, or not a number), makes the sequence show nothing, with an info at the attribute
@@ -325,14 +338,18 @@ doenetML: |
     <p>e<sequence from="y" length="2"/>f</p>
     <p>g<sequence type="letters" from="1" length="2"/>h</p>
     <p>i<sequence type="bogus" length="2"/>j</p>
+    <p>k<sequence from="1" to="x"/>l</p>
+    <p>m<sequence type="letters" from="a" to="1"/>n</p>
 expect:
-    shows: "a1, 2, 3, 4, 5, 6, 7, 8, 9, 10⟦⟧b c1, 2, 3⟦⟧d e1, 2⟦⟧f ga, b⟦⟧h i1, 2⟦⟧j"
+    shows: "a1, 2, 3, 4, 5, 6, 7, 8, 9, 10⟦⟧b c1, 2, 3⟦⟧d e1, 2⟦⟧f ga, b⟦⟧h i1, 2⟦⟧j k1, 2, 3, 4, 5, 6, 7, 8, 9, 10⟦⟧l ma, b, c, d, e, f, g, h, i, j⟦⟧n"
     diagnostics:
         - { level: error, marks: length="-1" }
         - { level: error, marks: step="x" }
         - { level: error, marks: from="y" }
         - { level: error, marks: from="1" }
         - { level: error, marks: type="bogus" }
+        - { level: error, marks: to="x" }
+        - { level: error, marks: to="1" }
 expectedFailures:
     js:
         ref: "#3798"
@@ -344,14 +361,18 @@ expectedFailures:
             - 'after the load: no error at "from=\"y\""'
             - 'after the load: no error at "from=\"1\""'
             - 'after the load: no error at "type=\"bogus\""'
+            - 'after the load: no error at "to=\"x\""'
+            - 'after the load: no error at "to=\"1\""'
             - 'after the load: unexpected info doenet-i0012 at "<sequence length=\"-1\"/>"'
             - 'after the load: unexpected info doenet-i0013 at "<sequence from=\"1\" to=\"3\" step=\"x\"/>"'
             - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"y\" length=\"2\"/>"'
             - 'after the load: unexpected info doenet-i0015 at "<sequence type=\"letters\" from=\"1\"'
             - 'after the load: unexpected warning doenet-i0048 at "<sequence type=\"bogus\" length=\"2\"/>"'
+            - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"1\" to=\"x\"/>"'
+            - 'after the load: unexpected info doenet-i0015 at "<sequence type=\"letters\" from=\"a\" to=\"1\"/>"'
     cells:
         ref: "#3798"
-        reason: "each shows nothing with no diagnostic, but letters from 1, an error at the whole tag in its place"
+        reason: "each shows nothing with no diagnostic, but letters from or to 1, an error at the whole tag in its place"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "length=\"-1\""'
@@ -359,7 +380,10 @@ expectedFailures:
             - 'after the load: no error at "from=\"y\""'
             - 'after the load: no error at "from=\"1\""'
             - 'after the load: no error at "type=\"bogus\""'
+            - 'after the load: no error at "to=\"x\""'
+            - 'after the load: no error at "to=\"1\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"1\"'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"a\" to=\"1\"/>"'
 ```
 
 ```yaml case
