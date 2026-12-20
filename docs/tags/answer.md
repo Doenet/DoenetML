@@ -1648,7 +1648,9 @@ attribute that does nothing as written (DIAGNOSTICS-2.8). `matchByExactPositions
 ordered, with or without `matchPartial`: a response matches an `unordered` value only in the same
 order, and an `unorderedCompare` written beside it is ignored, a warning at `unorderedCompare`.
 Without `matchPartial`, and with nothing unordered to compare (no `unordered` value written, no
-`unorderedCompare`), it changes nothing and is a warning at it (DIAGNOSTICS-2.8).
+`unorderedCompare`), it changes nothing and is a warning at it (DIAGNOSTICS-2.8). A set's elements
+have no positions, so a set compares as a set under it (ANSWERS-1.6), in whole or in part, and
+where only sets are compared it changes nothing: a warning at it.
 
 ```yaml case
 name: simplifyOnCompare and expandOnCompare without symbolicEquality change nothing, with a warning
@@ -1824,6 +1826,64 @@ expectedFailures:
         fails:
             - 'no warning at "unorderedCompare"'
             - 'no warning at "matchByExactPositions=\"true\""'
+```
+
+```yaml case
+name: a set compares as a set under matchByExactPositions, which there is a warning
+doenetML: |
+    <answer name="a"><mathInput prefill="{3,1,2}"/><award matchByExactPositions="true">{1,2,3}</award></answer>
+    <answer name="b"><mathInput prefill="{3,1,2}"/><award matchPartial matchByExactPositions="true">{1,2,4}</award></answer>
+    <answer name="c"><mathInput prefill="{3,1,4}"/><award>{1,2,3}</award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect:
+    shows: "[answer] [answer] [answer] 0 0 0"
+    diagnostics:
+        - { level: warning, marks: matchByExactPositions="true" }
+        - { level: warning, marks: matchByExactPositions="true" }
+steps:
+    - do: submit
+      name: a
+      expect:
+          diagnostics:
+              - { level: warning, marks: matchByExactPositions="true" }
+              - { level: warning, marks: matchByExactPositions="true" }
+    - do: submit
+      name: b
+      expect:
+          diagnostics:
+              - { level: warning, marks: matchByExactPositions="true" }
+              - { level: warning, marks: matchByExactPositions="true" }
+    - do: submit
+      name: c
+      expect:
+          references:
+              - { ref: $a.creditAchieved, value: 1 }
+              - { ref: $b.creditAchieved, value: 0.6666666666666666 }
+              - { ref: $c.creditAchieved, value: 0 }
+          diagnostics:
+              - { level: warning, marks: matchByExactPositions="true" }
+              - { level: warning, marks: matchByExactPositions="true" }
+expectedFailures:
+    js:
+        ref: "#3757"
+        reason: "a set is compared in order under matchByExactPositions, with no warning"
+        fails:
+            - 'after the load: no warning at "matchByExactPositions=\"true\"'
+            - 'after step 1 (submit): no warning at "matchByExactPositions=\"true\"'
+            - 'after step 2 (submit): no warning at "matchByExactPositions=\"true\"'
+            - "after step 3 (submit): $a.creditAchieved is"
+            - "after step 3 (submit): $b.creditAchieved is"
+            - 'after step 3 (submit): no warning at "matchByExactPositions=\"true\"'
+    cells:
+        ref: "#3757"
+        reason: "a set is compared in order under matchByExactPositions, with no warning"
+        fails:
+            - 'after the load: no warning at "matchByExactPositions=\"true\"'
+            - 'after step 1 (submit): no warning at "matchByExactPositions=\"true\"'
+            - 'after step 2 (submit): no warning at "matchByExactPositions=\"true\"'
+            - "after step 3 (submit): $a.creditAchieved is"
+            - "after step 3 (submit): $b.creditAchieved is"
+            - 'after step 3 (submit): no warning at "matchByExactPositions=\"true\"'
 ```
 
 
