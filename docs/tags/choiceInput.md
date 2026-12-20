@@ -434,6 +434,40 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a shuffle of ten choices shows each choice once, in an order other than the written one
+variants: [1, 2, 3, 4, 5]
+doenetML: |
+    <choiceInput name="ci" shuffleOrder>
+      <choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice>
+      <choice>f</choice><choice>g</choice><choice>h</choice><choice>i</choice><choice>j</choice>
+    </choiceInput>
+    <p name="p"><sort>$ci.choiceTexts</sort> | $ci.numChoices | <boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean></p>
+expect: { shows: "[] a, b, c, d, e, f, g, h, i, j | 10 | false" }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "choiceTexts and numChoices are not properties"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
+            - 'unexpected error cells-unknown-prop at "$ci.numChoices"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[1]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[2]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[3]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[4]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[5]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[6]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[7]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[8]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[9]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[10]"'
+            - "after the load (variant 2): shows"
+            - "after the load (variant 3): shows"
+            - "after the load (variant 4): shows"
+            - "after the load (variant 5): shows"
+```
+
+```yaml case
 name: preserveLastChoice keeps the last choice last
 variants: [1, 2, 3]
 doenetML: |

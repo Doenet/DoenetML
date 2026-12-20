@@ -600,7 +600,7 @@ ordered lists, `matchByExactPositions` may not be desired.
 ### Example: numAwardsCredited
 ```doenet-example
 <p>
-<answer numAwardsCredited="2">
+<answer name="a" numAwardsCredited="2">
   <mathInput name="userNumber"><label>Enter an even number greater than 6</label></mathInput>
   <award credit="0.5"><when>
     $userNumber > 6
@@ -612,6 +612,19 @@ ordered lists, `matchByExactPositions` may not be desired.
 </p>
 ```
 
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: userNumber, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: userNumber, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: userNumber, value: "8", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: userNumber, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
 
 
 By default, if an `<answer>{:dn}` has multiple `<award>{:dn}` children, only a single 
@@ -621,7 +634,7 @@ will be chosen (with order in the document breaking ties).
 
 The behavior can be changed by setting the `numAwardsCredited` attribute to an 
 integer larger than the default of 1.  If `numAwardsCredited="2"`, then up to two `<award>{:dn}`s can 
-be matched, and the credit achieved will the sum of their corresponding credits (up to a maximum of 1).
+be matched, and the credit achieved will be the sum of their corresponding credits (up to a maximum of 1).
 
 
 Combining multiple `<award>{:dn}`s with `numAwardsCredited` can be an approach for 
@@ -972,7 +985,7 @@ deprecated: it is read as `submitLabel`, with a warning.)
 ### Example: selectMultiple
 ```doenet-example
 <p>
-  <answer matchPartial selectMultiple>
+  <answer name="a" matchPartial selectMultiple>
     <label>Select all the warm colors</label>
     <choice credit="1">yellow</choice>
     <choice>green</choice>
@@ -983,13 +996,24 @@ deprecated: it is read as `submitLabel`, with a warning.)
 </p>
 ```
 
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: a, text: [yellow, orange, red], expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: choose, name: a, text: [yellow, green], expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.25 }] } }
+```
+
 The `selectMultiple` attribute allows multiple `<choice>{:dn}` components to be selected for response.
+With `matchPartial`, choosing some of the correct choices, or some others too, gives partial credit:
+the correct choices chosen, out of all the choices that are correct or chosen.
 
 ---
 
 ### Example: shuffleOrder
 ```doenet-example
-<answer shuffleOrder>
+<answer name="a" shuffleOrder>
   <label>Select the smallest number</label>
   <choice credit="1">1</choice>
   <choice>2</choice>
@@ -999,7 +1023,14 @@ The `selectMultiple` attribute allows multiple `<choice>{:dn}` components to be 
 </answer>
 ```
 
-
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: a, text: "1", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: choose, name: a, text: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
 
 The `shuffleOrder` will create different variants of the document with the choices rendered in different orders.
 
@@ -1094,7 +1125,12 @@ The default value is 10 digits.
 <p>Credit achieved: $ans.creditAchieved</p>
 ```
 
-
+```yaml expect
+expect: { shows: "[answer] Credit achieved: 0" }
+steps:
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0.333333" } }
+```
 
 The `displayDigitsForCreditAchieved` determines how many digits are displayed when referencing 
 the `creditAchieved` property of the answer.
@@ -1152,6 +1188,12 @@ To valid as correct a response that includes a blank, add the `matchBlanks` attr
 <p><c>numAwardsCredited</c> = $ans.numAwardsCredited</p>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $ans.numAwardsCredited, value: 1 }
+```
+
 The `<answer>{:dn}` attributes listed above are also accessible as properties.
 
 ---
@@ -1184,6 +1226,14 @@ The `<answer>{:dn}` attributes listed above are also accessible as properties.
 <p><c>expanded</c> = $ans.expanded</p>
 <p><c>displayDigitsForResponses</c> = $ans.displayDigitsForResponses</p>
 <p><c>displayDigitsForCreditAchieved</c> = $ans.displayDigitsForCreditAchieved</p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $ans.selectMultiple, value: false }
+        - { ref: $ans.shuffleOrder, value: false }
+        - { ref: $ans.displayDigitsForCreditAchieved, value: 3 }
 ```
 
 The `<answer>{:dn}` attributes listed above are also accessible as properties.
@@ -1392,7 +1442,16 @@ after the page is reloaded.
 <p><c>creditAchieved</c> = $ans1.creditAchieved</p>
 ```
 
-
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] creditAchieved = 0" }
+steps:
+    - { do: typeMath, name: input1, value: "2", expect: {} }
+    - { do: typeMath, name: input2, value: "0", expect: {} }
+    - { do: typeMath, name: input3, value: "5", expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] creditAchieved = 0.667" } }
+    - { do: typeMath, name: input2, value: "3", expect: { shows: "Enter three numbers greater than 1. [answer] creditAchieved = 0.667" } }
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] creditAchieved = 1" } }
+```
 
 Note: the `creditAchieved` property will always show the credit from the most recent 
 submission of the answer, even if assignment settings or due dates modify the actual credit awarded.
@@ -1496,8 +1555,9 @@ steps:
     - { do: submit, name: ans1, expect: { shows: "[answer] numAttemptsLeft = 2" } }
 ```
 
-The `numAttemptsLeft` property renders the remaining number of times the student can a response. 
-It is only relevant when the `maxNumAttempts` attribute is used.
+The `numAttemptsLeft` property renders how many more times the student can submit a response.
+It is infinite unless a limit is set, by the `maxNumAttempts` attribute or by the site hosting
+the activity.
 
 ---
 

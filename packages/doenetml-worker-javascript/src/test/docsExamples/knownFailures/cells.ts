@@ -1014,8 +1014,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unknown-prop: component 'ans' has no prop 'numResponses'",
     },
-    "reference/award.mdx#550e895842": {
-        ref: "#3163",
+    "reference/award.mdx#28dfaca525": {
+        ref: "#3761",
         reason: "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'",
     },
     "reference/award.mdx#5563d3bef2": {

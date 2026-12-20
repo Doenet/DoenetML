@@ -98,12 +98,21 @@ child.  An `<award>{:dn}` will be awarded if its `<when>{:dn}` evaluates to `tru
 then <m>\frac{1}{2}</m>.</em></p>
 
 <p>
-<answer symbolicEquality>
+<answer name="a" symbolicEquality>
   <label>Question: Simplify <m>\frac{8}{16}</m></label>
   <award>1/2</award>
   <award credit="0.5">4/8</award>
 </answer>
 </p>
+```
+
+```yaml expect
+expect: { shows: "For the following question, first enter \\frac{4}{8} and then \\frac{1}{2}. [answer]" }
+steps:
+    - { do: typeMath, name: a, value: 4/8, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: a, value: 1/2, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
 ```
 
 
@@ -146,7 +155,7 @@ A named `<award>{:dn}` can be referenced within a `<feedback>{:dn}` to target sp
 then <m>\frac{1}{2}</m>.</em></p>
 
 <p>
-<answer symbolicEquality>
+<answer name="a" symbolicEquality>
   <label>Question: Simplify <m>\frac{8}{16}</m></label>
   <award>1/2</award>
   <award credit="0.5">4/8</award>
@@ -154,10 +163,19 @@ then <m>\frac{1}{2}</m>.</em></p>
 </p>
 ```
 
+```yaml expect
+expect: { shows: "For the following question, first enter \\frac{4}{8} and then \\frac{1}{2}. [answer]" }
+steps:
+    - { do: typeMath, name: a, value: 4/8, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: a, value: 1/2, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+```
+
 
 
 By default, a matched `<award>{:dn}` will give full credit of 1.  Specify a 
-smaller value of the `credit` attribute cause the `<award>{:dn}` to give partial credit.
+smaller value of the `credit` attribute to cause the `<award>{:dn}` to give partial credit.
 
 
 ---
@@ -682,6 +700,12 @@ of the `<answer>{:dn}`.
 <p><c>feedbackText</c> = $aw.feedbackText</p>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $aw.credit, value: 1 }
+```
+
 The `<award>{:dn}` attributes listed above are also accessible as properties.
 
 ---
@@ -689,7 +713,7 @@ The `<award>{:dn}` attributes listed above are also accessible as properties.
 ### Property Example: creditAchieved
 ```doenet-example
       <p>
-        <answer>
+        <answer name="a">
           <mathInput name="input"><label>Enter a number larger than 1.  (Partial credit for number larger than 0.)</label></mathInput>
           <award name="aw1"><when>$input > 1</when></award>
           <award credit="0.5" name="aw2"><when>$input > 0</when></award>
@@ -700,9 +724,18 @@ The `<award>{:dn}` attributes listed above are also accessible as properties.
       <p>Credit achieved from second award: $aw2.creditAchieved</p>
 ```
 
+```yaml expect
+expect: { shows: "[answer] Credit achieved from first award: 0 Credit achieved from second award: 0" }
+steps:
+    - { do: typeMath, name: input, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] Credit achieved from first award: 1 Credit achieved from second award: 0.5" } }
+    - { do: typeMath, name: input, value: "0.5", expect: { shows: "[answer] Credit achieved from first award: 1 Credit achieved from second award: 0.5" } }
+    - { do: submit, name: a, expect: { shows: "[answer] Credit achieved from first award: 0 Credit achieved from second award: 0.5" } }
+```
 
-
-The `creditAchieved` property of the named `<award>{:dn}` renders the credit that award could earn.
+The `creditAchieved` property of the named `<award>{:dn}` renders the credit that award earned
+at the most recent submission of the answer: its credit if its condition held then (a part of it
+with `matchPartial`), whether or not it was the award used for the answer's credit.
 
 
 
@@ -713,20 +746,28 @@ The `creditAchieved` property of the named `<award>{:dn}` renders the credit tha
 
 ```doenet-example
       <p>
-        <answer>
+        <answer name="a">
           <mathInput name="input"><label>Enter a number larger than 1.  (Partial credit for number larger than 0.)</label></mathInput>
           <award name="aw1"><when>$input > 1</when></award>
           <award credit="0.5" name="aw2"><when>$input > 0</when></award>
         </answer>
       </p>
-      <p>Fraction satisified for first award: $aw1.fractionSatisfied</p>
-      <p>Fraction satisified for second award: $aw2.fractionSatisfied</p>
+      <p>Fraction satisfied for first award: $aw1.fractionSatisfied</p>
+      <p>Fraction satisfied for second award: $aw2.fractionSatisfied</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] Fraction satisfied for first award: 0 Fraction satisfied for second award: 0" }
+steps:
+    - { do: typeMath, name: input, value: "0.5", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] Fraction satisfied for first award: 0 Fraction satisfied for second award: 1" } }
 ```
 
 
 
-The `fractionSatisfied` property of the named `<award>{:dn}` ignores the `credit` 
-attribute of the award indicates the fraction of its conditions are satisified.
+The `fractionSatisfied` property of the named `<award>{:dn}` ignores the `credit`
+attribute of the award and indicates the fraction of its condition that was satisfied at the
+most recent submission of the answer.
 
 
 
