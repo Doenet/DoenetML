@@ -458,7 +458,13 @@ principle: NAMES-1.3
 name: an index reaches a function's minima
 doenetML: <function name="f">x^2-2x</function><p>$f.minima[1]</p>
 expect:
-    shows: "(1, -1)"
+    shows: "x^{2} - 2 x (1, -1)"
+expectedFailures:
+    cells:
+        ref: "#3645"
+        reason: "a function in text has no view: it shows a blank"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case

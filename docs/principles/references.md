@@ -1790,7 +1790,7 @@ steps:
 ```yaml case
 name: a math from a line is its equation
 doenetML: <line name="l" through="(0,0) (1,1)"/><p><math extend="$l"/></p>
-expect: { shows: 0 = -x + y }
+expect: { shows: 0 = -x + y 0 = -x + y }
 ```
 
 ```yaml case
@@ -1938,7 +1938,7 @@ expect:
 name: an intersection as a point is an error
 doenetML: <line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>
 expect:
-    shows: (0.5, 0.5) ⟦e0064⟧
+    shows: 0 = -x + y 0 = x + y - 1 (0.5, 0.5) ⟦e0064⟧
     diagnostics:
         - { level: error, marks: <point extend="$i"/>, code: doenet-e0064 }
 ```
@@ -1947,7 +1947,7 @@ expect:
 name: in a value tag's content, a component read past what it stands in as is a blank with a warning
 doenetML: <line name="l" through="(0,0) (1,1)"/><p><text>$l</text></p>
 expect:
-    shows: ＿
+    shows: 0 = -x + y ＿
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
 expectedFailures:
@@ -1964,7 +1964,7 @@ expectedFailures:
 name: a number from a line is an error
 doenetML: <line name="l" through="(0,0) (1,1)"/><number extend="$l"/>
 expect:
-    shows: ⟦e0065⟧
+    shows: 0 = -x + y ⟦e0065⟧
     diagnostics:
         - { level: error, marks: <number extend="$l"/>, code: doenet-e0065 }
 ```

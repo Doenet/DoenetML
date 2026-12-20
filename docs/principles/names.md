@@ -156,7 +156,7 @@ name follows.
 ```yaml case
 name: a compound property name is camelCase
 doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yIntercept</p>
-expect: { shows: "1" }
+expect: { shows: "0 = -x + y - 1 1" }
 expectedFailures:
     cells:
         ref: "#3163"

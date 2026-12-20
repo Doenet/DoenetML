@@ -603,8 +603,9 @@ The rendered document as one line of text, in document order:
   the items of a tag that repeats, picks or gathers them, shows them with `, ` between them, as its
   renderer draws them.
 - A value (a math, a number, a text, a list) shows its text, `＿` for a blank. So does an operator
-  whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), and a
-  `<derivative>`, whose value is a function drawn as its formula.
+  whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), a
+  function (`<function>`, `<derivative>`), drawn as its formula, and any other element drawn as
+  math (`<interval>`, `<atom>`, a `<line>` outside a graph).
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
   input. A `<choiceInput>` shows the texts of the choices selected, in the order it sends them,
   with `, ` between them (`[dog]`, `[cat, dog]`), and `[]` with none selected: its choices
