@@ -55,7 +55,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ref: "#3679",
             reason: "referencesAreResponses naming a property is refused, and a function has no styleNumber (#2983)",
             fails: [
-                "after the load: shows",
                 'unexpected error cells-unsupported-attribute at "<triggerSet anchor=',
                 'unexpected error cells-unknown-prop at "$fPrime.styleNumber',
                 'unexpected error cells-unknown-prop at "$f.styleNumber',

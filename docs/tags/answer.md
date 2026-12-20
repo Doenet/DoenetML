@@ -903,6 +903,27 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$a.submittedResponse'
 ```
 
+```yaml case
+name: with a value designated, the answer's own input is still a response
+doenetML: |
+    <mathInput name="v"/>
+    <answer name="a"><mathInput name="mi"/><considerAsResponses>$v</considerAsResponses><award><when>$mi = 1 and $v = 2</when></award></answer>
+    <p>$a.submittedResponses.mi $a.submittedResponses.v $a.creditAchieved $a.numSubmittedResponses</p>
+expect: { shows: "[] [answer] ＿ ＿ 0 0" }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: {} }
+    - { do: typeMath, name: v, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[2] [answer] 1 2 1 2" } }
+expectedFailures:
+    cells:
+        ref: "#2991"
+        reason: "numSubmittedResponses is unknown"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 3 (submit): shows"
+```
+
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
 
 **Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the
@@ -993,7 +1014,7 @@ expectedFailures:
 
 **Statement.** A reference in an award is one `referencesAreResponses` names when it reaches the
 same component by the same path, however the path is written: an index that is itself a reference
-(`$mis[$k]`), one reaching the same number by another path (`$mis[$holder.k]` for `$mis[$k]`), an
+(`$mis[$k]`), one reaching the same number by another path (`$mis[$holder.hk]` for `$mis[$hk]`), an
 index written as an expression (`$mis[$j - 1]`), and a `<repeat>`'s iteration value, iteration by
 iteration. Indices that name different components, or are written differently (`$k` and `$k + 1`,
 `$j + 0` and `$j - 1`), are different references, though their values agree, and such a reference
@@ -1096,8 +1117,8 @@ expectedFailures:
 ### answer.consider-as-responses: each component a `<considerAsResponses>` holds is a response, kept as its kind of value
 
 **Statement.** A `<considerAsResponses>` is written in an answer, and draws nothing. Each component
-it holds, a reference or a component written there, is one response, after the answer's inputs, in
-the order written, reached by the name of the component it reaches (ANSWERS-1.2). It may name an
+it holds, a reference or a component written there, is one response, reached by the name of the
+component it reaches (ANSWERS-1.2). It may name an
 input outside the answer, an input a `<repeat>` makes, by its iteration's path (`$r[2].mi`), or one
 in a case not shown, a missing response until the case is shown (TYPES-2.2). A response keeps its
 kind of value, through a submission and a reload: a `<label>` is its text, a matrix a matrix, an
@@ -1253,12 +1274,32 @@ expectedFailures:
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
+```yaml case
+name: a point is recorded as its coordinates, through a reload
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <answer name="ans"><considerAsResponses>$P</considerAsResponses><award><when>true</when></award></answer>
+    <p>$ans.submittedResponse</p>
+expect: { shows: "[graph] [answer] ＿" }
+steps:
+    - { do: drag, name: P, to: [3, -2], expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[graph] [answer] (3,-2)" } }
+    - { do: reload, expect: { shows: "[graph] [answer] (3,-2)" } }
+expectedFailures:
+    cells:
+        ref: "#3706"
+        reason: "a submitted point response shows a blank (item 6)"
+        fails:
+            - "after step 2 (submit): shows"
+            - "after step 3 (reload): shows"
+```
+
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses
 
 **Statement.** An input written anywhere with `forAnswer` naming an answer is one of its responses
 (ANSWERS-1.2), as an input written in it is, so one written in it with `forAnswer` naming it is no
-second response. With several, they are the responses in the order they are written, beside the
-references `referencesAreResponses` names. An input with `forAnswer` in a case is a response while
+second response. With several, each is a response, beside the references `referencesAreResponses`
+names. An input with `forAnswer` in a case is a response while
 the case is shown: the inputs shown now give the current responses, and the submitted ones stay as
 submitted. A `forAnswer` naming something that isn't an answer does nothing: the input is for no
 answer, and a warning at `forAnswer` says so (DIAGNOSTICS-2.1); one naming nothing is an error at
@@ -1504,6 +1545,28 @@ steps:
     - { do: reload, expect: { shows: "[answer] You typed z true z + 1" } }
 ```
 
+```yaml case
+name: a designated value's current response is the value as it is now
+doenetML: |
+    <graph><point name="P">(0,0)</point></graph>
+    <answer name="a"><considerAsResponses>$P.x</considerAsResponses><award><when>$P.x > 1</when></award></answer>
+    <p>$a.currentResponse | $a.submittedResponse</p>
+expect: { shows: "[graph] [answer] 0 | ＿" }
+steps:
+    - { do: drag, name: P, to: [3, -3], expect: { shows: "[graph] [answer] 3 | ＿" } }
+    - { do: submit, name: a, expect: { shows: "[graph] [answer] 3 | 3" } }
+    - { do: drag, name: P, to: [2, -3], expect: { shows: "[graph] [answer] 2 | 3" } }
+expectedFailures:
+    cells:
+        ref: "#3706"
+        reason: "a response from a point's coordinate is NaN now and a blank once submitted"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (drag): shows"
+            - "after step 2 (submit): shows"
+            - "after step 3 (drag): shows"
+```
+
 ### answer.submitted-response: a submission records the responses as they are, kept until the next
 
 **Statement.** Submitting an answer records each response as it is at that moment, its submitted
@@ -1701,6 +1764,52 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$ans.currentResponses.mi'
+```
+
+```yaml case
+name: an award reading its own answer as a bare reference, the record or a field is an error at each
+doenetML: |
+    <answer name="a1"><mathInput name="m1"/><award><when>$a1 = 5</when></award></answer>
+    <answer name="a2"><mathInput name="m2"/><award><when>$a2.submittedResponses = 5</when></award></answer>
+    <answer name="a3"><mathInput name="m3"/><award><when>$a3.submittedResponses.m3 = 5</when></award></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved</p>
+expect:
+    shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0"
+    diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }]
+steps:
+    - { do: typeMath, name: m1, value: "5", expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: typeMath, name: m2, value: "5", expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: typeMath, name: m3, value: "5", expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a3, expect: { shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0", diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a3, expect: { shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0", diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+expectedFailures:
+    js:
+        ref: "#3736"
+        reason: "a warning at each answer instead of the error at the reference, and the second submission earns credit"
+        fails:
+            - "after the load: shows"
+            - 'no error at "$a1"'
+            - 'no error at "$a2.submittedResponses"'
+            - 'no error at "$a3.submittedResponses.m3"'
+            - 'unexpected warning doenet-w0069 at "<answer name=\"a1\"'
+            - 'unexpected warning doenet-w0069 at "<answer name=\"a2\"'
+            - 'unexpected warning doenet-w0069 at "<answer name=\"a3\"'
+            - "after step 6 (submit): shows"
+            - "after step 9 (submit): shows"
+    cells:
+        ref: "#3682"
+        reason: "no error, though the answers earn nothing"
+        fails:
+            - "after the load: shows"
+            - 'no error at "$a1"'
+            - 'no error at "$a2.submittedResponses"'
+            - 'no error at "$a3.submittedResponses.m3"'
+            - "after step 6 (submit): shows"
+            - "after step 9 (submit): shows"
 ```
 
 ### answer.display-digits-for-responses: a response read from the answer is shown with `displayDigitsForResponses`
