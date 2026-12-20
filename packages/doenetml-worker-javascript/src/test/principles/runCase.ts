@@ -106,6 +106,16 @@ function editText(componentIdx: number, value: string): HeadlessAction[] {
     ];
 }
 
+/** A math typed into a math input and entered: the LaTeX its editor
+ * holds, then Enter, as the renderer sends them on both cores
+ * (`updateRawValue`, then `updateValue`). */
+function typeMath(componentIdx: number, value: string): HeadlessAction[] {
+    return [
+        ...editMath(componentIdx, value),
+        { componentIdx, actionName: "updateValue" },
+    ];
+}
+
 /** A keystroke in a math input's editor: the LaTeX it now holds, with no
  * Enter, as the renderer sends it on both cores (`updateRawValue`). */
 function editMath(componentIdx: number, value: string): HeadlessAction[] {
@@ -349,8 +359,8 @@ function submitAnswer(
 }
 
 /** What each core's renderer sends for a step: the actions of the inputs
- * the cases drive. The JavaScript core's math input takes LaTeX, then
- * commits it; the cells core's takes the text and parses it. */
+ * the cases drive. A math input takes the LaTeX its editor holds, then
+ * Enter, on both. */
 const DRIVERS: Record<
     CoreName,
     {
@@ -370,14 +380,7 @@ const DRIVERS: Record<
     }
 > = {
     js: {
-        typeMath: (componentIdx, value) => [
-            {
-                componentIdx,
-                actionName: "updateRawValue",
-                args: { rawRendererValue: value },
-            },
-            { componentIdx, actionName: "updateValue" },
-        ],
+        typeMath: typeMath,
         editMath: editMath,
         typeText: typeText,
         editText: editText,
@@ -400,9 +403,7 @@ const DRIVERS: Record<
         drag: drag("movePoint"),
     },
     cells: {
-        typeMath: (componentIdx, value) => [
-            { componentIdx, actionName: "updateValue", args: { text: value } },
-        ],
+        typeMath: typeMath,
         editMath: editMath,
         typeText: typeText,
         editText: editText,

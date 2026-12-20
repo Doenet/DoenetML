@@ -312,8 +312,8 @@ steps:
       expect: { shows: "[x + y] [x + y] x + y" }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "a keystroke, updateRawValue, is entered as the value"
+        ref: "#3627"
+        reason: "the boxes show the value while an edit is typed"
         fails:
             - "after step 1 (editMath): shows"
 ```

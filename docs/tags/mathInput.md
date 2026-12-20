@@ -33,10 +33,8 @@ inputs among their cases; a statement here names the principle:
 A result reads as the principle cases do: `shows` is what the document shows, an input showing
 what its box holds in brackets (`[x + 1]`), read from the LaTeX it holds as text, and a reference
 check is a reference's exact `value`, a math compared as math. "Type `x+1` in `mi`" is a reader
-typing `x+1` and entering it (Enter, or leaving the input). The `typeMath` step gives the
-JavaScript core what is typed as the editor's LaTeX, and the cells core, through the core API, as
-text (#3597): a case that types LaTeX the two don't read alike is an expected failure on the cells
-core.
+typing `x+1` and entering it (Enter, or leaving the input). The `typeMath` step gives both cores
+what is typed as the editor's LaTeX, and then Enter, as the editor sends them.
 
 ## The entry
 
@@ -74,13 +72,11 @@ steps:
               - { ref: $mi, value: x^2 }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "the entry is read as text: the first is refused, the second has a set as its exponent"
+        ref: "#3630"
+        reason: "the box shows the value, not the LaTeX typed"
         fails:
             - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $mi is"
             - "after step 2 (typeMath): shows"
-            - "after step 2 (typeMath): $mi is"
 ```
 
 ```yaml case
@@ -112,15 +108,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "x_{3} 2|x_{32}" }
-expectedFailures:
-    cells:
-        ref: "#3597"
-        reason: "the entry is read as text: a script takes what follows it, braces read as a set"
-        fails:
-            - "after step 1 (typeMath): $mi is"
-            - "after step 2 (typeMath): $mj is"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -140,13 +127,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "a^{b c + d} - ＿" }
-expectedFailures:
-    cells:
-        ref: "#3597"
-        reason: "the entry is read as text: the braces are a set"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -272,8 +252,8 @@ steps:
       expect: { shows: '[\bad{h}] ＿' }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "the core API refuses an entry that can't be read: the input snaps back"
+        ref: "#3630"
+        reason: "the value is the blank, but the box shows it, not what was typed"
         fails:
             - "after step 2 (typeMath): shows"
             - "after step 4 (typeMath): shows"
@@ -295,8 +275,8 @@ steps:
       expect: { shows: "y [y]" }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "the core API refuses an entry that can't be read: the input snaps back"
+        ref: "#3630"
+        reason: "the blank is written, but the box shows it, not what was typed"
         fails:
             - "after step 1 (typeMath): shows"
 ```
@@ -608,13 +588,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: '\$ 45.23|78 \%' }
-expectedFailures:
-    cells:
-        ref: "#3597"
-        reason: "the entry is read as text: the escaped $ and % can't be read"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -782,8 +755,8 @@ steps:
       expect: { shows: "[x + 12] x + 12|x + 12" }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "a keystroke, updateRawValue, is entered as the value"
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
         fails:
             - "after step 1 (editMath): shows"
 ```
@@ -818,8 +791,8 @@ steps:
       expect: { shows: "[y] [y] [y]" }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "a keystroke, updateRawValue, is entered as the value"
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
         fails:
             - "after step 1 (editMath): shows"
 ```
@@ -847,8 +820,8 @@ steps:
       expect: { shows: "q r [q r] [q r]" }
 expectedFailures:
     cells:
-        ref: "#3460"
-        reason: "a bound math input has no edit: a keystroke is entered as the value (#3597)"
+        ref: "#3627"
+        reason: "the box shows the value while an edit is typed"
         fails:
             - "after step 1 (editMath): shows"
             - "after step 3 (editMath): shows"
@@ -928,7 +901,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no props vector, matrix, matrixSize, numRows, numColumns; the angle brackets are read as text (#3597)"
+        reason: "a math input has no props vector, matrix, matrixSize, numRows, numColumns"
         fails:
             - "after the load: p shows"
             - 'unexpected error cells-unknown-prop at "$mi.vector[$i]"'
@@ -959,8 +932,8 @@ steps:
       expect: { shows: "[y + x] 2" }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "a keystroke, updateRawValue, is entered as the value, and triggers the action"
+        ref: "#3014, #3627"
+        reason: "it fires more than once for one entry, and on a keystroke after an entry (#3014); the box shows the value while an edit is typed (#3627)"
         fails:
             - "after step 1 (editMath): shows"
             - "after step 2 (typeMath): shows"
@@ -1386,7 +1359,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3600"
-        reason: "an entry that is a formula is refused; \\pi is read as text (#3597)"
+        reason: "an entry that is a formula, or \\pi, is refused"
         fails:
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): $n is"
@@ -1570,7 +1543,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3474"
-        reason: "a reference check of an item of a list input reads no value; \\ldots is refused, read as text (#3597)"
+        reason: "a reference check of an item of a list input reads no value"
         fails:
             - "after step 1 (typeMath): $mi[1] is"
             - "after step 1 (typeMath): $mi[2] is"
@@ -1600,7 +1573,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "a math input has no prop numItems; the entry is read as text (#3597)"
+        reason: "a math input has no prop numItems"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$mi.numItems"'
@@ -1840,7 +1813,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "the function-name attributes are unsupported on <mathInput>; the entry is read as text, where erf is a function and \\sin is refused (#3597)"
+        reason: "the function-name attributes are unsupported on <mathInput>"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\" additionalFunctionNames'

@@ -990,12 +990,11 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "the comma entry is refused: the input snaps back to a, with no info"
+        ref: "#3780"
+        reason: "the comma entry is a blank, as on the JavaScript core, but with no info"
         fails:
-            - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>'
-            - "after step 4 (submit): shows"
-            - 'after step 4 (submit): no info at "<mathInput name=\"mi\"/>'
+            - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>"'
+            - 'after step 4 (submit): no info at "<mathInput name=\"mi\"/>"'
 ```
 
 ```yaml case
@@ -5616,8 +5615,8 @@ steps:
     - { do: submit, name: b, expect: { shows: "[answer] x x [answer] hello|hello [answer] true true" } }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "an edit not entered is entered as the input's value, so the current response follows it; and a missing text response shows nothing, not ＿ (#3743)"
+        ref: "#3743"
+        reason: "a missing text response shows nothing, not \uff3f"
         fails:
             - "after the load: shows"
             - "after step 1 (editMath): shows"
@@ -5842,10 +5841,12 @@ steps:
     - { do: typeMath, name: a, value: "6", expect: { shows: "[6] [] [answer] 0 false" } }
 expectedFailures:
     cells:
-        ref: "#3737"
-        reason: "any change to a response turns justSubmitted false"
+        ref: "#3737, #3781"
+        reason: "any change to a response turns justSubmitted false (#3737); an input emptied in its editor counts as an entry, so a submission with nothing entered earns credit (#3781)"
         fails:
             - "after step 4 (typeMath): shows"
+            - "after step 6 (submit): shows"
+            - "after step 7 (typeMath): shows"
 ```
 
 ```yaml case
@@ -6272,16 +6273,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 2 0 2 true" } }
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 2 0 2 true" } }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter drops the host's maxNumAttempts flag"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (reload): shows"
-            - "after step 5 (submit): shows"
-            - "after step 7 (submit): shows"
 ```
 
 ```yaml case
@@ -6301,14 +6292,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] [answer] You have 2 attempts; 2 left. 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter drops the host's maxNumAttempts flag"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -6356,14 +6339,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1 1 true" } }
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1 1 true" } }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter drops the host's maxNumAttempts flag"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -6371,12 +6346,6 @@ name: a fraction rounds down
 flags: { maxNumAttempts: 1.7 }
 doenetML: <answer name="a">x</answer><p>$a.maxNumAttempts $a.numAttemptsLeft</p>
 expect: { shows: "[answer] 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter drops the host's maxNumAttempts flag"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6390,14 +6359,6 @@ steps:
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] [] 0 0 0 0 true ＿" } }
     - { do: typeMath, name: free, value: y, expect: { shows: "[answer] [y] 0 0 0 0 true y" } }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter drops the host's maxNumAttempts flag"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -6411,14 +6372,6 @@ steps:
     - { do: typeMath, name: a, value: x, expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] [] 0 0 true ＿" } }
     - { do: typeMath, name: free, value: y, expect: { shows: "[answer] [y] 0 0 true y" } }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter drops the host's maxNumAttempts flag"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -6437,8 +6390,8 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "maxNumAttempts=\"x\""'
     cells:
-        ref: "#3075, #3675"
-        reason: "the unreadable value boxes the whole answer, and the adapter drops the flag"
+        ref: "#3075"
+        reason: "the unreadable value boxes the whole answer"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "maxNumAttempts=\"x\""'
@@ -6464,14 +6417,12 @@ steps:
     - { do: click, name: uvc, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 1 1" } }
 expectedFailures:
     cells:
-        ref: "#3675, #3678"
-        reason: "the adapter drops the host's maxNumAttempts flag, and a write with no attribute changes nothing"
+        ref: "#3678"
+        reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing until a reload"
         fails:
-            - "after the load: shows"
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
             - "after step 3 (click): shows"
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
+            - "after a save and reload: <document> (the document's child 1)'s child 3 is"
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -7126,12 +7077,6 @@ steps:
           shows: "1: [answer], 2: [answer] 3: [answer], 4: [answer] 1 1 1 1 1"
           references:
               - { ref: $d.creditAchieved, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 6 (submit): Error: the cells bridge has no renderer action p.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7150,12 +7095,6 @@ steps:
     - do: submit
       name: li
       expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 4 (submit): Error: the cells bridge has no renderer action li.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7172,12 +7111,6 @@ steps:
     - do: submit
       name: ol
       expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 4 (submit): Error: the cells bridge has no renderer action ol.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7194,12 +7127,6 @@ steps:
     - do: submit
       name: ul
       expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 4 (submit): Error: the cells bridge has no renderer action ul.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7215,12 +7142,6 @@ steps:
     - do: submit
       name: sp
       expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 4 (submit): Error: the cells bridge has no renderer action span.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7237,12 +7158,6 @@ steps:
     - do: submit
       name: dv
       expect: { shows: "1: [answer] 3: [answer], 4: [answer] 0 1 1 1" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 4 (submit): Error: the cells bridge has no renderer action div.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7258,12 +7173,6 @@ steps:
     - do: submit
       name: prob
       expect: { shows: "1: [answer], 2: [answer] 3: [answer] 1 0 0 1" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 3 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7305,12 +7214,6 @@ steps:
     - { do: submit, name: s, expect: { shows: "[answer] [answer] 0 0 0 2 0 true true" } }
     - { do: typeMath, name: a1, value: "1", expect: {} }
     - { do: submit, name: s, expect: { shows: "[answer] [answer] 0 0 0 2 0 true true" } }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 2 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7348,12 +7251,14 @@ steps:
               - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
 expectedFailures:
     cells:
-        ref: "#3678, #3675"
-        reason: "no warning at the ignored maxNumAttempts, and the adapter doesn't translate the container's button"
+        ref: "#3678"
+        reason: "no warning at the ignored maxNumAttempts"
         fails:
             - 'after the load: no warning at "maxNumAttempts=\"1\""'
             - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"1\""'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
+            - 'after step 2 (submit): no warning at "maxNumAttempts=\"1\""'
+            - 'after step 3 (typeMath): no warning at "maxNumAttempts=\"1\""'
+            - 'after step 4 (submit): no warning at "maxNumAttempts=\"1\""'
 ```
 
 ```yaml case
@@ -7380,12 +7285,12 @@ steps:
               - { level: warning, marks: maxNumAttempts="5", code: doenet-w0081 }
 expectedFailures:
     cells:
-        ref: "#3678, #3675"
-        reason: "no warning at the ignored maxNumAttempts, and the adapter doesn't translate the container's button"
+        ref: "#3678"
+        reason: "no warning at the ignored maxNumAttempts"
         fails:
             - 'after the load: no warning at "maxNumAttempts=\"5\""'
             - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"5\""'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
+            - 'after step 2 (submit): no warning at "maxNumAttempts=\"5\""'
 ```
 
 ```yaml case
@@ -7433,13 +7338,6 @@ steps:
     - do: submit
       name: s
       expect: { shows: "[answer] [answer] [answer] [answer] 2 0 0 | 1 1 | ∞ ∞ 2 | 2 true true" }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter drops the host's maxNumAttempts flag and doesn't translate a container's check-work button"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): Error: the cells bridge has no renderer action section.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7462,12 +7360,6 @@ steps:
           shows: "[answer] [answer] true 1 1 0"
           diagnostics:
               - { level: warning, marks: documentWideCheckWork, code: doenet-w0108 }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate the document's check-work button"
-        fails:
-            - "after step 2 (submit): Error: the cells bridge has no renderer action document.submitAllAnswers"
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it
@@ -7505,12 +7397,6 @@ steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
     - { do: typeMath, name: a2, value: "999", expect: {} }
     - { do: submit, name: p, expect: { shows: "1: [answer], 2: [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 3 (submit): Error: the cells bridge has no renderer action p.submitAllAnswers"
 ```
 
 ```yaml case
@@ -7525,10 +7411,4 @@ steps:
     - { do: typeMath, name: a1, value: "1", expect: {} }
     - { do: typeMath, name: a2, value: "999", expect: {} }
     - { do: submit, name: d, expect: { shows: "1: [answer], 2: [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the core API's adapter doesn't translate the document's check-work button"
-        fails:
-            - "after step 3 (submit): Error: the cells bridge has no renderer action document.submitAllAnswers"
 ```
