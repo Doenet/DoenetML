@@ -683,6 +683,33 @@ expectedFailures:
             - "after step 3 (submit) (variant 3): shows"
 ```
 
+```yaml case
+principle: CHOICES-2.10
+name: preserveLastChoice written on an answer keeps its last choice last, and the two variants swap the others
+doenetML: |
+    <answer name="a" shuffleOrder preserveLastChoice><choice credit="1">a</choice><choice>b</choice><choice>c</choice></answer>
+    <p name="p">$a.currentResponse</p>
+expect: {}
+steps:
+    - { do: load, variant: 1, expect: {} }
+    - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«y»" }] } }
+    - { do: choose, name: a, index: 3, expect: { showsOf: [{ name: p, shows: "c" }] } }
+    - { do: load, variant: 2, expect: {} }
+    - { do: choose, name: a, index: 1, expect: { showsOf: [{ name: p, shows: "«y»" }] } }
+    - { do: choose, name: a, index: 2, expect: { showsOf: [{ name: p, shows: "«x»" }] } }
+    - { do: choose, name: a, index: 3, expect: { showsOf: [{ name: p, shows: "c" }] } }
+expectedFailures:
+    cells:
+        ref: "#3762"
+        reason: "the response is the choice's place, not its text"
+        fails:
+            - "after step 4 (choose): p shows"
+            - "after step 6 (choose): p shows"
+            - "after step 7 (choose): p shows"
+            - "after step 8 (choose): p shows"
+```
+
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
 
 **Statement.** A `<when>` written directly in an answer, or as an award's only content, is that
