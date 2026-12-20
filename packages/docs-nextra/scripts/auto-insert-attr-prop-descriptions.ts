@@ -40,10 +40,11 @@ type ExampleKind = "attribute" | "property";
 
 // Worked examples appear under one of two heading conventions:
 //   1. A typed item heading that names its own kind, e.g.
-//      "### Attribute Example: functionSymbols" (used on the math pages).
+//      "### Attribute Example: functionSymbols" (the convention every
+//      reference page follows).
 //   2. A bare "### Example: <name>" item beneath a "## Attribute Examples" or
-//      "## Property Examples" section heading (used on the answer pages),
-//      where the section supplies the kind.
+//      "## Property Examples" section heading, where the section supplies the
+//      kind. No page uses this form now, but it is still accepted.
 const SECTION_HEADING_RE = /^(attribute|property) examples?$/i;
 const TYPED_EXAMPLE_RE = /^(attribute|property) example:\s*(.+)$/i;
 const BARE_EXAMPLE_RE = /^examples?:\s*(.+)$/i;
