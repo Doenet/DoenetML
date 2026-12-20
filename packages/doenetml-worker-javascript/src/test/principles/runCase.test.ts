@@ -12,8 +12,11 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import type { CoreName } from "../utils/headless-cores";
+import { headlessFactory } from "../utils/headless-cores";
 import {
+    enterEdits,
     placesChosenIn,
+    roundTrip,
     runCase,
     stepActions,
     type RunnableCase,
@@ -1054,5 +1057,67 @@ describe("a choose step driven outside runCase", () => {
                 step,
             ),
         ).toEqual([2]);
+    });
+});
+
+describe("the cells core's save and reload of an edit not entered", () => {
+    const doenetML = '<textInput name="ti"/><p>$ti</p>';
+    /** `doenetML` with `hello` typed into `ti` and not entered, saved and
+     * loaded again; with `leave`, compared with the document after `ti` is
+     * left (`enterEdits`), else with the document as it was. */
+    async function reloaded(leave: boolean): Promise<string[]> {
+        const made = await headlessFactory("cells");
+        const core = await made.create({ doenetML });
+        const ti = await core.resolvePath("ti");
+        if (ti.status !== "resolved") throw Error("ti does not resolve");
+        await core.dispatchAction({
+            componentIdx: ti.component.componentIdx,
+            actionName: "updateImmediateValue",
+            args: { text: "hello" },
+        });
+        const savedState = await core.serializeState();
+        const left = leave ? await enterEdits(core, new Set(["ti"])) : [];
+        const before = await core.getFlatDast();
+        const expected = leave ? await core.serializeState() : savedState;
+        await core.terminate();
+        const again = await made.create({ doenetML, savedState });
+        try {
+            return [
+                ...left,
+                ...(await roundTrip(again, before, expected, "at")),
+            ];
+        } finally {
+            await again.terminate();
+        }
+    }
+    it("enters the edit, so it differs from the document as it was", async () => {
+        expect((await reloaded(false)).join("\n")).toMatch(
+            /^at: .*"hello".*\nat: it saves /,
+        );
+    });
+    it("is the document after the input is left", async () => {
+        expect(await reloaded(true)).toEqual([]);
+    });
+    it("leaves a case that ends with the edit passing, its claims checked", async () => {
+        const edited = (shows: string) =>
+            failures(
+                {
+                    doenetML,
+                    expect: {},
+                    steps: [
+                        {
+                            do: "editText",
+                            name: "ti",
+                            value: "hello",
+                            expect: { shows },
+                        },
+                    ],
+                },
+                "cells",
+            );
+        expect(await edited("[hello]")).eq("");
+        expect(await edited("[hello] hello")).toMatch(
+            /^after step 1 \(editText\): shows /,
+        );
     });
 });

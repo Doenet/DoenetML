@@ -924,7 +924,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3014, #3627"
-        reason: "it fires more than once for one entry, and on a keystroke after an entry (#3014); the box shows the value while an edit is typed (#3627)"
+        reason: "it fires once per action of the input: once for a keystroke, three times for a typed entry (#3014); the box shows the value while an edit is typed (#3627)"
         fails:
             - "after step 1 (editMath): shows"
             - "after step 2 (typeMath): shows"

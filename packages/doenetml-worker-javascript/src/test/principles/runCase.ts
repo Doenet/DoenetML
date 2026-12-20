@@ -24,8 +24,9 @@
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step,
  * loaded into a new core, gives the same flat DAST and saves the same
- * state again. A variant that ends with an edit typed and not entered has
- * none, since the reload enters it (SAVING-2.4).
+ * state again. An edit typed and not entered is entered at the reload
+ * (SAVING-2.4), so a variant that ends with one is compared after its
+ * input is left.
  */
 import type {
     HeadlessAction,
@@ -792,6 +793,37 @@ export async function takeStep(
     }
 }
 
+/** Leave each input named in `edited`, one with an edit typed and not
+ * entered, as a renderer does: its `updateValue`, with nothing typed. An
+ * input that doesn't resolve now (one withheld) can't be left, and is
+ * passed over. What fails, as sentences. */
+export async function enterEdits(
+    core: HeadlessCore,
+    edited: Set<string>,
+): Promise<string[]> {
+    const failures: string[] = [];
+    for (const name of edited) {
+        let input: { componentIdx: number; componentType: string };
+        try {
+            input = await resolve(core, name);
+            if (input.componentType === "answer") {
+                input = await answersOwnInput(core, input.componentIdx, name);
+            }
+        } catch {
+            continue;
+        }
+        try {
+            await core.dispatchAction({
+                componentIdx: input.componentIdx,
+                actionName: "updateValue",
+            });
+        } catch (e) {
+            failures.push(`leaving ${name}: ${e}`);
+        }
+    }
+    return failures;
+}
+
 /** The reference checks made while each DoenetML is loaded: the case's
  * from the start, then a new one at each `load` step. */
 export function referenceSites(c: RunnableCase): ReferenceSite[][] {
@@ -870,9 +902,9 @@ export async function runCase(
             // Whether every step was taken, so the round trip starts from
             // the state the case ends in.
             let completed = true;
-            // The inputs with an edit typed and not entered: a reload
-            // enters it (SAVING-2.4), so a document left with one isn't
-            // drawn or saved the same after a reload.
+            // The inputs that may hold an edit typed and not entered,
+            // which a reload enters (SAVING-2.4): the round trip leaves
+            // them first. Leaving one with no edit changes nothing.
             const edited = new Set<string>();
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
@@ -928,11 +960,20 @@ export async function runCase(
                     )),
                 );
             }
-            if (completed && coreName === "cells" && edited.size === 0) {
+            if (completed && coreName === "cells") {
                 const when = `after a save and reload${v}`;
                 try {
                     const savedState = await core.serializeState();
+                    // An edit typed and not entered is entered at the
+                    // reload, as leaving its input enters it (SAVING-2.4):
+                    // the reload is compared with this document after each
+                    // such input is left, and the state it then saves.
+                    const entered = await enterEdits(core, edited);
                     const before = await core.getFlatDast();
+                    const expected =
+                        edited.size === 0
+                            ? savedState
+                            : await core.serializeState();
                     await core.terminate();
                     core = await made.create({
                         doenetML,
@@ -942,7 +983,8 @@ export async function runCase(
                         references: sites[segment],
                     });
                     failures.push(
-                        ...(await roundTrip(core, before, savedState, when)),
+                        ...entered.map((e) => `${when}: ${e}`),
+                        ...(await roundTrip(core, before, expected, when)),
                     );
                 } catch (e) {
                     failures.push(`${when}: ${e}`);
