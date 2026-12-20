@@ -1956,7 +1956,13 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] [answer] 1 0" } }
     - { do: typeText, name: ans2.ti, value: a, expect: {} }
     - { do: submit, name: ans2, expect: { shows: "[answer] [answer] 1 1" } }
+    - { do: reload, expect: { shows: "[answer] [answer] 1 1" } }
 expectedFailures:
+    js:
+        ref: "#3684"
+        reason: "the copyWithState's submission is lost at the reload"
+        fails:
+            - "after step 4 (reload): shows"
     cells:
         ref: "#3015"
         reason: "a copyWithState of an answer is refused"

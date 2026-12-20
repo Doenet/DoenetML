@@ -3039,14 +3039,14 @@ expectedFailures:
 ```yaml case
 name: referencesAreResponses holds on an award a section's extend shows
 doenetML: |
-    <mathInput name="mi" />
-    <setup><section name="sec"><answer name="a2"><award referencesAreResponses="$mi"><when>$mi = x</when></award></answer></section></setup>
+    <number name="n">3</number> <mathInput name="mi" /> <point name="P">(1,2)</point>
+    <setup><section name="sec"><answer name="a2"><award referencesAreResponses="$mi"><when>$n = 3 and $mi = x and $P = (1,2)</when></award></answer></section></setup>
     <section name="sec2" extend="$sec" />
     <p>$sec2.a2.submittedResponse $sec2.a2.creditAchieved</p>
-expect: { shows: "[] [answer] ＿ 0" }
+expect: { shows: "3 [] (1,2) [answer] ＿ 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
-    - { do: submit, name: sec2.a2, expect: { shows: "[x] [answer] x 1" } }
+    - { do: submit, name: sec2.a2, expect: { shows: "3 [x] (1,2) [answer] x 1" } }
 ```
 
 ```yaml case
