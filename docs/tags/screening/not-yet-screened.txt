@@ -289,6 +289,7 @@ utils/deferredRendererUpdates.test.ts
 utils/math.test.ts
 utils/numberDisplay.test.ts
 utils/oneShownAtLoad.test.ts
+utils/repeatTemplate.test.ts
 utils/rootNames.test.ts
 utils/sourceLocation.test.ts
 utils/statePersistence.test.ts
@@ -297,6 +298,7 @@ utils/statePersistenceKeying.test.ts
 utils/statePersistenceShadows.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts
+utils/valueFunctions.test.ts
 variants/specifySingleVariant.test.ts
 variants/uniqueVariants.test.ts
 variants/unknownVariantNames.test.ts
