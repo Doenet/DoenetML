@@ -505,7 +505,7 @@ export function testsInSource(
         source,
         ts.ScriptTarget.Latest,
         true,
-        ts.ScriptKind.TS,
+        fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     );
     const consts = constsOf(sf);
     const tests: ScreenedTest[] = [];
@@ -786,6 +786,205 @@ function rowProblems(
         case "JavaScript internals":
         case "open: unstated, checkable now":
             break;
+    }
+    return problems;
+}
+
+/**
+ * Which test files need a record. A test file is a `*.test.ts` or
+ * `*.test.tsx` under `src/test/`, named here by its path from there. Every
+ * one needs a record, except those below, each with why: a folder (ending
+ * in `/`) or a file. A new test file needs a record, or a line on the
+ * allowlist of files not yet screened, by default.
+ */
+export const NOT_SCREENED: readonly { path: string; why: string }[] = [
+    {
+        path: "principles/",
+        why: "the runner of the spec files' cases and the screening check, with their self-tests",
+    },
+    {
+        path: "docsExamples/",
+        why: "the runner of the docs examples and their expectations",
+    },
+    {
+        path: "cellsApi/",
+        why: "runs the cells core through the core API, on the cases and docs examples the spec files and docs already hold",
+    },
+    {
+        path: "headless/",
+        why: "tests the JavaScript core's HeadlessCore, through which the cases run",
+    },
+    {
+        path: "pretext/",
+        why: "the PreTeXt export through the core API, compared between the cores, which no tag spec states",
+    },
+    {
+        path: "perf/",
+        why: "the census and the perf bench: costs, not behavior",
+    },
+    { path: "drag-bench.test.ts", why: "a profiling instrument" },
+    { path: "memory-bench.test.ts", why: "a profiling instrument" },
+    ...[
+        "baseComponent/blockerOrder.test.ts",
+        "baseComponent/circularCheckMarks.test.ts",
+        "math/appliedFunctionSymbols.test.ts",
+        "math/normalizeLatexString.test.ts",
+        "math/periodicSetEquality.test.ts",
+        "math/stripAlignmentMarkers.test.ts",
+        "prefigure/chart-scale.test.ts",
+        "prefigure/formula-utils.test.ts",
+        "prefigure/style.test.ts",
+        "utils/attributes.test.ts",
+        "utils/calcStartEndIdx.test.ts",
+        "utils/cardSort.test.ts",
+        "utils/collectionsAtLoad.test.ts",
+        "utils/componentIndices.test.ts",
+        "utils/componentKinds.test.ts",
+        "utils/compositeExpander.test.ts",
+        "utils/copy.test.ts",
+        "utils/math.test.ts",
+        "utils/numberDisplay.test.ts",
+        "utils/oneShownAtLoad.test.ts",
+        "utils/processQueueExclusive.test.ts",
+        "utils/repeatTemplate.test.ts",
+        "utils/statePersistenceRace.test.ts",
+        "utils/validCombinations.test.ts",
+        "utils/valueFunctions.test.ts",
+        "variants/shuffledFirstUniqueIndices.test.ts",
+    ].map((path) => ({
+        path,
+        why: "loads no document: it calls a module of the JavaScript core (or math-expressions) directly, so all it checks is the JavaScript core's internals",
+    })),
+];
+
+/** Whether an entry of `NOT_SCREENED` (a folder ending in `/`, or a file)
+ * names a test file, both from `src/test/`. */
+function notScreenedMatches(entry: string, file: string): boolean {
+    return entry.endsWith("/") ? file.startsWith(entry) : file === entry;
+}
+
+/** The allowlist of test files not yet screened: one path from `src/test/`
+ * per line; a blank line, or one starting with `#`, is no entry. */
+export function readUnscreened(text: string): { file: string; line: number }[] {
+    return text
+        .split("\n")
+        .map((l, i) => ({ file: l.trim(), line: i + 1 }))
+        .filter((e) => e.file !== "" && !e.file.startsWith("#"));
+}
+
+/** What the coverage check reads. Paths are absolute. */
+export type ScreeningCoverageInput = {
+    /** The folder the test files, the allowlist and `NOT_SCREENED` are
+     * written from (`src/test/`). */
+    testDir: string;
+    /** Every test file under it. */
+    testFiles: string[];
+    notScreened: readonly { path: string; why: string }[];
+    /** The allowlist's text, and its name for messages. */
+    unscreened: { name: string; text: string };
+    records: { path: string; markdown: string }[];
+    readTestFile(file: string): string | undefined;
+};
+
+/**
+ * That every test of every test file the rule covers is listed in exactly
+ * one record, unless its file is on the allowlist of files not yet
+ * screened; and that the allowlist and `NOT_SCREENED` name only test files
+ * that exist and need it. Each record is checked against its own files by
+ * `checkScreeningRecord`; this checks what no one record can see. Every
+ * problem, as sentences; none when it holds.
+ */
+export function checkScreeningCoverage(
+    input: ScreeningCoverageInput,
+): string[] {
+    const problems: string[] = [];
+    const rel = (file: string) =>
+        path.relative(input.testDir, file).split(path.sep).join("/");
+    const testFiles = input.testFiles.map(rel);
+    const isNotScreened = (file: string) =>
+        input.notScreened.some((e) => notScreenedMatches(e.path, file));
+
+    for (const entry of input.notScreened) {
+        if (!testFiles.some((f) => notScreenedMatches(entry.path, f))) {
+            problems.push(
+                `NOT_SCREENED names ${entry.path}, which is no test file or folder of test files`,
+            );
+        }
+    }
+
+    // What each record covers, and the records that list each test.
+    const coveredBy = new Map<string, string[]>();
+    const listedIn = new Map<string, string[]>();
+    for (const { path: recordPath, markdown } of input.records) {
+        const name = path.basename(recordPath);
+        const record = readScreeningRecord(markdown, recordPath);
+        for (const file of new Set(record.covers)) {
+            const f = rel(file);
+            coveredBy.set(f, [...(coveredBy.get(f) ?? []), name]);
+        }
+        for (const section of record.sections) {
+            for (const row of section.rows) {
+                const key = `${rel(section.file)}:${row.line}`;
+                const where = listedIn.get(key) ?? [];
+                if (!where.includes(name)) where.push(name);
+                listedIn.set(key, where);
+            }
+        }
+    }
+
+    const unscreened = new Map<string, number>();
+    for (const { file, line } of readUnscreened(input.unscreened.text)) {
+        const at = `${input.unscreened.name}:${line}`;
+        if (unscreened.has(file)) {
+            problems.push(
+                `${at}: ${file} is listed twice (line ${unscreened.get(file)} too)`,
+            );
+            continue;
+        }
+        unscreened.set(file, line);
+        if (!testFiles.includes(file)) {
+            problems.push(`${at}: ${file} is no test file`);
+        } else if (isNotScreened(file)) {
+            problems.push(
+                `${at}: ${file} needs no record (NOT_SCREENED), so it isn't listed`,
+            );
+        } else if (coveredBy.has(file)) {
+            problems.push(
+                `${at}: ${file} has a record (${coveredBy.get(file)!.join(", ")}), so it leaves the list`,
+            );
+        }
+    }
+
+    for (const [file, records] of coveredBy) {
+        if (isNotScreened(file)) {
+            problems.push(
+                `${records.join(", ")}: covers ${file}, which needs no record (NOT_SCREENED)`,
+            );
+        }
+    }
+
+    for (const file of testFiles) {
+        if (isNotScreened(file) || unscreened.has(file)) continue;
+        if (!coveredBy.has(file)) {
+            problems.push(
+                `${file} has no screening record and isn't on ${input.unscreened.name}`,
+            );
+            continue;
+        }
+        const source = input.readTestFile(path.join(input.testDir, file));
+        if (source === undefined) continue;
+        for (const test of testsInSource(source, file).tests) {
+            const where = listedIn.get(`${file}:${test.line}`) ?? [];
+            if (where.length === 0) {
+                problems.push(
+                    `${file}:${test.line}: the test "${test.name}" is listed in no record`,
+                );
+            } else if (where.length > 1) {
+                problems.push(
+                    `${file}:${test.line}: the test "${test.name}" is listed in ${where.length} records (${where.join(", ")}), not one`,
+                );
+            }
+        }
     }
     return problems;
 }
