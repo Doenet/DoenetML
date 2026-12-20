@@ -771,12 +771,12 @@ const DESCRIBED: Record<string, { style: Set<string> } | undefined> = {
     regularPolygon: { style: FILLED_STYLE_FIELDS },
 };
 
-/** How a value of a description is written in a message. */
 /** A kind with its article: `a circle`, `an angle`. */
 function aKind(kind: string): string {
     return `${/^[aeiou]/i.test(kind) ? "an" : "a"} ${kind}`;
 }
 
+/** How a value of a description is written in a message. */
 function written(value: unknown): string {
     return value === undefined ? "not sent" : JSON.stringify(value);
 }

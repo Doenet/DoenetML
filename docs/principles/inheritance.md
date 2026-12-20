@@ -1809,6 +1809,7 @@ expect:
 ```yaml case
 name: a line, a circle and a polygon are drawn in their style; a fill only when filled
 doenetML: |
+    <setup><styleDefinition styleNumber="3" fillColor="green" fillColorDarkMode="lightgreen"/></setup>
     <graph>
       <line name="l" styleNumber="2" through="(1,2) (3,5)"><label>L</label></line>
       <circle name="c" styleNumber="3" filled center="(1,2)" radius="3"/>
@@ -1827,7 +1828,7 @@ expect:
                 labelColorDarkMode: "#FF7A7A"
         c:
             filled: true
-            style: { lineColor: "#a6510c", fillColor: "#a6510c", fillColorDarkMode: "#F19143", fillOpacity: 0.3 }
+            style: { lineColor: "#a6510c", fillColor: green, fillColorDarkMode: lightgreen, fillOpacity: 0.3 }
         p:
             filled: false
             style: { lineColor: "#1f5dff", lineWidth: 4 }
