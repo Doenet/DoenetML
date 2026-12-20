@@ -349,7 +349,7 @@ expect: { shows: "a, c, e, g, i a, c, e i, h, g, f" }
 expectedFailures:
     js:
         ref: "#3862"
-        reason: "a step of 1.5 counts by 1.5 and rounds each letter down: a, b, d, e, g, h"
+        reason: "a step that isn't whole counts by it and rounds each letter down: a, b, d, e, g, h for 1.5, and i, g, f, d for -1.5"
         fails:
             - "after the load: shows"
     cells:
@@ -555,7 +555,7 @@ expectedFailures:
 ### sequence.invalid: an invalid parameter
 
 **Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a number or is below
-0, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
+0 once rounded, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
 letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math`, is an error at
 the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
 that reads a value that can change, such as an input, and is invalid while it holds what it holds
