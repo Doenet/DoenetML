@@ -115,6 +115,17 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 2 (typeText): Error: the cells bridge has no renderer action mathInput.updateImmediateValue",
             ],
         },
+        "reference/answer.mdx#d40db3d543": {
+            ref: "#2982",
+            reason: "disabled is cells-unsupported-attribute on <answer>, so the second answer is never disabled",
+            fails: [
+                "after the load: $ans2.disabled is",
+                'after the load: unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
+                "after step 1 (typeMath): $ans2.disabled is",
+                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
+                'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
+            ],
+        },
         "reference/boolean.mdx#0ee91c1ea0": {
             ref: "#3536",
             reason: "a list in a boolean is unsupported: each boolean is an error",

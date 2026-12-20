@@ -434,6 +434,26 @@ describe("Spec-file cases", () => {
         ]);
     });
 
+    it("checks the form of flags", () => {
+        const problems = (flags: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: {}, flags });
+        expect(
+            problems({
+                maxNumAttempts: 2,
+                showCorrectness: false,
+                solutionDisplayMode: "button",
+                other: null,
+                capped: -Infinity,
+            }),
+        ).eqls([]);
+        expect(problems([2])).eqls([
+            "flags is not a mapping from flags to values",
+        ]);
+        expect(problems({ maxNumAttempts: [2] })).eqls([
+            "flags.maxNumAttempts is not a number, a text, a boolean or null",
+        ]);
+    });
+
     it("checks the form of renders", () => {
         const problems = (renders: unknown) =>
             caseProblems({ name: "x", doenetML: "", expect: { renders } });
