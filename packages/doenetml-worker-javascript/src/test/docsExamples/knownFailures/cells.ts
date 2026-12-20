@@ -961,7 +961,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3002",
         reason: "cells-unsupported-attribute: attribute 'asFileName' is not supported on <image> in this core: nothing reads it, so the tag is made without it",
     },
-    // error cells-unknown-prop: component '…' has no prop '…' (137)
+    // error cells-unknown-prop: component '…' has no prop '…' (139)
     "concepts/essentialConcepts.mdx#97d533b67f": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'line1' has no prop 'yIntercept'",
@@ -987,16 +987,20 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-e0002: unsupported tag <animateFromSequence>",
     },
     "reference/answer.mdx#2379656f86": {
-        ref: "#3163",
+        ref: "#2991",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numSubmittedResponses'",
     },
     "reference/answer.mdx#299c403431": {
-        ref: "#3163",
+        ref: "#2991",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
     "reference/answer.mdx#3df1acec3f": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/answer.mdx#44b9083d12": {
+        ref: "#2991",
+        reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
     "reference/asList.mdx#4f08f112d7": {
         ref: "#3163",
@@ -1005,6 +1009,10 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/asList.mdx#95a4a5fd5e": {
         ref: "#3163",
         reason: "cells-unknown-prop: component 'al' has no prop 'latex'",
+    },
+    "reference/award.mdx#07f1e7ea1b": {
+        ref: "#2991",
+        reason: "cells-unknown-prop: component 'ans' has no prop 'numResponses'",
     },
     "reference/award.mdx#550e895842": {
         ref: "#3163",
@@ -1612,7 +1620,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'value' of <searchSorted> expects 1 cell(s) but the reference supplies 60",
     },
-    "reference/attractTo.mdx#2238bab28f": {
+    "reference/attractTo.mdx#3b8fbbc7ed": {
         ref: "#3163",
         reason: "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1",
     },
@@ -1955,15 +1963,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: '$animalSelect' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
     },
-    // error doenet-e0102: '…' names the one response of an answer that has several: name the input, as $… (3)
-    "reference/answer.mdx#7d36ea8d9b": {
-        ref: "#3163",
-        reason: "doenet-e0102: '$ans1.submittedResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
-    },
-    "reference/answer.mdx#bfa321efe0": {
-        ref: "#3163",
-        reason: "doenet-e0102: '$ans1.currentResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
-    },
+    // error doenet-e0102: '…' names the one response of an answer that has several: name the input, as $… (1)
     "reference/mathInput.mdx#dbd75f9fe1": {
         ref: "#3163",
         reason: "doenet-e0102: '$ans.submittedResponses' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi",
@@ -2102,7 +2102,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unsupported: unsupported: an evaluation inside math read with `format`, `splitSymbols` or `functionSymbols`",
     },
     // error cells-unsupported: unsupported: constrainTo a <…> (1)
-    "reference/attractTo.mdx#0e3a5ce686": {
+    "reference/attractTo.mdx#d61025ba17": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: constrainTo a <intersection>",
     },

@@ -63,6 +63,25 @@ const COMPARED_AT_LEAST = 2856;
  */
 const ALLOWED: Map<string, NamedFailure> = new Map([
     [
+        "tags/answer.md: the current response follows what is entered, the submitted one waits for a submission",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: [
+                "after step 1 (editMath): /elements/3/data/props/text",
+                "after step 2 (typeMath), its diff: /3",
+            ],
+        },
+    ],
+    [
+        "tags/answer.md: justSubmitted is true from a submission until an edit, entered or not",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: ["after step 3 (editMath): /elements/2/data/props/text"],
+        },
+    ],
+    [
         "tags/mathInput.md: rawRendererValue is the LaTeX the box holds; text is the value, rounded",
         {
             ref: "#3627",

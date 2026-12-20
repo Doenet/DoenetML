@@ -41,13 +41,14 @@ $2 \%$ of the graph axes.
     <line name="line1">y = 3/2 x - 5</line>
     <line name="line2">y = -1/2 x + 4</line>
     <intersection name="ip" hide>$line1 $line2</intersection>
-    <point name="P" styleNumber="2" isResponse>
+    <point name="P" styleNumber="2">
       (-6, -6)
       <attractTo>$ip</attractTo>
     </point>
   </graph>
 
   <answer submitLabel="Check Point">
+    <considerAsResponses>$P</considerAsResponses>
     <award>
       <when>$P = $ip</when>
     </award>
@@ -69,7 +70,7 @@ $2 \%$ of the graph axes.
     <shortDescription>A function with a draggable point attracted to it and its maximum</shortDescription>
     <function name="f">-x^2 + 3</function>
     <point name="max" hide>$f.maxima</point>
-    <point name="P" styleNumber="2" isResponse>
+    <point name="P" styleNumber="2">
       (-6, -6)
       <attractTo>$f</attractTo>
       <attractTo>$max</attractTo>
@@ -77,6 +78,7 @@ $2 \%$ of the graph axes.
   </graph>
 
   <answer submitLabel="Check Point">
+    <considerAsResponses>$P</considerAsResponses>
     <award>
       <when>$P = $max</when>
     </award>

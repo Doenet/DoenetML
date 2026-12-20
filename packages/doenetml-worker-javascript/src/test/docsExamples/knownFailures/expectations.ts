@@ -51,6 +51,18 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
         },
     },
     cells: {
+        "reference/answer.mdx#0e5abc8a4b": {
+            ref: "#3679",
+            reason: "referencesAreResponses naming a property is refused, and a function has no styleNumber (#2983)",
+            fails: [
+                'unexpected error cells-unsupported-attribute at "<triggerSet anchor=',
+                'unexpected error cells-unknown-prop at "$fPrime.styleNumber',
+                'unexpected error cells-unknown-prop at "$f.styleNumber',
+                'unexpected error cells-unsupported-attribute at "<label forObject=',
+                'unexpected error cells-unsupported at "<answer name=\\"ans1\\">',
+                "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer",
+            ],
+        },
         "reference/answer.mdx#1bcfb88825": {
             ref: "#3640",
             reason: "caseInsensitiveMatch on a math answer is refused",
@@ -59,11 +71,32 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after step 7 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
             ],
         },
-        "reference/answer.mdx#41d12ab4df": {
-            ref: "#3665",
-            reason: "a reference to a text as an answer's content adds a math input, not a text input",
+        "reference/answer.mdx#2379656f86": {
+            ref: "#2991",
+            reason: "numSubmittedResponses is unknown",
             fails: [
-                "after step 2 (typeText): Error: the cells bridge has no renderer action mathInput.updateImmediateValue",
+                "after the load: shows",
+                "after step 1 (submit): shows",
+                "after step 3 (submit): shows",
+                'unexpected error cells-unknown-prop at "$ans1.numSubmittedResponses',
+            ],
+        },
+        "reference/answer.mdx#299c403431": {
+            ref: "#2991",
+            reason: "numResponses is unknown",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$ans1.numResponses',
+                'unexpected error cells-unknown-prop at "$ans2.numResponses',
+            ],
+        },
+        "reference/answer.mdx#44b9083d12": {
+            ref: "#2991",
+            reason: "numResponses is unknown, and the submitted point response shows a blank (#3706)",
+            fails: [
+                "after the load: shows",
+                "after step 2 (submit): shows",
+                'unexpected error cells-unknown-prop at "$ans1.numResponses',
             ],
         },
         "reference/answer.mdx#5803827a7f": {
@@ -74,6 +107,15 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unsupported at "<answer name=\\"b\\" unorderedCompare>',
                 'unexpected error cells-unsupported at "<answer name=\\"c\\">',
                 "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/answer.mdx#58fdb52773": {
+            ref: "#2991",
+            reason: "displayDigitsForResponses is refused, and a bare $ans is a copy of the answer",
+            fails: [
+                "after the load: shows",
+                "after step 2 (submit): shows",
+                'unexpected error cells-unsupported-attribute at "<answer name=\\"ans\\" ',
             ],
         },
         "reference/answer.mdx#6c9e2b18b1": {
@@ -121,6 +163,32 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 'unexpected error cells-bad-math at "<answer name=\\"ans\\" matchBlanks>',
                 "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+            ],
+        },
+        "reference/award.mdx#07f1e7ea1b": {
+            ref: "#2991",
+            reason: "numResponses is unknown",
+            fails: [
+                "after the load: shows",
+                'unexpected error cells-unknown-prop at "$ans.numResponses',
+            ],
+        },
+        "reference/answer.mdx#41d12ab4df": {
+            ref: "#3665",
+            reason: "a reference to a text as an answer's content adds a math input, not a text input",
+            fails: [
+                "after step 2 (typeText): Error: the cells bridge has no renderer action mathInput.updateImmediateValue",
+            ],
+        },
+        "reference/answer.mdx#d40db3d543": {
+            ref: "#2982",
+            reason: "disabled is cells-unsupported-attribute on <answer>, so the second answer is never disabled",
+            fails: [
+                "after the load: $ans2.disabled is",
+                'after the load: unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
+                "after step 1 (typeMath): $ans2.disabled is",
+                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
+                'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
             ],
         },
         "reference/award.mdx#440b599107": {
@@ -172,17 +240,6 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             fails: [
                 'unexpected error cells-bad-math at "<answer name=\\"ans\\">',
                 "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
-            ],
-        },
-        "reference/answer.mdx#d40db3d543": {
-            ref: "#2982",
-            reason: "disabled is cells-unsupported-attribute on <answer>, so the second answer is never disabled",
-            fails: [
-                "after the load: $ans2.disabled is",
-                'after the load: unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
-                "after step 1 (typeMath): $ans2.disabled is",
-                'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
-                'after step 2 (submit): unexpected error cells-unsupported-attribute at "<answer name=\\"ans2\\"',
             ],
         },
         "reference/boolean.mdx#0ee91c1ea0": {

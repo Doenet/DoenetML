@@ -4712,7 +4712,1427 @@ expectedFailures:
 
 ## C. Responses and submission
 
-The statements of part C (#3664) go here.
+What an answer's responses are, and what a submission records. That an answer's responses are its
+inputs, reached by name in a record, is ANSWERS-1.2's; that one with no input records the
+references in its awards, ANSWERS-2.1's; that each response has a type decided at load, TYPES-2.2,
+TYPES-2.3 and TYPES-2.4's; that credit records the last submission, ANSWERS-1.1's; and that an
+award can only be copied, ANSWERS-2.2's. Their cases are under those principles. What is the
+answer's own is stated here: how the author says which values are responses, `forAnswer`, the
+current and the submitted response, `justSubmitted`, an award that reads its own answer's response,
+`displayDigitsForResponses`, and an answer made with `extend` or `copy`.
+
+### answer.designated-responses: `isResponse`, `referencesAreResponses` and `<considerAsResponses>` say which values are responses
+
+**Statement.** An answer's responses are the inputs written in it or naming it with `forAnswer`
+(ANSWERS-1.2), and, with none, every reference in its awards (ANSWERS-2.1). An author can say which
+values are responses instead, three ways: `isResponse` on a component written in an award (a
+`<math extend="$mi" isResponse/>`, `isResponse` written with no value being true);
+`referencesAreResponses` on an award, naming references, each reference in the award that reaches
+what one of them names being a response (answer.references-are-responses); and a
+`<considerAsResponses>` written in the answer, each component in it being a response
+(answer.consider-as-responses). Once any value is designated, only the designated values and the
+answer's inputs are responses, and a reference that isn't one is no field of the record
+(ANSWERS-1.2). Designating changes no credit: the awards compare what they compare.
+`isResponse` designates only a component written in an award: on one written elsewhere, which an
+award references, it designates nothing, and is a warning at the attribute (DIAGNOSTICS-2.1).
+
+```yaml case
+name: components marked isResponse are the responses, and the other references are not
+doenetML: |
+    <mathInput name="mi1"/> <mathInput name="mi2"/>
+    <answer name="a">
+      <award><when><math><math extend="$mi1" isResponse />+<math extend="$mi2" isResponse /></math> = <math>3x</math></when></award>
+      <award credit="0.5"><when><math>$mi1+$mi2</math> = <math>3</math></when></award>
+    </answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[] [] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: 3-x, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[x] [3 - x] [answer] 2 0.5" }
+    - { do: typeMath, name: mi2, value: 2x, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[x] [2x] [answer] 2 1" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused, so every reference is a response, and numSubmittedResponses is unknown (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi1\" isResponse />'
+            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi2\" isResponse />'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 3 (submit): shows"
+            - "after step 5 (submit): shows"
+```
+
+```yaml case
+name: texts marked isResponse are the responses
+doenetML: |
+    <textInput name="ti1"/> <textInput name="ti2"/>
+    <answer name="a">
+      <award><when><text><text extend="$ti1" isResponse /> <text extend="$ti2" isResponse /></text> = <text>rain snow</text></when></award>
+      <award credit="0.5"><when>$ti1 = rain</when></award>
+    </answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[] [] [answer] 0 0" }
+steps:
+    - { do: typeText, name: ti1, value: rain, expect: {} }
+    - { do: typeText, name: ti2, value: hail, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[rain] [hail] [answer] 2 0.5" }
+    - { do: typeText, name: ti2, value: snow, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[rain] [snow] [answer] 2 1" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused, so every reference is a response, and numSubmittedResponses is unknown (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<text extend=\"$ti1\" isResponse />'
+            - 'unexpected error cells-unsupported-attribute at "<text extend=\"$ti2\" isResponse />'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 3 (submit): shows"
+            - "after step 5 (submit): shows"
+```
+
+```yaml case
+name: booleans marked isResponse are the responses
+doenetML: |
+    <booleanInput name="bi1" /> <booleanInput name="bi2" />
+    <boolean hide name="b">false</boolean>
+    <answer name="a"><award><when><boolean extend="$bi1" isResponse /> = not $b and <boolean extend="$bi2" isResponse /> = $b</when></award></answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[false] [false] [answer] 0 0" }
+steps:
+    - { do: setBoolean, name: bi1, value: true, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[true] [false] [answer] 2 1" }
+    - { do: setBoolean, name: bi2, value: true, expect: {} }
+    - do: submit
+      name: a
+      expect: { shows: "[true] [true] [answer] 2 0" }
+expectedFailures:
+    cells:
+        ref: "#3689"
+        reason: "the booleans written in the <when> are left out of the comparison, a cells-bad-math at the answer; isResponse is refused too (#2982)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: isResponse on a point's coordinate follows a drag
+doenetML: |
+    <mathInput name="mi" prefill="1" />
+    <graph><point name="P">(0,0)</point></graph>
+    <answer name="a"><award><when>$mi &lt; <math extend="$P.x" isResponse /></when></award></answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[1] [graph] [answer] ＿ 0" }
+steps:
+    - { do: drag, name: P, to: [3, -3], expect: {} }
+    - { do: submit, name: a, expect: { shows: "[1] [graph] [answer] 3 1" } }
+    - { do: typeMath, name: mi, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[4] [graph] [answer] 3 0" } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused, so every reference in the award is a response and the singular reads the first"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$P.x\" isResponse />'
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+```
+
+```yaml case
+name: with nothing designated, every reference in the awards is a response
+doenetML: |
+    <mathInput name="min"/> <mathInput name="val"/>
+    <answer name="a"><award><when>$val > $min</when></award></answer>
+    <p>$a.submittedResponses.val $a.submittedResponses.min $a.creditAchieved</p>
+expect: { shows: "[] [] [answer] ＿ ＿ 0" }
+steps:
+    - { do: typeMath, name: min, value: "2", expect: {} }
+    - { do: typeMath, name: val, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[2] [3] [answer] 3 2 1" } }
+```
+
+```yaml case
+name: with referencesAreResponses, a reference it doesn't name is no response
+doenetML: |
+    <mathInput name="min"/> <mathInput name="val"/>
+    <answer name="a"><award referencesAreResponses="$val"><when>$val > $min</when></award></answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+    <p>$a.submittedResponses.min</p>
+expect:
+    shows: "[] [] [answer] ＿ 0 ⟦e0101⟧"
+    diagnostics:
+        - { level: error, marks: $a.submittedResponses.min, code: doenet-e0101 }
+steps:
+    - { do: typeMath, name: min, value: "2", expect: { diagnostics: [{ level: error, marks: $a.submittedResponses.min, code: doenet-e0101 }] } }
+    - { do: typeMath, name: val, value: "3", expect: { diagnostics: [{ level: error, marks: $a.submittedResponses.min, code: doenet-e0101 }] } }
+    - do: submit
+      name: a
+      expect:
+          shows: "[2] [3] [answer] 3 1 ⟦e0101⟧"
+          diagnostics:
+              - { level: error, marks: $a.submittedResponses.min, code: doenet-e0101 }
+    - { do: typeMath, name: val, value: "2", expect: { diagnostics: [{ level: error, marks: $a.submittedResponses.min, code: doenet-e0101 }] } }
+    - do: submit
+      name: a
+      expect:
+          shows: "[2] [2] [answer] 2 0 ⟦e0101⟧"
+          diagnostics:
+              - { level: error, marks: $a.submittedResponses.min, code: doenet-e0101 }
+expectedFailures:
+    cells:
+        ref: "#3679"
+        reason: "every reference stays a response: the singular is e0102 and the field of min is read"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$a.submittedResponses.min'
+            - 'unexpected error doenet-e0102 at "$a.submittedResponse'
+            - 'after step 1 (typeMath): no error at "$a.submittedResponses.min'
+            - 'after step 2 (typeMath): no error at "$a.submittedResponses.min'
+            - "after step 3 (submit): shows"
+            - 'after step 3 (submit): no error at "$a.submittedResponses.min'
+            - 'after step 4 (typeMath): no error at "$a.submittedResponses.min'
+            - "after step 5 (submit): shows"
+            - 'after step 5 (submit): no error at "$a.submittedResponses.min'
+```
+
+```yaml case
+name: with considerAsResponses, the values it holds are the responses
+doenetML: |
+    <mathInput name="P"/> <mathInput name="Q"/>
+    <answer name="a">
+      <considerAsResponses>$P $Q</considerAsResponses>
+      <award><when>$Q.x > $P.x and $Q.y > $P.y</when></award>
+    </answer>
+    <p>$a.submittedResponses.P $a.submittedResponses.Q $a.creditAchieved</p>
+expect: { shows: "[] [] [answer] ＿ ＿ 0" }
+steps:
+    - { do: typeMath, name: P, value: "(2,3)", expect: {} }
+    - { do: typeMath, name: Q, value: "(3,4)", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[(2,3)] [(3,4)] [answer] (2,3) (3,4) 1" } }
+    - { do: typeMath, name: Q, value: "(3,1)", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[(2,3)] [(3,1)] [answer] (2,3) (3,1) 0" } }
+expectedFailures:
+    cells:
+        ref: "#3702"
+        reason: "a math input's y compared in the award is misread, so (3,1) earns 1; and the input's credit mark isn't kept through a save and reload (#3009)"
+        fails:
+            - "after step 5 (submit): shows"
+            - "after a save and reload: <document> (the document's child 1)'s child 1 is {"
+```
+
+```yaml case
+name: isResponse written with no value is true
+doenetML: |
+    <mathInput name="mi" prefill="x"/> <textInput name="ti" prefill="t"/> <number name="n">1</number>
+    <answer name="a"><award><when><math extend="$mi" isResponse/> = x and <text isResponse>$ti</text> = t and $n = 1</when></award></answer>
+    <p>$a.numSubmittedResponses $a.creditAchieved</p>
+expect: { shows: "[x] [t] 1 [answer] 0 0" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[x] [t] 1 [answer] 2 1" } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused, and numSubmittedResponses is unknown (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse/>'
+            - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 1 (submit): shows"
+```
+
+```yaml case
+name: isResponse on a component outside the awards designates nothing, a warning at it
+doenetML: |
+    <graph><point name="P" isResponse>(1,2)</point></graph> <mathInput name="mi"/>
+    <answer name="a"><award><when>$P.x > 0 and $mi = 1</when></award></answer>
+    <p>$a.submittedResponses.mi $a.creditAchieved</p><p>$a.submittedResponse</p>
+expect:
+    shows: "[graph] [] [answer] ＿ 0 ⟦e0102⟧"
+    diagnostics:
+        - { level: warning, marks: isResponse }
+        - { level: error, marks: $a.submittedResponse, code: doenet-e0102 }
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect:
+          diagnostics:
+              - { level: warning, marks: isResponse }
+              - { level: error, marks: $a.submittedResponse, code: doenet-e0102 }
+    - do: submit
+      name: a
+      expect:
+          shows: "[graph] [1] [answer] 1 1 ⟦e0102⟧"
+          diagnostics:
+              - { level: warning, marks: isResponse }
+              - { level: error, marks: $a.submittedResponse, code: doenet-e0102 }
+expectedFailures:
+    js:
+        ref: "#3748"
+        reason: "no warning at isResponse"
+        fails:
+            - 'after the load: no warning at "isResponse'
+            - 'after step 1 (typeMath): no warning at "isResponse'
+            - 'after step 2 (submit): no warning at "isResponse'
+    cells:
+        ref: "#3748"
+        reason: "isResponse is refused with an error, not a warning, and the singular shows a blank with no error (#2982)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "isResponse'
+            - 'after the load: no error at "$a.submittedResponse'
+            - 'unexpected error cells-unsupported-attribute at "<point name=\"P\" isResponse>(1,2)</point>'
+            - 'after step 1 (typeMath): no warning at "isResponse'
+            - 'after step 1 (typeMath): no error at "$a.submittedResponse'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): no warning at "isResponse'
+            - 'after step 2 (submit): no error at "$a.submittedResponse'
+```
+
+```yaml case
+name: with a value designated, the answer's own input is still a response
+doenetML: |
+    <mathInput name="v"/>
+    <answer name="a"><mathInput name="mi"/><considerAsResponses>$v</considerAsResponses><award><when>$mi = 1 and $v = 2</when></award></answer>
+    <p>$a.submittedResponses.mi $a.submittedResponses.v $a.creditAchieved $a.numSubmittedResponses</p>
+expect: { shows: "[] [answer] ＿ ＿ 0 0" }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: {} }
+    - { do: typeMath, name: v, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[2] [answer] 1 2 1 2" } }
+expectedFailures:
+    cells:
+        ref: "#2991"
+        reason: "numSubmittedResponses is unknown"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 3 (submit): shows"
+```
+
+### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
+
+**Statement.** `isResponse`, and the mark `referencesAreResponses` puts on what it names, are on the
+component they are written on or name, and a reference to that component doesn't carry them: in
+`<math extend="$mi" isResponse name="v"/>`, `$v` written in another award is not a second response,
+nor is a reference to a `<math extend="$mi" name="v"/>` or a `<math name="m">$mi</math>` that
+`referencesAreResponses="$mi"` marked, or to its `value`. The answer has one response, and each award compares as written.
+
+```yaml case
+name: a reference to a component marked isResponse is no second response
+doenetML: |
+    <mathInput name="mi" />
+    <answer name="a">
+      <award><when><math extend="$mi" isResponse name="v" /> = x</when></award>
+      <award credit="0.9"><when>$v = y</when></award>
+      <award credit="0.8"><when>$v = z</when></award>
+    </answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[] [answer] ＿ 0" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[x] [answer] x 1" } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[y] [answer] y 0.9" } }
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[z] [answer] z 0.8" } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused, an error at the math it is written on"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse name=\"v\" />'
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+            - "after step 6 (submit): shows"
+```
+
+```yaml case
+name: a reference to what referencesAreResponses marked is no second response
+doenetML: |
+    <mathInput name="mi" />
+    <answer name="a">
+      <award referencesAreResponses="$mi"><when><math name="m">$mi</math> = x</when></award>
+      <award credit="0.9"><when>$m = y</when></award>
+      <award credit="0.8"><when>$m.value = z</when></award>
+    </answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[] [answer] ＿ 0" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[x] [answer] x 1" } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[y] [answer] y 0.9" } }
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[z] [answer] z 0.8" } }
+```
+
+```yaml case
+name: a reference to a math made with extend that referencesAreResponses marked is no second response
+doenetML: |
+    <mathInput name="mi" />
+    <answer name="a">
+      <award referencesAreResponses="$mi"><when><math extend="$mi" name="v" /> = x</when></award>
+      <award credit="0.9"><when>$v = y</when></award>
+      <award credit="0.8"><when>$v = z</when></award>
+    </answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[] [answer] ＿ 0" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[x] [answer] x 1" } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[y] [answer] y 0.9" } }
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[z] [answer] z 0.8" } }
+expectedFailures:
+    cells:
+        ref: "#3679"
+        reason: "a referencesAreResponses naming an input the <when> reads through a <math extend> is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <award referencesAreResponses=\"$mi\"><when><math extend'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+### answer.references-are-responses: a reference is a response when it reaches what `referencesAreResponses` names
+
+**Statement.** A reference in an award is one `referencesAreResponses` names when it reaches the
+same component by the same path, however the path is written: an index that is itself a reference
+(`$mis[$k]`), one reaching the same number by another path (`$mis[$holder.hk]` for `$mis[$hk]`), an
+index written as an expression (`$mis[$j - 1]`), and a `<repeat>`'s iteration value, iteration by
+iteration. Indices that name different components, or are written differently (`$k` and `$k + 1`,
+`$j + 0` and `$j - 1`), are different references, though their values agree, and such a reference
+is no response. What `referencesAreResponses` names on an award made by `copy`, or reached through
+an `extend` of what holds it, is ANSWERS-2.1's.
+
+```yaml case
+name: an index that is a reference, or an expression, names the same reference however written
+doenetML: |
+    <p name="inputs"><mathInput name="mi1" /> <mathInput name="mi2" /></p>
+    <setup>
+      <collect name="mis" componentType="mathInput" from="$inputs" />
+      <number name="k">1</number><number name="j">2</number>
+      <group name="holder"><number name="hk">1</number></group>
+    </setup>
+    <answer name="a1"><award referencesAreResponses="$mis[$k]"><when>$mis[$k] = 1</when></award></answer>
+    <answer name="a2"><award referencesAreResponses="$mis[$j - 1]"><when>$mis[$j - 1] = 1</when></award></answer>
+    <answer name="a3"><award referencesAreResponses="$mis[$holder.hk]"><when>$mis[$hk] = 1</when></award></answer>
+    <p>$a1.numSubmittedResponses $a2.numSubmittedResponses $a3.numSubmittedResponses | $a1.creditAchieved $a2.creditAchieved $a3.creditAchieved</p>
+expect: { shows: "[] [] [answer] [answer] [answer] 0 0 0 | 0 0 0" }
+steps:
+    - { do: typeMath, name: mi1, value: "1", expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 1 1 1 | 1 1 1" } }
+expectedFailures:
+    cells:
+        ref: "#3679"
+        reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award'
+            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
+            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award'
+            - 'unexpected error cells-unknown-prop at "$a1.numSubmittedResponses'
+            - 'unexpected error cells-unknown-prop at "$a2.numSubmittedResponses'
+            - 'unexpected error cells-unknown-prop at "$a3.numSubmittedResponses'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a reference with a different index is no response, though its value is the same
+doenetML: |
+    <p name="inputs"><mathInput name="mi1" /> <mathInput name="mi2" /></p>
+    <setup>
+      <collect name="mis" componentType="mathInput" from="$inputs" />
+      <number name="k">1</number><number name="j">2</number>
+    </setup>
+    <answer name="a1"><award referencesAreResponses="$mis[$j]"><when>$mis[$k] = 1</when></award></answer>
+    <answer name="a2"><award referencesAreResponses="$mis[$k + 1]"><when>$mis[$k] = 1</when></award></answer>
+    <answer name="a3"><award referencesAreResponses="$mis[$j + 0]"><when>$mis[$j - 1] = 1</when></award></answer>
+    <p>$a1.numSubmittedResponses $a2.numSubmittedResponses $a3.numSubmittedResponses | $a1.creditAchieved $a2.creditAchieved $a3.creditAchieved</p>
+expect: { shows: "[] [] [answer] [answer] [answer] 0 0 0 | 0 0 0" }
+steps:
+    - { do: typeMath, name: mi1, value: "1", expect: {} }
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: { shows: "[1] [] [answer] [answer] [answer] 0 0 0 | 1 1 1" } }
+expectedFailures:
+    cells:
+        ref: "#3679"
+        reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award'
+            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
+            - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
+            - 'unexpected error cells-unknown-prop at "$a1.numSubmittedResponses'
+            - 'unexpected error cells-unknown-prop at "$a2.numSubmittedResponses'
+            - 'unexpected error cells-unknown-prop at "$a3.numSubmittedResponses'
+            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a repeat's iteration value as the index, in each iteration
+doenetML: |
+    <setup><group name="ig"><mathInput name="i1" /><mathInput name="i2" /></group><collect name="inputs" componentType="mathInput" from="$ig" /></setup>
+    <repeat name="r" for="1 2" valueName="i">
+      <answer name="ans"><award referencesAreResponses="$inputs[$i]"><when>$inputs[$i] = 1</when></award></answer>
+    </repeat>
+    <p>$r[1].ans.numSubmittedResponses $r[2].ans.numSubmittedResponses $r[1].ans.creditAchieved $r[2].ans.creditAchieved</p>
+expect: { shows: "[answer], [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: i1, value: "1", expect: {} }
+    - { do: typeMath, name: i2, value: "1", expect: {} }
+    - { do: submit, name: "r[1].ans", expect: {} }
+    - { do: submit, name: "r[2].ans", expect: { shows: "[answer], [answer] 1 1 1 1" } }
+expectedFailures:
+    cells:
+        ref: "#3679"
+        reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><award'
+            - 'unexpected error cells-unknown-prop at "$r[1].ans.numSubmittedResponses'
+            - 'unexpected error cells-unknown-prop at "$r[2].ans.numSubmittedResponses'
+            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+### answer.consider-as-responses: each component a `<considerAsResponses>` holds is a response, kept as its kind of value
+
+**Statement.** A `<considerAsResponses>` is written in an answer, and draws nothing. Each component
+it holds, a reference or a component written there, is one response, reached by the name of the
+component it reaches (ANSWERS-1.2). It may name an
+input outside the answer, an input a `<repeat>` makes, by its iteration's path (`$r[2].mi`), or one
+in a case not shown, a missing response until the case is shown (TYPES-2.2). A response keeps its
+kind of value, through a submission and a reload: a `<label>` is its text, a matrix a matrix, an
+angle its angle, a subset of the reals its subset, a point its coordinates. A `<mathInput list>` or
+a `<choiceInput selectMultiple>` is one response holding a list (ANSWERS-1.2).
+
+```yaml case
+name: an input a repeat in the answer makes is a response, through its iteration
+doenetML: |
+    <answer name="a">
+      <repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat>
+      <considerAsResponses>$r[1].mi $r[2].mi</considerAsResponses>
+      <award><when>$r[1].mi = 1 and $r[2].mi = 2</when></award>
+    </answer>
+    <p>$a.currentResponses.r[1].mi $a.submittedResponses.r[2].mi $a.creditAchieved</p>
+expect: { shows: "[answer] ＿ ＿ 0" }
+steps:
+    - { do: typeMath, name: "r[1].mi", value: "1", expect: {} }
+    - { do: typeMath, name: "r[2].mi", value: "2", expect: { shows: "[answer] 1 ＿ 0" } }
+    - { do: submit, name: a, expect: { shows: "[answer] 1 2 1" } }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming an input a repeat makes is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <repeat name=\"r\"'
+            - 'after step 1 (typeMath): Error: "r[1].mi" does not resolve: notFound'
+```
+
+```yaml case
+name: an input in a case not shown is a missing response until it is shown
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent><case condition="$b"><mathInput name="m2"/></case></conditionalContent>
+    <answer name="a"><mathInput name="m1"/><considerAsResponses>$m2</considerAsResponses><award><when>$m1 = 1</when></award></answer>
+    <p>$a.currentResponses.m2</p>
+expect: { shows: "[false] [answer] ＿" }
+steps:
+    - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [] [answer] ＿" } }
+    - { do: typeMath, name: m2, value: "3", expect: { shows: "[true] [3] [answer] 3" } }
+    - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [answer] ＿" } }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming an input in a case is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"m1\"/><'
+            - 'unexpected error doenet-w0104 at "$m2'
+            - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
+            - "after step 1 (setBoolean): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (setBoolean): shows"
+```
+
+```yaml case
+name: a label, a matrix and an angle are recorded as their kinds of value, through a reload
+doenetML: |
+    <label name="L">hello</label> <matrix name="M"><row>1 2</row></matrix> <angle name="A">pi/3</angle>
+    <answer name="ans"><considerAsResponses>$L $M $A</considerAsResponses><award><when>true</when></award></answer>
+    <p>$ans.submittedResponses.L | <text extend="$ans.submittedResponses.L"/> | $ans.submittedResponses.M | <math extend="$ans.submittedResponses.A"/></p>
+expect: { shows: "hello \\begin{bmatrix} 1 & 2 \\end{bmatrix} \\frac{\\pi}{3} [answer] ＿ | ＿ | ＿ | ＿" }
+steps:
+    - do: submit
+      name: ans
+      expect: { shows: "hello \\begin{bmatrix} 1 & 2 \\end{bmatrix} \\frac{\\pi}{3} [answer] hello | hello | \\begin{bmatrix} 1 & 2 \\end{bmatrix} | \\frac{\\pi}{3}" }
+    - do: reload
+      expect: { shows: "hello \\begin{bmatrix} 1 & 2 \\end{bmatrix} \\frac{\\pi}{3} [answer] hello | hello | \\begin{bmatrix} 1 & 2 \\end{bmatrix} | \\frac{\\pi}{3}" }
+expectedFailures:
+    js:
+        ref: "#3683"
+        reason: "the label's field reads nothing, and the angle's a blank"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (submit): shows"
+            - "after step 2 (reload): shows"
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a label, a matrix or an angle is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses>$L'
+            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.L'
+            - 'unexpected error doenet-e0101 at "<text extend=\"$ans.submittedResponses.L\"/>'
+            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.M'
+            - 'unexpected error doenet-e0101 at "<math extend=\"$ans.submittedResponses.A\"/>'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: an angle response is read as that angle, through a reload
+doenetML: |
+    <angle name="A">pi/3</angle>
+    <answer name="ans"><considerAsResponses>$A</considerAsResponses><award><when>true</when></award></answer>
+    <p><boolean>$ans.submittedResponse = pi/3</boolean></p>
+    <feedback condition="$ans.submittedResponse = pi/3">matched</feedback>
+    <setup><math name="m">$ans.submittedResponse</math><angle name="A2" extend="$ans.submittedResponse"/></setup>
+expect:
+    shows: "\\frac{\\pi}{3} [answer] false"
+steps:
+    - do: submit
+      name: ans
+      expect:
+          shows: "\\frac{\\pi}{3} [answer] true matched"
+          references:
+              - { ref: $m, value: pi/3 }
+              - { ref: $A2.radians, value: pi/3 }
+    - do: reload
+      expect:
+          shows: "\\frac{\\pi}{3} [answer] true matched"
+          references:
+              - { ref: $m, value: pi/3 }
+              - { ref: $A2.radians, value: pi/3 }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "an angle alone in a considerAsResponses is taken with no diagnostic, but records nothing: the submitted response stays a blank"
+        fails:
+            - "after step 1 (submit): shows"
+            - "after step 1 (submit): $m is"
+            - "after step 1 (submit): $A2.radians is"
+            - "after step 2 (reload): shows"
+            - "after step 2 (reload): $m is"
+            - "after step 2 (reload): $A2.radians is"
+```
+
+```yaml case
+name: a subset of the reals, written or extended, is recorded as its subset
+doenetML: |
+    <subsetOfReals name="sor">(0,1)</subsetOfReals>
+    <answer name="ans"><considerAsResponses><subsetOfReals name="s1">[2,3)</subsetOfReals><subsetOfReals name="s2" extend="$sor" /> $sor</considerAsResponses><award><when>true</when></award></answer>
+    <p>$ans.submittedResponses.s1 | $ans.submittedResponses.s2 | $ans.submittedResponses.sor</p>
+expect: { shows: "( 0, 1 ) [answer] ＿ | ＿ | ＿" }
+steps:
+    - { do: submit, name: ans, expect: { shows: "( 0, 1 ) [answer] [ 2, 3 ) | ( 0, 1 ) | ( 0, 1 )" } }
+    - { do: reload, expect: { shows: "( 0, 1 ) [answer] [ 2, 3 ) | ( 0, 1 ) | ( 0, 1 )" } }
+expectedFailures:
+    js:
+        ref: "#3683"
+        reason: "a subset of the reals written as a response stops the load"
+        fails:
+            - "does not load: Error: subset.toMathExpression is not a function"
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a subset of the reals is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
+            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s1'
+            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s2'
+            - 'unexpected error doenet-e0101 at "$ans.submittedResponses.sor'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a point is recorded as its coordinates, through a reload
+doenetML: |
+    <graph><point name="P">(1,2)</point></graph>
+    <answer name="ans"><considerAsResponses>$P</considerAsResponses><award><when>true</when></award></answer>
+    <p>$ans.submittedResponse</p>
+expect: { shows: "[graph] [answer] ＿" }
+steps:
+    - { do: drag, name: P, to: [3, -2], expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[graph] [answer] (3,-2)" } }
+    - { do: reload, expect: { shows: "[graph] [answer] (3,-2)" } }
+expectedFailures:
+    cells:
+        ref: "#3706"
+        reason: "a submitted point response shows a blank (item 6)"
+        fails:
+            - "after step 2 (submit): shows"
+            - "after step 3 (reload): shows"
+```
+
+```yaml case
+name: a choice input is its value when it selects one, and a list when it may select several, whether or not the responses are typed at load
+doenetML: |
+    <choiceInput name="c1"><choice>p</choice><choice>q</choice></choiceInput>
+    <choiceInput name="c2" selectMultiple><choice>p</choice><choice>q</choice></choiceInput>
+    <answer name="a"><considerAsResponses>$c1</considerAsResponses><award><when>true</when></award></answer>
+    <answer name="b"><considerAsResponses>$c2</considerAsResponses><award><when>true</when></award></answer>
+    <text name="t">a b</text>
+    <answer name="c"><considerAsResponses>$c1 $c2 <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
+    <p>$a.currentResponses.c1 | $b.currentResponses.c2 | $b.currentResponses.c2[1] | $c.currentResponses.c1 | $c.currentResponses.c2 | $c.currentResponses.c2[1]</p>
+expect: { shows: "[] [] [answer] [answer] a b [answer] ＿ | | ＿ | ＿ | | ＿" }
+steps:
+    - { do: choose, name: c1, text: p, expect: {} }
+    - do: choose
+      name: c2
+      text: [p]
+      expect: { shows: "[p] [p] [answer] [answer] a b [answer] p | p | p | p | p | p" }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a choice input is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
+            - 'unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>$c2</'
+            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 $'
+            - 'unexpected error cells-unknown-prop at "$b.currentResponses.c2[1]'
+            - 'unexpected error cells-unknown-prop at "$c.currentResponses.c2[1]'
+            - "after step 2 (choose): shows"
+```
+
+```yaml case
+name: a choice input that selects one, named by considerAsResponses, is a response with no entry, whether or not the responses are typed at load
+doenetML: |
+    <choiceInput name="c1"><choice>p</choice><choice>q</choice></choiceInput>
+    <answer name="a"><considerAsResponses>$c1</considerAsResponses><award><when>true</when></award></answer>
+    <text name="t">a b</text>
+    <answer name="c"><considerAsResponses>$c1 <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
+    <p>$a.currentResponses.c1[1] $c.currentResponses.c1[1]</p>
+expect:
+    shows: "[] [answer] a b [answer] ⟦e0101⟧ ⟦e0101⟧"
+    diagnostics:
+        - { level: error, marks: "$a.currentResponses.c1[1]", code: doenet-e0101 }
+        - { level: error, marks: "$c.currentResponses.c1[1]", code: doenet-e0101 }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a choice input is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
+            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 <'
+```
+
+### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses
+
+**Statement.** An input written anywhere with `forAnswer` naming an answer is one of its responses
+(ANSWERS-1.2), as an input written in it is, so one written in it with `forAnswer` naming it is no
+second response. With several, each is a response, beside the references `referencesAreResponses`
+names. An input with `forAnswer` in a case is a response while
+the case is shown: the inputs shown now give the current responses, and the submitted ones stay as
+submitted. A `forAnswer` naming something that isn't an answer does nothing: the input is for no
+answer, and a warning at `forAnswer` says so (DIAGNOSTICS-2.1); one naming nothing is an error at
+the reference (DIAGNOSTICS-2.7).
+
+```yaml case
+name: two inputs written outside the answer with forAnswer are its responses
+doenetML: |
+    <mathInput name="mi1" forAnswer="$a" /> <mathInput name="mi2" forAnswer="$a" />
+    <answer name="a"><award><when>$mi1 = x and $mi2 = y</when></award></answer>
+    <p>$a.currentResponses.mi1 $a.currentResponses.mi2 | $a.submittedResponses.mi1 $a.submittedResponses.mi2 $a.creditAchieved</p>
+expect: { shows: "[] [] [answer] ＿ ＿ | ＿ ＿ 0" }
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: { shows: "[x] [] [answer] x ＿ | ＿ ＿ 0" } }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[x] [y] [answer] x y | x y 1" } }
+```
+
+```yaml case
+name: forAnswer on an input written in the answer adds no response
+doenetML: |
+    <answer name="a"><mathInput name="mi1" forAnswer="$a" /><mathInput name="mi2" forAnswer="$a" /><award><when>$mi1 = x and $mi2 = y</when></award></answer>
+    <p>$a.submittedResponses.mi1 $a.submittedResponses.mi2 $a.creditAchieved $a.numSubmittedResponses</p>
+expect: { shows: "[answer] ＿ ＿ 0 0" }
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] x y 1 2" } }
+expectedFailures:
+    cells:
+        ref: "#2991"
+        reason: "numSubmittedResponses is unknown"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 3 (submit): shows"
+```
+
+```yaml case
+name: a forAnswer input beside a reference referencesAreResponses names
+doenetML: |
+    <mathInput name="mi1" forAnswer="$a" /> <mathInput name="mi2" />
+    <answer name="a"><award referencesAreResponses="$mi2"><when>$mi1 = x and $mi2 = y</when></award></answer>
+    <p>$a.submittedResponses.mi1 $a.submittedResponses.mi2 $a.creditAchieved</p>
+expect: { shows: "[] [] [answer] ＿ ＿ 0" }
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[x] [y] [answer] x y 1" } }
+```
+
+```yaml case
+name: forAnswer inputs in a case are the responses while it is shown
+doenetML: |
+    <booleanInput name="bi" />
+    <conditionalContent name="cc">
+      <case condition="$bi"><mathInput name="mi1" forAnswer="$a" /><mathInput name="mi2" forAnswer="$a" /></case>
+      <else><mathInput name="mi1" forAnswer="$a" prefill="u" /><mathInput name="mi2" forAnswer="$a" prefill="v" /></else>
+    </conditionalContent>
+    <answer name="a"><award><when>$cc.mi1 = x and $cc.mi2 = y</when></award></answer>
+    <p>$a.currentResponses.cc.mi1 $a.currentResponses.cc.mi2 | $a.submittedResponses.cc.mi1 $a.submittedResponses.cc.mi2 $a.creditAchieved</p>
+expect: { shows: "[false] [u] [v] [answer] u v | ＿ ＿ 0" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[false] [u] [v] [answer] u v | u v 0" } }
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] [] [] [answer] ＿ ＿ | u v 0" } }
+    - { do: typeMath, name: cc.mi1, value: x, expect: {} }
+    - { do: typeMath, name: cc.mi2, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[true] [x] [y] [answer] x y | x y 1" } }
+    - { do: setBoolean, name: bi, value: false, expect: { shows: "[false] [u] [v] [answer] u v | x y 1" } }
+expectedFailures:
+    cells:
+        ref: "#3681"
+        reason: "a field through the conditionalContent names nothing"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error doenet-e0101 at "$a.currentResponses.cc.mi1'
+            - 'unexpected error doenet-e0101 at "$a.currentResponses.cc.mi2'
+            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cc.mi1'
+            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cc.mi2'
+            - "after step 1 (submit): shows"
+            - "after step 2 (setBoolean): shows"
+            - "after step 5 (submit): shows"
+            - "after step 6 (setBoolean): shows"
+```
+
+```yaml case
+name: a forAnswer naming what isn't an answer is a warning, and the input is for no answer
+doenetML: |
+    <mathInput name="mi1" forAnswer="$m" /> <mathInput name="mi2" forAnswer="$a" />
+    <math name="m">x</math>
+    <answer name="a"><award><when>$mi1 = x and $mi2 = y</when></award></answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect:
+    shows: "[] [] x [answer] ＿ 0"
+    diagnostics:
+        - { level: warning, marks: forAnswer="$m" }
+steps:
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - do: submit
+      name: a
+      expect:
+          shows: "[x] [y] x [answer] y 1"
+          diagnostics:
+              - { level: warning, marks: forAnswer="$m" }
+expectedFailures:
+    js:
+        ref: "#3686"
+        reason: "no warning at forAnswer"
+        fails:
+            - 'after the load: no warning at "forAnswer=\"$m\"'
+            - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
+    cells:
+        ref: "#3686"
+        reason: "no warning at forAnswer"
+        fails:
+            - 'after the load: no warning at "forAnswer=\"$m\"'
+            - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
+```
+
+```yaml case
+name: a forAnswer naming nothing is an error at the reference, and the input is made
+doenetML: <mathInput name="mi" forAnswer="$nothing" /><p>end</p>
+expect:
+    shows: "[] ⟦e0104⟧ end"
+    diagnostics:
+        - { level: error, marks: $nothing, code: doenet-e0104 }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: { shows: "[x] ⟦e0104⟧ end", diagnostics: [{ level: error, marks: $nothing, code: doenet-e0104 }] } }
+```
+
+### answer.current-response: the current response is what is entered now, and only an entry changes it
+
+**Statement.** `$a.currentResponses`, and `$a.currentResponse` for an answer with one response,
+hold each response as it is now: what is entered in its input (what is typed and not yet entered is
+not, INTERACTION-1.8), or the designated value as it is. They, and the submitted responses, are read
+by reference only: a submission is the only thing that writes the record. An input bound to one of
+them (`bindValueTo`) can never write it, so the binding is a warning at load, at `bindValueTo`, as
+for other bindings that can never write, and an entry in it snaps back. A response read through a
+reference keeps its type: a math response is a math in an expression outside the answer, a text
+response a text, a boolean response a boolean (TYPES-2.2).
+
+```yaml case
+name: the current response follows what is entered, the submitted one waits for a submission
+doenetML: |
+    <p><answer name="x"><mathInput name="mi"/>x</answer> <math extend="$x.submittedResponse" /> <math extend="$x.currentResponse" /></p>
+    <p><answer name="hello" type="text"><textInput name="ti"/>hello</answer> <text extend="$hello.submittedResponse" />|<text extend="$hello.currentResponse" /></p>
+    <p><answer name="b" type="boolean"><booleanInput name="bi"/>true</answer> <boolean extend="$b.submittedResponse" /> <boolean extend="$b.currentResponse" /></p>
+expect: { shows: "[answer] ＿ ＿ [answer] ＿| [answer] false false" }
+steps:
+    - { do: editMath, name: mi, value: x, expect: { shows: "[answer] ＿ ＿ [answer] ＿| [answer] false false" } }
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: typeText, name: ti, value: hello, expect: {} }
+    - { do: setBoolean, name: bi, value: true, expect: { shows: "[answer] ＿ x [answer] ＿|hello [answer] false true" } }
+    - { do: submit, name: x, expect: {} }
+    - { do: submit, name: hello, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] x x [answer] hello|hello [answer] true true" } }
+expectedFailures:
+    cells:
+        ref: "#3597"
+        reason: "an edit not entered is entered as the input's value, so the current response follows it; and a missing text response shows nothing, not ＿ (#3743)"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (editMath): shows"
+            - "after step 4 (setBoolean): shows"
+```
+
+```yaml case
+name: an input bound to the current or the submitted response is a warning, and an entry in it snaps back
+doenetML: |
+    <answer name="a"><mathInput name="mia" />x</answer>
+    <p><math extend="$a.currentResponse" /> <math extend="$a.submittedResponse" /></p>
+    <p><mathInput bindValueTo="$a.currentResponse" name="micr" /> <mathInput bindValueTo="$a.submittedResponse" name="misr" /> <mathInput name="free"/></p>
+expect:
+    shows: "[answer] ＿ ＿ [] [] []"
+    diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }]
+steps:
+    - { do: typeMath, name: micr, value: y, expect: { shows: "[answer] ＿ ＿ [] [] []", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: misr, value: z, expect: { shows: "[answer] ＿ ＿ [] [] []", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: free, value: w, expect: { shows: "[answer] ＿ ＿ [] [] [w]", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: mia, value: x, expect: { diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: submit, name: a, expect: { shows: "[answer] x x [x] [x] [w]", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: micr, value: y, expect: { shows: "[answer] x x [x] [x] [w]", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+    - { do: typeMath, name: misr, value: z, expect: { shows: "[answer] x x [x] [x] [w]", diagnostics: [{ level: warning, marks: bindValueTo="$a.currentResponse" }, { level: warning, marks: bindValueTo="$a.submittedResponse" }] } }
+expectedFailures:
+    js:
+        ref: "#3735"
+        reason: "no warning at either binding"
+        fails:
+            - 'after the load: no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after the load: no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+    cells:
+        ref: "#3735"
+        reason: "no warning, and the bound inputs write the current and the submitted response"
+        fails:
+            - 'after the load: no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after the load: no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 1 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 2 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 3 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 4 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 5 (submit): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - "after step 6 (typeMath): shows"
+            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 6 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+            - "after step 7 (typeMath): shows"
+            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.currentResponse\"'
+            - 'after step 7 (typeMath): no warning at "bindValueTo=\"$a.submittedResponse\"'
+```
+
+```yaml case
+name: a submitted math response is a math in expressions outside the answer, through a reload
+doenetML: |
+    <answer name="ans"><mathInput name="mi" /><award><when>$mi = x</when></award></answer>
+    <feedback condition="$ans.submittedResponse = z">You typed z</feedback>
+    <p><boolean>$ans.submittedResponse = z</boolean> <math>$ans.submittedResponse + 1</math></p>
+expect: { shows: "[answer] false ＿ + 1" }
+steps:
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] You typed z true z + 1" } }
+    - { do: reload, expect: { shows: "[answer] You typed z true z + 1" } }
+```
+
+```yaml case
+name: a designated value's current response is the value as it is now
+doenetML: |
+    <graph><point name="P">(0,0)</point></graph>
+    <answer name="a"><considerAsResponses>$P.x</considerAsResponses><award><when>$P.x > 1</when></award></answer>
+    <p>$a.currentResponse | $a.submittedResponse</p>
+expect: { shows: "[graph] [answer] 0 | ＿" }
+steps:
+    - { do: drag, name: P, to: [3, -3], expect: { shows: "[graph] [answer] 3 | ＿" } }
+    - { do: submit, name: a, expect: { shows: "[graph] [answer] 3 | 3" } }
+    - { do: drag, name: P, to: [2, -3], expect: { shows: "[graph] [answer] 2 | 3" } }
+expectedFailures:
+    cells:
+        ref: "#3706"
+        reason: "a response from a point's coordinate is NaN now and a blank once submitted"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (drag): shows"
+            - "after step 2 (submit): shows"
+            - "after step 3 (drag): shows"
+```
+
+### answer.submitted-response: a submission records the responses as they are, kept until the next
+
+**Statement.** Submitting an answer records each response as it is at that moment, its submitted
+response, with its type (TYPES-2.4); what is entered afterwards changes the current response only.
+The record is kept through a reload, and the next submission replaces it, a blank or empty
+response included. `$a.numSubmissions` counts the submissions, `$a.responseHasBeenSubmitted` is
+whether there has been one, and `$a.numSubmittedResponses` is how many responses the last one
+recorded (0 before any). Before the first submission every submitted response is missing
+(ANSWERS-1.2).
+
+```yaml case
+name: the submitted responses are a snapshot, kept through a reload
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer>
+    <p>$a.currentResponses.mi $a.currentResponses.ti | $a.submittedResponses.mi <text extend="$a.submittedResponses.ti"/></p>
+expect: { shows: "[answer] ＿ | ＿ ＿" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: typeText, name: ti, value: hi, expect: { shows: "[answer] x hi | ＿ ＿" } }
+    - { do: submit, name: a, expect: { shows: "[answer] x hi | x hi" } }
+    - { do: typeMath, name: mi, value: y, expect: { shows: "[answer] y hi | x hi" } }
+    - { do: reload, expect: { shows: "[answer] y hi | x hi" } }
+expectedFailures:
+    cells:
+        ref: "#3688"
+        reason: "a text response's field is typed as a math, so the text made from it is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-value-does-not-fit at "<text extend=\"$a.submittedResponses.ti\"/>'
+            - "after step 2 (typeText): shows"
+            - "after step 3 (submit): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (reload): shows"
+```
+
+```yaml case
+name: the next submission replaces the record, a blank response included
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[answer] ＿ 0" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] x 1" } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] y 0" } }
+    - { do: typeMath, name: mi, value: "", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] ＿ 0" } }
+    - { do: reload, expect: { shows: "[answer] ＿ 0" } }
+```
+
+```yaml case
+name: numSubmissions, responseHasBeenSubmitted and numSubmittedResponses count submissions and what they record
+doenetML: |
+    <answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = 1</when></award></answer>
+    <p>$a.responseHasBeenSubmitted $a.numSubmissions $a.numSubmittedResponses</p>
+expect: { shows: "[answer] false 0 0" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[answer] true 1 2" } }
+    - { do: submit, name: a, expect: { shows: "[answer] true 2 2" } }
+    - { do: reload, expect: { shows: "[answer] true 2 2" } }
+expectedFailures:
+    cells:
+        ref: "#2991"
+        reason: "numSubmittedResponses is unknown"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
+            - "after step 1 (submit): shows"
+            - "after step 2 (submit): shows"
+            - "after step 3 (reload): shows"
+```
+
+### answer.just-submitted: `justSubmitted` is true from a submission until a change that can change the credit
+
+**Statement.** `$a.justSubmitted` says whether the result shown is that of the answer as it is now:
+false until the answer is submitted, and true from a submission until a change that could change
+the credit. That is an edit in an input whose response an award reads, even one not entered, or
+one that comes back to the value submitted; a value an award compares with changing (ANSWERS-1.1);
+or a change in whether anything is entered (ANSWERS-1.9). A change to a response no award reads
+leaves it true. The credit recorded stays. It is kept through a reload, and a condition can read
+it. A submission whose award compares with a value that is not a number (`0/0`) is still a
+submission.
+
+```yaml case
+name: justSubmitted is true from a submission until an edit, entered or not
+doenetML: |
+    <answer name="ans"><mathInput name="mi" /><award>1</award></answer>
+    <p>$ans.justSubmitted $ans.creditAchieved</p>
+expect: { shows: "[answer] false 0" }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { shows: "[answer] false 0" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] true 1" } }
+    - { do: editMath, name: mi, value: "0", expect: { shows: "[answer] false 1" } }
+    - { do: editMath, name: mi, value: "1", expect: { shows: "[answer] false 1" } }
+    - { do: typeMath, name: mi, value: "1", expect: { shows: "[answer] false 1" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] true 1" } }
+    - { do: typeMath, name: mi, value: "2", expect: { shows: "[answer] false 1" } }
+    - { do: typeMath, name: mi, value: "1", expect: { shows: "[answer] false 1" } }
+```
+
+```yaml case
+name: a response no award reads changing leaves justSubmitted true, unless it changes whether anything is entered
+doenetML: |
+    <mathInput name="a"/> <mathInput name="b"/>
+    <answer name="ans"><award><when>$a != 5</when></award><considerAsResponses>$a $b</considerAsResponses></answer>
+    <p>$ans.creditAchieved $ans.justSubmitted</p>
+expect: { shows: "[] [] [answer] 0 false" }
+steps:
+    - { do: submit, name: ans, expect: { shows: "[] [] [answer] 0 true" } }
+    - { do: typeMath, name: b, value: "3", expect: { shows: "[] [3] [answer] 0 false" } }
+    - { do: submit, name: ans, expect: { shows: "[] [3] [answer] 1 true" } }
+    - { do: typeMath, name: b, value: "4", expect: { shows: "[] [4] [answer] 1 true" } }
+    - { do: typeMath, name: b, value: "", expect: { shows: "[] [] [answer] 1 false" } }
+    - { do: submit, name: ans, expect: { shows: "[] [] [answer] 0 true" } }
+    - { do: typeMath, name: a, value: "6", expect: { shows: "[6] [] [answer] 0 false" } }
+expectedFailures:
+    cells:
+        ref: "#3737"
+        reason: "any change to a response turns justSubmitted false"
+        fails:
+            - "after step 4 (typeMath): shows"
+```
+
+```yaml case
+name: a condition reads justSubmitted, through a reload
+doenetML: |
+    <answer name="ans"><mathInput name="mi" /><award>1</award></answer>
+    <conditionalContent condition="$ans.justSubmitted"><p>Just submitted.</p></conditionalContent><p>end</p>
+expect: { shows: "[answer] end" }
+steps:
+    - { do: submit, name: ans, expect: { shows: "[answer] Just submitted. end" } }
+    - { do: typeMath, name: mi, value: "1", expect: { shows: "[answer] end" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Just submitted. end" } }
+    - { do: reload, expect: { shows: "[answer] Just submitted. end" } }
+```
+
+```yaml case
+name: an award comparing with a value that isn't a number is still submitted
+doenetML: |
+    <answer name="a"><mathInput name="mi" /><award><math><number>0/0</number>+1</math></award></answer>
+    <p>$a.justSubmitted $a.creditAchieved</p>
+expect: { shows: "[answer] false 0" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] true 0" } }
+```
+
+### answer.own-response: an award reading its own answer's response is an error at load
+
+**Statement.** An award can't read its own answer's responses, current or submitted (`$a`,
+`$a.currentResponse`, `$a.submittedResponse`, the record or a field): the answer reads its awards to
+find its responses, and its submission writes the record the award would read. Such a reference is
+an error at load, at the reference, as a cycle is (NAMES-1.7); the award reads it as a blank, and the
+rest of the document renders.
+
+```yaml case
+name: an award reading its own submitted response is an error at the reference, and earns nothing
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award><when>$ans.submittedResponse = 5</when></award></answer>
+    <p>$ans.creditAchieved</p>
+expect:
+    shows: "[answer] ⟦⟧ 0"
+    diagnostics: [{ level: error, marks: $ans.submittedResponse }]
+steps:
+    - { do: typeMath, name: ans, value: "5", expect: { diagnostics: [{ level: error, marks: $ans.submittedResponse }] } }
+    - { do: submit, name: ans, expect: { shows: "[answer] ⟦⟧ 0", diagnostics: [{ level: error, marks: $ans.submittedResponse }] } }
+    - { do: submit, name: ans, expect: { shows: "[answer] ⟦⟧ 0", diagnostics: [{ level: error, marks: $ans.submittedResponse }] } }
+expectedFailures:
+    js:
+        ref: "#3736"
+        reason: "a warning at the answer instead of the error, and the second submission earns credit"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$ans.submittedResponse'
+            - 'unexpected warning doenet-w0069 at "<answer name=\"ans\"><mathInput name=\"mi\"/>'
+            - 'after step 1 (typeMath): no error at "$ans.submittedResponse'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): no error at "$ans.submittedResponse'
+            - "after step 3 (submit): shows"
+            - 'after step 3 (submit): no error at "$ans.submittedResponse'
+    cells:
+        ref: "#3682"
+        reason: "no error, though the answer earns nothing"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$ans.submittedResponse'
+            - 'after step 1 (typeMath): no error at "$ans.submittedResponse'
+            - "after step 2 (submit): shows"
+            - 'after step 2 (submit): no error at "$ans.submittedResponse'
+            - "after step 3 (submit): shows"
+            - 'after step 3 (submit): no error at "$ans.submittedResponse'
+```
+
+```yaml case
+name: an award reading its own current response is a cycle, an error at the reference
+doenetML: <answer name="ans"><mathInput name="mi" /><award><when>$ans.currentResponses.mi = 5</when></award></answer><p>end</p>
+expect:
+    shows: "[answer] ⟦e0005⟧ end"
+    diagnostics:
+        - { level: error, marks: $ans.currentResponses.mi, code: doenet-e0005 }
+expectedFailures:
+    js:
+        ref: "#3685"
+        reason: "the error is given, but the answer isn't drawn as an answer"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3682"
+        reason: "no cycle: no error, and the answer is graded"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$ans.currentResponses.mi'
+```
+
+```yaml case
+name: an award reading its own answer as a bare reference, the record or a field is an error at each
+doenetML: |
+    <answer name="a1"><mathInput name="m1"/><award><when>$a1 = 5</when></award></answer>
+    <answer name="a2"><mathInput name="m2"/><award><when>$a2.submittedResponses = 5</when></award></answer>
+    <answer name="a3"><mathInput name="m3"/><award><when>$a3.submittedResponses.m3 = 5</when></award></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved</p>
+expect:
+    shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0"
+    diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }]
+steps:
+    - { do: typeMath, name: m1, value: "5", expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: typeMath, name: m2, value: "5", expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: typeMath, name: m3, value: "5", expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a3, expect: { shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0", diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+    - { do: submit, name: a3, expect: { shows: "[answer] ⟦⟧ [answer] ⟦⟧ [answer] ⟦⟧ 0 0 0", diagnostics: [{ level: error, marks: $a1 }, { level: error, marks: $a2.submittedResponses }, { level: error, marks: $a3.submittedResponses.m3 }] } }
+expectedFailures:
+    js:
+        ref: "#3736"
+        reason: "a warning at each answer instead of the error at the reference, and the second submission earns credit"
+        fails:
+            - "after the load: shows"
+            - 'no error at "$a1"'
+            - 'no error at "$a2.submittedResponses"'
+            - 'no error at "$a3.submittedResponses.m3"'
+            - 'unexpected warning doenet-w0069 at "<answer name=\"a1\"'
+            - 'unexpected warning doenet-w0069 at "<answer name=\"a2\"'
+            - 'unexpected warning doenet-w0069 at "<answer name=\"a3\"'
+            - "after step 6 (submit): shows"
+            - "after step 9 (submit): shows"
+    cells:
+        ref: "#3682"
+        reason: "no error, though the answers earn nothing"
+        fails:
+            - "after the load: shows"
+            - 'no error at "$a1"'
+            - 'no error at "$a2.submittedResponses"'
+            - 'no error at "$a3.submittedResponses.m3"'
+            - "after step 6 (submit): shows"
+            - "after step 9 (submit): shows"
+```
+
+### answer.display-digits-for-responses: a response read from the answer is shown with `displayDigitsForResponses`
+
+**Statement.** A number in a response read from the answer, current or submitted, as a reference,
+or in a `<math>` or `<number>` made from it, is shown to `displayDigitsForResponses` significant
+digits, 10 by default; the response itself, and what is compared, is as entered.
+
+```yaml case
+name: a response is shown to 10 digits by default, and to displayDigitsForResponses
+doenetML: |
+    <answer name="d"><mathInput name="md" />1.23456789</answer>
+    <answer name="s" displayDigitsForResponses="3"><mathInput name="ms" />1.23456789</answer>
+    <p><math extend="$d.currentResponse"/> <math extend="$d.submittedResponse"/> | <math extend="$s.currentResponse"/> <number extend="$s.currentResponse"/> $s.submittedResponse $s.creditAchieved</p>
+expect: { shows: "[answer] [answer] ＿ ＿ | ＿ ＿ ＿ 0" }
+steps:
+    - { do: typeMath, name: md, value: "1.23456789", expect: {} }
+    - { do: typeMath, name: ms, value: "1.23456789", expect: { shows: "[answer] [answer] 1.23456789 ＿ | 1.23 1.23 ＿ 0" } }
+    - { do: submit, name: d, expect: {} }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] 1.23456789 1.23456789 | 1.23 1.23 1.23 1" } }
+expectedFailures:
+    js:
+        ref: "#3210"
+        reason: "a number made from the blank current response is NaN, not a blank (VALUES-2.3)"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#2991"
+        reason: "displayDigitsForResponses is refused; a math made from a response shows a math's default digits"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"s\" displayDigitsForResponses='
+            - "after step 2 (typeMath): shows"
+            - "after step 4 (submit): shows"
+```
+
+### answer.extend-copy: an `extend` of an answer shares its submission; a `copy` is an answer of its own
+
+**Statement.** An `<answer extend>` is the same answer again (REFERENCES-1.9): it shows the same
+inputs, and shares their responses, its submissions, credit and `justSubmitted`, a submission of
+either being a submission of both. So it can't change what is graded: an input, an award or another
+response written in it is an error at load, as is a grading attribute (`weight`); a `<label>` and
+appearance attributes are allowed. A `copy` is an answer of its own (COPIES-1.1), with its own
+inputs, submissions and credit, and may write inputs and awards of its own; its responses are
+reached by its source's names (ANSWERS-1.2). A `copyWithState` is a copy starting from its source's
+state (COPIES-1.2). Each keeps its submissions through a reload.
+
+```yaml case
+name: an extend shares the answer's submission and a copy has its own, through a reload
+doenetML: |
+    <answer name="a1"><mathInput name="mi"/><award><when>$mi = x+y</when></award></answer>
+    <answer extend="$a1" name="a2" /> <answer copy="$a1" name="a3" />
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a1.justSubmitted $a2.justSubmitted $a3.justSubmitted | $a1.submittedResponse $a2.submittedResponse $a3.submittedResponse</p>
+expect: { shows: "[answer] [answer] [answer] 0 0 0 false false false | ＿ ＿ ＿" }
+steps:
+    - { do: typeMath, name: a2.mi, value: x+y, expect: {} }
+    - { do: submit, name: a2, expect: { shows: "[answer] [answer] [answer] 1 1 0 true true false | x + y x + y ＿" } }
+    - { do: typeMath, name: a3.mi, value: x, expect: {} }
+    - { do: submit, name: a3, expect: { shows: "[answer] [answer] [answer] 1 1 0 true true true | x + y x + y x" } }
+    - { do: reload, expect: { shows: "[answer] [answer] [answer] 1 1 0 true true true | x + y x + y x" } }
+expectedFailures:
+    js:
+        ref: "#3684"
+        reason: "the copy's submission is lost at the reload"
+        fails:
+            - "after step 5 (reload): shows"
+    cells:
+        ref: "#3015"
+        reason: "an extend or copy of an answer is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-banned at "<answer extend=\"$a1\" name=\"a2\" />'
+            - 'unexpected error cells-banned at "<answer copy=\"$a1\" name=\"a3\" />'
+            - 'after step 1 (typeMath): Error: "a2.mi" does not resolve: notFound'
+```
+
+```yaml case
+name: an extend can't write inputs, awards or weight; a label is allowed, and a copy writes its own
+doenetML: |
+    <answer name="ans"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
+    <answer name="e1" extend="$ans"><textInput/></answer>
+    <answer name="e2" extend="$ans" weight="2"/>
+    <answer name="e3" extend="$ans"><label>Again</label></answer>
+    <answer name="c" copy="$ans"><textInput name="ti"/><award credit="0.5"><when>$ti = a</when></award></answer>
+    <p>$c.creditAchieved $c.submittedResponses.mi $c.submittedResponses.ti</p>
+expect:
+    shows: "[answer] ⟦e0084⟧ ⟦e0083⟧ [answer] [answer] 0 ＿ ＿"
+    diagnostics:
+        - { level: error, marks: '<answer name="e1" extend="$ans"><textInput/></answer>', code: doenet-e0084 }
+        - { level: error, marks: '<answer name="e2" extend="$ans" weight="2"/>', code: doenet-e0083 }
+steps:
+    - do: typeText
+      name: c.ti
+      value: a
+      expect:
+          diagnostics:
+              - { level: error, marks: '<answer name="e1" extend="$ans"><textInput/></answer>', code: doenet-e0084 }
+              - { level: error, marks: '<answer name="e2" extend="$ans" weight="2"/>', code: doenet-e0083 }
+    - do: submit
+      name: c
+      expect:
+          shows: "[answer] ⟦e0084⟧ ⟦e0083⟧ [answer] [answer] 0.5 ＿ a"
+          diagnostics:
+              - { level: error, marks: '<answer name="e1" extend="$ans"><textInput/></answer>', code: doenet-e0084 }
+              - { level: error, marks: '<answer name="e2" extend="$ans" weight="2"/>', code: doenet-e0083 }
+expectedFailures:
+    js:
+        ref: "#2756"
+        reason: "the fields of a copy that writes content of its own name nothing (item 3)"
+        fails:
+            - 'unexpected warning doenet-w0104 at "$c.submittedResponses.mi'
+            - 'unexpected warning doenet-w0104 at "$c.submittedResponses.ti'
+            - "after step 2 (submit): shows"
+    cells:
+        ref: "#3015"
+        reason: "an extend or copy of an answer is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-banned at "<answer name=\"e3\" extend=\"$ans\"><label>'
+            - 'unexpected error cells-banned at "<answer name=\"c\" copy=\"$ans\"><textInput'
+            - 'after step 1 (typeText): Error: "c.ti" does not resolve: notFound'
+```
+
+```yaml case
+name: a copyWithState is an answer of its own, with its own credit
+doenetML: |
+    <answer name="ans"><mathInput name="mi" prefill="x"/><award><when>$mi = x</when></award></answer>
+    <answer name="ans2" copyWithState="$ans"><textInput name="ti"/><award credit="0.5"><when>$ti = a</when></award></answer>
+    <p>$ans.creditAchieved $ans2.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - { do: submit, name: ans, expect: { shows: "[answer] [answer] 1 0" } }
+    - { do: typeText, name: ans2.ti, value: a, expect: {} }
+    - { do: submit, name: ans2, expect: { shows: "[answer] [answer] 1 1" } }
+    - { do: reload, expect: { shows: "[answer] [answer] 1 1" } }
+expectedFailures:
+    js:
+        ref: "#3684"
+        reason: "the copyWithState's submission is lost at the reload"
+        fails:
+            - "after step 4 (reload): shows"
+    cells:
+        ref: "#3015"
+        reason: "a copyWithState of an answer is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-banned at "<answer name=\"ans2\" copyWithState=\"$ans\">'
+            - "after step 1 (submit): shows"
+            - 'after step 2 (typeText): Error: "ans2.ti" does not resolve: notFound'
+```
 
 ## D. Credit and choices
 
@@ -5161,17 +6581,17 @@ doenetML: |
     <mathInput name="mi1"/><mathInput name="mi2"/>
     <answer handGraded name="a"><mathInput name="mj"/><textInput name="tj"/></answer>
     <answer handGraded name="b"><considerAsResponses>$mi1$mi2</considerAsResponses></answer>
-    <p>$a.creditAchieved $a.numSubmissions | $b.creditAchieved $b.numSubmissions $b.submittedResponses</p>
-expect: { shows: "[] [] [answer] [answer] 0 0 | 0 0" }
+    <p>$a.creditAchieved $a.numSubmissions | $b.creditAchieved $b.numSubmissions $b.submittedResponses.mi1 $b.submittedResponses.mi2</p>
+expect: { shows: "[] [] [answer] [answer] 0 0 | 0 0 ＿ ＿" }
 steps:
     - { do: typeMath, name: mj, value: x, expect: {} }
     - { do: typeText, name: tj, value: hello, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[] [] [answer] [answer] 0 1 | 0 0" } }
+    - { do: submit, name: a, expect: { shows: "[] [] [answer] [answer] 0 1 | 0 0 ＿ ＿" } }
     - { do: typeMath, name: mi1, value: x, expect: {} }
     - { do: typeMath, name: mi2, value: a, expect: {} }
     - do: submit
       name: b
-      expect: { shows: "[x] [a] [answer] [answer] 0 1 | 0 1 x, a" }
+      expect: { shows: "[x] [a] [answer] [answer] 0 1 | 0 1 x a" }
 expectedFailures:
     cells:
         ref: "#3667"
@@ -5180,7 +6600,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"a\">'
             - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"b\">'
-            - 'after the load: unexpected error doenet-e0102 at "$b.submittedResponses"'
             - 'after step 1 (typeMath): Error: "mj" does not resolve: notFound'
 ```
 

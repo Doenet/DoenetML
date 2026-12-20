@@ -1227,6 +1227,13 @@ whose content is text).
 <p>Your response: $ans</p>
 ```
 
+```yaml expect
+expect: { shows: "[answer] Your response: ＿" }
+steps:
+    - { do: typeMath, name: ans, value: "3.14159265", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Your response: 3.1416" } }
+```
+
 
 
 The `displayDigitsForResponses` determines how many digits are displayed when 
@@ -1393,6 +1400,10 @@ and point <m>B</m> to the third quadrant.</p>
 <p><c>numResponses</c> = $ans2.numResponses</p>
 ```
 
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] numResponses = 3 Move point A to the first quadrant and point B to the third quadrant. [graph: point, point] [answer] numResponses = 4" }
+```
+
 The `numResponses` property of the named `<answer>{:dn}` renders 
 the number of user-inputs, or the number of distinct response components considered when awarding credit.
 
@@ -1413,26 +1424,13 @@ the number of user-inputs, or the number of distinct response components conside
 </answer>
 </p>
 
-<p><c>currentResponses</c> = $ans1.currentResponses</p>
-<p>Move point <m>A</m> to the first quadrant and 
-point <m>B</m> to the third quadrant.</p>
-<graph size="small">
-  <shortDescription>graph for moving points A and B</shortDescription>
-  <point name="A" labelIsName>(-4,0)</point>
-  <point name="B" labelIsName styleNumber="2">(4,0)</point>
-</graph>
+<p><c>currentResponses.input2</c> = $ans1.currentResponses.input2</p>
+```
 
-<p><answer name="ans2">
-  <award>
-    <when>
-      $A.x >= 0 and $A.y >= 0 and
-      $B.x <= 0 and $B.y <= 0
-    </when>
-  </award>
-</answer>
-</p>
-
-<p><c>currentResponses</c> = $ans2.currentResponses</p>
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] currentResponses.input2 = ＿" }
+steps:
+    - { do: typeMath, name: input2, value: "5", expect: { shows: "Enter three numbers greater than 1. [answer] currentResponses.input2 = 5" } }
 ```
 
 
@@ -1450,8 +1448,7 @@ A component with several values, such as a `<choiceInput selectMultiple>{:dn}` o
 the list, and `$ans.currentResponses.ci[2]` its second item.
 
 `currentResponse` (singular) is the response of an answer that has one response. With several,
-it is an error: write the record and a name instead. When the responses all have one type,
-`<list extend="$ans.currentResponses"/>{:dn}` makes them a list.
+it is an error: write the record and a name instead.
 
 Each response has a type: its input's type (a math for a `<mathInput>{:dn}`, a text for a
 `<textInput>{:dn}`, a list of maths for a `<mathInput list>{:dn}`), or the tag of the component it
@@ -1489,6 +1486,14 @@ error. Refer to one response by name, or to the input that gives it (`$mi` for a
 <p><c>numSubmittedResponses</c> = $ans1.numSubmittedResponses</p>
 ```
 
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] numSubmittedResponses = 0" }
+steps:
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] numSubmittedResponses = 3" } }
+    - { do: typeMath, name: input1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] numSubmittedResponses = 3" } }
+```
+
 In this example, the `numSubmittedResponses` property of the named `<answer>{:dn}` 
 renders the number of responses that have been submitted for the answer. Once the "Check Work" button 
 has been clicked, this number does not change (even if the values submitted do change). A null response 
@@ -1511,7 +1516,15 @@ also counts as a submitted response once the user has clicked the "Check Work" b
 </answer>
 </p>
 
-<p><c>submittedResponses</c> = $ans1.submittedResponses</p>
+<p><c>submittedResponses.input2</c> = $ans1.submittedResponses.input2</p>
+```
+
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] submittedResponses.input2 = ＿" }
+steps:
+    - { do: typeMath, name: input2, value: "5", expect: { shows: "Enter three numbers greater than 1. [answer] submittedResponses.input2 = ＿" } }
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] submittedResponses.input2 = 5" } }
+    - { do: typeMath, name: input2, value: "7", expect: { shows: "Enter three numbers greater than 1. [answer] submittedResponses.input2 = 5" } }
 ```
 
 
@@ -1521,9 +1534,9 @@ also counts as a submitted response once the user has clicked the "Check Work" b
 "Check Work" was last clicked. `submittedResponse` (singular) is the submitted response of an
 answer that has one response.
 
-Before "Check Work" is first clicked, each submitted response is blank (`＿`): `$ans1` and
-`$ans1.submittedResponses.input2` show `＿`, as does `submittedResponse` of an answer with one
-response, while `$ans1.submittedResponses` shows nothing. A blank is not equal to anything, so
+Before "Check Work" is first clicked, each submitted response is blank (`＿`):
+`$ans1.submittedResponses.input2` shows `＿`, as does `submittedResponse` of an answer with one
+response. A blank is not equal to anything, so
 `<boolean>$ans1.submittedResponses.input2 = 2</boolean>{:dn}` is `false` until a response is
 submitted; use [`<isBlank>{:dn}`](isBlank) to ask whether one has been.
 
@@ -1569,6 +1582,12 @@ submission of the answer, even if assignment settings or due dates modify the ac
 <p><c>responseHasBeenSubmitted</c> = $ans1.responseHasBeenSubmitted</p>
 ```
 
+```yaml expect
+expect: { shows: "[answer] responseHasBeenSubmitted = false" }
+steps:
+    - { do: submit, name: ans1, expect: { shows: "[answer] responseHasBeenSubmitted = true" } }
+```
+
 The `responseHasBeenSubmitted` property of a named `<answer>{:dn}` component returns "true" if the 
 user has clicked the "Check Work" button and "false" otherwise.
 
@@ -1580,6 +1599,14 @@ user has clicked the "Check Work" button and "false" otherwise.
   <answer name="ans1"><label>The ratio of a circle's circumference to its diameter is</label>pi</answer></p>
 
 <p><c>justSubmitted</c> = $ans1.justSubmitted</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] justSubmitted = false" }
+steps:
+    - { do: typeMath, name: ans1, value: pi, expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "[answer] justSubmitted = true" } }
+    - { do: typeMath, name: ans1, value: "3", expect: { shows: "[answer] justSubmitted = false" } }
 ```
 
 The `justSubmitted` property of a named `<answer>{:dn}` component returns "true" if the user 
@@ -1649,17 +1676,19 @@ It is only relevant when the `maxNumAttempts` attribute is used.
 
 ## Designating Responses
 When using the full logic of an `<award>{:dn}` tag, the expression inside the `<when>{:dn}`
-can refer to components outside the `<answer>{:dn}` tag.  However, in this case, Doenet cannot tell what 
-values should be considered the **response** of that answer.  When basing an answer on inputs outside the 
-`<answer>{:dn}` tag, you must indicate what values are to be used for the responses.   There are two ways 
+can refer to components outside the `<answer>{:dn}` tag.  However, in this case, Doenet cannot tell which 
+values should be considered the **response** of that answer.  When basing an answer on values outside the 
+`<answer>{:dn}` tag, you should indicate which values are to be used for the responses.   There are three ways 
 to tell Doenet that a value is a response: adding a 
-`referencesAreResponses` attribute to the `<award>{:dn}`, or adding a 
-`<considerAsResponses>{:dn}` child to the `<award>{:dn}`. 
+`referencesAreResponses` attribute to the `<award>{:dn}`, adding an `isResponse` attribute to a component
+written in the `<award>{:dn}`, or adding a 
+`<considerAsResponses>{:dn}` child to the `<answer>{:dn}`. 
 
 The **response** of an answer is what the user entered to be evaluated for credit.  For a typical answer, the response is what 
 the user entered in the blank or selected from a lists of choices.  Doenet always uses any input tag (e.g., `<mathInput/>{:dn}`, 
-`<textInput>{:dn}`, `<choiceInput/>{:dn}`) inside the `<answer>{:dn}` tag for the response.  Any other value referenced 
-inside a `<when>{:dn}` is not considered a response, by default.
+`<textInput>{:dn}`, `<choiceInput/>{:dn}`) inside the `<answer>{:dn}` tag, or naming it with `forAnswer`, for the response.
+An answer with no such input, and no values designated as responses, considers every value referenced
+inside its awards a response.
   
 Although answer responses do not affect the credit awarded, they are used for the data analytics and giving feedback to 
 instructors and authors.  They can also be referenced inside the DoenetML document to create dynamic content that depends 
@@ -1702,6 +1731,12 @@ See the examples below for how to use each of these methods to designate a respo
 
 <p>Submitted Response: $ans1.submittedResponses</p>
 ```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: submit, name: ans1, expect: { shows: "In the graph below, one curve represents a function f, and one curve represents its derivative. Click the derivative of the function to change its color. Then, click the button to check your work. [graph] [answer] Submitted Response: 1" } }
+```
 In this example, the `referencesAreResponses` attribute is used in the `<award>{:dn}` tag 
 to indicate that `$fPrime.styleNumber` is the **response** for this answer. 
 
@@ -1736,7 +1771,7 @@ is less than <m>$y</m>.</p>
     </award>
 </answer></p>
 
-<p>submittedResponses = $ans1.submittedResponses</p>
+<p>numResponses = $ans1.numResponses</p>
 
 <p><alert>With <tag>considerAsResponses</tag>:</alert></p>
 <p>
@@ -1749,11 +1784,18 @@ is less than <m>$y</m>.</p>
   <considerAsResponses>$P</considerAsResponses>
 </answer></p>
 
-<p>$ans2.submittedResponses</p>
+<p>submittedResponse = $ans2.submittedResponse</p>
+```
+
+```yaml expect
+expect: { shows: "Move the point such that the x-coordinate is greater than 2 and the y-coordinate is less than -1. [graph: point] Without considerAsResponses: [answer] numResponses = 4 With considerAsResponses: [answer] submittedResponse = ＿" }
+steps:
+    - { do: drag, name: P, to: [3, -2], expect: {} }
+    - { do: submit, name: ans2, expect: { shows: "Move the point such that the x-coordinate is greater than 2 and the y-coordinate is less than -1. [graph: point] Without considerAsResponses: [answer] numResponses = 4 With considerAsResponses: [answer] submittedResponse = (3,-2)" } }
 ```
 
 In this example, the `<considerAsResponses>{:dn}` tag is used to indicate that the 
-coordinates of point `$P` is the **response** for this answer. 
+coordinates of point `$P` are the **response** for this answer, its one response. 
 
 When the `<considerAsResponses>{:dn}` child is not included, all four values `$P.x`, `$P.y`, `$x`, and `$y` are considered responses, 
 which is not desirable in this case.
