@@ -1848,7 +1848,8 @@ negation true, so `x ∈ x` is false.
 
 **Status.** Known violations: #2830 (membership and containment still read a lone value as a set
 of one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`,
-`numSignErrorsMatched` makes `x = x` false).
+`numSignErrorsMatched` makes `x = x` false), #3757 (under `matchByExactPositions` a set is
+compared in order, on both cores).
 
 **Cases.**
 
