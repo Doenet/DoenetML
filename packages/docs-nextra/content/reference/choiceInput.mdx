@@ -537,7 +537,7 @@ document loads if any choice is a text, even one a `<repeat>{:dn}` makes later.
 
 
 ```doenet-editor-horiz
-<answer numAwardsCredited="2" matchPartial>
+<answer name="ans" numAwardsCredited="2" matchPartial>
   <choiceInput name="question1" selectMultiple>
     <label>Choose 2</label>
     <choice feedbackText="A is a bad choice">
@@ -552,12 +552,24 @@ document loads if any choice is a text, even one a `<repeat>{:dn}` makes later.
   </choiceInput>
 </answer>
 
-<p><c>feedbacks</c> = 
-  $question1.feedbacks
-</p>
+<p><c>feedbacks</c>:</p>
+$question1.feedbacks
 ```
 
-The `feedbacks` property should be copied in the document at the 
-location where feedback should appear based on the specified interactions.
+```yaml expect
+expect: { shows: "[answer] feedbacks:" }
+steps:
+    - { do: choose, name: question1, text: [B, C], expect: { shows: "[answer] feedbacks:" } }
+    - do: submit
+      name: ans
+      expect: { shows: "[answer] feedbacks: B is a good choice C is a good choice" }
+    - { do: choose, name: question1, text: [A, B], expect: {} }
+    - do: submit
+      name: ans
+      expect: { shows: "[answer] feedbacks: A is a bad choice B is a good choice" }
+```
+
+The `feedbacks` property should be referenced in the document at the 
+location where feedback should appear: it shows the feedback of the choices submitted.
 
 

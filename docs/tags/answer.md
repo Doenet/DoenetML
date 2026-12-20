@@ -192,7 +192,7 @@ references and typed components side by side are joined as written, a math's
 (`$x+<math>y</math>` is `x+y`), a text's (`$h there` is `hello there`, the space kept) or a
 boolean's (`not <boolean>false</boolean>` is `true`). A reference that resolves only as the
 document is built (to a component written after the answer) is read once it resolves. An answer
-may have several awards; each is compared on its own, with its `credit` (part D), and a shortcut
+may have several awards; each is compared on its own, with its `credit` (answer.credit), and a shortcut
 award and a written one are the same.
 
 ```yaml case
@@ -579,7 +579,7 @@ steps:
 
 **Statement.** `<choice>` children written in an answer, with no input written in it, are the
 choices of a `<choiceInput>` the answer adds (answer.added-input), and each choice's `credit` is
-the credit of choosing it (part D). The answer's `<label>` labels that input, and `$a.label` is the
+the credit of choosing it (answer.choice-credit). The answer's `<label>` labels that input, and `$a.label` is the
 label, as with any input the answer adds (ANSWERS-1.7); a `<shortDescription>` describes it.
 `selectMultiple`, `inline`, `shuffleOrder` and `preserveLastChoice` written on the answer are that
 input's (choiceInput.select-multiple, choiceInput.inline, choiceInput.shuffle). What
@@ -652,6 +652,43 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] 1" }
+```
+
+```yaml case
+name: shuffleOrder, preserveLastChoice and inline written on an answer with choices are its choice input's
+variants: [1, 2, 3]
+doenetML: |
+    <answer name="a" shuffleOrder preserveLastChoice inline>
+        <choice name="c1" credit="1">a</choice>
+        <choice name="c2">b</choice>
+        <choice name="c3">c</choice>
+        <choice name="c4">d</choice>
+        <choice name="c5">none of these</choice>
+    </answer>
+    <p>$a.shuffleOrder $a.preserveLastChoice $a.inline: $a.currentResponse $a.creditAchieved</p>
+expect: { shows: "[answer] true true true: ＿ 0" }
+steps:
+    - { do: choose, name: a, index: 5, expect: { shows: "[answer] true true true: none of these 0" } }
+    - { do: choose, name: a, text: a, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] true true true: a 1" } }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "inline on an answer is cells-unsupported-attribute, and shuffleOrder, preserveLastChoice and inline are no properties; the response is the choice's place (#3762)"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" shuffleOrder preserveLastChoice inline>'
+            - 'unexpected error cells-unknown-prop at "$a.shuffleOrder"'
+            - 'unexpected error cells-unknown-prop at "$a.preserveLastChoice"'
+            - 'unexpected error cells-unknown-prop at "$a.inline"'
+            - "after step 1 (choose) (variant 1): shows"
+            - "after step 3 (submit) (variant 1): shows"
+            - "after the load (variant 2): shows"
+            - "after step 1 (choose) (variant 2): shows"
+            - "after step 3 (submit) (variant 2): shows"
+            - "after the load (variant 3): shows"
+            - "after step 1 (choose) (variant 3): shows"
+            - "after step 3 (submit) (variant 3): shows"
 ```
 
 ### answer.when-condition: a `<when>` written in an answer, or in an award alone, is the award's condition
@@ -2958,7 +2995,9 @@ matches, times the award's `credit`:
   (ANSWERS-1.6).
 - **An interval** earns half for each end it matches when its brackets are the interval's (`(3,2)`
   earns 1/2 of `(1,2)`); one with other brackets, one whose ends are the award's swapped (`[2,1)`
-  against `[1,2)`), and a lone number earn nothing.
+  against `[1,2)`), and a lone number earn nothing. A tuple compared with an interval is read as an interval, as it is read as
+  a vector when compared with a vector, so `(2,1)` against the open interval `(1,2)` matches in no
+  place and earns nothing, whether it is typed as a tuple or an interval.
 - **A list of tuples, vectors or intervals** earns the part of its entries matched, each entry
   compared whole: partial credit and `unorderedCompare` don't reach inside an entry.
 - **Conditions joined with `and`** earn the mean of their parts' credit, each part its own partial
@@ -4206,6 +4245,26 @@ expectedFailures:
             - 'after step 8 (submit): no warning at "unorderedCompare'
 ```
 
+```yaml case
+name: a tuple against an interval is read as an interval, and matches by place
+doenetML: |
+    <mathInput name="resp"/>
+    <answer name="i"><award matchPartial><when>$resp = <math createIntervals>(1,2)</math></when></award></answer>
+    <p>$i.creditAchieved</p>
+expect: { shows: "[] [answer] 0" }
+steps:
+    - { do: typeMath, name: resp, value: "(2,1)", expect: {} }
+    - { do: submit, name: i, expect: { shows: "[(2,1)] [answer] 0" } }
+    - { do: typeMath, name: resp, value: "(3,2)", expect: {} }
+    - { do: submit, name: i, expect: { shows: "[(3,2)] [answer] 0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3772"
+        reason: "(2,1) earns half of the open interval (1,2)"
+        fails:
+            - "after step 2 (submit): shows"
+```
+
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
 
 **Statement.** An answer's `splitSymbols` and `parseScientificNotation` say how the text written in
@@ -5035,6 +5094,33 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 3 (submit): shows"
+```
+
+```yaml case
+name: a function marked isResponse is the response, recorded as its formula
+doenetML: |
+    <mathInput name="userFormula"/>
+    <setup><function name="userFunction">$userFormula</function></setup>
+    <answer name="a"><award><when><function extend="$userFunction" isResponse /> = <function>x^2</function></when></award></answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[] [answer] 0" }
+steps:
+    - { do: typeMath, name: userFormula, value: x^2, expect: { shows: "[x^2] [answer] 0" } }
+    - { do: submit, name: a, expect: { shows: "[x^2] [answer] 1", references: [{ ref: $a.submittedResponse, value: x^2 }] } }
+    - { do: typeMath, name: userFormula, value: 3x^2, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3x^2] [answer] 0", references: [{ ref: $a.submittedResponse, value: 3x^2 }] } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused on a function, so the response is a blank, and the credit follows before a submission (#3009)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<function extend=\"$userFunction\" isResponse />'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (submit): shows"
+            - "after step 2 (submit): $a.submittedResponse is"
+            - "after step 4 (submit): shows"
+            - "after step 4 (submit): $a.submittedResponse is"
 ```
 
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
@@ -6146,7 +6232,1163 @@ expectedFailures:
 
 ## D. Credit and choices
 
-The statements of part D (#3664) go here.
+How an answer's credit is computed from its awards and its choices. That credit records the last
+submission is ANSWERS-1.1's, and that nothing entered earns nothing, ANSWERS-1.9's; how an award
+compares a response, and a credit computed from the responses, are part B's (`answer.compare`,
+`answer.match-partial`, `answer.credit-formula`). What is the answer's own is stated here: an
+award's and a choice's `credit`, how the credits of several awards make the answer's,
+`numAwardsCredited`, a choice answer's credit and what its submission records, `creditByAttempt`,
+`disableWrongChoices`, `colorInputsSeparately` and how the credit is shown. What a `<choiceInput>`
+and its `<choice>`s do on their own (choosing, `selectMultiple`, `shuffleOrder`) is the
+`<choiceInput>` spec's ([choiceInput.md](choiceInput.md)); the feedback an award or a choice gives
+is the `<feedback>` spec's ([feedback.md](feedback.md)).
+
+### answer.credit: an award's or a choice's `credit` is a number from 0 to 1, full credit when not written
+
+**Statement.** An award's `credit` is the credit it gives when the answer uses it, 1 when it isn't
+written; a choice's `credit` is the credit of choosing it, 0 when it isn't written. `$aw.credit` and
+`$c.credit` are that credit as a number from 0 to 1: one written below 0 is 0, one above 1 is 1, and
+one that isn't a number or is blank is 0, with the diagnostics `answer.credit-formula` states;
+a credit computed from the responses is `answer.credit-formula`'s too. A boolean is a
+credit too, 1 when true and 0 when false: `true`, a `<boolean>`, a boolean expression or a
+`<booleanInput>`, with no diagnostic. A credit written as a reference or an expression follows what
+it reads (ATTRIBUTES-1.2, ATTRIBUTES-1.3), and a write to `$aw.credit` or `$c.credit`, by an
+`<updateValue>` or an input bound to it, changes it (PROPERTIES-1.2) and sets it as a number from 0 to 1, whatever type the write
+gives (ACTIONS-1.3). A submission gives the credit as it is then (ANSWERS-1.1).
+
+```yaml case
+name: an award's and a choice's credit are numbers from 0 to 1
+doenetML: |
+    <answer name="a">
+      <award name="aw1" credit="2"><when>true</when></award>
+      <award name="aw2" credit="-1"><when>true</when></award>
+      <award name="aw4" credit="0.4"><when>true</when></award>
+      <award name="aw5"><when>true</when></award>
+    </answer>
+    <answer name="b"><award name="aw3" credit="abc"><when>true</when></award></answer>
+    <choiceInput>
+      <choice name="c1" credit="2">a</choice>
+      <choice name="c2" credit="-1">b</choice>
+      <choice name="c3" credit="0.4">c</choice>
+      <choice name="c4">d</choice>
+    </choiceInput>
+    <p>$aw1.credit, $aw2.credit, $aw3.credit, $aw4.credit, $aw5.credit, $c1.credit, $c2.credit, $c3.credit, $c4.credit</p>
+expect:
+    shows: "[answer] [answer] [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
+    diagnostics:
+        - { level: warning, marks: credit="abc" }
+expectedFailures:
+    js:
+        ref: "#3733"
+        reason: "no warning at a credit that isn't a number"
+        fails:
+            - 'no warning at "credit=\"abc\"'
+    cells:
+        ref: "#3734"
+        reason: "the answer with credit=\"abc\" is refused, so its award's credit is a blank, with no warning"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "credit=\"abc\"'
+            - 'unexpected error cells-bad-attribute-value at "<answer name=\"b\">'
+```
+
+```yaml case
+name: a credit follows what it reads, and a write sets it, from 0 to 1
+doenetML: |
+    <mathInput name="mi" prefill="0.5"/>
+    <answer name="ans"><mathInput name="x"/><award name="aw1" credit="$mi"><when>true</when></award></answer>
+    <answer name="ans2"><mathInput name="y"/><award name="aw2"><when>true</when></award></answer>
+    <updateValue name="uv1" target="$aw2.credit" newValue="2"/>
+    <updateValue name="uv2" target="$aw2.credit" newValue="0.3"/>
+    <choiceInput><choice name="c">a</choice></choiceInput>
+    <mathInput name="bind" bindValueTo="$c.credit"/>
+    <p>$aw1.credit, $aw2.credit, $c.credit</p>
+expect: { shows: "[0.5] [answer] [answer] [] [0] 0.5, 1, 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { shows: "[3] [answer] [answer] [] [0] 1, 1, 0" } }
+    - { do: typeMath, name: mi, value: "0.2", expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 1, 0" } }
+    - { do: click, name: uv2, expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 0.3, 0" } }
+    - { do: click, name: uv1, expect: { shows: "[0.2] [answer] [answer] [] [0] 0.2, 1, 0" } }
+    - { do: typeMath, name: bind, value: "4", expect: { shows: "[0.2] [answer] [answer] [] [1] 0.2, 1, 1" } }
+    - { do: typeMath, name: bind, value: "0.5", expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 1, 0.5" } }
+    - { do: typeMath, name: x, value: "1", expect: {} }
+    - { do: submit, name: ans, expect: { references: [{ ref: $ans.creditAchieved, value: 0.2 }] } }
+    - { do: click, name: uv2, expect: { shows: "[0.2] [answer] [answer] [] [0.5] 0.2, 0.3, 0.5" } }
+    - { do: typeMath, name: y, value: "1", expect: {} }
+    - { do: submit, name: ans2, expect: { references: [{ ref: $ans2.creditAchieved, value: 0.3 }] } }
+expectedFailures:
+    cells:
+        ref: "#3758"
+        reason: "a write to an award's credit changes nothing, with a warning, and a choice's credit written through a bound input is lost at a reload"
+        fails:
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue='
+            - "after step 3 (click): shows"
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue='
+            - "after step 9 (click): shows"
+            - "after step 11 (submit): $ans2.creditAchieved is"
+            - "after a save and reload"
+```
+
+```yaml case
+principle: ACTIONS-1.3
+name: a credit is written as a number, whatever type the write gives
+doenetML: |
+    <answer name="ans"><mathInput name="x"/><award name="aw"><when>true</when></award></answer>
+    <updateValue name="uv0" target="$aw.credit" newValue="0"/>
+    <updateValue name="uvBool" target="$aw.credit" newValue="1" type="boolean"/>
+    <choiceInput><choice name="c">a</choice></choiceInput>
+    <updateValue name="uvText" target="$c.credit" newValue="0.25" type="text"/>
+    <p>$aw.credit, $c.credit</p>
+expect:
+    shows: "[answer] [] 1, 0"
+    diagnostics:
+        - { level: error, marks: type="boolean" }
+        - { level: error, marks: type="text" }
+steps:
+    - { do: click, name: uv0, expect: { shows: "[answer] [] 0, 0", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
+    - { do: click, name: uvBool, expect: { shows: "[answer] [] 1, 0", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
+    - { do: click, name: uvText, expect: { shows: "[answer] [] 1, 0.25", diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
+    - { do: typeMath, name: x, value: "1", expect: { diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
+    - { do: submit, name: ans, expect: { references: [{ ref: $ans.creditAchieved, value: 1 }], diagnostics: [{ level: error, marks: type="boolean" }, { level: error, marks: type="text" }] } }
+expectedFailures:
+    cells:
+        ref: "#3758"
+        reason: "a write to an award's credit changes nothing, with a warning; the text 0.25 written to a choice's credit makes it 1, lost at a reload; no error at a type that disagrees"
+        fails:
+            - 'no error at "type=\"boolean\"'
+            - 'no error at "type=\"text\"'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv0\" target=\"$aw.credit\" newValue='
+            - "after step 1 (click): shows"
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue='
+            - "after step 3 (click): shows"
+            - "after a save and reload"
+```
+
+```yaml case
+name: a boolean credit is 1 when true and 0 when false
+doenetML: |
+    <boolean name="t">true</boolean><boolean name="f">false</boolean><number name="n">3</number>
+    <booleanInput name="bi" prefill="true"/>
+    <answer name="a1"><award credit="$t"><when>true</when></award></answer>
+    <answer name="a2"><award credit="$f"><when>true</when></award></answer>
+    <answer name="a3"><award credit="$n > 2"><when>true</when></award></answer>
+    <answer name="a4"><award credit="$t and not $f"><when>true</when></award></answer>
+    <answer name="a5"><award credit="true"><when>true</when></award></answer>
+    <answer name="a6"><award credit="$bi"><when>true</when></award></answer>
+    <answer name="a7"><choiceInput name="ci"><choice credit="$t">yes</choice><choice credit="$f">no</choice></choiceInput></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved $a5.creditAchieved $a6.creditAchieved $a7.creditAchieved</p>
+expect: { shows: "true false 3 [true] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0" }
+steps:
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: {} }
+    - { do: submit, name: a5, expect: {} }
+    - { do: submit, name: a6, expect: { shows: "true false 3 [true] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 1 0" } }
+    - { do: setBoolean, name: bi, value: false, expect: {} }
+    - { do: submit, name: a6, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 0" } }
+    - { do: choose, name: ci, text: "yes", expect: {} }
+    - { do: submit, name: a7, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 1" } }
+    - { do: choose, name: ci, text: "no", expect: {} }
+    - { do: submit, name: a7, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 0" } }
+expectedFailures:
+    cells:
+        ref: "#3759"
+        reason: "a boolean credit is a type-mix warning, a boolean expression NaN; credit shows before a submission (#3009)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected warning doenet-w0203 at "$t"'
+            - 'unexpected warning doenet-w0203 at "$f"'
+            - "after step 6 (submit): shows"
+            - "after step 8 (submit): shows"
+            - "after step 10 (submit): shows"
+            - "after step 12 (submit): shows"
+```
+
+```yaml case
+name: a credit from a comparison with a value that can change
+doenetML: |
+    <textInput name="animal" prefill="cat"/>
+    <answer name="a">
+      <choiceInput name="ci">
+        <choice credit="$animal=cat">meow</choice>
+        <choice credit="$animal=dog">woof</choice>
+      </choiceInput>
+    </answer>
+    <answer name="b" type="text">
+      <award credit="$animal=cat"><text>meow</text></award>
+      <award credit="$animal=dog"><text>woof</text></award>
+    </answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[cat] [answer] [answer] 0 0" }
+steps:
+    - { do: choose, name: ci, text: meow, expect: {} }
+    - { do: typeText, name: b, value: meow, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[cat] [answer] [answer] 1 1" } }
+    - { do: choose, name: ci, text: woof, expect: {} }
+    - { do: typeText, name: b, value: woof, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[cat] [answer] [answer] 0 0" } }
+    - { do: typeText, name: animal, value: dog, expect: { shows: "[dog] [answer] [answer] 0 0" } }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[dog] [answer] [answer] 1 1" } }
+    - { do: choose, name: ci, text: meow, expect: {} }
+    - { do: typeText, name: b, value: meow, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[dog] [answer] [answer] 0 0" } }
+expectedFailures:
+    cells:
+        ref: "#3759"
+        reason: "a boolean expression as a credit is NaN on an award and 0 on a choice"
+        fails:
+            - "after the load: shows"
+            - "after step 4 (submit): shows"
+            - "after step 8 (submit): shows"
+            - "after step 9 (typeText): shows"
+            - "after step 11 (submit): shows"
+            - "after step 15 (submit): shows"
+```
+
+### answer.awards-credited: the answer's credit is the largest credit of its awards that hold, or the sum of `numAwardsCredited` of them
+
+**Statement.** At a submission, an award holds when its condition is true of the responses (part B).
+By default the answer uses one award, the one that holds with the largest credit, the first written
+among equals, and its credit is the answer's. With `numAwardsCredited="n"` it uses up to `n` of them,
+the largest credits first, and its credit is their sum, at most 1: credits that add up to 1, such as
+six of `1/6`, give full credit. An award with `matchPartial` holds for the part of its condition
+that is true, and its credit is that fraction of its `credit` (`answer.match-partial`). An award with
+`credit="0"` that holds is used, when a place is left among the `n`, and gives nothing. `$aw.awarded`
+is true for the awards the last submission used, and `$aw` written bare is `$aw.awarded`
+(REFERENCES-1.3). Whether or not the answer used it, `$aw.fractionSatisfied` is the part of the
+award's condition that held at the last submission (1 or 0 without `matchPartial`), and
+`$aw.creditAchieved` that part of its credit; before a submission both are 0. `numAwardsCredited` may be a reference, read at the submission.
+
+```yaml case
+name: numAwardsCredited read from an input, 1 using the largest credit and more adding up the largest, at most 1
+doenetML: |
+    <mathInput name="nAwards" prefill="1"/><mathInput name="combined" prefill="1"/>
+    <mathInput name="mi1"/><mathInput name="mi2"/>
+    <answer numAwardsCredited="$nAwards" name="a">
+      <award name="g1" credit="0.4" referencesAreResponses="$mi1"><when>$mi1 > 3</when></award>
+      <award name="g2" credit="0.4" referencesAreResponses="$mi2"><when>$mi2 > 3</when></award>
+      <award name="d" credit="$combined"><when>$mi1 > 3 and $mi2 > 3 and $mi1 != $mi2</when></award>
+      <award name="n1" credit="0"><when><isNumber>$mi1</isNumber></when></award>
+      <award name="n2" credit="0"><when>isnumber($mi2)</when></award>
+    </answer>
+    <p>$a.creditAchieved: $g1 $g2 $d $n1 $n2</p>
+expect: { shows: "[1] [1] [] [] [answer] 0: false false false false false" }
+steps:
+    - { do: typeMath, name: mi2, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[1] [1] [] [1] [answer] 0: false false false false true" } }
+    - { do: typeMath, name: mi1, value: "0", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[1] [1] [0] [1] [answer] 0: false false false true false" } }
+    - { do: typeMath, name: nAwards, value: "3", expect: { shows: "[3] [1] [0] [1] [answer] 0: false false false true false" } }
+    - { do: submit, name: a, expect: { shows: "[3] [1] [0] [1] [answer] 0: false false false true true" } }
+    - { do: typeMath, name: mi1, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [1] [4] [1] [answer] 0.4: true false false true true" } }
+    - { do: typeMath, name: nAwards, value: "1", expect: { shows: "[1] [1] [4] [1] [answer] 0.4: true false false true true" } }
+    - { do: submit, name: a, expect: { shows: "[1] [1] [4] [1] [answer] 0.4: true false false false false" } }
+    - { do: typeMath, name: mi2, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[1] [1] [4] [4] [answer] 0.4: true false false false false" } }
+    - { do: typeMath, name: nAwards, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [1] [4] [4] [answer] 0.8: true true false true false" } }
+    - { do: typeMath, name: mi2, value: "5", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [1] [4] [5] [answer] 1: true true true false false" } }
+    - { do: typeMath, name: nAwards, value: "1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[1] [1] [4] [5] [answer] 1: false false true false false" } }
+    - { do: typeMath, name: combined, value: "0.2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[1] [0.2] [4] [5] [answer] 0.4: true false false false false" } }
+    - { do: typeMath, name: nAwards, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[2] [0.2] [4] [5] [answer] 0.8: true true false false false" } }
+    - { do: typeMath, name: nAwards, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [0.2] [4] [5] [answer] 1: true true true false false" } }
+expectedFailures:
+    cells:
+        ref: "#3760"
+        reason: "numAwardsCredited given by reference makes the answer cells-unsupported"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer numAwardsCredited=\"$nAwards\" name=\"a\">'
+            - "after step 2 (submit): Error: the"
+```
+
+```yaml case
+name: by default one award, the largest credit, the first written among equals
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><award name="g1" credit="0.5"><when>$mi > 0</when></award><award name="g2" credit="0.5"><when>$mi > 1</when></award><award name="g3" credit="0.3"><when>$mi > 2</when></award></answer>
+    <answer name="b"><mathInput name="mj"/><award name="h3" credit="0.3"><when>$mj > 2</when></award><award name="h2" credit="0.5"><when>$mj > 1</when></award><award name="h1" credit="0.5"><when>$mj > 0</when></award></answer>
+    <p>$a.creditAchieved: $g1 $g2 $g3 | $b.creditAchieved: $h1 $h2 $h3</p>
+expect: { shows: "[answer] [answer] 0: false false false | 0: false false false" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: typeMath, name: mj, value: "3", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0.5: true false false | 0.5: false true false" } }
+expectedFailures:
+    cells:
+        ref: "#3761"
+        reason: "a used award of credit 0.5 shows false"
+        fails:
+            - "after step 4 (submit): shows"
+```
+
+```yaml case
+name: three awards credited from nine, the largest first
+doenetML: |
+    <mathInput name="mi1"/><mathInput name="mi2"/><mathInput name="mi3"/>
+    <answer numAwardsCredited="3" name="a">
+      <award credit="0.2" referencesAreResponses="$mi1"><when>$mi1 > 0</when></award>
+      <award credit="0.2" referencesAreResponses="$mi2"><when>$mi2 > 0</when></award>
+      <award credit="0.2" referencesAreResponses="$mi3"><when>$mi3 > 0</when></award>
+      <award credit="0.1"><when>$mi1 > $mi2</when></award>
+      <award credit="0.1"><when>$mi1 > $mi3</when></award>
+      <award credit="0.1"><when>$mi2 > $mi3</when></award>
+      <award credit="0.35"><when>$mi1 + $mi2 > 5</when></award>
+      <award credit="0.35"><when>$mi1 + $mi3 > 5</when></award>
+      <award credit="0.35"><when>$mi2 + $mi3 > 5</when></award>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[] [] [] [answer] 0" }
+steps:
+    - { do: typeMath, name: mi1, value: "-5", expect: {} }
+    - { do: typeMath, name: mi2, value: "-4", expect: {} }
+    - { do: typeMath, name: mi3, value: "-5", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[-5] [-4] [-5] [answer] 0.1" } }
+    - { do: typeMath, name: mi1, value: "-3", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[-3] [-4] [-5] [answer] 0.3" } }
+    - { do: typeMath, name: mi1, value: "8", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[8] [-4] [-5] [answer] 0.4" } }
+    - { do: typeMath, name: mi2, value: "-2", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[8] [-2] [-5] [answer] 0.65" } }
+    - { do: typeMath, name: mi2, value: "9", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[8] [9] [-5] [answer] 0.75" } }
+    - { do: typeMath, name: mi2, value: "11", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[8] [11] [-5] [answer] 0.9" } }
+    - { do: typeMath, name: mi3, value: "-1", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[8] [11] [-1] [answer] 1" } }
+```
+
+```yaml case
+name: numAwardsCredited larger than the number of awards adds up every award that holds
+doenetML: |
+    <answer name="a" numAwardsCredited="5"><mathInput name="mi"/><award credit="0.3"><when>$mi > 0</when></award><award credit="0.4"><when>$mi > 1</when></award></answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.7" } }
+    - { do: typeMath, name: mi, value: "0.5", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.3" } }
+```
+
+```yaml case
+name: credits that add up to 1 give full credit
+doenetML: |
+    <booleanInput name="b1"/><booleanInput name="b2"/><booleanInput name="b3"/>
+    <booleanInput name="b4"/><booleanInput name="b5"/><booleanInput name="b6"/>
+    <answer name="a" numAwardsCredited="6">
+      <award credit="1/6"><when>$b1</when></award>
+      <award credit="1/6"><when>$b2</when></award>
+      <award credit="1/6"><when>$b3</when></award>
+      <award credit="1/6"><when>$b4</when></award>
+      <award credit="1/6"><when>$b5</when></award>
+      <award credit="1/6"><when>$b6</when></award>
+    </answer>
+expect: {}
+steps:
+    - { do: setBoolean, name: b1, value: true, expect: {} }
+    - { do: setBoolean, name: b2, value: true, expect: {} }
+    - { do: setBoolean, name: b3, value: true, expect: {} }
+    - { do: setBoolean, name: b4, value: true, expect: {} }
+    - { do: setBoolean, name: b5, value: true, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.8333333333333334 }] } }
+    - { do: setBoolean, name: b6, value: true, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+```
+
+```yaml case
+name: awards of credit 0 that hold are used while places are left
+doenetML: |
+    <mathInput name="mi1"/><mathInput name="mi2"/><mathInput name="mi3"/>
+    <answer numAwardsCredited="3" name="a">
+      <award name="right" referencesAreResponses="$mi1 $mi2 $mi3" matchPartial><when>$mi1=x and $mi2=y and $mi3=z</when></award>
+      <award credit="0" name="none"><when>$mi1!=x and $mi2!=y and $mi3!=z</when></award>
+      <award credit="0" name="xw"><when>$mi2=x or $mi3=x</when></award>
+      <award credit="0" name="yw"><when>$mi1=y or $mi3=y</when></award>
+      <award credit="0" name="zw"><when>$mi1=z or $mi2=z</when></award>
+    </answer>
+    <p name="p">$a.creditAchieved: $right $none $xw $yw $zw</p>
+expect: { shows: "[] [] [] [answer] 0: false false false false false" }
+steps:
+    - { do: typeMath, name: mi1, value: z, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[z] [] [] [answer] 0: false true false false true" } }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.3333333333333333 }] } }
+    - { do: typeMath, name: mi3, value: x, expect: { showsOf: [{ name: p, shows: "0.333: true false false false true" }] } }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0.333: true false true false true" }] } }
+    - { do: typeMath, name: mi1, value: y, expect: {} }
+    - { do: typeMath, name: mi2, value: z, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0: false true true true false" }] } }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: typeMath, name: mi3, value: z, expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1: true false false false false" }] } }
+expectedFailures:
+    cells:
+        ref: "#3761"
+        reason: "a matchPartial award that partly holds isn't awarded, nor one of credit 0 (#3718)"
+        fails:
+            - "after step 2 (submit): shows"
+            - "after step 5 (typeMath): p shows"
+            - "after step 6 (submit): p shows"
+            - "after step 9 (submit): p shows"
+```
+
+```yaml case
+name: an award holding a math and one with a condition on a point, both credited
+doenetML: |
+    <graph><point name="P"/></graph>
+    <answer numAwardsCredited="2" name="a">
+      <mathInput name="mi"/>
+      <award credit="0.6"><math>x^2</math></award>
+      <award credit="0.4" referencesAreResponses="$P.x"><when>$P.x > 0</when></award>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[graph] [answer] 0" }
+steps:
+    - { do: typeMath, name: mi, value: x^2, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[graph] [answer] 0.6" } }
+    - { do: drag, name: P, to: [2, -7], expect: {} }
+    - { do: submit, name: a, expect: { shows: "[graph] [answer] 1" } }
+    - { do: typeMath, name: mi, value: y^2, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[graph] [answer] 0.4" } }
+```
+
+```yaml case
+name: each award records what it earned at the last submission, whether or not the answer used it
+doenetML: |
+    <answer name="a">
+      <mathInput name="mi"/>
+      <award name="aw1"><when>$mi > 1</when></award>
+      <award name="aw2" credit="0.5"><when>$mi > 0</when></award>
+      <award name="aw3" credit="0.4" matchPartial><when>$mi > 0 and $mi > 5</when></award>
+    </answer>
+    <p>$a.creditAchieved: $aw1 $aw2 $aw3 | $aw1.creditAchieved $aw2.creditAchieved $aw3.creditAchieved | $aw1.fractionSatisfied $aw2.fractionSatisfied $aw3.fractionSatisfied</p>
+expect: { shows: "[answer] 0: false false false | 0 0 0 | 0 0 0" }
+steps:
+    - { do: typeMath, name: mi, value: "3", expect: { shows: "[answer] 0: false false false | 0 0 0 | 0 0 0" } }
+    - { do: submit, name: a, expect: { shows: "[answer] 1: true false false | 1 0.5 0.2 | 1 1 0.5" } }
+    - { do: typeMath, name: mi, value: "0.5", expect: { shows: "[answer] 1: true false false | 1 0.5 0.2 | 1 1 0.5" } }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.5: false true false | 0 0.5 0.2 | 0 1 0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3761"
+        reason: "an award has no creditAchieved, and a used award of credit 0.5 shows false"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unknown-prop at "$aw1.creditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$aw2.creditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$aw3.creditAchieved"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (submit): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (submit): shows"
+```
+
+### answer.choice-credit: a choice answer gives the credit of the choice chosen
+
+**Statement.** An answer holding a `<choiceInput>` with no award, written in it or made from its
+`<choice>` children (answer.choices), gives at a submission the credit of the choice chosen (its
+`credit`, answer.credit), whatever order the choices are shown in, and 0 with none chosen. A credit
+that follows a value, such as a choice made by a repeat whose credit reads an input, is read at the
+submission. With `selectMultiple`, the right choices are those whose credit is 1 (a credit above 1
+counts as 1): the answer gives 1 when exactly the right choices are chosen, and 0 otherwise; with
+`matchPartial`, written on the answer or the choice input, it gives the right choices chosen over the
+choices that are right or chosen. With none chosen it gives 0, with or without `matchPartial`, even
+where no choice is right: nothing entered earns nothing (ANSWERS-1.9). An answer with an award of its own compares as its awards do,
+and its choices' credits give nothing: a `credit` written on one of its choices is a warning at it
+(DIAGNOSTICS-2.8). An award may compare the choice input's value with a choice's text.
+
+```yaml case
+name: the choices of a choice input written in the answer give their credit
+doenetML: |
+    <answer name="a">
+      <choiceInput name="ci">
+        <choice credit="0.5">cat</choice>
+        <choice credit="1">dog</choice>
+        <choice>monkey</choice>
+      </choiceInput>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+    - { do: choose, name: ci, text: dog, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+    - { do: choose, name: ci, text: monkey, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+    - { do: choose, name: ci, text: cat, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
+```
+
+```yaml case
+name: a shuffled choice gives its credit wherever it is shown
+variants: [1, 2, 3]
+doenetML: |
+    <answer name="a" shuffleOrder>
+      <choice credit="0.5">cat</choice>
+      <choice credit="1">dog</choice>
+      <choice>monkey</choice>
+      <choice>rabbit</choice>
+      <choice>squirrel</choice>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: choose, name: a, text: dog, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+    - { do: choose, name: a, text: monkey, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
+    - { do: choose, name: a, text: cat, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3690"
+        reason: "the choices are drawn in written order but chosen by the shuffled one"
+        fails:
+            - "after step 2 (submit) (variant 1): shows"
+            - "after step 6 (submit) (variant 1): shows"
+            - "after step 2 (submit) (variant 2): shows"
+            - "after step 6 (submit) (variant 2): shows"
+            - "after step 2 (submit) (variant 3): shows"
+            - "after step 4 (submit) (variant 3): shows"
+            - "after step 6 (submit) (variant 3): shows"
+```
+
+```yaml case
+name: a choice's credit above 1 counts as 1, and below 0 as 0
+doenetML: |
+    <answer name="a">
+      <choiceInput name="ci"><choice credit="2">cat</choice><choice credit="-1">dog</choice><choice>monkey</choice></choiceInput>
+    </answer>
+    <answer name="m">
+      <choiceInput name="cm" selectMultiple><choice credit="2">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput>
+    </answer>
+    <p>$a.creditAchieved $m.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - { do: choose, name: ci, text: cat, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] [answer] 1 0" } }
+    - { do: choose, name: ci, text: dog, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] [answer] 0 0" } }
+    - { do: choose, name: cm, text: [dog], expect: {} }
+    - { do: submit, name: m, expect: { shows: "[answer] [answer] 0 0" } }
+    - { do: choose, name: cm, text: [cat, dog], expect: {} }
+    - { do: submit, name: m, expect: { shows: "[answer] [answer] 0 1" } }
+    - { do: choose, name: cm, text: [cat, dog, monkey], expect: {} }
+    - { do: submit, name: m, expect: { shows: "[answer] [answer] 0 0" } }
+```
+
+```yaml case
+name: with selectMultiple, exactly the right choices give 1, and with matchPartial a share
+doenetML: |
+    <answer name="a">
+      <choiceInput name="ca" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput>
+    </answer>
+    <answer name="b">
+      <choiceInput name="cb" selectMultiple matchPartial><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput>
+    </answer>
+    <answer name="c" matchPartial>
+      <choiceInput name="cc" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice></choiceInput>
+    </answer>
+    <answer name="d" selectMultiple matchPartial>
+      <choice credit="1">cat</choice><choice credit="1">dog</choice><choice>monkey</choice>
+    </answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
+steps:
+    - { do: choose, name: ca, text: [dog], expect: {} }
+    - { do: choose, name: cb, text: [dog], expect: {} }
+    - { do: choose, name: cc, text: [dog], expect: {} }
+    - { do: choose, name: d, text: [dog], expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "0 0.5 0.5 0.5" }] } }
+    - { do: choose, name: ca, text: [cat, dog], expect: {} }
+    - { do: choose, name: cb, text: [cat, dog], expect: {} }
+    - { do: choose, name: cc, text: [cat, dog], expect: {} }
+    - { do: choose, name: d, text: [cat, dog], expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "1 1 1 1" }] } }
+    - { do: choose, name: ca, text: [cat, dog, monkey], expect: {} }
+    - { do: choose, name: cb, text: [cat, dog, monkey], expect: {} }
+    - { do: choose, name: cc, text: [cat, dog, monkey], expect: {} }
+    - { do: choose, name: d, text: [cat, dog, monkey], expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "0 0.667 0.667 0.667" }] } }
+    - { do: choose, name: ca, text: [dog, monkey], expect: {} }
+    - { do: choose, name: cb, text: [dog, monkey], expect: {} }
+    - { do: choose, name: cc, text: [dog, monkey], expect: {} }
+    - { do: choose, name: d, text: [dog, monkey], expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "0 0.333 0.333 0.333" }] } }
+    - { do: choose, name: d, text: [monkey], expect: {} }
+    - { do: submit, name: d, expect: { showsOf: [{ name: p, shows: "0 0.333 0.333 0" }] } }
+```
+
+```yaml case
+name: with selectMultiple, none chosen gives 0, even where no choice is right
+doenetML: |
+    <answer name="a"><choiceInput name="ca" selectMultiple><choice credit="1">cat</choice><choice>dog</choice></choiceInput></answer>
+    <answer name="b"><choiceInput name="cb" selectMultiple><choice>cat</choice><choice>dog</choice></choiceInput></answer>
+    <answer name="c"><choiceInput name="cc" selectMultiple matchPartial><choice>cat</choice><choice>dog</choice></choiceInput></answer>
+    <p name="p">$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] 0 0 0" }
+steps:
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "0 0 0" }] } }
+    - { do: choose, name: ca, text: [cat], expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "1 0 0" }] } }
+    - { do: choose, name: ca, text: [], expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "0 0 0" }] } }
+expectedFailures:
+    js:
+        ref: "#3774"
+        reason: "with no right choice, nothing chosen gives 1"
+        fails:
+            - "after step 3 (submit): p shows"
+            - "after step 5 (submit): p shows"
+            - "after step 7 (submit): p shows"
+```
+
+```yaml case
+name: a choice's credit that follows an input is read at the submission
+doenetML: |
+    <mathInput name="catCredit" prefill="0.3"/>
+    <textInput name="last" prefill="bird"/>
+    <answer name="a">
+      <choiceInput name="ci">
+        <choice credit="$catCredit">cat</choice>
+        <choice credit="1">dog</choice>
+        <choice>monkey</choice>
+        <choice>$last</choice>
+      </choiceInput>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[0.3] [bird] [answer] 0" }
+steps:
+    - { do: choose, name: ci, text: cat, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[0.3] [bird] [answer] 0.3" } }
+    - { do: typeMath, name: catCredit, value: "0.4", expect: { shows: "[0.4] [bird] [answer] 0.3" } }
+    - { do: submit, name: a, expect: { shows: "[0.4] [bird] [answer] 0.4" } }
+    - { do: choose, name: ci, text: bird, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[0.4] [bird] [answer] 0" } }
+    - { do: typeText, name: last, value: mouse, expect: {} }
+    - { do: choose, name: ci, text: mouse, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[0.4] [mouse] [answer] 0" } }
+    - { do: typeMath, name: catCredit, value: "0.2", expect: {} }
+    - { do: choose, name: ci, text: cat, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[0.2] [mouse] [answer] 0.2" } }
+expectedFailures:
+    cells:
+        ref: "#3009"
+        reason: "the credit follows the choice's credit before a submission"
+        fails:
+            - "after step 3 (typeMath): shows"
+```
+
+```yaml case
+name: choices a repeat makes give the credit each one reads
+variants: [1, 2]
+doenetML: |
+    <mathInput name="num" prefill="3"/>
+    <answer name="a">
+      <choiceInput name="ci" shuffleOrder>
+        <repeatForSequence from="0" to="$num-1" valueName="m">
+          <choice credit="$m/($num-1)">Get <number displayDigits="3">$m/($num-1)</number></choice>
+        </repeatForSequence>
+      </choiceInput>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[3] [answer] 0" }
+steps:
+    - { do: choose, name: ci, text: Get 1, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [answer] 1" } }
+    - { do: choose, name: ci, text: Get 0.5, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [answer] 0.5" } }
+    - { do: typeMath, name: num, value: "4", expect: {} }
+    - { do: choose, name: ci, text: Get 0.667, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[4] [answer] 0.667" } }
+    - { do: choose, name: ci, text: Get 0, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[4] [answer] 0" } }
+expectedFailures:
+    cells:
+        ref: "#3694"
+        reason: "a repeat among the choices is cells-unsupported"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'after step 1 (choose) (variant 1): Error: "ci"'
+            - "after the load (variant 2): shows"
+            - 'after step 1 (choose) (variant 2): Error: "ci"'
+```
+
+```yaml case
+name: an award of the answer compares the choice input's value, and the choices' credits give nothing, a warning
+doenetML: |
+    <answer name="a">
+      <choiceInput name="ci">
+        <choice name="ca">cat</choice>
+        <choice credit="1">dog</choice>
+        <choice>monkey</choice>
+      </choiceInput>
+      <award><when>$ci = $ca.text</when></award>
+    </answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0", diagnostics: [{ level: warning, marks: credit="1" }] }
+steps:
+    - { do: choose, name: ci, text: dog, expect: { diagnostics: [{ level: warning, marks: credit="1" }] } }
+    - { do: submit, name: a, expect: { shows: "[answer] 0", diagnostics: [{ level: warning, marks: credit="1" }] } }
+    - { do: choose, name: ci, text: cat, expect: { diagnostics: [{ level: warning, marks: credit="1" }] } }
+    - { do: submit, name: a, expect: { shows: "[answer] 1", diagnostics: [{ level: warning, marks: credit="1" }] } }
+expectedFailures:
+    js:
+        ref: "#3771"
+        reason: "no warning at the choice's credit"
+        fails:
+            - 'no warning at "credit=\"1\"'
+    cells:
+        ref: "#3754"
+        reason: "an answer holding a choice input and an award is refused"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "credit=\"1\"'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'after step 1 (choose): Error: "ci"'
+```
+
+```yaml case
+name: an award may compare a choice input written outside the answer
+doenetML: |
+    <problem>
+      <choiceInput name="ci"><choice>1</choice><choice>2</choice><choice>3</choice><choice>4</choice></choiceInput>
+      <answer name="a"><award><when>$ci.selectedValue = 4</when></award></answer>
+      <p>$a.creditAchieved</p>
+    </problem>
+expect: {}
+steps:
+    - { do: choose, name: ci, text: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: choose, name: ci, text: "3", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
+### answer.choice-response: a choice answer's response is the text of the choice chosen
+
+**Statement.** A choice answer has one response, its choice input (ANSWERS-1.2): the text of the
+choice chosen, a blank with none chosen (#3722); with `selectMultiple`, the list of the texts
+chosen, which shows nothing with none chosen (VALUES-1.2).
+`$a.currentResponse` follows the choice, and a submission records it as `$a.submittedResponse`,
+kept until the next submission and through a reload.
+
+```yaml case
+name: the response is the choice chosen, recorded at each submission, through a reload
+doenetML: |
+    <answer name="a">
+      <choice credit="0.5">cat</choice>
+      <choice credit="1">dog</choice>
+      <choice>monkey</choice>
+    </answer>
+    <p>$a.currentResponse|$a.submittedResponse|$a.creditAchieved</p>
+expect: { shows: "[answer] ＿|＿|0" }
+steps:
+    - { do: submit, name: a, expect: { shows: "[answer] ＿|＿|0" } }
+    - { do: choose, name: a, text: dog, expect: { shows: "[answer] dog|＿|0" } }
+    - { do: submit, name: a, expect: { shows: "[answer] dog|dog|1" } }
+    - { do: choose, name: a, text: monkey, expect: { shows: "[answer] monkey|dog|1" } }
+    - { do: submit, name: a, expect: { shows: "[answer] monkey|monkey|0" } }
+    - { do: reload, expect: { shows: "[answer] monkey|monkey|0" } }
+    - { do: choose, name: a, text: cat, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] cat|cat|0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3762"
+        reason: "the response is the place of the choice, 0 before a submission"
+        fails:
+            - "after the load: shows"
+            - "after step 2 (choose): shows"
+            - "after step 3 (submit): shows"
+            - "after step 4 (choose): shows"
+            - "after step 5 (submit): shows"
+            - "after step 6 (reload): shows"
+            - "after step 8 (submit): shows"
+```
+
+```yaml case
+name: with selectMultiple the response is the list of choices chosen
+doenetML: |
+    <answer name="a">
+      <choiceInput name="ci" selectMultiple>
+        <choice credit="1">cat</choice>
+        <choice credit="1">dog</choice>
+        <choice>monkey</choice>
+      </choiceInput>
+    </answer>
+    <p>$a.currentResponse|$a.submittedResponse|$a.submittedResponses.ci|$a.creditAchieved</p>
+expect: { shows: "[answer] |＿|＿|0" }
+steps:
+    - { do: choose, name: ci, text: [cat, monkey], expect: { shows: "[answer] cat, monkey|＿|＿|0" } }
+    - { do: submit, name: a, expect: { shows: "[answer] cat, monkey|cat, monkey|cat, monkey|0" } }
+    - { do: choose, name: ci, text: [cat, dog], expect: { shows: "[answer] cat, dog|cat, monkey|cat, monkey|0" } }
+    - { do: submit, name: a, expect: { shows: "[answer] cat, dog|cat, dog|cat, dog|1" } }
+expectedFailures:
+    js:
+        ref: "#3747"
+        reason: "the list response shows nothing before the first submission"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (choose): shows"
+    cells:
+        ref: "#3762"
+        reason: "the response is the place of the first choice chosen (#3691)"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (choose): shows"
+            - "after step 2 (submit): shows"
+            - "after step 3 (choose): shows"
+            - "after step 4 (submit): shows"
+```
+
+### answer.credit-by-attempt: `creditByAttempt` lowers the credit after incorrect submissions
+
+**Statement.** `creditByAttempt` is a list of factors, one per attempt (`"1 0.8 0.7"`). The credit a
+submission gives is multiplied by the factor of the attempt it is, counting only incorrect
+submissions before it: the first factor until an incorrect submission, the second after one, and so
+on, the last one for every attempt after the list. A submission is incorrect when its response earns
+less than full credit before the factor, partial credit included; one that earns full credit
+doesn't count, even where the factor lowered what it gave, so a correct response submitted again
+keeps its credit. With `disableAfterCorrect`, the answer is disabled
+after a correct submission, whatever factor its credit took (answer.disable-after-correct).
+
+```yaml case
+name: each incorrect submission lowers the credit of the next, and a correct one again keeps it
+doenetML: <answer name="ans" creditByAttempt="1 0.8 0.7">x</answer><p>$ans.creditAchieved $ans.numSubmissions</p>
+expect: { shows: "[answer] 0 0" }
+steps:
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 1 1" } }
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 1 2" } }
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0 3" } }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0.8 4" } }
+    - { do: typeMath, name: ans, value: z, expect: {} }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0.8 5" } }
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0 6" } }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0.7 7" } }
+    - { do: typeMath, name: ans, value: z, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0 8" } }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0.7 9" } }
+    - { do: reload, expect: { shows: "[answer] 0.7 9" } }
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: {} }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0.7 11" } }
+expectedFailures:
+    cells:
+        ref: "#3760"
+        reason: "creditByAttempt is cells-unsupported-attribute: the credit is never lowered"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" creditByAttempt=\"1 0.8 0.7\">'
+            - "after step 2 (submit): shows"
+            - "after step 5 (submit): shows"
+            - "after step 7 (submit): shows"
+            - "after step 9 (submit): shows"
+            - "after step 12 (submit): shows"
+            - "after step 14 (submit): shows"
+            - "after step 16 (submit): shows"
+            - "after step 18 (submit): shows"
+            - "after step 20 (submit): shows"
+            - "after step 21 (reload): shows"
+            - "after step 25 (submit): shows"
+```
+
+```yaml case
+name: a partial credit is lowered by the factor too, and counts as an incorrect submission
+doenetML: <answer name="a" creditByAttempt="1 0.5"><mathInput name="mi"/><award>x</award><award credit="0.5">y</award></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
+    - { do: typeMath, name: mi, value: z, expect: {} }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.25" } }
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3760"
+        reason: "creditByAttempt is cells-unsupported-attribute: the credit is never lowered"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"a\" creditByAttempt=\"1 0.5\">'
+            - "after step 2 (submit): shows"
+            - "after step 5 (submit): shows"
+            - "after step 7 (submit): shows"
+```
+
+```yaml case
+name: with disableAfterCorrect, a correct submission at a lowered credit disables the answer
+doenetML: <answer name="ans" disableAfterCorrect creditByAttempt="1 0.8 0.7">x</answer><p>$ans.creditAchieved $ans.disabled</p>
+expect: { shows: "[answer] 0 false" }
+steps:
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0 false" } }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0.8 true" } }
+expectedFailures:
+    cells:
+        ref: "#3760"
+        reason: "creditByAttempt is cells-unsupported-attribute, and so is disableAfterCorrect (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" disableAfterCorrect creditByAttempt=\"1 0.8 0.7\">'
+            - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+```
+
+### answer.disable-wrong-choices: `disableWrongChoices` disables each choice submitted for less than full credit
+
+**Statement.** With `disableWrongChoices`, a choice submitted for less than full credit is disabled
+(`$c.disabled`) from that submission on, and can't be chosen again (choiceInput.choice-disabled);
+a choice whose credit isn't a number counts as 0. A choice submitted for full credit, and a
+submission with none chosen, disable nothing.
+
+```yaml case
+name: a choice submitted for less than full credit is disabled
+doenetML: |
+    <answer name="ans" disableWrongChoices>
+      <choice name="cA">A</choice>
+      <choice name="cB" credit="1">B</choice>
+      <choice name="cC" credit="0.5">C</choice>
+    </answer>
+    <p>$ans.creditAchieved: $cA.disabled $cB.disabled $cC.disabled</p>
+expect: { shows: "[answer] 0: false false false" }
+steps:
+    - { do: submit, name: ans, expect: { shows: "[answer] 0: false false false" } }
+    - { do: choose, name: ans, text: B, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 1: false false false" } }
+    - { do: choose, name: ans, text: A, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0: true false false" } }
+    - { do: choose, name: ans, text: B, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 1: true false false" } }
+    - { do: choose, name: ans, text: C, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0.5: true false true" } }
+    - { do: reload, expect: { shows: "[answer] 0.5: true false true" } }
+    - { do: choose, name: ans, text: A, expect: { shows: "[answer] 0.5: true false true" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] 0.5: true false true" } }
+expectedFailures:
+    js:
+        ref: "#3724"
+        reason: "choosing the disabled choice chooses it"
+        fails:
+            - "after step 12 (submit): shows"
+    cells:
+        ref: "#3760"
+        reason: "disableWrongChoices is cells-unsupported-attribute; a choice has no disabled property (#3693)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"ans\" disableWrongChoices>'
+            - 'unexpected error cells-unknown-prop at "$cA.disabled"'
+            - 'unexpected error cells-unknown-prop at "$cB.disabled"'
+            - 'unexpected error cells-unknown-prop at "$cC.disabled"'
+            - "after step 1 (submit): shows"
+            - "after step 3 (submit): shows"
+            - "after step 5 (submit): shows"
+            - "after step 7 (submit): shows"
+            - "after step 9 (submit): shows"
+            - "after step 10 (reload): shows"
+            - "after step 11 (choose): shows"
+            - "after step 12 (submit): shows"
+```
+
+```yaml case
+name: a choice whose credit isn't a number is a wrong choice
+doenetML: |
+    <answer name="ans" disableWrongChoices>
+      <choice name="cA" credit="abc">A</choice>
+      <choice name="cB" credit="1">B</choice>
+    </answer>
+    <p>$ans.creditAchieved: $cA.disabled $cB.disabled</p>
+expect:
+    shows: "[answer] 0: false false"
+    diagnostics:
+        - { level: warning, marks: credit="abc" }
+steps:
+    - { do: choose, name: ans, text: A, expect: {} }
+    - do: submit
+      name: ans
+      expect:
+          shows: "[answer] 0: true false"
+          diagnostics:
+              - { level: warning, marks: credit="abc" }
+expectedFailures:
+    js:
+        ref: "#3733"
+        reason: "no warning at a credit that isn't a number"
+        fails:
+            - 'no warning at "credit=\"abc\"'
+    cells:
+        ref: "#3760"
+        reason: "the answer with credit=\"abc\" is refused (#3734); disableWrongChoices is cells-unsupported-attribute"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "credit=\"abc\"'
+            - 'unexpected error cells-bad-attribute-value at "<answer name=\"ans\" disableWrongChoices>'
+            - 'unexpected error cells-unknown-prop at "$cA.disabled"'
+            - 'unexpected error cells-unknown-prop at "$cB.disabled"'
+            - 'after step 1 (choose): Error: "ans"'
+```
+
+### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
+
+**Statement.** With `colorInputsSeparately`, each input of the answer is colored by the credit of the
+awards that read it, not by the answer's credit: the credit of the award used that reads it, over the
+largest credit an award reading it could give (an award's credit taken at most 1, a `matchPartial`
+award's fraction satisfied). An input no award reads is colored by the answer's credit. Without it,
+every input is colored by the answer's credit. It changes no credit. How an input is colored is not a
+property, so no case reads it yet (`a correctness display`); the cases check the answer's credit.
+
+```yaml case
+name: colorInputsSeparately changes no credit
+doenetML: |
+    <mathInput name="mi1" forAnswer="$ans"/>
+    <mathInput name="mi2" forAnswer="$ans"/>
+    <choiceInput name="ci" forAnswer="$ans"><choice>A</choice><choice>B</choice></choiceInput>
+    <answer name="ans" numAwardsCredited="3" colorInputsSeparately>
+      <award credit="0.4"><when>$mi1 = x</when></award>
+      <award credit="0.2"><when>$mi1 = x^2</when></award>
+      <award credit="0.3"><when>$mi2 = y</when></award>
+      <award credit="0.3"><when>$ci = B</when></award>
+    </answer>
+    <p>$ans.creditAchieved</p>
+expect: { shows: "[] [] [] [answer] 0" }
+steps:
+    - { do: typeMath, name: mi1, value: x^2, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: choose, name: ci, text: B, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[x^2] [y] [B] [answer] 0.8" } }
+    - { do: typeMath, name: mi1, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[x] [y] [B] [answer] 1" } }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "forAnswer on a choice input is cells-unsupported-attribute"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" forAnswer=\"$ans\">'
+            - "after step 4 (submit): shows"
+            - "after step 6 (submit): shows"
+```
+
+### answer.resubmit: a check-work button submits what is entered, even when it is the last submission
+
+**Statement.** While `justSubmitted` is true, nothing has changed since the submission and there is
+no check-work button to press (answer.just-submitted). Once the reader changes a response,
+`justSubmitted` is false, and changing it back to what was submitted doesn't make it true again.
+The check-work button then submits what is entered, even when it equals the last submission: it is
+a submission like any other, recorded, counted in `$a.numSubmissions` and as an attempt
+(answer.max-attempts). A container's check-work button (answer.check-work) submits each answer in
+it whose `justSubmitted` is false, one whose response equals its last submission included, and
+leaves an answer whose `justSubmitted` is still true as it is.
+
+```yaml case
+name: a response changed and changed back is submitted again, and counts as an attempt
+doenetML: <answer name="a" maxNumAttempts="3">x</answer><p>$a.numSubmissions $a.numAttemptsLeft $a.justSubmitted $a.creditAchieved</p>
+expect: { shows: "[answer] 0 3 false 0" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1 2 true 1" } }
+    - { do: typeMath, name: a, value: y, expect: { shows: "[answer] 1 2 false 1" } }
+    - { do: typeMath, name: a, value: x, expect: { shows: "[answer] 1 2 false 1" } }
+    - { do: submit, name: a, expect: { shows: "[answer] 2 1 true 1" } }
+```
+
+```yaml case
+name: a container's button submits an answer changed and changed back, and not one left as submitted
+doenetML: |
+    <section name="s" sectionWideCheckWork>
+        <answer name="a">x</answer> <answer name="b">y</answer>
+    </section>
+    <p>$a.numSubmissions $b.numSubmissions $a.justSubmitted $b.justSubmitted</p>
+expect: { shows: "[answer] [answer] 0 0 false false" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: typeMath, name: b, value: y, expect: {} }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] 1 1 true true" } }
+    - { do: typeMath, name: a, value: z, expect: {} }
+    - { do: typeMath, name: a, value: x, expect: { shows: "[answer] [answer] 1 1 false true" } }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] 2 1 true true" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 3 (submit): Error: the"
+```
+
+### answer.credit-display: `$a.creditAchieved` is shown to `displayDigitsForCreditAchieved` digits
+
+**Statement.** `$a.creditAchieved` is the credit at full precision, shown to 3 significant digits,
+or to `displayDigitsForCreditAchieved`. `$a.displayDigitsForCreditAchieved` and
+`$a.numAwardsCredited` are the attributes' values (PROPERTIES-2.1).
+
+```yaml case
+name: the credit is shown to 3 digits, or to displayDigitsForCreditAchieved
+doenetML: |
+    <answer name="d"><mathInput name="mi1"/><award>x</award><award credit="1/3">y</award></answer>
+    <answer name="l" displayDigitsForCreditAchieved="8" numAwardsCredited="2"><mathInput name="mi2"/><award>x</award><award credit="1/3">y</award></answer>
+    <p name="p">$d.creditAchieved $l.creditAchieved $l.displayDigitsForCreditAchieved $d.displayDigitsForCreditAchieved $d.numAwardsCredited $l.numAwardsCredited</p>
+expect: { shows: "[answer] [answer] 0 0 8 3 1 2" }
+steps:
+    - { do: typeMath, name: mi1, value: y, expect: {} }
+    - { do: typeMath, name: mi2, value: y, expect: {} }
+    - { do: submit, name: d, expect: {} }
+    - do: submit
+      name: l
+      expect:
+          shows: "[answer] [answer] 0.333 0.33333333 8 3 1 2"
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+expectedFailures:
+    cells:
+        ref: "#3760"
+        reason: "displayDigitsForCreditAchieved is cells-unsupported-attribute, and neither it nor numAwardsCredited is a property"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"l\" displayDigitsForCreditAchieved=\"8\" numAwardsCredited=\"2\">'
+            - 'unexpected error cells-unknown-prop at "$l.displayDigitsForCreditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$d.displayDigitsForCreditAchieved"'
+            - 'unexpected error cells-unknown-prop at "$d.numAwardsCredited"'
+            - 'unexpected error cells-unknown-prop at "$l.numAwardsCredited"'
+            - "after step 4 (submit): shows"
+```
 
 ## E. Attempts, correctness display, check work and the label
 

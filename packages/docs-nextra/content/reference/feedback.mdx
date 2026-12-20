@@ -39,6 +39,16 @@ with the `feedbackCodes` attribute on [`<award>{:dn}`](award#attribute-example-f
 </feedback>
 ```
 
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeText, name: ans, value: hi, expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Your response hi is incorrect." } }
+    - { do: typeText, name: ans, value: hello there, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer]" } }
+```
+
+
 
 
 The `condition` for triggering the `<feedback>{:dn}` consists of a boolean 
@@ -77,10 +87,22 @@ No feedback is provided if the user answers the question correctly.
 </feedback>
 ```
 
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: ans, text: dog, expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Ruff" } }
+    - { do: choose, name: ans, text: cat, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Meow" } }
+    - { do: choose, name: ans, text: cow, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Moo" } }
+```
+
+
 
 
 The `<feedback>{:dn}` provided to the user is tied to the `<choice>{:dn}` 
-selected within an `<answer>{:dn}`.
+selected within an `<answer>{:dn}`: it appears once that choice is submitted.
 
 
 
@@ -107,6 +129,16 @@ selected within an `<answer>{:dn}`.
 
 $ans.feedbacks
 ```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: ans, text: cat, expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Meow" } }
+    - { do: choose, name: ans, text: cow, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Moo" } }
+```
+
 
 
 
@@ -151,6 +183,18 @@ Below the `<answer>{:dn}` block, the feedback text is rendered to the viewer wit
 </feedback>
 ```
 
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: ans, value: "2,3", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Can 6 also be divided by 1?" } }
+    - { do: typeMath, name: ans, value: "6,1", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Can 6 also be divided by 2?" } }
+    - { do: typeMath, name: ans, value: "6,3,2,1", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Nice work! That's all of the factors!" } }
+```
+
+
 
 
 Individualized feedback is provided to specific responses by referencing named awards in the `condition`.
@@ -169,6 +213,16 @@ Individualized feedback is provided to specific responses by referencing named a
   This is not a 2
 </feedback>
 ```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: ans, value: "3", expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] This is not a 2" } }
+    - { do: typeMath, name: ans, value: "2", expect: { shows: "[answer] This is not a 2" } }
+    - { do: submit, name: ans, expect: { shows: "[answer]" } }
+```
+
 
 
 
@@ -197,6 +251,19 @@ The `condition` attribute specifies the boolean condition necessary for renderin
 </feedback> 
 
 ```
+
+```yaml expect
+expect: { shows: "[answer] []" }
+steps:
+    - { do: typeMath, name: ans, value: y, expect: { shows: "[answer] []" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] You answered the question! []" } }
+    - { do: editMath, name: mi, value: x, expect: { shows: "[answer] You answered the question! [x]" } }
+    - do: typeMath
+      name: mi
+      value: x
+      expect: { shows: "[answer] You answered the question! [x] You typed something!" }
+```
+
 
 
 

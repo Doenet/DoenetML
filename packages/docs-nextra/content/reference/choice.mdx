@@ -139,11 +139,21 @@ an `<answer>{:dn}`. Partial credit may also be assigned with the `credit` attrib
   $ans.feedbacks
 ```
 
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: ans, text: "6", expect: { shows: "[answer]" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] Great job!" } }
+    - { do: choose, name: ans, text: "4", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] 4 is equal to 4" } }
+```
 
 
-Use the `feedbackText` attribute  to directly define short feedback 
+
+Use the `feedbackText` attribute to directly define short feedback 
 corresponding to individual `<choice>{:dn}` selections within the `<choice>{:dn}` definition. 
-To render the feedback to the student, copy the `feedbacks` property of the named `<answer>{:dn}`.
+It is shown once the choice is submitted.
+To render the feedback to the student, reference the `feedbacks` property of the named `<answer>{:dn}`.
 
 
 
@@ -325,7 +335,7 @@ a choice is currently selected.
 
 
 ```doenet-editor-horiz
-<answer>
+<answer name="ans">
   <label>Pick the correct choice</label>
   <choice name="c1" credit="1">A</choice>
   <choice>B</choice>
@@ -333,9 +343,19 @@ a choice is currently selected.
 <p>First choice, <c>submitted</c> = $c1.submitted</p>
 ```
 
+```yaml expect
+expect: { shows: "[answer] First choice, submitted = false" }
+steps:
+    - { do: choose, name: ans, text: A, expect: { shows: "[answer] First choice, submitted = false" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] First choice, submitted = true" } }
+    - { do: choose, name: ans, text: B, expect: { shows: "[answer] First choice, submitted = true" } }
+    - { do: submit, name: ans, expect: { shows: "[answer] First choice, submitted = false" } }
+```
+
 
 
 The `submitted` property renders the boolean value corresponding to 
-whether a choice has been submitted as a response.
+whether a choice has been submitted as a response: choosing it changes nothing until the answer
+is submitted.
 
 

@@ -10,7 +10,8 @@ is always a choice of a choice input, so it is stated here, as `choiceInput.choi
 
 What exists only in an answer is the `<answer>` spec's ([answer.md](answer.md)): a choice's
 `credit`, `disableWrongChoices`, credit with `selectMultiple` (`matchPartial`), and what a choice
-answer's submission records (part D). An answer with `<choice>` children makes the choice input
+answer's submission records (`answer.choice-credit`, `answer.disable-wrong-choices`,
+`answer.choice-response`). An answer with `<choice>` children makes the choice input
 for them (`answer.choices`), and what is said here holds of it.
 
 What every input shares is stated by the principles, and checked there, with choice inputs among
@@ -434,6 +435,40 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a shuffle of ten choices shows each choice once, in an order other than the written one
+variants: [1, 2, 3, 4, 5]
+doenetML: |
+    <choiceInput name="ci" shuffleOrder>
+      <choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice>
+      <choice>f</choice><choice>g</choice><choice>h</choice><choice>i</choice><choice>j</choice>
+    </choiceInput>
+    <p name="p"><sort>$ci.choiceTexts</sort> | $ci.numChoices | <boolean>$ci.choiceTexts[1] = a and $ci.choiceTexts[2] = b and $ci.choiceTexts[3] = c and $ci.choiceTexts[4] = d and $ci.choiceTexts[5] = e and $ci.choiceTexts[6] = f and $ci.choiceTexts[7] = g and $ci.choiceTexts[8] = h and $ci.choiceTexts[9] = i and $ci.choiceTexts[10] = j</boolean></p>
+expect: { shows: "[] a, b, c, d, e, f, g, h, i, j | 10 | false" }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "choiceTexts and numChoices are not properties"
+        fails:
+            - "after the load (variant 1): shows"
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts"'
+            - 'unexpected error cells-unknown-prop at "$ci.numChoices"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[1]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[2]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[3]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[4]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[5]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[6]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[7]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[8]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[9]"'
+            - 'unexpected error cells-unknown-prop at "$ci.choiceTexts[10]"'
+            - "after the load (variant 2): shows"
+            - "after the load (variant 3): shows"
+            - "after the load (variant 4): shows"
+            - "after the load (variant 5): shows"
+```
+
+```yaml case
 name: preserveLastChoice keeps the last choice last
 variants: [1, 2, 3]
 doenetML: |
@@ -487,8 +522,10 @@ an `n` that names no choice chooses none. A `<choice preSelect>` starts chosen i
 over `preselectChoice`; of several, in an input that chooses one, the first as shown, and with
 `selectMultiple`, every one (#3725). What is ignored is a warning at the ignored attribute
 (DIAGNOSTICS-2.8): a `preselectChoice` a `preSelect` wins over, a `preSelect` after the first shown in
-an input that chooses one, and a `preselectChoice` naming no choice, which does nothing (an info
-instead where its value can change, DIAGNOSTICS-2.2). What starts
+an input that chooses one, a `preselectChoice` or `preSelect` in an input with `bindValueTo`, whose
+binding decides what is chosen (choiceInput.bind), and a `preselectChoice` naming no choice, which
+does nothing: a warning where the DoenetML fixes its value, an info instead where its value can
+change, while it names no choice (DIAGNOSTICS-2.2). What starts
 chosen isn't an entry: `valueChanged` is `false`
 until the reader chooses (INTERACTION-1.8). The reader's choice replaces it, and a reload keeps the
 reader's choice (SAVING-2.1).
@@ -635,6 +672,72 @@ expectedFailures:
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): no warning at "preselectChoice=\"5\""'
             - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" preselectChoice=\"5\">'
+```
+
+```yaml case
+name: preselectChoice from a value that can change, naming no choice, is an info
+doenetML: |
+    <mathInput name="n" prefill="7"/>
+    <choiceInput name="e" preselectChoice="$n"><choice>cat</choice><choice>dog</choice></choiceInput>
+    <p name="p">$e.selectedIndex</p>
+expect:
+    shows: "[7] [] ＿"
+    diagnostics:
+        - { level: info, marks: preselectChoice="$n" }
+expectedFailures:
+    js:
+        ref: "#3727"
+        reason: "selectedIndex is 7 though nothing is chosen, and no info (#3750)"
+        fails:
+            - "after the load: shows"
+            - 'no info at "preselectChoice=\"$n\"'
+    cells:
+        ref: "#2995"
+        reason: "preselectChoice is an unsupported attribute: an error box, and no info"
+        fails:
+            - "after the load: shows"
+            - 'no info at "preselectChoice=\"$n\"'
+            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" preselectChoice=\"$n\"><choice>cat</'
+```
+
+```yaml case
+name: with bindValueTo, the binding decides, and a preselectChoice or preSelect is a warning
+doenetML: |
+    <textInput name="t" prefill="dog"/>
+    <choiceInput name="e" bindValueTo="$t" preselectChoice="1"><choice>cat</choice><choice>dog</choice></choiceInput>
+    <choiceInput name="f" bindValueTo="$t"><choice preSelect>cat</choice><choice>dog</choice></choiceInput>
+expect:
+    shows: "[dog] [dog] [dog]"
+    diagnostics:
+        - { level: warning, marks: preselectChoice="1" }
+        - { level: warning, marks: preSelect }
+steps:
+    - do: choose
+      name: e
+      text: cat
+      expect:
+          shows: "[cat] [cat] [cat]"
+          diagnostics:
+              - { level: warning, marks: preselectChoice="1" }
+              - { level: warning, marks: preSelect }
+expectedFailures:
+    js:
+        ref: "#3750"
+        reason: "no warning at the ignored preselectChoice or preSelect"
+        fails:
+            - 'no warning at "preselectChoice=\"1\"'
+            - 'no warning at "preSelect"'
+    cells:
+        ref: "#2995"
+        reason: "bindValueTo and preselectChoice are unsupported attributes, and preSelect too (#3693)"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "preselectChoice=\"1\"'
+            - 'no warning at "preSelect"'
+            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"e\" bindValueTo=\"$t\" preselectChoice='
+            - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"f\" bindValueTo=\"$t\"><choice '
+            - 'unexpected error cells-unsupported-attribute at "<choice preSelect>cat</choice>"'
+            - "after step 1 (choose): shows"
 ```
 
 ```yaml case
