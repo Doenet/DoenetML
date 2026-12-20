@@ -157,3 +157,16 @@ fn a_name_inside_a_repeat_is_reached_only_through_it() {
         "{ids:?}"
     );
 }
+
+// A name after a repeat with no index reaches nothing it makes
+// (REPEATS-1.2), so an instance's id stays its iteration's however many
+// iterations there are, and a rebuild to one does not rename it.
+#[test]
+fn an_instance_keeps_its_id_when_its_repeat_has_one_iteration() {
+    let doc = load(
+        r#"<repeatForSequence name="r" length="1"><math name="mi">x</math></repeatForSequence>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(html_ids_of(&root, "math"), ["r:1"]);
+}

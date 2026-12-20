@@ -269,8 +269,10 @@ impl View {
         } else {
             self.before = Some(BTreeMap::new());
             let mut affected: Vec<u32> = shown_at;
+            // What is typed shows in an element already sent; one not
+            // shown (in a hidden iteration) is described when it is.
             for c in std::mem::take(&mut self.typed_changed) {
-                affected.extend(self.id_of(c));
+                affected.extend(self.id_of(c).filter(|id| self.sent.contains_key(id)));
             }
             for cell in &tick.changed {
                 if let Some(ids) = self.readers.get(cell) {

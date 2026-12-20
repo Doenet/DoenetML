@@ -414,6 +414,13 @@ impl Built {
         {
             return Some(sc);
         }
+        // A name after a repeat with no index reaches nothing it makes:
+        // `$r[2].x`, never `$r.x` (REPEATS-1.2), as `$path` resolves.
+        if !look.into_repeats
+            && scope.is_some_and(|sc| self.component_type(sc).count_prop().is_some())
+        {
+            return None;
+        }
         let named = self.named(name, look);
         let matches: Vec<CompIdx> = named
             .iter()

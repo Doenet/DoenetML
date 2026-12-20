@@ -307,10 +307,17 @@ describe("a math input as it is typed into (#3359)", () => {
         );
         const mi = id("mathInput");
         const act = (actionName: string, args: Record<string, unknown>) =>
-            session.dispatch(
-                { component: "mathInput", actionName, componentIdx: mi, args },
-                () => true,
-            ).payload[mi]?.changedState ?? {};
+            (
+                session.dispatch(
+                    {
+                        component: "mathInput",
+                        actionName,
+                        componentIdx: mi,
+                        args,
+                    },
+                    () => true,
+                ).payload[mi] as { changedState?: Record<string, unknown> }
+            )?.changedState ?? {};
         expect(
             act("updateRawValue", { rawRendererValue: "\\frac{1}{" }),
         ).toMatchObject({ rawRendererValue: "\\frac{1}{" });
