@@ -157,7 +157,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "caseInsensitiveMatch on a math answer is refused",
             fails: [
                 'unexpected error cells-unsupported at "<answer name=\\"c\\" caseInsensitiveMatch>',
-                "after step 7 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+                "after step 7 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
         "reference/answer.mdx#2379656f86": {
@@ -195,7 +195,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unsupported at "<answer name=\\"a\\">',
                 'unexpected error cells-unsupported at "<answer name=\\"b\\" unorderedCompare>',
                 'unexpected error cells-unsupported at "<answer name=\\"c\\">',
-                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
         "reference/answer.mdx#58fdb52773": {
@@ -243,7 +243,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: 'an answer whose content is a <math splitSymbols="false"> is refused',
             fails: [
                 'unexpected error cells-unsupported at "<answer name=\\"a\\" splitSymbols=\\"false\\">',
-                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
         "reference/answer.mdx#f0172c7bca": {
@@ -251,7 +251,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "the content f() is refused: cells-bad-math",
             fails: [
                 'unexpected error cells-bad-math at "<answer name=\\"ans\\" matchBlanks>',
-                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
         "reference/award.mdx#07f1e7ea1b": {
@@ -320,7 +320,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'unexpected error cells-unsupported at "<answer name=\\"a\\">',
                 'unexpected error cells-unsupported at "<answer name=\\"b\\">',
                 'unexpected error cells-unsupported at "<answer name=\\"c\\">',
-                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
         "reference/award.mdx#ead431e993": {
@@ -328,7 +328,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             reason: "the award's content f() is refused: cells-bad-math",
             fails: [
                 'unexpected error cells-bad-math at "<answer name=\\"ans\\">',
-                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue",
+                "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue",
             ],
         },
         "reference/boolean.mdx#0ee91c1ea0": {
@@ -633,17 +633,19 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/mathInput.mdx#554437ac89": {
-            ref: "#3597",
-            reason: "the entry is read as text, not as the editor's LaTeX: it is refused",
+            ref: "#3630",
+            reason: "the box shows the value, not the LaTeX typed",
             fails: ["after step 1 (typeMath): shows"],
         },
         "reference/mathInput.mdx#61743b5c2e": {
             ref: "#2996",
-            reason: "functionSymbols is an unsupported attribute on <mathInput>",
+            reason: "functionSymbols is an unsupported attribute on <mathInput>, and a math read with it is read without it after a reload",
             fails: [
                 "after the load: shows",
                 'unexpected error cells-unsupported-attribute at "<mathInput name=\\"function2\\" functionSymbols',
                 "after step 2 (typeMath): shows",
+                "after a save and reload: <p> (<document> (the document's child 1)'s child 5)'s child 2 is",
+                "after a save and reload: it saves",
             ],
         },
         "reference/mathInput.mdx#638a603142": {
@@ -657,8 +659,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/mathInput.mdx#707c444488": {
-            ref: "#3597",
-            reason: "a keystroke, updateRawValue, is entered as the value",
+            ref: "#3782, #3627",
+            reason: "an edit typed into an empty input isn't its immediateValue (#3782); the box shows the value while an edit is typed (#3627)",
             fails: ["after step 1 (editMath): shows"],
         },
         "reference/mathInput.mdx#7ff7b18281": {
@@ -718,8 +720,8 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/mathInput.mdx#d830b32878": {
-            ref: "#3597",
-            reason: "the entry is read as text, not as the editor's LaTeX: it is refused",
+            ref: "#3630",
+            reason: "the box shows the value, not the LaTeX typed",
             fails: ["after step 1 (typeMath): shows"],
         },
         "reference/mathInput.mdx#d84fe8031c": {

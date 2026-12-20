@@ -312,8 +312,8 @@ steps:
       expect: { shows: "[x + y] [x + y] x + y" }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "a keystroke, updateRawValue, is entered as the value"
+        ref: "#3627"
+        reason: "the boxes show the value while an edit is typed"
         fails:
             - "after step 1 (editMath): shows"
 ```
@@ -439,8 +439,6 @@ expectedFailures:
             - 'after step 1 (editText): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
             - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): unexpected error cells-unsupported-attribute at "<textInput name=\"ti\" disabled=\"$b\"/'
-            - "after a save and reload: <p>"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case

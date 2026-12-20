@@ -1541,7 +1541,7 @@ expectedFailures:
             - 'unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mso\"'
             - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case

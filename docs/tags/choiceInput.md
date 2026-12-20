@@ -1176,7 +1176,7 @@ expectedFailures:
             - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
             - "after step 5 (typeMath): shows"
             - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
-            - "after step 6 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 6 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -1257,7 +1257,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"m\">$ci</mathInput>"'
             - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"n\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ## Properties
