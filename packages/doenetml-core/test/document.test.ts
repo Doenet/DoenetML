@@ -1342,3 +1342,62 @@ describe("showReference", () => {
         }
     });
 });
+
+describe("what the core's view sends", () => {
+    /** The elements of a flat DAST of `name`, and the text under each. */
+    function elementsOf(doc: DoenetDocument, name: string) {
+        const els = doc.getFlatDast().elements;
+        const text = (id: number): string => {
+            const e = els[id];
+            return (e?.children ?? [])
+                .map((c) => (typeof c === "string" ? c : text(c.id)))
+                .join("");
+        };
+        return Object.values(els)
+            .filter((e) => e.type === "element" && e.name === name)
+            .map((e) => ({
+                element: e as FlatDastElement,
+                text: text(e.data.id),
+            }));
+    }
+
+    it("loads a math and a text substitute in one document", () => {
+        const doc = core.createDocument();
+        const result = doc.load({
+            source: `<substitute>x</substitute><substitute type="text">a</substitute>`,
+        });
+        expect(result.ok).toBe(true);
+        doc.dispose();
+    });
+
+    it("sends a shuffled choice input's texts in the order shown (#3307)", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<choiceInput name="ci" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice></choiceInput>`,
+            variantIndex: 2,
+        });
+        const [ci] = elementsOf(doc, "choiceInput");
+        const shown = elementsOf(doc, "choice")
+            .sort((p, q) => p.element.data.id - q.element.data.id)
+            .map((c) => c.text);
+        expect(shown).not.toEqual(["a", "b", "c", "d"]);
+        expect(
+            ci.element.type === "element" && ci.element.data.props.choiceTexts,
+        ).toEqual(shown);
+        doc.dispose();
+    });
+
+    it("names an instance of a repeat only through the repeat (NAMES-1.2)", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<repeat for="1 2" valueName="v"><p name="line">$v</p></repeat><repeat name="r" for="1 2" valueName="v"><p name="item">$v</p></repeat>`,
+        });
+        const ids = elementsOf(doc, "p").map(
+            ({ element }) => element.type === "element" && element.data.htmlId,
+        );
+        expect(ids).not.toContain("line");
+        expect(ids).not.toContain("item");
+        expect(ids).toEqual(expect.arrayContaining(["r:1", "r:2"]));
+        doc.dispose();
+    });
+});

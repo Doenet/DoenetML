@@ -512,3 +512,98 @@ fn two_ticks_taken_at_once_lose_nothing() {
         true
     );
 }
+
+/// The text of element `id` and of those under it.
+fn text_of(root: &FlatDastRoot, id: u32) -> String {
+    let children = match &root.elements[&id] {
+        FlatDastElement::Element { children, .. } => children,
+        FlatDastElement::Error { children, .. } => children,
+    };
+    children
+        .iter()
+        .map(|c| match c {
+            FlatDastContent::Text(t) => t.clone(),
+            FlatDastContent::Element(e) => text_of(root, e.id),
+        })
+        .collect()
+}
+
+/// A shuffled choice input's choices are sent in the order shown, and so
+/// are their texts: a place's text is its choice's, and neither tells the
+/// order they were written in (#3307).
+#[test]
+fn a_choice_inputs_texts_are_in_the_order_shown() {
+    let doc = load(
+        r#"<choiceInput name="ci" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let e = element(&root, &v, &doc, "ci");
+    let FlatDastElement::Element { children, .. } = e else {
+        panic!("no element");
+    };
+    let shown: Vec<String> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(text_of(&root, e.id)),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    assert_ne!(shown, ["a", "b", "c", "d"], "this seed shuffles them");
+    let texts: Vec<String> = props(e)["choiceTexts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(texts, shown);
+}
+
+/// While LaTeX is typed into a math input and not entered (#3359), the
+/// field is sent back what was typed, half typed or not, so the editor is
+/// not rewritten under the cursor; once entered, its expression's LaTeX.
+#[test]
+fn a_math_input_is_sent_back_the_latex_being_typed() {
+    let mut doc = load(r#"<mathInput name="mi" prefill="x"/>"#).unwrap();
+    let (mut v, _) = view(&doc, DisplayFlags::default());
+    let mi = doc.resolve_path("mi").unwrap();
+    let base = doc.cells[doc.cell("mi", "expr").unwrap().index()];
+    let raw = |v: &mut View, doc: &Document| {
+        let root = v.flat_dast(doc);
+        props(element(&root, v, doc, "mi"))["rawRendererValue"].clone()
+    };
+    // Half typed: it parses to the blank.
+    let blank = doc.parse_math_latex_for(mi, "").unwrap();
+    v.type_latex(mi, Some((r"\frac{1}{".into(), blank, base)));
+    let tick = doc.act(mi, "updateImmediateValue", &[blank]);
+    let diff = v.after_tick(&doc, &tick);
+    let id = v.id_of(mi).unwrap();
+    assert!(diff.elements.contains_key(&id), "{diff:?}");
+    assert_eq!(raw(&mut v, &doc), r"\frac{1}{");
+    // Typed in full, and entered.
+    let half = doc.parse_math_latex_for(mi, r"\frac{1}{2}").unwrap();
+    v.type_latex(mi, Some((r"\frac{1}{2}".into(), half, base)));
+    let tick = doc.act(mi, "updateImmediateValue", &[half]);
+    v.after_tick(&doc, &tick);
+    assert_eq!(raw(&mut v, &doc), r"\frac{1}{2}");
+    v.type_latex(mi, None);
+    let tick = doc.act(mi, "updateValue", &[]);
+    v.after_tick(&doc, &tick);
+    let root = v.flat_dast(&doc);
+    let p = props(element(&root, &v, &doc, "mi"));
+    assert_eq!(p["rawRendererValue"], p["latex"]);
+    assert_eq!(p["text"], "1/2");
+}
+
+/// A math and a text `<substitute>` in one document load, each keyed apart
+/// (two types of one tag), and each shows its own result.
+#[test]
+fn a_math_and_a_text_substitute_load_together() {
+    let doc = load(
+        r#"<p><substitute name="m" match="x" replacement="y">x^2+x</substitute> <substitute name="t" type="text" match="cat" replacement="dog">a cat</substitute></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &v, &doc, "t"));
+    assert_eq!(t["value"], "a dog", "{t:?}");
+}

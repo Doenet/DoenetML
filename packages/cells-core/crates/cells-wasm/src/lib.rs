@@ -1329,6 +1329,20 @@ impl Core {
         Ok(())
     }
 
+    /// Record LaTeX typed into math input `c` and not yet entered (#3359),
+    /// for the view to show while the input still holds `base`, the
+    /// expression it was typed over: `latex` as typed, and `handle` the
+    /// expression the core parsed it to. No `latex` once it is entered.
+    /// Nothing without a view.
+    pub fn view_type_latex(&mut self, c: u32, latex: Option<String>, handle: f64, base: f64) {
+        if (c as usize) >= self.doc.n_components() {
+            return;
+        }
+        if let Some(view) = self.view.as_mut() {
+            view.type_latex(CompIdx::new(c), latex.map(|l| (l, handle, base)));
+        }
+    }
+
     /// The view's flat DAST, as the API's `FlatDastRoot` JSON; none until
     /// `view_enable`.
     pub fn view_flat_dast_json(&mut self) -> Option<String> {

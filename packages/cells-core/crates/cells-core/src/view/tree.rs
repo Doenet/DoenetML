@@ -56,6 +56,7 @@ impl View {
         let tag = ty.tag();
         let mut r = Reader::new(doc, self.ids.clone(), self.words.clone());
         r.in_graph = in_graph;
+        r.typed = self.typed.get(&c).cloned();
         let mut children = Vec::new();
         let element = if tag == "_error" {
             let node = doc.components.dast_node[c.index()];
