@@ -340,6 +340,31 @@ expectedFailures:
             - "after the load: unexpected error cells-unsupported at"
 ```
 
+```yaml case
+name: a choice input's text compared with a number written beside it and with a text
+doenetML: |
+    <choiceInput name="c"><choice>1</choice><choice>2</choice><choice>three</choice><choice>four</choice></choiceInput>
+    <p><boolean>$c = 1</boolean> <boolean>$c = <text>2</text></boolean> <boolean>$c = three</boolean> <boolean>$c = <text>four</text></boolean></p>
+expect: { shows: "[] false false false false" }
+steps:
+    - do: choose
+      name: c
+      text: "1"
+      expect: { shows: "[1] true false false false" }
+    - do: choose
+      name: c
+      text: "2"
+      expect: { shows: "[2] false true false false" }
+    - do: choose
+      name: c
+      text: three
+      expect: { shows: "[three] false false true false" }
+    - do: choose
+      name: c
+      text: four
+      expect: { shows: "[four] false false false true" }
+```
+
 ### boolean.written-blanks: a blank written in a comparison follows the `<math>` rule
 
 **Statement.** The sides of a comparison of maths are maths, so a blank written in one follows
@@ -944,18 +969,11 @@ expectedFailures:
             - "after step 4 (typeText): shows"
     cells:
         ref: "#3552"
-        reason: "the input reads the boolean's value as the id of a text, so it shows nothing for false; an entered text writes its own id into the boolean, so any text but the empty one makes it true, which shows as false (only 1 shows as true), and a reload reads that id as other texts of the document run together"
+        reason: "a boolean bound into a text input is not converted, so the input is refused"
         fails:
             - "after the load: shows"
-            - "after step 1 (typeText): shows"
-            - "after step 2 (typeText): $b is"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
-            - "after step 5 (typeText): shows"
-            - "after step 6 (typeText): shows"
-            - "after step 7 (typeText): shows"
-            - "after step 8 (typeText): shows"
-            - "after a save and reload: <document>"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
 ```
 
 ```yaml case
@@ -997,10 +1015,9 @@ expectedFailures:
             - "after step 2 (typeText): $b is"
     cells:
         ref: "#3552"
-        reason: "an entered text writes its own id into the boolean, so any text but the empty one makes it true: verdadero and TRUE pass, sí is taken and falso gives true, and a reload reads that id as other texts of the document run together (#3552); lang is not read on a document (#3537)"
+        reason: "a boolean bound into a text input is not converted, so the input is refused (#3552), and lang is not read on a document (#3537)"
         fails:
-            - "after step 1 (typeText): $b is"
-            - "after step 3 (typeText): $b is"
-            - "after a save and reload: <document>"
+            - 'after the load: unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$b</textInput>"'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action"
             - "unexpected error cells-unsupported-attribute"
 ```

@@ -86,13 +86,6 @@ expectedFailures:
 name: "a group in a math is its content: its items multiply"
 doenetML: <math simplify>(<group><math>2</math><math>3</math></group>)</math>
 expect: { shows: "6" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "unsupported: a <group> inside math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math simplify>(<group><math>2</math><'
 ```
 
 ```yaml case
@@ -581,12 +574,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "`$l.text` is the list's text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l.text"'
 ```
 
 ```yaml case
@@ -651,12 +638,6 @@ expectedFailures:
         reason: "the error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "$l.numComponents is the count, 3, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$l.numComponents"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -741,13 +722,6 @@ expect: { shows: "(1, 2) (3, 4) 1" }
 name: an empty group shows nothing by reference
 doenetML: <group name="g"/><p>|$g|</p>
 expect: { shows: "||" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a reference to a group is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -859,12 +833,6 @@ expect: { shows: "1, 2.5, 3" }
 name: values with a numerical value come first, by value; the rest by text
 doenetML: <sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>
 expect: { shows: "2, 10, a, b" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a number and maths are compared by text"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1194,8 +1162,8 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
 | `<number>1,000</number>`                                                                                                    | shows an error box; an error at the `<number>`                         |
 | `<point>1, 2</point>`                                                                                                       | shows an error box; an error at the `<point>`                          |
 | `<list name="l">1 2 3</list><math>$l + 1</math>`                                                                            | shows `1, 2, 3 ＿ + 1`, with a warning at `$l` (today `w0203`)  |
-| `<function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>`                   | shows `1, 2 3`                                                  |
-| `<group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g`                          |
+| `<setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math simplify>$$f($l)</math>`                   | shows `1, 2 3`                                                  |
+| `<group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g`                          |
 | `<mathInput name="mi" list/><p>$mi[2]</p>`                                                                                  | shows `[] ＿`. Type `1, 2` in `mi`: `[1, 2] 2`                  |
 
 **Exceptions.** An answer whose award is a list: ANSWERS-1.8. An input bound to a list:
@@ -1254,18 +1222,11 @@ expect:
     shows: 1, 2, 3 ＿ + 1
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a tuple, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
 ```
 
 ```yaml case
 name: a function given a list takes its items as arguments
-doenetML: <function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>
+doenetML: <setup><function name="f" variables="x y">x+y</function></setup><list name="l">1 2</list><math simplify>$$f($l)</math>
 expect: { shows: "1, 2 3" }
 expectedFailures:
     cells:
@@ -1278,7 +1239,7 @@ expectedFailures:
 
 ```yaml case
 name: a group of several given to a function is a type mismatch
-doenetML: <group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>
+doenetML: <group name="g"><math>1</math><math>2</math></group><setup><function name="f" variables="x y">x+y</function></setup><math>$$f($g)</math>
 expect:
     shows: 1 2 ＿
     diagnostics:
@@ -1318,8 +1279,8 @@ steps:
               - { level: info, marks: '<mathInput name="mi" prefill="3"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "the core API refuses the entry: the input snaps back, with no info"
+        ref: "#3780, #3630"
+        reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
@@ -1498,10 +1459,10 @@ holds. `type` in another letter case is applied, with a warning at it.
 | `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2`, with a warning at `$b` (today `w0203`)                        |
 | `<list type="boolean"><number>1</number> true</list>`                                                            | shows `false, true`, with a warning at the `<number>` (today `w0203`)            |
 | `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                          |
-| `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows `＿, (1, 2)`, then `c`, with a warning at `$k`                                    |
+| `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="point">$k (1,2)</list><p>c</p>`                               | shows `＿, (1, 2)`, then `c`, with a warning at `$k`                                    |
 | `<setup><label name="L">hi</label></setup><list type="text">$L x</list>`                                         | shows `hi, x`                                                                    |
-| `<line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>`                                           | shows `0 = -x + y, 2`                                                            |
-| `<line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>`                                 | shows an error box, then `c`; an error at the `<list>` (today `e0076`)                  |
+| `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math">$k 2</list>`                                           | shows `0 = -x + y, 2`                                                            |
+| `<setup><line name="k" through="(0,0) (1,1)"/></setup><list type="number">$k 2</list><p>c</p>`                                 | shows an error box, then `c`; an error at the `<list>` (today `e0076`)                  |
 | `<list type="boolean"><atom symbol="H"/> <line through="(0,0) (1,1)"/> <m>x</m> true</list>`                   | shows `false, false, false, true`, with a warning at each of the first three (today `w0203`) |
 | `<list name="ml" type="math"><math>1</math></list><list extend="$ml"><point>(1,2)</point></list>`               | shows `1 1, (1, 2)`                                                              |
 | `<list name="ml"><math/><math/></list><list extend="$ml"><point/></list><p>c</p>`                               | shows `＿, ＿`, an error box, then `c`; an error at the extend (today `e0076`)          |
@@ -1794,7 +1755,7 @@ expectedFailures:
 ```yaml case
 principle: VALUES-1.4
 name: a line in a list of points is a blank with a warning, as `<point>` will make it
-doenetML: <line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>
+doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="point">$k (1,2)</list><p>c</p>
 expect:
     shows: ＿, (1, 2) c
     diagnostics:
@@ -1854,7 +1815,7 @@ expect: { shows: "\\frac{\\pi}{2}, 2" }
 
 ```yaml case
 name: a line in a list of maths is its equation, as in a `<math>`
-doenetML: <line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>
+doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math">$k 2</list>
 expect: { shows: "0 = -x + y, 2" }
 expectedFailures:
     cells:
@@ -1880,7 +1841,7 @@ expectedFailures:
 
 ```yaml case
 name: "a line in a list of numbers is an error: `<number>` can't read it"
-doenetML: <line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>
+doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="number">$k 2</list><p>c</p>
 expect:
     shows: ⟦e0076⟧ c
     diagnostics:
@@ -1928,11 +1889,11 @@ expect: { shows: "(1, 2), (3, 4) 1, 2, 3, 4" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index (`$g[1].list`): cells-path-too-deep"
+        reason: "an index into the list reaches the <math> written in it, which has no list property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g[1].list"'
-            - 'after the load: unexpected error cells-path-too-deep at "$g[2].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[1].list"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g[2].list"'
 ```
 
 ```yaml case
@@ -1974,8 +1935,6 @@ expectedFailures:
         reason: "a group in a list of values: cells-no-default-prop"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<point>(1,2)</point>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"boolean\"><group><point>(1'
 ```
 
 ```yaml case
@@ -1983,12 +1942,6 @@ principle: REFERENCES-1.6
 name: an extend of a list with `type` written reads its added children with that type
 doenetML: <list name="ml" type="math"><math>1</math></list><list extend="$ml"><point>(1,2)</point></list>
 expect: { shows: "1 1, (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1996,12 +1949,6 @@ principle: REFERENCES-1.6
 name: an extend of an extend takes the type written on the list it reaches
 doenetML: <list name="a" type="math">1</list><list name="b" extend="$a"/><list extend="$b"><point>(1,2)</point></list>
 expect: { shows: "1 1 1, (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2009,12 +1956,6 @@ principle: REFERENCES-1.6
 name: an extend in a `<repeat>` takes the type written on its source, whose entries name the repeat's value
 doenetML: <repeat for="1 2" valueName="v"><p><list name="ml" type="math">$v</list> <list extend="$ml"><text>a</text></list></p></repeat>
 expect: { shows: "1 1, a 2 2, a" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2124,7 +2065,7 @@ expectedFailures:
 ```yaml case
 principle: VALUES-1.4
 name: a line in a list of intervals is a blank with a warning, as `<interval>` will make it
-doenetML: <line name="k" through="(0,0) (1,1)"/><list name="l" type="interval" hide>$k [1,2]</list><p><math>$l[2]</math></p>
+doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list name="l" type="interval" hide>$k [1,2]</list><p><math>$l[2]</math></p>
 expect:
     shows: "[1, 2]"
     diagnostics:
@@ -2368,14 +2309,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<group><list>a, b</list></group>"'
             - 'after the load: no error at "<group><list>c, d</list></group>"'
-    cells:
-        ref: "#3163"
-        reason: "one error at the <list>, not at each <group>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><list>a, b</list></group>"'
-            - 'after the load: no error at "<group><list>c, d</list></group>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list><group><list>a, b</list></group><'
 ```
 
 ```yaml case
@@ -2437,13 +2370,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group><select numToSelect=\"2\"><'
-    cells:
-        ref: "#3163"
-        reason: "one error at the <list>, for another reason: the group has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><select numToSelect=\"2\"><'
-            - 'after the load: unexpected error cells-no-default-prop at "<list><group><select numToSelect=\"2\">'
 ```
 
 ```yaml case
@@ -2504,13 +2430,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$r"'
-    cells:
-        ref: "#3163"
-        reason: "an error for another reason: the repeat has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r</list>"'
 ```
 
 ```yaml case
@@ -2527,13 +2446,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$r"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: the repeat has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$r"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$r</list>"'
 ```
 
 ```yaml case
@@ -2595,13 +2507,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group><list>3 1</list></group>"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <sort>, for another reason: the group has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><list>3 1</list></group>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort><group><list>3 1</list></group></'
 ```
 
 ```yaml case
@@ -2620,14 +2525,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<group><list>1 2</list></group>"'
             - 'after the load: no error at "<group><list>3 4</list></group>"'
-    cells:
-        ref: "#3163"
-        reason: "one error at the <shuffle>, for another reason: the group has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><list>1 2</list></group>"'
-            - 'after the load: no error at "<group><list>3 4</list></group>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<shuffle><group><list>1 2</list></group'
 ```
 
 ```yaml case
@@ -2644,13 +2541,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group><math>1</math><math>x</math></'
-    cells:
-        ref: "#3163"
-        reason: "an error for another reason: the group has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group><math>1</math><math>x</math></'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\"><group><math>1</'
 ```
 
 ```yaml case
@@ -3018,7 +2908,7 @@ expect: { shows: "2 1, 2" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a hidden entry is drawn"
+        reason: "$l[1] of a hidden entry is placed as a value, which shows"
         fails:
             - "after the load: shows"
 ```
@@ -3038,7 +2928,7 @@ expect: { shows: "y y (x, y)" }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a hidden entry is drawn; brackets are dropped"
+        reason: "the brackets around the list are dropped: ($l) shows x, y"
         fails:
             - "after the load: shows"
 ```
@@ -3048,12 +2938,6 @@ principle: INHERITANCE-1.5
 name: a collect's hide=false doesn't reveal a hidden source
 doenetML: <collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>
 expect: { shows: y y }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the hidden source is shown"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3108,12 +2992,11 @@ expect: { shows: y true true false }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index is not supported"
+        reason: "$l[1].hide is the entry's own, but there is no hidden property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[2].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[2].hidden"'
 ```
 
 ```yaml case
@@ -3123,11 +3006,10 @@ expect: { shows: false true }
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a property after an index is not supported"
+        reason: "$l[1].hide is the entry's own, but there is no hidden property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hidden"'
+            - 'after the load: unexpected error cells-unknown-prop at "$l[1].hidden"'
 ```
 
 ```yaml case
@@ -3158,14 +3040,6 @@ expectedFailures:
         reason: "the change does nothing"
         fails:
             - "after step 1 (setBoolean): shows"
-    cells:
-        ref: "#3163"
-        reason: "a property after an index is not supported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$l[1].hide"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$l[1].hide"'
 ```
 
 ---

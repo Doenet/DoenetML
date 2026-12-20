@@ -99,6 +99,55 @@ impl<'a> SourceReader<'a> {
         t
     }
 
+    /// The plan a `$ref` child reads where its path chooses a component by
+    /// a cell, `$r[$n].t`: that is no one component to copy, so it reads
+    /// as its value, its type's default prop, where that is one value (a
+    /// point's coordinates, which show as the point, stay refused).
+    /// `p` itself for anything else, and for an `extend`, which is
+    /// planned apart and keeps the component (REFERENCES-1.1).
+    pub(in crate::compile) fn read_chosen_value(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> RefId {
+        let plan = &ar.refs[p.index()];
+        let chosen = plan
+            .steps
+            .iter()
+            .any(|s| matches!(s, Step::Iter(ip) if ip.is_dynamic()));
+        if !chosen || plan.prop.is_some() || !plan.entries.is_empty() {
+            return p;
+        }
+        let mut cur_t = self.template_up(t, plan.hops);
+        let mut last = None;
+        for step in &plan.steps {
+            match (step, last) {
+                (Step::Elem(e), _) => last = Some(*e),
+                (Step::Iter(_), Some(e)) => match self.outlined(cur_t).elems[e.index()].body {
+                    Body::Repeat { template } => {
+                        cur_t = template;
+                        last = None;
+                    }
+                    _ => return p,
+                },
+                _ => return p,
+            }
+        }
+        let Some(e) = last else { return p };
+        let ty = self.outlined(cur_t).elems[e.index()].component_type;
+        let Some(prop) = ty
+            .default_sel()
+            .map(|sel| RefProp::of(ty, sel))
+            .filter(|rp| !rp.is_own_parts())
+        else {
+            return p;
+        };
+        let mut read = plan.clone();
+        read.prop = Some(prop);
+        ar.push_ref(read)
+    }
+
     /// The element a plan names, wherever it is up the template nesting,
     /// when the path is names only (no index, no interface), with its
     /// template. The plan may name a prop of it.
@@ -126,7 +175,7 @@ impl<'a> SourceReader<'a> {
     /// for a `name` of [`CHILD_PROPS`], when its type has no prop of that
     /// name (ADR 0075): `$P.label`, `$s.title`, `$f.caption`,
     /// `$g.shortDescription`.
-    fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
+    pub(super) fn prop_child(&self, t: TemplateId, e: ElemId, name: &str) -> Option<ElemId> {
         let el = &self.outlined(t).elems[e.index()];
         if !CHILD_PROPS.contains(&name) || el.component_type.prop_index(name).is_some() {
             return None;
@@ -290,8 +339,8 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Find a name: from the referencing element `from` (or `ROOT_SCOPE`)
-    /// walk up the ancestors; at each, the ancestor's own name wins, then a
-    /// unique descendant with the name; several descendants are an
+    /// walk up the ancestors; at each, a unique descendant with the name
+    /// wins, then the ancestor's own name; several descendants are an
     /// ambiguity. Then continue in the enclosing template from the repeat
     /// or choice element. Returns (hops, element).
     pub(in crate::compile) fn lookup(
@@ -304,33 +353,67 @@ impl<'a> SourceReader<'a> {
         let Some(id) = names.id_of(self.dast, name) else {
             return Ok(None);
         };
-        self.lookup_id(t, from, id)
+        let doc = crate::compile::ir::names::elem_doc(self.dast, &self.outlined(t).elems, from);
+        self.lookup_id(t, from, id, doc)
+            .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
+    }
+
+    /// [`Self::lookup`] for a reference written in source document `doc`
+    /// (NAMES-1.6): it sees that document's names, whatever scope it is
+    /// resolved from.
+    pub(in crate::compile) fn lookup_in_doc(
+        &self,
+        t: TemplateId,
+        from: ElemId,
+        name: StrId,
+        doc: u32,
+    ) -> Result<Option<(u32, ElemId)>> {
+        let names = self.names();
+        let Some(id) = names.id_of(self.dast, name) else {
+            return Ok(None);
+        };
+        self.lookup_id(t, from, id, doc)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
     }
 
     /// `lookup` of name `id`; `Err` when the name is ambiguous.
-    fn lookup_id(
+    pub(super) fn lookup_id(
         &self,
         mut t: TemplateId,
         mut from: ElemId,
         id: NameId,
+        doc: u32,
     ) -> std::result::Result<Option<(u32, ElemId)>, ()> {
         let names = self.names();
         let mut hops = 0;
+        // A reference inside content another document gave sees that
+        // document's names, and none of the document around it: it reaches
+        // no further out than the edge holding it (NAMES-1.6).
         loop {
             let tpl = self.outlined(t);
             let mut a = from;
             loop {
+                if a != ROOT_SCOPE
+                    && crate::compile::ir::names::elem_doc(self.dast, &tpl.elems, a) != doc
+                {
+                    return match names.sealed_at(t, a, id) {
+                        NameHit::One(e) => Ok(Some((hops, e))),
+                        NameHit::Ambiguous => Err(()),
+                        NameHit::None => Ok(None),
+                    };
+                }
+                // Inside a component, a descendant of its name comes before
+                // it (NAMES-1.2).
+                match names.at_id(t, a, id) {
+                    NameHit::One(e) => return Ok(Some((hops, e))),
+                    NameHit::Ambiguous => return Err(()),
+                    NameHit::None => {}
+                }
                 if a != ROOT_SCOPE {
                     let own = tpl.elems[a.index()].name;
                     if own != StrId::NONE && names.id_of(self.dast, own) == Some(id) {
                         return Ok(Some((hops, a)));
                     }
-                }
-                match names.at_id(t, a, id) {
-                    NameHit::One(e) => return Ok(Some((hops, e))),
-                    NameHit::Ambiguous => return Err(()),
-                    NameHit::None => {}
                 }
                 if a == ROOT_SCOPE {
                     break;
@@ -354,8 +437,14 @@ impl<'a> SourceReader<'a> {
         name: StrId,
     ) -> Result<Option<ElemId>> {
         let names = self.names();
+        // A name of the element's own document first; else one of content
+        // another document gave that it holds, reached through it as the
+        // edge (NAMES-1.6): a local name beats an external one.
         let hit = match names.id_of(self.dast, name) {
-            Some(id) => names.at_id(t, e, id),
+            Some(id) => match names.at_id(t, e, id) {
+                NameHit::None => names.sealed_at(t, e, id),
+                hit => hit,
+            },
             None => NameHit::None,
         };
         match hit {
@@ -484,8 +573,14 @@ impl<'a> SourceReader<'a> {
         let parts: Vec<_> = d.macro_parts(m).collect();
         drop(g);
         let g = crate::trace::tally("lookup");
+        // The document the reference is written in (NAMES-1.6).
+        let doc = if d.has_source_docs() {
+            d.source_doc(m)
+        } else {
+            0
+        };
         let (hops, e0) = self
-            .lookup(t, scope, names[0])?
+            .lookup_in_doc(t, scope, names[0], doc)?
             .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?;
         let mut cur_t = self.template_up(t, hops);
         drop(g);
@@ -1015,6 +1110,12 @@ impl<'a> SourceReader<'a> {
                             component_type.canonical_prop(name) != "numItems"
                                 || !self.selects_one(cur_t, e)
                         });
+                        // A list's text and its older count name are no
+                        // props of it (LISTS-2.3).
+                        let sel = sel.filter(|_| {
+                            !(crate::components::values::list::is_settled_list(component_type)
+                                && crate::components::values::list::names_nothing(name))
+                        });
                         let Some(sel) = sel else {
                             return Err(Error::UnknownProp {
                                 name: self.elem_label(cur_t, e),
@@ -1151,6 +1252,20 @@ impl<'a> SourceReader<'a> {
                             terms: vec![IndexTerm::Cell(q)],
                         },
                     ));
+                    continue;
+                }
+                // `$l[k].hide`: a property of an entry the author wrote as
+                // a component, at a literal place among the list's
+                // children, is that component's (LISTS-1.5).
+                if prop.is_none()
+                    && i + 1 < parts.len()
+                    && let Some(kids) = self.authored_entries(cur_t, e)
+                    && let Some(k) = self
+                        .plan_index(ar, t, scope, expr, display)?
+                        .entry_in(kids.len())
+                {
+                    steps.push(Step::Elem(kids[k - 1]));
+                    at = At::Elem(kids[k - 1]);
                     continue;
                 }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
@@ -1596,14 +1711,14 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 /// Whether index text that is no integer is still a number (`2.5`, `NaN`),
 /// so the index names nothing rather than being refused (ADR 0041,
 /// decision 3: an index is never rounded).
-fn names_nothing(text: &str) -> bool {
+pub(super) fn names_nothing(text: &str) -> bool {
     text.trim().parse::<f64>().is_ok()
 }
 
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no
 /// leading whitespace, trailing whitespace allowed: one optional sign, then
 /// ASCII digits, within `i64`.
-fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> {
+pub(super) fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> {
     let mut first = chars.next()?;
     let negative = first == '-';
     if first == '-' || first == '+' {
@@ -1770,6 +1885,28 @@ impl<'a> SourceReader<'a> {
         // names references use is sealing's to gather (ADR 0031).
         let id = self.names().id(name).expect("a name a branch carries");
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
+    }
+
+    /// The children of value list `e` of template `t`, when they are every
+    /// one a component written in it, an entry each: what `$l[k].prop`
+    /// reads a property of, at a literal place `k` (LISTS-1.5). None for a
+    /// list with text or references among its children, whose entries are
+    /// no components.
+    fn authored_entries(&self, t: TemplateId, e: ElemId) -> Option<Vec<ElemId>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let ty = el.component_type;
+        if ty.default_sel() != Some(PropSel::At(PropAt::List)) || ty.list_width() != 1 {
+            return None;
+        }
+        let mut kids = Vec::new();
+        for c in &el.children {
+            match c {
+                Child::Elem(x) => kids.push(*x),
+                Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        (!kids.is_empty()).then_some(kids)
     }
 
     /// What interface path `path` of choice `cid` names in the first

@@ -85,8 +85,13 @@ impl Document {
         };
         let mut out = Vec::new();
         for (i, chain, reference) in chains.iter() {
-            let Some(&node) = chain.first() else { continue };
-            if shown_box(node) {
+            if chain.is_empty() {
+                continue;
+            }
+            // An error inside an element shown as a box (a reference on a
+            // cycle the element's box stands for, NAMES-1.7) is shown by
+            // that box.
+            if chain.iter().any(|&a| shown_box(a)) {
                 continue;
             }
             // The component made for the cause, else for the nearest
@@ -159,15 +164,26 @@ impl Document {
     }
 
     /// An error box at `c`, `place`, moved out to where the document shows
-    /// one: before the outermost component not shown around a component
-    /// not shown, and after the outermost graph around one in a graph,
-    /// which shows no error box among its objects.
+    /// one: after a list of values around an item it doesn't draw; before
+    /// the outermost component not shown around a component not shown;
+    /// and after the outermost graph around one in a graph, which shows no
+    /// error box among its objects.
     fn move_out(
         &self,
         mut c: CompIdx,
         mut place: BoxPlace,
         rendered: &[bool],
     ) -> (CompIdx, BoxPlace) {
+        // An item of a list of values, which draws its entries and not its
+        // children: after the list (LISTS-2.11).
+        if !rendered[c.index()]
+            && let Some(p) = self.parent(c)
+            && rendered[p.index()]
+            && self.component_type(p).list_entry().is_some()
+        {
+            c = p;
+            place = BoxPlace::After;
+        }
         if !rendered[c.index()] {
             while let Some(p) = self.parent(c) {
                 if rendered[p.index()] {
@@ -176,6 +192,16 @@ impl Document {
                 c = p;
             }
             place = BoxPlace::Before;
+            // A list of values shows its entries, not the children they
+            // are read from: the box of an error at an item follows the
+            // list (DIAGNOSTICS-2.5, LISTS-2.11).
+            if let Some(p) = self.parent(c)
+                && rendered[p.index()]
+                && self.component_type(p).list_entry().is_some()
+            {
+                c = p;
+                place = BoxPlace::After;
+            }
         }
         let mut up = self.parent(c);
         while let Some(g) = up {
@@ -204,6 +230,15 @@ pub(crate) fn error_chains(
         .iter()
         .enumerate()
         .filter(|(_, d)| d.kind == Kind::Error)
+        // An error in a `<variantControl>`'s attributes, which decide the
+        // variants before anything is shown, has no place among what is
+        // shown: no box (CHOICES-2.9's cases).
+        .filter(|(_, d)| {
+            !(d.attribute.is_some()
+                && d.node.is_some_and(|n| {
+                    dast.kind(n) == NodeKind::Element && dast.str(n) == "variantControl"
+                }))
+        })
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];

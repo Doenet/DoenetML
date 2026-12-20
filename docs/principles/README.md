@@ -370,6 +370,11 @@ expectedFailures:
 - `variants` (optional): run the whole case once per variant index listed, as a principle that
   says "in every variant" asks. Each core is created with it as `variantIndex`. Without it, each
   core loads its default variant.
+- `flags` (optional): the host's flags, as a viewer takes them, each a number (`.inf` and `-.inf`
+  for the infinities), a text, a boolean or `null`: `flags: { maxNumAttempts: 2 }`. Each core is
+  created with them, at the load and at every `reload` and `load` step. Without it, each core has
+  the viewer's defaults. A docs expectation has none: an example is shown with the flags as they
+  are.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ js: { ref, reason, fails }, cells: { ref, reason, fails } }`,
@@ -436,26 +441,49 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
 | `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `choose` | `name`, and `text` or `index` | chooses in the choice input `name`: the choice drawn with the text `text`, or drawn at the place `index`, from 1, in the order shown; with `selectMultiple`, a list of them, which is then every choice selected (`text: [cat, dog]`; `text: []` unchecks them all) |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
-| `submit` | `name` | clicks the check-work button of the answer `name` |
+| `submit` | `name` | clicks the check-work button of the answer `name` (or of a `<pretzel>`, `<matching>` or `<cardSort>`, graded as one), or of the container `name` with section-wide check work, which submits every answer in it |
 | `drag` | `name`, `to`, `part` (optional) | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its `part`, `head` (the default) or `tail` to `to`, `[x, y]`, or `whole`, by the arrow, until its tail and head are `to`, `[[x1, y1], [x2, y2]]` (the arrow moves rigidly: `to` must keep the displacement the vector is drawn with, or the step fails, unless a check has failed before it); a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
 
-A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
-the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
-core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
-with the text; for `editMath`, `updateRawValue` with the LaTeX alone on both (a keystroke in the
+A typed value goes to both cores as the LaTeX the editor sends, read with the input's options, so
+function names (`\log`), `\pi` and set braces are typed alike on both; an entry that can't be
+read is a blank on both, not the box's earlier value. Cases written before this held may still
+write functions in the award, not in what is typed, or give sets as a `prefill` or with an
+`<updateValue>`; either is still correct.
+
+A name is resolved from the document's root, as `$name` would be (`resolvePath`). A `typeMath`,
+`editMath`, `typeText`, `editText`, `setBoolean` or `choose` whose `name` is an `<answer>` acts on the
+answer's own input: the one input among its children and theirs (`getChildren`), which is the input
+the answer adds, with no name, or the one written in it. The step fails when the answer has no
+input, or more than one. Each step is
+the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, `updateRawValue`
+with the LaTeX and then `updateValue` on both; for `editMath`, `updateRawValue` with the LaTeX alone on both (a keystroke in the
 editor); for `typeText`, `updateImmediateValue` with the text and then `updateValue` on
 both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`,
-`updateBoolean` on both; for `click`, the button's own action on both (`updateValue`,
+`updateBoolean` on both; for `choose`, `updateSelectedIndices` on both, with the places of
+every choice selected now, as shown, which the step reads from what the input draws (its
+`choiceTexts`, in the order shown, which `shuffleOrder` changes), a choice's text matched with the
+spaces around it ignored: a list of checkboxes sends them in increasing order, an inline dropdown in
+the order picked, which is the order the step lists them in. A `choose` fails, as a reader couldn't
+make the choice, for a place past the choices, a text no choice shows, or one that several show
+(choose those by `index`), a choice named twice, a hidden choice, a choice input drawn with no
+choices, or more or fewer than one choice in an input without `selectMultiple`. A disabled choice is
+sent, and so is the selection the input already has: a reader's renderer sends neither, but the
+core API can, and the core, not the step, refuses the one and finds no change in the other, as a
+disabled input refuses what is typed into it and an entry the same as the value isn't a change; for
+`click`, the button's own action on both (`updateValue`,
 `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on
-both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
+both for an answer, a pretzel, a matching or a card sort (and for a component a core refused, an error box), and
+`submitAllAnswers` for any other component, a container's check-work button; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both
 `moveVector` with `headcoords` (a head), `tailcoords` (a tail) or both (a whole vector), `moveCircle` with `center`, `moveLine` or `moveLineSegment` with
 `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the
 end of a drag. On the cells core, the core API's `HeadlessCore` turns each action into the
 request or the call it means. `reload` is `serializeState`, then a new core created with that as its
-`savedState`; `load` is a new core created with no `savedState`.
+`savedState`; `load` is a new core created with no `savedState`. Each core is created with the
+case's `flags`.
 
 ### Checks
 
@@ -580,10 +608,13 @@ The rendered document as one line of text, in document order:
   the items of a tag that repeats, picks or gathers them, shows them with `, ` between them, as its
   renderer draws them.
 - A value (a math, a number, a text, a list) shows its text, `＿` for a blank. So does an operator
-  whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), and a
-  `<derivative>`, whose value is a function drawn as its formula.
+  whose value is a math, a number, a boolean or a text (`<variance>`, `<and>`, `<pluralize>`), a
+  function (`<function>`, `<derivative>`), drawn as its formula, and any other element drawn as
+  math (`<interval>`, `<atom>`, a `<line>` outside a graph).
 - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]` for a checked boolean
-  input.
+  input. A `<choiceInput>` shows the texts of the choices selected, in the order it sends them,
+  with `, ` between them (`[dog]`, `[cat, dog]`), and `[]` with none selected: its choices
+  themselves aren't shown.
 - A `<graph>` shows as `[graph: ` the kinds of what it draws, in document order, `]`:
   `[graph: point, point, circle]`, with no coordinates, labels or styles (those are `renders`'
   part), and `[graph:]` when it draws nothing. What is hidden is left out; a list the JavaScript
@@ -595,6 +626,9 @@ The rendered document as one line of text, in document order:
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
+- A `<feedback>` shows its `feedbackText`, which its renderer draws before its children (a
+  feedback made from an award's or a choice's `feedbackText` or `feedbackCodes`), then its
+  children.
 - An error box shows as `⟦` its code, without `doenet-`, `⟧`: `⟦e0104⟧`, or `⟦⟧`. The code is a
   note for readers: every error box compares as `⟦⟧`, so a case checks where an error box is, not
   which code it shows.

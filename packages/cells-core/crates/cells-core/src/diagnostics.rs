@@ -54,6 +54,11 @@ pub struct Diagnostic {
     /// renders the code in another language.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub args: BTreeMap<&'static str, String>,
+    /// The attribute of `node`, an element, the diagnostic is about, as
+    /// written: a viewer marks the attribute, not the element
+    /// (`variantsToInclude=""`). None for one about the node itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attribute: Option<String>,
 }
 
 impl Diagnostic {
@@ -65,7 +70,8 @@ impl Diagnostic {
             code: error.code(),
             message: error.to_string(),
             node,
-            args: BTreeMap::new(),
+            args: error.args(),
+            attribute: error.attribute().map(str::to_string),
         }
     }
 
@@ -78,6 +84,7 @@ impl Diagnostic {
             message,
             node,
             args: BTreeMap::new(),
+            attribute: None,
         }
     }
 
@@ -90,6 +97,7 @@ impl Diagnostic {
             message,
             node,
             args: BTreeMap::new(),
+            attribute: None,
         }
     }
 
@@ -109,6 +117,7 @@ impl Diagnostic {
             message,
             node: Some(node),
             args,
+            attribute: None,
         }
     }
 }
@@ -143,6 +152,7 @@ impl Diagnostic {
             message: e.message.clone(),
             node: Some(e.node),
             args,
+            attribute: None,
         }
     }
 }
@@ -208,6 +218,25 @@ pub(crate) fn sort(list: &mut [Diagnostic]) {
 }
 
 impl Error {
+    /// The attribute of the element the error is about, when it is about
+    /// one: a viewer marks the attribute (DIAGNOSTICS-2.3).
+    pub fn attribute(&self) -> Option<&str> {
+        match self {
+            Error::AttributeWrittenAsReference { attr } => Some(attr),
+            _ => None,
+        }
+    }
+
+    /// The values that fill the coded message's blanks.
+    pub fn args(&self) -> BTreeMap<&'static str, String> {
+        match self {
+            Error::AttributeWrittenAsReference { attr } => {
+                BTreeMap::from([("attribute", attr.clone())])
+            }
+            _ => BTreeMap::new(),
+        }
+    }
+
     /// The code of the diagnostic an error becomes: a `doenet-` code where
     /// the registry names the same situation, a `cells-` code otherwise.
     pub fn code(&self) -> &'static str {
@@ -232,6 +261,7 @@ impl Error {
             UnknownProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
+            ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             // A container made into another tag (`type-change-from-container`),
             // else two types no chain relates (`type-change-unrelated`): ADR
@@ -251,7 +281,7 @@ impl Error {
             BadValue { .. } => "cells-bad-attribute-value",
             BadLiteralParam(_) => "cells-bad-literal-param",
             // composite-circular-dependency
-            Cycle(_) => "doenet-e0005",
+            Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
             BadIndex(_) => "cells-bad-index",
             NotIndexable(_) => "cells-not-indexable",
@@ -267,12 +297,15 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
+            ListOfLists | RepeatOfLists(_) => "cells-list-of-lists",
+            InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",
             OtherRelease { .. } => "cells-other-release",
             Banned(_) => "cells-banned",
+            AttributeWrittenAsReference { .. } => "doenet-e0090",
             NotInInterface { .. } => "cells-not-in-interface",
             ChoiceNotConstant { .. } => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",

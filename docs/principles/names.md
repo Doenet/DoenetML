@@ -141,7 +141,7 @@ the fallback release; as a property it names nothing, with a suggestion. A singl
 **Examples.**
 | Written | Result |
 |---|---|
-| `<line name="l" through="(0,1) (1,2)"/><p>$l.yIntercept</p>` | shows `1` |
+| `<setup><line name="l" through="(0,1) (1,2)"/></setup><p>$l.yIntercept</p>` | shows `1` |
 | `<line name="l" through="(0,1) (1,2)"/><p>$l.yintercept</p>` | an error at `$l.yintercept`, suggesting `$l.yIntercept` |
 
 **Why.** With names matched exactly, two conventions would make an author remember which one each
@@ -155,7 +155,7 @@ name follows.
 
 ```yaml case
 name: a compound property name is camelCase
-doenetML: <line name="l" through="(0,1) (1,2)"/><p>$l.yIntercept</p>
+doenetML: <setup><line name="l" through="(0,1) (1,2)"/></setup><p>$l.yIntercept</p>
 expect: { shows: "1" }
 expectedFailures:
     cells:
@@ -248,13 +248,6 @@ expectedFailures:
 name: from outside, a name inside a component of the same name is behind it
 doenetML: <group name="y"><math name="y">1</math><math>2</math></group><p>$y</p>
 expect: { shows: 1 2 1 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the outer and the inner name are ambiguous"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0105 at "$y"'
 ```
 
 ```yaml case
@@ -313,12 +306,6 @@ expectedFailures:
 name: inside a component, a same-named child comes before the component
 doenetML: <p name="P">a <number name="P">3</number> $P</p>
 expect: { shows: a 3 3 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a same-named child inside a component isn't found ahead of it"
-        fails:
-            - "after the load: shows"
 ```
 
 ### NAMES-1.3: a path walks down through names and indices
@@ -765,13 +752,6 @@ doenetML: <module name="g" xmin="$p"><moduleAttributes><number name="xmin">1</nu
 expect:
     diagnostics:
         - { level: error, marks: $p, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$p"'
-            - 'after the load: unexpected error doenet-e0005 at "<number name=\"xmin\">1</number>"'
 ```
 
 ```yaml case
@@ -786,12 +766,6 @@ expectedFailures:
         reason: "a circular dependency stops the document"
         fails:
             - "does not load: Error: Circular dependency involving these"
-    cells:
-        ref: "#3075"
-        reason: "one error, at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$m4.xmin"'
-            - 'after the load: unexpected error doenet-e0005 at "<module copy=\"$g\" name=\"m4\"'
 ```
 
 ```yaml case
@@ -800,13 +774,6 @@ doenetML: <math name="m">$m+1</math><p>a</p>
 expect:
     diagnostics:
         - { level: error, marks: $m, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$m"'
-            - 'after the load: unexpected error doenet-e0005 at "<math name=\"m\">$m+1</math>"'
 ```
 
 ```yaml case
@@ -823,13 +790,6 @@ doenetML: <number name="n">$n.value</number><p>a</p>
 expect:
     diagnostics:
         - { level: error, marks: $n.value, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the tag, not at the reference"
-        fails:
-            - 'after the load: no error at "$n.value"'
-            - 'after the load: unexpected error doenet-e0005 at "<number name=\"n\">$n.value</number>"'
 ```
 
 ```yaml case
@@ -845,14 +805,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$L[2]", code: doenet-e0005 }
         - { level: error, marks: "$L[1]", code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "one error, at the list, not at each reference"
-        fails:
-            - 'after the load: no error at "$L[2]"'
-            - 'after the load: no error at "$L[1]"'
-            - 'after the load: unexpected error doenet-e0005 at "<list name=\"L\"><number>$L[2]</number>'
 ```
 
 ```yaml case
@@ -870,9 +822,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "doesn't load: the structure doesn't settle"
+        reason: "a section number, a text, given whole to a number is not converted, so the repeat is refused"
         fails:
-            - "does not load: Error: a build after the load found an error"
+            - 'after the load: no error at "$s.sectionNumber"'
+            - "after the load: unexpected error cells-value-does-not-fit"
 ```
 
 ```yaml case

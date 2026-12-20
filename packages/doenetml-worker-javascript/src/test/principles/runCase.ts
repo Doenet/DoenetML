@@ -24,7 +24,9 @@
  * On the cells core, each variant ends with a save and reload round trip
  * (`roundTrip`, exit criterion 4): the state saved after the last step,
  * loaded into a new core, gives the same flat DAST and saves the same
- * state again.
+ * state again. An edit typed and not entered is entered at the reload
+ * (SAVING-2.4), so a variant that ends with one is compared after its
+ * input is left.
  */
 import type {
     HeadlessAction,
@@ -58,7 +60,7 @@ import type {
  * example. */
 export type RunnableCase = Pick<
     Case,
-    "doenetML" | "expect" | "steps" | "variants"
+    "doenetML" | "expect" | "steps" | "variants" | "flags"
 >;
 
 // ---- The cores ---------------------------------------------------------------
@@ -103,6 +105,16 @@ function editText(componentIdx: number, value: string): HeadlessAction[] {
             actionName: "updateImmediateValue",
             args: { text: value },
         },
+    ];
+}
+
+/** A math typed into a math input and entered: the LaTeX its editor
+ * holds, then Enter, as the renderer sends them on both cores
+ * (`updateRawValue`, then `updateValue`). */
+function typeMath(componentIdx: number, value: string): HeadlessAction[] {
+    return [
+        ...editMath(componentIdx, value),
+        { componentIdx, actionName: "updateValue" },
     ];
 }
 
@@ -194,14 +206,163 @@ function drag(
     };
 }
 
-/** An answer's check-work button, the same on both cores. */
-function submitAnswer(componentIdx: number): HeadlessAction[] {
-    return [{ componentIdx, actionName: "submitAnswer", args: {} }];
+/** A choice made in a choice input: the places, as shown, of the choices
+ * selected now, which the renderer sends whole, the same on both cores. */
+function choose(componentIdx: number, places: number[]): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "updateSelectedIndices",
+            args: { selectedIndices: places },
+        },
+    ];
+}
+
+/** The element a core draws for `componentIdx` in `flatDast`, if any: a
+ * `HeadlessCore`'s flat DAST, whose elements are a list, or the cells
+ * bridge's, whose elements are an object keyed by id. */
+function drawnElement(
+    flatDast: { elements: unknown },
+    componentIdx: number,
+): { name: string; props: Record<string, unknown> } | null {
+    for (const e of Object.values(
+        (flatDast.elements ?? {}) as Record<string, any>,
+    )) {
+        if (e?.type === "element" && e.data?.id === componentIdx) {
+            return { name: e.name, props: e.data.props ?? {} };
+        }
+    }
+    return null;
+}
+
+/**
+ * The places, from 1, of the choices the `choose` step `step` selects in
+ * the choice input `componentIdx`, in the order its renderer sends them,
+ * read from what the input draws (its `choiceTexts`, in the order shown,
+ * which `shuffleOrder` changes) and nothing of a core's own: by `index`,
+ * the places themselves; by `text`, the place of the one choice shown with
+ * each text, spaces around it ignored. The renderer sends every choice
+ * selected now, so the step's list is the whole selection: a list of
+ * checkboxes sends the places in increasing order, an inline dropdown in
+ * the order they were picked, the order given. Throws, as a reader couldn't
+ * make the choice, for a place past the choices, a text no choice shows or
+ * one that several show (choose those by index), a choice named twice, a
+ * hidden choice, or more or fewer than one choice in an input that selects
+ * one. A disabled choice is sent, and so is the selection the input already
+ * has, which a renderer sends neither of: the core, not the step, refuses
+ * the one and finds no change in the other.
+ */
+export async function chosenPlaces(
+    core: HeadlessCore,
+    componentIdx: number,
+    componentType: string,
+    step: Extract<Step, { do: "choose" }>,
+): Promise<number[]> {
+    return placesChosenIn(
+        await core.getFlatDast(),
+        componentIdx,
+        componentType,
+        step,
+    );
+}
+
+/** `chosenPlaces`, read from the flat DAST `flatDast` a core sent: what a
+ * test that drives the cells bridge itself (`viewParity.test.ts`,
+ * `visibility.test.ts`) passes to `stepActions` for a `choose` step. */
+export function placesChosenIn(
+    flatDast: { elements: unknown },
+    componentIdx: number,
+    componentType: string,
+    step: Extract<Step, { do: "choose" }>,
+): number[] {
+    if (componentType !== "choiceInput") {
+        throw Error(
+            `"${step.name}" is a <${componentType}>: a choose step chooses in a choice input`,
+        );
+    }
+    const element = drawnElement(flatDast, componentIdx);
+    const props = element?.props ?? {};
+    const texts = props.choiceTexts;
+    if (!Array.isArray(texts)) {
+        throw Error(
+            `the choice input "${step.name}" draws no choices (it is hidden, or inside something hidden)`,
+        );
+    }
+    const hidden = Array.isArray(props.choicesHidden)
+        ? props.choicesHidden
+        : [];
+    let places: number[];
+    if (step.index !== undefined) {
+        places = [step.index].flat();
+        for (const place of places) {
+            if (place > texts.length) {
+                throw Error(
+                    `the choice input "${step.name}" shows ${texts.length} choices: it has no choice ${place}`,
+                );
+            }
+        }
+    } else {
+        places = [step.text ?? []].flat().map((text) => {
+            const shownWith = texts.flatMap((shown, i) =>
+                String(shown).trim() === text.trim() ? [i + 1] : [],
+            );
+            if (shownWith.length !== 1) {
+                throw Error(
+                    shownWith.length === 0
+                        ? `no choice of "${step.name}" shows ${JSON.stringify(text)}: it shows ${JSON.stringify(texts)}`
+                        : `${shownWith.length} choices of "${step.name}" show ${JSON.stringify(text)}: choose by index`,
+                );
+            }
+            return shownWith[0];
+        });
+    }
+    if (new Set(places).size !== places.length) {
+        throw Error(`a choose step names each choice of "${step.name}" once`);
+    }
+    const hiddenPlace = places.find((place) => hidden[place - 1] === true);
+    if (hiddenPlace !== undefined) {
+        throw Error(
+            `choice ${hiddenPlace} of "${step.name}" is hidden: a reader can't choose it`,
+        );
+    }
+    if (props.selectMultiple !== true && places.length !== 1) {
+        throw Error(
+            `the choice input "${step.name}" selects one choice: a choose step names one`,
+        );
+    }
+    return props.inline === true ? places : [...places].sort((a, b) => a - b);
+}
+
+/** The components with a check-work button of their own, which submits
+ * only them (`submitAnswer`): an answer, and the tags graded as one. A
+ * component a core refused (`_error`, an error box with no button) is sent
+ * `submitAnswer` too, as every component was before a container's button
+ * could be clicked: its failure line is unchanged. */
+const SUBMITS_ITSELF = new Set([
+    "answer",
+    "pretzel",
+    "matching",
+    "cardSort",
+    "_error",
+]);
+
+/** A check-work button, the same on both cores: an answer's, a pretzel's,
+ * a matching's or a card sort's own (`submitAnswer`), or, for any other
+ * component, the button of a container with section-wide check work
+ * (`submitAllAnswers`), which submits every answer in it. */
+function submitAnswer(
+    componentIdx: number,
+    componentType: string,
+): HeadlessAction[] {
+    const actionName = SUBMITS_ITSELF.has(componentType)
+        ? "submitAnswer"
+        : "submitAllAnswers";
+    return [{ componentIdx, actionName, args: {} }];
 }
 
 /** What each core's renderer sends for a step: the actions of the inputs
- * the cases drive. The JavaScript core's math input takes LaTeX, then
- * commits it; the cells core's takes the text and parses it. */
+ * the cases drive. A math input takes the LaTeX its editor holds, then
+ * Enter, on both. */
 const DRIVERS: Record<
     CoreName,
     {
@@ -211,7 +372,7 @@ const DRIVERS: Record<
         editText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
         click(componentIdx: number, componentType: string): HeadlessAction[];
-        submit(componentIdx: number): HeadlessAction[];
+        submit(componentIdx: number, componentType: string): HeadlessAction[];
         drag(
             componentIdx: number,
             componentType: string,
@@ -221,14 +382,7 @@ const DRIVERS: Record<
     }
 > = {
     js: {
-        typeMath: (componentIdx, value) => [
-            {
-                componentIdx,
-                actionName: "updateRawValue",
-                args: { rawRendererValue: value },
-            },
-            { componentIdx, actionName: "updateValue" },
-        ],
+        typeMath: typeMath,
         editMath: editMath,
         typeText: typeText,
         editText: editText,
@@ -251,9 +405,7 @@ const DRIVERS: Record<
         drag: drag("movePoint"),
     },
     cells: {
-        typeMath: (componentIdx, value) => [
-            { componentIdx, actionName: "updateValue", args: { text: value } },
-        ],
+        typeMath: typeMath,
         editMath: editMath,
         typeText: typeText,
         editText: editText,
@@ -279,15 +431,25 @@ const DRIVERS: Record<
 
 /** The actions `coreName`'s renderer sends for `step`, a step that acts on
  * the element `componentIdx` of type `componentType` (not `load` or
- * `reload`). */
+ * `reload`); for a `choose` step, with the places it selects
+ * (`chosenPlaces`, `placesChosenIn`), which it must be given: without them
+ * it throws, rather than send a selection of none. */
 export function stepActions(
     coreName: CoreName,
     step: Exclude<Step, { do: "load" } | { do: "reload" }>,
     componentIdx: number,
     componentType: string,
+    places?: number[],
 ): HeadlessAction[] {
     const driver = DRIVERS[coreName];
     switch (step.do) {
+        case "choose":
+            if (places === undefined) {
+                throw Error(
+                    `a choose step in "${step.name}" needs the places it chooses (chosenPlaces)`,
+                );
+            }
+            return choose(componentIdx, places);
         case "typeMath":
             return driver.typeMath(componentIdx, step.value);
         case "typeText":
@@ -299,7 +461,7 @@ export function stepActions(
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
         case "submit":
-            return driver.submit(componentIdx);
+            return driver.submit(componentIdx, componentType);
         case "drag":
             return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
@@ -550,6 +712,50 @@ async function checkRigid(
     }
 }
 
+/** The steps that type into, set or choose in an input: on an `<answer>`, they act
+ * on the answer's own input (`answersOwnInput`). */
+const TYPED_INTO = new Set<string>([
+    "typeMath",
+    "editMath",
+    "typeText",
+    "editText",
+    "setBoolean",
+    "choose",
+]);
+
+/** The one input inside the answer `answerIdx`: the input the answer adds,
+ * which has no name, or the one written in it, found among the answer's
+ * children and theirs (`getChildren`, on both cores). An input's own
+ * children (a choice input's choices) aren't looked into. Throws when the
+ * answer has no input, or more than one, which a step can't choose
+ * between. */
+export async function answersOwnInput(
+    core: HeadlessCore,
+    answerIdx: number,
+    name: string,
+): Promise<{ componentIdx: number; componentType: string }> {
+    const inputs: { componentIdx: number; componentType: string }[] = [];
+    const seen = new Set<number>([answerIdx]);
+    const walk = async (componentIdx: number) => {
+        for (const child of await core.getChildren(componentIdx)) {
+            if (seen.has(child.componentIdx)) continue;
+            seen.add(child.componentIdx);
+            if (/Input$/.test(child.componentType)) {
+                inputs.push(child);
+            } else {
+                await walk(child.componentIdx);
+            }
+        }
+    };
+    await walk(answerIdx);
+    if (inputs.length !== 1) {
+        throw Error(
+            `the answer "${name}" has ${inputs.length === 0 ? "no input" : `${inputs.length} inputs`}: a step into its own input needs exactly one`,
+        );
+    }
+    return inputs[0];
+}
+
 /** Take `step`, one that acts on a component (not a `reload` or a
  * `load`), on `core`, as `coreName`'s renderer would. With `checkDrag`,
  * a drag of a whole vector must be one its renderer can send
@@ -561,7 +767,14 @@ export async function takeStep(
     step: Exclude<Step, { do: "reload" } | { do: "load" }>,
     checkDrag = true,
 ): Promise<void> {
-    const { componentIdx: idx, componentType } = await resolve(core, step.name);
+    let { componentIdx: idx, componentType } = await resolve(core, step.name);
+    if (componentType === "answer" && TYPED_INTO.has(step.do)) {
+        ({ componentIdx: idx, componentType } = await answersOwnInput(
+            core,
+            idx,
+            step.name,
+        ));
+    }
     if (
         checkDrag &&
         step.do === "drag" &&
@@ -570,10 +783,45 @@ export async function takeStep(
     ) {
         await checkRigid(core, idx, step.to);
     }
-    const actions = stepActions(coreName, step, idx, componentType);
+    const places =
+        step.do === "choose"
+            ? await chosenPlaces(core, idx, componentType, step)
+            : undefined;
+    const actions = stepActions(coreName, step, idx, componentType, places);
     for (const action of actions) {
         await core.dispatchAction(action);
     }
+}
+
+/** Leave each input named in `edited`, one with an edit typed and not
+ * entered, as a renderer does: its `updateValue`, with nothing typed. An
+ * input that doesn't resolve now (one withheld) can't be left, and is
+ * passed over. What fails, as sentences. */
+export async function enterEdits(
+    core: HeadlessCore,
+    edited: Set<string>,
+): Promise<string[]> {
+    const failures: string[] = [];
+    for (const name of edited) {
+        let input: { componentIdx: number; componentType: string };
+        try {
+            input = await resolve(core, name);
+            if (input.componentType === "answer") {
+                input = await answersOwnInput(core, input.componentIdx, name);
+            }
+        } catch {
+            continue;
+        }
+        try {
+            await core.dispatchAction({
+                componentIdx: input.componentIdx,
+                actionName: "updateValue",
+            });
+        } catch (e) {
+            failures.push(`leaving ${name}: ${e}`);
+        }
+    }
+    return failures;
 }
 
 /** The reference checks made while each DoenetML is loaded: the case's
@@ -626,6 +874,7 @@ export async function runCase(
             core = await made.create({
                 doenetML,
                 variantIndex: variant,
+                flags: c.flags,
                 references: sites[segment],
             });
         } catch (e) {
@@ -653,8 +902,19 @@ export async function runCase(
             // Whether every step was taken, so the round trip starts from
             // the state the case ends in.
             let completed = true;
+            // The inputs that may hold an edit typed and not entered,
+            // which a reload enters (SAVING-2.4): the round trip leaves
+            // them first. Leaving one with no edit changes nothing.
+            const edited = new Set<string>();
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
+                if (step.do === "editMath" || step.do === "editText") {
+                    edited.add(step.name);
+                } else if (step.do === "typeMath" || step.do === "typeText") {
+                    edited.delete(step.name);
+                } else if (step.do === "reload" || step.do === "load") {
+                    edited.clear();
+                }
                 try {
                     if (step.do === "reload") {
                         const savedState = await core.serializeState();
@@ -662,6 +922,7 @@ export async function runCase(
                         core = await made.create({
                             doenetML,
                             variantIndex: current,
+                            flags: c.flags,
                             savedState,
                             references: sites[segment],
                         });
@@ -672,6 +933,7 @@ export async function runCase(
                         core = await made.create({
                             doenetML,
                             variantIndex: (current = step.variant ?? current),
+                            flags: c.flags,
                             references: sites[++segment],
                         });
                     } else {
@@ -702,16 +964,27 @@ export async function runCase(
                 const when = `after a save and reload${v}`;
                 try {
                     const savedState = await core.serializeState();
+                    // An edit typed and not entered is entered at the
+                    // reload, as leaving its input enters it (SAVING-2.4):
+                    // the reload is compared with this document after each
+                    // such input is left, and the state it then saves.
+                    const entered = await enterEdits(core, edited);
                     const before = await core.getFlatDast();
+                    const expected =
+                        edited.size === 0
+                            ? savedState
+                            : await core.serializeState();
                     await core.terminate();
                     core = await made.create({
                         doenetML,
                         variantIndex: current,
+                        flags: c.flags,
                         savedState,
                         references: sites[segment],
                     });
                     failures.push(
-                        ...(await roundTrip(core, before, savedState, when)),
+                        ...entered.map((e) => `${when}: ${e}`),
+                        ...(await roundTrip(core, before, expected, when)),
                     );
                 } catch (e) {
                     failures.push(`${when}: ${e}`);

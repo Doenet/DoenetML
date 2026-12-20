@@ -122,10 +122,17 @@ export interface DoenetDocument {
      * Ask for new values of public properties, in one tick. A property
      * not in its element's `writable` is refused, and so is a whole write
      * its entry marks `whole: false`, or a write of one item its `items`
-     * leave out.
+     * leave out. A math may be given as `{ latex }`, the LaTeX a math
+     * input's editor holds, read as the input reads it (#3597): on a
+     * `<mathInput>`'s `value` it is typed and entered, as Enter enters it;
+     * on the `immediateValue` of one bound to a number, which has no edit,
+     * it changes nothing.
      */
     request(changes: PropChange[]): CallResult;
-    /** Submit one answer, or every answer. */
+    /**
+     * Submit one answer, every answer, or the answers of a container with
+     * section-wide check work, as its check-work button does.
+     */
     submit(answer?: ComponentIdx): CallResult;
     /**
      * Fire a button, a `<callAction>`, a `<triggerSet>`, an
@@ -212,6 +219,31 @@ export interface DocumentAnalysis {
 export { loadCore, type LoadCoreOptions } from "./cells/core";
 export { NotRenderedError } from "./cells/document";
 export {
+    compareVersions,
+    type EditFailure,
+    type EditReport,
+} from "./cells/compareVersions";
+export {
     createCellsApiHeadlessCoreFactory,
     type CellsApiHeadlessCoreFactoryOptions,
 } from "./headless";
+/**
+ * The widget edits a viewer computes as whole values (ADR 0120, Decision
+ * 4): the number line's and the orbital diagram's, as the core's actions
+ * of the same names make them.
+ */
+export {
+    numberLineEdit,
+    numberLineShown,
+    type NumberLine,
+    type NumberLineEdit,
+    type NumberLineValue,
+    type ShownInterval,
+    type ShownPoint,
+} from "./edits/numberLine";
+export {
+    orbitalDiagramEdit,
+    type OrbitalDiagram,
+    type OrbitalDiagramEdit,
+    type OrbitalRow,
+} from "./edits/orbitalDiagram";

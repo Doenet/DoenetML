@@ -11,7 +11,7 @@
  * requests with `writable`, the verbs, credit and time (`setTime`).
  */
 import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
-import type { DastRoot } from "@doenet/parser";
+import type { DastElement, DastNodes, DastRoot } from "@doenet/parser";
 import { savedStateMismatch } from "@doenet/utils/saved-state";
 // The flags' source alone: the package's index brings a math engine, which
 // the cells worker, which takes this document, must not carry.
@@ -39,6 +39,10 @@ import {
     type ReferenceSites,
 } from "../../../doenetml-worker/src/cells/showReference";
 import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
+import {
+    boundToNumber,
+    parseTypedLatex,
+} from "../../../doenetml-worker/src/cells/actions";
 import { NONE } from "../../../doenetml-worker/src/cells/table";
 import { resolveRendererAction } from "../../../doenetml-worker/src/cells/actions";
 import { cellsWords } from "../../../doenetml-worker/src/cells/words";
@@ -291,8 +295,6 @@ export class CellsDocument implements DoenetDocument {
         rawState?: string,
     ): CallResult {
         this._fatal = undefined;
-        const unsupported = this._unsupportedFlags(input.flags ?? {});
-        if (unsupported) return refused(unsupported);
         this._source = input.source;
         this._externals = { ...(input.externals ?? {}) };
         this._flags = { ...(input.flags ?? {}) };
@@ -367,12 +369,10 @@ export class CellsDocument implements DoenetDocument {
 
     setFlags(flags: Flags): CallResult {
         if (this._fatal) return this._fatal;
-        const unsupported = this._unsupportedFlags(flags);
-        if (unsupported) return refused(unsupported);
         const bridge = this._loaded();
-        const before = JSON.stringify(this._display());
+        const before = JSON.stringify([this._display(), this._drawFlags()]);
         this._flags = { ...this._flags, ...stripUndefined(flags) };
-        if (JSON.stringify(this._display()) !== before) {
+        if (JSON.stringify([this._display(), this._drawFlags()]) !== before) {
             // The bridge withholds what the display flags hide as it
             // computes each element, so a change of them is a new load, at
             // the state the document is in.
@@ -564,7 +564,28 @@ export class CellsDocument implements DoenetDocument {
                     );
                     return true;
             }
-            return `Component ${answer} is not an answer, so it cannot be submitted.`;
+            // A container with section-wide check work: its button submits
+            // every answer in it (ADR 0097, #3675). A document that renders
+            // leaves a literal `sectionWideCheckWork` uncomputed (it is
+            // pruned), and there whether it shows its button decides.
+            const on = (prop: string) => {
+                const [cell] = bridge.core.prop_cells(c, prop) as Uint32Array;
+                return cell === undefined || !bridge.core.is_live(cell)
+                    ? undefined
+                    : bridge.table.value(cell) === 1;
+            };
+            if (
+                on("sectionWideCheckWork") ??
+                on("createSubmitAllButton") ??
+                false
+            ) {
+                this._tick(
+                    bridge,
+                    bridge.core.act_by_name(c, "submitAllAnswers"),
+                );
+                return true;
+            }
+            return `Component ${answer} is not an answer or a container with section-wide check work, so it cannot be submitted.`;
         });
     }
 
@@ -1055,10 +1076,30 @@ export class CellsDocument implements DoenetDocument {
         // The edit being typed is the input's action (`updateImmediateValue`),
         // and its value that edit entered (`updateValue`), as the core says
         // (#3277), with the value encoded as its `immediateValue` holds it.
+        // A math input's value given as LaTeX is what its editor holds,
+        // typed and entered as Enter enters it (#3597); as text, or bound
+        // to a number, a plain write of its expression.
+        const typed =
+            type === "mathInput" &&
+            latexOf(value) !== undefined &&
+            index === undefined;
+        // One bound to a number has no edit: LaTeX typed into it changes
+        // nothing until it is entered, as the cells bridge keeps it.
+        if (
+            typed &&
+            prop === "immediateValue" &&
+            boundToNumber(bridge.table, c)
+        ) {
+            return { pairs: [], points: false };
+        }
+        const typedAndEntered =
+            typed && prop === "value" && !boundToNumber(bridge.table, c);
         const actions =
-            index === undefined
-                ? (core.write_actions(c, prop) as string[])
-                : [];
+            index !== undefined
+                ? []
+                : typedAndEntered
+                  ? ["updateImmediateValue", "updateValue"]
+                  : (core.write_actions(c, prop) as string[]);
         if (actions.length > 0) {
             const [edit] = core.prop_cells(c, "immediateValue") as Uint32Array;
             // Encoded when its action runs: a tick drops a typed text no
@@ -1293,7 +1334,7 @@ export class CellsDocument implements DoenetDocument {
         state: string | undefined,
         { refuseUnrestorable = false } = {},
     ): void {
-        const dast = this._dast!;
+        const dast = drawnAs(this._dast!, this._drawFlags());
         const words = cellsWords(dast, this._locale);
         const options: CellsLoadOptions = {
             variant: this._variantIndex,
@@ -1403,15 +1444,14 @@ export class CellsDocument implements DoenetDocument {
         };
     }
 
-    /** The two flags whose support comes with the flat DAST in Rust
-     * (migration step 5), for PreTeXt export (step 10). */
-    _unsupportedFlags(flags: Flags): string | undefined {
-        const named = (["graphRenderer", "revealCascades"] as const).filter(
-            (f) => flags[f] !== undefined && flags[f] !== null,
-        );
-        return named.length > 0
-            ? `The cells document does not take ${named.map((f) => `\`${f}\``).join(" or ")} yet: it comes with the flat DAST in Rust (ADR 0120, migration step 5).`
-            : undefined;
+    /** The flags that say how the source is drawn (`graphRenderer`,
+     * `revealCascades`), which the document applies to the source it
+     * loads (`drawnAs`). */
+    _drawFlags() {
+        return {
+            graphRenderer: this._flags.graphRenderer ?? null,
+            revealCascades: this._flags.revealCascades ?? false,
+        };
     }
 
     _stateMismatch(savedState: SavedState): string | undefined {
@@ -1643,6 +1683,44 @@ function targetProp(
     return name;
 }
 
+/** `dast` as the draw flags say to draw it (ADR 0120, migration step 10):
+ * with `graphRenderer`, every `<graph>` drawn by that renderer, whatever
+ * its `renderer` attribute says; with `revealCascades`, every `<cascade>`
+ * showing every step (`revealAll`). A copy; `dast` itself is unchanged.
+ * PreTeXt export sets both, in place of rewriting the source. */
+function drawnAs(
+    dast: DastRoot,
+    {
+        graphRenderer,
+        revealCascades,
+    }: { graphRenderer: string | null; revealCascades: boolean },
+): DastRoot {
+    if (graphRenderer === null && !revealCascades) return dast;
+    const set = (node: DastElement, name: string, value: string) => {
+        node.attributes[name] = {
+            type: "attribute",
+            name,
+            children: [{ type: "text", value }],
+        };
+    };
+    const copy = structuredClone(dast);
+    // Every element, walked here: the parser's `visit` would bring the
+    // parser into the cells worker, which carries none.
+    const walk = (nodes: DastNodes[]) => {
+        for (const node of nodes) {
+            if (node.type !== "element") continue;
+            if (node.name === "graph" && graphRenderer !== null) {
+                set(node, "renderer", graphRenderer);
+            } else if (node.name === "cascade" && revealCascades) {
+                set(node, "revealAll", "true");
+            }
+            walk(node.children);
+        }
+    };
+    walk(copy.children);
+    return copy;
+}
+
 /** `changes` as they write: the changes on a component whose type has a
  * drag rule (ADR 0125; a whole drag of a line given by a slope writes its
  * first point) replaced by what the core says they write. */
@@ -1718,8 +1796,11 @@ function isArrayProperty({ type, isArray }: PropertyType): boolean {
  * encoding `readProperties` returns: a math as text in DoenetML's math
  * syntax, parsed by the core as the component parses what is typed into
  * it (blank is no value); a text as its string; a boolean as true or
- * false; a number as itself, or as text that is one. Undefined when it is
- * not such a value. */
+ * false; a number as itself, or as text that is one. A math may also be
+ * given as `{ latex }`, the LaTeX a math input's editor holds, read as
+ * the input reads it from its editor: with its options, and the blank
+ * when it does not parse (#3597); as a number, LaTeX that is one.
+ * Undefined when it is not such a value. */
 function encodeValue(
     bridge: CellsBridge,
     c: number,
@@ -1727,6 +1808,16 @@ function encodeValue(
     value: unknown,
 ): number | undefined {
     const core = bridge.core;
+    const latex = latexOf(value);
+    if (latex !== undefined) {
+        switch (core.cell_holds(cell)) {
+            case "math":
+                return parseTypedLatex(core, c, latex);
+            case "text":
+                return undefined;
+        }
+        value = latex;
+    }
     switch (core.cell_holds(cell)) {
         case "math": {
             if (typeof value === "number") value = String(value);
@@ -1755,6 +1846,14 @@ function encodeValue(
         return Number.isNaN(n) ? undefined : n;
     }
     return undefined;
+}
+
+/** The LaTeX of a value given as `{ latex }`; undefined for any other. */
+function latexOf(value: unknown): string | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const keys = Object.keys(value);
+    const { latex } = value as { latex?: unknown };
+    return keys.length === 1 && typeof latex === "string" ? latex : undefined;
 }
 
 /** An element as the API returns it: the bridge's, with no `attributes`

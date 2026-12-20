@@ -1,5 +1,5 @@
 sections show their parent's number: cells 27 · essential 4 · constant 23 · instrs 0 · components 5
-the divisions of every tag share one counter: cells 57 · essential 8 · constant 49 · instrs 0 · components 9
+sections and titled blocks are numbered on two counters (PROPERTIES-2.2): cells 62 · essential 9 · constant 53 · instrs 0 · components 10
 each tag's label names its title: cells 82 · essential 12 · constant 70 · instrs 0 · components 13
 boxed is the renderer's: cells 18 · essential 2 · constant 16 · instrs 0 · components 4
 a division given by its type: cells 18 · essential 2 · constant 16 · instrs 0 · components 3
@@ -12,7 +12,7 @@ a part is a list item, and a problems' problems are its list's: cells 47 · esse
 a section inside a div is numbered among the sections around it: cells 25 · essential 3 · constant 22 · instrs 0 · components 5
 a subsection inside a div continues the subsections around it: cells 30 · essential 4 · constant 26 · instrs 0 · components 10
 nested divs and divs back to back are one sequence: cells 64 · essential 9 · constant 55 · instrs 0 · components 15
-the types of division share one sequence through a div: cells 34 · essential 5 · constant 29 · instrs 0 · components 7
+titled blocks share one sequence through a div: cells 34 · essential 5 · constant 29 · instrs 0 · components 7
 a division inside a div takes the enclosing section's number: cells 43 · essential 6 · constant 37 · instrs 0 · components 9
 a proof inside a div bounds the sequence: cells 31 · essential 5 · constant 26 · instrs 0 · components 7
 a statement, an introduction and a conclusion pass the divisions through: cells 43 · essential 7 · constant 36 · instrs 0 · components 11

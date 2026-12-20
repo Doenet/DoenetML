@@ -1,0 +1,1873 @@
+import { DoenetViewer, DoenetEditor, DoenetExample } from "../../components"
+
+import { ComponentDisplay, AttrPropDisplay } from "../../components"
+
+
+# `<answer>{:dn}`
+
+<ComponentDisplay name='answer'/>
+
+`<answer>{:dn}` is an [Evaluation](../concepts/essentialConcepts#component-types) component that
+defines content for which the user is awarded credit or is required to provide a response.
+
+<AttrPropDisplay name='answer'/>
+
+
+## Examples
+
+The following examples illustrate some of the basic answer forms.
+
+---
+
+### Example: Default math `<answer>{:dn}`
+```doenet-example
+<p><answer><label><m>7x + 3x = </m></label>10x</answer></p>
+```
+
+
+Note that, by default, *any expression* that is mathematically 
+equivalent to $10x$ is considered correct, so the user can type the 
+given expression and receive full credit in this case. See further examples on how to refine this behavior.
+
+
+
+---
+
+### Example: Default text  `<answer>{:dn}`
+```doenet-example
+<p><answer name="a" type="text"><label>Type <c>banana</c></label>banana</answer></p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeText, name: a, value: " banana ", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeText, name: a, value: Banana, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
+
+Value entered into the `<textInput/>{:dn}` must match exactly (default is case-sensitive) to the 
+provided response, excluding white space at the beginning and end.
+
+
+---
+
+### Example: `<answer>{:dn}` with multiple awards
+```doenet-editor-horiz
+<p><answer name="a">
+    <label>Enter a prime number between 0 and 10</label>
+    <award>2</award>
+    <award>3</award>
+    <award>5</award>
+    <award>7</award>
+  </answer>
+</p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: a, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
+One or more  `<award>{:dn}` components enclosing correct responses may be nested inside 
+an  `<answer>{:dn}` component to give credit for different answers. Individual awards may 
+also have different credit values assigned, see further examples on how to refine awarding for partial credit.
+
+---
+
+### Example: A set `<answer>{:dn}`
+```doenet-editor-horiz
+<p><answer>
+    <label>Enter the set of solutions of <m>x^2 = 4</m></label>
+    {-2, 2}
+  </answer>
+</p>
+<p><answer name="b">
+    <label>Enter the set of solutions of <m>x - 3 = 0</m></label>
+    {3}
+  </answer>
+</p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: b, value: "3", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "(3)", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "[3]", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+```
+
+A set written with braces is compared as a set: the order of its elements
+doesn't matter, and neither does an element repeated, so $\{2, -2\}$ and
+$\{-2, 2, 2\}$ both get credit for the first answer.
+
+A single value never matches a set, even a set of one element: for the second
+answer, $\{3\}$ gets credit but $3$ doesn't, and an award of $3$ would give no
+credit for $\{3\}$. Only braces make a set of one element. Parentheses, square
+brackets and angle brackets around a single value just group it, so $(3)$,
+$[3]$ and $\langle 3 \rangle$ are $3$: they match an award of $3$, not $\{3\}$.
+
+To count each element as often as it is written, see
+[`symbolicEquality`](#attribute-example-symbolicequality).
+
+---
+
+### Example: `<answer>{:dn}`  with basic logic
+```doenet-editor-horiz
+<p>
+<answer name="a">
+  <mathInput name="userNumber"><label>Enter an even number greater than 6</label></mathInput>
+  <award>
+    <when>$userNumber > 6 and <mod>$userNumber 2</mod> = 0</when>
+  </award>
+</answer>
+</p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: userNumber, value: "8", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: userNumber, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: userNumber, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
+This example illustrates the use of some simple validation logic that can be constructed 
+with an `<answer>{:dn}` tag that references a named `<mathInput/>{:dn}`. Credit is 
+awarded when the boolean contained within the `<when>{:dn}` component evaluates to true. 
+Multiple `<award>{:dn}` components may also be used for answers with more complex validation logic.
+
+
+---
+
+### Example: `<answer>{:dn}` for graded free-response
+```doenet-example
+<p>
+  <answer type="text" handGraded expanded>
+    <label>Explain how you solved the problem</label>
+  </answer>
+</p>
+```
+
+
+
+The `handGraded` attribute defers grading for a human to score later. 
+ When combined with the `expanded` attribute of a text answer, the result is a 
+ graded free-response style question. The expanded input fills the width available to it,
+ and its full check work button sits beneath it.
+
+---
+
+## Attribute Examples
+
+### Attribute Example: disabled
+```doenet-example
+  <p>Answer this to activate the next problem: 
+    <answer name="ans1" symbolicEquality><label><m>2 - 1 = </m></label>1</answer></p>
+  <p>Next problem: 
+    <answer name="ans2" disabled="$ans1.creditAchieved != 1" symbolicEquality><label><m>$ans1.submittedResponse + 1 = </m></label>2</answer></p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $ans2.disabled, value: true }
+steps:
+    - { do: typeMath, name: ans1, value: "1", expect: { references: [{ ref: $ans2.disabled, value: true }] } }
+    - do: submit
+      name: ans1
+      expect:
+          references:
+              - { ref: $ans2.disabled, value: false }
+```
+
+
+
+The condition within the `disabled` attribute is  `true` until the 
+user achieves credit for the first `<answer>{:dn}`.
+
+
+The `symbolicEquality` attribute was added to prevent mathematical operations 
+in the answer validation, so that, for example, `2-1` is not a correct 
+answer to the first question.
+
+
+
+---
+
+### Attribute Example: weight
+```doenet-example
+  <document name="assignment">
+    <p>Question 1 (important)</p>
+    <p>
+    <answer weight="2" name="ans1"><label><m>1 + 1 = </m></label>2</answer></p>
+
+    <p>Question 2 (less important)</p>
+    <p>
+    <answer name="ans2"><label><m>1 + 2 = </m></label>3</answer></p>
+
+    <p>Credit for question 1: $ans1.creditAchieved</p>
+    <p>Credit for question 2: $ans2.creditAchieved</p>
+    <p>Total credit for assignment: $assignment.creditAchieved</p>
+  </document>
+```
+
+```yaml expect
+expect:
+    shows: "Question 1 (important) [answer] Question 2 (less important) [answer] Credit for question 1: 0 Credit for question 2: 0 Total credit for assignment: 0"
+steps:
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - do: submit
+      name: ans1
+      expect:
+          shows: "Question 1 (important) [answer] Question 2 (less important) [answer] Credit for question 1: 1 Credit for question 2: 0 Total credit for assignment: 0.667"
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - do: submit
+      name: ans2
+      expect:
+          shows: "Question 1 (important) [answer] Question 2 (less important) [answer] Credit for question 1: 1 Credit for question 2: 1 Total credit for assignment: 1"
+```
+
+This example illustrates the use the `weight` attribute 
+within an `<answer>{:dn}`. Use `weight` to reduce or enhance the 
+proportion of total credit on the page obtained for a correct response to a  
+single `<answer>{:dn}`. By default, each `<answer>{:dn}` has an equal weight of $1$. 
+
+---
+
+### Attribute Example: inline
+```doenet-example
+<p>The complementary color for red is 
+  <answer inline>
+    <shortDescription>complementary color for red</shortDescription>
+    <choice>blue</choice>
+    <choice credit="1">green</choice>
+    <choice>yellow</choice>
+  </answer>.
+</p>
+<p>
+  <answer>
+    <label>What is the complementary color for purple?</label>
+    <choice>blue</choice>
+    <choice>green</choice>
+    <choice credit="1">yellow</choice>
+  </answer>
+</p>
+```
+
+For a multiple choice question, the `inline` attribute causes the choices to displayed using an inline format.
+It is read when the document loads, so write it as text (`inline`, `inline="true"` or `inline="false"`),
+not as a reference. The choices of an inline `<answer>{:dn}` are shown as text in its menu, so, as for an
+inline `<choiceInput>{:dn}`, they may not hold an input.
+
+
+
+---
+
+### Attribute Example: handGraded
+```doenet-example
+<p>
+  <answer type="text" handGraded expanded>
+    <label>In one sentence, describe the theme of the story</label>
+  </answer>
+</p>
+```
+
+The `handGraded` attribute is applied when auto-grading is not possible or 
+preferred. The student's responses are stored for future grading.
+
+The answer scores no credit until then. Progress does not wait for the grade,
+though: a hand-graded answer counts as completed as soon as the student submits
+a response that is not blank, which is what advances a
+[`<cascade>{:dn}`](cascade) and colors a section's title banner. Submitting an
+untouched input does not count — except for a `<booleanInput>{:dn}`, where an
+unchecked box is itself an answer and so counts either way.
+
+---
+
+### Attribute Example: matchPartial
+```doenet-editor-horiz
+<p>
+  <answer name="a" matchPartial>
+    <mathInput name="userNumber"><label>Enter an even number greater than 6</label></mathInput>
+    <award>
+      <when>$userNumber > 6 and <mod>$userNumber 2</mod> = 0</when>
+    </award>
+  </answer></p>
+
+<p><answer name="b" matchPartial><label>What is <m>(1,2,3)+(4,5,6)</m>?</label>(5,7,9)</answer></p>
+<p>
+  <answer matchPartial selectMultiple>
+    <label>Select all the warm colors</label>
+    <choice credit="1">yellow</choice>
+    <choice>green</choice>
+    <choice credit="1">orange</choice>
+    <choice credit="1">red</choice>
+    <choice>blue</choice>
+  </answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "8", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: a, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "(5,7,9)", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "(5,7,10,9)", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0.75 }] } }
+```
+
+
+
+When the `matchPartial` attribute is applied, an automated partial 
+credit evaluation will be attempted, potentially giving credit between 0 and 1.  Without the `matchPartial` attribute, the response 
+must be completely correct before it receives credit.
+
+
+The automated partial credit algorithm will attempt to break up logical conditions into pieces, look 
+separately at components of vectors, and award partially matched choices.
+
+
+More fine grained control can be obtained by adding multiple `<award>{:dn}` children to an `<answer>{:dn}` and giving 
+each `<award>{:dn}` a different `credit` attribute.
+
+
+For comparison of vectors, the attributes `matchByExactPositions` and `unorderedCompare` influence the partial credit algorithm.
+
+
+
+---
+
+### Attribute Example: symbolicEquality
+```doenet-example
+<p>Your responses to these questions must exactly match our answers!</p>
+<p>
+  <answer name="a" symbolicEquality><label><m>2x + 5x = </m></label>7x</answer>
+</p>
+<p>
+  <answer name="b" symbolicEquality><label><m>x^2 + 2x^2 + 3x + x</m></label>3x^2 + 4x</answer>
+</p> 
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "2x+5x", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: a, value: "7x", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "3x^2+4x", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "4x+3x^2", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+```
+
+
+
+Note that you cannot repeat the original expression in the first question, and you cannot commute the terms in the second question.
+
+
+For answer validation that is more liberal (but still stricter than the default numerical checker), 
+combine `symbolicEquality` with the `simplifyOnCompare` and `expandOnCompare` attributes.
+
+```doenet-editor-horiz
+<p><answer symbolicEquality>
+    <label>List the outcomes of two coin flips with exactly one head</label>
+    {HT, TH}
+  </answer>
+</p>
+```
+
+With `symbolicEquality`, a set is compared as written: the order of its elements
+still doesn't matter, so $\{TH, HT\}$ gets credit, but each element counts as
+often as it is written, so $\{HT, TH, TH\}$ doesn't match $\{HT, TH\}$. Without
+`symbolicEquality`, repeated elements don't count, and $HT$ and $TH$ are the same
+product, so even $\{HT\}$ would get credit. Repeated elements in the award count
+the same way.
+
+
+
+---
+
+### Attribute Example: forceFullCheckWorkButton
+```doenet-example
+<p>
+  <answer><label><m>2x + 5x = </m></label>7x</answer>
+</p>
+<p>
+  <answer forceFullCheckWorkButton><label><m>2x + 5x</m></label>7x</answer>
+</p>  
+<p>
+  <answer forceFullCheckWorkButton submitLabel="check!"><label><m>2x + 5x</m></label>7x</answer>
+</p>
+<p>Move the below point to the first quadrant.
+  <answer>
+    <award><when>
+      $P.x > 0 & $P.y>0
+    </when></award>
+  </answer>
+</p>
+<graph size="small">
+  <shortDescription>graph for moving a point</shortDescription>
+  <point name="P" />
+</graph>
+```
+
+
+
+When an `<answer>{:dn}` has a word-sized input field inside it, it will, by default, use a small check work button to the right of the 
+input field.  To override this default and use the large button, add the  `forceFullCheckWorkButton` attribute.
+
+
+An input that takes a block of its own rather than a word of a sentence — an expanded
+`<textInput/>{:dn}`, or a `<choiceInput/>{:dn}` that is not `inline` — uses the large button by
+default instead, placed beneath the input.
+
+
+An answer without an input field uses the large button, by default. (See `forceSmallCheckWorkButton`, below).
+
+
+With the large button, it is also possible to customize the message on the button using the `submitLabel` attribute.
+
+
+
+---
+
+### Attribute Example: forceSmallCheckWorkButton
+```doenet-example
+<p>Enter two numbers that add up to 5:
+  <mathInput name="n1" forAnswer="$ans1"><shortDescription>first number</shortDescription></mathInput>
+  <mathInput name="n2" forAnswer="$ans1"><shortDescription>second number</shortDescription></mathInput>
+  <answer name="ans1">
+    <shortDescription>two numbers that add up to 5</shortDescription>
+    <award><when>$n1+$n2=5</when></award>
+  </answer>
+</p>
+
+<p>Enter two numbers that multiply to 12:
+  <mathInput name="m1" forAnswer="$ans2"><shortDescription>first number</shortDescription></mathInput>
+  <mathInput name="m2" forAnswer="$ans2"><shortDescription>second number</shortDescription></mathInput>
+  <answer name="ans2" forceSmallCheckWorkButton>
+    <award><when>$m1 $m2=12</when></award>
+  </answer>
+</p>
+
+<p><answer><label>1+1=</label>2</answer></p>
+
+```
+
+
+When an `<answer>{:dn}` does not have an input field inside it, it will, by default use a full check work button.
+To override this default and use the small button, add the  `forceSmallCheckWorkButton` attribute.
+
+
+An answer with a word-sized input field uses the small button by default; one whose input takes a
+block of its own uses the full button. (See `forceFullCheckWorkButton`, above.)
+
+
+If both `forceFullCheckWorkButton` and `forceSmallCheckWorkButton` are supplied, `forceFullCheckWorkButton` takes precedence.
+
+
+---
+
+### Attribute Example: simplifyOnCompare
+```doenet-editor-horiz
+<p><label for="$a">Enter anything mathematically equivalent to <m>x^2+2x+1</m></label>:
+  <answer name="a">x^2+2x+1</answer></p>
+
+<p><label for="$b">Enter <m>x^2+2x+1</m> exactly</label>:
+  <answer name="b" symbolicEquality>x^2+2x+1</answer></p>
+
+<p><label for="$c">Enter <m>x^2+2x+1</m> or some mathematically equivalent forms (not factored)</label>:
+  <answer name="c" symbolicEquality simplifyOnCompare>x^2+2x+1</answer></p>
+
+<p>
+  <choiceInput name="simpOnComp" inline preselectChoice="1">
+    <label>Pick level of simplification</label>
+    <choice>none</choice>
+    <choice>numbersPreserveOrder</choice>
+    <choice>normalizeOrder</choice>
+    <choice>numbers</choice>
+    <choice>full</choice>
+  </choiceInput>
+</p>
+
+<p>
+  <answer name="d" symbolicEquality simplifyOnCompare="$simpOnComp"><label>Enter <m>x^2+2x+1</m></label>x^2+2x+1</answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "x^2+2x+1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "x^2+x+x+1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: c, value: "x^2+x+x+1", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: c, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: d, value: "1+2x+x^2", expect: {} }
+    - { do: submit, name: d, expect: { references: [{ ref: $d.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: d, value: "x^2+2x+1", expect: {} }
+    - { do: submit, name: d, expect: { references: [{ ref: $d.creditAchieved, value: 1 }] } }
+```
+
+
+
+Specifying the `symbolicEquality` attribute switches to a symbolic answer-checker that demands exact syntatical equality.  The symbolic equality can be relaxed with the `simplifyOnCompare` attribute.
+
+
+The `simplifyOnCompare` attribute has five options:
+
+* `simplifyOnCompare="none"`: the default value of demanding exact equality.
+* `simplifyOnCompare="full"` (or simply `simplifyOnCompare` by itself): apply currently available simplification routines before checking.  Does not include expanding factored expressions.
+* `simplifyOnCompare="numbers"`: simplify numerical expressions like `1+2` but not algebraic expressions.  Permute terms and factors into a canonical order before checking equality.
+* `simplifyOnCompare="numbersPreserveOrder"`: simplify numbers but without permuting terms or factors.
+* `simplifyOnCompare="normalizeOrder"`: permute terms and factors to a standard order but perform no other simplifications.
+
+
+
+To include expansion of factored expressions, you can add the `expandOnCompare` attribute.
+
+
+Note: if `symbolicEquality` is not specified, `simplifyOnCompare` has no effect.
+
+
+---
+
+### Attribute Example: expandOnCompare
+```doenet-editor-horiz
+<p><label for="$a">Enter anything mathematically equivalent to <m>x^2+2x+1</m></label>:
+  <answer name="a">x^2+2x+1</answer></p>
+
+<p><label for="$b">Enter <m>x^2+2x+1</m> exactly</label>:
+  <answer name="b" symbolicEquality>x^2+2x+1</answer></p>
+
+<p><label for="$c">Enter <m>x^2+2x+1</m> or some mathematically equivalent forms (not factored)</label>:
+  <answer name="c" symbolicEquality simplifyOnCompare>x^2+2x+1</answer></p>
+
+<p><label for="$d">Enter <m>x^2+2x+1</m> in factored or unfactored form</label>:
+  <answer name="d" symbolicEquality simplifyOnCompare expandOnCompare>x^2+2x+1</answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "x^2+2x+1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "1+2x+x^2", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: c, value: "1+2x+x^2", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: c, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: d, value: "(x+1)^2", expect: {} }
+    - { do: submit, name: d, expect: { references: [{ ref: $d.creditAchieved, value: 1 }] } }
+```
+
+The default comparison is a numerical answer-checker with a liberal definition of equality.  
+Specifying the `symbolicEquality` attribute switches to a symbolic answer-checker 
+that demands exact syntactical equality.  The symbolic equality can be relaxed with 
+the `simplifyOnCompare` attribute. To expand factor expressions prior to comparison, you should also include the `expandOnCompare` attribute.
+
+Note: if `symbolicEquality` is not specified, `expandOnCompare` has no effect.
+
+---
+
+### Attribute Example: unorderedCompare
+```doenet-example
+<p>
+  <answer name="a">
+    <label>Enter <m>1,2,3,4,5</m></label>
+    <list>1 2 3 4 5</list>
+  </answer></p>
+
+<p>
+  <answer name="b" unorderedCompare>
+    <label>Now enter <m>1,2,3,4,5</m>, but scramble the order up</label>
+    <list>1 2 3 4 5</list>
+  </answer></p>
+
+<p>
+  <answer name="c">
+    <label>Again, enter <m>1,2,3,4,5</m>, but scramble the order up</label>
+    <list unordered>1 2 3 4 5</list>
+  </answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "1,2,3,4,5", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "2,1,3,4,5", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "5,4,3,2,1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: c, value: "5,4,3,2,1", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 1 }] } }
+```
+
+
+
+When multiple values are compared within a single `<answer>{:dn}` tag, the 
+default behavior is to match the order of the sequenced values. If order is 
+irrelevant, use the `unorderedCompare` attribute.
+
+
+`unorderedCompare` can be used with a [`<list>{:dn}`](list.mdx) (of maths, numbers or texts) and a list written with commas (e.g., `1, 2, 3{:dn}`), as well as a tuple 
+(e.g., $(1,2,3)$) or array (e.g., $[1,2,3]$). A `<math>{:dn}` is one value, so `<math>1, 2, 3</math>{:dn}`
+is an error, not a list: write `<list>1, 2, 3</list>{:dn}`.
+
+
+Alternatively, and for more control over what is ordered, one can add the `unordered` attribute 
+directly to a list component or a `<math>{:dn}`, which will cause an unordered comparison 
+to be used when comparing it to anything else.
+
+
+
+---
+
+### Attribute Example: matchByExactPositions
+```doenet-example
+<answer name="a" matchPartial matchByExactPositions>
+  <label>Earn partial credit by getting some of the components of <m>(1,2,3,4)</m> correct</label>
+  (1,2,3,4)
+</answer>
+
+<p><answer name="b" matchPartial>
+  <label>Earn partial credit by getting some of the numbers <m>1,2,3,4</m> entered in order</label>
+  1,2,3,4
+</answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "(1,2,3,5)", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.75 }] } }
+    - { do: typeMath, name: a, value: "(4,1,2,3)", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "2,3,4,1", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0.75 }] } }
+    - { do: typeMath, name: b, value: "1,2,3,4", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+```
+
+
+
+The attribute `matchByExactPositions` influences how the `matchPartial` calculates partial 
+credit involving vectors, lists, and related quantities.  Without `matchByExactPositions`, 
+the vectors $(3,1,2)$ and $(1,2,3)$ would be deemed by `matchPartial` to have a 67% match, as 
+both contain the sequence $1,2$, even though no components match.  With `matchByExactPositions`, 
+they would have a 0% match, as none of the first, second or third coordinates match.
+
+
+In general, for a comparison of vectors, one would want to include `matchByExactPositions` along 
+with `matchPartial` to give partial credit only for matches in a coordinate.  For comparing 
+ordered lists, `matchByExactPositions` may not be desired.
+
+
+`matchByExactPositions` implies an ordered comparison, so attributes like `unorderedCompare` and `unordered` are ignored.
+
+
+
+---
+
+### Attribute Example: numAwardsCredited
+```doenet-example
+<p>
+<answer name="a" numAwardsCredited="2">
+  <mathInput name="userNumber"><label>Enter an even number greater than 6</label></mathInput>
+  <award credit="0.5"><when>
+    $userNumber > 6
+  </when></award>
+  <award credit="0.5"><when>
+    <mod>$userNumber 2</mod> = 0
+  </when></award>
+</answer>
+</p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: userNumber, value: "7", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: userNumber, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.5 }] } }
+    - { do: typeMath, name: userNumber, value: "8", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: userNumber, value: "3", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
+
+
+By default, if an `<answer>{:dn}` has multiple `<award>{:dn}` children, only a single 
+award will be credited.  If multiple awards match, then the award with the largest credit 
+will be chosen (with order in the document breaking ties).
+
+
+The behavior can be changed by setting the `numAwardsCredited` attribute to an 
+integer larger than the default of 1.  If `numAwardsCredited="2"`, then up to two `<award>{:dn}`s can 
+be matched, and the credit achieved will be the sum of their corresponding credits (up to a maximum of 1).
+
+
+Combining multiple `<award>{:dn}`s with `numAwardsCredited` can be an approach for 
+assigning partial credit based on different required aspects of the answer.
+
+---
+
+### Attribute Example: colorInputsSeparately
+
+```doenet-editor-horiz
+<p>Enter a fraction equal to <m>\dfrac{2}{3}</m>:</p>
+<answer name="ans" numAwardsCredited="2" colorInputsSeparately>
+  <fractionInput name="fi">
+    <label>Enter a fraction equal to two thirds</label>
+  </fractionInput>
+  <award credit="0.5"><when>$fi.numerator = 2</when></award>
+  <award credit="0.5"><when>$fi.denominator = 3</when></award>
+</answer>
+```
+When `colorInputsSeparately` is set and the `<award>{:dn}`s of the answer are structured appropriately,
+then each input will be colored based on the correctness of its value
+(green if correct, red if incorrect, and orange if partially correct).
+
+At present, `colorInputsSeparately` requires a particular setup of the `<award>{:dn}`s so that the credit associated
+with each input can be correctly calculated.
+It works best when:
+1. `numAwardsCredited` is set to the number of inputs used,
+2. each input is referenced in its own `<award>{:dn}`, and
+3. the credits for those awards add up to 1.
+
+(Additional `<award>{:dn}`s can be added to create partial-credit scenarios for each input.)
+
+Using other patterns for awards,
+such as referencing multiple inputs in an award
+or having multiple awards credited for a single input,
+may lead to unexpected results.
+
+A common use case for `colorInputsSeparately` is to color the numerator and denominator
+boxes of a fraction input separately, as illustrated above.
+The attribute also applies to multiple `<mathInput>{:dn}`s connected to an answer via
+`forAnswer`:
+
+```doenet-editor-horiz
+<mathInput name="mi1" forAnswer="$ans2">
+  <label>Enter a value greater than 0</label>
+</mathInput>
+<mathInput name="mi2" forAnswer="$ans2">
+  <label>Enter a value greater than 5</label>
+</mathInput>
+<answer name="ans2" numAwardsCredited="2" colorInputsSeparately>
+  <award credit="0.5"><when>$mi1 > 0</when></award>
+  <award credit="0.5"><when>$mi2 > 5</when></award>
+</answer>
+```
+
+Each `<mathInput>{:dn}` box colors independently: green when its award is satisfied,
+red when not.
+
+---
+
+### Attribute Example: maxNumAttempts
+```doenet-example
+<answer maxNumAttempts="2" symbolicEquality><label><m>\sqrt{529} = </m></label>23</answer>
+```
+
+The `maxNumAttempts` attribute may be used to limit the number of attempts 
+on a question-by-question basis.
+
+The site hosting an activity can also set a limit for every answer. An answer
+then allows the smaller of the two, so a stricter `maxNumAttempts` still holds.
+The `maxNumAttempts` property reports the limit that applies, and
+`numAttemptsLeft` counts down from it.
+
+---
+
+### Attribute Example: allowedErrorInNumbers
+```doenet-example
+<p>
+  <answer name="a" allowedErrorInNumbers="0.01"><label>Enter a number within about <m>1\%</m> of <m>100</m></label>100</answer>
+</p>
+<p>
+  <answer name="b" allowedErrorInNumbers="0.01" allowedErrorIsAbsolute><label>Enter a number within 0.01 of <m>100</m></label>100</answer>
+</p>
+<p>
+  <answer allowedErrorInNumbers="0.1" symbolicEquality><label>Enter an expression close to <m>\sin(\pi x)</m></label>sin(pi x)</answer>
+</p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "100.5", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "102", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "100.005", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "100.5", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+```
+
+
+
+The `allowedErrorInNumbers` attribute may be used to specify a tolerance on numerical values that are considered to be correct.
+If the answer includes variables as well as numbers, using the `symbolicEquality` attribute will typically give more precise behavior.
+
+
+By default, the error tolerance is specified as a fraction of the absolute value of the correct response.  
+
+
+The `allowedErrorIsAbsolute` attribute will change the tolerance to be specified as an absolute number.
+
+
+
+---
+
+### Attribute Example: allowedErrorIsAbsolute
+```doenet-example
+<p>
+  <answer name="a" allowedErrorInNumbers="1" allowedErrorIsAbsolute><label>Enter a number within <m>1</m> of <m>100</m></label>100</answer></p>
+
+<p>
+  <answer name="b" allowedErrorInNumbers="10" allowedErrorIsAbsolute><label>Enter a number within <m>10</m> of <m>100</m></label>100</answer></p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "100.9", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "101.5", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "109", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "111", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+```
+
+To specify an allowed error with a specific numerical value (rather than as a fraction of the correct response), 
+use the `allowedErrorIsAbsolute` attribute in combination with the `allowedErrorInNumbers` attribute.
+
+
+---
+
+### Attribute Example: includeErrorInNumberExponents
+```doenet-example
+  <p>
+  <answer name="a" allowedErrorInNumbers="0.01" symbolicEquality><label>Allow a 1% error in <m>2x^3+4</m>, but only in the coefficient 2 and constant 4</label>2x^3+4</answer>
+  </p>
+
+    <p>
+  <answer name="b" allowedErrorInNumbers="0.01" symbolicEquality includeErrorInNumberExponents><label>Allow a 1% error in <m>2x^3+4</m>, in any of the 3 numbers</label>2x^3+4</answer>
+  </p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "2.01x^3+4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "2x^(3.01)+4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: b, value: "2x^(3.01)+4", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: b, value: "2x^(3.1)+4", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 0 }] } }
+```
+
+
+
+By default, `allowedErrorInNumbers` does not apply to exponents 
+so that $x^{2.01}$ is not considered within 1% of $x^2$.  To allow error in such 
+exponents, add the `includeErrorInNumberExponents` attribute, preferably with the `symbolicEquality` attribute.
+
+---
+
+### Attribute Example: caseInsensitiveMatch
+```doenet-example
+<p><answer name="a" type="text"><label>Enter tTkLp</label>tTkLp</answer></p>
+<p>
+  <answer name="b" type="text" caseInsensitiveMatch><label>Enter tTkLp with any capitalization</label>ttklp</answer>
+</p>
+
+<p>
+  <answer name="c" caseInsensitiveMatch><label>Either <m>x^2</m> or <m>X^2</m> is acceptable</label>x^2</answer>
+</p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeText, name: a, value: "ttklp", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeText, name: a, value: "tTkLp", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeText, name: b, value: "TTKLP", expect: {} }
+    - { do: submit, name: b, expect: { references: [{ ref: $b.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: c, value: "X^2", expect: {} }
+    - { do: submit, name: c, expect: { references: [{ ref: $c.creditAchieved, value: 1 }] } }
+```
+
+Use the `caseInsensitiveMatch` attribute if capitalization is not relevant for validation.
+
+---
+
+### Attribute Example: showCorrectness
+```doenet-example
+<answer name="ans1" showCorrectness="false" symbolicEquality><label><m>\sqrt{529} = </m></label>23</answer> 
+
+<p>(Though it generally wouldn't make sense to show the credit 
+if you're hiding correctness, you <em>could</em> 
+show the credit achieved: $ans1.creditAchieved.)</p>
+
+<p>Try again with a big button</p>
+<answer 
+  name="ans2" 
+  showCorrectness="false" 
+  symbolicEquality 
+  forceFullCheckWorkButton>
+    <label><m>\sqrt{529} = </m></label>
+    23
+</answer> 
+
+<p>Customize message</p>
+  
+<answer name="ans3" 
+  showCorrectness="false" 
+  symbolicEquality 
+  forceFullCheckWorkButton 
+  submitLabel="submit!"
+  >
+  <label><m>\sqrt{529} = </m></label>
+  23
+</answer> 
+```
+
+
+
+The `showCorrectness` attribute may be used to hide the validation of individual questions for assessments.
+
+
+The default behavior is to show correctness unless either the `handGraded` attribute was 
+specified or we are in assignment where the Show Correctness setting has been set to false.  
+The `showCorrectness` attribute on `<answer>{:dn}` will override these settings to either 
+always show or never show correctness.
+
+---
+
+### Attribute Example: colorCorrectness
+
+```doenet-example
+<p>Default behavior:
+  <answer>
+    <label>1+1=</label>
+    2
+  </answer>
+</p>
+
+<p><attr>colorCorrectness</attr> set to false:
+  <answer colorCorrectness="false">
+    <label>2+2=</label>
+    4
+  </answer>
+</p>
+
+<p><attr>colorCorrectness</attr> is always false if <attr>showCorrectness</attr> is false:
+  <answer colorCorrectness="true" showCorrectness="false">
+    <label>3+3=</label>
+    6
+  </answer>
+</p>
+```
+
+The `colorCorrectness` attribute defaults to `true`, which means answer boxes by default have a colored border (and corresponding aria-label)
+to indicate the correctness of the response.
+
+If an input (e.g., `<mathInput>{:dn}`) is linked to an answer with the `forAnswer` attribute,
+then that input's box coloring will be determined by the answer's `colorCorrectness` attribute.
+
+---
+
+### Attribute Example: type="text"
+```doenet-example
+<p><answer name="a" type="text"><label>Enter <em>hello</em></label>hello</answer></p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeText, name: a, value: " hello ", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeText, name: a, value: x+1, expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
+
+
+An answer's type comes from the input written inside it: a `<textInput>{:dn}` makes it a text answer,
+a `<booleanInput>{:dn}` a boolean answer. With no input inside, the typed content of its awards decides it,
+references included, and so decides the input the answer adds. Plain text in every award of the answer
+is read as that type. The `type` attribute is needed only when nothing else decides the type, as above,
+where plain text would otherwise be read as math. A `type` that disagrees with the input written inside
+is an error, and the input's type is used.
+
+In text mode, the response must match 
+exactly with only whitespace difference at the beginning or end. See `caseInsensitiveMatch` for one 
+way to relax this requirement.
+
+---
+
+### Attribute Example: the type comes from the input
+```doenet-example
+<p><answer name="a"><label>Enter <em>hello</em></label><textInput/>hello</answer></p>
+<p><text name="greeting">hello</text></p>
+<p><answer name="b"><label>Enter <em>hello</em> again</label>$greeting</answer></p>
+<p><answer name="c"><label>Check the box</label><booleanInput/>true</answer></p>
+```
+
+```yaml expect
+expect: { shows: "[answer] hello [answer] [answer]" }
+steps:
+    - { do: typeText, name: a, value: hello, expect: {} }
+    - { do: typeText, name: b, value: hello, expect: {} }
+    - { do: setBoolean, name: c, value: true, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - do: submit
+      name: c
+      expect:
+          references:
+              - { ref: $a.creditAchieved, value: 1 }
+              - { ref: $b.creditAchieved, value: 1 }
+              - { ref: $c.creditAchieved, value: 1 }
+```
+
+No `type` is needed: the `<textInput>{:dn}` makes the first answer a text answer, the reference to a `<text>{:dn}`
+makes the second add a `<textInput>{:dn}`, and the `<booleanInput>{:dn}` makes the third a boolean answer.
+
+Content of another type than the input, such as a `<math>{:dn}` in an answer with a `<textInput>{:dn}`, can never
+earn credit, and is warned of. So is content in an award with no `<when>{:dn}` in an answer with more than one input,
+which is compared with none of them, and in an answer whose input is written outside it with `forAnswer`,
+which is compared with an input the answer adds: compare those inputs in a `<when>{:dn}`.
+
+
+
+---
+
+### Attribute Example: disableAfterCorrect
+```doenet-example
+<p>
+<answer disableAfterCorrect>
+  <choiceInput>
+    <label>Given an angle <m>\theta</m> on the unit circle, what 
+    is the name for the ratio of the opposite side to the hypotenuse?</label>
+    <choice><m>\tan(\theta)</m></choice>
+    <choice credit="1"><m>\sin(\theta)</m></choice>
+    <choice><m>\cos(\theta)</m></choice>
+    <choice><m>\cot(\theta)</m></choice>
+  </choiceInput>
+</answer></p>
+```
+
+The `disableAfterCorrect` attribute can be used to render  `<answer>{:dn}` components disabled after credit is achieved.
+
+---
+
+### Attribute Example: submitLabel
+```doenet-example
+<p>Move the point.</p>
+<graph size="small">
+  <shortDescription>graph for moving a point</shortDescription>
+  <point name="p"/>
+</graph>
+
+<answer submitLabel="Check Point">
+  <award><when>$p != (0,0)</when></award>
+</answer>
+```
+
+The `submitLabel` attribute gives the submit button a custom label. Without it, the button
+says "Check Work" when correctness is shown, and "Submit Response" when it is not:
+
+```doenet-example
+<p>Move the point.</p>
+<graph size="small">
+  <shortDescription>graph for moving a point</shortDescription>
+  <point name="p"/>
+</graph>
+
+<answer showCorrectness="false">
+  <award><when>$p != (0,0)</when></award>
+</answer>
+```
+
+An authored `submitLabel` is used either way. (The older `submitLabelNoCorrectness` is
+deprecated: it is read as `submitLabel`, with a warning.)
+
+---
+
+### Attribute Example: selectMultiple
+```doenet-example
+<p>
+  <answer name="a" matchPartial selectMultiple>
+    <label>Select all the warm colors</label>
+    <choice credit="1">yellow</choice>
+    <choice>green</choice>
+    <choice credit="1">orange</choice>
+    <choice credit="1">red</choice>
+    <choice>blue</choice>
+  </answer>
+</p>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: a, text: [yellow, orange, red], expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: choose, name: a, text: [yellow, green], expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0.25 }] } }
+```
+
+The `selectMultiple` attribute allows multiple `<choice>{:dn}` components to be selected for response.
+With `matchPartial`, choosing some of the correct choices, or some others too, gives partial credit:
+the correct choices chosen, out of all the choices that are correct or chosen.
+
+---
+
+### Attribute Example: shuffleOrder
+```doenet-example
+<answer name="a" shuffleOrder>
+  <label>Select the smallest number</label>
+  <choice credit="1">1</choice>
+  <choice>2</choice>
+  <choice>3</choice>
+  <choice>4</choice>
+  <choice>5</choice>
+</answer>
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: choose, name: a, text: "1", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: choose, name: a, text: "4", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
+The `shuffleOrder` will create different variants of the document with the choices rendered in different orders.
+
+
+Due to the algorithm used to generate these variants, the displayed variant may display the choices in the 
+original order if there are fewer than 5 choices.
+
+
+
+---
+
+### Attribute Example: splitSymbols
+```doenet-example
+<p>
+<answer name="a" splitSymbols="false">
+  <label>Enter the product of the variables <c>two</c> and <c>vars</c></label>
+  <math splitSymbols="false">two vars</math>
+</answer>
+</p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: a, value: "two vars", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: a, value: "twovars", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+    - { do: typeMath, name: a, value: "t w o v a r s", expect: {} }
+    - { do: submit, name: a, expect: { references: [{ ref: $a.creditAchieved, value: 0 }] } }
+```
+
+
+
+By default, an `<answer>{:dn}` will split multiple characters entered into the 
+product of single character variables (unless the combination contains a non-leading number).  
+Setting `splitSymbols` to false will turn off this splitting so that variables in a 
+product must be separated by a space or a multiplication symbol.
+
+
+
+---
+
+### Attribute Example: expanded
+```doenet-example
+<p>
+  <answer name="ans" type="text" handGraded expanded>
+    <label>In one sentence, describe the theme of the story</label>
+  </answer>
+</p>
+```
+
+The `expanded` attribute renders an expanded text box for the answer's `<textInput>{:dn}`: one
+written in it, or the one it adds when its type is text (with `type="text"`, or for awards
+whose content is text).
+
+---
+
+### Attribute Example: displayDigitsForResponses
+```doenet-example
+<p>
+  <answer name="ans" 
+    displayDigitsForResponses="5" 
+    symbolicEquality 
+    allowedErrorInNumbers="0.005" 
+    allowedErrorIsAbsolute
+    >
+    <label>Enter the value of <m>\pi</m> to at least 2 decimal places.</label>
+    3.141592653589793
+  </answer>
+</p>
+<p>Your response: $ans</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] Your response: ＿" }
+steps:
+    - { do: typeMath, name: ans, value: "3.14159265", expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Your response: 3.1416" } }
+```
+
+
+
+The `displayDigitsForResponses` determines how many digits are displayed when 
+referencing the users responses of the answer.
+
+
+The default value is 10 digits.
+
+
+
+---
+
+### Attribute Example: displayDigitsForCreditAchieved
+```doenet-editor-horiz
+<p>
+  <answer name="ans" displayDigitsForCreditAchieved="6">
+    <label>Enter <m>x</m> for full credit, <m>y</m> for partial credit.</label>
+    <award>x</award>
+    <award credit="1/3">y</award>
+  </answer>
+</p>
+<p>Credit achieved: $ans.creditAchieved</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] Credit achieved: 0" }
+steps:
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0.333333" } }
+```
+
+The `displayDigitsForCreditAchieved` determines how many digits are displayed when referencing 
+the `creditAchieved` property of the answer.
+
+
+The default value is 3 digits.
+
+
+
+---
+
+### Attribute Example: matchBlanks
+```doenet-example
+<p>
+  <answer name="ans" matchBlanks><label>Enter <m>f()</m> with no arguments.</label>f()</answer>
+</p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: typeMath, name: ans, value: "f()", expect: {} }
+    - { do: submit, name: ans, expect: { references: [{ ref: $ans.creditAchieved, value: 1 }] } }
+    - { do: typeMath, name: ans, value: "f(x)", expect: {} }
+    - { do: submit, name: ans, expect: { references: [{ ref: $ans.creditAchieved, value: 0 }] } }
+```
+
+
+
+If a mathematical expression is incomplete, such as `<math>3+()</math>`, it may contain blanks that 
+are rendered by an underscore or a gray square.  Since such blanks typically indicate an error in a 
+mathematical expression, any expression with a blank will, by default, never match a correct answer.  
+To valid as correct a response that includes a blank, add the `matchBlanks` attribute to the `<answer>{:dn}`.
+
+---
+
+## Property Examples
+
+### Property Example: Attributes as properties 1
+```doenet-editor-horiz
+<answer name="ans" 
+      symbolicEquality 
+      simplifyOnCompare 
+      disableAfterCorrect 
+      maxNumAttempts="4"
+      >
+      <label>Enter <m>x + y</m></label>
+      x + y
+    </answer>
+
+
+<p><c>weight</c> = $ans.weight</p>
+<p><c>disabled</c> = $ans.disabled</p>
+<p><c>inline</c> = $ans.inline</p>
+<p><c>handGraded</c> = $ans.handGraded</p>
+<p><c>matchPartial</c> = $ans.matchPartial</p>
+<p><c>symbolicEquality</c> = $ans.symbolicEquality</p>
+<p><c>forceFullCheckWorkButton</c> = $ans.forceFullCheckWorkButton</p>
+<p><c>forceSmallCheckWorkButton</c> = $ans.forceSmallCheckWorkButton</p>
+<p><c>simplifyOnCompare</c> = $ans.simplifyOnCompare</p>
+<p><c>expandOnCompare</c> = $ans.expandOnCompare</p>
+<p><c>unorderedCompare</c> = $ans.unorderedCompare</p>
+<p><c>matchByExactPositions</c> = $ans.matchByExactPositions</p>
+<p><c>numAwardsCredited</c> = $ans.numAwardsCredited</p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $ans.numAwardsCredited, value: 1 }
+```
+
+The `<answer>{:dn}` attributes listed above are also accessible as properties.
+
+---
+
+### Property Example: Attributes as properties 2
+```doenet-editor-horiz
+<answer name="ans" 
+      symbolicEquality 
+      simplifyOnCompare 
+      disableAfterCorrect 
+      maxNumAttempts="4"
+      >
+      <label>Enter <m>x + y</m></label>
+      x + y
+    </answer>
+
+
+<p><c>maxNumAttempts</c> = $ans.maxNumAttempts</p>
+<p><c>allowedErrorInNumbers</c> = $ans.allowedErrorInNumbers</p>
+<p><c>allowedErrorIsAbsolute</c> = $ans.allowedErrorIsAbsolute</p>
+<p><c>numSignErrorsMatched</c> = $ans.numSignErrorsMatched</p>
+<p><c>numPeriodicSetMatchesRequired</c> = $ans.numPeriodicSetMatchesRequired</p>
+<p><c>caseInsensitiveMatch</c> = $ans.caseInsensitiveMatch</p>
+<p><c>matchBlanks</c> = $ans.matchBlanks</p>
+<p><c>disableAfterCorrect</c> = $ans.disableAfterCorrect</p>
+<p><c>submitLabel</c> = $ans.submitLabel</p>
+<p><c>selectMultiple</c> = $ans.selectMultiple</p>
+<p><c>shuffleOrder</c> = $ans.shuffleOrder</p>
+<p><c>splitSymbols</c> = $ans.splitSymbols</p>
+<p><c>expanded</c> = $ans.expanded</p>
+<p><c>displayDigitsForResponses</c> = $ans.displayDigitsForResponses</p>
+<p><c>displayDigitsForCreditAchieved</c> = $ans.displayDigitsForCreditAchieved</p>
+```
+
+```yaml expect
+expect:
+    references:
+        - { ref: $ans.selectMultiple, value: false }
+        - { ref: $ans.shuffleOrder, value: false }
+        - { ref: $ans.displayDigitsForCreditAchieved, value: 3 }
+```
+
+The `<answer>{:dn}` attributes listed above are also accessible as properties.
+
+---
+
+### Property Example: numResponses
+```doenet-editor-horiz
+<p>Enter three numbers greater than 1.
+<answer name="ans1">
+  <mathInput name="input1"><shortDescription>first number</shortDescription></mathInput>
+  <mathInput name="input2"><shortDescription>second number</shortDescription></mathInput>
+  <mathInput name="input3"><shortDescription>third number</shortDescription></mathInput>
+  <award>
+    <when>
+      $input1 > 1 and $input2 > 1 and $input3 > 1 
+    </when>
+  </award>
+</answer>
+</p>
+
+<p><c>numResponses</c> = $ans1.numResponses</p>
+
+<p>Move point <m>A</m> to the first quadrant 
+and point <m>B</m> to the third quadrant.</p>
+<graph size="small">
+  <shortDescription>graph for moving points A and B</shortDescription>
+  <point name="A" labelIsName>(-4,0)</point>
+  <point name="B" labelIsName styleNumber="2">(4,0)</point>
+</graph>
+
+<p><answer name="ans2">
+  <award>
+    <when>
+      $A.x >= 0 and $A.y >= 0 and
+      $B.x <= 0 and $B.y <= 0
+    </when>
+  </award>
+</answer></p>
+
+<p><c>numResponses</c> = $ans2.numResponses</p>
+```
+
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] numResponses = 3 Move point A to the first quadrant and point B to the third quadrant. [graph: point, point] [answer] numResponses = 4" }
+```
+
+The `numResponses` property of the named `<answer>{:dn}` renders 
+the number of user-inputs, or the number of distinct response components considered when awarding credit.
+
+---
+
+### Property Example: currentResponses
+```doenet-editor-horiz
+<p>Enter three numbers greater than 1.
+<answer name="ans1">
+  <mathInput name="input1"><shortDescription>first number</shortDescription></mathInput>
+  <mathInput name="input2"><shortDescription>second number</shortDescription></mathInput>
+  <mathInput name="input3"><shortDescription>third number</shortDescription></mathInput>
+  <award>
+    <when>
+      $input1 > 1 and $input2 > 1 and $input3 > 1 
+    </when>
+  </award>
+</answer>
+</p>
+
+<p><c>currentResponses.input2</c> = $ans1.currentResponses.input2</p>
+```
+
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] currentResponses.input2 = ＿" }
+steps:
+    - { do: typeMath, name: input2, value: "5", expect: { shows: "Enter three numbers greater than 1. [answer] currentResponses.input2 = 5" } }
+```
+
+
+
+`currentResponses` is a record of the responses: each response is reached by the name of the
+input or component it comes from, written after `currentResponses`. In the first answer,
+`$ans1.currentResponses.input2` is the second number entered. Where two inputs share a name,
+write the path that reaches the one you mean, as a reference would (`$ans.currentResponses.sec1.m`),
+and for an input a `<repeat>{:dn}` makes, which is a response when `<considerAsResponses>{:dn}` names it, the iteration's path (`$ans.currentResponses.r[2].mi`).
+A response without a name can't be reached this way when there are others: give its input a
+name. An index right after the record (`currentResponses[2]`) is an error.
+
+A component with several values, such as a `<choiceInput selectMultiple>{:dn}` or a
+`<mathInput list>{:dn}`, is one response holding a list of them: `$ans.currentResponses.ci` is
+the list, and `$ans.currentResponses.ci[2]` its second item.
+
+`currentResponse` (singular) is the response of an answer that has one response. With several,
+it is an error: write the record and a name instead.
+
+Each response has a type: its input's type (a math for a `<mathInput>{:dn}`, a text for a
+`<textInput>{:dn}`, a list of maths for a `<mathInput list>{:dn}`), or the tag of the component it
+is (an empty text for a component with no value, such as a `<line>{:dn}`). The types are decided
+from what is written, before anything is entered. A response that is missing, such as a
+`<choiceInput>{:dn}` with nothing selected, keeps its type: a missing math or text is a blank, a
+number is `NaN`, and a boolean is `false`. A response a `<conditionalContent>{:dn}` holds must have
+the same type in every case.
+
+When responses of different types are in places known only once the page is in use, such
+as beside a list whose length can change, which response has which type isn't decided by
+what is written. Referring to all of them, as `$ans` or `$ans.currentResponses`, is then an
+error. Refer to one response by name, or to the input that gives it (`$mi` for a
+`<mathInput name="mi"/>{:dn}`).
+
+
+
+---
+
+### Property Example: numSubmittedResponses
+```doenet-editor-horiz
+<p>Enter three numbers greater than 1.
+<answer name="ans1">
+  <mathInput name="input1"><shortDescription>first number</shortDescription></mathInput>
+  <mathInput name="input2"><shortDescription>second number</shortDescription></mathInput>
+  <mathInput name="input3"><shortDescription>third number</shortDescription></mathInput>
+  <award>
+    <when>
+      $input1 > 1 and $input2 > 1 and $input3 > 1 
+    </when>
+  </award>
+</answer>
+</p>
+
+<p><c>numSubmittedResponses</c> = $ans1.numSubmittedResponses</p>
+```
+
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] numSubmittedResponses = 0" }
+steps:
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] numSubmittedResponses = 3" } }
+    - { do: typeMath, name: input1, value: "2", expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] numSubmittedResponses = 3" } }
+```
+
+In this example, the `numSubmittedResponses` property of the named `<answer>{:dn}` 
+renders the number of responses that have been submitted for the answer. Once the "Check Work" button 
+has been clicked, this number does not change (even if the values submitted do change). A null response 
+also counts as a submitted response once the user has clicked the "Check Work" button.
+
+---
+
+### Property Example: submittedResponses
+```doenet-editor-horiz
+<p>Enter three numbers greater than 1.
+<answer name="ans1">
+  <mathInput name="input1"><shortDescription>first number</shortDescription></mathInput>
+  <mathInput name="input2"><shortDescription>second number</shortDescription></mathInput>
+  <mathInput name="input3"><shortDescription>third number</shortDescription></mathInput>
+  <award>
+    <when>
+      $input1 > 1 and $input2 > 1 and $input3 > 1 
+    </when>
+  </award>
+</answer>
+</p>
+
+<p><c>submittedResponses.input2</c> = $ans1.submittedResponses.input2</p>
+```
+
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] submittedResponses.input2 = ＿" }
+steps:
+    - { do: typeMath, name: input2, value: "5", expect: { shows: "Enter three numbers greater than 1. [answer] submittedResponses.input2 = ＿" } }
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] submittedResponses.input2 = 5" } }
+    - { do: typeMath, name: input2, value: "7", expect: { shows: "Enter three numbers greater than 1. [answer] submittedResponses.input2 = 5" } }
+```
+
+
+
+`submittedResponses` is a record of the responses submitted, reached by name as
+`currentResponses` is: `$ans1.submittedResponses.input2` is the second number as it was when
+"Check Work" was last clicked. `submittedResponse` (singular) is the submitted response of an
+answer that has one response.
+
+Before "Check Work" is first clicked, each submitted response is blank (`＿`):
+`$ans1.submittedResponses.input2` shows `＿`, as does `submittedResponse` of an answer with one
+response. A blank is not equal to anything, so
+`<boolean>$ans1.submittedResponses.input2 = 2</boolean>{:dn}` is `false` until a response is
+submitted; use [`<isBlank>{:dn}`](isBlank) to ask whether one has been.
+
+Each submitted response has the type of the current response it was submitted from, also
+after the page is reloaded.
+
+
+
+---
+
+### Property Example: creditAchieved
+```doenet-editor-horiz
+<p>Enter three numbers greater than 1.
+<answer name="ans1" matchPartial>
+  <mathInput name="input1"><shortDescription>first number</shortDescription></mathInput>
+  <mathInput name="input2"><shortDescription>second number</shortDescription></mathInput>
+  <mathInput name="input3"><shortDescription>third number</shortDescription></mathInput>
+  <award>
+    <when>
+      $input1 > 1 and $input2 > 1 and $input3 > 1 
+    </when>
+  </award>
+</answer>
+</p>
+
+<p><c>creditAchieved</c> = $ans1.creditAchieved</p>
+```
+
+```yaml expect
+expect: { shows: "Enter three numbers greater than 1. [answer] creditAchieved = 0" }
+steps:
+    - { do: typeMath, name: input1, value: "2", expect: {} }
+    - { do: typeMath, name: input2, value: "0", expect: {} }
+    - { do: typeMath, name: input3, value: "5", expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] creditAchieved = 0.667" } }
+    - { do: typeMath, name: input2, value: "3", expect: { shows: "Enter three numbers greater than 1. [answer] creditAchieved = 0.667" } }
+    - { do: submit, name: ans1, expect: { shows: "Enter three numbers greater than 1. [answer] creditAchieved = 1" } }
+```
+
+Note: the `creditAchieved` property will always show the credit from the most recent 
+submission of the answer, even if assignment settings or due dates modify the actual credit awarded.
+
+
+
+---
+
+### Property Example: responseHasBeenSubmitted
+```doenet-editor-horiz
+<p>
+    <answer name="ans1"><label>The ratio of a circle's circumference to its diameter is</label>pi</answer></p>
+
+<p><c>responseHasBeenSubmitted</c> = $ans1.responseHasBeenSubmitted</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] responseHasBeenSubmitted = false" }
+steps:
+    - { do: submit, name: ans1, expect: { shows: "[answer] responseHasBeenSubmitted = true" } }
+```
+
+The `responseHasBeenSubmitted` property of a named `<answer>{:dn}` component returns "true" if the 
+user has clicked the "Check Work" button and "false" otherwise.
+
+---
+
+### Property Example: justSubmitted
+```doenet-editor-horiz
+<p>
+  <answer name="ans1"><label>The ratio of a circle's circumference to its diameter is</label>pi</answer></p>
+
+<p><c>justSubmitted</c> = $ans1.justSubmitted</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] justSubmitted = false" }
+steps:
+    - { do: typeMath, name: ans1, value: pi, expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "[answer] justSubmitted = true" } }
+    - { do: typeMath, name: ans1, value: "3", expect: { shows: "[answer] justSubmitted = false" } }
+```
+
+The `justSubmitted` property of a named `<answer>{:dn}` component returns "true" if the user 
+has clicked the "Check Work" button and has not changed the content. When the user modifies their answer, 
+the `justSubmitted` property turns to false.
+
+---
+
+### Property Example: feedbacks
+```doenet-editor-horiz
+<p>The correct answer is <m>x</m> but <m>y</m> is close.</p>
+<answer name="ans">
+  <shortDescription>enter x</shortDescription>
+  <award feedbackText="Good job!">x</award>
+  <award credit="0.5" feedbackText="Not quite">y</award>
+</answer>
+
+<p><c>feedbacks</c>:</p>
+$ans.feedbacks
+```
+
+```yaml expect
+expect: { shows: "«question» [answer] feedbacks:" }
+steps:
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer] feedbacks: Not quite" } }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer] feedbacks: Good job!" } }
+```
+
+The `feedbacks` property renders the feedback defined within the `<answer>{:dn}` itself, by the
+`feedbackText` and `feedbackCodes` of the awards (or choices) awarded at the last submission.  
+A feedback is a block, so the reference is placed outside the paragraph.
+To specify more customized feedback, use a `<feedback>{:dn}` tag.
+
+
+
+---
+
+### Property Example: numSubmissions
+```doenet-editor-horiz
+<p>
+  <answer name="ans1"><label>The ratio of a circle's circumference to its diameter is</label>pi</answer></p>
+
+<p><c>numSubmissions</c> = $ans1.numSubmissions</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] numSubmissions = 0" }
+steps:
+    - { do: typeMath, name: ans1, value: pi, expect: { shows: "[answer] numSubmissions = 0" } }
+    - { do: submit, name: ans1, expect: { shows: "[answer] numSubmissions = 1" } }
+    - { do: submit, name: ans1, expect: { shows: "[answer] numSubmissions = 2" } }
+```
+
+The `numSubmissions` property renders the number of times the student has clicked the "Check Work" button.
+
+---
+
+### Property Example: numAttemptsLeft
+```doenet-editor-horiz
+<p>
+  <answer name="ans1" maxNumAttempts="3"><label>The ratio of a circle's circumference to its diameter is</label>pi</answer></p>
+
+<p><c>numAttemptsLeft</c> = $ans1.numAttemptsLeft</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] numAttemptsLeft = 3" }
+steps:
+    - { do: typeMath, name: ans1, value: pi, expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "[answer] numAttemptsLeft = 2" } }
+```
+
+The `numAttemptsLeft` property renders how many more times the student can submit a response.
+It is infinite unless a limit is set, by the `maxNumAttempts` attribute or by the site hosting
+the activity.
+
+---
+
+## Designating Responses
+When using the full logic of an `<award>{:dn}` tag, the expression inside the `<when>{:dn}`
+can refer to components outside the `<answer>{:dn}` tag.  However, in this case, Doenet cannot tell which 
+values should be considered the **response** of that answer.  When basing an answer on values outside the 
+`<answer>{:dn}` tag, you should indicate which values are to be used for the responses.   There are three ways 
+to tell Doenet that a value is a response: adding a 
+`referencesAreResponses` attribute to the `<award>{:dn}`, adding an `isResponse` attribute to a component
+written in the `<award>{:dn}`, or adding a 
+`<considerAsResponses>{:dn}` child to the `<answer>{:dn}`. 
+
+The **response** of an answer is what the user entered to be evaluated for credit.  For a typical answer, the response is what 
+the user entered in the blank or selected from a lists of choices.  Doenet always uses any input tag (e.g., `<mathInput/>{:dn}`, 
+`<textInput>{:dn}`, `<choiceInput/>{:dn}`) inside the `<answer>{:dn}` tag, or naming it with `forAnswer`, for the response.
+An answer with no such input, and no values designated as responses, considers every value referenced
+inside its awards a response.
+  
+Although answer responses do not affect the credit awarded, they are used for the data analytics and giving feedback to 
+instructors and authors.  They can also be referenced inside the DoenetML document to create dynamic content that depends 
+on the user's response. Every answer should have some values flagged as the responses.
+
+See the examples below for how to use each of these methods to designate a response.
+
+
+### Example: using the `referencesAreResponses` attribute in the `<award>{:dn}`
+```doenet-editor
+<p>In the graph below, one curve represents a function <m>f</m>, and one curve
+  represents its derivative. Click the derivative of the function to change its color. 
+  Then, click the button to check your work.</p>
+
+<graph>
+  <shortDescription>graph showing a function and its derivative</shortDescription>
+  <function name="f">x^2</function>
+  <derivative name="fPrime">$f</derivative>
+  <triggerSet anchor="(-6,-6)">
+    <updateValue target="$fPrime.styleNumber" newValue="1"/>
+    <updateValue target="$f.styleNumber" newValue="1"/>
+    <label>Reset Graph</label>
+</triggerSet>
+  <legend>
+    <label forObject="$f"><m>f(x)</m></label>
+    <label forObject="$fPrime"><m>\frac{d}{dx}f(x)</m></label>
+  </legend>
+</graph>
+
+  
+<updateValue target="$f.styleNumber" newValue="2" triggerWhenObjectsClicked="$f"/>
+<updateValue target="$fPrime.styleNumber" newValue="2" triggerWhenObjectsClicked="$fPrime"/>
+  
+
+<answer name="ans1">
+  <award referencesAreResponses="$fPrime.styleNumber">
+    <when>$f.styleNumber = 1 and $fPrime.styleNumber = 2</when>
+  </award>
+</answer>
+
+<p>Submitted Response: $ans1.submittedResponses</p>
+```
+
+```yaml expect
+expect: {}
+steps:
+    - { do: submit, name: ans1, expect: { shows: "In the graph below, one curve represents a function f, and one curve represents its derivative. Click the derivative of the function to change its color. Then, click the button to check your work. [graph] [answer] Submitted Response: 1" } }
+```
+In this example, the `referencesAreResponses` attribute is used in the `<award>{:dn}` tag 
+to indicate that `$fPrime.styleNumber` is the **response** for this answer. 
+
+When this attribute is not included, both `$f.styleNumber` and `$fPrime.styleNumber` are considered responses, which could lead 
+to confusion when analyzing the collected data.
+
+
+
+### Example: using `<considerAsResponses>{:dn}` to designate responses
+
+```doenet-editor
+<setup>
+  <number name="x">2</number>
+  <number name="y">-1</number>
+</setup>
+<p>Move the point such that the <m>x</m>-coordinate
+is greater than <m>$x</m> and the <m>y</m>-coordinate
+is less than <m>$y</m>.</p>
+
+  <graph>
+    <shortDescription>graph for moving point P</shortDescription>
+    <point name="P" x="-5" y="3" />
+  </graph>
+
+<p><alert>Without <tag>considerAsResponses</tag>:</alert></p>
+<p>
+<answer name="ans1">
+    <award>
+      <when>
+        $P.x > $x and $P.y < $y
+      </when>
+    </award>
+</answer></p>
+
+<p>numResponses = $ans1.numResponses</p>
+
+<p><alert>With <tag>considerAsResponses</tag>:</alert></p>
+<p>
+<answer name="ans2">
+    <award>
+      <when>
+        $P.x > $x and $P.y < $y
+      </when>
+    </award>
+  <considerAsResponses>$P</considerAsResponses>
+</answer></p>
+
+<p>submittedResponse = $ans2.submittedResponse</p>
+```
+
+```yaml expect
+expect: { shows: "Move the point such that the x-coordinate is greater than 2 and the y-coordinate is less than -1. [graph: point] Without considerAsResponses: [answer] numResponses = 4 With considerAsResponses: [answer] submittedResponse = ＿" }
+steps:
+    - { do: drag, name: P, to: [3, -2], expect: {} }
+    - { do: submit, name: ans2, expect: { shows: "Move the point such that the x-coordinate is greater than 2 and the y-coordinate is less than -1. [graph: point] Without considerAsResponses: [answer] numResponses = 4 With considerAsResponses: [answer] submittedResponse = (3,-2)" } }
+```
+
+In this example, the `<considerAsResponses>{:dn}` tag is used to indicate that the 
+coordinates of point `$P` are the **response** for this answer, its one response. 
+
+When the `<considerAsResponses>{:dn}` child is not included, all four values `$P.x`, `$P.y`, `$x`, and `$y` are considered responses, 
+which is not desirable in this case.

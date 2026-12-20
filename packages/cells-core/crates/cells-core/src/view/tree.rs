@@ -82,6 +82,13 @@ impl View {
                 .and_then(|k| k.props)
                 .map(|f| f(&mut r, c))
                 .unwrap_or_default();
+            // A graphical object's label in a graph (#3344), under its own
+            // props, as the bridge sends it.
+            if in_graph && super::graph::GRAPH_LABELED.contains(&tag) {
+                for (key, value) in super::graph::graph_label_props(&mut r, c) {
+                    props.entry(key).or_insert(value);
+                }
+            }
             check_work_props(&mut r, c, &mut props);
             self.display_props(doc, c, &mut props);
             // A value in a graph is drawn at its anchor, whatever its type.
@@ -140,8 +147,16 @@ impl View {
         // A step a cascade holds back keeps its heading and shows nothing
         // it holds but a message it is chosen to show (ADR 0062).
         let held = r.revealed(owner) == Revealed::Heading;
+        // A division shown as a list (`asList`, a `<problems>`'s default)
+        // shows its items alone: the divisions, cascades and pages it
+        // holds, and its introduction and conclusion, as the current core
+        // renders one; no text, and nothing else.
+        let as_list = is_tag(doc, owner, "section") && r.num(owner, "asList") == 1.0;
         for child in self.in_order(r, c) {
             if held && !matches!(child, Child::Component(k) if is_tag(doc, k, "cascadeMessage")) {
+                continue;
+            }
+            if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
                 continue;
             }
             self.child(r, child, out, owner);
@@ -533,4 +548,20 @@ fn is_space(e: &FlatDastContent) -> bool {
 /// A diagnostic's node in an error box's key: its index, or nothing.
 fn node_text(node: Option<crate::dast::NodeId>) -> String {
     node.map(|n| n.get().to_string()).unwrap_or_default()
+}
+
+/// Whether a division shown as a list shows `k`: a division, a cascade or
+/// a page (each of which holds the list's items), its introduction or
+/// conclusion, or its title.
+fn is_list_item(doc: &Document, k: CompIdx) -> bool {
+    [
+        "section",
+        "cascade",
+        "page",
+        "introduction",
+        "conclusion",
+        "title",
+    ]
+    .iter()
+    .any(|tag| is_tag(doc, k, tag))
 }

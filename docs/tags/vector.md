@@ -1519,7 +1519,7 @@ expectedFailures:
 ```yaml case
 name: xs gives a function the components, and a change to an item of xs changes the displacement
 doenetML: |
-    <function name="f" variables="x y">x+y</function>
+    <setup><function name="f" variables="x y">x+y</function></setup>
     <graph><vector name="v" xs="3 4" tail="(1,1)"/></graph>
     <p name="p"><m>$$f($v.xs)</m> <m>$$f($v.x, $v.y)</m></p>
     <updateValue name="u" target="$v.xs[1]" newValue="5"/>
@@ -1748,12 +1748,6 @@ expect:
         v: { label: here, labelHasLatex: false }
     references:
         - { ref: $v.label, value: here }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a vector's label isn't sent to the renderer"
-        fails:
-            - 'after the load: renders v: label is'
 ```
 
 ```yaml case
@@ -1762,13 +1756,6 @@ doenetML: <graph><vector name="v"><label><m>\vec{v}</m></label>(-4,2)</vector></
 expect:
     renders:
         v: { label: '\(\vec{v}\)', labelHasLatex: true, head: [-4, 2] }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a vector's label isn't sent to the renderer"
-        fails:
-            - 'after the load: renders v: label is'
-            - 'after the load: renders v: labelHasLatex is'
 ```
 
 ```yaml case
@@ -1777,12 +1764,6 @@ doenetML: <graph><vector name="u" labelIsName>(1,2)</vector></graph>
 expect:
     renders:
         u: { label: u }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a vector's label isn't sent to the renderer"
-        fails:
-            - 'after the load: renders u: label is'
 ```
 
 ### vector.label-position: `labelPosition` places the label along the arrow
@@ -1816,19 +1797,6 @@ expect:
         g: { labelPosition: bottom }
         h: { labelPosition: left }
         i: { labelPosition: right }
-expectedFailures:
-    cells:
-        ref: "#3292"
-        reason: "a vector's labelPosition isn't sent to the renderer"
-        fails:
-            - 'after the load: renders b: labelPosition is'
-            - 'after the load: renders c: labelPosition is'
-            - 'after the load: renders d: labelPosition is'
-            - 'after the load: renders e: labelPosition is'
-            - 'after the load: renders f: labelPosition is'
-            - 'after the load: renders g: labelPosition is'
-            - 'after the load: renders h: labelPosition is'
-            - 'after the load: renders i: labelPosition is'
 ```
 
 ## Drawing

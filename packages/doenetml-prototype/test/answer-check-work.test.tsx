@@ -223,6 +223,30 @@ describe("an answer's check-work button", () => {
         expect(shown(b)).toBe("Correct");
     });
 
+    test("is submitted by Enter in its input, as DoenetViewer's", async () => {
+        await open(
+            `<answer name="ans" type="text"><textInput name="ti"/><award><text>hi</text></award></answer>`,
+        );
+        const b = button("ti_button");
+        const field = container.querySelector<HTMLInputElement>("#ti_input")!;
+        // What a reader types: the field's value, then its input event.
+        await act(async () => {
+            Object.getOwnPropertyDescriptor(
+                HTMLInputElement.prototype,
+                "value",
+            )!.set!.call(field, "hi");
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        expect(b.className).toBe("check-work check-work-unvalidated");
+        await act(async () => {
+            field.dispatchEvent(
+                new KeyboardEvent("keyup", { key: "Enter", bubbles: true }),
+            );
+        });
+        expect(b.className).toBe("check-work check-work-correct");
+        expect(announced(b)).toBe("Correct");
+    });
+
     test("counts down the attempts left, and is disabled once none are", async () => {
         const doc = await open(
             `<answer name="ans" maxNumAttempts="2"><mathInput name="mi"/><award><math>x</math></award></answer>`,

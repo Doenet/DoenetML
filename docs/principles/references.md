@@ -373,12 +373,6 @@ expect:
     shows: a ⟦e0061⟧
     diagnostics:
         - { level: error, marks: $c, code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a named case is refused with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ### REFERENCES-2.1: `$x` and `<T extend="$x"/>` agree on every property
@@ -504,10 +498,8 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
             - 'after the load: unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$g"'
             - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math>$g + 1</math>"'
 ```
 
@@ -532,7 +524,7 @@ expectedFailures:
         reason: "a bare $g is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<text>$g</text>"'
+            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$g</text>"'
 ```
 
 ```yaml case
@@ -547,29 +539,12 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[answer] true" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare $aw is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$aw"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "$aw"'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-uncopyable-type at "$aw"'
 ```
 
 ```yaml case
 name: a wrapper of one input, as an item of a list, is the input's value
 doenetML: <group name="g"><mathInput name="mi" prefill="2"/></group><list>$g 1</list>
 expect: { shows: "[2] 2, 1" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list>$g 1</list>"'
 ```
 
 ```yaml case
@@ -582,12 +557,6 @@ expectedFailures:
         reason: "the input is sorted as a linked input, shown as an input: `[2]1, [2]`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "an error at the <sort>, for another reason: `g` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$g 1</sort>"'
 ```
 
 ```yaml case
@@ -720,12 +689,6 @@ expectedFailures:
         reason: "the error box takes the input's place, among the items, with no `＿` and no comma: `⟦e0100⟧3`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "shows `＿, 3`, with no error at the input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
 ```
 
 ```yaml case
@@ -810,12 +773,6 @@ doenetML: <boolean name="b">true</boolean><choiceInput inline="$b"><choice>a</ch
 expect:
     diagnostics:
         - { level: error, marks: inline="$b", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "inline=\"$b\""'
 ```
 
 ```yaml case
@@ -1178,12 +1135,6 @@ expect: { shows: a ab }
 name: entries inside a list's extend come after the source's, and are its own
 doenetML: <list name="l">1 2</list><p><list name="e" extend="$l">3 4</list></p><p>$l.numItems $e.numItems</p>
 expect: { shows: "1, 2 1, 2, 3, 4 2 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the extend shows only its own entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
@@ -1272,12 +1223,6 @@ expectedFailures:
             - "after step 2 (submit): shows"
             - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = x</when>"'
             - 'after step 2 (submit): unexpected warning doenet-w0203 at "<when>$mi = y</when>"'
-    cells:
-        ref: "#3163"
-        reason: "an award with two <when>s is refused"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><mathInput'
-            - 'after step 1 (typeMath): Error: "mi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -1340,13 +1285,6 @@ expect:
         - level: warning
           code: doenet-w0194
           marks: <matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "both maths are used, as a matrix of two matrices, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<matrix name=\"M\"><math'
 ```
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
@@ -1610,12 +1548,6 @@ expect:
     shows: a ⟦e0061⟧
     diagnostics:
         - { level: error, marks: <case extend="$c"/>, code: doenet-e0061 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a named case is refused with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<case name=\"c\" condition=\"true\">a</'
 ```
 
 ```yaml case
@@ -1780,7 +1712,7 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<boolean name="b">true</boolean><p><text extend="$b"/></p>` | shows `true true` |
 | `<point name="P">(1,2)</point><p><math extend="$P"/></p>` | shows `(1, 2) (1, 2)` |
 | `<mathInput name="mi" prefill="3"/><p><number extend="$mi"/></p>` | shows `[3] 3`. Type `5` in `mi`: `[5] 5` |
-| `<line name="l" through="(0,0) (1,1)"/><p><math extend="$l"/></p>` | shows `0 = -x + y` |
+| `<line name="l" through="(0,0) (1,1)"/><p><math extend="$l"/></p>` | shows `0 = -x + y 0 = -x + y`: the line, then the math |
 | `<text name="t">x</text><p><angle extend="$t"/></p>` | shows `x x` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><p><math extend="$cc"/></p>` | shows `[false] 2 2`. Check `b`: `[true] 1 1` |
 | `<group name="g"><math>x</math></group><p><math extend="$g"/></p>` | shows `x x` |
@@ -1795,9 +1727,9 @@ The tag made is linked both ways where the conversion can run backward (REFERENC
 | `<p name="p">hi</p><text extend="$p"/>` | shows `hi`, then an error box; an error at the `<text>` (today `e0063`) |
 | `<group name="g"><math>1</math><math>2</math></group><p><math extend="$g"/></p>` | shows `1 2`, then an error box; an error at the `<math>` (today `e0064`) |
 | `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><math extend="$s"/>` | shows `1, 2`, then an error box; an error at the `<math>` |
-| `<line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then an error box; an error at the `<point>` |
-| `<line name="l" through="(0,0) (1,1)"/><p><text>$l</text></p>` | shows `＿`, with a warning at `$l` (today `w0203`) |
-| `<line name="l" through="(0,0) (1,1)"/><number extend="$l"/>` | shows an error box; an error at the `<number>` |
+| `<setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup><intersection name="i">$l1 $l2</intersection><point extend="$i"/>` | shows `(0.5, 0.5)`, then an error box; an error at the `<point>` |
+| `<setup><line name="l" through="(0,0) (1,1)"/></setup><p><text>$l</text></p>` | shows `＿`, with a warning at `$l` (today `w0203`) |
+| `<setup><line name="l" through="(0,0) (1,1)"/></setup><number extend="$l"/>` | shows an error box; an error at the `<number>` |
 | `<point name="P">(1,2)</point><angle extend="$P"/>` | shows `(1, 2)`, then an error box; an error at the `<angle>` |
 | `<math name="m">x</math><label extend="$m"/>` | shows `x`, then an error box; an error at the `<label>` |
 | `<math name="m">x</math><group extend="$m"/>` | shows `x`, then an error box; an error at the `<group>` |
@@ -1858,7 +1790,7 @@ steps:
 ```yaml case
 name: a math from a line is its equation
 doenetML: <line name="l" through="(0,0) (1,1)"/><p><math extend="$l"/></p>
-expect: { shows: 0 = -x + y }
+expect: { shows: 0 = -x + y 0 = -x + y }
 ```
 
 ```yaml case
@@ -2004,7 +1936,7 @@ expect:
 
 ```yaml case
 name: an intersection as a point is an error
-doenetML: <line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/><intersection name="i">$l1 $l2</intersection><point extend="$i"/>
+doenetML: <setup><line name="l1" through="(0,0) (1,1)"/><line name="l2" through="(0,1) (1,0)"/></setup><intersection name="i">$l1 $l2</intersection><point extend="$i"/>
 expect:
     shows: (0.5, 0.5) ⟦e0064⟧
     diagnostics:
@@ -2013,24 +1945,16 @@ expect:
 
 ```yaml case
 name: in a value tag's content, a component read past what it stands in as is a blank with a warning
-doenetML: <line name="l" through="(0,0) (1,1)"/><p><text>$l</text></p>
+doenetML: <setup><line name="l" through="(0,0) (1,1)"/></setup><p><text>$l</text></p>
 expect:
     shows: ＿
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare reference to a line in a text is an error, no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<text>$l</text>"'
 ```
 
 ```yaml case
 name: a number from a line is an error
-doenetML: <line name="l" through="(0,0) (1,1)"/><number extend="$l"/>
+doenetML: <setup><line name="l" through="(0,0) (1,1)"/></setup><number extend="$l"/>
 expect:
     shows: ⟦e0065⟧
     diagnostics:

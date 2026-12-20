@@ -55,7 +55,7 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 
 **Status.** Known violations: #3014 (the cells core fires on an edit not entered, and more than once
 for an entry); #3632 (the JavaScript core fires when a boolean input is set to
-the value it has).
+the value it has); #3726 (both cores fire when a choice input is given the choice it has).
 
 **Cases.**
 
@@ -366,6 +366,39 @@ expectedFailures:
             - 'after step 4 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
+```yaml case
+name: triggerWith naming a choice input fires each time the reader chooses, not when the choice it has is chosen again
+doenetML: |
+    <choiceInput name="ci"><choice>red</choice><choice>orange</choice><choice>blue</choice></choiceInput>
+    <text name="t"></text>
+    <updateValue triggerWith="$ci" target="$t" newValue="$t $ci" type="text"/>
+expect: { shows: "[]" }
+steps:
+    - do: choose
+      name: ci
+      text: orange
+      expect: { shows: "[orange] orange" }
+    - do: choose
+      name: ci
+      text: red
+      expect: { shows: "[red] orange red" }
+    - do: choose
+      name: ci
+      text: red
+      expect: { shows: "[red] orange red" }
+expectedFailures:
+    js:
+        ref: "#3726"
+        reason: "choosing the choice it has fires the trigger"
+        fails:
+            - "after step 3 (choose): shows"
+    cells:
+        ref: "#3726"
+        reason: "choosing the choice it has fires the trigger"
+        fails:
+            - "after step 3 (choose): shows"
+```
+
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
 
 **Rule.** `newValue` is computed at the moment the action acts, from the values then, and written
@@ -486,11 +519,6 @@ expectedFailures:
             - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
             - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"5\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "the warning comes only on the click"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
 ```yaml case
@@ -532,13 +560,6 @@ expectedFailures:
             - 'no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
             - 'no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
             - "after step 2 (click): shows"
-    cells:
-        ref: "#3178"
-        reason: "no warning at load: each warns only once clicked"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uc\" target=\"$c\" newValue=\"false\"/>"'
-            - 'after the load: no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uk\" target=\"$k\" newValue=\"true\"/>"'
 ```
 
 ### ACTIONS-1.3: `newValue` is read as the target's type
@@ -577,7 +598,7 @@ holds, and a property has its type. Authors don't write `type`.
 | `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), an error box after it; click `uv`: nothing changes |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
 | the same, with `type="number"` | no diagnostic; click `uv`: `2` |
-| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/><updateValue name="uv2" target="$ci" newValue="c"/>` | click `uv`: `b` is selected, and the `<p>` shows `b`. Click `uv2`: nothing changes, a warning at `uv2` |
+| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/><updateValue name="uv2" target="$ci" newValue="c"/>` | a warning at `uv2`, whose `c` names no choice; click `uv`: `b` is chosen, and the `<p>` shows `b`. Click `uv2`: nothing changes |
 
 **Exceptions.** A list target: ACTIONS-1.4. Which types are related: REFERENCES-2.2.
 
@@ -666,13 +687,6 @@ expectedFailures:
         reason: "the update isn't refused: the number shows NaN"
         fails:
             - "after step 1 (click): shows"
-    cells:
-        ref: "#3163"
-        reason: "no warning, and the click changes nothing"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
-            - 'after step 1 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv\" target=\"$n\" newValue=\"true\"/>"'
 ```
 
 ```yaml case
@@ -772,36 +786,61 @@ steps:
 ```
 
 ```yaml case
-name: a choice input target selects the choice with that text; no match is a warning
-doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/><updateValue name="uv2" target="$ci" newValue="c"/>
+name: a choice input target chooses the choice with that text
+doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/>
 expect: { shows: "[] ＿" }
 steps:
     - do: click
       name: uv
-      expect: { shows: "[] b" }
-    - do: click
-      name: uv2
-      expect:
-          shows: "[] b"
-          diagnostics:
-              - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
+      expect: { shows: "[b] b" }
 expectedFailures:
     js:
         ref: "#2706"
         reason: "a choice input target is ignored, with a warning that it has no value (w0044)"
         fails:
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\"'
+            - 'unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"b\"/>"'
     cells:
-        ref: "#3163"
-        reason: "the click selects nothing, and no choice matching c gives no warning"
+        ref: "#3770"
+        reason: "the click chooses nothing; with nothing chosen $ci is an empty text (#3722)"
         fails:
             - "after the load: shows"
             - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv2\"'
+```
+
+```yaml case
+name: a literal newValue naming no choice of a choice input target is a warning at load, and the click changes nothing
+doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv2" target="$ci" newValue="c"/>
+expect:
+    shows: "[] ＿"
+    diagnostics:
+        - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
+steps:
+    - do: choose
+      name: ci
+      text: a
+      expect:
+          shows: "[a] a"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
+    - do: click
+      name: uv2
+      expect:
+          shows: "[a] a"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
+expectedFailures:
+    js:
+        ref: "#2706"
+        reason: "no warning at load"
+        fails:
+            - 'no warning at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
+    cells:
+        ref: "#3770"
+        reason: "no warning; with nothing chosen $ci is an empty text (#3722)"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case
@@ -901,14 +940,6 @@ steps:
       expect: { shows: "1, 2, 3, 4" }
     - do: reload
       expect: { shows: "1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a newValue of text and references for a list is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -939,14 +970,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "4, 4" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a newValue of text and references for a list is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -989,11 +1012,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a newValue of text and references for a list is cells-unsupported: an error box"
+        reason: "an empty list written in a list is drawn as an entry: the separator before it shows, `1, `"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\"'
-            - "after step 1 (click): Error: no click for a <_error>"
 ```
 
 ```yaml case
@@ -1100,11 +1121,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "a newValue of text and references for a list is cells-unsupported: an error box"
+        reason: "the refusal is a warning (w0223), not an info: the core doesn't tell a refusal a value decides from one the DoenetML does"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<updateValue name=\"uv\" target=\"$l\"'
-            - "after step 1 (click): Error: no click for a <_error>"
+            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after step 2 (click): no info at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
+            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$l 4\"/>"'
 ```
 
 ```yaml case
@@ -1134,11 +1156,6 @@ steps:
               - { level: warning, marks: '<updateValue name="uv" target="$s" newValue="5 6 7"/>', code: doenet-w0223 }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "the warning comes only on the click"
-        fails:
-            - 'after the load: no warning at "<updateValue name=\"uv\" target=\"$s\"'
-    cells:
         ref: "#3178"
         reason: "the warning comes only on the click"
         fails:

@@ -233,14 +233,28 @@ describe("state and the host's calls", () => {
         doc.dispose();
     });
 
-    it("refuses the flags that come with the flat DAST in Rust", () => {
+    it("draws as the draw flags say: every graph by its renderer, every cascade's steps", () => {
         const doc = core.createDocument();
-        const result = doc.load({
-            source: `<graph/>`,
-            flags: { graphRenderer: "prefigure" },
+        const source = `<graph name="g" renderer="doenet"/><cascade name="c"><section><answer>x</answer></section><section><p>two</p></section></cascade>`;
+        doc.load({ source });
+        const props = (name: string) => {
+            const r = doc.resolvePath(name);
+            if (r.status !== "resolved") throw Error(name);
+            const e = doc.getFlatDast().elements[r.component.component];
+            return e?.type === "element" ? e.data.props : undefined;
+        };
+        const hidden = JSON.stringify(doc.getFlatDast());
+        expect(hidden).not.toContain("two");
+        const result = doc.setFlags({
+            graphRenderer: "prefigure",
+            revealCascades: true,
         });
-        expect(result.ok).toBe(false);
-        expect(result.diagnostics?.[0].message).toContain("graphRenderer");
+        expect(result.ok).toBe(true);
+        // What a graph drawn by PreTeXt's renderer is sent (its
+        // `prefigureXML`) is #2952's; the flag is taken.
+        expect(props("g")).toBeDefined();
+        expect(JSON.stringify(doc.getFlatDast())).toContain("two");
+        doc.dispose();
     });
 
     it("loads another variant, and a new locale at the same state", () => {
@@ -482,6 +496,121 @@ describe("property requests", () => {
             { component: ti, prop: "immediateValue", reason: "invalidValue" },
         ]);
         doc.dispose();
+    });
+
+    // #3597: what a math input's editor holds, read as the input reads it.
+    it("takes a math as the LaTeX a math input's editor holds", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<mathInput name="mi" prefill="3"/><mathInput name="mf" functionSymbols="h"/><number name="n">1</number><mathInput name="mn" bindValueTo="$n"/>`,
+        });
+        const [mi, mf, mn] = ["mi", "mf", "mn"].map((p) => idOf(doc, p));
+        const read = (c: number) =>
+            doc.readProperties(c, ["value", "immediateValue"]);
+        // Typed: the edit, not the value.
+        doc.request([
+            {
+                component: mi,
+                prop: "immediateValue",
+                value: { latex: "\\frac{1}{2}+\\sqrt{4}" },
+            },
+        ]);
+        expect(read(mi)).toEqual({
+            value: "3",
+            immediateValue: "1/2 + sqrt(4)",
+        });
+        // Typed and entered.
+        doc.request([
+            { component: mi, prop: "value", value: { latex: "x^{2}" } },
+        ]);
+        expect(read(mi)).toEqual({ value: "x^2", immediateValue: "x^2" });
+        // With the input's options.
+        doc.request([
+            { component: mf, prop: "value", value: { latex: "h(q)" } },
+        ]);
+        expect(read(mf).value).toBe("h(q)");
+        // LaTeX that doesn't parse, and a list in a plain input, are the
+        // blank, as the editor makes them.
+        for (const latex of ["a@", "1,2"]) {
+            doc.request([{ component: mi, prop: "value", value: "y" }]);
+            const result = doc.request([
+                { component: mi, prop: "value", value: { latex } },
+            ]);
+            expect(result.refusedChanges).toEqual([]);
+            expect(read(mi).value).toBe("＿");
+        }
+        // Text keeps its meaning: read as text.
+        doc.request([{ component: mi, prop: "value", value: "sqrt(4)" }]);
+        expect(read(mi).value).toBe("sqrt(4)");
+        // Bound to a number: no edit, and the number typed.
+        const typed = doc.request([
+            { component: mn, prop: "immediateValue", value: { latex: "5" } },
+        ]);
+        expect(typed.refusedChanges).toEqual([]);
+        expect(typed.stateChanged).toBe(false);
+        expect(doc.readProperties(idOf(doc, "n"), ["value"])).toEqual({
+            value: 1,
+        });
+        doc.request([{ component: mn, prop: "value", value: { latex: "5" } }]);
+        expect(doc.readProperties(idOf(doc, "n"), ["value"])).toEqual({
+            value: 5,
+        });
+        expect(
+            doc.request([
+                { component: mn, prop: "value", value: { latex: "x" } },
+            ]).refusedChanges,
+        ).toEqual([{ component: mn, prop: "value", reason: "invalidValue" }]);
+        // Only `{ latex }` with a string is LaTeX.
+        expect(
+            doc.request([
+                { component: mi, prop: "value", value: { latex: "x", y: 1 } },
+            ]).refusedChanges,
+        ).toEqual([{ component: mi, prop: "value", reason: "invalidValue" }]);
+        doc.dispose();
+    });
+
+    // #3675: a container's check-work button.
+    it("submits the answers of a container with section-wide check work", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<section name="s" sectionWideCheckWork><answer name="a">x</answer><answer name="b">y</answer></section><section name="t"><answer name="c">z</answer></section>`,
+        });
+        const [s, t, a, c] = ["s", "t", "a", "c"].map((p) => idOf(doc, p));
+        expect(doc.submit(s).ok).toBe(true);
+        expect(doc.readProperties(s, ["numSubmissions"])).toEqual({
+            numSubmissions: 1,
+        });
+        expect(doc.readProperties(a, ["numSubmissions"])).toEqual({
+            numSubmissions: 1,
+        });
+        // A container with no check-work button has none to click.
+        const refused = doc.submit(t);
+        expect(refused.ok).toBe(false);
+        expect(refused.diagnostics?.[0]?.message).toMatch(
+            /not an answer or a container with section-wide check work/,
+        );
+        expect(doc.readProperties(c, ["numSubmissions"])).toEqual({
+            numSubmissions: 0,
+        });
+        doc.dispose();
+    });
+
+    // A document that renders leaves a literal `sectionWideCheckWork`
+    // uncomputed; its button is there.
+    it("submits a container's answers on a document that renders", () => {
+        for (const source of [
+            `<section name="s" sectionWideCheckWork><answer name="a">x</answer></section>`,
+            `<document name="s" sectionWideCheckWork><answer name="a">x</answer></document>`,
+        ]) {
+            const doc = core.createDocument({ render: true });
+            doc.load({ source });
+            const [s, a] = ["s", "a"].map((p) => idOf(doc, p));
+            expect(doc.submit(s).ok).toBe(true);
+            expect(doc.readProperties(a, ["numSubmissions"])).toEqual({
+                numSubmissions: 1,
+            });
+            doc.dispose();
+        }
     });
 
     it("refuses moving what a draggable flag forbids, and leaves it out of writable", () => {

@@ -36,7 +36,7 @@ import {
 import { CONTRACTS } from "../../../../doenetml-worker/src/cells/contracts";
 import { readCaseFiles, type Step } from "./specCases";
 import { namedFailuresProblem, type NamedFailure } from "./namedFailures";
-import { stepActions } from "./runCase";
+import { placesChosenIn, stepActions } from "./runCase";
 import {
     EXPECT_ERROR_MARKER,
     docsFiles,
@@ -63,15 +63,41 @@ const COMPARED_AT_LEAST = 2856;
  */
 const ALLOWED: Map<string, NamedFailure> = new Map([
     [
-        "tags/mathInput.md: rawRendererValue is the LaTeX the box holds; text is the value, rounded",
+        "tags/feedback.md: an input as the target updates the feedback when an entry is made",
         {
             ref: "#3627",
             reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
             fails: [
                 "after step 1 (editMath): /elements/1/data/props/text",
-                "after step 2 (typeMath): /elements/1/data/props/text",
-                "after step 3 (typeMath): /elements/1/data/props/text",
+                "after step 2 (typeMath), its diff: /1",
             ],
+        },
+    ],
+    [
+        "tags/answer.md: the current response follows what is entered, the submitted one waits for a submission",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: [
+                "after step 1 (editMath): /elements/3/data/props/text",
+                "after step 2 (typeMath), its diff: /3",
+            ],
+        },
+    ],
+    [
+        "tags/answer.md: justSubmitted is true from a submission until an edit, entered or not",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: ["after step 3 (editMath): /elements/2/data/props/text"],
+        },
+    ],
+    [
+        "tags/mathInput.md: rawRendererValue is the LaTeX the box holds; text is the value, rounded",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: ["after step 1 (editMath): /elements/1/data/props/text"],
         },
     ],
     [
@@ -128,6 +154,27 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
             ref: "#3627",
             reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
             fails: ["after step 1 (editMath): /elements/2/data/props/text"],
+        },
+    ],
+    [
+        "tags/answer.md: a list of points from a repeat, however many, each point a part",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused answer's error element again in a step's diff; the view doesn't",
+            fails: ["after step 1 (typeMath), its diff: /10"],
+        },
+    ],
+    [
+        "tags/answer.md: a list of points from a repeat in a repeat",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused answer's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /11",
+                "after step 4 (typeMath), its diff: /11",
+                "after step 7 (typeMath), its diff: /11",
+                "after step 10 (typeMath), its diff: /11",
+            ],
         },
     ],
 ]);
@@ -368,7 +415,17 @@ async function compare(
             if (c === undefined) break;
             const type = bridge.table.componentType(c);
             try {
-                for (const action of stepActions("cells", step, id, type)) {
+                const places =
+                    step.do === "choose"
+                        ? placesChosenIn(bridge.flatDast(), id, type, step)
+                        : undefined;
+                for (const action of stepActions(
+                    "cells",
+                    step,
+                    id,
+                    type,
+                    places,
+                )) {
                     const { payload } = bridge.dispatch(
                         {
                             component: type,

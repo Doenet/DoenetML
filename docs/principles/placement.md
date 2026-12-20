@@ -63,13 +63,6 @@ expect: { shows: ab xc }
 name: a group in a math is read as part of its expression
 doenetML: <math>1 + <group>2 3</group></math>
 expect: { shows: 1 + 2 3 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <group> inside a math is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>1 + <group>2 3</group></math>"'
 ```
 
 ```yaml case
@@ -134,10 +127,9 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#3163"
-        reason: "a <group> inside a math is cells-unsupported: an error box"
+        reason: "asList is read, with the deprecation warning the principle text names (doenet-w0108), which the case doesn't list"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>(<group asList><math>x</math><'
+            - 'after the load: unexpected warning doenet-w0108 at "<group asList><math>x</math><math>t</math></group>"'
 ```
 
 ```yaml case
@@ -145,13 +137,56 @@ principle: PLACEMENT-1.4
 name: a setup in a math adds nothing to it
 doenetML: <math>1+<setup><number name="n">5</number></setup>2</math>
 expect: { shows: 1 + 2 }
+```
+
+```yaml case
+principle: ANSWERS-1.3
+name: an award a group, a select, a repeat or a case holds in an answer is the answer's award
+doenetML: |
+    <answer name="a1"><group><award><math>1</math></award></group></answer>
+    <answer name="a2"><select numToSelect="1"><option><award><math>1</math></award></option></select></answer>
+    <answer name="a3"><repeat for="1 2" valueName="v"><award>$v</award></repeat></answer>
+    <answer name="a4"><conditionalContent condition="true"><award><math>1</math></award></conditionalContent></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved $a3.creditAchieved $a4.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: {} }
+    - { do: submit, name: a1, expect: { shows: "[answer] [answer] [answer] [answer] 1 0 0 0" } }
+    - { do: typeMath, name: a2, value: "1", expect: {} }
+    - { do: submit, name: a2, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 0 0" } }
+    - { do: typeMath, name: a3, value: "2", expect: {} }
+    - { do: submit, name: a3, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 0" } }
+    - { do: typeMath, name: a4, value: "1", expect: {} }
+    - { do: submit, name: a4, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 1" } }
 expectedFailures:
     cells:
-        ref: "#3163"
-        reason: "a <setup> inside a math is cells-unsupported: an error box"
+        ref: "#3709"
+        reason: "an award in a composite in an answer is cells-unsupported, and the answer is boxed"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>1+<setup><number name=\"n\">5</'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\">'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a4\">'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+```
+
+```yaml case
+principle: ANSWERS-1.3
+name: an award a group holds in a text answer reads its text as text
+doenetML: <answer name="a"><textInput/><group><award>hello</award></group></answer><p>$a.creditAchieved</p>
+expect: { shows: "[answer] 0" }
+steps:
+    - { do: typeText, name: a, value: hello, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+expectedFailures:
+    cells:
+        ref: "#3709"
+        reason: "an award in a group in an answer is cells-unsupported, and the answer is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\">'
+            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ### PLACEMENT-1.2: a `<group>` is its children

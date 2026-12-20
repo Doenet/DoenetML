@@ -137,13 +137,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "[graph] [false] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -376,13 +369,6 @@ steps:
               - { level: warning, marks: '<mathInput name="mi">$c.radius</mathInput>' }
 expectedFailures:
     js:
-        ref: "#3178"
-        reason: "no warning at the binding; typing snaps back"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$c.radius</mathInput>"'
-    cells:
         ref: "#3178"
         reason: "no warning at the binding; typing snaps back"
         fails:
@@ -785,6 +771,41 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
 ```
 
+```yaml case
+name: a disabled or fixed choice input takes no choice
+doenetML: |
+    <choiceInput name="d" disabled><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput name="f" fixed><choice>a</choice><choice>b</choice></choiceInput>
+    <choiceInput name="free"><choice>a</choice><choice>b</choice></choiceInput>
+expect: { shows: "[] [] []" }
+steps:
+    - do: choose
+      name: d
+      text: b
+      expect: { shows: "[] [] []" }
+    - do: choose
+      name: f
+      text: b
+      expect: { shows: "[] [] []" }
+    - do: choose
+      name: free
+      text: b
+      expect: { shows: "[] [] [b]" }
+expectedFailures:
+    cells:
+        ref: "#3730"
+        reason: "disabled is an unsupported attribute on a choice input: an error box, and it takes the choice"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
+            - "after step 1 (choose): shows"
+            - 'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
+            - "after step 2 (choose): shows"
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
+            - "after step 3 (choose): shows"
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\"d\" disabled>'
+```
+
 ---
 
 ## How they are inherited
@@ -949,13 +970,6 @@ steps:
       name: P
       to: [3, 4]
       expect: { shows: "[graph] [false] (3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a change to $P.fixed through a bound input is refused: it stays true, and the drag is refused"
-        fails:
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -1444,12 +1458,6 @@ expectedFailures:
 name: a list's hide="false" doesn't unhide an entry
 doenetML: <list hide="false"><math hide>1</math><math>2</math></list>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "the hidden entry is drawn: 1, 2"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2071,7 +2079,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "<group name=\"g\" hide><text>a</text></'
-            - 'after the load: unexpected error cells-uncopyable-type at "$g"'
 ```
 
 ```yaml case
@@ -2259,12 +2266,6 @@ steps:
 name: a copy as another type takes its source's fixed
 doenetML: <math name="m" fixed>1</math><text name="t" copy="$m"/><p>$t.fixed</p>
 expect: { shows: 1 1 true }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "<text copy> of a math shows 'document'"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2640,6 +2641,28 @@ expectedFailures:
             - "after the load: $ABCdef.label is"
             - "after the load: $aBC.label is"
             - "after the load: $x2Go.label is"
+```
+
+```yaml case
+name: a choice input's label is its label child, or its name with labelIsName, and an extend shows its source's
+doenetML: |
+    <choiceInput name="ci" inline><label>Select an option</label><choice>Yes</choice><choice>No</choice></choiceInput>
+    <choiceInput name="cx" extend="$ci"/>
+    <choiceInput name="cy"><choice>Yes</choice><choice>No</choice><label>Select another option</label></choiceInput>
+    <choiceInput name="color" labelIsName><choice>red</choice><choice>blue</choice></choiceInput>
+expect:
+    references:
+        - { ref: $ci.label, value: Select an option }
+        - { ref: $cx.label, value: Select an option }
+        - { ref: $cy.label, value: Select another option }
+        - { ref: $color.label, value: color }
+expectedFailures:
+    cells:
+        ref: "#3692"
+        reason: "an extend of a choice input has no label; labelIsName gives no label (#2984)"
+        fails:
+            - "after the load: $cx.label is"
+            - "after the load: $color.label is"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

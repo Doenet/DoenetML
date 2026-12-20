@@ -6,11 +6,16 @@
  *
  * - Text is as written. A value shows its text, `＿` for a blank. An
  *   operator (`<variance>`, `<and>`, `<pluralize>`) is a value, and so is
- *   a `<derivative>`, a function drawn as its formula.
+ *   a function (`<function>`, `<derivative>`), drawn as its formula, and
+ *   any other element drawn as math (`<interval>`, `<atom>`, a `<line>`
+ *   outside a graph).
  * - A list the JavaScript core wraps as one element (`asList`, around a
  *   composite's items) shows its children with `, ` between them, as its
  *   renderer draws them; the cells core sends those commas as text.
  * - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]`.
+ *   A choice input shows the texts of the choices selected, in the order
+ *   it sends them, with `, ` between them (`[dog]`, `[cat, dog]`), and `[]`
+ *   with none: its choices themselves aren't shown.
  * - A `<graph>` shows as `[graph: ` the kinds it draws, in document order,
  *   with `, ` between them `]` (`[graph: point, point, circle]`, `[graph:]`
  *   when it draws nothing), from the elements `./graphics.ts` finds drawn
@@ -21,6 +26,9 @@
  *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
  * - A box drawn inside a value, an input, a graph or an answer shows right
  *   after it, since none of them shows a box among its own content.
+ * - A `<feedback>` shows its own text, the `feedbackText` its renderer
+ *   draws before its children (a feedback made from an award's or a
+ *   choice's `feedbackText` or `feedbackCodes`), then its children.
  * - What is not drawn (hidden, a `<setup>`) shows nothing.
  * - A value sent with nothing to draw (no `latex`, `text` or `value`) is a
  *   blank, `＿`.
@@ -43,8 +51,12 @@ const OPAQUE = new Set(["answer"]);
 /** Elements that show a value: its text, from the props a renderer draws.
  * An operator is one (`<variance>`, `<and>`, `<pluralize>`): the cores name
  * its element by its tag and send its value as a math's, a boolean's or a
- * text's. A `<derivative>` is a function, sent as a math is: its formula. */
-const VALUES = new Set([
+ * text's. A function is one too (`<function>`, `<derivative>`), sent as a
+ * math is: its formula (the cells core sends a `<function>` with none,
+ * #3645, so it is a blank). Every element the prototype's renderer map
+ * draws in text as a value (a math, a number, a boolean, a text, an angle
+ * or a point) is here, or in `NOT_VALUES` (`shows.test.ts` checks it). */
+export const VALUES = new Set([
     "math",
     "matrix",
     "m",
@@ -89,8 +101,30 @@ const VALUES = new Set([
     "convertSetToList",
     "extractMath",
     "evaluate",
-    // An operator whose value is a function, drawn as its formula.
+    // Functions, and operators whose value is a function, drawn as a
+    // formula.
+    "function",
+    "piecewiseFunction",
     "derivative",
+    "clampFunction",
+    "wrapFunctionPeriodic",
+    // Other math: an interval, a set of reals, the math an element is
+    // written as (a line outside a graph is its equation, a substitute
+    // over math is its result, a system of ODEs is its equations and a
+    // right-hand side its formula), and a tuple (the cells core's iterate
+    // of a `<functionIterates>`).
+    "interval",
+    "subsetOfReals",
+    "line",
+    "substitute",
+    "odeSystem",
+    "rightHandSide",
+    "tuple",
+    // Chemistry, drawn as math notation.
+    "atom",
+    "ion",
+    "ionicCompound",
+    "electronConfiguration",
     // Operators whose value is a boolean.
     "and",
     "or",
@@ -109,6 +143,10 @@ const VALUES = new Set([
     "intComma",
     "extractMathOperator",
 ]);
+
+/** Elements the prototype's renderer map draws in text as a value that
+ * `shows` deliberately does not read as one, each with why. None now. */
+export const NOT_VALUES = new Map<string, string>();
 
 /** Elements that draw nothing. */
 const NOT_DRAWN = new Set(["setup"]);
@@ -214,6 +252,15 @@ function renderer(flatDast: HeadlessFlatDast) {
         let value: unknown;
         if (element.name === "booleanInput") {
             value = props.value ?? props.immediateValue;
+        } else if (
+            element.name === "choiceInput" &&
+            Array.isArray(props.choiceTexts) &&
+            Array.isArray(props.selectedIndices)
+        ) {
+            const texts = props.choiceTexts as unknown[];
+            value = (props.selectedIndices as unknown[])
+                .map((place) => String(texts[Number(place) - 1] ?? "").trim())
+                .join(", ");
         } else if (typeof props.text === "string") {
             value = props.text;
         } else if (typeof props.rawRendererValue === "string") {
@@ -254,6 +301,10 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        // A feedback's renderer draws its `feedbackText` before its children.
+        if (el.name === "feedback" && typeof props.feedbackText === "string") {
+            return props.feedbackText + el.children.map(render).join("");
+        }
         return el.children.map(render).join("");
     }
 

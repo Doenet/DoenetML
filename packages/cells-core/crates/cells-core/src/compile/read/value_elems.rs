@@ -29,6 +29,17 @@ impl SourceReader<'_> {
             && self.is_value_element_in(&def.children, n)
     }
 
+    /// Whether element child `n` of an element of type `owner` is a
+    /// `<group>` or a `<setup>` where the owner reads a value: built, but
+    /// read as its content there, a group's, or nothing, a setup's
+    /// (PLACEMENT-1.1).
+    pub(in crate::compile) fn is_spliced_element(&self, owner: ComponentType, n: NodeId) -> bool {
+        let def = owner.def();
+        matches!(def.children.kind, ChildrenKind::Math | ChildrenKind::Value)
+            && !def.flags.joins_elements
+            && splices_in_math(self.dast, n)
+    }
+
     /// Whether `n`, a child of a `<when>`, is an element in a value
     /// position: its content is a condition (ADR 0113).
     pub(in crate::compile) fn is_when_value_element(&self, n: NodeId) -> bool {

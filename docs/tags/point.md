@@ -256,11 +256,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3373"
-        reason: "the coordinate is NaN, and a typed point with one isn't taken"
+        reason: "a complex coordinate is NaN, written or typed"
         fails:
             - "after the load: $C.x is"
             - "after step 1 (typeMath): $C.x is"
-            - "after step 1 (typeMath): $C.y is"
 ```
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes
@@ -360,12 +359,6 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3" y="4">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3370"
-        reason: "no warning for the content not used"
-        fails:
-            - 'after the load: no warning at "<point name=\"P\" x=\"3\"'
 ```
 
 ```yaml case
@@ -375,12 +368,6 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" coords="(3,4)">(5,6)</point>', code: doenet-w0202 }
-expectedFailures:
-    cells:
-        ref: "#3370"
-        reason: "no warning for the content not used"
-        fails:
-            - 'after the load: no warning at "<point name=\"P\" coords=\"(3,4)\">(5,6'
 ```
 
 ```yaml case
@@ -407,12 +394,6 @@ expect:
     shows: "(3,4)"
     diagnostics:
         - { level: warning, marks: '<point name="P" xs="3 4">(5,6)</point>' }
-expectedFailures:
-    cells:
-        ref: "#3370"
-        reason: "no warning for the content not used"
-        fails:
-            - 'after the load: no warning at "<point name=\"P\" xs=\"3 4\">(5,6)</point>"'
 ```
 
 ```yaml case
@@ -1674,6 +1655,60 @@ doenetML: <graph><point name="P" labelPosition="  upperLeft   ">(1,2)</point></g
 expect:
     renders:
         P: { labelPosition: upperleft }
+```
+
+```yaml case
+name: a position and a label read from inputs follow them
+doenetML: |
+    <graph><point name="P" labelPosition="$labelPos"><label>$label</label>(1,2)</point></graph>
+    <textInput name="label" prefill="A"/>
+    <choiceInput inline preselectChoice="1" name="labelPos">
+      <choice>upperRight</choice>
+      <choice>upperLeft</choice>
+      <choice>lowerRight</choice>
+      <choice>lowerLeft</choice>
+    </choiceInput>
+expect:
+    renders:
+        P: { label: A, labelPosition: upperright }
+steps:
+    - do: typeText
+      name: label
+      value: B
+      expect:
+          renders:
+              P: { label: B, labelPosition: upperright }
+    - do: choose
+      name: labelPos
+      text: upperLeft
+      expect:
+          renders:
+              P: { label: B, labelPosition: upperleft }
+    - do: choose
+      name: labelPos
+      text: lowerRight
+      expect:
+          renders:
+              P: { labelPosition: lowerright }
+    - do: choose
+      name: labelPos
+      text: lowerLeft
+      expect:
+          renders:
+              P: { labelPosition: lowerleft }
+expectedFailures:
+    cells:
+        ref: "#3010"
+        reason: "a labelPosition given by a reference stays the default; preselectChoice is an unsupported attribute (#2995)"
+        fails:
+            - 'after the load: unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+            - "after step 2 (choose): renders P: labelPosition"
+            - 'after step 2 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+            - "after step 3 (choose): renders P: labelPosition"
+            - 'after step 3 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
+            - "after step 4 (choose): renders P: labelPosition"
+            - 'after step 4 (choose): unexpected error cells-unsupported-attribute at "<choiceInput inline preselectChoice=\"1\" name=\"labelPos\">'
 ```
 
 ## Drawing
