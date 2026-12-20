@@ -360,13 +360,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#2996"
-        reason: "functionSymbols is an unsupported attribute on <mathInput>"
+        reason: "functionSymbols is an unsupported attribute on <mathInput>, and a math read with it is read without it after a reload"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"b\" functionSymbols'
-            - "after step 2 (typeMath): $b is"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
+            - "after a save and reload: <document> (the document's child 1)'s child 2 is"
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -398,7 +397,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $mi2 is"
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" prefill=\"5E+1\" parseScientificNotation'
-            - "after step 2 (typeMath): $mi2 is"
 ```
 
 ```yaml case
@@ -503,8 +501,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mu\" unionFromU/>"'
-            - "after step 2 (typeMath): $mu is"
-            - "after step 4 (typeMath): $mu is"
 ```
 
 ### mathInput.remove-strings: `removeStrings` takes text out of an entry before it is read
@@ -564,11 +560,6 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi1\" removeStrings'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi2\" removeStrings'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"mi3\" removeStrings'
-            - "after step 1 (typeMath): $mi1 is"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): $mi2 is"
-            - "after step 4 (typeMath): q shows"
-            - "after step 5 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1244,7 +1235,7 @@ expectedFailures:
             - "after the load: p shows"
             - 'unexpected error cells-unsupported at "<mathInput name=\"a\" prefill=\"$h\"/>"'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"c\" prefill=\"h(x)\" functionSymbols'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -1818,7 +1809,4 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"a\" additionalFunctionNames'
             - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"c\" removedFunctionNames'
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```

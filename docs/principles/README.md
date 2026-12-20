@@ -448,21 +448,19 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
 
-A typed value goes to the JavaScript core as LaTeX and to the cells core as text (#3597), so function
-names (`\log` and `log`), `\pi` and set braces can't be typed alike on both cores, and on the cells
-core an unreadable entry keeps the box's earlier value, so a case can pass there for the wrong
-reason. Until a step types alike on both (#3597): write functions in the award, not in what is
-typed; give sets as a `prefill` or with an `<updateValue>`; and check the value shown after each
-typed entry.
+A typed value goes to both cores as the LaTeX the editor sends, read with the input's options, so
+function names (`\log`), `\pi` and set braces are typed alike on both; an entry that can't be
+read is a blank on both, not the box's earlier value. Cases written before this held may still
+write functions in the award, not in what is typed, or give sets as a `prefill` or with an
+`<updateValue>`; either is still correct.
 
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). A `typeMath`,
 `editMath`, `typeText`, `editText`, `setBoolean` or `choose` whose `name` is an `<answer>` acts on the
 answer's own input: the one input among its children and theirs (`getChildren`), which is the input
 the answer adds, with no name, or the one written in it. The step fails when the answer has no
 input, or more than one. Each step is
-the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
-core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
-with the text; for `editMath`, `updateRawValue` with the LaTeX alone on both (a keystroke in the
+the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, `updateRawValue`
+with the LaTeX and then `updateValue` on both; for `editMath`, `updateRawValue` with the LaTeX alone on both (a keystroke in the
 editor); for `typeText`, `updateImmediateValue` with the text and then `updateValue` on
 both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`,
 `updateBoolean` on both; for `choose`, `updateSelectedIndices` on both, with the places of

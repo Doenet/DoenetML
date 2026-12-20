@@ -1437,8 +1437,8 @@ expectedFailures:
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
     cells:
-        ref: "#3178"
-        reason: "no warning: the inputs snap back silently"
+        ref: "#3178, #3779"
+        reason: "no warning: the inputs snap back silently (#3178); the refused entry stays the input's edit until a reload (#3779)"
         fails:
             - 'after the load: no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
@@ -1448,6 +1448,7 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -1465,6 +1466,12 @@ steps:
       expect:
           showsOf:
               - { name: free, shows: "[1]" }
+expectedFailures:
+    cells:
+        ref: "#3779"
+        reason: "the refused entry stays the input's edit until a reload"
+        fails:
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -1541,7 +1548,7 @@ expectedFailures:
             - 'unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mso\"'
             - 'unexpected error cells-no-default-prop at "<mathInput name=\"mc\"'
             - 'unexpected warning cells-request-reaches-its-source-twice at "<mathInput name=\"msh\"'
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2350,11 +2357,12 @@ steps:
               multiplied: { head: [6, 3] }
 expectedFailures:
     cells:
-        ref: "#3431"
-        reason: "the fixed math holds the input it is written from, so typing into it is refused"
+        ref: "#3431, #3779"
+        reason: "the fixed math holds the input it is written from, so typing into it is refused (#3431); the refused entry stays the input's edit until a reload (#3779)"
         fails:
             - 'after step 2 (typeMath): renders multiplied: head is'
             - 'after step 3 (drag): renders original: head is'
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -2731,6 +2739,12 @@ steps:
       name: i2
       value: "8"
       expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
+expectedFailures:
+    cells:
+        ref: "#3779"
+        reason: "the refused entry stays the input's edit until a reload"
+        fails:
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case

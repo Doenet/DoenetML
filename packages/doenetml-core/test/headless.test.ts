@@ -276,6 +276,127 @@ describe("cells headless core", () => {
         await restored.terminate();
     });
 
+    // #3597: the editor's keystroke is the edit; Enter enters the LaTeX
+    // typed, read as the input reads it.
+    it("takes a math input's keystrokes as its edit, and Enter as their entry", async () => {
+        const core = await factory.create({
+            doenetML: `<mathInput name="mi" prefill="x+1"/><math name="m">$mi</math><number name="n">1</number><mathInput name="mn" bindValueTo="$n"/>`,
+        });
+        const [mi, m, mn, n] = await Promise.all(
+            ["mi", "m", "mn", "n"].map((name) => componentIdx(core, name)),
+        );
+        const act = (
+            componentIdx: number,
+            actionName: string,
+            args?: Record<string, unknown>,
+        ) => core.dispatchAction({ componentIdx, actionName, args });
+        await act(mi, "updateRawValue", { rawRendererValue: "\\frac{1}{2}" });
+        expect(await core.readProperties(mi, ["immediateValue"])).toEqual({
+            immediateValue: "1/2",
+        });
+        expect(await core.readProperties(m, ["value"])).toEqual({
+            value: "x + 1",
+        });
+        await act(mi, "updateValue");
+        expect(await core.readProperties(m, ["value"])).toEqual({
+            value: "1/2",
+        });
+        // A keystroke that doesn't parse is the blank, entered as one.
+        await act(mi, "updateRawValue", { rawRendererValue: "a@" });
+        await act(mi, "updateValue");
+        expect(await core.readProperties(m, ["value"])).toEqual({
+            value: "＿",
+        });
+        // Bound to a number: the LaTeX waits for Enter.
+        await act(mn, "updateRawValue", { rawRendererValue: "5" });
+        expect(await core.readProperties(n, ["value"])).toEqual({ value: 1 });
+        await act(mn, "updateValue");
+        expect(await core.readProperties(n, ["value"])).toEqual({ value: 5 });
+        await core.terminate();
+    });
+
+    // #3675: the host's cap on attempts.
+    it.each([
+        [2, 2],
+        ["1", 1],
+        [1.5, 1],
+        [-Infinity, 0],
+        [null, Infinity],
+        [Infinity, Infinity],
+    ])(
+        "takes the host's maxNumAttempts flag %s as a cap of %s",
+        async (flag, cap) => {
+            const doenetML = `<answer name="a">x</answer>`;
+            const flags = { maxNumAttempts: flag as number | null };
+            const core = await factory.create({ doenetML, flags });
+            const a = await componentIdx(core, "a");
+            const left = async (c: typeof core) =>
+                (await c.readProperties(a, ["numAttemptsLeft"]))
+                    .numAttemptsLeft;
+            expect(await left(core)).toBe(cap);
+            const savedState = await core.serializeState();
+            await core.terminate();
+            // and after a reload
+            const restored = await factory.create({
+                doenetML,
+                flags,
+                savedState,
+            });
+            expect(await left(restored)).toBe(cap);
+            await restored.terminate();
+        },
+    );
+
+    it("reports the credit an answer would get, whatever the host's cap", async () => {
+        const core = await factory.create({
+            doenetML: `<answer name="a">x</answer>`,
+            flags: { maxNumAttempts: 0 },
+        });
+        const a = await componentIdx(core, "a");
+        const [input] = (await core.getAnswers())[0].inputs;
+        await core.dispatchAction({
+            componentIdx: input.componentIdx,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "x" },
+        });
+        await core.dispatchAction({
+            componentIdx: input.componentIdx,
+            actionName: "updateValue",
+        });
+        await core.dispatchAction({
+            componentIdx: a,
+            actionName: "submitAnswer",
+        });
+        const [answer] = await core.getAnswers();
+        expect(answer.stored.numSubmissions).toBe(0);
+        expect(answer.creditAchievedIfSubmit).toBe(1);
+        await core.terminate();
+    });
+
+    // #3675: a container's check-work button.
+    it("translates a container's check-work button", async () => {
+        const core = await factory.create({
+            doenetML: `<section name="s" sectionWideCheckWork><answer name="a">x</answer></section><p name="p"><answer name="b">y</answer></p>`,
+        });
+        const [s, p] = await Promise.all(
+            ["s", "p"].map((name) => componentIdx(core, name)),
+        );
+        await core.dispatchAction({
+            componentIdx: s,
+            actionName: "submitAllAnswers",
+        });
+        expect(await core.readProperties(s, ["numSubmissions"])).toEqual({
+            numSubmissions: 1,
+        });
+        await expect(
+            core.dispatchAction({
+                componentIdx: p,
+                actionName: "submitAllAnswers",
+            }),
+        ).rejects.toThrow(/section-wide check work/);
+        await core.terminate();
+    });
+
     it("translates a renderer's actions on widgets into requests", async () => {
         const core = await factory.create({
             doenetML: `<graph name="g" /><hint name="h"><p>x</p></hint><solution name="so"><p>y</p></solution><matrixInput name="mi" /><orbitalDiagramInput name="oi" /><codeEditor name="ce" />`,

@@ -803,7 +803,7 @@ expectedFailures:
             - 'unexpected error cells-bad-math at "<answer name=\"a\">x^</answer>'
             - 'unexpected error cells-bad-math at "<answer name=\"b\" symbolicEquality>x^</'
             - 'unexpected error cells-bad-math at "<answer name=\"d\" matchBlanks>x^</'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -1988,7 +1988,7 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer name=\"b\" caseInsensitiveMatch>x+Y</'
             - 'unexpected error cells-unsupported at "<answer name=\"c\"><award>x+Y</award><award '
             - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>$mi = x+Y</when>'
-            - "after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2081,7 +2081,7 @@ expectedFailures:
             - 'unexpected error cells-bad-math at "<answer name=\"c\" matchBlanks><award>'
             - 'unexpected error cells-bad-math at "<answer name=\"d\"><award matchBlanks>'
             - 'unexpected error cells-unsupported-attribute at "<when matchBlanks>$mj = ()_6^14C</when>'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -4417,7 +4417,7 @@ expectedFailures:
             - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"a\">'
             - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"b\">'
             - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"c\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -4481,7 +4481,7 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<answer parseScientificNotation=\"$sci\" name=\"p\">'
             - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation=\"$sci\">'
             - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -4558,7 +4558,7 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\" '
             - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation>4E3</award>'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ### answer.credit-formula: an award's `credit` may be computed from the responses
@@ -7336,12 +7336,6 @@ steps:
     - { do: typeMath, name: a, value: z, expect: {} }
     - { do: typeMath, name: a, value: x, expect: { shows: "[answer] [answer] 1 1 false true" } }
     - { do: submit, name: s, expect: { shows: "[answer] [answer] 2 1 true true" } }
-expectedFailures:
-    cells:
-        ref: "#3675"
-        reason: "the adapter doesn't translate a container's check-work button"
-        fails:
-            - "after step 3 (submit): Error: the"
 ```
 
 ### answer.credit-display: `$a.creditAchieved` is shown to `displayDigitsForCreditAchieved` digits

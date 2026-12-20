@@ -263,7 +263,11 @@ pub struct SavedState {
 }
 
 /// A change a consumer asks for: a new value of a public property, in the
-/// encoding `readProperties` returns it in.
+/// encoding `readProperties` returns it in. A math may also be given as
+/// `{ "latex": "..." }`, the LaTeX a math input's editor holds, read as the
+/// input reads it from its editor (with its options; LaTeX that does not
+/// parse is the blank). On a `<mathInput>`'s `value` it is typed and
+/// entered, as Enter enters it (#3597).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "tsify", derive(Tsify))]
 #[serde(rename_all = "camelCase")]

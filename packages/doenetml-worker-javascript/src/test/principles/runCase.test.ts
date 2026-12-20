@@ -391,7 +391,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
             });
 
             it("an edit typed and not entered", async () => {
-                const edited = (shows: string) =>
+                const edited = (shows: string, value = "＿") =>
                     failures(
                         {
                             doenetML:
@@ -405,12 +405,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
                                     expect: {
                                         showsOf: [
                                             { name: "mi", shows },
-                                            // the value is unchanged; the
-                                            // cells core enters an edit
-                                            // (#3597)
-                                            ...(core === "js"
-                                                ? [{ name: "p", shows: "＿" }]
-                                                : []),
+                                            { name: "p", shows: value },
                                         ],
                                     },
                                 },
@@ -418,16 +413,21 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         },
                         core,
                     );
-                expect(await edited("[x + 1]")).eq("");
+                // The box holds the edit; the cells core's shows its value
+                // while an edit is typed (#3627).
+                const box = core === "js" ? "[x + 1]" : "[]";
+                expect(await edited(box)).eq("");
                 expect(await edited("[x + 2]")).toMatch(
                     /^after step 1 \(editMath\): mi shows .*, expected "\[x \+ 2\]"$/,
                 );
-                // claimed not typed
-                expect(await edited("[]")).toMatch(
+                // claimed as the other box
+                expect(await edited(core === "js" ? "[]" : "[x + 1]")).toMatch(
                     /^after step 1 \(editMath\): mi shows /,
                 );
-                // on the JavaScript core, an edit wired as an entry changes
-                // the value, and p's check fails
+                // the value is unchanged on both: claimed entered, it fails
+                expect(await edited(box, "x + 1")).toMatch(
+                    /^after step 1 \(editMath\): p shows "＿", expected "x \+ 1"$/,
+                );
             });
 
             it("a submitted answer's credit", async () => {
@@ -948,19 +948,10 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         },
                         core,
                     );
-                if (core === "js") {
-                    expect(await checked(1)).eq("");
-                    expect(await checked(0)).toMatch(
-                        /^after step 2 \(submit\): \$a\.creditAchieved is \[1\], expected 0$/,
-                    );
-                } else {
-                    // The core API's adapter doesn't translate the
-                    // container's button yet (#3675): the step is sent as
-                    // `submitAllAnswers`, which it refuses.
-                    expect(await checked(1)).toMatch(
-                        /^after step 2 \(submit\): Error: .*section\.submitAllAnswers/,
-                    );
-                }
+                expect(await checked(1)).eq("");
+                expect(await checked(0)).toMatch(
+                    /^after step 2 \(submit\): \$a\.creditAchieved is \[1\], expected 0$/,
+                );
             });
 
             it("a step naming a component the document doesn't have", async () => {
