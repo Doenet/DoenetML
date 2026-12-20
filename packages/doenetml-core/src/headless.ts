@@ -53,10 +53,15 @@ export type CellsApiHeadlessCoreFactoryOptions = {
 /** What `serializeState` writes into `coreInfo`, and creation reads back. */
 type CellsCoreInfo = { variantIndex?: number };
 
+/** The LaTeX a math input's editor holds, typed and not entered, and
+ * the input's value (as JSON) when it was typed. */
+type TypedLatex = { latex: string; value: string };
+
 /** The types an answer's own inputs are. */
 const INPUT_TYPE = /Input$/;
 
-/** The viewer flags the API takes; the others change nothing here. */
+/** The viewer flags the API takes as flags; the host's cap on attempts
+ * it takes as an attempt option. The others change nothing here. */
 const API_FLAGS = [
     "showCorrectness",
     "showFeedback",
@@ -137,10 +142,23 @@ async function createCore(
             variantIndex = info.variantIndex;
         }
     }
+    // The host's cap on each answer's submissions, which the API takes
+    // with the attempt as a whole number (#3675): `null` (the default) or
+    // infinity is none, a number written as text is that number, a
+    // fraction rounds down, and one below 0 allows none, as the
+    // JavaScript core reads the flag.
+    const flag: unknown = flags.maxNumAttempts;
+    const cap =
+        typeof flag === "string" && flag.trim() !== "" ? Number(flag) : flag;
+    const attempt =
+        typeof cap === "number" && !Number.isNaN(cap) && cap !== Infinity
+            ? { maxNumAttempts: Math.max(0, Math.floor(cap)) }
+            : undefined;
     const loaded = doc.load({
         source: doenetML,
         flags: apiFlags,
         variantIndex,
+        ...(attempt ? { attempt } : {}),
         // The references `showReference` will be asked about, compiled with
         // the document and apart from it.
         references: (references ?? []).map(({ ref, at }) => ({
@@ -150,6 +168,10 @@ async function createCore(
     });
     if (!loaded.ok) throw failed(loaded);
     if (saved) {
+        // The host's cap is this session's flag, as the JavaScript core
+        // reads it, not the one the state was saved under.
+        const { maxNumAttempts: _, ...rest } = saved.attempt ?? {};
+        saved.attempt = { ...rest, ...attempt };
         // A state is restored as the core saved it, or not at all.
         const restored = doc.loadState(saved);
         if (!restored.ok) throw failed(restored);
@@ -160,6 +182,10 @@ async function createCore(
             ? savedState.attemptNumber
             : 1;
     let terminated = false;
+    /** The LaTeX each math input's editor holds, typed and not entered
+     * (`updateRawValue`), which Enter enters as the editor holds it, and
+     * the input's value when it was typed. */
+    const typedLatex = new Map<number, TypedLatex>();
     /** Each component's type, by index, as a path or a children read named
      * it: the API names a component's type where it names the component,
      * and an action is on a component the caller found that way. */
@@ -186,7 +212,8 @@ async function createCore(
      * answer were submitted now: the API keeps credit as last submitted,
      * so it is read from a second document loaded from this one's state
      * and submitted there (ADR 0120, Decision 5), leaving this one as it
-     * is. The second has no attempt limit of the host's. */
+     * is. The second has no attempt limit of the host's: what an answer
+     * would get is its credit, submitted or not. */
     function submittedNow(): {
         answers: Map<number, number>;
         document: number;
@@ -199,7 +226,12 @@ async function createCore(
                 variantIndex: doc.variant.index,
             });
             if (!loaded.ok) throw failed(loaded);
-            const restored = copy.loadState(doc.saveState());
+            const state = doc.saveState();
+            if (state.attempt?.maxNumAttempts != null) {
+                const { maxNumAttempts: _, ...rest } = state.attempt;
+                state.attempt = rest;
+            }
+            const restored = copy.loadState(state);
             if (!restored.ok) throw failed(restored);
             const submitted = copy.submit();
             if (!submitted.ok) throw failed(submitted);
@@ -250,7 +282,7 @@ async function createCore(
                     `No component with index ${action.componentIdx} was found by a path or as a child.`,
                 );
             }
-            const result = runAction(doc, type, action);
+            const result = runAction(doc, type, action, typedLatex);
             if (result && !result.ok) throw failed(result);
             return {
                 refusedChanges: (result?.refusedChanges ?? []).flatMap(
@@ -402,21 +434,31 @@ function runAction(
     doc: DoenetDocument,
     type: string,
     { componentIdx: c, actionName, args = {} }: HeadlessAction,
+    typedLatex: Map<number, TypedLatex>,
 ): CallResult | undefined {
     const request = (...changes: Omit<PropChange, "component">[]) =>
         doc.request(changes.map((change) => ({ component: c, ...change })));
     /** The edit typed into input `c` entered: a request for `value` of
      * its `immediateValue`, when they differ (an edit made stale by a
-     * change of `value` is `value` again). */
+     * change of `value` is `value` again). A math input bound to a number
+     * has no edit (its `immediateValue` reads null): Enter with nothing
+     * typed leaves its value as it is, as the JavaScript core does. A
+     * keystroke not entered before a reload is lost there, where the
+     * JavaScript core enters it: the cells core keeps no edit for such
+     * an input (#3460). */
     const enter = () => {
         const { value, immediateValue } = doc.readProperties(c, [
             "value",
             "immediateValue",
         ]);
-        return immediateValue === undefined || immediateValue === value
+        return immediateValue == null || immediateValue === value
             ? undefined
             : request({ prop: "value", value: immediateValue });
     };
+    // A container's check-work button (`sectionWideCheckWork`: a
+    // `<section>`, `<p>`, `<li>`, `<document>`, ...), which submits every
+    // answer in it (#3675); the API refuses a component that has none.
+    if (actionName === "submitAllAnswers") return doc.submit(c);
     switch (`${type}.${actionName}`) {
         // Typing is a request for the edit, `immediateValue`; Enter or
         // leaving the input, one for `value`, of what was typed (#3277,
@@ -433,17 +475,49 @@ function runAction(
         case "_pretzelResponse.updateValue":
             // Every keystroke was already the value.
             return undefined;
-        case "mathInput.updateValue":
-            return args.text === undefined
-                ? enter()
-                : request({ prop: "value", value: String(args.text) });
-        // What the renderer's editor holds, as the math it is: the API
-        // parses it as the input parses what is typed into it.
-        case "mathInput.updateRawValue":
-            return request({
-                prop: "value",
-                value: String(args.rawRendererValue),
+        // Enter, or leaving the input: the LaTeX its editor holds is
+        // entered, read as the input reads it from its editor (#3597), as
+        // the cells bridge enters it; an edit made stale by a change of
+        // `value` is `value` again. With text, the text is the value.
+        case "mathInput.updateValue": {
+            if (args.text !== undefined) {
+                return request({ prop: "value", value: String(args.text) });
+            }
+            const typed = typedLatex.get(c);
+            typedLatex.delete(c);
+            if (typed === undefined) return enter();
+            const { value, immediateValue } = doc.readProperties(c, [
+                "value",
+                "immediateValue",
+            ]);
+            // Stale: the value changed since the LaTeX was typed (one bound
+            // to a number, which has no edit, shows it only so), or the
+            // edit is the value now, which Enter leaves as it is.
+            const stale =
+                JSON.stringify(value) !== typed.value ||
+                (immediateValue != null && immediateValue === value);
+            return stale
+                ? undefined
+                : request({ prop: "value", value: { latex: typed.latex } });
+        }
+        // A keystroke in the editor: the LaTeX it now holds, the input's
+        // edit and not its value until it is entered (#3277), read with
+        // the input's options; LaTeX that does not parse is the blank
+        // (#3597), as the cells bridge reads it. An input bound to a
+        // number has no edit, and the API leaves it as it is: its LaTeX
+        // waits for Enter, as the bridge keeps it.
+        case "mathInput.updateRawValue": {
+            const latex = String(args.rawRendererValue ?? "");
+            const result = request({
+                prop: "immediateValue",
+                value: { latex },
             });
+            if (result.ok) {
+                const { value } = doc.readProperties(c, ["value"]);
+                typedLatex.set(c, { latex, value: JSON.stringify(value) });
+            }
+            return result;
+        }
         case "booleanInput.updateBoolean":
             return request({ prop: "value", value: Boolean(args.boolean) });
         // The core snaps and clamps (ADR 0003).
@@ -533,6 +607,7 @@ function runAction(
         case "answer.submitAnswer":
         case "pretzel.submitAnswer":
             return doc.submit(c);
+
         case "updateValue.updateValue":
         case "callAction.callAction":
         case "triggerSet.triggerActions":

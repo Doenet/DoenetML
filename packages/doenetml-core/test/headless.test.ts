@@ -254,9 +254,9 @@ describe("cells headless core", () => {
     });
 
     // LaTeX typed and not entered (#3359) is entered on a reload
-    // (SAVING-2.4), so the input shows its value, not a blank. Not yet
-    // through the API: a known gap, #3456.
-    it.fails("enters LaTeX typed and not entered on a reload", async () => {
+    // (SAVING-2.4), so the input shows its value, not a blank: into an
+    // empty input too, whose `immediateValue` reads null (#3782).
+    it("enters LaTeX typed and not entered on a reload", async () => {
         const doenetML = `<mathInput name="mi" /><math name="m">$mi</math>`;
         const core = await factory.create({ doenetML });
         await core.dispatchAction({
@@ -274,6 +274,260 @@ describe("cells headless core", () => {
             ]),
         ).toEqual({ value: "y/2" });
         await restored.terminate();
+    });
+
+    // #3597: the editor's keystroke is the edit; Enter enters the LaTeX
+    // typed, read as the input reads it.
+    it("takes a math input's keystrokes as its edit, and Enter as their entry", async () => {
+        const core = await factory.create({
+            doenetML: `<mathInput name="mi" prefill="x+1"/><math name="m">$mi</math><number name="n">1</number><mathInput name="mn" bindValueTo="$n"/>`,
+        });
+        const [mi, m, mn, n] = await Promise.all(
+            ["mi", "m", "mn", "n"].map((name) => componentIdx(core, name)),
+        );
+        const act = (
+            componentIdx: number,
+            actionName: string,
+            args?: Record<string, unknown>,
+        ) => core.dispatchAction({ componentIdx, actionName, args });
+        await act(mi, "updateRawValue", { rawRendererValue: "\\frac{1}{2}" });
+        expect(await core.readProperties(mi, ["immediateValue"])).toEqual({
+            immediateValue: "1/2",
+        });
+        expect(await core.readProperties(m, ["value"])).toEqual({
+            value: "x + 1",
+        });
+        await act(mi, "updateValue");
+        expect(await core.readProperties(m, ["value"])).toEqual({
+            value: "1/2",
+        });
+        // A keystroke that doesn't parse is the blank, entered as one.
+        await act(mi, "updateRawValue", { rawRendererValue: "a@" });
+        await act(mi, "updateValue");
+        expect(await core.readProperties(m, ["value"])).toEqual({
+            value: "＿",
+        });
+        // Bound to a number: the LaTeX waits for Enter.
+        await act(mn, "updateRawValue", { rawRendererValue: "5" });
+        expect(await core.readProperties(n, ["value"])).toEqual({ value: 1 });
+        await act(mn, "updateValue");
+        expect(await core.readProperties(n, ["value"])).toEqual({ value: 5 });
+        await core.terminate();
+    });
+
+    // #3597: a change of the value drops an edit typed before it, so a
+    // later Enter enters nothing.
+    it("drops LaTeX typed when the input's value changes before Enter", async () => {
+        const core = await factory.create({
+            doenetML: `<mathInput name="mi" prefill="x"/><updateValue name="u" target="$mi" newValue="z" type="math"/>`,
+        });
+        const [mi, u] = await Promise.all(
+            ["mi", "u"].map((name) => componentIdx(core, name)),
+        );
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "y" },
+        });
+        expect(await core.readProperties(mi, ["immediateValue"])).toEqual({
+            immediateValue: "y",
+        });
+        await core.dispatchAction({
+            componentIdx: u,
+            actionName: "updateValue",
+        });
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateValue",
+        });
+        expect(
+            await core.readProperties(mi, ["value", "immediateValue"]),
+        ).toEqual({ value: "z", immediateValue: "z" });
+        await core.terminate();
+    });
+
+    // One bound to a number has no edit to show the change, so the value
+    // it had when the LaTeX was typed does; the JavaScript core keeps 7.
+    it("drops LaTeX typed into one bound to a number when the number changes before Enter", async () => {
+        const core = await factory.create({
+            doenetML: `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/><updateValue name="u" target="$t" newValue="7"/>`,
+        });
+        const [t, mi, u] = await Promise.all(
+            ["t", "mi", "u"].map((name) => componentIdx(core, name)),
+        );
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "5" },
+        });
+        await core.dispatchAction({
+            componentIdx: u,
+            actionName: "updateValue",
+        });
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateValue",
+        });
+        expect(await core.readProperties(t, ["value"])).toEqual({ value: 7 });
+        // Typed and entered with no change between, it is entered.
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "5" },
+        });
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateValue",
+        });
+        expect(await core.readProperties(t, ["value"])).toEqual({ value: 5 });
+        await core.terminate();
+    });
+
+    // One bound to a number has no edit: Enter with nothing typed (a
+    // renderer's blur, or Enter after a reload with nothing typed) leaves
+    // the number as it is, as the JavaScript core does; it isn't entered
+    // as no number. (A keystroke not entered before a reload is lost on
+    // the cells core, which keeps no edit for such an input, #3460.)
+    it("leaves a number bound to a math input as it is on Enter with nothing typed", async () => {
+        const doenetML = `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/>`;
+        const core = await factory.create({ doenetML });
+        const [t, mi] = await Promise.all(
+            ["t", "mi"].map((name) => componentIdx(core, name)),
+        );
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateValue",
+        });
+        expect(await core.readProperties(t, ["value"])).toEqual({ value: 3 });
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "5" },
+        });
+        const savedState = await core.serializeState();
+        await core.terminate();
+
+        const restored = await factory.create({ doenetML, savedState });
+        await restored.dispatchAction({
+            componentIdx: await componentIdx(restored, "mi"),
+            actionName: "updateValue",
+        });
+        expect(
+            await restored.readProperties(await componentIdx(restored, "t"), [
+                "value",
+            ]),
+        ).toEqual({ value: 3 });
+        await restored.terminate();
+    });
+
+    // #3675: the host's cap on attempts.
+    it.each([
+        [2, 2],
+        ["1", 1],
+        [1.5, 1],
+        [-Infinity, 0],
+        [null, Infinity],
+        [Infinity, Infinity],
+    ])(
+        "takes the host's maxNumAttempts flag %s as a cap of %s",
+        async (flag, cap) => {
+            const doenetML = `<answer name="a">x</answer>`;
+            const flags = { maxNumAttempts: flag as number | null };
+            const core = await factory.create({ doenetML, flags });
+            const a = await componentIdx(core, "a");
+            const left = async (c: typeof core) =>
+                (await c.readProperties(a, ["numAttemptsLeft"]))
+                    .numAttemptsLeft;
+            expect(await left(core)).toBe(cap);
+            const savedState = await core.serializeState();
+            await core.terminate();
+            // and after a reload
+            const restored = await factory.create({
+                doenetML,
+                flags,
+                savedState,
+            });
+            expect(await left(restored)).toBe(cap);
+            await restored.terminate();
+        },
+    );
+
+    it("takes the host's cap from this session's flags after a reload", async () => {
+        const doenetML = `<answer name="a">x</answer>`;
+        const core = await factory.create({
+            doenetML,
+            flags: { maxNumAttempts: 2 },
+        });
+        const a = await componentIdx(core, "a");
+        const savedState = await core.serializeState();
+        await core.terminate();
+        for (const [maxNumAttempts, left] of [
+            [null, Infinity],
+            [1, 1],
+            [5, 5],
+        ]) {
+            const restored = await factory.create({
+                doenetML,
+                flags: { maxNumAttempts },
+                savedState,
+            });
+            expect(await componentIdx(restored, "a")).toBe(a);
+            expect(
+                (await restored.readProperties(a, ["numAttemptsLeft"]))
+                    .numAttemptsLeft,
+            ).toBe(left);
+            await restored.terminate();
+        }
+    });
+
+    it("reports the credit an answer would get, whatever the host's cap", async () => {
+        const core = await factory.create({
+            doenetML: `<answer name="a">x</answer>`,
+            flags: { maxNumAttempts: 0 },
+        });
+        const a = await componentIdx(core, "a");
+        const [input] = (await core.getAnswers())[0].inputs;
+        await core.dispatchAction({
+            componentIdx: input.componentIdx,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "x" },
+        });
+        await core.dispatchAction({
+            componentIdx: input.componentIdx,
+            actionName: "updateValue",
+        });
+        await core.dispatchAction({
+            componentIdx: a,
+            actionName: "submitAnswer",
+        });
+        const [answer] = await core.getAnswers();
+        expect(answer.stored.numSubmissions).toBe(0);
+        expect(answer.creditAchievedIfSubmit).toBe(1);
+        await core.terminate();
+    });
+
+    // #3675: a container's check-work button.
+    it("translates a container's check-work button", async () => {
+        const core = await factory.create({
+            doenetML: `<section name="s" sectionWideCheckWork><answer name="a">x</answer></section><p name="p"><answer name="b">y</answer></p>`,
+        });
+        const [s, p] = await Promise.all(
+            ["s", "p"].map((name) => componentIdx(core, name)),
+        );
+        await core.dispatchAction({
+            componentIdx: s,
+            actionName: "submitAllAnswers",
+        });
+        expect(await core.readProperties(s, ["numSubmissions"])).toEqual({
+            numSubmissions: 1,
+        });
+        await expect(
+            core.dispatchAction({
+                componentIdx: p,
+                actionName: "submitAllAnswers",
+            }),
+        ).rejects.toThrow(/section-wide check work/);
+        await core.terminate();
     });
 
     it("translates a renderer's actions on widgets into requests", async () => {

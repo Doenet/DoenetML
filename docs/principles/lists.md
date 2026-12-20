@@ -1279,8 +1279,8 @@ steps:
               - { level: info, marks: '<mathInput name="mi" prefill="3"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3597"
-        reason: "the core API refuses the entry: the input snaps back, with no info"
+        ref: "#3780, #3630"
+        reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'

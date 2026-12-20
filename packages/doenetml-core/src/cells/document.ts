@@ -45,6 +45,10 @@ import {
     type ReferenceSites,
 } from "../../../doenetml-worker/src/cells/showReference";
 import { stateReport } from "../../../doenetml-worker/src/cells/stateReport";
+import {
+    boundToNumber,
+    parseTypedLatex,
+} from "../../../doenetml-worker/src/cells/actions";
 import { NONE } from "../../../doenetml-worker/src/cells/table";
 import { cellsWords } from "../../../doenetml-worker/src/cells/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
@@ -489,7 +493,28 @@ export class CellsDocument implements DoenetDocument {
                     );
                     return true;
             }
-            return `Component ${answer} is not an answer, so it cannot be submitted.`;
+            // A container with section-wide check work: its button submits
+            // every answer in it (ADR 0097, #3675). A document that renders
+            // leaves a literal `sectionWideCheckWork` uncomputed (it is
+            // pruned), and there whether it shows its button decides.
+            const on = (prop: string) => {
+                const [cell] = bridge.core.prop_cells(c, prop) as Uint32Array;
+                return cell === undefined || !bridge.core.is_live(cell)
+                    ? undefined
+                    : bridge.table.value(cell) === 1;
+            };
+            if (
+                on("sectionWideCheckWork") ??
+                on("createSubmitAllButton") ??
+                false
+            ) {
+                this._tick(
+                    bridge,
+                    bridge.core.act_by_name(c, "submitAllAnswers"),
+                );
+                return true;
+            }
+            return `Component ${answer} is not an answer or a container with section-wide check work, so it cannot be submitted.`;
         });
     }
 
@@ -885,10 +910,30 @@ export class CellsDocument implements DoenetDocument {
         // The edit being typed is the input's action (`updateImmediateValue`),
         // and its value that edit entered (`updateValue`), as the core says
         // (#3277), with the value encoded as its `immediateValue` holds it.
+        // A math input's value given as LaTeX is what its editor holds,
+        // typed and entered as Enter enters it (#3597); as text, or bound
+        // to a number, a plain write of its expression.
+        const typed =
+            type === "mathInput" &&
+            latexOf(value) !== undefined &&
+            index === undefined;
+        // One bound to a number has no edit: LaTeX typed into it changes
+        // nothing until it is entered, as the cells bridge keeps it.
+        if (
+            typed &&
+            prop === "immediateValue" &&
+            boundToNumber(bridge.table, c)
+        ) {
+            return { pairs: [], points: false };
+        }
+        const typedAndEntered =
+            typed && prop === "value" && !boundToNumber(bridge.table, c);
         const actions =
-            index === undefined
-                ? (core.write_actions(c, prop) as string[])
-                : [];
+            index !== undefined
+                ? []
+                : typedAndEntered
+                  ? ["updateImmediateValue", "updateValue"]
+                  : (core.write_actions(c, prop) as string[]);
         if (actions.length > 0) {
             const [edit] = core.prop_cells(c, "immediateValue") as Uint32Array;
             // Encoded when its action runs: a tick drops a typed text no
@@ -1518,8 +1563,11 @@ function isArrayProperty({ type, isArray }: PropertyType): boolean {
  * encoding `readProperties` returns: a math as text in DoenetML's math
  * syntax, parsed by the core as the component parses what is typed into
  * it (blank is no value); a text as its string; a boolean as true or
- * false; a number as itself, or as text that is one. Undefined when it is
- * not such a value. */
+ * false; a number as itself, or as text that is one. A math may also be
+ * given as `{ latex }`, the LaTeX a math input's editor holds, read as
+ * the input reads it from its editor: with its options, and the blank
+ * when it does not parse (#3597); as a number, LaTeX that is one.
+ * Undefined when it is not such a value. */
 function encodeValue(
     bridge: CellsBridge,
     c: number,
@@ -1527,6 +1575,16 @@ function encodeValue(
     value: unknown,
 ): number | undefined {
     const core = bridge.core;
+    const latex = latexOf(value);
+    if (latex !== undefined) {
+        switch (core.cell_holds(cell)) {
+            case "math":
+                return parseTypedLatex(core, c, latex);
+            case "text":
+                return undefined;
+        }
+        value = latex;
+    }
     switch (core.cell_holds(cell)) {
         case "math": {
             if (typeof value === "number") value = String(value);
@@ -1555,6 +1613,14 @@ function encodeValue(
         return Number.isNaN(n) ? undefined : n;
     }
     return undefined;
+}
+
+/** The LaTeX of a value given as `{ latex }`; undefined for any other. */
+function latexOf(value: unknown): string | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const keys = Object.keys(value);
+    const { latex } = value as { latex?: unknown };
+    return keys.length === 1 && typeof latex === "string" ? latex : undefined;
 }
 
 /** An element as the API returns it: the bridge's, with no `attributes`

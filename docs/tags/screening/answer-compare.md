@@ -29,11 +29,13 @@ Most of these tests find the input an answer adds through the private `inputChil
 tagged `internal`; what they check of it, the credit of what is typed and submitted, is public, and
 the cases reach that input by a step that names the answer (the principles' README, "Steps").
 
-A typed value reaches the JavaScript core as LaTeX and the cells core as text, so the cases type only
-what both read alike: no function names (`\log`, `\exp`, `\sin` are read only as LaTeX, `log` only
-as text), and no braces for a set (`\{…\}` is read only as LaTeX). Where a test types those, a case
-writes the function in the award and types an expression without one, or gives a set as a `prefill`
-or writes it with `<updateValue>`, and says so in the row.
+When these cases were written, a typed value reached the JavaScript core as LaTeX and the cells core
+as text, so the cases type only what both read alike: no function names (`\log`, `\exp`, `\sin` were
+read only as LaTeX, `log` only as text), and no braces for a set (`\{…\}` was read only as LaTeX).
+Where a test types those, a case writes the function in the award and types an expression without
+one, or gives a set as a `prefill` or writes it with `<updateValue>`, and says so in the row. A typed
+value now reaches both cores as the editor's LaTeX (the principles' README, "Steps"), so a row's
+"read as text" is how the cells core read it then; each case is still correct as written.
 
 `factoring.test.ts` and `matchingPatterns.test.ts` check `<hasSameFactoring>` and `<matchesPattern>`,
 tags of their own: they wait for those tags' specs (#3664). `factoringOldAlgorithm.test.ts` checks the
