@@ -68,6 +68,10 @@ export class CellsTable {
         number,
         { latex: string; handle: number; base: number }
     >();
+    /** The inputs whose typed LaTeX changed since the last tick: their
+     * elements are computed again at it, as the core's view describes
+     * them again. */
+    _typedChanged = new Set<number>();
     /** The decoded text of each string of the core's table read so far. The
      * table only grows and an id keeps its text, so an entry stays right;
      * a typed text (`core.is_typed`) is never cached, since the input's next
