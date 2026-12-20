@@ -53,6 +53,10 @@ export type CellsApiHeadlessCoreFactoryOptions = {
 /** What `serializeState` writes into `coreInfo`, and creation reads back. */
 type CellsCoreInfo = { variantIndex?: number };
 
+/** The LaTeX a math input's editor holds, typed and not entered, and
+ * the input's value (as JSON) when it was typed. */
+type TypedLatex = { latex: string; value: string };
+
 /** The types an answer's own inputs are. */
 const INPUT_TYPE = /Input$/;
 
@@ -179,8 +183,9 @@ async function createCore(
             : 1;
     let terminated = false;
     /** The LaTeX each math input's editor holds, typed and not entered
-     * (`updateRawValue`), which Enter enters as the editor holds it. */
-    const typedLatex = new Map<number, string>();
+     * (`updateRawValue`), which Enter enters as the editor holds it, and
+     * the input's value when it was typed. */
+    const typedLatex = new Map<number, TypedLatex>();
     /** Each component's type, by index, as a path or a children read named
      * it: the API names a component's type where it names the component,
      * and an action is on a component the caller found that way. */
@@ -429,7 +434,7 @@ function runAction(
     doc: DoenetDocument,
     type: string,
     { componentIdx: c, actionName, args = {} }: HeadlessAction,
-    typedLatex: Map<number, string>,
+    typedLatex: Map<number, TypedLatex>,
 ): CallResult | undefined {
     const request = (...changes: Omit<PropChange, "component">[]) =>
         doc.request(changes.map((change) => ({ component: c, ...change })));
@@ -473,16 +478,22 @@ function runAction(
             if (args.text !== undefined) {
                 return request({ prop: "value", value: String(args.text) });
             }
-            const latex = typedLatex.get(c);
+            const typed = typedLatex.get(c);
             typedLatex.delete(c);
-            if (latex === undefined) return enter();
+            if (typed === undefined) return enter();
             const { value, immediateValue } = doc.readProperties(c, [
                 "value",
                 "immediateValue",
             ]);
-            return immediateValue != null && immediateValue === value
+            // Stale: the value changed since the LaTeX was typed (one bound
+            // to a number, which has no edit, shows it only so), or the
+            // edit is the value now, which Enter leaves as it is.
+            const stale =
+                JSON.stringify(value) !== typed.value ||
+                (immediateValue != null && immediateValue === value);
+            return stale
                 ? undefined
-                : request({ prop: "value", value: { latex } });
+                : request({ prop: "value", value: { latex: typed.latex } });
         }
         // A keystroke in the editor: the LaTeX it now holds, the input's
         // edit and not its value until it is entered (#3277), read with
@@ -492,8 +503,15 @@ function runAction(
         // waits for Enter, as the bridge keeps it.
         case "mathInput.updateRawValue": {
             const latex = String(args.rawRendererValue ?? "");
-            typedLatex.set(c, latex);
-            return request({ prop: "immediateValue", value: { latex } });
+            const result = request({
+                prop: "immediateValue",
+                value: { latex },
+            });
+            if (result.ok) {
+                const { value } = doc.readProperties(c, ["value"]);
+                typedLatex.set(c, { latex, value: JSON.stringify(value) });
+            }
+            return result;
         }
         case "booleanInput.updateBoolean":
             return request({ prop: "value", value: Boolean(args.boolean) });

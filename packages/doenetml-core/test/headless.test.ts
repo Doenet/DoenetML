@@ -346,6 +346,43 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    // One bound to a number has no edit to show the change, so the value
+    // it had when the LaTeX was typed does; the JavaScript core keeps 7.
+    it("drops LaTeX typed into one bound to a number when the number changes before Enter", async () => {
+        const core = await factory.create({
+            doenetML: `<number name="t">3</number><mathInput name="mi" bindValueTo="$t"/><updateValue name="u" target="$t" newValue="7"/>`,
+        });
+        const [t, mi, u] = await Promise.all(
+            ["t", "mi", "u"].map((name) => componentIdx(core, name)),
+        );
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "5" },
+        });
+        await core.dispatchAction({
+            componentIdx: u,
+            actionName: "updateValue",
+        });
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateValue",
+        });
+        expect(await core.readProperties(t, ["value"])).toEqual({ value: 7 });
+        // Typed and entered with no change between, it is entered.
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "5" },
+        });
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateValue",
+        });
+        expect(await core.readProperties(t, ["value"])).toEqual({ value: 5 });
+        await core.terminate();
+    });
+
     // #3675: the host's cap on attempts.
     it.each([
         [2, 2],
