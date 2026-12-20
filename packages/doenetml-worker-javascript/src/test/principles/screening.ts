@@ -833,7 +833,6 @@ export const NOT_SCREENED: readonly { path: string; why: string }[] = [
         "utils/compositeExpander.test.ts",
         "utils/copy.test.ts",
         "utils/processQueueExclusive.test.ts",
-        "variants/shuffledFirstUniqueIndices.test.ts",
     ].map((path) => ({
         path,
         why: "loads no document: it calls a module of the JavaScript core (or math-expressions) directly, so all it checks is the JavaScript core's internals",
