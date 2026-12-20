@@ -41,6 +41,8 @@ numbers from 1 to 10. What isn't written is found from what is:
   `length` of 1 is `from` alone.
 - With all four written, `from`, `to` and `step` decide, and `length` is ignored, with a warning at
   `length` (DIAGNOSTICS-2.8, an attribute that overspecifies).
+- A `length` that isn't a whole number is rounded to the nearest one, written or read from a value,
+  as an integer attribute is (ATTRIBUTES-1.1): `length="2.5"` gives 3 values.
 
 How many values there are, where floating point leaves a count just short of a whole number, is
 CHOICES-2.5's rule. A parameter may be an expression, written or through references, and a
@@ -155,14 +157,55 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<sequence from=\"1\" to=\"10\" step=\"3\" length=\"2\"/>"'
 ```
 
+```yaml case
+principle: ATTRIBUTES-1.1
+name: a length that isn't a whole number is rounded to the nearest one, written or from a value
+doenetML: |
+    <p>a<sequence length="2.5"/>b</p>
+    <p>c<sequence length="3.4"/>d</p>
+    <p>e<sequence from="1" to="2" length="2.5"/>f</p>
+    <mathInput name="n" prefill="2"/><p>g<sequence length="$n"/>h</p>
+expect: { shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f [2] g1, 2h" }
+steps:
+    - do: typeMath
+      name: n
+      value: "2.5"
+      expect: { shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f [2.5] g1, 2, 3h" }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect:
+          shows: "a1, 2, 3b c1, 2, 3d e1, 1.5, 2f [-1] gh"
+          diagnostics:
+              - { level: info, marks: length="$n" }
+expectedFailures:
+    js:
+        ref: "#3798"
+        reason: "the info for a negative length from a value marks the whole tag"
+        fails:
+            - 'after step 2 (typeMath): no info at "length=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info doenet-i0012 at "<sequence length=\"$n\"/>"'
+    cells:
+        ref: "#3799"
+        reason: "a length that isn't whole gives no values, and a negative one from a value no info (#3798)"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): no info at "length=\"$n\""'
+```
+
 ### sequence.letters: `type="letters"` counts letters
 
 **Statement.** With `type="letters"`, the values are letters, counted as a column of a spreadsheet
 is named: `a` to `z`, then `aa`, `ab`, …, `az`, `ba`, …. `from` and `to` are letters, read without
 regard to case, and `step` and `length` are numbers, as for numbers; with nothing written, the
 letters are `a` to `j`. The values are lowercase, or uppercase when `from` is, whatever the case of
-`to`; with no `from`, they take the case of `to`. Counted back from `to`, a sequence of letters never goes
-before `a`: it has fewer values instead.
+`to`; with no `from`, they take the case of `to`. A sequence of letters never goes before `a`,
+counted down from `from` or back from `to`: it has fewer values instead. Its step is a whole
+number: a `step` written that isn't is rounded to the nearest one, as an integer attribute is
+(ATTRIBUTES-1.1), and a step worked out from `from`, `to` and `length` is rounded down, so the
+values may stop short of `to` (`from="a" to="d" length="3"` is `a, b, c`).
 
 ```yaml case
 name: with nothing written, the letters a to j
@@ -192,6 +235,53 @@ expect: { shows: "z, aa, ab az, bc, bf, bi zz, aaa, aab" }
 name: counted back from to, letters never go before a
 doenetML: <p><sequence type="letters" to="q" step="3" length="10"/></p>
 expect: { shows: "b, e, h, k, n, q" }
+```
+
+```yaml case
+name: counted down from from, letters never go before a
+doenetML: <p><sequence type="letters" from="c" step="-1"/></p><p><sequence type="letters" from="C" step="-2" length="4"/></p>
+expect: { shows: "c, b, a C, A" }
+expectedFailures:
+    js:
+        ref: "#3862"
+        reason: "counting down runs past a into punctuation"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3862"
+        reason: "a sequence of letters reaching below a is unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"c\" step=\"-1\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"C\" step=\"-2\"'
+```
+
+```yaml case
+# Both cores round a step worked out from from, to and length down, as decided on #3792: the
+# values stop short of to.
+name: a letters step worked out from from, to and length is rounded down
+doenetML: <p><sequence type="letters" from="c" to="Q" length="5"/></p><p><sequence type="letters" from="a" to="d" length="3"/></p>
+expect: { shows: "c, f, i, l, o a, b, c" }
+```
+
+```yaml case
+principle: ATTRIBUTES-1.1
+name: a written letters step that isn't whole is rounded to the nearest whole number
+doenetML: <p><sequence type="letters" from="a" to="i" step="1.5"/></p><p><sequence type="letters" from="a" step="2.4" length="3"/></p>
+expect: { shows: "a, c, e, g, i a, c, e" }
+expectedFailures:
+    js:
+        ref: "#3862"
+        reason: "a step of 1.5 counts by 1.5 and rounds each letter down: a, b, d, e, g, h"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3862"
+        reason: "a letters step that isn't whole is unsupported: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" to=\"i\" step=\"1.5\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"letters\" from=\"a\" step=\"2.4\"'
 ```
 
 ### sequence.math: `type="math"` counts in maths
@@ -386,13 +476,17 @@ expectedFailures:
 
 ### sequence.invalid: an invalid parameter
 
-**Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a whole number 0 or
-more, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
+**Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a number or is below
+0, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
 letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math`, is an error at
 the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
 that reads a value that can change, such as an input, and is invalid while it holds what it holds
 (blank, or not a number), makes the sequence show nothing, with an info at the attribute
 (DIAGNOSTICS-2.2); once it is valid, the sequence shows its values.
+
+A blank written as a parameter (`from=""`), or a reference to a `<number>` the DoenetML leaves empty,
+is ignored: the sequence is made as if it weren't written, with a warning at the attribute
+(DIAGNOSTICS-2.8).
 
 ```yaml case
 principle: DIAGNOSTICS-2.8
@@ -493,6 +587,58 @@ expectedFailures:
         fails:
             - 'after the load: no info at "to=\"$n\""'
             - 'after step 2 (typeMath): no info at "to=\"$n\""'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.8
+name: a blank parameter, written or from an empty number, is ignored, with a warning at it
+doenetML: |
+    <p>a<sequence from="" to="3"/>b</p>
+    <p>c<sequence from="2" to=""/>d</p>
+    <p>e<sequence step="" length="3"/>f</p>
+    <p>g<sequence length=""/>h</p>
+    <setup><number name="nan"/></setup>
+    <p>i<sequence from="2" to="$nan"/>j</p>
+    <p>k<sequence type="math" from="$nan" to="3"/>l</p>
+expect:
+    shows: "a1, 2, 3b c2, 3, 4, 5, 6, 7, 8, 9, 10, 11d e1, 2, 3f g1, 2, 3, 4, 5, 6, 7, 8, 9, 10h i2, 3, 4, 5, 6, 7, 8, 9, 10, 11j k1, 2, 3l"
+    diagnostics:
+        - { level: warning, marks: from="" }
+        - { level: warning, marks: to="" }
+        - { level: warning, marks: step="" }
+        - { level: warning, marks: length="" }
+        - { level: warning, marks: to="$nan" }
+        - { level: warning, marks: from="$nan" }
+expectedFailures:
+    js:
+        ref: "#3798"
+        reason: "each shows nothing, with an info at the whole tag and no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "from=\"\""'
+            - 'after the load: no warning at "to=\"\""'
+            - 'after the load: no warning at "step=\"\""'
+            - 'after the load: no warning at "length=\"\""'
+            - 'after the load: no warning at "to=\"$nan\""'
+            - 'after the load: no warning at "from=\"$nan\""'
+            - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"\" to=\"3\"/>"'
+            - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"\"/>"'
+            - 'after the load: unexpected info doenet-i0013 at "<sequence step=\"\" length=\"3\"/>"'
+            - 'after the load: unexpected info doenet-i0012 at "<sequence length=\"\"/>"'
+            - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$nan\"/>"'
+            - 'after the load: unexpected info doenet-i0016 at "<sequence type=\"math\" from=\"$nan\" to=\"3\"/>"'
+    cells:
+        ref: "#3798"
+        reason: "a blank written is ignored with no warning; one from an empty number shows nothing, and a math sequence reading it is unsupported (#3799)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "from=\"\""'
+            - 'after the load: no warning at "to=\"\""'
+            - 'after the load: no warning at "step=\"\""'
+            - 'after the load: no warning at "length=\"\""'
+            - 'after the load: no warning at "to=\"$nan\""'
+            - 'after the load: no warning at "from=\"$nan\""'
+            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"math\" from=\"$nan\" to=\"3\"/>"'
 ```
 
 ## How it is shown
