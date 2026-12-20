@@ -429,7 +429,7 @@ When in doubt, run `npm run build -w packages/docs-nextra` on the changed page; 
 
 When you add `packages/docs-nextra/content/reference/<slug>.mdx`, **all four** of the following must be updated in the same change, or CI will fail or the page will be unreachable:
 
-1. **`packages/docs-nextra/content/reference/_meta.ts`** — add `<slug>: { title: "<slug>" }` in alphabetical order. This drives the left-hand nav. For an existing component documented across multiple pages, the title can be augmented (`"foo (Properties)"`).
+1. **`packages/docs-nextra/content/reference/_meta.ts`** — add `<slug>: { title: "<slug>" }` in alphabetical order. This drives the left-hand nav. Each component has one reference page, however long: don't split one across numbered pages (`foo2`, `foo3`) or give its sidebar title a suffix such as `"foo (Properties)"`. (A suffix that tells two different components apart, as in `"row (for matrix)"` and `"row (for table)"`, is fine.)
 2. **`packages/docs-nextra/content/reference/componentIndex.mdx`** — the alphabetical "all components" table. Replace the existing **unlinked** row (`` `<slug>` ``) for the component with a linked one (`` [`<slug>`](slug) ``) and fill in the description. Sections are A, B, C, D, E, F-G, H-L, M, N-O, P, Q-R, S, T, U-Z.
 3. **`packages/docs-nextra/content/reference/componentTypes.mdx`** — the "by category" table. If the component belongs to one of the named categories (Paragraph markup, Sectional, Input, Graphical, Display Math, Math, Math operator, General operator, Logic, Evaluation, Text), link it there too. If it appears in the existing table as an unlinked row, linkify it; if not, add a row in the appropriate category.
 4. **`packages/static-assets/scripts/undocumented-components-allowlist.txt`** — if the component was on the allow-list (because it previously had no docs page), **remove the entry**. The docs-coverage CI check (`npm run check:docs-coverage -w packages/static-assets`) treats redundant allow-list entries as hard errors.
@@ -466,7 +466,7 @@ When you add docs for a previously-allowlisted component:
 
 ## Linking to other reference pages
 
-Use a relative path with no extension: `` [`<graph>{:dn}`](graph) ``. The page slug is the link target; `_meta.ts` provides the title. For components with multiple pages (e.g. `math` and `math2`), point at the first/most appropriate page.
+Use a relative path with no extension: `` [`<graph>{:dn}`](graph) ``. The page slug is the link target; `_meta.ts` provides the title. Each component has one reference page; to point at one example, add its heading anchor (e.g. `function#attribute-example-domain`).
 
 Some legacy links use `.mdx` extensions (e.g. `(bestFitLine.mdx)`); both work, but new links should omit the extension for consistency with the rest of the file.
 
