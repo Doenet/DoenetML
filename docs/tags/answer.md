@@ -97,10 +97,10 @@ expectedFailures:
         reason: "an <m> or <me> in an answer, or a bare reference to an <m>, is refused"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><m>x+y</m></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"e\">$mxy</answer>'
-            - 'unexpected error cells-unsupported at "<answer name=\"f\"><me>x+y</me></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"g\">$mexy</answer>'
+            - 'unexpected error cells-unsupported at "<answer name=\"d\">'
+            - 'unexpected error cells-no-default-prop at "<answer name=\"e\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"f\">'
+            - 'unexpected error cells-no-default-prop at "<answer name=\"g\">'
             - 'after step 4 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -217,7 +217,7 @@ expectedFailures:
         reason: "an award with both a <math> and text is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award>$x+<math>y</'
+            - 'unexpected error cells-unsupported at "<answer name=\"d\">'
             - 'after step 4 (typeMath): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -259,8 +259,8 @@ expectedFailures:
         reason: "an award with both a <text> and text is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"e\"><award>$h <text>'
-            - 'unexpected error cells-unsupported at "<answer name=\"f\"><award><text>hello</'
+            - 'unexpected error cells-unsupported at "<answer name=\"e\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"f\">'
             - 'after step 5 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -313,7 +313,7 @@ expectedFailures:
         reason: "an award with both a <boolean> and other content is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"j\"><award>not <boolean>'
+            - 'unexpected error cells-unsupported at "<answer name=\"j\">'
             - 'after step 9 (setBoolean): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -352,7 +352,7 @@ expectedFailures:
         reason: "a <text> award in an answer with no input is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"t\"><award><text>$m</'
+            - 'unexpected error cells-unsupported at "<answer name=\"t\">'
             - 'after step 2 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -386,7 +386,7 @@ expectedFailures:
         reason: "a <text> award in an answer with no input is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award><text>hello'
+            - 'unexpected error cells-unsupported at "<answer name=\"c\">'
             - 'after step 3 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -436,7 +436,7 @@ expectedFailures:
         reason: "a <text> award in an answer with no input is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><award><text>  hello'
+            - 'unexpected error cells-unsupported at "<answer name=\"b\">'
             - 'after step 2 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -493,8 +493,8 @@ expectedFailures:
         reason: "a list of texts in an answer or an award is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" matchPartial><list'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\" matchPartial>'
+            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\">'
             - 'after step 1 (typeText): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -527,8 +527,8 @@ expectedFailures:
         reason: "a <list> inside a <when> is cells-unsupported"
         fails:
             - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial><'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><award matchPartial><'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"b\">'
             - 'after step 3 (submit): Error: the cells bridge has no renderer action _error.'
 ```
 
@@ -814,7 +814,7 @@ expectedFailures:
         reason: "the booleans written in the <when> are left out of the comparison, a cells-bad-math at the answer; isResponse is refused too (#2982)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
+            - 'unexpected error cells-bad-math at "<answer name=\"a\">'
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
@@ -941,7 +941,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-unsupported-attribute at "<math extend=\"$mi\" isResponse/>'
-            - 'unexpected error cells-unsupported-attribute at "<text isResponse>$ti</text>'
+            - 'unexpected error cells-unsupported-attribute at "<text isResponse>'
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 1 (submit): shows"
 ```
@@ -987,7 +987,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "isResponse'
             - 'after the load: no error at "$a.submittedResponse'
-            - 'unexpected error cells-unsupported-attribute at "<point name=\"P\" isResponse>(1,2)</point>'
+            - 'unexpected error cells-unsupported-attribute at "<point name=\"P\" isResponse>'
             - 'after step 1 (typeMath): no warning at "isResponse'
             - 'after step 1 (typeMath): no error at "$a.submittedResponse'
             - "after step 2 (submit): shows"
@@ -1098,7 +1098,7 @@ expectedFailures:
         reason: "a referencesAreResponses naming an input the <when> reads through a <math extend> is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <award referencesAreResponses=\"$mi\"><when><math extend'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -1138,9 +1138,9 @@ expectedFailures:
         reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award'
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award'
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\">'
+            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a3\">'
             - 'unexpected error cells-unknown-prop at "$a1.numSubmittedResponses'
             - 'unexpected error cells-unknown-prop at "$a2.numSubmittedResponses'
             - 'unexpected error cells-unknown-prop at "$a3.numSubmittedResponses'
@@ -1171,9 +1171,9 @@ expectedFailures:
         reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award'
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\"><award'
-            - 'unexpected error cells-dynamic-index at "<answer name=\"a3\"><award'
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\">'
+            - 'unexpected error cells-dynamic-index at "<answer name=\"a2\">'
+            - 'unexpected error cells-dynamic-index at "<answer name=\"a3\">'
             - 'unexpected error cells-unknown-prop at "$a1.numSubmittedResponses'
             - 'unexpected error cells-unknown-prop at "$a2.numSubmittedResponses'
             - 'unexpected error cells-unknown-prop at "$a3.numSubmittedResponses'
@@ -1200,7 +1200,7 @@ expectedFailures:
         reason: "a referencesAreResponses naming an indexed reference is refused, and numSubmittedResponses is unknown (#2991)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><award'
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\">'
             - 'unexpected error cells-unknown-prop at "$r[1].ans.numSubmittedResponses'
             - 'unexpected error cells-unknown-prop at "$r[2].ans.numSubmittedResponses'
             - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
@@ -1237,7 +1237,7 @@ expectedFailures:
         reason: "a considerAsResponses naming an input a repeat makes is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">\n  <repeat name=\"r\"'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
             - 'after step 1 (typeMath): Error: "r[1].mi" does not resolve: notFound'
 ```
 
@@ -1259,7 +1259,7 @@ expectedFailures:
         reason: "a considerAsResponses naming an input in a case is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"m1\"/><'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
             - 'unexpected error doenet-w0104 at "$m2'
             - 'unexpected error doenet-e0101 at "$a.currentResponses.m2'
             - "after step 1 (setBoolean): shows"
@@ -1293,7 +1293,7 @@ expectedFailures:
         reason: "a considerAsResponses naming a label, a matrix or an angle is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses>$L'
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\">'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.L'
             - 'unexpected error doenet-e0101 at "<text extend=\"$ans.submittedResponses.L\"/>'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.M'
@@ -1359,7 +1359,7 @@ expectedFailures:
         reason: "a considerAsResponses naming a subset of the reals is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\">'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s1'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.s2'
             - 'unexpected error doenet-e0101 at "$ans.submittedResponses.sor'
@@ -1409,9 +1409,9 @@ expectedFailures:
         reason: "a considerAsResponses naming a choice input is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>$c2</'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 $'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"b\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"c\">'
             - 'unexpected error cells-unknown-prop at "$b.currentResponses.c2[1]'
             - 'unexpected error cells-unknown-prop at "$c.currentResponses.c2[1]'
             - "after step 2 (choose): shows"
@@ -1436,8 +1436,8 @@ expectedFailures:
         reason: "a considerAsResponses naming a choice input is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 <'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"c\">'
 ```
 
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses
@@ -2090,8 +2090,8 @@ expectedFailures:
         reason: "an extend or copy of an answer is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-banned at "<answer name=\"e3\" extend=\"$ans\"><label>'
-            - 'unexpected error cells-banned at "<answer name=\"c\" copy=\"$ans\"><textInput'
+            - 'unexpected error cells-banned at "<answer name=\"e3\" extend=\"$ans\">'
+            - 'unexpected error cells-banned at "<answer name=\"c\" copy=\"$ans\">'
             - 'after step 1 (typeText): Error: "c.ti" does not resolve: notFound'
 ```
 
@@ -2212,9 +2212,9 @@ expectedFailures:
         ref: "#3758"
         reason: "a write to an award's credit changes nothing, with a warning, and a choice's bound credit stays 0"
         fails:
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue=\'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv1\" target=\"$aw2.credit\" newValue='
             - "after step 4 (click): shows"
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue=\'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv2\" target=\"$aw2.credit\" newValue='
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeMath): shows"
             - "after step 10 (submit): $ans2.creditAchieved is"
@@ -2249,7 +2249,7 @@ expectedFailures:
         fails:
             - 'no error at "type=\"boolean\"'
             - 'no error at "type=\"text\"'
-            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv0\" target=\"$aw.credit\" newValue=\'
+            - 'unexpected warning doenet-w0223 at "<updateValue name=\"uv0\" target=\"$aw.credit\" newValue='
             - "after step 1 (click): shows"
             - 'unexpected warning doenet-w0223 at "<updateValue name=\"uvBool\" target=\"$aw.credit\" newValue='
             - "after step 3 (click): shows"
@@ -2565,8 +2565,8 @@ submission. With `selectMultiple`, the right choices are those whose credit is 1
 counts as 1): the answer gives 1 when exactly the right choices are chosen, and 0 otherwise; with
 `matchPartial`, written on the answer or the choice input, it gives the right choices chosen over the
 choices that are right or chosen. An answer with an award of its own compares as its awards do,
-and its choices' credits give nothing: an award may compare the choice input's value with a choice's
-text.
+and its choices' credits give nothing: a `credit` written on one of its choices is a warning at it
+(DIAGNOSTICS-2.8). An award may compare the choice input's value with a choice's text.
 
 ```yaml case
 name: the choices of a choice input written in the answer give their credit
@@ -2775,7 +2775,7 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an award of the answer compares the choice input's value, and the choices' credits give nothing
+name: an award of the answer compares the choice input's value, and the choices' credits give nothing, a warning
 doenetML: |
     <answer name="a">
       <choiceInput name="ci">
@@ -2786,18 +2786,24 @@ doenetML: |
       <award><when>$ci = $ca.text</when></award>
     </answer>
     <p>$a.creditAchieved</p>
-expect: { shows: "[answer] 0" }
+expect: { shows: "[answer] 0", diagnostics: [{ level: warning, marks: credit="1" }] }
 steps:
-    - { do: choose, name: ci, text: dog, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] 0" } }
-    - { do: choose, name: ci, text: cat, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] 1" } }
+    - { do: choose, name: ci, text: dog, expect: { diagnostics: [{ level: warning, marks: credit="1" }] } }
+    - { do: submit, name: a, expect: { shows: "[answer] 0", diagnostics: [{ level: warning, marks: credit="1" }] } }
+    - { do: choose, name: ci, text: cat, expect: { diagnostics: [{ level: warning, marks: credit="1" }] } }
+    - { do: submit, name: a, expect: { shows: "[answer] 1", diagnostics: [{ level: warning, marks: credit="1" }] } }
 expectedFailures:
+    js:
+        ref: "#3771"
+        reason: "no warning at the choice's credit"
+        fails:
+            - 'no warning at "credit=\"1\"'
     cells:
         ref: "#3754"
         reason: "an answer holding a choice input and an award is refused"
         fails:
             - "after the load: shows"
+            - 'no warning at "credit=\"1\"'
             - 'unexpected error cells-unsupported at "<answer name=\"a\">'
             - 'after step 1 (choose): Error: "ci"'
 ```
@@ -3568,13 +3574,13 @@ expectedFailures:
         reason: "a hand-graded boolean answer with no content is cells-unsupported, and the answer is boxed"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>'
             - "after step 1 (submit): shows"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>'
             - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - 'after step 2 (typeText): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>'
             - "after step 3 (submit): shows"
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
+            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>'
             - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 

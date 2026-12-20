@@ -1510,10 +1510,22 @@ the `justSubmitted` property turns to false.
   <award credit="0.5" feedbackText="Not quite">y</award>
 </answer>
 
-<p><c>feedbacks</c> = $ans.feedbacks</p>
+<p><c>feedbacks</c>:</p>
+$ans.feedbacks
 ```
 
-The `feedbacks` property renders any feedback that is defined within the `<answer>{:dn}` itself.  
+```yaml expect
+expect: { shows: "«question» [answer] feedbacks:" }
+steps:
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer] feedbacks: Not quite" } }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer] feedbacks: Good job!" } }
+```
+
+The `feedbacks` property renders the feedback defined within the `<answer>{:dn}` itself, by the
+`feedbackText` and `feedbackCodes` of the awards (or choices) awarded at the last submission.  
+A feedback is a block, so the reference is placed outside the paragraph.
 To specify more customized feedback, use a `<feedback>{:dn}` tag.
 
 

@@ -131,7 +131,7 @@ The `credit` attribute of the `<award>{:dn}` component is used to assign partial
 and then <m>\frac{1}{2}</m>.</em></p>
 
 <p>
-  <answer symbolicEquality>
+  <answer name="ans" symbolicEquality>
     <label>Question: Simplify <m>\frac{8}{16}</m></label>
     <award>1/2</award>
     <award name="notFully" credit="0">4/8</award>
@@ -139,6 +139,15 @@ and then <m>\frac{1}{2}</m>.</em></p>
 </p>
 
 <feedback condition="$notFully">Simplify further.</feedback>
+```
+
+```yaml expect
+expect: { shows: "«question» [answer]" }
+steps:
+    - { do: typeMath, name: ans, value: 4/8, expect: { shows: "«question» [answer]" } }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer] Simplify further." } }
+    - { do: typeMath, name: ans, value: 1/2, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer]" } }
 ```
 
 
@@ -580,10 +589,19 @@ then <m>\frac{1}{2}</m>.</em></p>
 $ans.feedbacks
 ```
 
+```yaml expect
+expect: { shows: "«question» [answer]" }
+steps:
+    - { do: typeMath, name: ans, value: 4/8, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer] Simplify further." } }
+    - { do: typeMath, name: ans, value: 1/2, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer]" } }
+```
+
 
 
 The `feedbackText` attribute will assign a particular feedback message to the 
-answer when the award is matched.  To display feedbacks associate to the answer, 
+answer when the award is matched.  To display the feedbacks associated with the answer, 
 render the `feedbacks` property of the `<answer>{:dn}`.
 
 
@@ -610,6 +628,17 @@ component with a matching `condition`.  See
 </p>
 
 $ans.feedbacks
+```
+
+```yaml expect
+expect: { shows: "[answer]" }
+steps:
+    - { do: typeMath, name: mi, value: "-1/2", expect: {} }
+    - do: submit
+      name: ans
+      expect: { shows: "[answer] Credit reduced because it appears that you made a sign error." }
+    - { do: typeMath, name: mi, value: 1/2, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "[answer]" } }
 ```
 
 
@@ -779,7 +808,7 @@ most recent submission of the answer.
 ```doenet-example
       <p><em>For the following question, first enter <m>\frac{4}{8}</m> and then <m>\frac{1}{2}</m>.</em></p>
       <p>
-      <answer symbolicEquality>
+      <answer name="ans" symbolicEquality>
         <label>Question: Simplify <m>\frac{8}{16}</m></label>
         <award name="right">1/2</award>
         <award name="notFully" credit="0">4/8</award>
@@ -790,12 +819,21 @@ most recent submission of the answer.
       <feedback condition="$notFully">Simplify further.</feedback>
 ```
 
+```yaml expect
+expect: { shows: "«question» [answer]" }
+steps:
+    - { do: typeMath, name: ans, value: 4/8, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer] Simplify further." } }
+    - { do: typeMath, name: ans, value: 1/2, expect: {} }
+    - { do: submit, name: ans, expect: { shows: "«question» [answer] You got it!" } }
+```
+
 
 
 The `awarded` property of an `<award>{:dn}` is true when the answer is submitted and 
 the award was used to determine the credit achieved for the answer.  
 Typically (unless the answer attribute `numAwardsCredited` was specified), at 
-most a single ``<award>{:dn}`` will be awarded -- the matched award with the largest credit.
+most a single `<award>{:dn}` will be awarded -- the matched award with the largest credit.
 
 
 A common use for `awarded` is to base feedback on particular answers.  It's so 
@@ -822,7 +860,21 @@ reference (see the use of `$notFully` in this example).
     $aw2.feedbacks
 ```
 
+```yaml expect
+expect: { shows: "«question» [answer] Feedbacks from first award: Feedbacks from second award:" }
+steps:
+    - { do: typeMath, name: ans, value: y, expect: {} }
+    - do: submit
+      name: ans
+      expect: { shows: "«question» [answer] Feedbacks from first award: Feedbacks from second award: Not quite" }
+    - { do: typeMath, name: ans, value: x, expect: {} }
+    - do: submit
+      name: ans
+      expect: { shows: "«question» [answer] Feedbacks from first award: good job! Feedbacks from second award:" }
+```
 
 
-The `feedbacks` property renders any feedback that is defined within 
-the `<answer>{:dn}` itself.  To specify more customized feedback, use a `<feedback>{:dn}` tag.
+
+The `feedbacks` property of an `<award>{:dn}` renders the feedback defined on that award
+itself, by its `feedbackText` and `feedbackCodes`, while the award is awarded.  To specify
+more customized feedback, use a `<feedback>{:dn}` tag.

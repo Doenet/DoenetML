@@ -91,10 +91,10 @@ expectedFailures:
         reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and the click acts"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>'
+            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\" disabled/>'
 ```
 
 ```yaml case
@@ -206,10 +206,10 @@ expectedFailures:
         reason: "disabled on a <section> is an unsupported attribute: an error box, and the click acts"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<section disabled>'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<section disabled><number name=\"n\">1</number><updateValue name=\"uv\" target=\"$n\" newValue=\"$n+1\"/></section>"'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<section disabled>'
+            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<section disabled>'
 ```
 
 ```yaml case
@@ -266,10 +266,10 @@ expectedFailures:
         reason: "disabled on an <updateValue> is an unsupported attribute: an error box, and both act"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>'
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
-            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>"'
+            - 'after step 1 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>'
+            - 'after step 2 (click): unexpected error cells-unsupported-attribute at "<updateValue name=\"a\" target=\"$n\" newValue=\"$n+1\" disabled/>'
 ```
 
 ```yaml case
@@ -786,36 +786,61 @@ steps:
 ```
 
 ```yaml case
-name: a choice input target selects the choice with that text; no match is a warning
-doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/><updateValue name="uv2" target="$ci" newValue="c"/>
+name: a choice input target chooses the choice with that text
+doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/>
 expect: { shows: "[] ＿" }
 steps:
     - do: click
       name: uv
       expect: { shows: "[b] b" }
-    - do: click
-      name: uv2
-      expect:
-          shows: "[b] b"
-          diagnostics:
-              - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
 expectedFailures:
     js:
         ref: "#2706"
         reason: "a choice input target is ignored, with a warning that it has no value (w0044)"
         fails:
             - "after step 1 (click): shows"
-            - 'after step 1 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): unexpected warning doenet-w0044 at "<updateValue name=\"uv\"'
+            - 'unexpected warning doenet-w0044 at "<updateValue name=\"uv\" target=\"$ci\" newValue=\"b\"/>"'
     cells:
-        ref: "#3163"
-        reason: "the click selects nothing, and no choice matching c gives no warning"
+        ref: "#3770"
+        reason: "the click chooses nothing; with nothing chosen $ci is an empty text (#3722)"
         fails:
             - "after the load: shows"
             - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): no warning at "<updateValue name=\"uv2\"'
+```
+
+```yaml case
+name: a literal newValue naming no choice of a choice input target is a warning at load, and the click changes nothing
+doenetML: <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv2" target="$ci" newValue="c"/>
+expect:
+    shows: "[] ＿"
+    diagnostics:
+        - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
+steps:
+    - do: choose
+      name: ci
+      text: a
+      expect:
+          shows: "[a] a"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
+    - do: click
+      name: uv2
+      expect:
+          shows: "[a] a"
+          diagnostics:
+              - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
+expectedFailures:
+    js:
+        ref: "#2706"
+        reason: "no warning at load"
+        fails:
+            - 'no warning at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
+    cells:
+        ref: "#3770"
+        reason: "no warning; with nothing chosen $ci is an empty text (#3722)"
+        fails:
+            - "after the load: shows"
+            - 'no warning at "<updateValue name=\"uv2\" target=\"$ci\" newValue=\"c\"/>"'
 ```
 
 ```yaml case

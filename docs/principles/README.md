@@ -620,6 +620,9 @@ The rendered document as one line of text, in document order:
   matches any graph**, whatever it draws: a case that doesn't check a graph's contents writes
   `[graph]`.
 - An `<answer>` shows as `[answer]`: a reader works with it, and its content is not text.
+- A `<feedback>` shows its `feedbackText`, which its renderer draws before its children (a
+  feedback made from an award's or a choice's `feedbackText` or `feedbackCodes`), then its
+  children.
 - An error box shows as `⟦` its code, without `doenet-`, `⟧`: `⟦e0104⟧`, or `⟦⟧`. The code is a
   note for readers: every error box compares as `⟦⟧`, so a case checks where an error box is, not
   which code it shows.

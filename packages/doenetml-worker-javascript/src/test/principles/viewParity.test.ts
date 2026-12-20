@@ -63,6 +63,17 @@ const COMPARED_AT_LEAST = 2856;
  */
 const ALLOWED: Map<string, NamedFailure> = new Map([
     [
+        "tags/feedback.md: an input as the target updates the feedback when an entry is made",
+        {
+            ref: "#3627",
+            reason: "the view sends a math input's value as its text while an edit is typed; the bridge sends the edit",
+            fails: [
+                "after step 1 (editMath): /elements/1/data/props/text",
+                "after step 2 (typeMath), its diff: /1",
+            ],
+        },
+    ],
+    [
         "tags/answer.md: the current response follows what is entered, the submitted one waits for a submission",
         {
             ref: "#3627",

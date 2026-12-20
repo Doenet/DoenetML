@@ -981,5 +981,163 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 "after the load: unexpected error cells-unknown-prop at",
             ],
         },
+        "reference/answer.mdx#60c21927bd": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/award.mdx#0bd2dbbee8": {
+            ref: "#3718",
+            reason: "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
+            fails: ["after step 2 (submit): shows"],
+        },
+        "reference/award.mdx#4b45aeacf2": {
+            ref: "#3718",
+            reason: "an award of credit 0 that matches isn't awarded, so the feedback reading it doesn't show",
+            fails: ["after step 2 (submit): shows"],
+        },
+        "reference/award.mdx#5563d3bef2": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/award.mdx#cfff0edcf8": {
+            ref: "#2993",
+            reason: "an award has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/award.mdx#f5b18be343": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/choice.mdx#0e97547002": {
+            ref: "#2993, #2991",
+            reason: "a choice's feedbackText is refused, and an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported-attribute at",
+                "unexpected error cells-unknown-prop at",
+                "after step 1 (choose): shows",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/choice.mdx#a5d49e27b4": {
+            ref: "#3755",
+            reason: "a choice has no submitted property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 1 (choose): shows",
+                "after step 2 (submit): shows",
+                "after step 3 (choose): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/choiceInput.mdx#b32cbdf077": {
+            ref: "#2993, #2995",
+            reason: "a choice's feedbackText is refused, and a choice input has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported-attribute at",
+                "unexpected error cells-unknown-prop at",
+                "after step 1 (choose): shows",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/feedback.mdx#15f46f188e": {
+            ref: "#3668",
+            reason: "an award holding a list is refused",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported at",
+                "after step 1 (typeMath): Error:",
+            ],
+        },
+        "reference/feedback.mdx#364a558415": {
+            ref: "#2993, #2991",
+            reason: "a choice's feedbackText is refused, and an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported-attribute at",
+                "unexpected error cells-unknown-prop at",
+                "after step 1 (choose): shows",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/feedback.mdx#60bab02a65": {
+            ref: "#3560",
+            reason: "a text submitted response compares unequal to the same word written in the condition",
+            fails: [
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+                "after step 6 (submit): shows",
+            ],
+        },
+        "reference/feedback.mdx#737d45c2eb": {
+            ref: "#3765, #3766",
+            reason: "a feedback with no condition is refused, and updateWith is not read",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unsupported at",
+                "after step 1 (typeMath): shows",
+                "after step 2 (submit): shows",
+                "after step 3 (editMath): shows",
+                "after step 4 (typeMath): shows",
+            ],
+        },
+        "reference/feedbackDefinition.mdx#171625d673": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
+        "reference/feedbackDefinition.mdx#6b744ffc42": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+                "after step 6 (submit): shows",
+            ],
+        },
+        "reference/feedbackDefinition.mdx#de4ce2c550": {
+            ref: "#2991",
+            reason: "an answer has no feedbacks property",
+            fails: [
+                "after the load: shows",
+                "unexpected error cells-unknown-prop at",
+                "after step 2 (submit): shows",
+                "after step 4 (submit): shows",
+            ],
+        },
     },
 };
