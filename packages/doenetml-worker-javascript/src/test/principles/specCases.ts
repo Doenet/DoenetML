@@ -40,7 +40,9 @@ import {
 } from "./docHeadings";
 import type { PrincipleId } from "./registry";
 import {
+    BOOLEAN_LIST_FIELDS,
     COORDINATE_FIELDS,
+    POINT_LIST_FIELDS,
     RENDERS_FIELDS,
     RENDERS_STYLE_FIELDS,
 } from "./graphics";
@@ -473,6 +475,30 @@ function rendersProblems(renders: unknown, where: string): string[] {
             ) {
                 problems.push(
                     `${where}: renders ${name}: ${field} is not a list of numbers`,
+                );
+            } else if (
+                POINT_LIST_FIELDS.has(field) &&
+                !(
+                    Array.isArray(value) &&
+                    value.every(
+                        (p) =>
+                            Array.isArray(p) &&
+                            p.every((c) => typeof c === "number" || c === null),
+                    )
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: ${field} is not a list of points, each a list of numbers`,
+                );
+            } else if (
+                BOOLEAN_LIST_FIELDS.has(field) &&
+                !(
+                    Array.isArray(value) &&
+                    value.every((b) => typeof b === "boolean")
+                )
+            ) {
+                problems.push(
+                    `${where}: renders ${name}: ${field} is not a list of booleans`,
                 );
             }
         }

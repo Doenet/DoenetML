@@ -543,6 +543,34 @@ describe("Spec-file cases", () => {
         expect(problems({ P: { style: "red" } })).eqls([
             "expect: renders P: style is not a mapping",
         ]);
+        expect(
+            problems({
+                s: {
+                    endpoints: [
+                        [1, 2],
+                        [3, null],
+                    ],
+                    center: [0, 0],
+                    verticesMovable: [true, false],
+                    style: { fillColor: "red", lineStyle: "dashed" },
+                },
+            }),
+        ).eqls([]);
+        expect(
+            problems({
+                s: {
+                    endpoints: [1, 2],
+                    vertices: [[1, "a"]],
+                    center: [[0, 0]],
+                    verticesMovable: true,
+                },
+            }),
+        ).eqls([
+            "expect: renders s: endpoints is not a list of points, each a list of numbers",
+            "expect: renders s: vertices is not a list of points, each a list of numbers",
+            "expect: renders s: center is not a list of numbers",
+            "expect: renders s: verticesMovable is not a list of booleans",
+        ]);
     });
 
     it("reads every file of cases, and every case is well formed and names known ids", () => {
