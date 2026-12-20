@@ -3769,7 +3769,9 @@ expectedFailures:
 it, in its content or its awards, is read as a math, as a `<math>`'s do (`math.split-symbols`,
 `math.scientific-notation`), and how the input the answer adds reads what is typed, as a
 `<mathInput>`'s do (`mathInput.reading-settings`); a `<math>` or a `<mathInput>` written in the
-answer takes the answer's, unless it writes its own. By default a word is the product of its letters, so `xyz` and
+answer takes the answer's, unless it writes its own. An award's own `splitSymbols` and
+`parseScientificNotation` read the text written in that award only; the input the answer adds still
+reads what is typed with the answer's. By default a word is the product of its letters, so `xyz` and
 `x y z` match, and `4E3` is `4 E 3`, not 4000. Like a `<math>`'s, they are written literally, on an
 answer or an award (TYPES-2.5): a reference there is an error at the attribute, and the answer is
 read without it.
@@ -3933,12 +3935,40 @@ expectedFailures:
             - "after step 24 (submit): shows"
 ```
 
+```yaml case
+name: an award's own reading settings read its content only, not what is typed
+doenetML: |
+    <answer name="a"><mathInput name="mi" splitSymbols="false" /><award splitSymbols="false">xyz</award></answer>
+    <answer name="b"><award parseScientificNotation>4E3</award></answer>
+    <p>$a.creditAchieved $b.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: a, value: xyz, expect: {} }
+    - { do: typeMath, name: b, value: "4000", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 1 1" } }
+    - { do: typeMath, name: a, value: x y z, expect: {} }
+    - { do: typeMath, name: b, value: "4E3", expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: { shows: "[answer] [answer] 0 0" } }
+expectedFailures:
+    cells:
+        ref: "#3749"
+        reason: "an award's splitSymbols is refused and its parseScientificNotation isn't read"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\" '
+            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation>4E3</award>'
+            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+```
+
 ### answer.credit-formula: an award's `credit` may be computed from the responses
 
 **Statement.** An award's `credit` may be a formula of the responses (`credit="$$f($x)"`), computed
 when the answer is submitted, from the responses then (ANSWERS-1.1). A credit below 0 counts as 0,
-one above 1 as 1, and one that isn't a number as 0, as a blank one does (VALUES-1.2). A credit the
-DoenetML alone shows is never a number (`credit="y"`) is a warning at the attribute; one that isn't a
+one above 1 as 1, and one that is blank or isn't a number as 0. A credit the DoenetML alone shows is
+never a number (`credit="y"`, or a blank written on purpose, `()`, given by reference) is a warning at
+the attribute; one that isn't a
 number because of a value that can change, such as a formula of a response, is an info there while
 it isn't (DIAGNOSTICS-2.2, DIAGNOSTICS-2.9).
 
@@ -4111,25 +4141,37 @@ expect:
     shows: "true true [answer] [answer] [answer] [answer] 0 0 0 0"
     diagnostics:
         - { level: warning, marks: $z }
+        - { level: warning, marks: credit="$z" }
 steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: {} }
-    - { do: submit, name: a4, expect: { shows: "true true [answer] [answer] [answer] [answer] 0 1 1 1" } }
+    - do: submit
+      name: a4
+      expect:
+          shows: "true true [answer] [answer] [answer] [answer] 0 1 1 1"
+          diagnostics:
+              - { level: warning, marks: $z }
+              - { level: warning, marks: credit="$z" }
 expectedFailures:
     js:
-        ref: "#3210"
-        reason: "the warning marks the whole <boolean>"
+        ref: "#3733"
+        reason: "no warning at a blank credit; the type-mix warning marks the whole <boolean> (#3210)"
         fails:
             - 'after the load: no warning at "$z'
+            - 'after the load: no warning at "credit=\"$z\"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
+            - 'after step 4 (submit): no warning at "$z'
+            - 'after step 4 (submit): no warning at "credit=\"$z\"'
     cells:
         ref: "#3701"
-        reason: "a blank credit is a blank, and credit shows before any submission (#3009); the warning comes again after a submission"
+        reason: "a blank credit is a blank, with no warning (#3734), and credit shows before any submission (#3009)"
         fails:
             - "after the load: shows"
+            - 'after the load: no warning at "credit=\"$z\"'
             - 'unexpected warning doenet-w0203 at "$z'
             - "after step 4 (submit): shows"
+            - 'after step 4 (submit): no warning at "credit=\"$z\"'
 ```
 
 ## C. Responses and submission
