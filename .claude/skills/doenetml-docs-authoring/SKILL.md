@@ -466,7 +466,7 @@ When you add docs for a previously-allowlisted component:
 
 ## Linking to other reference pages
 
-Use a relative path with no extension: `` [`<graph>{:dn}`](graph) ``. The page slug is the link target; `_meta.ts` provides the title. For components with multiple pages (e.g. `math` and `math2`), point at the first/most appropriate page.
+Use a relative path with no extension: `` [`<graph>{:dn}`](graph) ``. The page slug is the link target; `_meta.ts` provides the title. Each component has one reference page; to point at one example, add its heading anchor (e.g. `function#attribute-example-domain`).
 
 Some legacy links use `.mdx` extensions (e.g. `(bestFitLine.mdx)`); both work, but new links should omit the extension for consistency with the rest of the file.
 

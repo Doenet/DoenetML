@@ -698,58 +698,58 @@
     "reference/cumulativeSum.mdx#ca1f24cc4d": {
         "first": "<m>"
     },
-    "reference/curve2.mdx#6a0c0fa618": {
+    "reference/curve.mdx#3fab32715d": {
+        "first": "<p>"
+    },
+    "reference/curve.mdx#414e5f79a4": {
         "first": "<text>"
     },
-    "reference/curve2.mdx#84a304c151": {
+    "reference/curve.mdx#4655ab4c12": {
         "first": "<text>"
     },
-    "reference/curve2.mdx#90d75cc2a8": {
+    "reference/curve.mdx#4d7e6393ed": {
+        "first": "<text>"
+    },
+    "reference/curve.mdx#5865fc9a27": {
+        "first": "<text>"
+    },
+    "reference/curve.mdx#5c7d98b31b": {
+        "first": "<p>"
+    },
+    "reference/curve.mdx#6a0c0fa618": {
+        "first": "<text>"
+    },
+    "reference/curve.mdx#72029cfb0b": {
+        "first": "<p>"
+    },
+    "reference/curve.mdx#78401246ba": {
+        "first": "<p>"
+    },
+    "reference/curve.mdx#84a304c151": {
+        "first": "<text>"
+    },
+    "reference/curve.mdx#8c276bb0d8": {
+        "first": "<p>"
+    },
+    "reference/curve.mdx#90d75cc2a8": {
         "first": "<m>"
     },
-    "reference/curve2.mdx#b459bbc9c7": {
+    "reference/curve.mdx#b17b44c96b": {
         "first": "<p>"
     },
-    "reference/curve2.mdx#bdd0bba1ef": {
+    "reference/curve.mdx#b459bbc9c7": {
         "first": "<p>"
     },
-    "reference/curve2.mdx#c78832cfa9": {
+    "reference/curve.mdx#bdd0bba1ef": {
+        "first": "<p>"
+    },
+    "reference/curve.mdx#c78832cfa9": {
         "first": "<text>"
     },
-    "reference/curve3.mdx#3fab32715d": {
+    "reference/curve.mdx#ce103ea7bf": {
         "first": "<p>"
     },
-    "reference/curve3.mdx#414e5f79a4": {
-        "first": "<text>"
-    },
-    "reference/curve3.mdx#4655ab4c12": {
-        "first": "<text>"
-    },
-    "reference/curve3.mdx#4d7e6393ed": {
-        "first": "<text>"
-    },
-    "reference/curve3.mdx#5865fc9a27": {
-        "first": "<text>"
-    },
-    "reference/curve3.mdx#5c7d98b31b": {
-        "first": "<p>"
-    },
-    "reference/curve3.mdx#72029cfb0b": {
-        "first": "<p>"
-    },
-    "reference/curve3.mdx#78401246ba": {
-        "first": "<p>"
-    },
-    "reference/curve3.mdx#8c276bb0d8": {
-        "first": "<p>"
-    },
-    "reference/curve3.mdx#b17b44c96b": {
-        "first": "<p>"
-    },
-    "reference/curve3.mdx#ce103ea7bf": {
-        "first": "<p>"
-    },
-    "reference/curve3.mdx#cf948b1098": {
+    "reference/curve.mdx#cf948b1098": {
         "first": "<text>"
     },
     "reference/definition.mdx#176d350e56": {
@@ -986,40 +986,40 @@
     "reference/fractionInput.mdx#f65499c924": {
         "first": "<fractionInput>"
     },
+    "reference/function.mdx#01d3b30b29": {
+        "first": "<p>"
+    },
+    "reference/function.mdx#040d7a9381": {
+        "first": "<m>"
+    },
+    "reference/function.mdx#143186dda8": {
+        "first": "<p>"
+    },
+    "reference/function.mdx#15c44c621b": {
+        "first": "<p>"
+    },
+    "reference/function.mdx#17e798e862": {
+        "first": "<p>"
+    },
+    "reference/function.mdx#6cc919fb5e": {
+        "first": "<p>"
+    },
+    "reference/function.mdx#6ee866a340": {
+        "first": "<text>"
+    },
+    "reference/function.mdx#7f44fea962": {
+        "first": "<p>"
+    },
     "reference/function.mdx#8bc4ded287": {
         "first": "<ul>"
     },
-    "reference/function2.mdx#040d7a9381": {
-        "first": "<m>"
-    },
-    "reference/function2.mdx#17e798e862": {
+    "reference/function.mdx#a1d642b0b1": {
         "first": "<p>"
     },
-    "reference/function3.mdx#15c44c621b": {
+    "reference/function.mdx#b4188fc3b8": {
         "first": "<p>"
     },
-    "reference/function3.mdx#6ee866a340": {
-        "first": "<text>"
-    },
-    "reference/function3.mdx#f833a08768": {
-        "first": "<p>"
-    },
-    "reference/function4.mdx#01d3b30b29": {
-        "first": "<p>"
-    },
-    "reference/function4.mdx#143186dda8": {
-        "first": "<p>"
-    },
-    "reference/function4.mdx#6cc919fb5e": {
-        "first": "<p>"
-    },
-    "reference/function4.mdx#7f44fea962": {
-        "first": "<p>"
-    },
-    "reference/function4.mdx#a1d642b0b1": {
-        "first": "<p>"
-    },
-    "reference/function4.mdx#b4188fc3b8": {
+    "reference/function.mdx#f833a08768": {
         "first": "<p>"
     },
     "reference/functionIterates.mdx#5786d86662": {
@@ -1040,28 +1040,28 @@
     "reference/graph.mdx#14c4ff30ff": {
         "first": "<text>"
     },
+    "reference/graph.mdx#273bc59884": {
+        "first": "<text>"
+    },
+    "reference/graph.mdx#3ba47facd5": {
+        "first": "<text>"
+    },
+    "reference/graph.mdx#8069bd4ed1": {
+        "first": "<text>"
+    },
     "reference/graph.mdx#835840dcd3": {
+        "first": "<text>"
+    },
+    "reference/graph.mdx#8e8a2d17e1": {
+        "first": "<text>"
+    },
+    "reference/graph.mdx#e0c235a51c": {
         "first": "<text>"
     },
     "reference/graph.mdx#f804fe76fa": {
         "first": "<p>"
     },
-    "reference/graph2.mdx#273bc59884": {
-        "first": "<text>"
-    },
-    "reference/graph2.mdx#3ba47facd5": {
-        "first": "<text>"
-    },
-    "reference/graph2.mdx#8069bd4ed1": {
-        "first": "<text>"
-    },
-    "reference/graph2.mdx#8e8a2d17e1": {
-        "first": "<text>"
-    },
-    "reference/graph2.mdx#e0c235a51c": {
-        "first": "<text>"
-    },
-    "reference/graph2.mdx#f9b77c06e2": {
+    "reference/graph.mdx#f9b77c06e2": {
         "first": "<text>"
     },
     "reference/group.mdx#5f9749096f": {
@@ -1334,40 +1334,40 @@
     "reference/matching.mdx#dfd7d674c5": {
         "first": "<matching>"
     },
-    "reference/math2.mdx#120b6bb195": {
+    "reference/math.mdx#120b6bb195": {
         "first": "<p>"
     },
-    "reference/math2.mdx#24bb2e97dc": {
+    "reference/math.mdx#24bb2e97dc": {
         "first": "<p>"
     },
-    "reference/math2.mdx#2bd0f6ae52": {
+    "reference/math.mdx#2bd0f6ae52": {
         "first": "<p>"
     },
-    "reference/math2.mdx#2dfcb6559f": {
+    "reference/math.mdx#2dfcb6559f": {
         "first": "<p>"
     },
-    "reference/math2.mdx#30927d1c83": {
+    "reference/math.mdx#30927d1c83": {
         "first": "<m>"
     },
-    "reference/math2.mdx#56900949c6": {
+    "reference/math.mdx#56900949c6": {
         "first": "<m>"
     },
-    "reference/math2.mdx#600a8b9fce": {
+    "reference/math.mdx#600a8b9fce": {
         "first": "<text>"
     },
-    "reference/math2.mdx#66051ada6c": {
+    "reference/math.mdx#66051ada6c": {
         "first": "<p>"
     },
-    "reference/math2.mdx#91e908aec8": {
+    "reference/math.mdx#91e908aec8": {
         "first": "<p>"
     },
-    "reference/math2.mdx#ae2e912a99": {
+    "reference/math.mdx#ae2e912a99": {
         "first": "<p>"
     },
-    "reference/math2.mdx#bfb1295b50": {
+    "reference/math.mdx#bfb1295b50": {
         "first": "<p>"
     },
-    "reference/math2.mdx#fdff569cf3": {
+    "reference/math.mdx#fdff569cf3": {
         "first": "<p>"
     },
     "reference/mathInput.mdx#139439f0db": {
@@ -1985,10 +1985,25 @@
     "reference/regularPolygon.mdx#03b175757d": {
         "first": "<text>"
     },
+    "reference/regularPolygon.mdx#1654d616a5": {
+        "first": "<p>"
+    },
+    "reference/regularPolygon.mdx#232af684e9": {
+        "first": "<text>"
+    },
     "reference/regularPolygon.mdx#4127b675ae": {
         "first": "<p>"
     },
+    "reference/regularPolygon.mdx#6e75f1d89f": {
+        "first": "<text>"
+    },
+    "reference/regularPolygon.mdx#71e8232c27": {
+        "first": "<p>"
+    },
     "reference/regularPolygon.mdx#8fed945d8c": {
+        "first": "<text>"
+    },
+    "reference/regularPolygon.mdx#97550df4b6": {
         "first": "<text>"
     },
     "reference/regularPolygon.mdx#9903d825ef": {
@@ -1997,25 +2012,10 @@
     "reference/regularPolygon.mdx#af3d2aa3f7": {
         "first": "<text>"
     },
-    "reference/regularPolygon2.mdx#1654d616a5": {
-        "first": "<p>"
-    },
-    "reference/regularPolygon2.mdx#232af684e9": {
-        "first": "<text>"
-    },
-    "reference/regularPolygon2.mdx#6e75f1d89f": {
-        "first": "<text>"
-    },
-    "reference/regularPolygon2.mdx#71e8232c27": {
-        "first": "<p>"
-    },
-    "reference/regularPolygon2.mdx#97550df4b6": {
-        "first": "<text>"
-    },
-    "reference/regularPolygon2.mdx#cd4d769b82": {
+    "reference/regularPolygon.mdx#cd4d769b82": {
         "first": "<updateValue>"
     },
-    "reference/regularPolygon2.mdx#f6b54a31c9": {
+    "reference/regularPolygon.mdx#f6b54a31c9": {
         "first": "<text>"
     },
     "reference/repeat.mdx#0485905e85": {

@@ -137,9 +137,9 @@ function collectExampleHeadings(tree: MdastRoot): ExampleHeading[] {
 }
 
 /**
- * Multi-page references (e.g. `math` + `math2`) spread a
- * component's worked examples across several pages, while the attribute/property
- * listing may live on only one of them. To link a listing to every example of
+ * A multi-page reference (none remain, but the index still allows one) would
+ * spread a component's worked examples across several pages, while the
+ * attribute/property listing may live on only one of them. To link a listing to every example of
  * its component, we index examples across ALL reference pages, keyed by the
  * component each page documents.
  *
