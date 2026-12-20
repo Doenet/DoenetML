@@ -58,7 +58,7 @@ import type {
  * example. */
 export type RunnableCase = Pick<
     Case,
-    "doenetML" | "expect" | "steps" | "variants"
+    "doenetML" | "expect" | "steps" | "variants" | "flags"
 >;
 
 // ---- The cores ---------------------------------------------------------------
@@ -321,9 +321,31 @@ export function placesChosenIn(
     return props.inline === true ? places : [...places].sort((a, b) => a - b);
 }
 
-/** An answer's check-work button, the same on both cores. */
-function submitAnswer(componentIdx: number): HeadlessAction[] {
-    return [{ componentIdx, actionName: "submitAnswer", args: {} }];
+/** The components with a check-work button of their own, which submits
+ * only them (`submitAnswer`): an answer, and the tags graded as one. A
+ * component a core refused (`_error`, an error box with no button) is sent
+ * `submitAnswer` too, as every component was before a container's button
+ * could be clicked: its failure line is unchanged. */
+const SUBMITS_ITSELF = new Set([
+    "answer",
+    "pretzel",
+    "matching",
+    "cardSort",
+    "_error",
+]);
+
+/** A check-work button, the same on both cores: an answer's, a pretzel's,
+ * a matching's or a card sort's own (`submitAnswer`), or, for any other
+ * component, the button of a container with section-wide check work
+ * (`submitAllAnswers`), which submits every answer in it. */
+function submitAnswer(
+    componentIdx: number,
+    componentType: string,
+): HeadlessAction[] {
+    const actionName = SUBMITS_ITSELF.has(componentType)
+        ? "submitAnswer"
+        : "submitAllAnswers";
+    return [{ componentIdx, actionName, args: {} }];
 }
 
 /** What each core's renderer sends for a step: the actions of the inputs
@@ -338,7 +360,7 @@ const DRIVERS: Record<
         editText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
         click(componentIdx: number, componentType: string): HeadlessAction[];
-        submit(componentIdx: number): HeadlessAction[];
+        submit(componentIdx: number, componentType: string): HeadlessAction[];
         drag(
             componentIdx: number,
             componentType: string,
@@ -436,7 +458,7 @@ export function stepActions(
         case "setBoolean":
             return driver.setBoolean(componentIdx, step.value);
         case "submit":
-            return driver.submit(componentIdx);
+            return driver.submit(componentIdx, componentType);
         case "drag":
             return driver.drag(componentIdx, componentType, step.to, step.part);
         case "click":
@@ -818,6 +840,7 @@ export async function runCase(
             core = await made.create({
                 doenetML,
                 variantIndex: variant,
+                flags: c.flags,
                 references: sites[segment],
             });
         } catch (e) {
@@ -854,6 +877,7 @@ export async function runCase(
                         core = await made.create({
                             doenetML,
                             variantIndex: current,
+                            flags: c.flags,
                             savedState,
                             references: sites[segment],
                         });
@@ -864,6 +888,7 @@ export async function runCase(
                         core = await made.create({
                             doenetML,
                             variantIndex: (current = step.variant ?? current),
+                            flags: c.flags,
                             references: sites[++segment],
                         });
                     } else {
@@ -899,6 +924,7 @@ export async function runCase(
                     core = await made.create({
                         doenetML,
                         variantIndex: current,
+                        flags: c.flags,
                         savedState,
                         references: sites[segment],
                     });

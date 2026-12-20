@@ -1404,7 +1404,7 @@ steps:
       expect: { shows: "[answer] 1" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#2991"
         reason: "disableAfterCorrect is cells-unsupported-attribute, and a later submission regrades"
         fails:
             - "after the load: shows"
@@ -1554,7 +1554,7 @@ steps:
       expect: { shows: "[answer] Read this. 1" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3703"
         reason: "an empty problem is a part: the document starts at 0.5"
         fails:
             - "after the load: shows"
@@ -1573,7 +1573,7 @@ doenetML: <section name="s"><p>hi</p></section><problem name="p"><p>text</p></pr
 expect: { shows: hi text 0 0 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3703"
         reason: "weight reads 1 for a section that doesn't aggregate and a problem with nothing to weigh"
         fails:
             - "after the load: shows"
@@ -1609,10 +1609,217 @@ expectedFailures:
         fails:
             - "after step 2 (submit): shows"
     cells:
-        ref: "#3163"
+        ref: "#2811"
         reason: "a section that doesn't aggregate reads creditAchieved 0"
         fails:
             - "after step 2 (submit): shows"
+```
+
+```yaml case
+name: a section's weight is the weight it carries
+doenetML: |
+    <problem name="weighted" weight="3"><answer>x</answer></problem>
+    <problem name="defaulted"><answer>x</answer></problem>
+    <problem name="empty" weight="3"><p>No answers.</p></problem>
+    <problem name="allZero" weight="3"><answer weight="0">x</answer></problem>
+    <problem name="nested" weight="3"><section aggregateScores><p>No answers.</p></section></problem>
+    <section name="plain"><answer>x</answer></section>
+    <section name="aggregating" aggregateScores weight="2"><answer>x</answer></section>
+    <p>$weighted.weight $defaulted.weight $empty.weight $allZero.weight $nested.weight $plain.weight $aggregating.weight</p>
+expect: { shows: "[answer] [answer] No answers. [answer] No answers. [answer] [answer] 3 1 0 0 0 0 2" }
+expectedFailures:
+    cells:
+        ref: "#3703"
+        reason: "weight reads the weight written, not the weight carried"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.4
+name: every weight on a container that doesn't aggregate is ignored, with a warning, weight 0 too
+doenetML: |
+    <section name="s" weight="3"><answer>x</answer></section>
+    <p name="p" weight="2"><answer>y</answer></p>
+    <div name="d" weight="0"><answer>z</answer></div>
+    <p>$s.weight $p.weight $d.weight</p>
+expect:
+    shows: "[answer] [answer] [answer] 0 0 0"
+    diagnostics:
+        - { level: warning, marks: <section name="s" weight="3"><answer>x</answer></section>, code: doenet-w0254 }
+        - { level: warning, marks: <p name="p" weight="2"><answer>y</answer></p>, code: doenet-w0254 }
+        - { level: warning, marks: <div name="d" weight="0"><answer>z</answer></div>, code: doenet-w0254 }
+expectedFailures:
+    cells:
+        ref: "#3703"
+        reason: "weight reads the weight written, not the weight carried"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a section counts with the weight it carries, and the answers of one that doesn't aggregate on their own
+doenetML: |
+    <document name="doc">
+        <section weight="5"><answer name="a1">1</answer></section>
+        <problem weight="3"><answer name="a2">2</answer></problem>
+        <answer name="a3">3</answer>
+    </document>
+expect:
+    shows: "[answer] [answer] [answer]"
+    references:
+        - { ref: $doc.creditAchieved, value: 0 }
+    diagnostics:
+        - &ignored { level: warning, marks: <section weight="5"><answer name="a1">1</answer></section>, code: doenet-w0254 }
+steps:
+    - { do: typeMath, name: a1, value: "1", expect: { diagnostics: [*ignored] } }
+    - do: submit
+      name: a1
+      expect:
+          references:
+              - { ref: $doc.creditAchieved, value: 0.2 }
+          diagnostics: [*ignored]
+    - { do: typeMath, name: a2, value: "2", expect: { diagnostics: [*ignored] } }
+    - do: submit
+      name: a2
+      expect:
+          references:
+              - { ref: $doc.creditAchieved, value: 0.8 }
+          diagnostics: [*ignored]
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.4
+name: a cascade's steps don't aggregate, so a weight on one needs aggregateScores
+doenetML: |
+    <section aggregateScores>
+        <cascade>
+            <p name="step1" weight="3"><answer>1</answer></p>
+            <p name="step2"><answer>2</answer></p>
+            <p name="step3" weight="3" aggregateScores><answer>3</answer></p>
+            <p name="prose" weight="2" aggregateScores>Some prose.</p>
+        </cascade>
+    </section>
+expect:
+    shows: "[answer]"
+    references:
+        - { ref: $step1.weight, value: 0 }
+        - { ref: $step2.weight, value: 0 }
+        - { ref: $step3.weight, value: 3 }
+        - { ref: $prose.weight, value: 0 }
+    diagnostics:
+        - { level: warning, marks: <p name="step1" weight="3"><answer>1</answer></p>, code: doenet-w0254 }
+expectedFailures:
+    cells:
+        ref: "#3703"
+        reason: "a step's weight reads the weight written, or 1"
+        fails:
+            - "after the load: $step1.weight is"
+            - "after the load: $step2.weight is"
+            - "after the load: $prose.weight is"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: an ignored weight is an info while an input decides aggregateScores, and goes when it aggregates
+doenetML: |
+    <booleanInput name="agg"/>
+    <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>
+    <p>$s.weight</p>
+expect:
+    shows: "[false] [answer] 0"
+    diagnostics:
+        - &info { level: info, marks: <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>, code: doenet-w0254 }
+steps:
+    - { do: setBoolean, name: agg, value: true, expect: { shows: "[true] [answer] 3" } }
+    - do: setBoolean
+      name: agg
+      value: false
+      expect: { shows: "[false] [answer] 0", diagnostics: [*info] }
+expectedFailures:
+    cells:
+        ref: "#3010"
+        reason: "aggregateScores given by a reference is cells-unsupported, and the section is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
+            - 'after the load: unexpected error cells-unsupported at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): no info at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.2
+name: an ignored weight is a warning when aggregateScores references a value written in the document
+doenetML: |
+    <boolean name="agg">false</boolean>
+    <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>
+    <p>$s.weight</p>
+expect:
+    shows: "false [answer] 0"
+    diagnostics:
+        - { level: warning, marks: <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>, code: doenet-w0254 }
+expectedFailures:
+    cells:
+        ref: "#3010"
+        reason: "aggregateScores given by a reference is cells-unsupported, and the section is boxed"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
+            - 'after the load: unexpected error cells-unsupported at "<section name=\"s\" weight=\"3\" aggregateScores=\"$agg\">'
+```
+
+```yaml case
+name: the weight follows the answers as they appear
+doenetML: |
+    <booleanInput name="show"/>
+    <problem name="prob" weight="3"><conditionalContent condition="$show"><answer>x</answer></conditionalContent></problem>
+    <p>$prob.weight</p>
+expect: { shows: "[false] 0" }
+steps:
+    - { do: setBoolean, name: show, value: true, expect: { shows: "[true] [answer] 3" } }
+expectedFailures:
+    cells:
+        ref: "#3703"
+        reason: "a problem with no answer shown reads its written weight"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a reference to the weight reads the weight carried
+doenetML: |
+    <problem name="prob" weight="3"><answer weight="0">x</answer></problem>
+    <section name="sec" weight="2"><answer>y</answer></section>
+    <number>$prob.weight</number> <number>$sec.weight</number>
+expect:
+    shows: "[answer] [answer] 0 0"
+    diagnostics:
+        - { level: warning, marks: <section name="sec" weight="2"><answer>y</answer></section>, code: doenet-w0254 }
+expectedFailures:
+    cells:
+        ref: "#3703"
+        reason: "weight reads the weight written, not the weight carried"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+principle: NAMES-1.7
+name: an answer weighted by its own section's weight is circular
+doenetML: <problem name="prob" weight="3"><answer weight="$prob.weight">x</answer></problem>
+expect:
+    diagnostics:
+        - { level: error, marks: $prob.weight, code: doenet-e0005 }
+expectedFailures:
+    cells:
+        ref: "#3703"
+        reason: "no error for the circular weight"
+        fails:
+            - 'after the load: no error at "$prob.weight"'
 ```
 
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
@@ -2651,7 +2858,8 @@ steps:
 ## Tier 3
 
 - **The check-work button has one label,** `submitLabel`, whose default depends on
-  `showCorrectness`; `submitLabelNoCorrectness` is retired.
+  `showCorrectness`; `submitLabelNoCorrectness` is a deprecated spelling of it, with a warning
+  (`answer.submit-label`).
 - **Counting a set's elements** (a math holding a set has `numDimensions` 1, whatever its
   elements) waits until authors need it.
 - **A `"submitted"` event's `timestamp`** is ISO 8601 UTC, and the event `version` is `0.2.0`.

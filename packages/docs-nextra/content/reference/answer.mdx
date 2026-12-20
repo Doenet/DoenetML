@@ -171,6 +171,19 @@ The `handGraded` attribute defers grading for a human to score later.
     <answer name="ans2" disabled="$ans1.creditAchieved != 1" symbolicEquality><label><m>$ans1.submittedResponse + 1 = </m></label>2</answer></p>
 ```
 
+```yaml expect
+expect:
+    references:
+        - { ref: $ans2.disabled, value: true }
+steps:
+    - { do: typeMath, name: ans1, value: "1", expect: { references: [{ ref: $ans2.disabled, value: true }] } }
+    - do: submit
+      name: ans1
+      expect:
+          references:
+              - { ref: $ans2.disabled, value: false }
+```
+
 
 
 The condition within the `disabled` attribute is  `true` until the 
@@ -200,6 +213,22 @@ answer to the first question.
     <p>Credit for question 2: $ans2.creditAchieved</p>
     <p>Total credit for assignment: $assignment.creditAchieved</p>
   </document>
+```
+
+```yaml expect
+expect:
+    shows: "Question 1 (important) [answer] Question 2 (less important) [answer] Credit for question 1: 0 Credit for question 2: 0 Total credit for assignment: 0"
+steps:
+    - { do: typeMath, name: ans1, value: "2", expect: {} }
+    - do: submit
+      name: ans1
+      expect:
+          shows: "Question 1 (important) [answer] Question 2 (less important) [answer] Credit for question 1: 1 Credit for question 2: 0 Total credit for assignment: 0.667"
+    - { do: typeMath, name: ans2, value: "3", expect: {} }
+    - do: submit
+      name: ans2
+      expect:
+          shows: "Question 1 (important) [answer] Question 2 (less important) [answer] Credit for question 1: 1 Credit for question 2: 1 Total credit for assignment: 1"
 ```
 
 This example illustrates the use the `weight` attribute 
@@ -1413,6 +1442,14 @@ To specify more customized feedback, use a `<feedback>{:dn}` tag.
 <p><c>numSubmissions</c> = $ans1.numSubmissions</p>
 ```
 
+```yaml expect
+expect: { shows: "[answer] numSubmissions = 0" }
+steps:
+    - { do: typeMath, name: ans1, value: pi, expect: { shows: "[answer] numSubmissions = 0" } }
+    - { do: submit, name: ans1, expect: { shows: "[answer] numSubmissions = 1" } }
+    - { do: submit, name: ans1, expect: { shows: "[answer] numSubmissions = 2" } }
+```
+
 The `numSubmissions` property renders the number of times the student has clicked the "Check Work" button.
 
 ---
@@ -1423,6 +1460,13 @@ The `numSubmissions` property renders the number of times the student has clicke
   <answer name="ans1" maxNumAttempts="3"><label>The ratio of a circle's circumference to its diameter is</label>pi</answer></p>
 
 <p><c>numAttemptsLeft</c> = $ans1.numAttemptsLeft</p>
+```
+
+```yaml expect
+expect: { shows: "[answer] numAttemptsLeft = 3" }
+steps:
+    - { do: typeMath, name: ans1, value: pi, expect: {} }
+    - { do: submit, name: ans1, expect: { shows: "[answer] numAttemptsLeft = 2" } }
 ```
 
 The `numAttemptsLeft` property renders the remaining number of times the student can a response. 
