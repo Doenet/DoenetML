@@ -448,6 +448,13 @@ single quotes, where a backslash is only itself. The runner refuses an expected 
 | `reload` | | the document is saved, and loaded again from what was saved |
 | `load` | `doenetML`, `variant` (both optional) | the document is loaded again with nothing saved: as the case writes it, or as `doenetML`, an edit the author made; in the same variant, or in variant `variant`. Later steps read that DoenetML. A `«name»` bound before keeps its value, so a load in another variant can say what stays the same |
 
+A typed value goes to the JavaScript core as LaTeX and to the cells core as text (#3597), so function
+names (`\log` and `log`), `\pi` and set braces can't be typed alike on both cores, and on the cells
+core an unreadable entry keeps the box's earlier value, so a case can pass there for the wrong
+reason. Until a step types alike on both (#3597): write functions in the award, not in what is
+typed; give sets as a `prefill` or with an `<updateValue>`; and check the value shown after each
+typed entry.
+
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). A `typeMath`,
 `editMath`, `typeText`, `editText`, `setBoolean` or `choose` whose `name` is an `<answer>` acts on the
 answer's own input: the one input among its children and theirs (`getChildren`), which is the input

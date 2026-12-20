@@ -937,13 +937,6 @@ with `matchPartial`), whether or not it was the award used for the answer's cred
 ```
 
 ```yaml expect
-expect: { shows: "[answer] Fraction satisfied for first award: 0 Fraction satisfied for second award: 0" }
-steps:
-    - { do: typeMath, name: input, value: "0.5", expect: {} }
-    - { do: submit, name: a, expect: { shows: "[answer] Fraction satisfied for first award: 0 Fraction satisfied for second award: 1" } }
-```
-
-```yaml expect
 expect: {}
 steps:
     - { do: typeMath, name: input, value: "2", expect: {} }

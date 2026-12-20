@@ -800,9 +800,9 @@ expectedFailures:
             - 'no warning at "<answer name=\"a\">x^</answer>'
             - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
             - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
-            - 'unexpected error cells-bad-math at "<answer name=\"a\">x^</answer>'
-            - 'unexpected error cells-bad-math at "<answer name=\"b\" symbolicEquality>x^</'
-            - 'unexpected error cells-bad-math at "<answer name=\"d\" matchBlanks>x^</'
+            - 'unexpected error cells-bad-math at "<answer name=\"a\">'
+            - 'unexpected error cells-bad-math at "<answer name=\"b\" symbolicEquality>'
+            - 'unexpected error cells-bad-math at "<answer name=\"d\" matchBlanks>'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
@@ -942,9 +942,9 @@ expectedFailures:
         reason: "a chain of inequalities doesn't parse: the answers are refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\"><mathInput name=\"m1\" />'
-            - 'unexpected error cells-bad-math at "<answer name=\"b\"><mathInput name=\"m2\" />'
-            - 'unexpected error cells-bad-math at "<answer name=\"c\"><mathInput name=\"m3\" />'
+            - 'unexpected error cells-bad-math at "<answer name=\"a\">'
+            - 'unexpected error cells-bad-math at "<answer name=\"b\">'
+            - 'unexpected error cells-bad-math at "<answer name=\"c\">'
             - 'after step 1 (typeMath): Error: "m1" does not resolve: notFound'
 ```
 
@@ -1772,7 +1772,7 @@ expectedFailures:
             - "after the load: shows"
             - 'no warning at "simplifyOnCompare'
             - 'no warning at "expandOnCompare'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare=\"true\">'
             - "after step 8 (submit): shows"
 ```
 
@@ -1986,9 +1986,9 @@ expectedFailures:
         reason: "caseInsensitiveMatch on a math answer or an award is refused, and isn't read on a <when> (#3710)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"b\" caseInsensitiveMatch>x+Y</'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award>x+Y</award><award '
-            - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>$mi = x+Y</when>'
+            - 'unexpected error cells-unsupported at "<answer name=\"b\" caseInsensitiveMatch>'
+            - 'unexpected error cells-unsupported at "<answer name=\"c\">'
+            - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>'
             - "after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
@@ -2034,8 +2034,8 @@ expectedFailures:
         reason: "caseInsensitiveMatch on an award is refused, and isn't read on a <when> (#3710)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer type=\"text\" name=\"c\"><award>'
-            - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>$ti = <text>Hello '
+            - 'unexpected error cells-unsupported at "<answer type=\"text\" name=\"c\">'
+            - 'unexpected error cells-unsupported-attribute at "<when caseInsensitiveMatch>'
             - "after step 3 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
@@ -2077,11 +2077,11 @@ expectedFailures:
         reason: "the content ()_6^14C is refused, and matchBlanks isn't read on a <when> (#3710)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\">()_6^14C</answer>'
-            - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>()_6^14C</'
-            - 'unexpected error cells-bad-math at "<answer name=\"c\" matchBlanks><award>'
-            - 'unexpected error cells-bad-math at "<answer name=\"d\"><award matchBlanks>'
-            - 'unexpected error cells-unsupported-attribute at "<when matchBlanks>$mj = ()_6^14C</when>'
+            - 'unexpected error cells-bad-math at "<answer name=\"a\">'
+            - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>'
+            - 'unexpected error cells-bad-math at "<answer name=\"c\" matchBlanks>'
+            - 'unexpected error cells-bad-math at "<answer name=\"d\">'
+            - 'unexpected error cells-unsupported-attribute at "<when matchBlanks>'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
@@ -2112,11 +2112,11 @@ expectedFailures:
         reason: "a list in a <when> is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><list/> = '
-            - 'unexpected error cells-unsupported at "<answer name=\"a2\"><award><when '
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when '
-            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when '
-            - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when><list/> = '
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a2\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a3\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a4\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a5\">'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -2879,9 +2879,9 @@ expectedFailures:
         ref: "#3667"
         reason: "a <when> inside a <when> is refused (a <when> outside an <award>)"
         fails:
-            - 'unexpected error cells-unsupported at "<when unorderedCompare>$m2 = (3,4)</when>"'
-            - 'unexpected error cells-unsupported at "<when unorderedCompare matchPartial=\"false\">$m2 = (3,'
-            - 'unexpected error cells-unsupported at "<when unorderedCompare matchPartial>$m2 = (3,4)</when>"'
+            - 'unexpected error cells-unsupported at "<when unorderedCompare>'
+            - 'unexpected error cells-unsupported at "<when unorderedCompare matchPartial=\"false\">'
+            - 'unexpected error cells-unsupported at "<when unorderedCompare matchPartial>'
             - "after step 5 (submit): cr shows"
             - "after step 10 (submit): cr shows"
             - "after step 15 (submit): cr shows"
@@ -2924,7 +2924,7 @@ expectedFailures:
         ref: "#3710"
         reason: "unorderedCompare isn't read on a <when>, so the comparison stays as the math says"
         fails:
-            - 'unexpected error cells-unsupported-attribute at "<when unorderedCompare=\"false\">$m1 = (1,2) and $m2 = '
+            - 'unexpected error cells-unsupported-attribute at "<when unorderedCompare=\"false\">'
             - "after step 16 (submit): cr shows"
             - "after step 20 (submit): cr shows"
 ```
@@ -2960,8 +2960,8 @@ expectedFailures:
         ref: "#3667"
         reason: "a <when> inside a <when> is refused, and unorderedCompare isn't read on a <when> (#3710)"
         fails:
-            - 'unexpected error cells-unsupported-attribute at "<when unorderedCompare=\"false\">$m1 = (1,2) and <when '
-            - 'unexpected error cells-unsupported at "<when unorderedCompare>$m2 = (3,4)</when>"'
+            - 'unexpected error cells-unsupported-attribute at "<when unorderedCompare=\"false\">'
+            - 'unexpected error cells-unsupported at "<when unorderedCompare>'
             - "after step 4 (submit): cr shows"
             - "after step 8 (submit): cr shows"
             - "after step 12 (submit): cr shows"
@@ -2987,7 +2987,9 @@ matches, times the award's `credit`:
   (ANSWERS-1.6).
 - **An interval** earns half for each end it matches when its brackets are the interval's (`(3,2)`
   earns 1/2 of `(1,2)`); one with other brackets, one whose ends are the award's swapped (`[2,1)`
-  against `[1,2)`), and a lone number earn nothing.
+  against `[1,2)`), and a lone number earn nothing. A tuple compared with an interval is read as an interval, as it is read as
+  a vector when compared with a vector, so `(2,1)` against the open interval `(1,2)` matches in no
+  place and earns nothing, whether it is typed as a tuple or an interval.
 - **A list of tuples, vectors or intervals** earns the part of its entries matched, each entry
   compared whole: partial credit and `unorderedCompare` don't reach inside an entry.
 - **Conditions joined with `and`** earn the mean of their parts' credit, each part its own partial
@@ -3340,13 +3342,13 @@ expectedFailures:
         reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award matchPartial><when>$resp ='
-            - 'unexpected error cells-bad-math at "<when>$resp = $ordered</when>"'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\"><award matchPartial '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\"><award matchPartial><when>$resp '
-            - 'unexpected error cells-bad-math at "<when>$resp = $unordered</when>"'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansS\"><award><when>$resp = $ordered</'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansU\"><award><when>$resp = $unordered</'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansP\">'
+            - 'unexpected error cells-bad-math at "<when>'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\">'
+            - 'unexpected error cells-bad-math at "<when>'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansS\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansU\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3593,11 +3595,11 @@ expectedFailures:
         reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award><when matchPartial><list>$'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\"><award><when matchPartial '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansS\"><award><when><list>$x, $y, $z</'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansU\"><award><when><list unordered>$x, '
+            - 'unexpected error cells-unsupported at "<answer name=\"ansP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansS\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansU\">'
             - "after step 4 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3667,11 +3669,11 @@ expectedFailures:
         reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\"><award><when matchPartial '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansS\"><award><when><list type=\"text\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansU\"><award><when><list type=\"text\" '
+            - 'unexpected error cells-unsupported at "<answer name=\"ansP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansS\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansU\">'
             - "after step 4 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3733,11 +3735,11 @@ expectedFailures:
         reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\"><award><when matchPartial '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansS\"><award><when><list type=\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansU\"><award><when><list type=\"'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPEP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansS\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansU\">'
             - "after step 4 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3834,8 +3836,8 @@ expectedFailures:
         reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award><when matchPartial><list '
-            - 'unexpected error cells-unsupported at "<answer name=\"ansS\"><award><when><list type=\"'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansS\">'
             - "after step 5 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3896,14 +3898,14 @@ expectedFailures:
         reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a0\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"b0\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"b1\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"a2\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"b2\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"b3\"><award referencesAreResponses=\"$'
+            - 'unexpected error cells-unsupported at "<answer name=\"a0\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"b0\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"b1\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a2\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"b2\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a3\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"b3\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3954,10 +3956,10 @@ expectedFailures:
         reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a0\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"b0\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"b1\"><award referencesAreResponses=\"$'
+            - 'unexpected error cells-unsupported at "<answer name=\"a0\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"b0\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"b1\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3988,8 +3990,8 @@ expectedFailures:
         reason: "a <list> referenced or written in a <when> is refused, so the answers are errors"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ansP\"><award referencesAreResponses=\"$'
-            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\"><award referencesAreResponses=\"'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansP\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"ansPU\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -4059,7 +4061,7 @@ expectedFailures:
         reason: "a <list> inside a <when> is cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$A $B\"><when><list'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -4095,8 +4097,8 @@ expectedFailures:
         reason: "a <list> inside a <when> is cells-unsupported; an <attractTo> in a repeat naming a point outside it is refused too (#3720)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<point x=\"$i\" y=\"1\" name=\"P\"><attractTo>'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
+            - 'unexpected error cells-unsupported at "<point x=\"$i\" y=\"1\" name=\"P\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
             - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -4141,7 +4143,7 @@ expectedFailures:
         reason: "a <list> inside a <when> is cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
             - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -4233,6 +4235,26 @@ expectedFailures:
             - 'after step 6 (submit): no warning at "unorderedCompare'
             - 'after step 7 (submit): no warning at "unorderedCompare'
             - 'after step 8 (submit): no warning at "unorderedCompare'
+```
+
+```yaml case
+name: a tuple against an interval is read as an interval, and matches by place
+doenetML: |
+    <mathInput name="resp"/>
+    <answer name="i"><award matchPartial><when>$resp = <math createIntervals>(1,2)</math></when></award></answer>
+    <p>$i.creditAchieved</p>
+expect: { shows: "[] [answer] 0" }
+steps:
+    - { do: typeMath, name: resp, value: "(2,1)", expect: {} }
+    - { do: submit, name: i, expect: { shows: "[(2,1)] [answer] 0" } }
+    - { do: typeMath, name: resp, value: "(3,2)", expect: {} }
+    - { do: submit, name: i, expect: { shows: "[(3,2)] [answer] 0.5" } }
+expectedFailures:
+    cells:
+        ref: "#3772"
+        reason: "(2,1) earns half of the open interval (1,2)"
+        fails:
+            - "after step 2 (submit): shows"
 ```
 
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
@@ -4459,7 +4481,7 @@ expectedFailures:
             - 'no error at "splitSymbols=\"$split\"'
             - 'unexpected error cells-unsupported-attribute at "<answer parseScientificNotation=\"$sci\" name=\"p\">'
             - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation=\"$sci\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"d\">'
             - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
@@ -4535,8 +4557,8 @@ expectedFailures:
         reason: "an award's splitSymbols is refused and its parseScientificNotation isn't read"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"mi\" '
-            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation>4E3</award>'
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
+            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation>'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
@@ -4623,7 +4645,7 @@ expectedFailures:
         reason: "$$f($x) of a function whose formula reads an input is cells-unsupported"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"x\"/><award credit='
+            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
             - 'after step 4 (typeMath): Error: "x" does not resolve'
 ```
 
@@ -4659,7 +4681,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no warning at "credit=\"y\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"a\"><award credit=\"y\"><when>'
+            - 'unexpected error cells-bad-attribute-value at "<answer name=\"a\">'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
@@ -5062,6 +5084,33 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$a.numSubmittedResponses'
             - "after step 3 (submit): shows"
+```
+
+```yaml case
+name: a function marked isResponse is the response, recorded as its formula
+doenetML: |
+    <mathInput name="userFormula"/>
+    <setup><function name="userFunction">$userFormula</function></setup>
+    <answer name="a"><award><when><function extend="$userFunction" isResponse /> = <function>x^2</function></when></award></answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[] [answer] 0" }
+steps:
+    - { do: typeMath, name: userFormula, value: x^2, expect: { shows: "[x^2] [answer] 0" } }
+    - { do: submit, name: a, expect: { shows: "[x^2] [answer] 1", references: [{ ref: $a.submittedResponse, value: x^2 }] } }
+    - { do: typeMath, name: userFormula, value: 3x^2, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3x^2] [answer] 0", references: [{ ref: $a.submittedResponse, value: 3x^2 }] } }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "isResponse is refused on a function, so the response is a blank, and the credit follows before a submission (#3009)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<function extend=\"$userFunction\" isResponse />'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (submit): shows"
+            - "after step 2 (submit): $a.submittedResponse is"
+            - "after step 4 (submit): shows"
+            - "after step 4 (submit): $a.submittedResponse is"
 ```
 
 ### answer.is-response-not-passed: a designation isn't passed on by a reference to what is designated
@@ -6189,7 +6238,8 @@ is the `<feedback>` spec's ([feedback.md](feedback.md)).
 **Statement.** An award's `credit` is the credit it gives when the answer uses it, 1 when it isn't
 written; a choice's `credit` is the credit of choosing it, 0 when it isn't written. `$aw.credit` and
 `$c.credit` are that credit as a number from 0 to 1: one written below 0 is 0, one above 1 is 1, and
-one that isn't a number is 0, with the diagnostics `answer.credit-formula` states. A boolean is a
+one that isn't a number or is blank is 0, with the diagnostics `answer.credit-formula` states;
+a credit computed from the responses is `answer.credit-formula`'s too. A boolean is a
 credit too, 1 when true and 0 when false: `true`, a `<boolean>`, a boolean expression or a
 `<booleanInput>`, with no diagnostic. A credit written as a reference or an expression follows what
 it reads (ATTRIBUTES-1.2, ATTRIBUTES-1.3), and a write to `$aw.credit` or `$c.credit`, by an
@@ -7198,6 +7248,52 @@ expectedFailures:
             - 'unexpected error cells-unsupported-attribute at "<choiceInput name=\"ci\" forAnswer=\"$ans\">'
             - "after step 4 (submit): shows"
             - "after step 6 (submit): shows"
+```
+
+### answer.resubmit: a check-work button submits what is entered, even when it is the last submission
+
+**Statement.** While `justSubmitted` is true, nothing has changed since the submission and there is
+no check-work button to press (answer.just-submitted). Once the reader changes a response,
+`justSubmitted` is false, and changing it back to what was submitted doesn't make it true again.
+The check-work button then submits what is entered, even when it equals the last submission: it is
+a submission like any other, recorded, counted in `$a.numSubmissions` and as an attempt
+(answer.max-attempts). A container's check-work button (answer.check-work) submits each answer in
+it whose `justSubmitted` is false, one whose response equals its last submission included, and
+leaves an answer whose `justSubmitted` is still true as it is.
+
+```yaml case
+name: a response changed and changed back is submitted again, and counts as an attempt
+doenetML: <answer name="a" maxNumAttempts="3">x</answer><p>$a.numSubmissions $a.numAttemptsLeft $a.justSubmitted $a.creditAchieved</p>
+expect: { shows: "[answer] 0 3 false 0" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] 1 2 true 1" } }
+    - { do: typeMath, name: a, value: y, expect: { shows: "[answer] 1 2 false 1" } }
+    - { do: typeMath, name: a, value: x, expect: { shows: "[answer] 1 2 false 1" } }
+    - { do: submit, name: a, expect: { shows: "[answer] 2 1 true 1" } }
+```
+
+```yaml case
+name: a container's button submits an answer changed and changed back, and not one left as submitted
+doenetML: |
+    <section name="s" sectionWideCheckWork>
+        <answer name="a">x</answer> <answer name="b">y</answer>
+    </section>
+    <p>$a.numSubmissions $b.numSubmissions $a.justSubmitted $b.justSubmitted</p>
+expect: { shows: "[answer] [answer] 0 0 false false" }
+steps:
+    - { do: typeMath, name: a, value: x, expect: {} }
+    - { do: typeMath, name: b, value: y, expect: {} }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] 1 1 true true" } }
+    - { do: typeMath, name: a, value: z, expect: {} }
+    - { do: typeMath, name: a, value: x, expect: { shows: "[answer] [answer] 1 1 false true" } }
+    - { do: submit, name: s, expect: { shows: "[answer] [answer] 2 1 true true" } }
+expectedFailures:
+    cells:
+        ref: "#3675"
+        reason: "the adapter doesn't translate a container's check-work button"
+        fails:
+            - "after step 3 (submit): Error: the"
 ```
 
 ### answer.credit-display: `$a.creditAchieved` is shown to `displayDigitsForCreditAchieved` digits
