@@ -158,6 +158,29 @@ describe("shows", () => {
         ).toBe("[][dog][bird, cat]");
     });
 
+    it("shows a feedback's feedbackText before its children, and only its children without one", () => {
+        expect(
+            shows(
+                flat(
+                    {
+                        name: "feedback",
+                        props: { feedbackText: "Good job!" },
+                    },
+                    {
+                        name: "feedback",
+                        props: { feedbackText: "Close." },
+                        children: [{ name: "p", children: ["more"] }],
+                    },
+                    {
+                        name: "feedback",
+                        children: [{ name: "p", children: ["only"] }],
+                    },
+                    { name: "p", props: { feedbackText: "not a feedback" } },
+                ),
+            ),
+        ).toBe("Good job!Close.moreonly");
+    });
+
     it("shows a graph and an answer as one piece, with the boxes inside them after", () => {
         expect(
             shows(

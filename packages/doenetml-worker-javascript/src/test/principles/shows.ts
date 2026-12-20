@@ -24,6 +24,9 @@
  *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
  * - A box drawn inside a value, an input, a graph or an answer shows right
  *   after it, since none of them shows a box among its own content.
+ * - A `<feedback>` shows its own text, the `feedbackText` its renderer
+ *   draws before its children (a feedback made from an award's or a
+ *   choice's `feedbackText` or `feedbackCodes`), then its children.
  * - What is not drawn (hidden, a `<setup>`) shows nothing.
  * - A value sent with nothing to draw (no `latex`, `text` or `value`) is a
  *   blank, `＿`.
@@ -266,6 +269,10 @@ function renderer(flatDast: HeadlessFlatDast) {
         // The prototype's `as-list.tsx` puts `, ` between every two
         // children, whatever each draws.
         if (el.name === "asList") return el.children.map(render).join(", ");
+        // A feedback's renderer draws its `feedbackText` before its children.
+        if (el.name === "feedback" && typeof props.feedbackText === "string") {
+            return props.feedbackText + el.children.map(render).join("");
+        }
         return el.children.map(render).join("");
     }
 

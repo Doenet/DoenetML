@@ -241,7 +241,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'bindValueTo' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/choiceInput.mdx#ccf75c2fb0": {
+    "reference/choiceInput.mdx#b32cbdf077": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
     },
@@ -994,9 +994,9 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unknown-prop: component 'ans1' has no prop 'numResponses'",
     },
-    "reference/answer.mdx#3df1acec3f": {
-        ref: "#2993",
-        reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <award> in this core: nothing reads it, so the tag is made without it",
+    "reference/answer.mdx#60c21927bd": {
+        ref: "#2991",
+        reason: "cells-unknown-prop: component 'ans' has no prop 'feedbacks'",
     },
     "reference/answer.mdx#44b9083d12": {
         ref: "#2991",
@@ -1014,8 +1014,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2991",
         reason: "cells-unknown-prop: component 'ans' has no prop 'numResponses'",
     },
-    "reference/award.mdx#550e895842": {
-        ref: "#3163",
+    "reference/award.mdx#28dfaca525": {
+        ref: "#3761",
         reason: "cells-unknown-prop: component 'aw1' has no prop 'creditAchieved'",
     },
     "reference/award.mdx#5563d3bef2": {
@@ -1098,8 +1098,8 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3693",
         reason: "cells-unknown-prop: component 'c1' has no prop 'math'",
     },
-    "reference/choice.mdx#7a0c1bb3f3": {
-        ref: "#3163",
+    "reference/choice.mdx#a5d49e27b4": {
+        ref: "#3755",
         reason: "cells-unknown-prop: component 'c1' has no prop 'submitted'",
     },
     "reference/choiceInput.mdx#7e6f8c35a8": {
@@ -1896,19 +1896,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: a <…> inside an <…> (4)
     "reference/answer.mdx#5803827a7f": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
     "reference/award.mdx#d6386a438e": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
     "reference/feedback.mdx#15f46f188e": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
     "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)
