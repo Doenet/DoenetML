@@ -395,7 +395,7 @@ type is named.
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take
 a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
 takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols` and `functionSymbols`, and an
-`<answer>`'s or an `<award>`'s `splitSymbols`, take a reference), #3629 (a `<mathInput>`'s reading
+`<answer>`'s or an `<award>`'s `splitSymbols` and `parseScientificNotation`, take a reference), #3629 (a `<mathInput>`'s reading
 settings take a reference).
 
 **Cases.**

@@ -660,36 +660,50 @@ expect:
         - { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }
         - { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }
 steps:
-    - { do: typeMath, name: a, value: "x^", expect: {} }
-    - { do: typeMath, name: b, value: "x^", expect: {} }
-    - { do: typeMath, name: c, value: "x^2", expect: {} }
-    - { do: typeMath, name: d, value: "x^", expect: {} }
-    - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: {} }
-    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 1 1" } }
-    - { do: typeMath, name: a, value: "x^2", expect: {} }
-    - { do: typeMath, name: b, value: "x^2", expect: {} }
-    - { do: typeMath, name: d, value: "x^2", expect: {} }
-    - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: {} }
-    - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 1 0" } }
+    - { do: typeMath, name: a, value: "x^", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: typeMath, name: b, value: "x^", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: typeMath, name: c, value: "x^2", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: typeMath, name: d, value: "x^", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: submit, name: c, expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - do: submit
+      name: d
+      expect:
+          shows: "[answer] [answer] [answer] [answer] 0 0 1 1"
+          diagnostics:
+              - { level: warning, marks: <answer name="a">x^</answer> }
+              - { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }
+              - { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }
+    - { do: typeMath, name: a, value: "x^2", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: typeMath, name: b, value: "x^2", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: typeMath, name: d, value: "x^2", expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: <answer name="a">x^</answer> }, { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }, { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }] } }
+    - do: submit
+      name: d
+      expect:
+          shows: "[answer] [answer] [answer] [answer] 0 0 1 0"
+          diagnostics:
+              - { level: warning, marks: <answer name="a">x^</answer> }
+              - { level: warning, marks: <answer name="b" symbolicEquality>x^</answer> }
+              - { level: warning, marks: <answer name="d" matchBlanks>x^</answer> }
 expectedFailures:
     js:
         ref: "#3509"
         reason: "no warning at the missing operand"
         fails:
-            - 'after the load: no warning at "<answer name=\"a\">x^</answer>'
-            - 'after the load: no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
-            - 'after the load: no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
+            - 'no warning at "<answer name=\"a\">x^</answer>'
+            - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
+            - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
     cells:
         ref: "#3700"
         reason: "the answers are refused: cells-bad-math"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "<answer name=\"a\">x^</answer>'
-            - 'after the load: no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
-            - 'after the load: no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
+            - 'no warning at "<answer name=\"a\">x^</answer>'
+            - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
+            - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
             - 'unexpected error cells-bad-math at "<answer name=\"a\">x^</answer>'
             - 'unexpected error cells-bad-math at "<answer name=\"b\" symbolicEquality>x^</'
             - 'unexpected error cells-bad-math at "<answer name=\"d\" matchBlanks>x^</'
@@ -953,6 +967,20 @@ steps:
 ```
 
 ```yaml case
+name: membership in a set typed
+doenetML: |
+    <mathInput name="s" prefill="{1,2,3}"/>
+    <answer name="a"><mathInput name="el"/><award><when>$el elementof $s</when></award></answer>
+    <p name="cr">$a.creditAchieved</p>
+expect: { showsOf: [{ name: cr, shows: "0" }] }
+steps:
+    - { do: typeMath, name: el, value: "2", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "1" }] } }
+    - { do: typeMath, name: el, value: "4", expect: {} }
+    - { do: submit, name: a, expect: { showsOf: [{ name: cr, shows: "0" }] } }
+```
+
+```yaml case
 name: a function compared with a function
 doenetML: |
     <setup><function name="correctFunction">x^2</function><function name="userFunction">$userFormula</function></setup>
@@ -1003,6 +1031,21 @@ steps:
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) [graph: point] [answer] 0" } }
   - { do: drag, name: A, to: [-3.8, 7.1], expect: {} }
   - { do: submit, name: a, expect: { shows: "(-4.1,7.4) [graph: point] [answer] 1" } }
+```
+
+```yaml case
+name: a point constrained to a grid meets a condition where the constraint places it
+doenetML: |
+  <graph><point name="A" x="4.9" y="-1.1"><constrainToGrid/></point></graph>
+  <p><answer name="a"><award><when>$A.x = 1 and $A.y = 3</when></award></answer></p>
+  <p>$a.creditAchieved</p>
+expect: { shows: "[graph: point] [answer] 0" }
+steps:
+  - { do: submit, name: a, expect: { shows: "[graph: point] [answer] 0" } }
+  - { do: drag, name: A, to: [1.2, 2.9], expect: {} }
+  - { do: submit, name: a, expect: { shows: "[graph: point] [answer] 1" } }
+  - { do: drag, name: A, to: [1.6, 2.9], expect: {} }
+  - { do: submit, name: a, expect: { shows: "[graph: point] [answer] 0" } }
 ```
 
 ```yaml case
@@ -3838,6 +3881,34 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a math and an input written in the answer that write their own setting keep it
+doenetML: |
+    <answer name="e" splitSymbols="false"><mathInput name="mk" splitSymbols="true" /><award><math splitSymbols="true">xyz</math></award></answer>
+    <answer name="f" parseScientificNotation><mathInput name="ml" parseScientificNotation="false" /><award><math parseScientificNotation="false">4E3</math></award></answer>
+    <p>$e.creditAchieved $f.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - { do: typeMath, name: mk, value: x y z, expect: {} }
+    - { do: typeMath, name: ml, value: "4E3", expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: { shows: "[answer] [answer] 1 1" } }
+    - { do: typeMath, name: mk, value: xyz, expect: {} }
+    - { do: typeMath, name: ml, value: "4000", expect: {} }
+    - { do: submit, name: e, expect: {} }
+    - { do: submit, name: f, expect: { shows: "[answer] [answer] 1 0" } }
+expectedFailures:
+    cells:
+        ref: "#3704"
+        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own; parseScientificNotation isn't read on an answer or a <mathInput> (#2986)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"f\" parseScientificNotation>'
+            - 'unexpected error cells-unsupported-attribute at "<mathInput name=\"ml\" parseScientificNotation=\"false\" />'
+            - "after step 4 (submit): shows"
+            - "after step 8 (submit): shows"
+```
+
+```yaml case
 principle: TYPES-2.5
 name: splitSymbols written with a reference is an error, and the answer reads as without it
 doenetML: |
@@ -3853,36 +3924,114 @@ expect:
         - { level: error, marks: splitSymbols="$split" }
         - { level: error, marks: splitSymbols="$split" }
 steps:
-    - { do: typeMath, name: a, value: x y z, expect: {} }
-    - { do: typeMath, name: b, value: x y z, expect: {} }
-    - { do: typeMath, name: c, value: x y z, expect: {} }
-    - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: { shows: "[false] [answer] [answer] [answer] 1 1 1" } }
-    - { do: setBoolean, name: split, value: true, expect: {} }
-    - { do: typeMath, name: a, value: xyza, expect: {} }
-    - { do: typeMath, name: b, value: xyza, expect: {} }
-    - { do: typeMath, name: c, value: xyza, expect: {} }
-    - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: { shows: "[true] [answer] [answer] [answer] 0 0 0" } }
+    - { do: typeMath, name: a, value: x y z, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: b, value: x y z, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: c, value: x y z, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - do: submit
+      name: c
+      expect:
+          shows: "[false] [answer] [answer] [answer] 1 1 1"
+          diagnostics:
+              - { level: error, marks: splitSymbols="$split" }
+              - { level: error, marks: splitSymbols="$split" }
+              - { level: error, marks: splitSymbols="$split" }
+    - { do: setBoolean, name: split, value: true, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: a, value: xyza, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: b, value: xyza, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: c, value: xyza, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }, { level: error, marks: splitSymbols="$split" }] } }
+    - do: submit
+      name: c
+      expect:
+          shows: "[true] [answer] [answer] [answer] 0 0 0"
+          diagnostics:
+              - { level: error, marks: splitSymbols="$split" }
+              - { level: error, marks: splitSymbols="$split" }
+              - { level: error, marks: splitSymbols="$split" }
 expectedFailures:
     js:
         ref: "#3482"
         reason: "splitSymbols follows the reference, with no error"
         fails:
-            - 'after the load: no error at "splitSymbols=\"$split\"'
+            - 'no error at "splitSymbols=\"$split\"'
             - "after step 6 (submit): shows"
     cells:
         ref: "#2990"
         reason: "the answers are refused, not made without the attribute"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "splitSymbols=\"$split\"'
+            - 'no error at "splitSymbols=\"$split\"'
             - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"a\">'
             - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"b\">'
             - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"c\">'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
+```
+
+```yaml case
+principle: TYPES-2.5
+name: parseScientificNotation written with a reference, on an answer or an award, and an award's splitSymbols are errors, and each is read as without it
+doenetML: |
+    <booleanInput name="sci" prefill="true" /><booleanInput name="split" />
+    <answer parseScientificNotation="$sci" name="p">4E3</answer>
+    <answer name="q"><award parseScientificNotation="$sci">4E3</award></answer>
+    <answer name="d"><award splitSymbols="$split">xyz</award></answer>
+    <p>$p.creditAchieved $q.creditAchieved $d.creditAchieved</p>
+expect:
+    shows: "[true] [false] [answer] [answer] [answer] 0 0 0"
+    diagnostics:
+        - { level: error, marks: parseScientificNotation="$sci" }
+        - { level: error, marks: parseScientificNotation="$sci" }
+        - { level: error, marks: splitSymbols="$split" }
+steps:
+    - { do: typeMath, name: p, value: "4E3", expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: q, value: "4E3", expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: d, value: x y z, expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: submit, name: p, expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: submit, name: q, expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - do: submit
+      name: d
+      expect:
+          shows: "[true] [false] [answer] [answer] [answer] 1 1 1"
+          diagnostics:
+              - { level: error, marks: parseScientificNotation="$sci" }
+              - { level: error, marks: parseScientificNotation="$sci" }
+              - { level: error, marks: splitSymbols="$split" }
+    - { do: typeMath, name: p, value: "4000", expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: q, value: "4000", expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: typeMath, name: d, value: xyz, expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: submit, name: p, expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - { do: submit, name: q, expect: { diagnostics: [{ level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: parseScientificNotation="$sci" }, { level: error, marks: splitSymbols="$split" }] } }
+    - do: submit
+      name: d
+      expect:
+          shows: "[true] [false] [answer] [answer] [answer] 0 0 1"
+          diagnostics:
+              - { level: error, marks: parseScientificNotation="$sci" }
+              - { level: error, marks: parseScientificNotation="$sci" }
+              - { level: error, marks: splitSymbols="$split" }
+expectedFailures:
+    js:
+        ref: "#3482"
+        reason: "parseScientificNotation and an award's splitSymbols follow the reference, with no error"
+        fails:
+            - 'no error at "parseScientificNotation=\"$sci\"'
+            - 'no error at "splitSymbols=\"$split\"'
+            - "after step 6 (submit): shows"
+            - "after step 12 (submit): shows"
+    cells:
+        ref: "#3749"
+        reason: "an award's splitSymbols is refused, and parseScientificNotation isn't read on an answer (#2986) or an award"
+        fails:
+            - "after the load: shows"
+            - 'no error at "parseScientificNotation=\"$sci\"'
+            - 'no error at "splitSymbols=\"$split\"'
+            - 'unexpected error cells-unsupported-attribute at "<answer parseScientificNotation=\"$sci\" name=\"p\">'
+            - 'unexpected error cells-unsupported-attribute at "<award parseScientificNotation=\"$sci\">'
+            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
+            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateValue"
 ```
 
 ```yaml case
@@ -4061,8 +4210,8 @@ expect:
     diagnostics:
         - { level: warning, marks: credit="y" }
 steps:
-    - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: a, expect: { diagnostics: [{ level: warning, marks: credit="y" }] } }
+    - { do: submit, name: b, expect: { diagnostics: [{ level: warning, marks: credit="y" }] } }
     - do: submit
       name: c
       expect:
@@ -4074,14 +4223,13 @@ expectedFailures:
         ref: "#3733"
         reason: "no warning"
         fails:
-            - 'after the load: no warning at "credit=\"y\"'
-            - 'after step 3 (submit): no warning at "credit=\"y\"'
+            - 'no warning at "credit=\"y\"'
     cells:
         ref: "#3734"
         reason: "the answer with credit=\"y\" is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "credit=\"y\"'
+            - 'no warning at "credit=\"y\"'
             - 'unexpected error cells-bad-attribute-value at "<answer name=\"a\"><award credit=\"y\"><when>'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
@@ -4143,9 +4291,9 @@ expect:
         - { level: warning, marks: $z }
         - { level: warning, marks: credit="$z" }
 steps:
-    - { do: submit, name: a1, expect: {} }
-    - { do: submit, name: a2, expect: {} }
-    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $z }, { level: warning, marks: credit="$z" }] } }
     - do: submit
       name: a4
       expect:
@@ -4158,20 +4306,16 @@ expectedFailures:
         ref: "#3733"
         reason: "no warning at a blank credit; the type-mix warning marks the whole <boolean> (#3210)"
         fails:
-            - 'after the load: no warning at "$z'
-            - 'after the load: no warning at "credit=\"$z\"'
+            - 'no warning at "$z'
+            - 'no warning at "credit=\"$z\"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
-            - 'after step 4 (submit): no warning at "$z'
-            - 'after step 4 (submit): no warning at "credit=\"$z\"'
     cells:
         ref: "#3701"
         reason: "a blank credit is a blank, with no warning (#3734), and credit shows before any submission (#3009)"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "credit=\"$z\"'
-            - 'unexpected warning doenet-w0203 at "$z'
+            - 'no warning at "credit=\"$z\"'
             - "after step 4 (submit): shows"
-            - 'after step 4 (submit): no warning at "credit=\"$z\"'
 ```
 
 ## C. Responses and submission

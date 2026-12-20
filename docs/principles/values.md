@@ -1602,30 +1602,46 @@ expect:
         - { level: warning, marks: $n }
         - { level: warning, marks: $b }
 steps:
-    - { do: setBoolean, name: bi1, value: true, expect: {} }
-    - { do: setBoolean, name: bi2, value: true, expect: {} }
-    - { do: setBoolean, name: bi3, value: true, expect: {} }
-    - { do: setBoolean, name: bi5, value: true, expect: {} }
-    - { do: submit, name: a1, expect: {} }
-    - { do: submit, name: a2, expect: {} }
-    - { do: submit, name: a3, expect: {} }
-    - { do: submit, name: a5, expect: {} }
-    - { do: submit, name: a6, expect: { shows: "true 2 [answer] [answer] [answer] [answer] [answer] 0 0 0 1 1" } }
-    - { do: setBoolean, name: bi1, value: false, expect: {} }
-    - { do: setBoolean, name: bi2, value: false, expect: {} }
-    - { do: setBoolean, name: bi3, value: false, expect: {} }
-    - { do: setBoolean, name: bi5, value: false, expect: {} }
-    - { do: submit, name: a1, expect: {} }
-    - { do: submit, name: a2, expect: {} }
-    - { do: submit, name: a3, expect: {} }
-    - { do: submit, name: a5, expect: { shows: "true 2 [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1" } }
+    - { do: setBoolean, name: bi1, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi2, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi3, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi5, value: true, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a5, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - do: submit
+      name: a6
+      expect:
+          shows: "true 2 [answer] [answer] [answer] [answer] [answer] 0 0 0 1 1"
+          diagnostics:
+              - { level: warning, marks: $b }
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $b }
+    - { do: setBoolean, name: bi1, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi2, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi3, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: setBoolean, name: bi5, value: false, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a1, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a2, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - { do: submit, name: a3, expect: { diagnostics: [{ level: warning, marks: $b }, { level: warning, marks: $n }, { level: warning, marks: $n }, { level: warning, marks: $b }] } }
+    - do: submit
+      name: a5
+      expect:
+          shows: "true 2 [answer] [answer] [answer] [answer] [answer] 1 1 1 0 1"
+          diagnostics:
+              - { level: warning, marks: $b }
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $n }
+              - { level: warning, marks: $b }
 expectedFailures:
     js:
         ref: "#3210"
         reason: "the warnings mark the whole award, <boolean> or <when>"
         fails:
-            - 'after the load: no warning at "$b'
-            - 'after the load: no warning at "$n'
+            - 'no warning at "$b'
+            - 'no warning at "$n'
             - 'unexpected warning doenet-w0203 at "<award>$b = 1</award>'
             - 'unexpected warning doenet-w0203 at "<award>$n + 0</award>'
             - 'unexpected warning doenet-w0203 at "<boolean>$n + 0</boolean>'
@@ -1635,9 +1651,8 @@ expectedFailures:
         reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$n'
-            - 'after the load: no warning at "$b'
-            - 'unexpected warning doenet-w0203 at "$b'
+            - 'no warning at "$n'
+            - 'no warning at "$b'
             - "after step 9 (submit): shows"
             - "after step 17 (submit): shows"
 ```
@@ -1654,16 +1669,26 @@ expect:
     diagnostics:
         - { level: warning, marks: $b }
 steps:
-    - { do: setBoolean, name: bi, value: true, expect: {} }
-    - { do: submit, name: a, expect: { shows: "true [answer] 1" } }
-    - { do: setBoolean, name: bi, value: false, expect: {} }
-    - { do: submit, name: a, expect: { shows: "true [answer] 0" } }
+    - { do: setBoolean, name: bi, value: true, expect: { diagnostics: [{ level: warning, marks: $b }] } }
+    - do: submit
+      name: a
+      expect:
+          shows: "true [answer] 1"
+          diagnostics:
+              - { level: warning, marks: $b }
+    - { do: setBoolean, name: bi, value: false, expect: { diagnostics: [{ level: warning, marks: $b }] } }
+    - do: submit
+      name: a
+      expect:
+          shows: "true [answer] 0"
+          diagnostics:
+              - { level: warning, marks: $b }
 expectedFailures:
     js:
         ref: "#3565"
         reason: "a boolean compared with logic in brackets is never equal; the warning marks the whole <when> (#3210)"
         fails:
-            - 'after the load: no warning at "$b'
+            - 'no warning at "$b'
             - 'unexpected warning doenet-w0203 at "<when>$bi = not ($b = 1)</when>'
             - "after step 2 (submit): shows"
     cells:
@@ -1671,7 +1696,7 @@ expectedFailures:
         reason: "a <when> in an award of a boolean answer is refused"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$b'
+            - 'no warning at "$b'
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><booleanInput name=\"bi\"/'
             - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
 ```
