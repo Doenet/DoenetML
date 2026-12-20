@@ -509,6 +509,53 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: an index into a scalar entry of a list the DoenetML fixes is an error, and a point it writes is blank and takes no drag
+principle: point.coordinates
+doenetML: |
+    <list name="l">(1,2) 3</list>
+    <graph><point name="Q">($l[2][2], $l[2][1])</point><point name="free">(0, 0)</point></graph>
+expect:
+    shows: "(1, 2), 3 [graph]"
+    renders:
+        Q: { coords: [null, null] }
+    diagnostics:
+        - { level: error, marks: "$l[2][2]", code: doenet-w0100 }
+        - { level: error, marks: "$l[2][1]", code: doenet-w0100 }
+steps:
+    - do: drag
+      name: Q
+      to: [7, 8]
+      expect:
+          shows: "(1, 2), 3 [graph]"
+          renders:
+              Q: { coords: [null, null] }
+    - do: drag
+      name: free
+      to: [7, 8]
+      expect:
+          renders:
+              free: { coords: [7, 8] }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "no diagnostic in a point's coordinates (in a <p>, a warning w0100), not an error"
+        fails:
+            - 'after the load: no error at "$l[2][2]"'
+            - 'after the load: no error at "$l[2][1]"'
+    cells:
+        ref: "#3815"
+        reason: "the point reads (＿, 1) with no diagnostic, and a drag writes over the item, 3 becoming 8"
+        fails:
+            - "after the load: renders Q: coords"
+            - 'after the load: no error at "$l[2][2]"'
+            - 'after the load: no error at "$l[2][1]"'
+            - "after step 1 (drag): shows"
+            - "after step 1 (drag): renders Q: coords"
+            - "after a save and reload: <document>"
+            - "after a save and reload: it saves"
+```
+
 ---
 
 ## Names in copies and other documents

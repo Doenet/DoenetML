@@ -797,16 +797,17 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an empty group in for is no item
-doenetML: <setup><group name="e"/><group name="g"><point name="P">(1,0)</point><text>z</text></group></setup><p><repeat name="r" for="$e $g" valueName="d">[$d.P]</repeat></p><p>$r.numItems</p>
-expect: { shows: "[(1,0)] 1" }
+name: an empty group in for is no item, nor is a group whose composites hold nothing
+doenetML: <setup><group name="e"/><group name="none"><conditionalContent><case condition="false"><point name="P">(1,0)</point></case></conditionalContent><conditionalContent><case condition="false"><text>a</text></case></conditionalContent></group><group name="g"><point name="P">(1,0)</point><text>z</text></group></setup><p><repeat name="r" for="$e $g" valueName="d">[$d.P]</repeat></p><p>$r.numItems</p><p><repeat name="r2" for="$none $g" valueName="d">[$d.P]</repeat></p><p>$r2.numItems</p>
+expect: { shows: "[(1,0)] 1 [(1,0)] 1" }
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "a for of several references is cells-unsupported, and $d.P is cells-unknown-prop: an error box, numItems a blank"
+        reason: "a for of several references is cells-unsupported, and $d.P is cells-unknown-prop: error boxes, numItems a blank"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$e $g\"'
+            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r2\" for=\"$none $g\"'
             - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
 ```
 

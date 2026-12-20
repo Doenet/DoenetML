@@ -376,6 +376,33 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: an index into a list entry, through a repeat's value, keeps the entry's display settings
+principle: [LISTS-1.4, PROPERTIES-1.1]
+doenetML: <setup><list name="lv"><math displayDecimals="1">(1.23456, 2.34567)</math><math>(1.23456, 2.34567)</math></list></setup><p><repeat for="$lv" valueName="x"><math>$x[2]</math></repeat></p>
+expect: { shows: "2.3, 2.35" }
+expectedFailures:
+    cells:
+        ref: "#3810"
+        reason: "$x[2] loses the entry's displayDecimals: 2.35, 2.35"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a list of two repeats keeps each iteration's display settings
+principle: LISTS-1.4
+doenetML: <setup><list name="l"><math displayDigits="2">1.23456</math><math displayDigits="5">1.23456</math>1.23456</list><repeat name="r" for="$l" valueName="x"><math>$x</math></repeat><repeat name="r4" for="$l" valueName="x"><math displayDigits="4">$x</math></repeat></setup><p><list>$r $r4</list></p>
+expect: { shows: "1.2, 1.2346, 1.23, 1.235, 1.235, 1.235" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a repeat in a list is cells-no-default-prop: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-no-default-prop at "<list>$r $r4</list>"'
+```
+
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
 
 **Rule.** `hide` applies to what is drawn. A value read inside a `<math>`, `<text>`, `<number>`, an
@@ -968,7 +995,7 @@ expectedFailures:
 ```yaml case
 name: in a repeat, a number from an index past a fixed end is a blank in that iteration only
 principle: VALUES-1.3
-# Pinning: decision 8 on #3792 (a blank there; nothing said of a diagnostic, and neither core reports one)
+# Pinning: as decided on #3792 (a blank there; nothing said of a diagnostic, and neither core reports one)
 doenetML: <setup><list name="l" type="number">10 20</list></setup><p><repeatForSequence name="r" from="1" to="3" indexName="i"><number>$l[$i] + 1</number></repeatForSequence></p><p>[$r[3]][<boolean>$r[3] = $r[3]</boolean>]</p><p><repeatForSequence from="1" to="3" indexName="i"><number>$l[$i]</number></repeatForSequence></p>
 expect: { shows: "11, 21, ＿ [＿][false] 10, 20, ＿" }
 ```

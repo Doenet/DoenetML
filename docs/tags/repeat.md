@@ -1230,17 +1230,16 @@ expectedFailures:
 ```
 
 ```yaml case
-name: an index into a number item is a blank coordinate, which takes no drag, as outside a repeat
+name: an index into a number item is a blank coordinate, which takes no drag
 principle: [point.coordinates, NAMES-1.3]
 doenetML: |
     <list name="l">(1,2) 3</list>
-    <graph><repeat name="r" for="$l" valueName="x"><point name="P">($x[2], $x[1])</point></repeat><point name="Q">($l[2][2], $l[2][1])</point></graph>
+    <graph><repeat name="r" for="$l" valueName="x"><point name="P">($x[2], $x[1])</point></repeat></graph>
 expect:
     shows: "(1, 2), 3 [graph]"
     renders:
         r[1].P: { coords: [2, 1] }
         r[2].P: { coords: [null, null] }
-        Q: { coords: [null, null] }
 steps:
     - do: drag
       name: r[2].P
@@ -1249,13 +1248,6 @@ steps:
           shows: "(1, 2), 3 [graph]"
           renders:
               r[2].P: { coords: [null, null] }
-    - do: drag
-      name: Q
-      to: [7, 8]
-      expect:
-          shows: "(1, 2), 3 [graph]"
-          renders:
-              Q: { coords: [null, null] }
     - do: drag
       name: r[1].P
       to: [7, 8]
@@ -1275,12 +1267,9 @@ expectedFailures:
         fails:
             - "after the load: renders r[1].P: coords"
             - "after the load: renders r[2].P: coords"
-            - "after the load: renders Q: coords"
             - "after step 1 (drag): shows"
             - "after step 1 (drag): renders r[2].P: coords"
             - "after step 2 (drag): shows"
-            - "after step 2 (drag): renders Q: coords"
-            - "after step 3 (drag): shows"
             - "after a save and reload: <document>"
             - "after a save and reload: it saves"
 ```
