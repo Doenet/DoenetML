@@ -1283,7 +1283,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/repeatForSequence.mdx#a25c3fdab4": {
-            ref: "#3794, #3075",
+            ref: "#3794, #3798, #3075",
             reason: "$inputs[$n] is refused outside a math, and no info for the blank to or the indices past the end",
             fails: [
                 "after the load: shows",
@@ -1305,7 +1305,7 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
             ],
         },
         "reference/repeatForSequence.mdx#786699b151": {
-            ref: "#3015, #3794, #3075",
+            ref: "#3015, #3794, #3798, #3075",
             reason: "$randomPoints and $randomPoints[$n] are refused, and no info for the blank to or the index",
             fails: [
                 "after the load: shows",
