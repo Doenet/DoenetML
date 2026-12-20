@@ -332,7 +332,9 @@ describe("a math input as it is typed into (#3359)", () => {
                         args,
                     },
                     () => true,
-                ).payload[mi] as { changedState?: Record<string, unknown> }
+                ).response.payload[mi] as {
+                    changedState?: Record<string, unknown>;
+                }
             )?.changedState ?? {};
         expect(
             act("updateRawValue", { rawRendererValue: "\\frac{1}{" }),
