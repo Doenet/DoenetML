@@ -29,3 +29,23 @@ fn an_evaluation_shows_its_value_as_its_function_says() {
     assert_eq!(text(&doc, "p6"), "84.1471");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// A running sum or product shows its entries by its own display settings,
+/// as the current core's scan operators pass them to the numbers they make.
+#[test]
+fn a_running_sum_shows_its_entries_by_its_display_settings() {
+    let doc = load(
+        r#"<cumulativeSum name="s" displayDigits="5">
+             <number>1</number><number>1/4</number><number>1/9</number>
+           </cumulativeSum>
+           <cumulativeProduct name="c" displayDecimals="2">1.05 1.03 1.08</cumulativeProduct>
+           <p name="ps">$s</p><p name="pc">$c</p><p name="p3">$s[3]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "s"), "1, 1.25, 1.3611");
+    assert_eq!(text(&doc, "ps"), "1, 1.25, 1.3611");
+    assert_eq!(text(&doc, "c"), "1.05, 1.08, 1.17");
+    assert_eq!(text(&doc, "pc"), "1.05, 1.08, 1.17");
+    assert_eq!(text(&doc, "p3"), "1.3611");
+    assert_eq!(reference::check(&doc), None);
+}

@@ -140,6 +140,47 @@ describe("shows", () => {
         ).toBe("[x^2][][hi][true][]");
     });
 
+    it("shows a choice input's selected choices, in the order sent, and not its choices", () => {
+        const choiceInput = (selectedIndices: number[]) => ({
+            name: "choiceInput",
+            props: {
+                choiceTexts: ["cat", " dog ", "bird"],
+                selectedIndices,
+            },
+            children: [
+                { name: "choice", children: ["cat"] },
+                { name: "choice", children: [" dog "] },
+                { name: "choice", children: ["bird"] },
+            ],
+        });
+        expect(
+            shows(flat(choiceInput([]), choiceInput([2]), choiceInput([3, 1]))),
+        ).toBe("[][dog][bird, cat]");
+    });
+
+    it("shows a feedback's feedbackText before its children, and only its children without one", () => {
+        expect(
+            shows(
+                flat(
+                    {
+                        name: "feedback",
+                        props: { feedbackText: "Good job!" },
+                    },
+                    {
+                        name: "feedback",
+                        props: { feedbackText: "Close." },
+                        children: [{ name: "p", children: ["more"] }],
+                    },
+                    {
+                        name: "feedback",
+                        children: [{ name: "p", children: ["only"] }],
+                    },
+                    { name: "p", props: { feedbackText: "not a feedback" } },
+                ),
+            ),
+        ).toBe("Good job!Close.moreonly");
+    });
+
     it("shows a graph and an answer as one piece, with the boxes inside them after", () => {
         expect(
             shows(

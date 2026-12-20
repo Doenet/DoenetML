@@ -1,0 +1,91 @@
+//! A list is one-dimensional (LISTS-2.11): an item that would make a list
+//! of lists is an error at the item, which shows `＿`, while the rest of
+//! the list stands; a wrapper of one component is that component
+//! (LISTS-2.5).
+
+use cells_core::Document;
+use cells_core::testing::test_utils::load;
+
+fn shown(doc: &Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+/// The codes of the document's errors: the cells core's own and the
+/// current core's (`doenet-e…`).
+fn errors(doc: &Document) -> Vec<&str> {
+    doc.diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| c.starts_with("cells-") || c.starts_with("doenet-e"))
+        .collect()
+}
+
+/// A group holding a selection of several, as an item, is an error at the
+/// group; the list keeps its other items.
+#[test]
+fn a_group_holding_a_collection_is_an_error_at_the_item() {
+    let doc = load(
+        r#"<list name="l"><group><select numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></group> 3</list>"#,
+    )
+    .unwrap();
+    assert_eq!(errors(&doc), ["cells-list-of-lists"]);
+    assert_eq!(shown(&doc, "l"), "＿, 3");
+}
+
+/// A reference to a repeat of repeats is an error at the reference.
+#[test]
+fn a_reference_to_a_repeat_of_repeats_is_an_error_at_it() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2" valueName="i"><repeat for="3 4" valueName="j"><number>$i+$j</number></repeat></repeat><list name="l">$r</list>"#,
+    )
+    .unwrap();
+    assert_eq!(errors(&doc), ["cells-list-of-lists"]);
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "cells-list-of-lists")
+        .unwrap();
+    assert!(d.message.contains("`$r`"), "{}", d.message);
+    assert_eq!(shown(&doc, "l"), "＿");
+}
+
+/// A group of several is an error in a list whose `type` converts its
+/// entries, and one content item elsewhere: a sort of it beside a math is
+/// no list of lists.
+#[test]
+fn a_group_of_several_is_an_error_only_where_entries_are_converted() {
+    let typed =
+        load(r#"<list name="l" type="math"><group><math>1</math><math>x</math></group></list>"#)
+            .unwrap();
+    assert_eq!(errors(&typed), ["cells-list-of-lists"]);
+    let sort = load(r#"<sort><group><math>1</math><math>2</math></group><math>3</math></sort>"#);
+    if let Ok(doc) = sort {
+        assert!(
+            !errors(&doc).contains(&"cells-list-of-lists"),
+            "{:?}",
+            errors(&doc)
+        );
+    }
+}
+
+/// A wrapper of one input, as an item, is the input's value.
+#[test]
+fn a_wrapper_of_one_input_is_its_value() {
+    let doc = load(
+        r#"<group name="g"><mathInput name="mi" prefill="2"/></group><list name="l">$g 1</list>"#,
+    )
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(shown(&doc, "l"), "2, 1");
+}
+
+/// A reference to a repeat whose iterations each hold a `<list>` is an
+/// error at the reference (LISTS-2.11).
+#[test]
+fn a_reference_to_a_repeat_of_lists_is_an_error_at_it() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><list>$v 9</list></repeat><list>$r</list><p>c</p>"#,
+    )
+    .unwrap();
+    assert_eq!(errors(&doc), ["cells-list-of-lists"]);
+}

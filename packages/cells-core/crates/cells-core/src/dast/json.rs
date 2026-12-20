@@ -167,6 +167,7 @@ impl Item for Node {
                 // An error node's sentence, `error_type`, code and the
                 // values of its blanks (ADR 0096).
                 let mut error = false;
+                let mut source_doc: Option<u32> = None;
                 let mut message: Option<String> = None;
                 let mut error_type: Option<String> = None;
                 let mut code: Option<String> = None;
@@ -205,6 +206,7 @@ impl Item for Node {
                         }
                         "attributes" => attrs = m.next_value_seed(Seed(&mut *b, Attrs))?,
                         "children" => kids = m.next_value_seed(Seed(&mut *b, NODES))?,
+                        "source_doc" => source_doc = m.next_value::<Option<u32>>()?,
                         "message" => message = m.next_value::<Option<String>>()?,
                         "error_type" => error_type = m.next_value::<Option<String>>()?,
                         "code" => code = m.next_value::<Option<String>>()?,
@@ -231,13 +233,22 @@ impl Item for Node {
                 let id = match kind {
                     NodeKind::Element => {
                         let tag = name.unwrap_or_else(|| b.intern(""));
-                        b.element(tag, attrs, &kids)
+                        let id = b.element(tag, attrs, &kids);
+                        // Content an external reference loaded (NAMES-1.6).
+                        b.set_source_doc(id, source_doc.unwrap_or(0));
+                        id
                     }
                     NodeKind::Text => {
                         let v = value.unwrap_or_else(|| b.intern(""));
                         b.leaf(NodeKind::Text, v)
                     }
-                    NodeKind::Macro => b.macro_(path),
+                    NodeKind::Macro => {
+                        let id = b.macro_(path);
+                        // A reference in content another document gave
+                        // resolves among that document's names (NAMES-1.6).
+                        b.set_source_doc(id, source_doc.unwrap_or(0));
+                        id
+                    }
                     NodeKind::Other if function => function_macro(b, path, input),
                     NodeKind::Other => b.leaf(NodeKind::Other, StrId::new(0)),
                 };

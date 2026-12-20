@@ -248,13 +248,6 @@ expectedFailures:
 name: from outside, a name inside a component of the same name is behind it
 doenetML: <group name="y"><math name="y">1</math><math>2</math></group><p>$y</p>
 expect: { shows: 1 2 1 2 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "$y finds the outer group, but a group written bare is refused (cells-uncopyable-type)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$y"'
 ```
 
 ```yaml case
