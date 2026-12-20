@@ -1599,6 +1599,22 @@ expectedFailures:
 ```
 
 ```yaml case
+name: the next submission replaces the record, a blank response included
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer>
+    <p>$a.submittedResponse $a.creditAchieved</p>
+expect: { shows: "[answer] ＿ 0" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] x 1" } }
+    - { do: typeMath, name: mi, value: y, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] y 0" } }
+    - { do: typeMath, name: mi, value: "", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] ＿ 0" } }
+    - { do: reload, expect: { shows: "[answer] ＿ 0" } }
+```
+
+```yaml case
 name: numSubmissions, responseHasBeenSubmitted and numSubmittedResponses count submissions and what they record
 doenetML: |
     <answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = 1</when></award></answer>
@@ -2398,17 +2414,17 @@ doenetML: |
     <mathInput name="mi1"/><mathInput name="mi2"/>
     <answer handGraded name="a"><mathInput name="mj"/><textInput name="tj"/></answer>
     <answer handGraded name="b"><considerAsResponses>$mi1$mi2</considerAsResponses></answer>
-    <p>$a.creditAchieved $a.numSubmissions | $b.creditAchieved $b.numSubmissions $b.submittedResponses</p>
-expect: { shows: "[] [] [answer] [answer] 0 0 | 0 0" }
+    <p>$a.creditAchieved $a.numSubmissions | $b.creditAchieved $b.numSubmissions $b.submittedResponses.mi1 $b.submittedResponses.mi2</p>
+expect: { shows: "[] [] [answer] [answer] 0 0 | 0 0 ＿ ＿" }
 steps:
     - { do: typeMath, name: mj, value: x, expect: {} }
     - { do: typeText, name: tj, value: hello, expect: {} }
-    - { do: submit, name: a, expect: { shows: "[] [] [answer] [answer] 0 1 | 0 0" } }
+    - { do: submit, name: a, expect: { shows: "[] [] [answer] [answer] 0 1 | 0 0 ＿ ＿" } }
     - { do: typeMath, name: mi1, value: x, expect: {} }
     - { do: typeMath, name: mi2, value: a, expect: {} }
     - do: submit
       name: b
-      expect: { shows: "[x] [a] [answer] [answer] 0 1 | 0 1 x, a" }
+      expect: { shows: "[x] [a] [answer] [answer] 0 1 | 0 1 x a" }
 expectedFailures:
     cells:
         ref: "#3667"
@@ -2417,7 +2433,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"a\">'
             - 'after the load: unexpected error cells-unsupported at "<answer handGraded name=\"b\">'
-            - 'after the load: unexpected error doenet-e0102 at "$b.submittedResponses"'
             - 'after step 1 (typeMath): Error: "mj" does not resolve: notFound'
 ```
 
