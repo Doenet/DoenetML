@@ -160,6 +160,27 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
             fails: ["after step 1 (editMath): /elements/2/data/props/text"],
         },
     ],
+    [
+        "tags/answer.md: a list of points from a repeat, however many, each point a part",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused answer's error element again in a step's diff; the view doesn't",
+            fails: ["after step 1 (typeMath), its diff: /10"],
+        },
+    ],
+    [
+        "tags/answer.md: a list of points from a repeat in a repeat",
+        {
+            ref: "#3739",
+            reason: "the bridge sends the refused answer's error element again in a step's diff; the view doesn't",
+            fails: [
+                "after step 1 (typeMath), its diff: /11",
+                "after step 4 (typeMath), its diff: /11",
+                "after step 7 (typeMath), its diff: /11",
+                "after step 10 (typeMath), its diff: /11",
+            ],
+        },
+    ],
 ]);
 
 /**

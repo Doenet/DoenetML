@@ -674,8 +674,10 @@ steps:
 (`<collect componentType>`, `<dataFrame columnTypes>`), which property to read
 (`<sort sortByProp>`), whether a value is one value or a list (`<choiceInput selectMultiple>`,
 `<mathInput list>`), or how a `<math>` reads its content (`format`, `splitSymbols`,
-`functionSymbols`), and a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
-`parseScientificNotation`, `unionFromU`), is read when the document loads, before any reference. A reference there is an error at the
+`functionSymbols`), a `<mathInput>` its entry (`splitSymbols`, `functionSymbols`,
+`parseScientificNotation`, `unionFromU`), and an `<answer>` or an `<award>` its content and the
+input the answer adds (`splitSymbols`, `parseScientificNotation`), is read when the document loads,
+before any reference. A reference there is an error at the
 attribute: `type="$t"` and `componentType="$t"` are errors alike, and the tag is made without
 the attribute (DIAGNOSTICS-2.8). A type named this way is a tag name, matched exactly
 (NAMES-1.1): `type="Text"` is applied as `text` with a warning for one release, as
@@ -703,8 +705,9 @@ type is named.
 
 **Status.** Known violations: #2647 (`<collect componentType>` and `<dataFrame columnTypes>` take
 a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
-takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols` and `functionSymbols` take a
-reference), #3629 (a `<mathInput>`'s reading settings take a reference).
+takes a reference), #3482 (a `<math>`'s `format`, `splitSymbols` and `functionSymbols`, and an
+`<answer>`'s or an `<award>`'s `splitSymbols` and `parseScientificNotation`, take a reference), #3629 (a `<mathInput>`'s reading
+settings take a reference).
 
 **Cases.**
 

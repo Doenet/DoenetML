@@ -2209,7 +2209,8 @@ negation true, so `x ∈ x` is false.
 
 **Status.** Known violations: #2830 (membership and containment still read a lone value as a set
 of one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`,
-`numSignErrorsMatched` makes `x = x` false).
+`numSignErrorsMatched` makes `x = x` false), #3757 (under `matchByExactPositions` a set is
+compared in order, on both cores).
 
 **Cases.**
 
@@ -2249,6 +2250,222 @@ steps:
 name: a boolean compares sets as sets, and a lone value never as a set
 doenetML: <p><boolean>{1, 2, 2} = {2, 1}</boolean>|<boolean symbolicEquality>{1, 2, 2} = {2, 1}</boolean>|<boolean>x = {x}</boolean>|<boolean>x != {x}</boolean>|<boolean>(x) = x</boolean>|<boolean>(x) = {x}</boolean>|<boolean>[x] = x</boolean></p>
 expect: { shows: "true|false|false|true|true|false|true" }
+```
+
+```yaml case
+name: an award for a lone value isn't an award for a set of one, with or without symbolicEquality
+doenetML: |
+  <answer name="a"><mathInput prefill="HT"/><award name="a1">{HT}</award><award credit="0" name="a0">HT</award></answer>
+  <answer name="b"><mathInput prefill="{HT}"/><award name="b1">{HT}</award><award credit="0" name="b0">HT</award></answer>
+  <answer name="c" symbolicEquality><mathInput prefill="HT"/><award name="c1">{HT}</award><award credit="0" name="c0">HT</award></answer>
+  <answer name="d" symbolicEquality><mathInput prefill="{HT}"/><award name="d1">{HT}</award><award credit="0" name="d0">HT</award></answer>
+  <p>$a.creditAchieved $a1 $a0|$b.creditAchieved $b1 $b0|$c.creditAchieved $c1 $c0|$d.creditAchieved $d1 $d0</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 false false|0 false false|0 false false|0 false false" }
+steps:
+  - { do: submit, name: a, expect: {} }
+  - { do: submit, name: b, expect: {} }
+  - { do: submit, name: c, expect: {} }
+  - do: submit
+    name: d
+    expect: { shows: "[answer] [answer] [answer] [answer] 0 false true|1 true false|0 false true|1 true false" }
+expectedFailures:
+    cells:
+        ref: "#3718"
+        reason: "an award with credit=\"0\" that the response matches isn't awarded"
+        fails:
+            - "after step 4 (submit): shows"
+```
+
+```yaml case
+name: brackets only group, and a lone value never matches a set, under symbolicEquality too
+doenetML: |
+  <answer name="a"><mathInput prefill="[x]"/>x</answer>
+  <answer name="b"><mathInput prefill="⟨x⟩"/>x</answer>
+  <answer name="c" symbolicEquality><mathInput prefill="x"/>x</answer>
+  <answer name="d" symbolicEquality><mathInput prefill="(x)"/>x</answer>
+  <answer name="e" symbolicEquality><mathInput prefill="[x]"/>x</answer>
+  <answer name="f" symbolicEquality><mathInput prefill="⟨x⟩"/>x</answer>
+  <answer name="g" symbolicEquality><mathInput prefill="{x}"/>x</answer>
+  <answer name="h" symbolicEquality><mathInput prefill="x"/>{x}</answer>
+  <answer name="i" symbolicEquality><mathInput prefill="[x]"/>{x}</answer>
+  <answer name="j" symbolicEquality><mathInput prefill="{x}"/>{x}</answer>
+  <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved $h.creditAchieved $i.creditAchieved $j.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0 0 0" }
+steps:
+  - { do: submit, name: a, expect: {} }
+  - { do: submit, name: b, expect: {} }
+  - { do: submit, name: c, expect: {} }
+  - { do: submit, name: d, expect: {} }
+  - { do: submit, name: e, expect: {} }
+  - { do: submit, name: f, expect: {} }
+  - { do: submit, name: g, expect: {} }
+  - { do: submit, name: h, expect: {} }
+  - { do: submit, name: i, expect: {} }
+  - do: submit
+    name: j
+    expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 1 1 0 0 0 1" }
+```
+
+```yaml case
+name: a lone value gets no partial credit against a set, and a set in a when doesn't match it
+doenetML: |
+  <answer name="a" matchPartial><mathInput prefill="x"/>{x, y}</answer>
+  <answer name="b" matchPartial><mathInput prefill="{x}"/>{x, y}</answer>
+  <answer name="c" matchPartial><mathInput prefill="{y,x}"/>{x, y}</answer>
+  <answer name="d" matchPartial symbolicEquality><mathInput prefill="x"/>{x, y}</answer>
+  <answer name="e" matchPartial symbolicEquality><mathInput prefill="{x}"/>{x, y}</answer>
+  <answer name="f" matchPartial symbolicEquality><mathInput prefill="{y,x}"/>{x, y}</answer>
+  <answer name="g"><mathInput name="mg" prefill="HT"/><award><when>$mg = {HT}</when></award></answer>
+  <answer name="h"><mathInput name="mh" prefill="{HT}"/><award><when>$mh = {HT}</when></award></answer>
+  <answer name="i" symbolicEquality><mathInput name="mi" prefill="HT"/><award><when>$mi = {HT}</when></award></answer>
+  <answer name="j" symbolicEquality><mathInput name="mj" prefill="{HT}"/><award><when>$mj = {HT}</when></award></answer>
+  <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved $g.creditAchieved $h.creditAchieved $i.creditAchieved $j.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0 0 0 0 0" }
+steps:
+  - { do: submit, name: a, expect: {} }
+  - { do: submit, name: b, expect: {} }
+  - { do: submit, name: c, expect: {} }
+  - { do: submit, name: d, expect: {} }
+  - { do: submit, name: e, expect: {} }
+  - { do: submit, name: f, expect: {} }
+  - { do: submit, name: g, expect: {} }
+  - { do: submit, name: h, expect: {} }
+  - { do: submit, name: i, expect: {} }
+  - do: submit
+    name: j
+    expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0.5 1 0 0.5 1 0 1 0 1" }
+```
+
+```yaml case
+name: repeated elements count only under symbolicEquality, in the award and the response
+doenetML: |
+  <answer name="a"><mathInput prefill="{TH,HT}"/>{HT, TH}</answer>
+  <answer name="b"><mathInput prefill="{HT,TH,TH}"/>{HT, TH}</answer>
+  <answer name="c"><mathInput prefill="{HT}"/>{HT, TH}</answer>
+  <answer name="d"><mathInput prefill="{2,1,1,2}"/>{1, 2, 2}</answer>
+  <answer name="e"><mathInput prefill="{1}"/>{1, 2, 2}</answer>
+  <answer name="f" symbolicEquality><mathInput prefill="{TH,HT}"/>{HT, TH}</answer>
+  <answer name="g" symbolicEquality><mathInput prefill="{HT,TH,TH}"/>{HT, TH}</answer>
+  <answer name="h" symbolicEquality><mathInput prefill="{HT,HT}"/>{HT, TH}</answer>
+  <answer name="i" symbolicEquality><mathInput prefill="{2,2,1}"/>{1, 2, 2}</answer>
+  <answer name="j" symbolicEquality><mathInput prefill="{1,2}"/>{1, 2, 2}</answer>
+  <answer name="k" symbolicEquality><mathInput prefill="{1,2,2,2}"/>{1, 2, 2}</answer>
+  <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved|$f.creditAchieved $g.creditAchieved $h.creditAchieved $i.creditAchieved $j.creditAchieved $k.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0|0 0 0 0 0 0" }
+steps:
+  - { do: submit, name: a, expect: {} }
+  - { do: submit, name: b, expect: {} }
+  - { do: submit, name: c, expect: {} }
+  - { do: submit, name: d, expect: {} }
+  - { do: submit, name: e, expect: {} }
+  - { do: submit, name: f, expect: {} }
+  - { do: submit, name: g, expect: {} }
+  - { do: submit, name: h, expect: {} }
+  - { do: submit, name: i, expect: {} }
+  - { do: submit, name: j, expect: {} }
+  - do: submit
+    name: k
+    expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 1 1 1 0|1 0 0 1 0 0" }
+```
+
+```yaml case
+name: under symbolicEquality repeated elements count in partial credit, and after simplifying
+doenetML: |
+  <answer name="a" matchPartial symbolicEquality><mathInput prefill="{2,1,2}"/>{1, 2, 2}</answer>
+  <answer name="b" matchPartial symbolicEquality><mathInput prefill="{1,2}"/>{1, 2, 2}</answer>
+  <answer name="c" matchPartial symbolicEquality><mathInput prefill="{1,1,2,2}"/>{1, 2, 2}</answer>
+  <answer name="d" matchPartial symbolicEquality><mathInput prefill="{2,2,2,2}"/>{1, 2, 2}</answer>
+  <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+  <p><boolean symbolicEquality simplifyOnCompare="full">{2, 1+1} = {2}</boolean>|<boolean symbolicEquality simplifyOnCompare="full">{2, 1+1} = {2, 2}</boolean>|<boolean symbolicEquality>{1, 2, 2} = {2, 1, 2}</boolean>|<boolean>{1, 2, 2} != {2, 1}</boolean>|<boolean symbolicEquality>{1, 2, 2} != {2, 1}</boolean></p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0 false|true|true|false|true" }
+steps:
+  - { do: submit, name: a, expect: {} }
+  - { do: submit, name: b, expect: {} }
+  - { do: submit, name: c, expect: {} }
+  - do: submit
+    name: d
+    expect:
+        shows: "[answer] [answer] [answer] [answer] 1 0.667 0.75 0.5 false|true|true|false|true"
+        references:
+            - { ref: $b.creditAchieved, value: 0.6666666666666666 }
+```
+
+```yaml case
+name: matched blanks in a set count as often as written under symbolicEquality
+principle: VALUES-1.3
+doenetML: |
+  <answer name="a" matchBlanks><mathInput prefill="{x,}"/>{x, ()}</answer>
+  <answer name="b" matchBlanks><mathInput prefill="{x,,}"/>{x, ()}</answer>
+  <answer name="c" matchBlanks symbolicEquality><mathInput prefill="{x,}"/>{x, ()}</answer>
+  <answer name="d" matchBlanks symbolicEquality><mathInput prefill="{x,,}"/>{x, ()}</answer>
+  <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" }
+steps:
+  - { do: submit, name: a, expect: {} }
+  - { do: submit, name: b, expect: {} }
+  - { do: submit, name: c, expect: {} }
+  - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 1 1 1 0" } }
+expectedFailures:
+    cells:
+        ref: "#3700"
+        reason: "empty brackets written in an answer's content are an error, and the answer isn't made"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-bad-math at "<answer name=\"a\" matchBlanks>'
+            - 'unexpected error cells-bad-math at "<answer name=\"b\" matchBlanks>'
+            - 'unexpected error cells-bad-math at "<answer name=\"c\" matchBlanks symbolicEquality>'
+            - 'unexpected error cells-bad-math at "<answer name=\"d\" matchBlanks symbolicEquality>'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: a lone value never equals a set in a boolean, in a set or a tuple either
+doenetML: |
+  <p><boolean>{x} = {x}</boolean>|<boolean>{x} = x</boolean>|<boolean symbolicEquality>x = {x}</boolean>|<boolean>{{x}} = {x}</boolean>|<boolean>{{x}, {x}} = {{x}}</boolean>|<boolean>({1, 2}, 3) = ({2, 1}, 3)</boolean>|<boolean>(1, 3) = ({1}, 3)</boolean>|<boolean>{1} = [[1]]</boolean></p>
+expect: { shows: "true|false|false|false|true|true|false|false" }
+```
+
+```yaml case
+name: membership and containment compare a set's elements as equality does, and need a set
+doenetML: |
+  <p><boolean>x elementof {{x}, y}</boolean>|<boolean>x notelementof {{x}, y}</boolean>|<boolean symbolicEquality>x elementof {{x}, y}</boolean>|<boolean>{x} subset {{x}, y}</boolean>|<boolean>{{x}} subset {x, y}</boolean>|<boolean>{x} elementof {{x}, y}</boolean>|<boolean>x elementof x</boolean>|<boolean>x subset {x, y}</boolean></p>
+expect: { shows: "false|true|false|false|false|true|false|false" }
+expectedFailures:
+    js:
+        ref: "#2830"
+        reason: "a lone value on the right of ∈, or the left of ⊂, is read as a set of one: x ∈ x and x ⊂ {x, y} are true"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: a set with a blank element is compared by value, its blank equal to nothing
+principle: VALUES-1.3
+doenetML: |
+  <answer name="a"><mathInput prefill="{x,}"/>{x}</answer>
+  <answer name="b"><mathInput prefill="{x,x,}"/>{x}</answer>
+  <answer name="c" matchPartial><mathInput prefill="{x,}"/>{x, y}</answer>
+  <answer name="d" matchPartial><mathInput prefill="{,}"/>{x, y}</answer>
+  <answer name="e" matchBlanks><mathInput prefill="{,x}"/>{x, ()}</answer>
+  <answer name="f" symbolicEquality><mathInput prefill="{x,}"/>{x, y}</answer>
+  <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved $e.creditAchieved $f.creditAchieved</p>
+expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 0" }
+steps:
+  - { do: submit, name: a, expect: {} }
+  - { do: submit, name: b, expect: {} }
+  - { do: submit, name: c, expect: {} }
+  - { do: submit, name: d, expect: {} }
+  - { do: submit, name: e, expect: {} }
+  - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] 0 0 0.5 0 1 0" } }
+expectedFailures:
+    cells:
+        ref: "#3700"
+        reason: "empty brackets written in an answer's content are an error; a blank in a prefill is a warning (#3557)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected warning cells-bad-math at "<mathInput prefill='
+            - 'unexpected error cells-bad-math at "<answer name=\"e\" matchBlanks>'
+            - "after step 5 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### ANSWERS-1.7: an answer's `<label>` labels its one written input
