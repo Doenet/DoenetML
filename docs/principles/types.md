@@ -85,8 +85,9 @@ REFERENCES-2.2 types parts: a bare `$y` is y's tag, a list's entry its entry typ
 inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 - A selectable type (`<select>`, `<selectFromSequence>`, a `<slider>`'s `value` and `items`,
   `<animateFromSequence>`'s `value`) is typed by its `type`.
-- A `<choiceInput>`'s values are maths when every choice holds one `<math>`, and texts otherwise,
-  also when a `<repeat>` makes the choices.
+- A `<choiceInput>`'s values are maths when every choice holds one math and nothing else, not even
+  space around it: a `<math>`, a `<number>`, or one written in LaTeX, an `<m>`, `<me>` or `<men>`
+  (#3723). They are texts otherwise. Either way, also when a `<repeat>` makes the choices.
 - A property made into points or vectors (`$c.center`, `$pl.vertices[2]`, `$v.displacement`) has
   that type: a point or a vector, not a math.
 - A property whose type would follow its value is not a property: `$g.grid` of a `<graph>` names
@@ -107,7 +108,8 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 **Related.** TYPES-1.1, TYPES-2.2, TYPES-2.6, REFERENCES-2.2, CHOICES-1.5, LISTS-2.5.
 
 **Status.** Known violations: #2646 (`<text extend="$pl.vertices"/>` of all a polyline's vertices
-is an empty text with no error).
+is an empty text with no error; the values of a choice input whose math choices a `<repeat>` makes
+are `e0091`).
 
 **Cases.**
 
@@ -154,6 +156,112 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$g.grid"'
+```
+
+```yaml case
+name: a choice input whose choices each hold one math, a <math>, an <m>, an <me> or an <men>, has math values
+doenetML: |
+    <choiceInput name="ci"><choice><math>x + x</math></choice><choice><m>y+y</m></choice><choice><me>z+z</me></choice><choice><men>u+u</men></choice></choiceInput>
+    <p name="p">$ci|<math extend="$ci" simplify/></p>
+expect:
+    shows: "[] ＿|＿"
+steps:
+    - do: choose
+      name: ci
+      index: 2
+      expect: { showsOf: [{ name: p, shows: "y + y|2 y" }] }
+    - do: choose
+      name: ci
+      index: 3
+      expect: { showsOf: [{ name: p, shows: "z + z|2 z" }] }
+    - do: choose
+      name: ci
+      index: 4
+      expect: { showsOf: [{ name: p, shows: "u + u|2 u" }] }
+expectedFailures:
+    cells:
+        ref: "#3723"
+        reason: "a choice holding an <m> or <me> has no value, and the math made from a choice input isn't simplified"
+        fails:
+            - "after the load: shows"
+            - "after step 1 (choose): p shows"
+            - "after step 2 (choose): p shows"
+            - "after step 3 (choose): p shows"
+```
+
+```yaml case
+name: a text choice a repeat makes gives the choice input text values, decided at load
+doenetML: |
+    <choiceInput name="b"><choice><math>(1, 2)</math></choice><repeat for="1" valueName="v"><choice>cat $v</choice></repeat></choiceInput>
+    <point extend="$b.selectedValue"/>
+expect:
+    shows: "[] ⟦e0065⟧"
+    diagnostics:
+        - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
+steps:
+    - do: choose
+      name: b
+      index: 1
+      expect:
+          shows: "[(1, 2)] ⟦e0065⟧"
+          diagnostics:
+              - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
+expectedFailures:
+    cells:
+        ref: "#3694"
+        reason: "a repeat among the choices is an error, and there is no choice input"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
+            - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
+```
+
+```yaml case
+name: math choices a repeat makes give the choice input math values, decided at load
+doenetML: |
+    <choiceInput name="b"><repeat for="1 2" valueName="v"><choice><math>($v, 2)</math></choice></repeat></choiceInput>
+    <point extend="$b.selectedValue"/>
+expect:
+    shows: "[]"
+steps:
+    - do: choose
+      name: b
+      index: 2
+      expect: { shows: "[(2, 2)] (2, 2)" }
+expectedFailures:
+    js:
+        ref: "#2646"
+        reason: "the type isn't read through the repeat (the issue's item 5): e0091 at the point"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
+            - "after step 1 (choose): shows"
+            - 'after step 1 (choose): unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
+    cells:
+        ref: "#3694"
+        reason: "a repeat among the choices is an error, and there is no choice input"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
+            - 'after the load: unexpected error cells-boxed-referent at "<point extend=\"$b.selectedValue\"/>"'
+            - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
+```
+
+```yaml case
+name: a choice holding a number is a math choice, and one with space around its math a text choice
+doenetML: |
+    <choiceInput name="a"><choice><number>1</number></choice><choice><math>(3,4)</math></choice></choiceInput>
+    <choiceInput name="b"><choice> <math>(1,2)</math> </choice><choice><math>(3,4)</math></choice></choiceInput>
+    <point extend="$a.selectedValue"/><point extend="$b.selectedValue"/>
+expect:
+    diagnostics:
+        - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
+expectedFailures:
+    cells:
+        ref: "#3731"
+        reason: "the choice input's values are texts: a point made from them is an error"
+        fails:
+            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load

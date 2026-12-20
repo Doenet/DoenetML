@@ -55,7 +55,7 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 
 **Status.** Known violations: #3014 (the cells core fires on an edit not entered, and more than once
 for an entry); #3632 (the JavaScript core fires when a boolean input is set to
-the value it has).
+the value it has); #3726 (both cores fire when a choice input is given the choice it has).
 
 **Cases.**
 
@@ -364,6 +364,39 @@ expectedFailures:
             - 'after step 4 (setBoolean): no info at "<updateValue name=\"uv\" target=\"$n\"'
             - 'after step 4 (setBoolean): unexpected error doenet-w0104 at "$n"'
             - 'after step 4 (setBoolean): unexpected warning doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\"'
+```
+
+```yaml case
+name: triggerWith naming a choice input fires each time the reader chooses, not when the choice it has is chosen again
+doenetML: |
+    <choiceInput name="ci"><choice>red</choice><choice>orange</choice><choice>blue</choice></choiceInput>
+    <text name="t"></text>
+    <updateValue triggerWith="$ci" target="$t" newValue="$t $ci" type="text"/>
+expect: { shows: "[]" }
+steps:
+    - do: choose
+      name: ci
+      text: orange
+      expect: { shows: "[orange] orange" }
+    - do: choose
+      name: ci
+      text: red
+      expect: { shows: "[red] orange red" }
+    - do: choose
+      name: ci
+      text: red
+      expect: { shows: "[red] orange red" }
+expectedFailures:
+    js:
+        ref: "#3726"
+        reason: "choosing the choice it has fires the trigger"
+        fails:
+            - "after step 3 (choose): shows"
+    cells:
+        ref: "#3726"
+        reason: "choosing the choice it has fires the trigger"
+        fails:
+            - "after step 3 (choose): shows"
 ```
 
 ### ACTIONS-1.2: `newValue` is evaluated when the action runs, and changes its target as an input would
@@ -759,11 +792,11 @@ expect: { shows: "[] ＿" }
 steps:
     - do: click
       name: uv
-      expect: { shows: "[] b" }
+      expect: { shows: "[b] b" }
     - do: click
       name: uv2
       expect:
-          shows: "[] b"
+          shows: "[b] b"
           diagnostics:
               - { level: warning, marks: <updateValue name="uv2" target="$ci" newValue="c"/> }
 expectedFailures:

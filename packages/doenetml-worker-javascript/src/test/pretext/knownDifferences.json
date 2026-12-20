@@ -512,10 +512,16 @@
     "reference/choice.mdx#0e97547002": {
         "first": "<ol>"
     },
+    "reference/choice.mdx#27deb487d7": {
+        "first": "<ol>"
+    },
     "reference/choice.mdx#3c7f5483e4": {
         "first": "<ol>"
     },
-    "reference/choice.mdx#52ffa6651b": {
+    "reference/choice.mdx#575db8e99e": {
+        "first": "<ol>"
+    },
+    "reference/choice.mdx#5f3026e50a": {
         "first": "<ol>"
     },
     "reference/choice.mdx#7a0c1bb3f3": {
@@ -524,19 +530,19 @@
     "reference/choice.mdx#8dff75d80c": {
         "first": "<ol>"
     },
-    "reference/choice.mdx#8ea821045d": {
+    "reference/choice.mdx#982a57dbc9": {
         "first": "<ol>"
     },
-    "reference/choice.mdx#a36664c0ff": {
+    "reference/choice.mdx#ed0e782467": {
         "first": "<ol>"
     },
-    "reference/choice.mdx#e2037dc27b": {
+    "reference/choice.mdx#ee37ff19cb": {
         "first": "<ol>"
     },
-    "reference/choice.mdx#f78902351d": {
-        "first": "<ol>"
+    "reference/choiceInput.mdx#342e344ce8": {
+        "first": "<p>"
     },
-    "reference/choiceInput.mdx#613e33c687": {
+    "reference/choiceInput.mdx#463bb80c2a": {
         "first": "<p>"
     },
     "reference/choiceInput.mdx#7e027f2b58": {
@@ -548,14 +554,11 @@
     "reference/choiceInput.mdx#8208a0cb40": {
         "first": "<text>"
     },
-    "reference/choiceInput.mdx#8787b78aa0": {
-        "first": "<p>"
-    },
-    "reference/choiceInput.mdx#aa76e1f397": {
-        "first": "<p>"
-    },
     "reference/choiceInput.mdx#ba2d7289b9": {
         "first": "<m>"
+    },
+    "reference/choiceInput.mdx#cc7932e804": {
+        "first": "<p>"
     },
     "reference/choiceInput.mdx#ccf75c2fb0": {
         "first": "<li>"

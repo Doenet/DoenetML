@@ -3046,6 +3046,29 @@ expectedFailures:
             - 'after the load: no error at "<choice extend=\"$c\"/>"'
 ```
 
+```yaml case
+name: a copied choice is a choice of the input it is copied into, chosen there and not in its source's
+doenetML: |
+    <setup><choice name="cat0">cat</choice></setup>
+    <choiceInput name="ci1"><choice copy="$cat0" name="cat1"/><choice name="dog1">dog</choice></choiceInput>
+    <choiceInput name="ci2"><choice copy="$cat1" name="cat2"/><choice copy="$dog1" name="dog2"/><choice>monkey</choice></choiceInput>
+    <p name="p">$cat0.selected $cat1.selected $cat2.selected $dog1.selected $dog2.selected</p>
+expect: { shows: "[] [] false false false false false" }
+steps:
+    - do: choose
+      name: ci1
+      text: cat
+      expect: { shows: "[cat] [] false true false false false" }
+    - do: choose
+      name: ci2
+      text: dog
+      expect: { shows: "[cat] [dog] false true false false true" }
+    - do: choose
+      name: ci2
+      text: cat
+      expect: { shows: "[cat] [cat] false true true false false" }
+```
+
 ---
 
 ## Tier 3
