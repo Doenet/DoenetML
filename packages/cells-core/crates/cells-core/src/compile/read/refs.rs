@@ -1254,6 +1254,20 @@ impl<'a> SourceReader<'a> {
                     ));
                     continue;
                 }
+                // `$l[k].hide`: a property of an entry the author wrote as
+                // a component, at a literal place among the list's
+                // children, is that component's (LISTS-1.5).
+                if prop.is_none()
+                    && i + 1 < parts.len()
+                    && let Some(kids) = self.authored_entries(cur_t, e)
+                    && let Some(k) = self
+                        .plan_index(ar, t, scope, expr, display)?
+                        .entry_in(kids.len())
+                {
+                    steps.push(Step::Elem(kids[k - 1]));
+                    at = At::Elem(kids[k - 1]);
+                    continue;
+                }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
@@ -1871,6 +1885,28 @@ impl<'a> SourceReader<'a> {
         // names references use is sealing's to gather (ADR 0031).
         let id = self.names().id(name).expect("a name a branch carries");
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
+    }
+
+    /// The children of value list `e` of template `t`, when they are every
+    /// one a component written in it, an entry each: what `$l[k].prop`
+    /// reads a property of, at a literal place `k` (LISTS-1.5). None for a
+    /// list with text or references among its children, whose entries are
+    /// no components.
+    fn authored_entries(&self, t: TemplateId, e: ElemId) -> Option<Vec<ElemId>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let ty = el.component_type;
+        if ty.default_sel() != Some(PropSel::At(PropAt::List)) || ty.list_width() != 1 {
+            return None;
+        }
+        let mut kids = Vec::new();
+        for c in &el.children {
+            match c {
+                Child::Elem(x) => kids.push(*x),
+                Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        (!kids.is_empty()).then_some(kids)
     }
 
     /// What interface path `path` of choice `cid` names in the first
