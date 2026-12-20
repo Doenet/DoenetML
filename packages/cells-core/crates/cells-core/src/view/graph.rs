@@ -421,7 +421,11 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ]);
     }
     let decimals = r.doc.attr_through(c, "displayDecimals");
-    let in_degrees = flag(r.doc, c, "inDegrees");
+    // Read through a reference, so `$a` shows as its angle does.
+    let in_degrees = r
+        .doc
+        .attr_through(c, "inDegrees")
+        .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
     let expr_prop = if in_degrees {
         "degreesExpr"
     } else {

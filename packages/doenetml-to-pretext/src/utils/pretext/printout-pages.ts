@@ -23,6 +23,7 @@ import {
     documentElement,
     elementOf,
     makeDocumentPrintout,
+    mutableProps,
     propsOf,
 } from "./writing-space";
 import { wrapRuns } from "./loose-text";
@@ -41,6 +42,13 @@ const LIST_ITEM_PROBLEMS = new Set(["problem", "exercise"]);
  * those pages. `flatDast` is mutated in place. A document with no page is left as it was.
  */
 export function arrangePrintoutPages(flatDast: FlatDastRoot) {
+    // The core API sends a page as a `div` that says it is one (on screen
+    // it is a block); the current core sends a `page`.
+    for (const element of flatDast.elements) {
+        if (element?.name === "div" && propsOf(element).page === true) {
+            element.name = "page";
+        }
+    }
     const pages = flatDast.elements.filter(
         (element): element is FlatDastElement => element?.name === "page",
     );
@@ -49,6 +57,17 @@ export function arrangePrintoutPages(flatDast: FlatDastRoot) {
     }
 
     const container = documentElement(flatDast) ?? flatDast;
+    // Which problems are items of a list, decided before the lists are
+    // dissolved below.
+    const parentsBefore = buildParentMap(flatDast);
+    const listItems = new Set(
+        flatDast.elements.filter(
+            (element): element is FlatDastElement =>
+                element != null &&
+                LIST_ITEM_PROBLEMS.has(kindOf(element)) &&
+                isListItem(element, parentsBefore),
+        ),
+    );
 
     // Dissolve, from the top down, every container that stands between the document and a
     // page, until none is left.
@@ -60,7 +79,7 @@ export function arrangePrintoutPages(flatDast: FlatDastRoot) {
             const element = elementOf(child, flatDast);
             if (
                 element &&
-                DISSOLVABLE.has(element.name) &&
+                DISSOLVABLE.has(kindOf(element)) &&
                 containsPage(element, flatDast)
             ) {
                 // A list's title heads the list, which is gone; its items stand on their
@@ -102,11 +121,14 @@ export function arrangePrintoutPages(flatDast: FlatDastRoot) {
     for (const element of flatDast.elements) {
         if (
             element &&
-            LIST_ITEM_PROBLEMS.has(element.name) &&
-            propsOf(element).isListItem === true &&
+            listItems.has(element) &&
             !hasListAncestor(element, parents)
         ) {
-            element.name = "exercise";
+            if (element.name === "division") {
+                mutableProps(element).divisionType = "exercise";
+            } else {
+                element.name = "exercise";
+            }
         }
     }
 
@@ -130,7 +152,8 @@ function containsPage(
         return (
             inner !== undefined &&
             (inner.name === "page" ||
-                (DISSOLVABLE.has(inner.name) && containsPage(inner, flatDast)))
+                (DISSOLVABLE.has(kindOf(inner)) &&
+                    containsPage(inner, flatDast)))
         );
     });
 }
@@ -144,9 +167,34 @@ function hasListAncestor(
         current;
         current = parents.get(current.data.id)
     ) {
-        if (LISTS.has(current.name)) {
+        if (LISTS.has(kindOf(current))) {
             return true;
         }
     }
     return false;
+}
+
+/**
+ * What `element` is: its name, or for a division as the core API sends one
+ * (a `<problems>`, a `<problem>`, a `<section>`, ...) its `divisionType`.
+ * The current core sends a list of problems as its own element.
+ */
+function kindOf(element: FlatDastElement): string {
+    const type = propsOf(element).divisionType;
+    return element.name === "division" && typeof type === "string"
+        ? type
+        : element.name;
+}
+
+/**
+ * Whether a problem is an item of a list: as the current core says
+ * (`isListItem`), or, for the core API's, which does not say, one with a
+ * list around it.
+ */
+function isListItem(
+    element: FlatDastElement,
+    parents: Map<number, FlatDastElement>,
+): boolean {
+    const own = propsOf(element).isListItem;
+    return typeof own === "boolean" ? own : hasListAncestor(element, parents);
 }

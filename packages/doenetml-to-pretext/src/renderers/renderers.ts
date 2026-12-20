@@ -152,6 +152,9 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     // An action with nothing to print. The core API sends it as an
     // element (for its writable props); the current core sends nothing.
     animateFromSequence: OmitElementConverter,
+    // Placeholder text: its items, as the current core prints the text it
+    // generates in its place.
+    lorem: { component: PretextComponent.Lorem, passthroughChildren: true },
     pluralize: showAttrOnly("text"),
     hasSameFactoring: {
         component: PretextComponent.Boolean,

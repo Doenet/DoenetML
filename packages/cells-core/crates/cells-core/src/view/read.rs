@@ -248,21 +248,53 @@ pub(crate) fn governed_by_cascade(doc: &Document, c: CompIdx) -> bool {
         || shown_parent(doc, c).is_some_and(|p| is_tag(doc, p, "cascade"))
 }
 
+/// The row of the list a copy of a list copies that row `c` of the copy
+/// stands at the place of: the referent's component child at `c`'s place
+/// among the copy's, when `c`'s parent is a copy of its own type (as the
+/// bridge's `copiedRow` reads it).
+fn copied_row(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let p = doc.parent(c)?;
+    let rp = doc.components.referent(p)?;
+    if doc.component_type(rp) != doc.component_type(p) {
+        return None;
+    }
+    let comps = |x: CompIdx| {
+        doc.children(x)
+            .filter_map(|ch| match ch {
+                Child::Component(k) => Some(k),
+                Child::Text(_) => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let at = comps(p).iter().position(|&k| k == c)?;
+    let source = *comps(rp).get(at)?;
+    (source != c).then_some(source)
+}
+
 /// Whether `c` is hidden by its `hide`: the nearest of it and its
 /// referents whose `hide` cell is given (not NaN) says, so an extend of a
 /// hidden value is hidden unless it says `hide="false"` (ADR 0071); one
 /// made from its referent's value, of another type, is shown wherever it
-/// is (INHERITANCE-1.5). A collect's copy is hidden as the collect's
-/// `hide` says, when given.
+/// is (INHERITANCE-1.5). A collect's copy is hidden when the collect's
+/// `hide` is true; its `hide="false"` doesn't reveal a hidden source
+/// (INHERITANCE-1.5).
 pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let doc = r.doc;
     if let Some(p) = doc.parent(c)
         && is_tag(doc, p, "collect")
     {
         let v = r.num(p, "hide");
-        if !v.is_nan() {
-            return v != 0.0;
+        if !v.is_nan() && v != 0.0 {
+            return true;
         }
+    }
+    // A row a copy of a list made, with no `hide` of its own, is hidden as
+    // the copied list's row at its place is (LISTS-1.5): a reference to
+    // the list keeps a hidden entry hidden.
+    if r.prop_cell(c, "hide").is_none()
+        && let Some(source) = copied_row(doc, c)
+    {
+        return hidden_by_hide(r, source);
     }
     let mut k = Some(c);
     while let Some(at) = k {

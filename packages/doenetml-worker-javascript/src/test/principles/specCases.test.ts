@@ -180,6 +180,59 @@ describe("Spec-file cases", () => {
         ).eqls(["principle is not an id or a list of ids"]);
     });
 
+    it("refuses a choose step that doesn't say what it chooses", () => {
+        const choose = (step: Record<string, unknown>) =>
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: "choose", name: "ci", ...step, expect: {} }],
+            });
+        expect(choose({ text: "dog" })).eqls([]);
+        expect(choose({ text: ["dog", "cat"] })).eqls([]);
+        expect(choose({ text: [] })).eqls([]);
+        expect(choose({ index: 2 })).eqls([]);
+        expect(choose({ index: [1, 3] })).eqls([]);
+        expect(choose({})).eqls([
+            "step 1 (choose) chooses by text or by index: give one of them",
+        ]);
+        expect(choose({ text: "dog", index: 2 })).eqls([
+            "step 1 (choose) chooses by text or by index: give one of them",
+        ]);
+        expect(choose({ text: 2 })).eqls([
+            "step 1 (choose): text is not a text or a list of texts (quote a number)",
+        ]);
+        for (const index of [0, 1.5, "2", [1, 0]]) {
+            expect(choose({ index })).eqls([
+                "step 1 (choose): index is not a whole number from 1, or a list of them",
+            ]);
+        }
+        expect(
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [{ do: "choose", text: "dog", expect: {} }],
+            }),
+        ).eqls(["step 1 (choose) has no name"]);
+        expect(
+            caseProblems({
+                name: "x",
+                doenetML: "",
+                expect: {},
+                steps: [
+                    {
+                        do: "typeText",
+                        name: "t",
+                        value: "a",
+                        text: "a",
+                        expect: {},
+                    },
+                ],
+            }),
+        ).eqls(["step 1: only a choose step has a text or an index"]);
+    });
+
     it("refuses an expected failure that doesn't name what fails, naming its line", () => {
         const bad = (failure: string[]) =>
             casesFromMarkdown(
@@ -431,6 +484,26 @@ describe("Spec-file cases", () => {
         ]);
         expect(problems([{ name: "p", shows: "x", value: 1 }])).eqls([
             'expect: showsOf p: unknown key "value"',
+        ]);
+    });
+
+    it("checks the form of flags", () => {
+        const problems = (flags: unknown) =>
+            caseProblems({ name: "x", doenetML: "", expect: {}, flags });
+        expect(
+            problems({
+                maxNumAttempts: 2,
+                showCorrectness: false,
+                solutionDisplayMode: "button",
+                other: null,
+                capped: -Infinity,
+            }),
+        ).eqls([]);
+        expect(problems([2])).eqls([
+            "flags is not a mapping from flags to values",
+        ]);
+        expect(problems({ maxNumAttempts: [2] })).eqls([
+            "flags.maxNumAttempts is not a number, a text, a boolean or null",
         ]);
     });
 

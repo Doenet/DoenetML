@@ -1940,14 +1940,6 @@ expect:
     shows: ＿
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a bare reference to a line in a text is refused: a line is not a text"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<text>$l</text>"'
 ```
 
 ```yaml case
