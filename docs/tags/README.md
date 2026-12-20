@@ -384,3 +384,45 @@ other way (`listType === "intervalList" ? [] : ["internal"]`) aren't read: the r
 is then the `tags` value as written (or the options, when no `tags` can be found in them), in the
 form of a name above, and is compared whole. A number written in place of the options
 (`it(name, 1000, fn)`, a timeout) is no tags. Tags on a `describe` aren't read.
+
+### Every test is screened
+
+Every JavaScript test of a document is listed in a record, so that none is dropped silently on the
+way to the cells core. The rule covers each `*.test.ts` and `*.test.tsx` under
+`packages/doenetml-worker-javascript/src/test/` (the package's unit tests elsewhere, such as
+`src/flatDast/`, aren't), except the files `NOT_SCREENED` in `src/test/principles/screening.ts`
+names, each with why:
+
+- `principles/` and `docsExamples/`: the runners of the spec files' cases and of the docs
+  examples, and their self-tests;
+- `cellsApi/`, `headless/` and `pretext/`: the cells core through the core API, the JavaScript
+  core's `HeadlessCore` the cases run through, and the PreTeXt export, which no tag spec states;
+- `perf/`, `drag-bench.test.ts` and `memory-bench.test.ts`: costs, not behavior;
+- the files that load no document, testing a module of the JavaScript core (or math-expressions)
+  directly, such as `utils/copy.test.ts`: all they check is the JavaScript core's internals. A file
+  that loads no document but checks what the cells core must do too (`utils/math.test.ts`,
+  `utils/cardSort.test.ts`), or whose tests a principle tags (`utils/oneShownAtLoad.test.ts`), is
+  screened like the rest, even if its cases need another harness.
+
+A new test file is covered unless it is added there. Each covered file is either on the allowlist
+of files not yet screened, [screening/not-yet-screened.txt](screening/not-yet-screened.txt), one
+path from `src/test/` per line, or covered by a record. The same check (`screening.test.ts`) fails
+when:
+
+- a covered file is neither on the allowlist nor covered by a record;
+- a test of a covered file is listed in no record, or in two (a file's tests may be split among
+  sub-tables of its one section, as [answer.md](screening/answer.md) does, but not among records);
+- a line of the allowlist names a file that has a record, a file that isn't there, a file
+  `NOT_SCREENED` leaves out, or a file listed already;
+- a record covers a file `NOT_SCREENED` leaves out, or `NOT_SCREENED` names nothing.
+
+The test's name gives the allowlist's size, which is how many files are left:
+
+```bash
+cd packages/doenetml-worker-javascript
+npx vitest run src/test/principles/screening.test.ts --reporter=verbose
+```
+
+A tag-spec PR that writes a record for a file removes the file's line from the allowlist in the
+same PR; the check fails until it does. Two PRs that each remove lines keep both removals when
+they merge.
