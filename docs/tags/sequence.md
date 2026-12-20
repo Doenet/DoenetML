@@ -158,7 +158,7 @@ expectedFailures:
 ```
 
 ```yaml case
-principle: ATTRIBUTES-1.1
+principle: [ATTRIBUTES-1.1, DIAGNOSTICS-2.2]
 name: a length that isn't a whole number is rounded to the nearest one, written or from a value
 doenetML: |
     <p>a<sequence length="2.5"/>b</p>
@@ -257,8 +257,8 @@ expectedFailures:
 ```
 
 ```yaml case
-# Both cores round a step worked out from from, to and length down, as decided on #3792: the
-# values stop short of to.
+# Pinning: both cores round a step worked out from from, to and length down today, and #3792
+# decided to keep it: the values stop short of to.
 name: a letters step worked out from from, to and length is rounded down
 doenetML: <p><sequence type="letters" from="c" to="Q" length="5"/></p><p><sequence type="letters" from="a" to="d" length="3"/></p>
 expect: { shows: "c, f, i, l, o a, b, c" }
