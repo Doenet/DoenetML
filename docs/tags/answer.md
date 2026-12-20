@@ -1583,7 +1583,61 @@ allowedErrorInNumbers="0.0001"/>`) takes its source's settings, those written on
 them (COPIES-1.9). Each means what it means for a `<boolean>`
 (`boolean.symbolic-equality`, `boolean.allowed-error`, `boolean.case-insensitive`,
 `boolean.match-blanks`, `boolean.sign-errors`, `boolean.lists`), and `matchPartial` gives partial
-credit (answer.match-partial).
+credit (answer.match-partial). `simplifyOnCompare` and `expandOnCompare` act only under
+`symbolicEquality`: where it doesn't apply, one written changes nothing and is a warning at it, as an
+attribute that does nothing as written (DIAGNOSTICS-2.8).
+
+```yaml case
+name: simplifyOnCompare and expandOnCompare without symbolicEquality change nothing, with a warning
+doenetML: |
+    <answer name="a" simplifyOnCompare>x^2+2x+1</answer>
+    <answer name="b" expandOnCompare>x^2+2x+1</answer>
+    <answer name="c" symbolicEquality simplifyOnCompare expandOnCompare>x^2+2x+1</answer>
+    <answer name="d" symbolicEquality>x^2+2x+1</answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect:
+    shows: "[answer] [answer] [answer] [answer] 0 0 0 0"
+    diagnostics:
+        - { level: warning, marks: simplifyOnCompare }
+        - { level: warning, marks: expandOnCompare }
+steps:
+    - { do: typeMath, name: a, value: (x+1)^2, expect: {} }
+    - { do: typeMath, name: b, value: (x+1)^2, expect: {} }
+    - { do: typeMath, name: c, value: (x+1)^2, expect: {} }
+    - { do: typeMath, name: d, value: (x+1)^2, expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: submit, name: b, expect: {} }
+    - { do: submit, name: c, expect: {} }
+    - do: submit
+      name: d
+      expect:
+          shows: "[answer] [answer] [answer] [answer] 1 1 1 0"
+          diagnostics:
+              - { level: warning, marks: simplifyOnCompare }
+              - { level: warning, marks: expandOnCompare }
+expectedFailures:
+    js:
+        ref: "#3752"
+        reason: "the warnings (w0071) mark the whole answer, not the attribute"
+        fails:
+            - 'after the load: no warning at "simplifyOnCompare'
+            - 'after the load: no warning at "expandOnCompare'
+            - 'unexpected warning doenet-w0071 at "<answer name=\"a\" simplifyOnCompare>'
+            - 'unexpected warning doenet-w0071 at "<answer name=\"b\" expandOnCompare>x^2+2x+1</'
+            - 'after step 8 (submit): no warning at "simplifyOnCompare'
+            - 'after step 8 (submit): no warning at "expandOnCompare'
+    cells:
+        ref: "#3753"
+        reason: "no warning at simplifyOnCompare; expandOnCompare on an answer is refused without symbolicEquality and not applied with it"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "simplifyOnCompare'
+            - 'after the load: no warning at "expandOnCompare'
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare>x^2+2x+1</'
+            - "after step 8 (submit): shows"
+            - 'after step 8 (submit): no warning at "simplifyOnCompare'
+            - 'after step 8 (submit): no warning at "expandOnCompare'
+```
 
 
 ```yaml case
@@ -2639,7 +2693,8 @@ matches, times the award's `credit`:
 - **A tuple, an array or a list** earns the number of entries matched in order, over the larger of
   the two counts: against `(1,2,3)`, `(1,3)` earns 2/3, `(1,2,a,3)` 3/4 and `(3,2,1,3)` 1/2. With
   `matchByExactPositions` only an entry in its own place counts (`(1,3)` earns 1/3, `(3,1,2)`
-  nothing). Against an `unordered` value, or with `unorderedCompare`, order doesn't count
+  nothing), even against an `unordered` value; `unorderedCompare` written beside it is ignored, a
+  warning at `unorderedCompare` (DIAGNOSTICS-2.8). Against an `unordered` value, or with `unorderedCompare`, order doesn't count
   (`(3,2,1,3)` earns 3/4). A tuple doesn't match an array or a list in part. Several inputs
   compared as a list in a `<when>` (of maths, texts or booleans) earn credit the same way, and with
   an allowed error each entry is compared with it (`boolean.allowed-error`).
@@ -3804,6 +3859,96 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
             - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+name: matchByExactPositions counts entries in place, even against an unordered value, and unorderedCompare beside it is a warning
+doenetML: |
+    <setup><math name="u" unordered>(1,2,3)</math></setup>
+    <mathInput name="resp"/>
+    <answer name="a"><award matchPartial matchByExactPositions><when>$resp = $u</when></award></answer>
+    <answer name="b"><award matchPartial matchByExactPositions unorderedCompare><when>$resp = (1,2,3)</when></award></answer>
+    <answer name="c"><award matchPartial><when>$resp = $u</when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved</p>
+expect:
+    shows: "[] [answer] [answer] [answer] 0 0 0"
+    diagnostics:
+        - { level: warning, marks: unorderedCompare }
+steps:
+    - do: typeMath
+      name: resp
+      value: (3,1,2)
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+    - do: submit
+      name: a
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+    - do: submit
+      name: b
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+    - do: submit
+      name: c
+      expect:
+          shows: "[(3,1,2)] [answer] [answer] [answer] 0 0 1"
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+    - do: typeMath
+      name: resp
+      value: (1,3,2)
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+    - do: submit
+      name: a
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+    - do: submit
+      name: b
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+    - do: submit
+      name: c
+      expect:
+          references:
+              - { ref: $a.creditAchieved, value: 0.3333333333333333 }
+              - { ref: $b.creditAchieved, value: 0.3333333333333333 }
+              - { ref: $c.creditAchieved, value: 1 }
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+expectedFailures:
+    js:
+        ref: "#3751"
+        reason: "no warning at unorderedCompare"
+        fails:
+            - 'after the load: no warning at "unorderedCompare'
+            - 'after step 1 (typeMath): no warning at "unorderedCompare'
+            - 'after step 2 (submit): no warning at "unorderedCompare'
+            - 'after step 3 (submit): no warning at "unorderedCompare'
+            - 'after step 4 (submit): no warning at "unorderedCompare'
+            - 'after step 5 (typeMath): no warning at "unorderedCompare'
+            - 'after step 6 (submit): no warning at "unorderedCompare'
+            - 'after step 7 (submit): no warning at "unorderedCompare'
+            - 'after step 8 (submit): no warning at "unorderedCompare'
+    cells:
+        ref: "#3751"
+        reason: "no warning at unorderedCompare"
+        fails:
+            - 'after the load: no warning at "unorderedCompare'
+            - 'after step 1 (typeMath): no warning at "unorderedCompare'
+            - 'after step 2 (submit): no warning at "unorderedCompare'
+            - 'after step 3 (submit): no warning at "unorderedCompare'
+            - 'after step 4 (submit): no warning at "unorderedCompare'
+            - 'after step 5 (typeMath): no warning at "unorderedCompare'
+            - 'after step 6 (submit): no warning at "unorderedCompare'
+            - 'after step 7 (submit): no warning at "unorderedCompare'
+            - 'after step 8 (submit): no warning at "unorderedCompare'
 ```
 
 ### answer.reading-settings: `splitSymbols` and `parseScientificNotation` say how an answer reads its text
