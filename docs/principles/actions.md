@@ -55,7 +55,7 @@ which actions run: ACTIONS-2.1. A copy of an action and its triggers: ACTIONS-2.
 
 **Status.** Known violations: #3014 (the cells core fires on an edit not entered, and more than once
 for an entry); #3632 (the JavaScript core fires when a boolean input is set to
-the value it has).
+the value it has); #3726 (both cores fire when a choice input is given the choice it has).
 
 **Cases.**
 

@@ -189,6 +189,33 @@ expectedFailures:
 ```
 
 ```yaml case
+name: a text choice a repeat makes gives the choice input text values, decided at load
+doenetML: |
+    <choiceInput name="b"><choice><math>(1, 2)</math></choice><repeat for="1" valueName="v"><choice>cat $v</choice></repeat></choiceInput>
+    <point extend="$b.selectedValue"/>
+expect:
+    shows: "[] ⟦e0065⟧"
+    diagnostics:
+        - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
+steps:
+    - do: choose
+      name: b
+      index: 1
+      expect:
+          shows: "[(1, 2)] ⟦e0065⟧"
+          diagnostics:
+              - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
+expectedFailures:
+    cells:
+        ref: "#3694"
+        reason: "a repeat among the choices is an error, and there is no choice input"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
+            - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
+```
+
+```yaml case
 name: a choice holding a number is a math choice, and one with space around its math a text choice
 doenetML: |
     <choiceInput name="a"><choice><number>1</number></choice><choice><math>(3,4)</math></choice></choiceInput>

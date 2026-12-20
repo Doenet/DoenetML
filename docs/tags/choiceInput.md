@@ -201,8 +201,11 @@ expectedFailures:
 **Statement.** With `inline`, a choice input is drawn as a dropdown, which shows its `placeHolder`
 while nothing is chosen. Nothing else changes: the reader chooses the same way, it holds the same
 values, and everything said of a choice input holds of it. `$ci.inline` says which form it has,
-`false` where it isn't written (PROPERTIES-2.1). An extend has its source's `inline`, or one it writes, a
-dropdown of the source's choices or a list of buttons of a dropdown's (REFERENCES-1.5).
+`false` where it isn't written (PROPERTIES-2.1). An extend has its source's `inline`, the one written
+on the source, not one an `<answer>` holding the source gives it, or one it writes, a dropdown of the
+source's choices or a list of buttons of a dropdown's (REFERENCES-1.5). A dropdown shows its choices
+as text, so an inline extend of a source with an input in a choice is an error at the extend
+(REFERENCES-1.11).
 
 ```yaml case
 name: a dropdown chooses as a list of buttons does, and an extend may change the form
@@ -239,6 +242,30 @@ expectedFailures:
             - 'after step 1 (choose): unexpected error cells-unknown-prop at "$cb.inline"'
             - 'after step 1 (choose): unexpected error cells-unknown-prop at "$cc.inline"'
             - 'after step 2 (choose): Error: no choice of "cb" shows "cat": it shows []'
+```
+
+```yaml case
+name: an extend takes the inline written on its source, and an inline extend of a source with an input in a choice is an error
+doenetML: |
+    <answer name="a" inline><choiceInput name="ci"><choice credit="1">cat</choice><choice>dog</choice></choiceInput></answer>
+    <choiceInput name="cx" extend="$ci"/>
+    <choiceInput name="l"><choice><textInput prefill="alpha"/></choice><choice>dog</choice></choiceInput>
+    <choiceInput name="lx" extend="$l" inline/>
+    <p name="p">$ci.inline $cx.inline</p>
+expect:
+    shows: "[answer] [] [] ⟦e0100⟧ true false"
+    diagnostics:
+        - { level: error, marks: '<choiceInput name="lx" extend="$l" inline/>' }
+expectedFailures:
+    cells:
+        ref: "#2995"
+        reason: "inline is not supported on a choice input or an answer, and is not a property: no error at the inline extend"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<choiceInput name=\"lx\" extend=\"$l\" inline/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<answer name=\"a\" inline>'
+            - 'after the load: unexpected error cells-unknown-prop at "$ci.inline"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cx.inline"'
 ```
 
 ## The order of the choices
@@ -293,6 +320,32 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"ci\">'
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"s\">'
             - 'after step 1 (choose): Error: "ci" is a <_error>: a choose step chooses'
+```
+
+```yaml case
+name: a repeat gives one choice an iteration, in its order, before a choice written after it
+doenetML: |
+    <choiceInput name="r">
+      <repeat for="mouse dog cat" type="text" valueName="v"><choice>$v</choice></repeat>
+      <choice>none</choice>
+    </choiceInput>
+    <p name="p">$r.choiceTexts|$r.selectedIndex|$r</p>
+expect:
+    shows: "[] mouse, dog, cat, none|＿|＿"
+steps:
+    - do: choose
+      name: r
+      text: cat
+      expect: { shows: "[cat] mouse, dog, cat, none|3|cat" }
+expectedFailures:
+    cells:
+        ref: "#3694"
+        reason: "a repeat among the choices is an error, and there is no choice input; choiceTexts is not a property (#2995)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"r\">'
+            - 'after the load: unexpected error cells-unknown-prop at "$r.choiceTexts"'
+            - 'after step 1 (choose): Error: "r" is a <_error>: a choose step chooses'
 ```
 
 ### choiceInput.shuffle: `shuffleOrder` shows the choices in an order drawn from the variant, kept through a reload

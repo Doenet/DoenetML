@@ -788,12 +788,12 @@ elsewhere, such as an entry in another input bound to `$ti.immediateValue`, ente
 `value` becomes what was written (#3618). `valueChanged` is `false` until the reader enters a value in
 the input, and `true` after; `immediateValueChanged` is `false` until the reader types in it. An
 entry the same as the value the input already has, its own text entered again, the same expression
-as written in a math input (`x+1` entered in one holding `x+1`; `1+x` is a change), or a boolean input
-set to the value it has, isn't a change: `valueChanged` stays as it was (#3617). They
-mark only the input the reader typed into and entered, or checked: an input the change is written
-back to through a binding isn't marked, and an `<updateValue>` marks nothing (#3617). A
-`<booleanInput>` has no edit: checking or unchecking it is entering it, and it has `valueChanged`,
-but neither `immediateValue` nor `immediateValueChanged` (#3622).
+as written in a math input (`x+1` entered in one holding `x+1`; `1+x` is a change), a boolean input
+set to the value it has, or a choice input given the choice it has, isn't a change: `valueChanged`
+stays as it was (#3617). They mark only the input the reader typed into and entered, checked, or
+chose in: an input the change is written back to through a binding isn't marked, and an
+`<updateValue>` marks nothing (#3617). A `<booleanInput>` has no edit: checking or unchecking it is
+entering it, and it has `valueChanged`, but neither `immediateValue` nor `immediateValueChanged` (#3622).
 
 **Examples.**
 | Written | Result |
@@ -821,7 +821,7 @@ check an answer or set off an action. An author who wants to follow each keystro
 `immediateValueChanged` as `1` and `0`, and never sets a boolean input's `valueChanged`);
 #3631 (the JavaScript core marks an input a change is written back to through a
 binding, and an `<updateValue>`'s target); #3638 (the JavaScript core marks a boolean input set to the
-value it has); #3599 (the cells core never sets a math input's `valueChanged` or
+value it has); #3697 (the JavaScript core marks a choice input given the choice it has); #3599 (the cells core never sets a math input's `valueChanged` or
 `immediateValueChanged`); #3460 (the cells core: a bound math input has no edit).
 
 **Cases.**
