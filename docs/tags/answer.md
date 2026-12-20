@@ -1594,70 +1594,70 @@ Without `matchPartial`, and with nothing unordered to compare (no `unordered` va
 ```yaml case
 name: simplifyOnCompare and expandOnCompare without symbolicEquality change nothing, with a warning
 doenetML: |
-    <answer name="a" simplifyOnCompare>x^2+2x+1</answer>
-    <answer name="b" expandOnCompare>x^2+2x+1</answer>
+    <answer name="a" simplifyOnCompare="true">x^2+2x+1</answer>
+    <answer name="b" expandOnCompare="true">x^2+2x+1</answer>
     <answer name="c" symbolicEquality simplifyOnCompare expandOnCompare>x^2+2x+1</answer>
     <answer name="d" symbolicEquality>x^2+2x+1</answer>
     <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
 expect:
     shows: "[answer] [answer] [answer] [answer] 0 0 0 0"
     diagnostics:
-        - { level: warning, marks: simplifyOnCompare }
-        - { level: warning, marks: expandOnCompare }
+        - { level: warning, marks: 'simplifyOnCompare="true"' }
+        - { level: warning, marks: 'expandOnCompare="true"' }
 steps:
     - do: typeMath
       name: a
       value: (x+1)^2
       expect:
           diagnostics:
-              - { level: warning, marks: simplifyOnCompare }
-              - { level: warning, marks: expandOnCompare }
+              - { level: warning, marks: 'simplifyOnCompare="true"' }
+              - { level: warning, marks: 'expandOnCompare="true"' }
     - do: typeMath
       name: b
       value: (x+1)^2
       expect:
           diagnostics:
-              - { level: warning, marks: simplifyOnCompare }
-              - { level: warning, marks: expandOnCompare }
+              - { level: warning, marks: 'simplifyOnCompare="true"' }
+              - { level: warning, marks: 'expandOnCompare="true"' }
     - do: typeMath
       name: c
       value: (x+1)^2
       expect:
           diagnostics:
-              - { level: warning, marks: simplifyOnCompare }
-              - { level: warning, marks: expandOnCompare }
+              - { level: warning, marks: 'simplifyOnCompare="true"' }
+              - { level: warning, marks: 'expandOnCompare="true"' }
     - do: typeMath
       name: d
       value: (x+1)^2
       expect:
           diagnostics:
-              - { level: warning, marks: simplifyOnCompare }
-              - { level: warning, marks: expandOnCompare }
+              - { level: warning, marks: 'simplifyOnCompare="true"' }
+              - { level: warning, marks: 'expandOnCompare="true"' }
     - do: submit
       name: a
       expect:
           diagnostics:
-              - { level: warning, marks: simplifyOnCompare }
-              - { level: warning, marks: expandOnCompare }
+              - { level: warning, marks: 'simplifyOnCompare="true"' }
+              - { level: warning, marks: 'expandOnCompare="true"' }
     - do: submit
       name: b
       expect:
           diagnostics:
-              - { level: warning, marks: simplifyOnCompare }
-              - { level: warning, marks: expandOnCompare }
+              - { level: warning, marks: 'simplifyOnCompare="true"' }
+              - { level: warning, marks: 'expandOnCompare="true"' }
     - do: submit
       name: c
       expect:
           diagnostics:
-              - { level: warning, marks: simplifyOnCompare }
-              - { level: warning, marks: expandOnCompare }
+              - { level: warning, marks: 'simplifyOnCompare="true"' }
+              - { level: warning, marks: 'expandOnCompare="true"' }
     - do: submit
       name: d
       expect:
           shows: "[answer] [answer] [answer] [answer] 1 1 1 0"
           diagnostics:
-              - { level: warning, marks: simplifyOnCompare }
-              - { level: warning, marks: expandOnCompare }
+              - { level: warning, marks: 'simplifyOnCompare="true"' }
+              - { level: warning, marks: 'expandOnCompare="true"' }
 expectedFailures:
     js:
         ref: "#3752"
@@ -1665,8 +1665,8 @@ expectedFailures:
         fails:
             - 'no warning at "simplifyOnCompare'
             - 'no warning at "expandOnCompare'
-            - 'unexpected warning doenet-w0071 at "<answer name=\"a\" simplifyOnCompare>'
-            - 'unexpected warning doenet-w0071 at "<answer name=\"b\" expandOnCompare>x^2+2x+1</'
+            - 'unexpected warning doenet-w0071 at "<answer name=\"a\" simplifyOnCompare=\"true\">'
+            - 'unexpected warning doenet-w0071 at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
     cells:
         ref: "#3753"
         reason: "no warning at simplifyOnCompare; expandOnCompare on an answer is refused without symbolicEquality and not applied with it"
@@ -1674,7 +1674,7 @@ expectedFailures:
             - "after the load: shows"
             - 'no warning at "simplifyOnCompare'
             - 'no warning at "expandOnCompare'
-            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare>x^2+2x+1</'
+            - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
             - "after step 8 (submit): shows"
 ```
 
@@ -1685,14 +1685,14 @@ doenetML: |
     <mathInput name="resp"/>
     <answer name="a"><award matchByExactPositions><when>$resp = $u</when></award></answer>
     <answer name="b"><award matchByExactPositions unorderedCompare><when>$resp = (1,2,3)</when></award></answer>
-    <answer name="c"><award matchByExactPositions><when>$resp = (1,2,3)</when></award></answer>
+    <answer name="c"><award matchByExactPositions="true"><when>$resp = (1,2,3)</when></award></answer>
     <answer name="d"><award><when>$resp = $u</when></award></answer>
     <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
 expect:
     shows: "[] [answer] [answer] [answer] [answer] 0 0 0 0"
     diagnostics:
         - { level: warning, marks: unorderedCompare }
-        - { level: warning, marks: matchByExactPositions }
+        - { level: warning, marks: 'matchByExactPositions="true"' }
 steps:
     - do: typeMath
       name: resp
@@ -1700,71 +1700,71 @@ steps:
       expect:
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
     - do: submit
       name: a
       expect:
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
     - do: submit
       name: b
       expect:
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
     - do: submit
       name: c
       expect:
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
     - do: submit
       name: d
       expect:
           shows: "[(3,1,2)] [answer] [answer] [answer] [answer] 0 0 0 1"
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
     - do: typeMath
       name: resp
       value: (1,2,3)
       expect:
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
     - do: submit
       name: a
       expect:
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
     - do: submit
       name: b
       expect:
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
     - do: submit
       name: c
       expect:
           shows: "[(1,2,3)] [answer] [answer] [answer] [answer] 1 1 1 1"
           diagnostics:
               - { level: warning, marks: unorderedCompare }
-              - { level: warning, marks: matchByExactPositions }
+              - { level: warning, marks: 'matchByExactPositions="true"' }
 expectedFailures:
     js:
         ref: "#3751"
         reason: "no warning at an unorderedCompare beside matchByExactPositions, nor at a matchByExactPositions that changes nothing"
         fails:
             - 'no warning at "unorderedCompare"'
-            - 'no warning at "matchByExactPositions"'
+            - 'no warning at "matchByExactPositions=\"true\""'
     cells:
         ref: "#3751"
         reason: "no warning at an unorderedCompare beside matchByExactPositions, nor at a matchByExactPositions that changes nothing"
         fails:
             - 'no warning at "unorderedCompare"'
-            - 'no warning at "matchByExactPositions"'
+            - 'no warning at "matchByExactPositions=\"true\""'
 ```
 
 
