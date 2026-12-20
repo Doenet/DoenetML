@@ -726,6 +726,246 @@ steps:
       expect: { shows: "[true] shown" }
 ```
 
+```yaml case
+principle: PLACEMENT-1.1
+name: conditionals in a paragraph show the one whose condition holds, in its place
+doenetML: |
+    <mathInput name="n" />
+    <p>You typed
+      <conditionalContent condition="$n > 0">a positive number.</conditionalContent>
+      <conditionalContent condition="$n < 0">a negative number.</conditionalContent>
+      <conditionalContent condition="$n = 0">zero.</conditionalContent>
+      <conditionalContent condition="not ($n > 0 or $n < 0 or $n = 0)">something else.</conditionalContent>
+    </p>
+expect: { shows: "[] You typed something else." }
+steps:
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "[10] You typed a positive number." }
+    - do: typeMath
+      name: n
+      value: "-5/9"
+      expect: { shows: "[-5/9] You typed a negative number." }
+    - do: typeMath
+      name: n
+      value: "5-5"
+      expect: { shows: "[5-5] You typed zero." }
+    - do: typeMath
+      name: n
+      value: x
+      expect: { shows: "[x] You typed something else." }
+```
+
+```yaml case
+name: a condition written with XML entities reads as with < and >
+doenetML: |
+    <mathInput name="n" />
+    <p>You typed
+      <conditionalContent condition="$n &gt; 0">a positive number.</conditionalContent>
+      <conditionalContent condition="$n &lt; 0">a negative number.</conditionalContent>
+      <conditionalContent condition="not ($n &gt; 0 or $n &lt; 0)">something else.</conditionalContent>
+    </p>
+expect: { shows: "[] You typed something else." }
+steps:
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "[10] You typed a positive number." }
+    - do: typeMath
+      name: n
+      value: "-5/9"
+      expect: { shows: "[-5/9] You typed a negative number." }
+```
+
+```yaml case
+name: conditionals of paragraphs in sections show the one whose condition holds
+doenetML: |
+    <mathInput name="n" />
+    <section><conditionalContent condition="$n > 0"><p>You typed a positive number.</p></conditionalContent></section>
+    <section><conditionalContent condition="$n < 0"><p>You typed a negative number.</p></conditionalContent></section>
+    <section><conditionalContent condition="not ($n > 0 or $n < 0)"><p>You typed something else.</p></conditionalContent></section>
+expect: { shows: "[] You typed something else." }
+steps:
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "[10] You typed a positive number." }
+    - do: typeMath
+      name: n
+      value: "-5/9"
+      expect: { shows: "[-5/9] You typed a negative number." }
+    - do: typeMath
+      name: n
+      value: x
+      expect: { shows: "[x] You typed something else." }
+```
+
+```yaml case
+principle: PLACEMENT-1.1
+name: the text and references a conditional shows keep the spaces between them
+doenetML: |
+    <setup><text name="animal">fox</text><text name="verb">jumps</text></setup>
+    <booleanInput name="b" />
+    <p>[<conditionalContent condition="$b">The $animal $verb.</conditionalContent>]</p>
+expect: { shows: "[false] []" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [The fox jumps.]" }
+```
+
+```yaml case
+principle: PLACEMENT-1.1
+name: a paragraph's text follows the case shown, from a case with text to an else without
+doenetML: |
+    <mathInput name="n" />
+    <p name="p"><conditionalContent>
+      <case condition="$n > 0"><text>dog</text> mouse <text>cat</text></case>
+      <else><text>bird</text><text>fish</text></else>
+    </conditionalContent></p>
+    <p>[$p.text]</p>
+expect: { shows: "[] birdfish [birdfish]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] dog mouse cat [dog mouse cat]" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] birdfish [birdfish]" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-container-text"
+        reason: "a <p> has no text property"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$p.text"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$p.text"'
+```
+
+```yaml case
+name: a group holding a conditional, shown again inside another conditional, follows it
+doenetML: |
+    <booleanInput name="hide" />
+    <p><group name="g">Hidden: $hide. Greeting: <conditionalContent condition="not $hide">Hello!</conditionalContent></group></p>
+    <booleanInput name="showCopy" />
+    <p><conditionalContent condition="$showCopy">$g</conditionalContent></p>
+expect: { shows: "[false] Hidden: false. Greeting: Hello! [false]" }
+steps:
+    - do: setBoolean
+      name: hide
+      value: true
+      expect: { shows: "[true] Hidden: true. Greeting: [false]" }
+    - do: setBoolean
+      name: showCopy
+      value: true
+      expect: { shows: "[true] Hidden: true. Greeting: [true] Hidden: true. Greeting:" }
+    - do: setBoolean
+      name: hide
+      value: false
+      expect:
+          {
+              shows: "[false] Hidden: false. Greeting: Hello! [true] Hidden: false. Greeting: Hello!",
+          }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a <group> is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at ""'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at ""'
+            - "after step 2 (setBoolean): shows"
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at ""'
+            - "after step 3 (setBoolean): shows"
+            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at ""'
+```
+
+```yaml case
+name: named content in the single-case form and in cases shows by the conditions
+doenetML: |
+    <mathInput name="n" />
+    <conditionalContent condition="$n > 0">
+      <p name="p1">We have a <text name="winner1">first winner</text>!</p>
+    </conditionalContent>
+    <conditionalContent>
+      <case condition="$n > 0 and $n <= 1"><p name="p2">Just emphasizing that we have that <text name="winner1b">first winner</text>!</p></case>
+      <case condition="$n > 1 and $n <= 2"><p name="p3">We have a <text name="winner2">second winner</text>!</p></case>
+      <case condition="$n > 2"><p name="p4">We have a <text name="winner3">third winner</text>!</p></case>
+      <else><p name="p5">We have <text name="winner0">no winner</text>.</p></else>
+    </conditionalContent>
+expect: { shows: "[] We have no winner." }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          {
+              shows: "[1] We have a first winner! Just emphasizing that we have that first winner!",
+          }
+    - do: typeMath
+      name: n
+      value: "2"
+      expect: { shows: "[2] We have a first winner! We have a second winner!" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] We have a first winner! We have a third winner!" }
+    - do: typeMath
+      name: n
+      value: x
+      expect: { shows: "[x] We have no winner." }
+```
+
+```yaml case
+name: an else holding an action aimed at the condition's input is made again when shown again
+doenetML: |
+    <booleanInput name="bi" />
+    <p><conditionalContent>
+        <case condition="$bi">A</case>
+        <else>B<updateValue target="$bi" newValue="true" type="boolean" /></else>
+    </conditionalContent></p>
+expect: { shows: "[false] B" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] A" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect: { shows: "[false] B" }
+```
+
+```yaml case
+name: a case reading a list entry by an index is made again when shown again
+doenetML: |
+    <number name="i">1</number>
+    <list name="p" type="point">(3,4) (5,6)</list>
+    <booleanInput name="b" />
+    <p><conditionalContent>
+        <case condition="$b"><text>hello</text></case>
+        <case condition="not $b"><math>$p[$i].x</math></case>
+    </conditionalContent></p>
+expect: { shows: "1 (3, 4), (5, 6) [false] 3" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "1 (3, 4), (5, 6) [true] hello" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "1 (3, 4), (5, 6) [false] 3" }
+```
+
 ### CHOICES-1.4: what a reader entered in a case stays with that case, through switches and reloads
 
 **Rule.** A case that is hidden and shown again comes back with what the reader entered in it,
@@ -769,6 +1009,182 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [y]" }
+```
+
+```yaml case
+principle: SAVING-1.1
+name: an answer's submission stays with its case, and only the case shown counts
+doenetML: |
+    <document name="d">
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><answer name="ans"><mathInput /><award>x</award></answer><p>$ans.creditAchieved $ans.numSubmissions $ans.justSubmitted</p></case>
+        <else><answer name="ans"><mathInput /><award>y</award></answer><p>$ans.creditAchieved $ans.numSubmissions $ans.justSubmitted</p></else>
+    </conditionalContent>
+    <p>credit: $d.creditAchieved</p>
+    </document>
+expect: { shows: "[true] [answer] 0 0 false credit: 0" }
+steps:
+    - do: typeMath
+      name: cc.ans
+      value: x
+      expect: { shows: "[true] [answer] 0 0 false credit: 0" }
+    - do: submit
+      name: cc.ans
+      expect: { shows: "[true] [answer] 1 1 true credit: 1" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [answer] 0 0 false credit: 0" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [answer] 1 1 true credit: 1" }
+    - do: reload
+      expect: { shows: "[true] [answer] 1 1 true credit: 1" }
+```
+
+```yaml case
+name: a submission that makes another case shown is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <answer name="ans"><mathInput /><award>x</award></answer>
+            <p>$ans.creditAchieved $ans.numSubmissions</p>
+            <updateValue triggerWith="$ans" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else>done</else>
+    </conditionalContent>
+expect: { shows: "[true] [answer] 0 0" }
+steps:
+    - do: typeMath
+      name: cc.ans
+      value: x
+      expect: { shows: "[true] [answer] 0 0" }
+    - do: submit
+      name: cc.ans
+      expect: { shows: "[false] done" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [answer] 1 1" }
+    - do: reload
+      expect: { shows: "[true] [answer] 1 1" }
+```
+
+```yaml case
+name: the first change to an input that makes another case shown is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <booleanInput name="bi" />
+            <updateValue triggerWhen="$bi" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else>done</else>
+    </conditionalContent>
+expect: { shows: "[true] [false]" }
+steps:
+    - do: setBoolean
+      name: cc.bi
+      value: true
+      expect: { shows: "[false] done" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [true]" }
+    - do: reload
+      expect: { shows: "[true] [true]" }
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a change that hides its case and shows it again in one update is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <booleanInput name="bi" />
+            <updateValue triggerWhen="$bi" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else>done</else>
+    </conditionalContent>
+    <updateValue triggerWhen="not $b" target="$b" newValue="true" type="boolean" />
+expect: { shows: "[true] [false]" }
+steps:
+    - do: setBoolean
+      name: cc.bi
+      value: true
+      expect: { shows: "[true] [true]" }
+    - do: reload
+      expect: { shows: "[true] [true]" }
+expectedFailures:
+    js:
+        ref: "#NEW-js-reload-runs-triggers"
+        reason: "after the reload the case's trigger fires again and the document shows the else"
+        fails:
+            - "after step 2 (reload): shows"
+```
+
+```yaml case
+name: the move of a line that makes another case shown is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <graph><line name="l" /></graph>
+            <p>$l.point1</p>
+            <updateValue triggerWhen="$l.point1.x > 5" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else>done</else>
+    </conditionalContent>
+expect: { shows: "[true] [graph: line] (1, 0)" }
+steps:
+    - do: drag
+      name: cc.l
+      to: [[2, 2], [3, 4]]
+      expect: { shows: "[true] [graph: line] (2, 2)" }
+    - do: drag
+      name: cc.l
+      to: [[6, 2], [7, 4]]
+      expect: { shows: "[false] done" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [graph: line] (6, 2)" }
+    - do: reload
+      expect: { shows: "[true] [graph: line] (6, 2)" }
+```
+
+```yaml case
+name: a math changed through an input, a change that makes another case shown, is kept
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b">
+            <math name="m">1</math>
+            <mathInput name="mi" bindValueTo="$m" />
+            <updateValue triggerWhen="$m = 5" target="$b" newValue="false" type="boolean" />
+        </case>
+        <else>done</else>
+    </conditionalContent>
+expect: { shows: "[true] 1 [1]" }
+steps:
+    - do: typeMath
+      name: cc.mi
+      value: "3"
+      expect: { shows: "[true] 3 [3]" }
+    - do: typeMath
+      name: cc.mi
+      value: "5"
+      expect: { shows: "[false] done" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] 5 [5]" }
+    - do: reload
+      expect: { shows: "[true] 5 [5]" }
 ```
 
 ### CHOICES-1.5: a name inside a choice is visible when every branch declares it, with one type
@@ -1007,6 +1423,216 @@ expect:
         - { level: error, marks: $x, code: doenet-e0104 }
 ```
 
+```yaml case
+name: in the single-case form, names inside are visible, and blank while it shows nothing
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc" condition="$n > 0"><text name="a">dog</text> mouse <text name="b">cat</text></conditionalContent></p>
+    <p>[$cc.a] [$cc.b]</p>
+expect: { shows: "[] [＿] [＿]" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] dog mouse cat [dog] [cat]" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] [＿] [＿]" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-branch-name-errors"
+        reason: "a name inside a conditional with no else is an error at the <conditionalContent>, which shows an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"'
+```
+
+```yaml case
+principle: NAMES-1.5
+name: what a case's content reads resolves where it is written, before or after the conditional
+doenetML: |
+    <text name="x1">dog</text><text name="x2">cat</text>
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+      <case condition="$n < 0"><text name="animal" extend="$x1" /> <text name="plant" extend="$y1" /> <math name="p" simplify>3<math name="a1">x</math><math name="b1">a</math> + $a1$b1</math></case>
+      <else><text name="animal" extend="$x2" /> <text name="plant" extend="$y2" /> <math name="p" simplify>4<math name="a2">y</math><math name="b2">b</math> + $a2$b2</math></else>
+    </conditionalContent></p>
+    <text name="y1">tree</text><text name="y2">shrub</text>
+    <p><text extend="$cc.animal" /> <text extend="$cc.plant" /> <math extend="$cc.p" /></p>
+expect: { shows: "dog cat [] cat shrub 5 b y tree shrub cat shrub 5 b y" }
+steps:
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "dog cat [-1] dog tree 4 a x tree shrub dog tree 4 a x" }
+    - do: typeMath
+      name: n
+      value: "10"
+      expect: { shows: "dog cat [10] cat shrub 5 b y tree shrub cat shrub 5 b y" }
+```
+
+```yaml case
+principle: CHOICES-1.4
+name: a reference to an input every case declares follows the case shown, and what is entered in it
+doenetML: |
+    <mathInput name="n" prefill="1" />
+    <conditionalContent name="cc">
+      <case condition="$n < 0"><p>Favorite animal? <textInput name="response" /></p><p>I like $response, too.</p></case>
+      <else><p>Name? <textInput name="response" /></p><p>Hello, $response!</p></else>
+    </conditionalContent>
+    <p>The response: $cc.response</p>
+expect: { shows: "[1] Name? [] Hello, ! The response:" }
+steps:
+    - do: typeText
+      name: cc.response
+      value: Fred
+      expect: { shows: "[1] Name? [Fred] Hello, Fred! The response: Fred" }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "[-1] Favorite animal? [] I like , too. The response:" }
+    - do: typeText
+      name: cc.response
+      value: dogs
+      expect:
+          {
+              shows: "[-1] Favorite animal? [dogs] I like dogs, too. The response: dogs",
+          }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] Name? [Fred] Hello, Fred! The response: Fred" }
+```
+
+```yaml case
+name: names reach the pieces of a case written among text
+doenetML: |
+    <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+      <case condition="$n > 0">The <text name="animal" extend="$animal1" /> <text name="verb" extend="$verb1" />.</case>
+      <else>The <text name="animal" extend="$animal2" /> <text name="verb" extend="$verb2" />.</else>
+    </conditionalContent></p>
+    <p>c1: <text extend="$cc.animal" /></p>
+    <p>d1: $cc.verb</p>
+expect: { shows: "[] The elephant trumpets. c1: elephant d1: trumpets" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] The fox jumps. c1: fox d1: jumps" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] The elephant trumpets. c1: elephant d1: trumpets" }
+```
+
+```yaml case
+principle: CHOICES-1.4
+name: an input made from a name every case declares acts on the case shown
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><mathInput name="a" prefill="1" /></case>
+        <else><mathInput name="a" prefill="2" /></else>
+    </conditionalContent>
+    <mathInput extend="$cc.a" name="x" />
+    <math>$cc.a</math>
+expect: { shows: "[true] [1] [1] 1" }
+steps:
+    - do: typeMath
+      name: x
+      value: "5"
+      expect: { shows: "[true] [5] [5] 5" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [2] [2] 2" }
+    - do: typeMath
+      name: x
+      value: "6"
+      expect: { shows: "[false] [6] [6] 6" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [5] [5] 5" }
+    - do: reload
+      expect: { shows: "[true] [5] [5] 5" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [6] [6] 6" }
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: collections of different item types are of different types, while numItems works
+doenetML: |
+    <booleanInput name="b" />
+    <conditionalContent name="cc">
+        <case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case>
+        <else><repeat name="x" for="a b" valueName="v" type="text"><text>$v</text></repeat></else>
+    </conditionalContent>
+    <p>$cc.x</p>
+    <p>$cc.x[2]</p>
+    <p>$cc.x.numItems</p>
+expect:
+    shows: "[false] a, b ⟦e0094⟧ ⟦e0094⟧ 2"
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+        - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 1, 2 ⟦e0094⟧ ⟦e0094⟧ 2"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+              - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-branch-name-types"
+        reason: "a <repeat> named in every branch is refused, an error at the <conditionalContent>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: no error at "$cc.x[2]"'
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): no error at "$cc.x"'
+            - 'after step 1 (setBoolean): no error at "$cc.x[2]"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+```
+
+```yaml case
+name: a name one branch lacks is an error through a copy and through an iteration
+doenetML: |
+    <section name="sec"><booleanInput name="b" /><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent></section>
+    <section copy="$sec" name="sec2" />
+    <repeat name="outer" for="1" valueName="v"><conditionalContent name="cc"><case condition="$v > 0"><math name="x">1</math></case><else><text>no</text></else></conditionalContent></repeat>
+    <p>$sec2.cc.x</p>
+    <p>$outer[1].cc.x</p>
+expect:
+    shows: "[false] no [false] no 1 ⟦e0093⟧ ⟦e0093⟧"
+    diagnostics:
+        - { level: error, marks: $sec2.cc.x, code: doenet-e0093 }
+        - { level: error, marks: "$outer[1].cc.x", code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-branch-name-errors"
+        reason: "the name the else lacks is an error at the <conditionalContent> in the iteration, which shows an error box; the copied section's conditional shows nothing (#NEW-cells-copy-conditional-in-section)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$outer[1].cc.x"'
+            - 'after the load: unexpected error cells-not-in-interface at "<conditionalContent name=\"cc\"><case condition=\"$v > 0\">'
+```
+
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
 
 **Rule.** A `<conditionalContent>`, and a selection written with no `numToSelect` or with
@@ -1152,6 +1778,42 @@ expect:
     shows: «a» ⟦e0066⟧
     diagnostics:
         - { level: error, marks: <math extend="$s"/>, code: doenet-e0066 }
+```
+
+```yaml case
+principle: PLACEMENT-1.1
+name: a reference to a conditional shows what it shows, text and references included
+doenetML: |
+    <setup><text name="animal1">fox</text><text name="verb1">jumps</text><text name="animal2">elephant</text><text name="verb2">trumpets</text></setup>
+    <mathInput name="n" />
+    <p>a: <conditionalContent name="cc"><case condition="$n > 0">The $animal1 $verb1.</case><else>The $animal2 $verb2.</else></conditionalContent></p>
+    <p>a1: $cc</p>
+    <p>b1: <text extend="$cc[1]" /></p>
+expect:
+    shows: "[] a: The elephant trumpets. a1: The elephant trumpets. b1: ⟦e0095⟧"
+    diagnostics:
+        - { level: error, marks: '<text extend="$cc[1]" />', code: doenet-e0095 }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect:
+          shows: "[1] a: The fox jumps. a1: The fox jumps. b1: ⟦e0095⟧"
+          diagnostics:
+              - { level: error, marks: '<text extend="$cc[1]" />', code: doenet-e0095 }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a bare reference to a <conditionalContent> is refused; the index's error is at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<text extend=\"$cc[1]\" />"'
+            - 'after the load: unexpected error cells-banned at "$cc"'
+            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): no error at "<text extend=\"$cc[1]\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "$cc"'
+            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ---

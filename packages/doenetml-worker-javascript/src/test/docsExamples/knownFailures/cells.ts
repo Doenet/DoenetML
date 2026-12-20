@@ -249,7 +249,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2985",
         reason: "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <circle> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/collect.mdx#3e0ddd8ea4": {
+    "reference/collect.mdx#f6d58b6179": {
         ref: "#3163",
         reason: "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it",
     },
@@ -1587,7 +1587,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3163",
         reason: "cells-no-default-prop: 'userIntegers' has no default prop, so a bare reference to it cannot supply a value",
     },
-    "reference/group.mdx#b371499676": {
+    "reference/group.mdx#e6bfd15899": {
         ref: "#3163",
         reason: "cells-no-default-prop: 'points' has no default prop, so a bare reference to it cannot supply a value",
     },
@@ -1732,7 +1732,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "doenet-w0104: unknown reference '$x'",
     },
     "reference/case.mdx#893482e8e4": {
-        ref: "#3163",
+        ref: "#NEW-cells-case-properties",
         reason: "doenet-w0104: unknown reference '$case1'",
     },
     "reference/curve.mdx#b459bbc9c7": {
@@ -1913,7 +1913,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)
     "reference/case.mdx#b7c3ecbf9d": {
-        ref: "#3163",
+        ref: "#3536",
         reason: "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell",
     },
     "reference/choiceInput.mdx#bec8664973": {
@@ -1921,7 +1921,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-bad-math: cannot parse math 'menu.selectedIndices': a reference inside math must name one cell",
     },
     "reference/conditionalContent.mdx#0992e262cb": {
-        ref: "#3163",
+        ref: "#3536",
         reason: "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell",
     },
     // error cells-banned: not allowed: '…' must be true, false or one reference, not an expression (3)
@@ -2078,7 +2078,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: a text value ($…) inside math (1)
     "reference/conditionalContent.mdx#7f6f16dcb7": {
-        ref: "#3163",
+        ref: "#3536",
         reason: "cells-unsupported: unsupported: a text value ($shape.selectedValues) inside math",
     },
     // error cells-unsupported: unsupported: a text value in a condition that is not one `…` or `…`: a text value compares only as `…`, `…` or `…` (1)
@@ -2088,7 +2088,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: an <…> with nothing to check (1)
     "reference/case.mdx#70798624da": {
-        ref: "#3163",
+        ref: "#NEW-cells-answer-without-award",
         reason: "cells-unsupported: unsupported: an <answer> with nothing to check",
     },
     // error cells-unsupported: unsupported: an evaluation inside math (`…`, an <…>) of $…, whose formula reads <…>, which is no number: name an <…> and write its value as a reference (1)

@@ -1,0 +1,395 @@
+# `<conditionalContent>`
+
+What a `<conditionalContent>` and its `<case>`s and `<else>` do on their own: a `condition` written
+beside cases, what a case tells about its condition (`conditionSatisfied`), a case or an else
+copied into another `<conditionalContent>`, and an extend of a `<conditionalContent>`. This is a
+tag spec ([README](README.md)): each statement has an id from what it says,
+`conditionalContent.extend`, and under it the cases that check it, run on the JavaScript core and
+the cells core. A `<case>` and an `<else>` are always branches of a `<conditionalContent>`, so they
+are stated here, as `conditionalContent.case-…` and `conditionalContent.else-…`.
+
+Most of what a `<conditionalContent>` does is stated by the principles, and checked there; a
+statement here names the principle:
+
+- it shows the content of the first case whose condition is true, else the `<else>`, or nothing;
+  written with `condition` and no cases, it shows its children while the condition is true; which
+  case is shown follows the conditions as they change (CHOICES-1.3);
+- what the case shown holds appears where the `<conditionalContent>` is written, and the tag
+  around it reads it as if it had been written there, a `<p>`'s text included (PLACEMENT-1.1);
+- what a reader entered, chose, dragged or submitted in a case stays with that case, through
+  switches and reloads (CHOICES-1.4), and a case not shown keeps its work and, from outside, acts as
+  missing (SAVING-1.1, VALUES-1.2);
+- a name inside it is visible outside, as a `<group>`'s is, when every case and the `<else>` declare
+  it with one type; otherwise a reference to it is an error at load (CHOICES-1.5, NAMES-1.2);
+- a reference to it stands for what it shows, and an index after it reaches into that; it is not a
+  collection (CHOICES-1.8);
+- an extend can't change its conditions or content, and a `<case>` or `<else>` can't be extended
+  (REFERENCES-1.9); a `copy` is its DoenetML written again, which decides its own case, and a
+  `condition` written on the copy applies (COPIES-1.1, COPIES-1.12); a `copyWithState` keeps the
+  case it was made from (COPIES-1.2);
+- the errors and warnings of every case are reported at load, shown or not (CHOICES-2.8,
+  DIAGNOSTICS-1.1).
+
+A result reads as the principle cases do: `shows` is what the document shows, where the case not
+shown shows nothing, an input shows its value in brackets and an answer shows as `[answer]`; a
+reference check is a reference's exact `value`.
+
+## Cases and the else
+
+### conditionalContent.condition-with-cases: a `condition` beside cases is ignored, with a warning
+
+**Statement.** A `<conditionalContent>` with `<case>` or `<else>` children shows by its cases'
+conditions alone: a `condition` written on it is ignored, with a warning at the attribute
+(DIAGNOSTICS-2.8). Without case or else children, its `condition` decides whether its children are
+shown (CHOICES-1.3).
+
+```yaml case
+name: a condition beside cases is ignored, with a warning at it
+doenetML: |
+    <conditionalContent condition="false">
+        <case condition="true">A</case>
+        <else>B</else>
+    </conditionalContent>
+    <conditionalContent condition="true">C</conditionalContent>
+    <conditionalContent condition="false">D</conditionalContent>
+expect:
+    shows: "A C"
+    diagnostics:
+        - { level: warning, marks: condition="false", code: doenet-w0079 }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-condition-with-cases"
+        reason: "the condition is ignored with no warning"
+        fails:
+            - 'after the load: no warning at "condition=\"false\""'
+```
+
+### conditionalContent.case-condition-satisfied: `conditionSatisfied` is whether a case's condition is true
+
+**Statement.** `$c.conditionSatisfied` of a `<case>` named `c` is whether its condition is true now,
+whether or not the case is the one shown: a case whose condition is true after an earlier case
+whose condition is true too isn't shown (CHOICES-1.3), and its `conditionSatisfied` is true.
+
+```yaml case
+name: conditionSatisfied follows the condition, shown or not
+doenetML: |
+    <mathInput name="mi" />
+    <conditionalContent>
+        <case name="c1" condition="$mi > 0"><p>positive</p></case>
+        <case name="c2" condition="$mi > 1"><p>big</p></case>
+    </conditionalContent>
+    <p>$c1.conditionSatisfied $c2.conditionSatisfied</p>
+expect: { shows: "[] false false" }
+steps:
+    - do: typeMath
+      name: mi
+      value: "1"
+      expect: { shows: "[1] positive true false" }
+    - do: typeMath
+      name: mi
+      value: "2"
+      expect: { shows: "[2] positive true true" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-case-properties"
+        reason: "a case's name is an unknown reference, so its conditionSatisfied is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-w0104 at "$c1.conditionSatisfied"'
+            - 'after the load: unexpected error doenet-w0104 at "$c2.conditionSatisfied"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$c1.conditionSatisfied"'
+            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$c2.conditionSatisfied"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error doenet-w0104 at "$c1.conditionSatisfied"'
+            - 'after step 2 (typeMath): unexpected error doenet-w0104 at "$c2.conditionSatisfied"'
+```
+
+### conditionalContent.case-copy: a case copied into another conditional is a case of it
+
+**Statement.** A `<case>` can't be extended (REFERENCES-1.9), but it can be copied: `<case
+copy="$c"/>` written in another `<conditionalContent>` is a case of that one, at the place it is
+written among its cases, with the source's condition and content written again (COPIES-1.1); the
+references in them keep their referents (COPIES-1.6). The source stays a case of its own
+`<conditionalContent>`, which shows as it did.
+
+```yaml case
+name: a copied case is a case of the conditional it is written in, in its place
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent>
+        <case name="positiveCase" condition="$n > 0"><text>positive</text></case>
+        <else><text>non-positive</text></else>
+    </conditionalContent></p>
+    <p><conditionalContent>
+        <case copy="$positiveCase" />
+        <case condition="$n < 0"><text>negative</text></case>
+        <else><text>neither</text></else>
+    </conditionalContent></p>
+expect: { shows: "[] non-positive neither" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] positive positive" }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "[-1] non-positive negative" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] non-positive neither" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-copy-case"
+        reason: "copy is not read on a <case>: the copied case is an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<case copy=\"$positiveCase\" />"'
+```
+
+### conditionalContent.else-copy: an else copied into another conditional is its else
+
+**Statement.** An `<else>` can't be extended (REFERENCES-1.9), but it can be copied: `<else
+copy="$e"/>` written in another `<conditionalContent>` is that one's `<else>`, shown when none of
+its own cases' conditions is true, with the source's content written again (COPIES-1.1).
+
+```yaml case
+name: a copied else is the else of the conditional it is written in
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent>
+        <case condition="$n > 0"><text>hello</text></case>
+        <else name="bye"><text>bye</text></else>
+    </conditionalContent></p>
+    <p><conditionalContent>
+        <case condition="$n < 0"><text>hello</text></case>
+        <case condition="$n > 0"><text>oops</text></case>
+        <else copy="$bye" />
+    </conditionalContent></p>
+expect: { shows: "[] bye bye" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] hello oops" }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "[-1] bye hello" }
+    - do: typeMath
+      name: n
+      value: "0"
+      expect: { shows: "[0] bye bye" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-copy-case"
+        reason: "copy is not read on an <else>: the copied else is an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "<else copy=\"$bye\" />"'
+```
+
+## Extends
+
+### conditionalContent.extend: an extend shows the case its source shows, linked to it
+
+**Statement.** `<conditionalContent extend="$cc"/>` has no conditions of its own (REFERENCES-1.9):
+it shows the case `cc` shows, and changes case when `cc` does. What it shows is linked to what `cc`
+shows, so what a reader enters in an input of one is in the other's. A name inside is reached
+through the extend's own name, `$e.x` (REFERENCES-1.10), under the same rule of every branch as
+`$cc.x` (CHOICES-1.5), and an extend of the extend is the same again. Each case's inputs and
+answers in the extend are that case's: what was entered or submitted in one case isn't applied to
+another's, and comes back with its case (CHOICES-1.4).
+
+```yaml case
+principle: REFERENCES-1.10
+name: an extend, and an extend of it, show the case their source shows, and reach its names
+doenetML: |
+    <mathInput name="n" />
+    <p>a: <conditionalContent name="cc">
+        <case condition="$n < 0"><text name="t">dog</text></case>
+        <case condition="$n <= 1"><text name="t">cat</text></case>
+        <else><text name="t">mouse</text></else>
+    </conditionalContent></p>
+    <p>b: <conditionalContent extend="$cc" name="cc2" /></p>
+    <p>b1: <text extend="$cc2.t" name="b1" /> $b1.value</p>
+    <p>c: <conditionalContent extend="$cc2" name="cc3" /> $cc3.t</p>
+expect: { shows: "[] a: mouse b: mouse b1: mouse mouse c: mouse mouse" }
+steps:
+    - do: typeMath
+      name: n
+      value: "1"
+      expect: { shows: "[1] a: cat b: cat b1: cat cat c: cat cat" }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "[-1] a: dog b: dog b1: dog dog c: dog dog" }
+    - do: typeMath
+      name: n
+      value: "x"
+      expect: { shows: "[x] a: mouse b: mouse b1: mouse mouse c: mouse mouse" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.t"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc3.t"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
+            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
+            - "after step 3 (typeMath): shows"
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"cc2\" />"'
+            - 'after step 3 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc2.t"'
+            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$cc3.t"'
+```
+
+```yaml case
+principle: CHOICES-1.4
+name: what is entered in an extend's case is in its source's, and stays with that case
+doenetML: |
+    <mathInput name="n" prefill="1" />
+    <conditionalContent name="cc">
+        <case condition="$n < 0"><p>Favorite animal? <textInput name="response" /></p></case>
+        <else><p>Name? <textInput name="response" /></p></else>
+    </conditionalContent>
+    <conditionalContent name="cc2" extend="$cc" />
+    <p>Again: $cc2.response</p>
+expect: { shows: "[1] Name? [] Name? [] Again:" }
+steps:
+    - do: typeText
+      name: cc2.response
+      value: Fred
+      expect: { shows: "[1] Name? [Fred] Name? [Fred] Again: Fred" }
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect: { shows: "[-1] Favorite animal? [] Favorite animal? [] Again:" }
+    - do: typeText
+      name: cc2.response
+      value: dogs
+      expect:
+          { shows: "[-1] Favorite animal? [dogs] Favorite animal? [dogs] Again: dogs" }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect: { shows: "[3] Name? [Fred] Name? [Fred] Again: Fred" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <conditionalContent> is refused, so its input can't be found"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.response"'
+            - 'after step 1 (typeText): Error: "cc2.response" does not resolve'
+```
+
+```yaml case
+principle: CHOICES-1.4
+name: each case's answer in an extend is its own, and gets its submission back
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><answer name="ans"><mathInput name="mi" /><award>x</award></answer></case>
+        <else><answer name="ans"><mathInput name="mi" /><award>y</award></answer></else>
+    </conditionalContent>
+    <conditionalContent extend="$cc" name="e" />
+    <p>$e.ans.creditAchieved $e.ans.justSubmitted</p>
+expect: { shows: "[true] [answer] [answer] 0 false" }
+steps:
+    - do: typeMath
+      name: e.mi
+      value: x
+      expect: { shows: "[true] [answer] [answer] 0 false" }
+    - do: submit
+      name: e.ans
+      expect: { shows: "[true] [answer] [answer] 1 true" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [answer] [answer] 0 false" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [answer] [answer] 1 true" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <conditionalContent> is refused, so its answer can't be found"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc\" name=\"e\" />"'
+            - 'after the load: unexpected error cells-path-too-deep at "$e.ans.creditAchieved"'
+            - 'after the load: unexpected error cells-path-too-deep at "$e.ans.justSubmitted"'
+            - 'after step 1 (typeMath): Error: "e.mi" does not resolve'
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: a name one case lacks is an error through an extend and an extend of it
+doenetML: |
+    <mathInput name="n" />
+    <p><conditionalContent name="cc">
+        <case condition="$n < 0"><text name="a">dog</text> <text name="c">optional</text></case>
+        <else><text name="a">mouse</text></else>
+    </conditionalContent></p>
+    <p><conditionalContent name="cc2" extend="$cc" /></p>
+    <p>$cc2.a|$cc2.c</p>
+    <p><conditionalContent extend="$cc2" name="cc3" /></p>
+    <p>$cc3.a|$cc3.c</p>
+expect:
+    shows: "[] mouse mouse mouse|⟦e0093⟧ mouse mouse|⟦e0093⟧"
+    diagnostics:
+        - { level: error, marks: $cc2.c, code: doenet-e0093 }
+        - { level: error, marks: $cc3.c, code: doenet-e0093 }
+steps:
+    - do: typeMath
+      name: n
+      value: "-1"
+      expect:
+          shows: "[-1] dog optional dog optional dog|⟦e0093⟧ dog optional dog|⟦e0093⟧"
+          diagnostics:
+              - { level: error, marks: $cc2.c, code: doenet-e0093 }
+              - { level: error, marks: $cc3.c, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a <conditionalContent> is refused, and names reached through it are unknown"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
+            - 'after the load: unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cc3.a"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent name=\"cc2\" extend=\"$cc\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-banned at "<conditionalContent extend=\"$cc2\" name=\"cc3\" />"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc2.a"'
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cc3.a"'
+```

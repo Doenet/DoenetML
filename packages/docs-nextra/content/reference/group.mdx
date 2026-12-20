@@ -19,13 +19,14 @@ component that collects individual DoenetML components into a single named eleme
 
 
 ```doenet-editor-horiz
-
-<group name="points">
-  <point>(-4,1)</point>
-  <point>(-1,7)</point>
-  <point>(5,4)</point>
-  <point>(3,-5)</point>
-</group>
+<setup>
+  <group name="points">
+    <point>(-4,1)</point>
+    <point>(-1,7)</point>
+    <point>(5,4)</point>
+    <point>(3,-5)</point>
+  </group>
+</setup>
 <polygon 
   name="polygon1" 
   vertices="$points" 
@@ -38,6 +39,11 @@ component that collects individual DoenetML components into a single named eleme
 </graph>
 
 <p>The group <c>points</c> contains: $points.</p>
+```
+
+```yaml expect
+expect:
+    shows: "[graph: point, point, point, point, polygon] The group points contains: (-4, 1) (-1, 7) (5, 4) (3, -5)."
 ```
 
 
@@ -70,6 +76,16 @@ single reference to the name of the `<group>{:dn}`, `$points`.
   <circle radius="6"/>
   <line>y = -x</line>
 </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[false] [graph: line, point, rectangle, circle, line]"
+steps:
+    - do: setBoolean
+      name: hideGroup1
+      value: true
+      expect: { shows: "[true] [graph: circle, line]" }
 ```
 
 

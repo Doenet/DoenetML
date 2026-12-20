@@ -1618,6 +1618,34 @@ expectedFailures:
             - "after step 2 (typeMath): $b.textStyleDescription is"
 ```
 
+```yaml case
+principle: REFERENCES-1.9
+name: fixed written on a group's extend fixes what it shows; the source still moves it
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+expect:
+    shows: "[graph: point] [graph: point]"
+    renders:
+        A: { coords: [1, 2], movable: true }
+        g2.A: { coords: [1, 2], movable: false }
+steps:
+    - do: drag
+      name: g2.A
+      to: [5, 6]
+      expect:
+          renders:
+              A: { coords: [1, 2] }
+              g2.A: { coords: [1, 2] }
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+```
+
 ### INHERITANCE-1.11: a graphical object is drawn in its style; a style attribute written on it overrides the style's
 
 **Rule.** A graphical object in a graph is drawn in its style, the one its `styleNumber` selects
@@ -2005,6 +2033,49 @@ steps:
               GP: { coords: [1, 2] }
 ```
 
+```yaml case
+name: fixed="false" on an extend of a fixed group's extend can't unfix what it shows
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+    <graph><group extend="$g2" fixed="false" name="g3"/></graph>
+expect:
+    renders:
+        g3.A: { coords: [1, 2], movable: false }
+    references:
+        - { ref: $g3.A.fixed, value: true }
+steps:
+    - do: drag
+      name: g3.A
+      to: [7, 8]
+      expect:
+          renders:
+              A: { coords: [1, 2] }
+              g3.A: { coords: [1, 2] }
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g3.A: { coords: [3, 4] }
+expectedFailures:
+    js:
+        ref: "#3204"
+        reason: "the point in g3 reports fixed false, is drawn movable, and a drag of it moves the source"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after the load: $g3.A.fixed is"
+            - "after step 1 (drag): renders A: coords"
+            - "after step 1 (drag): renders g3.A: coords"
+    cells:
+        ref: "#3204"
+        reason: "the point in g3 reports fixed false and is drawn movable; the drag is refused"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after the load: $g3.A.fixed is"
+```
+
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
 
 **Rule.** This follows from INHERITANCE-1.5. A reference takes its source's *own* `hide`,
@@ -2185,6 +2256,59 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "<section disabled><mathInput'
 ```
 
+```yaml case
+principle: [INHERITANCE-1.5, INHERITANCE-1.7]
+name: disabled written on a group's extend; disabled="false" on an extend of that, or on a copy of it, decides
+doenetML: |
+    <group name="g"><textInput name="ti" prefill="hello"/><text extend="$ti.value"/></group>
+    <group extend="$g" disabled name="g2"/>
+    <group extend="$g2" disabled="false" name="g3"/>
+    <group copy="$g2" disabled="false" name="g4"/>
+expect: { shows: "[hello] hello [hello] hello [hello] hello [hello] hello" }
+steps:
+    - do: typeText
+      name: g2.ti
+      value: nope
+      expect: { shows: "[hello] hello [hello] hello [hello] hello [hello] hello" }
+    - do: typeText
+      name: g.ti
+      value: bye
+      expect: { shows: "[bye] bye [bye] bye [bye] bye [hello] hello" }
+    - do: typeText
+      name: g3.ti
+      value: this
+      expect: { shows: "[this] this [this] this [this] this [hello] hello" }
+    - do: typeText
+      name: g4.ti
+      value: that
+      expect: { shows: "[this] this [this] this [this] this [that] that" }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "disabled isn't supported on <group>: errors, and typing into g2.ti goes through"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after the load: unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 1 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 2 (typeText): shows"
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 2 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 3 (typeText): shows"
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 3 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+            - "after step 4 (typeText): shows"
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g\" disabled'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group extend=\"$g2\" disabled'
+            - 'after step 4 (typeText): unexpected error cells-unsupported-attribute at "<group copy=\"$g2\" disabled'
+```
+
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits
 
 **Rule.** `copy="$x"` takes exactly the attributes written on `x`, with references in them still
@@ -2346,6 +2470,55 @@ expectedFailures:
         fails:
             - "after the load: renders XF: movable"
             - "after the load: $XF.fixLocation is"
+```
+
+
+```yaml case
+principle: COPIES-2.1
+name: a copy of a fixed group's extend is fixed, and unlinked; with fixed="false" written on it, it drags on its own
+doenetML: |
+    <graph><group name="g"><point name="A">(1,2)</point></group></graph>
+    <graph><group extend="$g" fixed name="g2"/></graph>
+    <graph><group copy="$g2" name="g3"/></graph>
+    <graph><group copy="$g2" fixed="false" name="g4"/></graph>
+expect:
+    renders:
+        g3.A: { coords: [1, 2], movable: false }
+        g4.A: { coords: [1, 2], movable: true }
+steps:
+    - do: drag
+      name: A
+      to: [3, 4]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+              g4.A: { coords: [1, 2] }
+    - do: drag
+      name: g3.A
+      to: [5, 6]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+    - do: drag
+      name: g4.A
+      to: [9, 0]
+      expect:
+          renders:
+              A: { coords: [3, 4] }
+              g2.A: { coords: [3, 4] }
+              g3.A: { coords: [1, 2] }
+              g4.A: { coords: [9, 0] }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-copy-of-extend-fixed-content"
+        reason: "the copy of g2 reports fixed, but the point it shows isn't fixed: drawn movable, and it drags"
+        fails:
+            - "after the load: renders g3.A: movable"
+            - "after step 2 (drag): renders g3.A: coords"
+            - "after step 3 (drag): renders g3.A: coords"
 ```
 
 ---

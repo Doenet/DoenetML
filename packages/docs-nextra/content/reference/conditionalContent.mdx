@@ -76,6 +76,20 @@ reached through an iteration or a copy (`$outer[1].cc.x`, `$sec2.cc.x`).
 </conditionalContent> 
 ```
 
+```yaml expect
+expect:
+    shows: "[]"
+steps:
+    - do: choose
+      name: letter
+      text: B
+      expect: { shows: "[B] B is for balloon." }
+    - do: choose
+      name: letter
+      text: C
+      expect: { shows: "[C] C is for cat." }
+```
+
 
 
 The `<conditionalContent>{:dn}` component defines a block of content 
@@ -99,6 +113,20 @@ each `<case>{:dn}` is only rendered when its specified `condition` is `true`.
     This is not an even integer.
   </else>
 </conditionalContent> 
+```
+
+```yaml expect
+expect:
+    shows: "[] This is not an even integer."
+steps:
+    - do: typeMath
+      name: int
+      value: "4"
+      expect: { shows: "[4] Nice work!" }
+    - do: typeMath
+      name: int
+      value: "3"
+      expect: { shows: "[3] This is not an even integer." }
 ```
 
 
@@ -146,6 +174,20 @@ cases following a given condition or set of conditions, the
           filled/>
     </conditionalContent>
   </graph>
+```
+
+```yaml expect
+expect:
+    shows: "[] [graph:]"
+steps:
+    - do: choose
+      name: shape
+      text: circle
+      expect: { shows: "[circle] [graph: circle]" }
+    - do: choose
+      name: shape
+      text: square
+      expect: { shows: "[square] [graph: rectangle]" }
 ```
 
 

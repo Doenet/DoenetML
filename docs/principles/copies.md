@@ -153,6 +153,74 @@ steps:
               C: { coords: [3, 4] }
 ```
 
+```yaml case
+principle: SAVING-2.1
+name: a copy of a name in a case is made again from that case after a reload
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><p name="p"><mathInput name="a" prefill="1" /></p></case>
+        <else><p name="p"><textInput name="a" prefill="hi" /></p></else>
+    </conditionalContent>
+    <p copy="$cc.p" name="cp" />
+expect: { shows: "[true] [1] [1]" }
+steps:
+    - do: typeMath
+      name: cp.a
+      value: "7"
+      expect: { shows: "[true] [1] [7]" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [hi] [7]" }
+    - do: reload
+      expect: { shows: "[false] [hi] [7]" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-branch-name-types"
+        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc\">'
+            - 'after the load: unexpected error cells-boxed-referent at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 1 (typeMath): Error: "cp.a" does not resolve'
+```
+
+```yaml case
+name: a group copied from a conditional keeps what was entered in it through a reload
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><mathInput name="a" prefill="1" /></case>
+        <else><mathInput name="a" prefill="2" /></else>
+    </conditionalContent>
+    <group copy="$cc" name="c" />
+expect: { shows: "[true] [1] [1]" }
+steps:
+    - do: typeMath
+      name: c.a
+      value: "7"
+      expect: { shows: "[true] [1] [7]" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: {}
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [1] [7]" }
+    - do: reload
+      expect: { shows: "[true] [1] [7]" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-group-from-conditional"
+        reason: "a <group> can't be made from a <conditionalContent>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<group copy=\"$cc\" name=\"c\" />"'
+            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
+```
+
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
@@ -314,6 +382,76 @@ expectedFailures:
         fails:
             - "after step 2 (setBoolean): shows"
             - "after step 3 (reload): shows"
+```
+
+```yaml case
+principle: SAVING-2.1
+name: a group copied with state from a conditional keeps the case it was made from, through a reload
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><mathInput name="a" prefill="1" /></case>
+        <else><textInput name="t" prefill="hi" /></else>
+    </conditionalContent>
+    <group copyWithState="$cc" name="c" />
+expect: { shows: "[true] [1] [1]" }
+steps:
+    - do: typeMath
+      name: c.a
+      value: "7"
+      expect: { shows: "[true] [1] [7]" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [hi] [7]" }
+    - do: reload
+      expect: { shows: "[false] [hi] [7]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [1] [7]" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-group-from-conditional"
+        reason: "a <group> can't be made from a <conditionalContent>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<group copyWithState=\"$cc\" name=\"c\" />"'
+            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
+```
+
+```yaml case
+name: a group copied with state from a single case keeps what was entered while the case is hidden
+doenetML: |
+    <booleanInput name="b" prefill="true" />
+    <conditionalContent name="cc">
+        <case condition="$b"><mathInput name="a" prefill="1" /></case>
+    </conditionalContent>
+    <group copyWithState="$cc" name="c" />
+expect: { shows: "[true] [1] [1]" }
+steps:
+    - do: typeMath
+      name: c.a
+      value: "5"
+      expect: { shows: "[true] [1] [5]" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect: { shows: "[false] [5]" }
+    - do: reload
+      expect: { shows: "[false] [5]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect: { shows: "[true] [1] [5]" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-group-from-conditional"
+        reason: "a <group> can't be made from a <conditionalContent>"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error doenet-e0065 at "<group copyWithState=\"$cc\" name=\"c\" />"'
+            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
 ```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error

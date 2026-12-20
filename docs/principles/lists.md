@@ -131,6 +131,32 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: a collect's displayWithCommas="false", written asList before, shows its entries with spaces
+doenetML: |
+    <p name="p">An <text>apple</text>, a <text>banana</text>.</p>
+    <p><collect componentType="text" from="$p"/></p>
+    <p><collect componentType="text" from="$p" displayWithCommas="false"/></p>
+    <p><collect componentType="text" from="$p" asList="false"/></p>
+expect:
+    shows: "An apple, a banana. apple, banana apple banana apple banana"
+    diagnostics:
+        - { level: warning, marks: asList="false", code: doenet-w0108 }
+expectedFailures:
+    js:
+        ref: "#2845"
+        reason: "displayWithCommas on a collect is ignored, and asList is read with no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList=\"false\""'
+    cells:
+        ref: "#3075"
+        reason: "the deprecation warning is marked at the whole collect, not at the attribute"
+        fails:
+            - 'after the load: no warning at "asList=\"false\""'
+            - 'after the load: unexpected warning doenet-w0108 at "<collect componentType=\"text\" from=\"$p\" asList='
+```
+
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:
@@ -252,6 +278,44 @@ expectedFailures:
             - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$s[1]</mathInput'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$s[1]</mathInput'
+```
+
+```yaml case
+principle: LISTS-1.4
+name: what is typed in a collected input, or in an extend of one, goes to its source
+doenetML: |
+    <mathInput name="n" prefill="1"/>
+    <p><repeatForSequence length="$n" name="r"><mathInput name="mi"/></repeatForSequence></p>
+    <p><collect name="col" componentType="mathInput" from="$r"/></p>
+    <p><mathInput name="e" extend="$col[1]"/></p>
+expect: { shows: "[1] [] [] []" }
+steps:
+    - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [], [] [], [] []" } }
+    - { do: typeMath, name: "col[2]", value: "y", expect: { shows: "[2] [], [y] [], [y] []" } }
+    - { do: typeMath, name: e, value: "x", expect: { shows: "[2] [x], [y] [x], [y] [x]" } }
+    - { do: typeMath, name: "r[2].mi", value: "z", expect: { shows: "[2] [x], [z] [x], [z] [x]" } }
+```
+
+```yaml case
+principle: LISTS-2.2
+name: a polygon's vertices read a collect of points as its entries
+doenetML: |
+    <graph name="g"><point>(1,2)</point><point>(3,4)</point><point>(5,0)</point></graph>
+    <collect name="c" from="$g" componentType="point"/>
+    <graph><polygon name="poly" vertices="$c"/></graph>
+    <p>$poly.numVertices</p>
+expect:
+    shows: "[graph: point, point, point] (1, 2), (3, 4), (5, 0) [graph: polygon] 3"
+    references:
+        - { ref: "$poly.vertices[3]", value: "(5,0)" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-collect-as-list"
+        reason: "a collect can't be read as the polygon's vertices"
+        fails:
+            - "after the load: shows"
+            - "after the load: $poly.vertices[3] is"
+            - 'after the load: unexpected error cells-no-default-prop at "<polygon name=\"poly\" vertices=\"$c\"/>"'
 ```
 
 ### LISTS-2.2: how a list is built never shows
@@ -486,6 +550,30 @@ expectedFailures:
             - 'after the load: unexpected error cells-boxed-referent at "<matrix name=\"M\"><row><cell>1</cell><'
 ```
 
+```yaml case
+principle: CHOICES-1.8
+name: a selection that picks one has no numItems
+doenetML: |
+    <select name="s"><option><math>x</math></option><option><math>x</math></option></select>
+    <selectFromSequence name="sfs" from="1" to="1"/>
+    <p>$s.numItems|$sfs.numItems</p>
+expect:
+    shows: "x 1 ⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: $s.numItems }
+        - { level: error, marks: $sfs.numItems }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$s.numItems"'
+            - 'after the load: no error at "$sfs.numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$s.numItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$sfs.numItems"'
+```
+
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
 
 **Rule.**
@@ -640,6 +728,313 @@ expectedFailures:
             - "after the load: shows"
 ```
 
+```yaml case
+name: numItems counts the items of every kind of collection
+doenetML: |
+    <list name="l">x y z</list>
+    <list name="pl" type="point">(1,2) (3,4)</list>
+    <sequence name="sq" from="3" to="7"/>
+    <selectFromSequence name="sfs" from="1" to="10" numToSelect="3"/>
+    <selectRandomNumbers name="srn" numToSelect="2"/>
+    <sampleRandomNumbers name="sarn" numSamples="4"/>
+    <selectPrimeNumbers name="spn" numToSelect="2" to="20"/>
+    <samplePrimeNumbers name="sapn" numSamples="3" to="20"/>
+    <graph name="g"><point>(1,2)</point><point>(3,4)</point></graph>
+    <collect name="cp" from="$g" componentType="point"/>
+    <sort name="so">3 1 2</sort>
+    <shuffle name="sh">3 1 2 4</shuffle>
+    <repeat name="rp" for="1 2 3" valueName="v"><number>$v</number></repeat>
+    <repeat name="rpp" for="1 2" valueName="v"><p>$v</p></repeat>
+    <repeatForSequence name="rfs" length="4" valueName="v"><math>$v</math></repeatForSequence>
+    <p name="counts">$l.numItems $pl.numItems $sq.numItems $sfs.numItems $srn.numItems $sarn.numItems $spn.numItems $sapn.numItems $cp.numItems $so.numItems $sh.numItems $rp.numItems $rpp.numItems $rfs.numItems</p>
+expect:
+    showsOf: [{ name: counts, shows: "3 2 5 3 2 4 2 3 2 3 4 3 2 4" }]
+expectedFailures:
+    cells:
+        ref: "#3003"
+        reason: "a sequence and a collect have no numItems"
+        fails:
+            - "after the load: counts shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$sq.numItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cp.numItems"'
+```
+
+```yaml case
+name: numItems of a list operator, a selection of several and the iterates of a function
+doenetML: |
+    <cumulativeSum name="cs">1 2 3</cumulativeSum>
+    <differences name="df">1 4 9</differences>
+    <select name="sel" numToSelect="2"><option><math>x</math></option><option><math>y</math></option><option><math>z</math></option></select>
+    <function name="f">2x</function>
+    <functionIterates name="fi" function="$f" initialValue="1" numIterates="5"/>
+    <p name="counts">$cs.numItems $df.numItems $sel.numItems $fi.numItems</p>
+expect:
+    showsOf: [{ name: counts, shows: "3 2 2 5" }]
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-numitems-more"
+        reason: "a cumulativeSum and a differences have no numItems, and a select of several refuses it"
+        fails:
+            - "after the load: counts shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$cs.numItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$df.numItems"'
+            - 'after the load: unexpected error cells-banned at "$sel.numItems"'
+```
+
+```yaml case
+name: numItems follows the number of items as it changes
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <repeatForSequence name="r" length="$n" valueName="v"><p>$v</p></repeatForSequence>
+    <sequence name="sq" length="$n"/>
+    <p>$r.numItems $sq.numItems</p>
+expect: { shows: "[2] 1 2 1, 2 2 2" }
+steps:
+    - { do: typeMath, name: n, value: "4", expect: { shows: "[4] 1 2 3 4 1, 2, 3, 4 4 4" } }
+expectedFailures:
+    cells:
+        ref: "#3003"
+        reason: "a sequence has no numItems"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$sq.numItems"'
+            - "after step 1 (typeMath): shows"
+            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$sq.numItems"'
+```
+
+```yaml case
+name: numItems is the collection's, not an item's; an item that is a collection is reached by index
+doenetML: |
+    <repeat name="r" for="1 2 3" valueName="v"><sequence length="$v"/></repeat>
+    <select name="s" numToSelect="2"><option><sequence length="4"/></option><option><sequence length="4"/></option></select>
+    <p name="q">$r.numItems $r[3].numItems $s.numItems $s[1].numItems</p>
+expect:
+    showsOf: [{ name: q, shows: "3 3 2 4" }]
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-numitems-more"
+        reason: "a select of several refuses numItems, and numItems after an index names nothing"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error doenet-w0104 at "$r[3].numItems"'
+            - 'after the load: unexpected error cells-banned at "$s.numItems"'
+            - 'after the load: unexpected error doenet-w0104 at "$s[1].numItems"'
+```
+
+```yaml case
+name: a collection's fixed, hide and disabled are its own, not its items'
+doenetML: |
+    <list name="pl" type="point"><point fixed>(1,2)</point> (3,4)</list>
+    <sequence name="sq" length="2"/>
+    <repeat name="r" for="1 2" valueName="v"><point fixed>($v, 0)</point></repeat>
+    <select name="s" numToSelect="2"><option><point fixed>(1,2)</point></option><option><point fixed>(3,4)</point></option></select>
+    <conditionalContent name="cc"><case condition="true"><point fixed>(5,6)</point></case></conditionalContent>
+    <graph name="g"><point fixed>(1,2)</point><point>(3,4)</point></graph>
+    <collect name="c" from="$g" componentType="point"/>
+    <p name="p1">$pl.fixed $sq.fixed $r.fixed $s.fixed $cc.fixed $c.fixed</p>
+    <p name="p2">$pl.hide $sq.hide $r.hide $s.hide $cc.hide $c.hide</p>
+    <p name="p3">$pl.disabled $r.disabled $s.disabled $cc.disabled $c.disabled</p>
+    <p name="p4">$pl[1].fixed $r[1].fixed $s[1].fixed $c[1].fixed</p>
+expect:
+    showsOf:
+        - { name: p1, shows: "false false false false false false" }
+        - { name: p2, shows: "false false false false false false" }
+        - { name: p3, shows: "false false false false false" }
+        - { name: p4, shows: "true true true true" }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-collection-settings"
+        reason: "a collection's hide and disabled are missing or not booleans, and fixed after an index names nothing"
+        fails:
+            - "after the load: p2 shows"
+            - "after the load: p3 shows"
+            - "after the load: p4 shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$pl.hide"'
+            - 'after the load: unexpected error cells-unknown-prop at "$pl.disabled"'
+            - 'after the load: unexpected error cells-unknown-prop at "$r.disabled"'
+            - 'after the load: unexpected error cells-banned at "$s.disabled"'
+            - 'after the load: unexpected error doenet-w0104 at "$cc.disabled"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.disabled"'
+            - 'after the load: unexpected error doenet-w0104 at "$r[1].fixed"'
+            - 'after the load: unexpected error doenet-w0104 at "$s[1].fixed"'
+```
+
+```yaml case
+principle: NAMES-1.1
+name: a collection's own property written in another case names nothing
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v"><point fixed>($v, 0)</point></repeat>
+    <graph name="g"><point>(1,2)</point></graph>
+    <collect name="c" from="$g" componentType="point"/>
+    <sort name="so">3 1 2</sort>
+    <p name="q">$r.numitems|$c.NumItems|$so.Fixed|$r.numItems</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|2" }]
+    diagnostics:
+        - { level: error, marks: $r.numitems }
+        - { level: error, marks: $c.NumItems }
+        - { level: error, marks: $so.Fixed }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$r.numitems"'
+            - 'after the load: no error at "$c.NumItems"'
+            - 'after the load: no error at "$so.Fixed"'
+            - 'after the load: unexpected warning doenet-w0104 at "$r.numitems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$c.NumItems"'
+            - 'after the load: unexpected warning doenet-w0104 at "$so.Fixed"'
+```
+
+```yaml case
+name: a collection's attributes are not properties of its own
+doenetML: |
+    <graph name="g"><point>(1,2)</point><point>(3,4)</point></graph>
+    <collect name="c" from="$g" componentType="point" maxNumber="5"/>
+    <repeatForSequence name="r" length="2"><math>x</math></repeatForSequence>
+    <sequence name="sq" length="2"/>
+    <select name="sel" numToSelect="2" withReplacement><option><math>1</math></option><option><math>2</math></option></select>
+    <p name="q">$c.from|$c.maxNumber|$c.componentType|$r.length|$sq.length|$sel.numToSelect|$c.numItems</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|2" }]
+    diagnostics:
+        - { level: error, marks: $c.from, code: doenet-w0200 }
+        - { level: error, marks: $c.maxNumber, code: doenet-w0200 }
+        - { level: error, marks: $c.componentType, code: doenet-w0200 }
+        - { level: error, marks: $r.length, code: doenet-w0200 }
+        - { level: error, marks: $sq.length, code: doenet-w0200 }
+        - { level: error, marks: $sel.numToSelect, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$c.from"'
+            - 'after the load: no error at "$c.maxNumber"'
+            - 'after the load: no error at "$c.componentType"'
+            - 'after the load: no error at "$r.length"'
+            - 'after the load: no error at "$sq.length"'
+            - 'after the load: no error at "$sel.numToSelect"'
+            - 'after the load: unexpected warning doenet-w0200 at "$c.from"'
+            - 'after the load: unexpected warning doenet-w0200 at "$c.maxNumber"'
+            - 'after the load: unexpected warning doenet-w0200 at "$c.componentType"'
+            - 'after the load: unexpected warning doenet-w0200 at "$r.length"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sq.length"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sel.numToSelect"'
+    cells:
+        ref: "#NEW-cells-collection-own-props"
+        reason: "a collect's maxNumber and a repeat's length are read as properties, and a collect has no numItems"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$c.maxNumber"'
+            - 'after the load: no error at "$r.length"'
+            - 'after the load: unexpected error cells-unknown-prop at "$c.numItems"'
+```
+
+```yaml case
+name: how a list reads its maths is not a property of it
+doenetML: |
+    <list name="ml" splitSymbols="false" functionSymbols="g">ab g(x)</list>
+    <p>$ml.splitSymbols|$ml.functionSymbols|$ml.numItems</p>
+expect:
+    shows: "\\operatorname{ab}, g(x) ⟦⟧|⟦⟧|2"
+    diagnostics:
+        - { level: error, marks: $ml.splitSymbols, code: doenet-w0200 }
+        - { level: error, marks: $ml.functionSymbols, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "the error shows no box"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#NEW-cells-list-math-attributes"
+        reason: "splitSymbols and functionSymbols are unsupported on a list: errors at the list, and the maths are read without them"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"ml\"'
+```
+
+```yaml case
+name: a sampler's distribution describes it as a whole; its count of samples is not its own
+doenetML: |
+    <sampleRandomNumbers name="srn" numSamples="2" from="1" to="3" type="uniform"/>
+    <sampleMultivariateRandomNumber name="smv" type="hypergeometric" numInCategories="5 3 2" numDraws="4"/>
+    <p name="q">$srn.mean|$srn.type|$srn.from|$smv.numTotal|$srn.numSamples</p>
+expect:
+    showsOf: [{ name: q, shows: "2|uniform|1|10|⟦⟧" }]
+    diagnostics:
+        - { level: error, marks: $srn.numSamples, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$srn.numSamples"'
+            - 'after the load: unexpected warning doenet-w0200 at "$srn.numSamples"'
+    cells:
+        ref: "#NEW-cells-collection-own-props"
+        reason: "a sampler has no type or from"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-unknown-prop at "$srn.type"'
+            - 'after the load: unexpected error cells-unknown-prop at "$srn.from"'
+```
+
+```yaml case
+name: the older count names, and the aliases a list has, name nothing on a collect, sort or shuffle
+doenetML: |
+    <graph name="g"><point>(1,2)</point><point>(3,4)</point><vector>(1,0)</vector></graph>
+    <collect name="cp" from="$g" componentType="point"/>
+    <sort name="so">3 1 2</sort>
+    <shuffle name="sh"><point>(1,2)</point><point>(3,4)</point></shuffle>
+    <p name="q">$cp.numPoints|$cp.numComponents|$so.numValues|$so.maxNumber|$so.unordered|$sh.numPoints|$cp.x|$sh.numDimensions|$cp.numItems</p>
+expect:
+    showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|2" }]
+    diagnostics:
+        - { level: error, marks: $cp.numPoints, code: doenet-w0200 }
+        - { level: error, marks: $cp.numComponents, code: doenet-w0200 }
+        - { level: error, marks: $so.numValues, code: doenet-w0200 }
+        - { level: error, marks: $so.maxNumber, code: doenet-w0200 }
+        - { level: error, marks: $so.unordered, code: doenet-w0200 }
+        - { level: error, marks: $sh.numPoints, code: doenet-w0200 }
+        - { level: error, marks: $cp.x, code: doenet-w0200 }
+        - { level: error, marks: $sh.numDimensions, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$cp.numPoints"'
+            - 'after the load: no error at "$cp.numComponents"'
+            - 'after the load: no error at "$so.numValues"'
+            - 'after the load: no error at "$so.maxNumber"'
+            - 'after the load: no error at "$so.unordered"'
+            - 'after the load: no error at "$sh.numPoints"'
+            - 'after the load: no error at "$cp.x"'
+            - 'after the load: no error at "$sh.numDimensions"'
+            - 'after the load: unexpected warning doenet-w0200 at "$cp.numPoints"'
+            - 'after the load: unexpected warning doenet-w0200 at "$cp.numComponents"'
+            - 'after the load: unexpected warning doenet-w0200 at "$so.numValues"'
+            - 'after the load: unexpected warning doenet-w0200 at "$so.maxNumber"'
+            - 'after the load: unexpected warning doenet-w0200 at "$so.unordered"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sh.numPoints"'
+            - 'after the load: unexpected warning doenet-w0200 at "$cp.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$sh.numDimensions"'
+    cells:
+        ref: "#NEW-cells-collection-own-props"
+        reason: "a sort's numValues is its count, and a collect has no numItems"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$so.numValues"'
+            - 'after the load: unexpected error cells-unknown-prop at "$cp.numItems"'
+```
+
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 
 **Rule.** A `<group>`, and each iteration of a repeat, pick of a selection and case shown, is a
@@ -751,6 +1146,91 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no warning at "$cc.x"'
             - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
+```
+
+```yaml case
+name: a group holding one collection has its numItems and settings; another property names nothing
+doenetML: |
+    <repeat name="r" for="1 2" valueName="v"><point name="P">($v,0)</point></repeat>
+    <graph name="gp"><point>(1,2)</point><point>(3,4)</point></graph>
+    <collect name="c" from="$gp" componentType="point"/>
+    <sort name="so"><number>3</number><number>1</number><number>2</number></sort>
+    <conditionalContent name="cc"><case condition="true"><point>(5,6)</point></case></conditionalContent>
+    <group name="gr">$r</group>
+    <group name="gc">$c</group>
+    <group name="gs">$so</group>
+    <group name="gcc">$cc</group>
+    <group name="gw"><repeat for="1 2 3" valueName="v"><point>($v,0)</point></repeat></group>
+    <p name="q">$gr.numItems $gc.numItems $gs.numItems $gw.numItems $gs[1] $gr.fixed|$gcc.numItems|$gr.x|$gr.P.x|</p>
+expect:
+    showsOf: [{ name: q, shows: "2 2 3 3 1 false|⟦⟧|⟦⟧|⟦⟧|" }]
+    diagnostics:
+        - { level: error, marks: $gcc.numItems }
+        - { level: error, marks: $gr.x, code: doenet-w0200 }
+        - { level: error, marks: $gr.P.x, code: doenet-w0200 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: no error at "$gcc.numItems"'
+            - 'after the load: no error at "$gr.x"'
+            - 'after the load: no error at "$gr.P.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$gr.x"'
+            - 'after the load: unexpected warning doenet-w0200 at "$gr.P.x"'
+            - 'after the load: unexpected warning doenet-w0104 at "$gcc.numItems"'
+    cells:
+        ref: "#NEW-cells-group-of-one-collection"
+        reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$r"'
+            - 'after the load: unexpected error cells-uncopyable-type at "$c"'
+            - 'after the load: unexpected error cells-banned at "$cc"'
+            - 'after the load: unexpected error cells-unknown-prop at "$gr.numItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$gc.numItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$gs.numItems"'
+            - 'after the load: unexpected error cells-unknown-prop at "$gw.numItems"'
+            - 'after the load: unexpected error cells-not-indexable at "$gs[1]"'
+```
+
+```yaml case
+name: an index after a group holding only a reference to a group of several names nothing
+doenetML: |
+    <setup><group name="g"><math>7</math><math>8</math></group></setup>
+    <group name="h">$g</group>
+    <p>$h[1]</p>
+expect:
+    shows: "7 8 ⟦⟧"
+    diagnostics:
+        - { level: error, marks: "$h[1]", code: doenet-w0188 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, with no box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$h[1]"'
+            - 'after the load: unexpected warning doenet-w0188 at "$h[1]"'
+```
+
+```yaml case
+principle: LISTS-2.3
+name: a name after a group holding only a reference to a list reaches what is named inside the list
+doenetML: |
+    <list name="pl"><point name="P">(1,2)</point><point>(3,4)</point></list>
+    <group name="g">$pl</group>
+    <p name="q">$g.P.x</p>
+expect:
+    showsOf: [{ name: q, shows: "1" }]
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-group-of-one-collection"
+        reason: "a name and a property after a group are refused: only $name.prop is read"
+        fails:
+            - "after the load: q shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$g.P.x"'
 ```
 
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
@@ -2846,6 +3326,59 @@ doenetML: <list name="l"><point fixed>(1,2)</point></list><p>$l[1].fixed</p>
 expect: { shows: "(1, 2) true" }
 ```
 
+```yaml case
+name: a collected input is the input, not its value, by reference too
+doenetML: |
+    <group name="g"><mathInput name="a" prefill="x"/><textInput name="b" prefill="hello"/><booleanInput name="c"/><math>2$a</math><text>$b there</text></group>
+    <p><collect name="ci" from="$g" componentType="textInput"/></p>
+    <p><collect from="$g" componentType="booleanInput"/></p>
+    <p>$ci</p>
+expect: { shows: "[x] [hello] [false] 2 x hello there [hello] [false] [hello]" }
+steps:
+    - do: typeText
+      name: "ci[1]"
+      value: bye
+      expect: { shows: "[x] [bye] [false] 2 x bye there [bye] [false] [bye]" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a reference to a collect is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-uncopyable-type at "$ci"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-uncopyable-type at "$ci"'
+```
+
+```yaml case
+name: a collected button does what its source does, with the index in its target
+doenetML: |
+    <list name="m" type="number">11 22 33 44</list>
+    <section name="s">
+      <repeatForSequence from="2" to="3" valueName="i">
+        <updateValue target="$m[$i]" newValue="99" type="number"/>
+      </repeatForSequence>
+    </section>
+    <collect from="$s" componentType="updateValue" name="c"/>
+    <p name="pm">$m</p>
+expect:
+    showsOf: [{ name: pm, shows: "11, 22, 33, 44" }]
+steps:
+    - do: click
+      name: "c[1]"
+      expect: { showsOf: [{ name: pm, shows: "11, 99, 33, 44" }] }
+    - do: click
+      name: "c[2]"
+      expect: { showsOf: [{ name: pm, shows: "11, 99, 99, 44" }] }
+expectedFailures:
+    cells:
+        ref: "#NEW-cells-collect-types"
+        reason: "componentType updateValue is refused: only some tags can be collected"
+        fails:
+            - 'after the load: unexpected error cells-bad-collect-type at "<collect from=\"$s\" componentType=\"updateValue\"'
+            - 'after step 1 (click): Error: "c[1]" does not resolve'
+```
+
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
 **Rule.** A list entry such as `$l[2]` stands for the component it came from as a target too: of
@@ -2957,6 +3490,78 @@ expectedFailures:
             - 'after the load: no info at "styleNumber=\"3\""'
             - 'after the load: unexpected error cells-unknown-prop at "$l[1].styleNumber"'
             - 'after the load: unexpected error cells-unknown-prop at "$l[2].styleNumber"'
+```
+
+```yaml case
+name: a collect's own hide hides what it shows as the hide changes, while it follows its source
+doenetML: |
+    <mathInput name="n" prefill="2"/>
+    <p><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence></p>
+    <booleanInput name="h"/>
+    <p>c: <collect hide="$h" componentType="math" from="$r"/></p>
+expect: { shows: "[2] 1, 2 [false] c: 1, 2" }
+steps:
+    - { do: setBoolean, name: h, value: true, expect: { shows: "[2] 1, 2 [true] c:" } }
+    - { do: typeMath, name: n, value: "3", expect: { shows: "[3] 1, 2, 3 [true] c:" } }
+    - { do: setBoolean, name: h, value: false, expect: { shows: "[3] 1, 2, 3 [false] c: 1, 2, 3" } }
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a collect keeps a hidden source hidden, its hide="false" too; an extend that sets hide shows it
+doenetML: |
+    <p name="p1"><text hide>secret</text><text>public</text></p>
+    <p>A: <collect componentType="text" from="$p1"/></p>
+    <p>B: <collect name="c" componentType="text" from="$p1" hide="false"/></p>
+    <p>C: <text extend="$c[1]" hide="false"/>|$c[1]|</p>
+expect: { shows: "public A: public B: public C: secret||" }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "an extend of a collect's entry with an attribute written on it is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<text extend=\"$c[1]\" hide=\"false\"/>"'
+```
+
+```yaml case
+principle: INHERITANCE-1.5
+name: a collect's fixed fills in what an entry's source doesn't set, as it changes
+doenetML: |
+    <booleanInput name="f"/>
+    <graph name="g1"><point name="A">(1,2)</point><point name="B" fixed="false">(3,4)</point></graph>
+    <graph><collect componentType="point" from="$g1" fixed="$f" name="c"/></graph>
+expect:
+    references:
+        - { ref: "$c[1].fixed", value: false }
+        - { ref: "$c[2].fixed", value: false }
+steps:
+    - do: setBoolean
+      name: f
+      value: true
+      expect:
+          references:
+              - { ref: "$c[1].fixed", value: true }
+              - { ref: "$c[2].fixed", value: false }
+              - { ref: "$A.fixed", value: false }
+    - do: setBoolean
+      name: f
+      value: false
+      expect:
+          references:
+              - { ref: "$c[1].fixed", value: false }
+              - { ref: "$c[2].fixed", value: false }
+expectedFailures:
+    js:
+        ref: "#2569"
+        reason: "the collect's fixed overrides the fixed=\"false\" the source writes"
+        fails:
+            - "after step 1 (setBoolean): $c[2].fixed is"
+    cells:
+        ref: "#NEW-cells-collection-settings"
+        reason: "the collect's fixed doesn't reach its entries"
+        fails:
+            - "after step 1 (setBoolean): $c[1].fixed is"
 ```
 
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
