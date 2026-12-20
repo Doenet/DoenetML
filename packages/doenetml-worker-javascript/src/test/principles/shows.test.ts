@@ -506,8 +506,11 @@ describe("the values `shows` reads", () => {
         expect(start).toBeGreaterThan(-1);
         const map = source.slice(start, end);
         const names = new Set<string>();
+        // An entry is `name: { ..., component: M, ... }`, on one line or
+        // several and with `component` anywhere in it, or
+        // `name: showAttrOnly(...)`.
         const entry =
-            /^\s*(\w+):\s*(?:\{\s*component:\s*(M|Number|Boolean|Text|Angle|PointInText)\b|showAttrOnly\()/gm;
+            /^\s*(\w+):\s*(?:\{[^{}]*?\bcomponent:\s*(M|Number|Boolean|Text|Angle|PointInText)\b|showAttrOnly\()/gm;
         for (const [, name] of map.matchAll(entry)) names.add(name);
         return names;
     }
