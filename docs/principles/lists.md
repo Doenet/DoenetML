@@ -240,7 +240,20 @@ name: points and vectors in a repeat keep their commas in a paragraph
 doenetML: |
     <p><repeatForSequence to="2" valueName="v"><point>($v, 2$v)</point></repeatForSequence></p>
     <p><repeatForSequence to="2" valueName="v"><vector>($v, 2$v)</vector></repeatForSequence></p>
-expect: { shows: "(1, 2), (2, 4) (1, 2), (2, 4)" }
+    <p><repeatForSequence to="3" valueName="v"><angle>$v</angle></repeatForSequence></p>
+expect: { shows: "(1, 2), (2, 4) (1, 2), (2, 4) 1, 2, 3" }
+```
+
+```yaml case
+name: lines in a repeat keep their commas in a paragraph
+doenetML: <p><repeatForSequence to="3" valueName="v"><line>y=$v</line></repeatForSequence></p>
+expect: { shows: "y = 1, y = 2, y = 3" }
+expectedFailures:
+    cells:
+        ref: "#3808"
+        reason: "a line outside a graph shows its equation as 0 = y - 1, not as written"
+        fails:
+            - "after the load: shows"
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries

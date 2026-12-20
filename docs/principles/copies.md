@@ -1024,15 +1024,22 @@ expectedFailures:
 
 ```yaml case
 name: children written inside a copy of a repeat are added to every iteration
-doenetML: <p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>
-expect: { shows: "1, 2 1x, 2x" }
+doenetML: |
+    <p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p>
+    <p><repeatForSequence name="rN" from="1" to="2"><number>7</number></repeatForSequence></p>
+    <p><repeatForSequence copy="$r" name="r1"><text>x</text></repeatForSequence></p>
+    <p><repeatForSequence copy="$rN"><text>x</text></repeatForSequence></p>
+    <p><repeatForSequence copy="$r1"><text>y</text></repeatForSequence></p>
+expect: { shows: "1, 2 7, 7 1x, 2x 7x, 7x 1xy, 2xy" }
 expectedFailures:
     cells:
         ref: "#3015"
         reason: "a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\"><text>x<'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r\" name=\"r1\"'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$rN\"'
+            - 'after the load: unexpected error cells-banned at "<repeatForSequence copy=\"$r1\"'
 ```
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
@@ -1209,7 +1216,7 @@ steps:
       expect: { shows: "[3] y = 3 x" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3808"
         reason: "the line's equation shows rescaled (0 = -0.4 x + 0.2 y)"
         fails:
             - "after the load: shows"

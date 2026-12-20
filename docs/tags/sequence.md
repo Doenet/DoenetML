@@ -238,6 +238,10 @@ steps:
       name: e
       value: ""
       expect: { shows: "[] 1, 2, 3, 4, 5, 7, 8, 9, 10" }
+    - do: typeMath
+      name: e
+      value: "6"
+      expect: { shows: "[6] 1, 2, 3, 4, 5, 7, 8, 9, 10" }
 ```
 
 ```yaml case
@@ -249,6 +253,10 @@ steps:
       name: t
       value: b
       expect: { shows: "[b] a, c, d, f" }
+    - do: typeText
+      name: t
+      value: e
+      expect: { shows: "[e] a, b, c, d, f" }
 ```
 
 ```yaml case
@@ -260,6 +268,10 @@ steps:
       name: e
       value: "5x"
       expect: { shows: "[5 x] x, 3 x, 4 x 0.1, 0.2, 0.4, 0.5, 0.8" }
+    - do: typeMath
+      name: e
+      value: "6x"
+      expect: { shows: "[6 x] x, 3 x, 4 x, 5 x 0.1, 0.2, 0.4, 0.5, 0.8" }
 expectedFailures:
     cells:
         ref: "#3799"
@@ -269,6 +281,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
+            - "after step 2 (typeMath): shows"
+            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<sequence type=\"math\" from=\"x\"'
 ```
 
 ```yaml case
@@ -288,7 +302,8 @@ expect: { shows: "1, 3, 4, 6, 7, 10 4, 6 2, 8 7 1, 3, 5, 9, 10 2 6 1, 5, 6, 8, 9
 into an entry, by an input bound to it or a drag, replaces that entry and is kept, through a reload
 too, while the parameters stay as they are. When a parameter changes, every entry is the
 sequence's again, and the written value is gone, as REPEATS-1.3 accepts losing work when every
-iteration is rebuilt.
+iteration is rebuilt. `fixed` may read a value, such as an input: while it is true, a write is refused,
+and once it is false again, writes are taken. An input bound past the last entry writes nothing.
 
 ```yaml case
 name: a written entry is kept through a reload, and gone when a parameter changes
@@ -317,13 +332,63 @@ expectedFailures:
             - "after step 2 (reload): shows"
 ```
 
+```yaml case
+principle: INHERITANCE-2.3
+name: fixed read from an input decides whether an entry takes a write, and past the end there is none to write
+doenetML: |
+    <booleanInput name="fx"/><mathInput name="step" prefill="2"/>
+    <p><sequence name="s" from="1" step="$step" to="7" fixed="$fx"/></p>
+    <mathInput name="a" bindValueTo="$s[1]"/><mathInput name="b" bindValueTo="$s[2]"/>
+expect: { shows: "[false] [2] 1, 3, 5, 7 [1] [3]" }
+steps:
+    - do: typeMath
+      name: b
+      value: "0"
+      expect: { shows: "[false] [2] 1, 0, 5, 7 [1] [0]" }
+    - do: typeMath
+      name: step
+      value: "7"
+      expect: { shows: "[false] [7] 1 [1] []" }
+    - do: typeMath
+      name: b
+      value: "41"
+      expect: { shows: "[false] [7] 1 [1] []" }
+    - do: setBoolean
+      name: fx
+      value: true
+      expect: { shows: "[true] [7] 1 [1] []" }
+    - do: typeMath
+      name: step
+      value: "1"
+      expect: { shows: "[true] [1] 1, 2, 3, 4, 5, 6, 7 [1] [2]" }
+    - do: typeMath
+      name: a
+      value: "9"
+      expect: { shows: "[true] [1] 1, 2, 3, 4, 5, 6, 7 [1] [2]" }
+    - do: setBoolean
+      name: fx
+      value: false
+      expect: { shows: "[false] [1] 1, 2, 3, 4, 5, 6, 7 [1] [2]" }
+    - do: typeMath
+      name: a
+      value: "9"
+      expect: { shows: "[false] [1] 9, 2, 3, 4, 5, 6, 7 [9] [2]" }
+expectedFailures:
+    cells:
+        ref: "#3799"
+        reason: 'fixed is ignored when it is false: the entries take no write'
+        fails:
+            - "after step 1 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+```
+
 ## When a parameter is invalid
 
 ### sequence.invalid: an invalid parameter
 
 **Statement.** A parameter the DoenetML shows is invalid, a `length` that isn't a whole number 0 or
-more, a `from`, `to` or `step` that isn't a number in a sequence of numbers, a `from` or `to` that
-isn't letters in a sequence of letters, a `type` that isn't `number`, `letters` or `math`, is an error at
+more, a `from` or `to` that isn't a number in a sequence of numbers, a `from` or `to` that isn't
+letters in a sequence of letters, a `step` that isn't a number in either, a `type` that isn't `number`, `letters` or `math`, is an error at
 the attribute, and the sequence is made as if it weren't written (DIAGNOSTICS-2.8). A parameter
 that reads a value that can change, such as an input, and is invalid while it holds what it holds
 (blank, or not a number), makes the sequence show nothing, with an info at the attribute
@@ -340,8 +405,9 @@ doenetML: |
     <p>i<sequence type="bogus" length="2"/>j</p>
     <p>k<sequence from="1" to="x"/>l</p>
     <p>m<sequence type="letters" from="a" to="1"/>n</p>
+    <p>o<sequence type="letters" step="q" length="2"/>p</p>
 expect:
-    shows: "a1, 2, 3, 4, 5, 6, 7, 8, 9, 10⟦⟧b c1, 2, 3⟦⟧d e1, 2⟦⟧f ga, b⟦⟧h i1, 2⟦⟧j k1, 2, 3, 4, 5, 6, 7, 8, 9, 10⟦⟧l ma, b, c, d, e, f, g, h, i, j⟦⟧n"
+    shows: "a1, 2, 3, 4, 5, 6, 7, 8, 9, 10⟦⟧b c1, 2, 3⟦⟧d e1, 2⟦⟧f ga, b⟦⟧h i1, 2⟦⟧j k1, 2, 3, 4, 5, 6, 7, 8, 9, 10⟦⟧l ma, b, c, d, e, f, g, h, i, j⟦⟧n oa, b⟦⟧p"
     diagnostics:
         - { level: error, marks: length="-1" }
         - { level: error, marks: step="x" }
@@ -350,6 +416,7 @@ expect:
         - { level: error, marks: type="bogus" }
         - { level: error, marks: to="x" }
         - { level: error, marks: to="1" }
+        - { level: error, marks: step="q" }
 expectedFailures:
     js:
         ref: "#3798"
@@ -370,6 +437,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-i0048 at "<sequence type=\"bogus\" length=\"2\"/>"'
             - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"1\" to=\"x\"/>"'
             - 'after the load: unexpected info doenet-i0015 at "<sequence type=\"letters\" from=\"a\" to=\"1\"/>"'
+            - 'after the load: no error at "step=\"q\""'
+            - 'after the load: unexpected info doenet-i0013 at "<sequence type=\"letters\" step=\"q\"'
     cells:
         ref: "#3798"
         reason: "each shows nothing with no diagnostic, but letters from or to 1, an error at the whole tag in its place"
@@ -384,6 +453,8 @@ expectedFailures:
             - 'after the load: no error at "to=\"1\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"1\"'
             - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" from=\"a\" to=\"1\"/>"'
+            - 'after the load: no error at "step=\"q\""'
+            - 'after the load: unexpected error cells-bad-attribute-value at "<sequence type=\"letters\" step=\"q\"'
 ```
 
 ```yaml case
@@ -436,9 +507,9 @@ with `displayWithCommas="false"`, which an extend may change (LISTS-1.1, REFEREN
 
 ```yaml case
 name: entries are rounded for display only
-doenetML: <sequence name="s" from="0" to="1" step="0.1"/>
+doenetML: <sequence name="s" from="0" to="1" step="0.1"/><p><number>10^17($s[4]-0.3)</number></p>
 expect:
-    shows: "0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1"
+    shows: "0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1 5.55"
     references:
         - { ref: "$s[4]", value: 0.3 }
         - { ref: $s.numItems, value: 11 }

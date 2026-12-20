@@ -191,8 +191,11 @@ doenetML: |
     <number extend="$a[2].b[3]" />
     <number extend="$a[2].b[3].c" />
     <number extend="$a[2][3]" />
+    <number extend="$a[2][3].c" />
+    <number>$a[2][3]</number>
+    <number>$a[2].b[3].c</number>
     <p>$a[2].b[3] $a[2][3].c</p>
-expect: { shows: "4, 7, 10, 5, 8, 11, 6, 9, 12 11 11 11 11 11" }
+expect: { shows: "4, 7, 10, 5, 8, 11, 6, 9, 12 11 11 11 11 11 11 11 11" }
 expectedFailures:
     cells:
         ref: "#3794"
@@ -229,9 +232,9 @@ expectedFailures:
 ```yaml case
 name: each iteration may read the one before it
 doenetML: |
-    <list name="vals">1 2 3 4 5 6</list>
-    <p><repeatForSequence from="1" to="6" valueName="i" name="cumSums"><number><conditionalContent><case condition="$i=1">$vals[1]</case><else>$cumSums[$i-1] + $vals[$i]</else></conditionalContent></number></repeatForSequence></p>
-expect: { shows: "1, 2, 3, 4, 5, 6 1, 3, 6, 10, 15, 21" }
+    <list name="vals">1 2 3 4 5 6 7 8 9 10 11 12</list>
+    <p><repeatForSequence from="1" to="12" valueName="i" name="cumSums"><number><conditionalContent><case condition="$i=1">$vals[1]</case><else>$cumSums[$i-1] + $vals[$i]</else></conditionalContent></number></repeatForSequence></p>
+expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78" }
 expectedFailures:
     cells:
         ref: "#3796"

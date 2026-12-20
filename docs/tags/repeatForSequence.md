@@ -192,6 +192,28 @@ expectedFailures:
             - 'after step 2 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$tIn\"'
 ```
 
+```yaml case
+name: a letters from whose case alone changes is followed, the exclude without regard to case
+doenetML: |
+    <textInput name="start" prefill="a"/>
+    <p><repeatForSequence type="letters" from="$start" length="3" exclude="b" valueName="v"><text>$v</text></repeatForSequence></p>
+expect: { shows: "[a] a, c" }
+steps:
+    - do: typeText
+      name: start
+      value: A
+      expect: { shows: "[A] A, C" }
+expectedFailures:
+    cells:
+        ref: "#3793"
+        reason: "a letters sequence whose from follows a value is refused: an error box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$start\"'
+            - "after step 1 (typeText): shows"
+            - 'after step 1 (typeText): unexpected error cells-unsupported at "<repeatForSequence type=\"letters\" from=\"$start\"'
+```
+
 ## Hiding
 
 ### repeatForSequence.hide: `hide` hides every iteration

@@ -553,8 +553,10 @@ doenetML: |
     <sequence name="b" type="math" from="0.2" to="0.5" step="0.1"/>
     <sequence name="c" to="1.4" step="0.1"/>
     <sequence name="d" type="math" to="1.4" step="0.1"/>
+    <sequence name="e" from="0" to="0.3" step="0.1"/>
+    <p><number>10^17($a[4]-0.5)</number> <number>10^17($c[5]-1.4)</number> <number>10^17($e[4]-0.3)</number></p>
 expect:
-    shows: "0.2, 0.3, 0.4, 0.5 0.2, 0.3, 0.4, 0.5 1, 1.1, 1.2, 1.3, 1.4 1, 1.1, 1.2, 1.3, 1.4"
+    shows: "0.2, 0.3, 0.4, 0.5 0.2, 0.3, 0.4, 0.5 1, 1.1, 1.2, 1.3, 1.4 1, 1.1, 1.2, 1.3, 1.4 0, 0.1, 0.2, 0.3 0 0 0"
     references:
         - { ref: "$a[4]", value: 0.5 }
         - { ref: "$b[4]", value: 0.5 }
@@ -565,8 +567,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3799"
-        reason: "an entry of a math sequence read through a reference has no value"
+        reason: "an entry of a math sequence read through a reference has no value, and the last value of from 0 to 0.3 by 0.1 is 0.3 plus round-off, not 0.3"
         fails:
+            - "after the load: shows"
             - "after the load: $b[4] is"
             - "after the load: $d[1] is"
             - "after the load: $d[5] is"
