@@ -179,10 +179,10 @@
     "reference/answer.mdx#3df1acec3f": {
         "first": "<p>"
     },
-    "reference/answer.mdx#4013041fbb": {
+    "reference/answer.mdx#41d12ab4df": {
         "first": "<p>"
     },
-    "reference/answer.mdx#41d12ab4df": {
+    "reference/answer.mdx#44b9083d12": {
         "first": "<p>"
     },
     "reference/answer.mdx#58fdb52773": {
@@ -197,9 +197,6 @@
     "reference/answer.mdx#7bc6558c2e": {
         "first": "<c>"
     },
-    "reference/answer.mdx#7d36ea8d9b": {
-        "first": "<p>"
-    },
     "reference/answer.mdx#809bd81c43": {
         "first": "<m>"
     },
@@ -211,9 +208,6 @@
     },
     "reference/answer.mdx#b975f26c65": {
         "first": "<handout>"
-    },
-    "reference/answer.mdx#bfa321efe0": {
-        "first": "<p>"
     },
     "reference/answer.mdx#c5e91cb0d7": {
         "first": "<m>"
@@ -251,16 +245,22 @@
     "reference/asList.mdx#95a4a5fd5e": {
         "first": "<p>"
     },
-    "reference/attractTo.mdx#0e3a5ce686": {
+    "reference/attractTo.mdx#3b8fbbc7ed": {
         "first": "<text>"
     },
     "reference/attractTo.mdx#c067a7d979": {
+        "first": "<text>"
+    },
+    "reference/attractTo.mdx#d61025ba17": {
         "first": "<text>"
     },
     "reference/attractToConstraint.mdx#58d3fe7cb8": {
         "first": "<text>"
     },
     "reference/attractToGrid.mdx#20164906e6": {
+        "first": "<text>"
+    },
+    "reference/award.mdx#07f1e7ea1b": {
         "first": "<text>"
     },
     "reference/award.mdx#21776c1e50": {
@@ -270,9 +270,6 @@
         "first": "<p>"
     },
     "reference/award.mdx#5563d3bef2": {
-        "first": "<text>"
-    },
-    "reference/award.mdx#8085815a8a": {
         "first": "<text>"
     },
     "reference/award.mdx#bc30f86ee2": {

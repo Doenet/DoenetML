@@ -341,6 +341,7 @@ The features of the case format a row may name, as `open: needs a format feature
   drawn in a graph at its anchor.
 - `how a value is typeset`: whether a value is drawn as text or typeset as a math, which `shows`
   reads alike.
+- `a step for <matrixInput>`: entering a matrix input's entries.
 
 ### The check
 

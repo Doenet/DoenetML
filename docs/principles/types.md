@@ -300,7 +300,7 @@ doenetML: <mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><
 expect: { shows: "[x] [hi] [answer] x hi" }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3688"
         reason: "a text response reached by name is typed as a math, so the text is refused"
         fails:
             - "after the load: shows"
@@ -336,7 +336,7 @@ expect:
           code: doenet-e0082
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3715"
         reason: "a <conditionalContent> inside a <when> is unsupported"
         fails:
             - "after the load: shows"
@@ -367,7 +367,7 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error doenet-e0091 at "<text extend=\"$a.currentResponse\"/>"'
     cells:
-        ref: "#3163"
+        ref: "#3680"
         reason: "a `<considerAsResponses>` naming a `<conditionalContent>` is unsupported, an error at the answer"
         fails:
             - "after the load: shows"
@@ -376,6 +376,149 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses'
             - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<text extend=\"$a.currentResponse\"/>"'
+```
+
+```yaml case
+name: each response has its input's type at load, also read in a case not shown
+doenetML: |
+    <booleanInput name="b"/>
+    <answer name="ans"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = a</when></award></answer>
+    <conditionalContent><case condition="$b"><point extend="$ans.currentResponses.ti"/><point extend="$ans.submittedResponses.ti"/></case></conditionalContent>
+expect:
+    shows: "[false] [answer] ⟦e0065⟧ ⟦e0065⟧"
+    diagnostics:
+        - { level: error, marks: <point extend="$ans.currentResponses.ti"/>, code: doenet-e0065 }
+        - { level: error, marks: <point extend="$ans.submittedResponses.ti"/>, code: doenet-e0065 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the errors in a case not shown are given but draw no error box"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an answer whose responses share a type is that type
+doenetML: |
+    <answer name="ans" type="text">hello</answer>
+    <mathInput name="m2" forAnswer="$ans2"/> <answer name="ans2"><award><when>$m2 = x</when></award></answer>
+    <p><point extend="$ans"/></p><p><math extend="$ans2.currentResponses.m2"/></p>
+expect:
+    shows: "[answer] [] [answer] ⟦e0065⟧ ＿"
+    diagnostics:
+        - { level: error, marks: <point extend="$ans"/>, code: doenet-e0065 }
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: a considerAsResponses holding a conditional whose cases differ in type is an error at the conditional
+doenetML: |
+    <booleanInput name="b"/>
+    <answer name="mixed"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case><else><text>y</text></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer>
+expect:
+    shows: "[false] ⟦e0082⟧"
+    diagnostics:
+        - level: error
+          marks: <conditionalContent><case condition="$b"><math>x</math></case><else><text>y</text></else></conditionalContent>
+          code: doenet-e0082
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a conditionalContent is refused, an error at the answer"
+        fails:
+            - 'after the load: no error at "<conditionalContent><case condition=\"$b\"><'
+            - 'unexpected error cells-unsupported at "<answer name=\"mixed\"><considerAsResponses><'
+```
+
+```yaml case
+name: a group holding a field has the response's type
+doenetML: |
+    <answer name="ans"><textInput name="ti"/><mathInput name="mi"/><award><when>$mi = x and $ti = a</when></award></answer>
+    <group name="g">$ans.currentResponses.mi</group><p><math extend="$g"/></p>
+expect: { shows: "[answer] ＿ ＿" }
+steps:
+    - { do: typeMath, name: mi, value: y, expect: { shows: "[answer] y y" } }
+expectedFailures:
+    cells:
+        ref: "#3714"
+        reason: "a math made with extend from a group is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error doenet-e0065 at "<math extend=\"$g\"/>": cannot extend a <'
+            - "after step 1 (typeMath): shows"
+```
+
+```yaml case
+name: a component with no value is a response of an empty text
+doenetML: |
+    <answer name="ans"><considerAsResponses><line/></considerAsResponses><award><when>true</when></award></answer>
+    <p>[<text extend="$ans.currentResponse"/>]</p><p><line extend="$ans.currentResponse"/></p>
+expect:
+    shows: "[answer] [] ⟦e0065⟧"
+    diagnostics:
+        - { level: error, marks: <line extend="$ans.currentResponse"/>, code: doenet-e0065 }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a line is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
+            - 'unexpected error cells-boxed-referent at "<text extend=\"$ans.currentResponse\"/>'
+```
+
+```yaml case
+name: a response that may be missing has its entry's type, and is recorded as a missing value of it
+doenetML: |
+    <number name="five">5</number> <list name="ml">x</list> <list name="pl" type="point">(1,2)</list> <list name="tl" type="text">a</list>
+    <choiceInput name="ci"><choice>dog</choice><choice>cat</choice></choiceInput> <mathInput name="mi"/>
+    <answer name="a1"><award><when>$ci = dog</when></award><considerAsResponses>$ci</considerAsResponses></answer>
+    <answer name="a2"><award><when><number isResponse>2$mi</number> = 6</when></award></answer>
+    <answer name="a3"><award><when>true</when></award><considerAsResponses>$tl[2]</considerAsResponses></answer>
+    <answer name="a4"><award><when>true</when></award><considerAsResponses>$pl[2]</considerAsResponses></answer>
+    <answer name="a5"><award><when>true</when></award><considerAsResponses>$ml[$five]</considerAsResponses></answer>
+    <p><text extend="$a1.submittedResponse"/> | <number extend="$a2.submittedResponse"/> | <text extend="$a3.submittedResponse"/> | <point extend="$a4.submittedResponse"/> | <math extend="$a5.submittedResponse"/></p>
+expect: {}
+steps:
+    - { do: submit, name: a1, expect: {} }
+    - { do: submit, name: a2, expect: {} }
+    - { do: submit, name: a3, expect: {} }
+    - { do: submit, name: a4, expect: {} }
+    - { do: submit, name: a5, expect: { shows: "5 x (1,2) a [] [] [answer] [answer] [answer] [answer] [answer] ＿ | NaN | ＿ | ＿ | ＿" } }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a choice input or list entries is refused, and isResponse too (#2982)"
+        fails:
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when>$ci = dog</'
+            - 'unexpected error cells-unsupported-attribute at "<number isResponse>2$mi</number>'
+            - 'unexpected error cells-unsupported at "<answer name=\"a3\"><award><when>true</when><'
+            - 'unexpected error cells-unsupported at "<answer name=\"a4\"><award><when>true</when><'
+            - 'unexpected error cells-unsupported at "<answer name=\"a5\"><award><when>true</when><'
+            - 'unexpected error cells-boxed-referent at "<text extend=\"$a1.submittedResponse\"/>'
+            - 'unexpected error cells-boxed-referent at "<text extend=\"$a3.submittedResponse\"/>'
+            - 'unexpected error cells-boxed-referent at "<point extend=\"$a4.submittedResponse\"/>'
+            - 'unexpected error cells-boxed-referent at "<math extend=\"$a5.submittedResponse\"/>'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+```
+
+```yaml case
+principle: TYPES-2.1
+name: a property whose value is a point is a point response, so a text made from it is an error
+doenetML: |
+    <circle name="c"/> <booleanInput name="b"/>
+    <answer name="a2"><award><when>$c.center = (0,0)</when></award></answer>
+    <conditionalContent><case condition="$b"><text extend="$a2.currentResponse"/></case></conditionalContent>
+expect:
+    shows: "[false] [answer] ⟦e0065⟧"
+    diagnostics:
+        - { level: error, marks: <text extend="$a2.currentResponse"/>, code: doenet-e0065 }
+expectedFailures:
+    js:
+        ref: "#2825"
+        reason: "the error in a case not shown draws no error box"
+        fails:
+            - "after the load: shows"
 ```
 
 ### TYPES-2.3: a type that can't be decided is an error at load
@@ -412,12 +555,61 @@ expect:
         - { level: error, marks: $a.currentResponses, code: doenet-e0091 }
 expectedFailures:
     cells:
-        ref: "#3163"
+        ref: "#3715"
         reason: "a <repeat> inside a <when> is unsupported"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$a.currentResponses"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
+```
+
+```yaml case
+name: responses from a conditional with no else have no place, so a reference to them all is an error
+doenetML: |
+    <booleanInput name="b"/>
+    <answer name="ans"><considerAsResponses><conditionalContent><case condition="$b"><math>x</math></case></conditionalContent><text>a</text></considerAsResponses><award><when>true</when></award></answer>
+    <p>$ans</p>
+expect:
+    shows: "[false] [answer] ⟦e0091⟧"
+    diagnostics:
+        - { level: error, marks: $ans, code: doenet-e0091 }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a conditionalContent is refused"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$ans'
+            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
+```
+
+```yaml case
+name: responses a select in an award makes are not typed; a copy of the answer is no error, and it grades
+doenetML: |
+    <mathInput name="mi" prefill="x"/> <textInput name="ti" prefill="t"/>
+    <answer name="a1"><award><when><select><option><text isResponse>$ti</text></option><option><text isResponse>$ti</text></option></select> = t and <math isResponse>$mi</math> = x</when></award></answer>
+    <p>$a1</p><answer name="a2" copy="$a1"/><p>$a1.creditAchieved</p>
+expect:
+    shows: "[x] [t] [answer] ⟦e0091⟧ [answer] 0"
+    diagnostics:
+        - { level: error, marks: $a1, code: doenet-e0091 }
+steps:
+    - do: submit
+      name: a1
+      expect:
+          shows: "[x] [t] [answer] ⟦e0091⟧ [answer] 1"
+          diagnostics:
+              - { level: error, marks: $a1, code: doenet-e0091 }
+expectedFailures:
+    cells:
+        ref: "#3715"
+        reason: "a <select> inside a <when> is refused, and a copy of an answer too (#3015)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "$a1'
+            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
+            - 'unexpected error cells-banned at "<answer name=\"a2\" copy=\"$a1\"/>'
+            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ### TYPES-2.4: saved state never decides a type
@@ -438,30 +630,41 @@ saved, and saved state carries no type (SAVING-2.3).
 
 ```yaml case
 name: a reload gives the types the DoenetML gives
-doenetML: <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/></p><point extend="$a.currentResponses.ti"/>
+doenetML: <answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <math extend="$a.submittedResponses.mi"/></p><point extend="$a.currentResponses.ti"/><point extend="$a.submittedResponses.ti"/>
 expect:
-    shows: "[answer] ＿ ⟦e0065⟧"
+    shows: "[answer] ＿ ＿ ⟦e0065⟧ ⟦e0065⟧"
     diagnostics:
-        - level: error
-          marks: <point extend="$a.currentResponses.ti"/>
-          code: doenet-e0065
+        - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+        - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
 steps:
     - do: typeMath
       name: mi
       value: x
       expect:
-          shows: "[answer] x ⟦e0065⟧"
+          shows: "[answer] x ＿ ⟦e0065⟧ ⟦e0065⟧"
           diagnostics:
-              - level: error
-                marks: <point extend="$a.currentResponses.ti"/>
-                code: doenet-e0065
+              - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+              - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
+    - do: typeText
+      name: ti
+      value: hi
+      expect:
+          diagnostics:
+              - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+              - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
+    - do: submit
+      name: a
+      expect:
+          shows: "[answer] x x ⟦e0065⟧ ⟦e0065⟧"
+          diagnostics:
+              - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+              - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
     - do: reload
       expect:
-          shows: "[answer] x ⟦e0065⟧"
+          shows: "[answer] x x ⟦e0065⟧ ⟦e0065⟧"
           diagnostics:
-              - level: error
-                marks: <point extend="$a.currentResponses.ti"/>
-                code: doenet-e0065
+              - { level: error, marks: <point extend="$a.currentResponses.ti"/>, code: doenet-e0065 }
+              - { level: error, marks: <point extend="$a.submittedResponses.ti"/>, code: doenet-e0065 }
 ```
 
 ### TYPES-2.5: a type, tag or property named in an attribute is written literally
