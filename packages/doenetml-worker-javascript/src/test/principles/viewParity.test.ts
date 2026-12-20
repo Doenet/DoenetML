@@ -181,7 +181,7 @@ const ALLOWED: Map<string, NamedFailure> = new Map([
         "principles/copies.md: a copy of a repeat of answers has answers of its own, and reads the same values",
         {
             ref: "#3739",
-            reason: "the bridge sends the refused extend's error element again in a step's diff; the view doesn't",
+            reason: "the bridge sends the refused copy's error element again in a step's diff; the view doesn't",
             fails: ["after step 3 (typeMath), its diff: /5"],
         },
     ],
