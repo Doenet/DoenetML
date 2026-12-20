@@ -225,21 +225,21 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/choice.mdx#52ffa6651b": {
+    "reference/choice.mdx#27deb487d7": {
+        ref: "#3693",
+        reason: "cells-unsupported-attribute: attribute 'preSelect' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/choice.mdx#982a57dbc9": {
         ref: "#2993",
         reason: "cells-unsupported-attribute: attribute 'feedbackText' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
     },
-    "reference/choice.mdx#8ea821045d": {
-        ref: "#2995",
-        reason: "cells-unsupported-attribute: attribute 'preSelect' is not supported on <choice> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/choiceInput.mdx#613e33c687": {
-        ref: "#2995",
-        reason: "cells-unsupported-attribute: attribute 'bindValueTo' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
-    },
-    "reference/choiceInput.mdx#aa76e1f397": {
+    "reference/choiceInput.mdx#342e344ce8": {
         ref: "#2995",
         reason: "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
+    },
+    "reference/choiceInput.mdx#463bb80c2a": {
+        ref: "#2995",
+        reason: "cells-unsupported-attribute: attribute 'bindValueTo' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it",
     },
     "reference/choiceInput.mdx#ccf75c2fb0": {
         ref: "#2993",
@@ -1095,7 +1095,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'c1' has no prop 'colSpan': presentation read as a prop waits on the attribute echo",
     },
     "reference/choice.mdx#3c7f5483e4": {
-        ref: "#3163",
+        ref: "#3693",
         reason: "cells-unknown-prop: component 'c1' has no prop 'math'",
     },
     "reference/choice.mdx#7a0c1bb3f3": {
@@ -1103,15 +1103,15 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-unknown-prop: component 'c1' has no prop 'submitted'",
     },
     "reference/choiceInput.mdx#7e6f8c35a8": {
-        ref: "#3163",
+        ref: "#2995",
         reason: "cells-unknown-prop: component 'question1' has no prop 'numChoices'",
     },
     "reference/choiceInput.mdx#ba2d7289b9": {
-        ref: "#3163",
+        ref: "#2995",
         reason: "cells-unknown-prop: component 'question1' has no prop 'choiceMaths'",
     },
     "reference/choiceInput.mdx#dc8339258e": {
-        ref: "#3163",
+        ref: "#2995",
         reason: "cells-unknown-prop: component 'question1' has no prop 'choiceTexts'",
     },
     "reference/circle.mdx#bd7aa0f657": {
@@ -1917,7 +1917,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         reason: "cells-bad-math: cannot parse math 'letter.selectedIndices': a reference inside math must name one cell",
     },
     "reference/choiceInput.mdx#bec8664973": {
-        ref: "#3163",
+        ref: "#3536",
         reason: "cells-bad-math: cannot parse math 'menu.selectedIndices': a reference inside math must name one cell",
     },
     "reference/conditionalContent.mdx#0992e262cb": {

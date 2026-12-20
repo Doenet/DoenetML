@@ -272,6 +272,107 @@ export const EXPECTATION_KNOWN_FAILURES: Record<
                 'after the load: unexpected error cells-unknown-prop at "$CheckMe.label"',
             ],
         },
+        "reference/choice.mdx#27deb487d7": {
+            ref: "#3693",
+            reason: "preSelect is an unsupported attribute on a choice: nothing starts selected",
+            fails: [
+                "after the load: $t.selected is",
+                'after the load: unexpected error cells-unsupported-attribute at "<choice name=\\"t\\" preSelect credit=\\"1\\">',
+            ],
+        },
+        "reference/choice.mdx#982a57dbc9": {
+            ref: "#2993",
+            reason: "feedbackText is an unsupported attribute on a choice, and not a property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<choice name=\\"first\\" credit=\\"1\\" feedbackText=\\"A is correct\\">',
+                'after the load: unexpected error cells-unknown-prop at "$first.feedbackText"',
+            ],
+        },
+        "reference/choice.mdx#3c7f5483e4": {
+            ref: "#3693",
+            reason: "math is not a property of a choice",
+            fails: [
+                "after the load: $c1.math is",
+                'after the load: unexpected error cells-unknown-prop at "$c1.math"',
+            ],
+        },
+        "reference/choiceInput.mdx#bec8664973": {
+            ref: "#3536",
+            reason: "a list in a comparison is an error, so no case is shown",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-bad-math at "<conditionalContent>',
+                "after step 1 (choose): shows",
+                'after step 1 (choose): unexpected error cells-bad-math at "<conditionalContent>',
+                "after step 2 (choose): shows",
+                'after step 2 (choose): unexpected error cells-bad-math at "<conditionalContent>',
+            ],
+        },
+        "reference/choiceInput.mdx#cc7932e804": {
+            ref: "#3690",
+            reason: "shuffleOrder is not a property",
+            fails: [
+                "after the load (variant 1): $shuffled.shuffleOrder is",
+                "after the load (variant 2): $shuffled.shuffleOrder is",
+            ],
+        },
+        "reference/choiceInput.mdx#342e344ce8": {
+            ref: "#2995",
+            reason: "preselectChoice is an unsupported attribute: nothing starts selected",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\\"preselected\\" preselectChoice=\\"2\\">',
+            ],
+        },
+        "reference/choiceInput.mdx#463bb80c2a": {
+            ref: "#2995",
+            reason: "bindValueTo is an unsupported attribute: the choice input is bound to nothing",
+            fails: [
+                "after the load: bound shows",
+                'after the load: unexpected error cells-unsupported-attribute at "<choiceInput name=\\"bound\\" bindValueTo=\\"$m\\">',
+                "after step 1 (choose): $m is",
+                'after step 1 (choose): unexpected error cells-unsupported-attribute at "<choiceInput name=\\"bound\\" bindValueTo=\\"$m\\">',
+            ],
+        },
+        "reference/choiceInput.mdx#7e6f8c35a8": {
+            ref: "#2995",
+            reason: "numChoices is not a property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$question1.numChoices"',
+            ],
+        },
+        "reference/choiceInput.mdx#dc8339258e": {
+            ref: "#2995",
+            reason: "choiceTexts is not a property",
+            fails: [
+                "after the load: shows",
+                'after the load: unexpected error cells-unknown-prop at "$question1.choiceTexts"',
+                'after the load: unexpected error cells-unknown-prop at "$question1.choiceTexts[2]"',
+            ],
+        },
+        "reference/choiceInput.mdx#ba2d7289b9": {
+            ref: "#2995",
+            reason: "choiceMaths is not a property",
+            fails: [
+                "after the load: $question1.choiceMaths[1] is",
+                "after the load: $question1.choiceMaths[2] is",
+                "after the load: $question1.choiceMaths[3] is",
+                'after the load: unexpected error cells-unknown-prop at "$question1.choiceMaths"',
+                'after the load: unexpected error cells-unknown-prop at "$question1.choiceMaths[2]"',
+            ],
+        },
+        "reference/choiceInput.mdx#8208a0cb40": {
+            ref: "#3691",
+            reason: "selectedIndices shows only the first chosen, and a blank with none",
+            fails: ["after the load: shows", "after step 1 (choose): shows"],
+        },
+        "reference/choiceInput.mdx#7e027f2b58": {
+            ref: "#3691",
+            reason: "selectedValues shows only the first chosen, and a blank with none",
+            fails: ["after the load: shows", "after step 1 (choose): shows"],
+        },
         "reference/math.mdx#ff8fb21b36": {
             ref: "#3490",
             reason: "x+ typed into the input is read as one symbol, \\operatorname{x+}, not x + ＿",

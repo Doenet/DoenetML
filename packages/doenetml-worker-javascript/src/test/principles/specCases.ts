@@ -100,6 +100,15 @@ export type Step = (
     | { do: "typeText"; name: string; value: string }
     | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
+    | {
+          do: "choose";
+          name: string;
+          /** The choices chosen by their text as shown: one, or a list. */
+          text?: string | string[];
+          /** The choices chosen by their place as shown, from 1: one, or a
+           * list. */
+          index?: number | number[];
+      }
     | { do: "click"; name: string }
     | { do: "submit"; name: string }
     | {
@@ -225,6 +234,13 @@ export function caseProblems(c: any): string[] {
         if (typeof step?.do !== "string") {
             problems.push(`step ${i + 1} has no "do"`);
         }
+        if (step?.do === "choose") {
+            problems.push(...chooseProblems(step, i));
+        } else if (step?.text !== undefined || step?.index !== undefined) {
+            problems.push(
+                `step ${i + 1}: only a choose step has a text or an index`,
+            );
+        }
         if (step?.part !== undefined) {
             if (step.do !== "drag") {
                 problems.push(`step ${i + 1}: only a drag has a part`);
@@ -307,6 +323,36 @@ export function caseProblems(c: any): string[] {
         }
     }
     return problems;
+}
+
+/** What is wrong with the `choose` step `step`, the `i`-th (from 0): it
+ * chooses by `text` or by `index`, not both, each one value or a list of
+ * them, texts or whole numbers from 1. */
+function chooseProblems(step: any, i: number): string[] {
+    const where = `step ${i + 1} (choose)`;
+    if (typeof step.name !== "string" || step.name === "") {
+        return [`${where} has no name`];
+    }
+    const byText = step.text !== undefined;
+    const byIndex = step.index !== undefined;
+    if (byText === byIndex) {
+        return [`${where} chooses by text or by index: give one of them`];
+    }
+    const given: unknown[] = [step.text ?? step.index].flat();
+    if (
+        byText
+            ? !given.every((t) => typeof t === "string")
+            : !given.every(
+                  (n) => typeof n === "number" && Number.isInteger(n) && n >= 1,
+              )
+    ) {
+        return [
+            byText
+                ? `${where}: text is not a text or a list of texts (quote a number)`
+                : `${where}: index is not a whole number from 1, or a list of them`,
+        ];
+    }
+    return [];
 }
 
 /**

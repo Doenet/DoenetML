@@ -11,6 +11,9 @@
  *   composite's items) shows its children with `, ` between them, as its
  *   renderer draws them; the cells core sends those commas as text.
  * - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]`.
+ *   A choice input shows the texts of the choices selected, in the order
+ *   it sends them, with `, ` between them (`[dog]`, `[cat, dog]`), and `[]`
+ *   with none: its choices themselves aren't shown.
  * - A `<graph>` shows as `[graph: ` the kinds it draws, in document order,
  *   with `, ` between them `]` (`[graph: point, point, circle]`, `[graph:]`
  *   when it draws nothing), from the elements `./graphics.ts` finds drawn
@@ -214,6 +217,15 @@ function renderer(flatDast: HeadlessFlatDast) {
         let value: unknown;
         if (element.name === "booleanInput") {
             value = props.value ?? props.immediateValue;
+        } else if (
+            element.name === "choiceInput" &&
+            Array.isArray(props.choiceTexts) &&
+            Array.isArray(props.selectedIndices)
+        ) {
+            const texts = props.choiceTexts as unknown[];
+            value = (props.selectedIndices as unknown[])
+                .map((place) => String(texts[Number(place) - 1] ?? "").trim())
+                .join(", ");
         } else if (typeof props.text === "string") {
             value = props.text;
         } else if (typeof props.rawRendererValue === "string") {
