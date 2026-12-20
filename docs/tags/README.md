@@ -391,9 +391,10 @@ names, each with why:
   core's `HeadlessCore` the cases run through, and the PreTeXt export, which no tag spec states;
 - `perf/`, `drag-bench.test.ts` and `memory-bench.test.ts`: costs, not behavior;
 - the files that load no document, testing a module of the JavaScript core (or math-expressions)
-  directly, such as `utils/math.test.ts`: all they check is the JavaScript core's internals. A file
-  that loads no document but whose tests a principle tags (`utils/oneShownAtLoad.test.ts`) is
-  screened like the rest.
+  directly, such as `utils/copy.test.ts`: all they check is the JavaScript core's internals. A file
+  that loads no document but checks what the cells core must do too (`utils/math.test.ts`,
+  `utils/cardSort.test.ts`), or whose tests a principle tags (`utils/oneShownAtLoad.test.ts`), is
+  screened like the rest, even if its cases need another harness.
 
 A new test file is covered unless it is added there. Each covered file is either on the allowlist
 of files not yet screened, [screening/not-yet-screened.txt](screening/not-yet-screened.txt), one
