@@ -323,6 +323,8 @@ doenetML: |
     <graph><point name="free">(0, 0)</point></graph>
 expect:
     shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
     renders:
         r[1].P: { coords: [1, 1], movable: false }
 steps:
@@ -331,6 +333,8 @@ steps:
       to: [-1, -2]
       expect:
           shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
           renders:
               r[1].P: { coords: [1, 1] }
     - do: typeMath
@@ -338,25 +342,34 @@ steps:
       value: "(9,9)"
       expect:
           shows: "1, 2, 3 [graph] [(2, 1)] [graph]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
     - do: drag
       name: free
       to: [5, 6]
       expect:
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$r[2]" />' }
           renders:
               free: { coords: [5, 6] }
 expectedFailures:
     js:
-        ref: "#3809"
-        reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
+        ref: "#3809, #3178"
+        reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it; no warning at the binding"
         fails:
             - "after the load: renders r[1].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[1].P" does not resolve'
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
     cells:
-        ref: "#3818"
-        reason: "$ns[$i] of an untyped list reads entry i-1: the first point is at (0, 1)"
+        ref: "#3818, #3178"
+        reason: "$ns[$i] of an untyped list reads entry i-1: the first point is at (0, 1); no warning at the binding"
         fails:
             - "after the load: renders r[1].P: coords"
             - "after step 1 (drag): renders r[1].P: coords"
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 1 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
+            - 'after step 3 (drag): no warning at "<mathInput name=\"mi\" bindValueTo=\"$r[2]\" />"'
 ```
 
 ### INHERITANCE-2.1: what counts as a component's location
@@ -1846,6 +1859,7 @@ expect:
     shows: "[] [5], [6]"
     diagnostics:
         - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+        - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
 steps:
     - do: typeMath
       name: r[1].mv
@@ -1854,12 +1868,14 @@ steps:
           shows: "[] [5], [6]"
           diagnostics:
               - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
     - do: click
       name: uv
       expect:
           shows: "[] [5], [6]"
           diagnostics:
               - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
     - do: typeMath
       name: free
       value: "9"
@@ -1867,21 +1883,30 @@ steps:
           shows: "[9] [5], [6]"
           diagnostics:
               - { level: warning, marks: '<updateValue name="uv" target="$r[2].v" newValue="100"/>' }
+              - { level: warning, marks: '<mathInput name="mv" bindValueTo="$v"/>' }
 expectedFailures:
     js:
         ref: "#3178"
-        reason: "no warning at the updateValue: the click silently changes nothing"
+        reason: "no warning at the updateValue or at the binding: the click and the typing silently change nothing"
         fails:
             - 'after the load: no warning at "<updateValue name=\"uv\"'
             - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
             - 'after step 2 (click): no warning at "<updateValue name=\"uv\"'
             - 'after step 3 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
     cells:
         ref: "#3178"
-        reason: "the warning comes only once the updateValue is clicked"
+        reason: "the warning at the updateValue comes only once it is clicked, and there is none at the binding"
         fails:
             - 'after the load: no warning at "<updateValue name=\"uv\"'
             - 'after step 1 (typeMath): no warning at "<updateValue name=\"uv\"'
+            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 2 (click): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ---

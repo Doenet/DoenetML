@@ -735,11 +735,25 @@ steps:
     - do: typeMath
       name: m
       value: "2"
-      expect: { shows: "[2] 10, 20 11, 21, ＿" }
+      expect:
+          shows: "[2] 10, 20 11, 21, ＿"
+          diagnostics:
+              - { level: info, marks: "$l[$i]" }
     - do: typeMath
       name: m
       value: "3"
       expect: { shows: "[3] 10, 20, 30 11, 21, 31" }
+expectedFailures:
+    js:
+        ref: "#1499"
+        reason: "an index past an end that can change has no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "$l[$i]"'
+    cells:
+        ref: "#3075"
+        reason: "no info"
+        fails:
+            - 'after step 1 (typeMath): no info at "$l[$i]"'
 ```
 
 ### VALUES-1.3: a blank equals nothing, and logic over it is true or false

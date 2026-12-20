@@ -271,7 +271,8 @@ doenetML: |
     <repeat type="number" for="5 6" valueName="x"><number>$x+1</number></repeat>
     <repeat type="text" for="hello" valueName="x"><text>$x!</text></repeat>
     <repeat for="x^2" valueName="x"><math simplify>$x/x</math></repeat>
-expect: { shows: "b 6, 7 hello! x" }
+    <p><repeat for="1/4" valueName="x">$x</repeat>|<repeat for="1/4" type="number" valueName="x">$x</repeat>|<repeat for="1/4" type="text" valueName="x">$x</repeat></p>
+expect: { shows: 'b 6, 7 hello! x \frac{1}{4}|0.25|1/4' }
 ```
 
 ```yaml case
@@ -455,11 +456,11 @@ or a sampler) is fixed, and the change is refused (INHERITANCE-2.3).
 
 ```yaml case
 name: a value from literal text takes a change
-doenetML: <repeat name="r" for="1 2" valueName="v"><mathInput name="mi">$v</mathInput></repeat>
-expect: { shows: "[1], [2]" }
+doenetML: <repeat name="r" for="1 2" valueName="v"><mathInput name="mi">$v</mathInput> <math>$v</math></repeat>
+expect: { shows: "[1] 1, [2] 2" }
 steps:
-    - { do: typeMath, name: "r[2].mi", value: "4", expect: { shows: "[1], [4]" } }
-    - { do: reload, expect: { shows: "[1], [4]" } }
+    - { do: typeMath, name: "r[2].mi", value: "4", expect: { shows: "[1] 1, [4] 4" } }
+    - { do: reload, expect: { shows: "[1] 1, [4] 4" } }
 expectedFailures:
     cells:
         ref: "#3819"
@@ -487,10 +488,40 @@ expectedFailures:
 ```yaml case
 name: a value from a sequence is fixed
 doenetML: <sequence name="s" length="2" hide/><repeat name="r" for="$s" valueName="v"><mathInput name="mi">$v</mathInput></repeat><mathInput name="free"/>
-expect: { shows: "[1], [2] []" }
+expect:
+    shows: "[1], [2] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi">$v</mathInput>' }
 steps:
-    - { do: typeMath, name: "r[2].mi", value: "4", expect: { shows: "[1], [2] []" } }
-    - { do: typeMath, name: free, value: "1", expect: { shows: "[1], [2] [1]" } }
+    - do: typeMath
+      name: r[2].mi
+      value: "4"
+      expect:
+          shows: "[1], [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$v</mathInput>' }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          shows: "[1], [2] [1]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$v</mathInput>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding to a generated value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$v</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding to a generated value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$v</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$v</mathInput>"'
 ```
 
 ### repeat.index: the index is an integer, generated, and fixed
@@ -505,20 +536,100 @@ name: an extend of the index is fixed, with fixed="false" written on it too
 doenetML: |
     <repeat name="r" for="red yellow" type="text" indexName="i"><number extend="$i" name="ind" /><mathInput name="mi">$ind</mathInput><number extend="$i" name="unf" fixed="false" /><mathInput name="mu">$unf</mathInput></repeat>
     <mathInput name="free"/>
-expect: { shows: "1 [1] 1 [1], 2 [2] 2 [2] []" }
+expect:
+    shows: "1 [1] 1 [1], 2 [2] 2 [2] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi">$ind</mathInput>' }
+        - { level: warning, marks: '<mathInput name="mu">$unf</mathInput>' }
 steps:
-    - { do: typeMath, name: "r[2].mi", value: "4", expect: { shows: "1 [1] 1 [1], 2 [2] 2 [2] []" } }
-    - { do: typeMath, name: "r[2].mu", value: "4", expect: { shows: "1 [1] 1 [1], 2 [2] 2 [2] []" } }
-    - { do: typeMath, name: free, value: "1", expect: { shows: "1 [1] 1 [1], 2 [2] 2 [2] [1]" } }
+    - do: typeMath
+      name: r[2].mi
+      value: "4"
+      expect:
+          shows: "1 [1] 1 [1], 2 [2] 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$ind</mathInput>' }
+              - { level: warning, marks: '<mathInput name="mu">$unf</mathInput>' }
+    - do: typeMath
+      name: r[2].mu
+      value: "4"
+      expect:
+          shows: "1 [1] 1 [1], 2 [2] 2 [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$ind</mathInput>' }
+              - { level: warning, marks: '<mathInput name="mu">$unf</mathInput>' }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          shows: "1 [1] 1 [1], 2 [2] 2 [2] [1]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$ind</mathInput>' }
+              - { level: warning, marks: '<mathInput name="mu">$unf</mathInput>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding to a fixed value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after the load: no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding to a fixed value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after the load: no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$ind</mathInput>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\">$unf</mathInput>"'
 ```
 
 ```yaml case
 name: the index from an authored list is fixed
 doenetML: <list name="l">5 6</list><repeat name="r" for="$l" indexName="i"><mathInput name="mi">$i</mathInput></repeat><mathInput name="free"/>
-expect: { shows: "5, 6 [1], [2] []" }
+expect:
+    shows: "5, 6 [1], [2] []"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi">$i</mathInput>' }
 steps:
-    - { do: typeMath, name: "r[2].mi", value: "4", expect: { shows: "5, 6 [1], [2] []" } }
-    - { do: typeMath, name: free, value: "1", expect: { shows: "5, 6 [1], [2] [1]" } }
+    - do: typeMath
+      name: r[2].mi
+      value: "4"
+      expect:
+          shows: "5, 6 [1], [2] []"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$i</mathInput>' }
+    - do: typeMath
+      name: free
+      value: "1"
+      expect:
+          shows: "5, 6 [1], [2] [1]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi">$i</mathInput>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding to a fixed value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$i</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding to a fixed value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\">$i</mathInput>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$i</mathInput>"'
 ```
 
 ```yaml case
@@ -558,21 +669,62 @@ doenetML: |
     <mathInput name="free"/>
     <setup><list name="l">5 6</list></setup>
     <repeatForSequence from="5" to="6" indexName="i" name="r"><mathInput name="mi" bindValueTo="$i"/></repeatForSequence>
-    <repeat for="$l" indexName="i" name="s"><mathInput name="mi" bindValueTo="$i"/></repeat>
-expect: { shows: "[] [1], [2] [1], [2]" }
+    <repeat for="$l" indexName="i" name="s"><mathInput name="mj" bindValueTo="$i"/></repeat>
+expect:
+    shows: "[] [1], [2] [1], [2]"
+    diagnostics:
+        - { level: warning, marks: '<mathInput name="mi" bindValueTo="$i"/>' }
+        - { level: warning, marks: '<mathInput name="mj" bindValueTo="$i"/>' }
 steps:
     - do: typeMath
       name: r[1].mi
       value: "9"
-      expect: { shows: "[] [1], [2] [1], [2]" }
+      expect:
+          shows: "[] [1], [2] [1], [2]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$i"/>' }
+              - { level: warning, marks: '<mathInput name="mj" bindValueTo="$i"/>' }
     - do: typeMath
-      name: s[2].mi
+      name: s[2].mj
       value: "9"
-      expect: { shows: "[] [1], [2] [1], [2]" }
+      expect:
+          shows: "[] [1], [2] [1], [2]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$i"/>' }
+              - { level: warning, marks: '<mathInput name="mj" bindValueTo="$i"/>' }
     - do: typeMath
       name: free
       value: "9"
-      expect: { shows: "[9] [1], [2] [1], [2]" }
+      expect:
+          shows: "[9] [1], [2] [1], [2]"
+          diagnostics:
+              - { level: warning, marks: '<mathInput name="mi" bindValueTo="$i"/>' }
+              - { level: warning, marks: '<mathInput name="mj" bindValueTo="$i"/>' }
+expectedFailures:
+    js:
+        ref: "#3178"
+        reason: "no warning at the binding to a fixed value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
+    cells:
+        ref: "#3178"
+        reason: "no warning at the binding to a fixed value: the input snaps back silently"
+        fails:
+            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
+            - 'after the load: no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
+            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
+            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$i\"/>"'
+            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mj\" bindValueTo=\"$i\"/>"'
 ```
 
 ```yaml case
@@ -675,7 +827,7 @@ doenetML: <repeatForSequence from="1" to="3" indexName="i" name="rp"><point>($i,
 expect: { shows: "(1,2), (2,4), (3,6) (1,2), (2,4), (3,6) 2, 4, 6 12" }
 expectedFailures:
     cells:
-        ref: "#3425"
+        ref: "#3425, #3825"
         reason: "$rp is cells-uncopyable-type, and a for that is a repeat is cells-unsupported: error boxes"
         fails:
             - "after the load: shows"
