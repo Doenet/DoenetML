@@ -1349,6 +1349,33 @@ expectedFailures:
             - "after step 3 (reload): shows"
 ```
 
+```yaml case
+name: a choice input is its value when it selects one, and a list when it may select several, whether or not the responses are typed at load
+doenetML: |
+    <choiceInput name="c1"><choice>p</choice><choice>q</choice></choiceInput>
+    <choiceInput name="c2" selectMultiple><choice>p</choice><choice>q</choice></choiceInput>
+    <answer name="a"><considerAsResponses>$c1</considerAsResponses><award><when>true</when></award></answer>
+    <answer name="b"><considerAsResponses>$c2</considerAsResponses><award><when>true</when></award></answer>
+    <text name="t">a b</text>
+    <answer name="c"><considerAsResponses>$c1 $c2 <repeat for="$t" valueName="v" type="text">$v</repeat></considerAsResponses><award><when>true</when></award></answer>
+    <p>$a.currentResponses.c1 | $b.currentResponses.c2 | $b.currentResponses.c2[1] | $c.currentResponses.c1 | $c.currentResponses.c2</p>
+expect: { shows: "[] [] [answer] [answer] a b [answer] ＿ | | ＿ | ＿ |" }
+steps:
+    - { do: choose, name: c1, text: p, expect: {} }
+    - { do: choose, name: c2, text: [p], expect: { shows: "[p] [p] [answer] [answer] a b [answer] p | p | p | p | p" } }
+expectedFailures:
+    cells:
+        ref: "#3680"
+        reason: "a considerAsResponses naming a choice input is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><considerAsResponses>$c1</'
+            - 'unexpected error cells-unsupported at "<answer name=\"b\"><considerAsResponses>$c2</'
+            - 'unexpected error cells-unsupported at "<answer name=\"c\"><considerAsResponses>$c1 $'
+            - 'unexpected error cells-unknown-prop at "$b.currentResponses.c2[1]'
+            - "after step 2 (choose): shows"
+```
+
 ### answer.for-answer: an input written elsewhere with `forAnswer` is one of the answer's responses
 
 **Statement.** An input written anywhere with `forAnswer` naming an answer is one of its responses

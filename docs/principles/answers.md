@@ -127,6 +127,55 @@ steps:
     - { do: submit, name: ans, expect: { shows: "30 [30] [answer] 1" } }
 ```
 
+```yaml case
+name: a text the case shown now gives is what a chosen choice is compared with at the submission
+doenetML: |
+    <mathInput name="m" />
+    <answer name="a"><choiceInput name="ci"><choice>stable</choice><choice>unstable</choice></choiceInput>
+    <award><when>$ci.selectedValue = <text><conditionalContent condition="abs($m) &lt; 1">stable</conditionalContent><conditionalContent condition="abs($m) > 1">unstable</conditionalContent></text></when></award></answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[] [answer] 0" }
+steps:
+    - { do: choose, name: ci, text: unstable, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[] [answer] 0" } }
+    - { do: typeMath, name: m, value: "3", expect: { shows: "[3] [answer] 0" } }
+    - { do: submit, name: a, expect: { shows: "[3] [answer] 1" } }
+    - { do: choose, name: ci, text: stable, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[3] [answer] 0" } }
+expectedFailures:
+    cells:
+        ref: "#3754"
+        reason: "an answer holding a choice input and an award is refused, and choosing in it fails"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<answer name=\"a\"><choiceInput name=\"ci\"><'
+            - 'after step 1 (choose): Error: "ci" does not resolve: notFound'
+```
+
+```yaml case
+name: a choice made outside the answer decides what is correct at the submission
+doenetML: |
+    <choiceInput name="c"><choice>positive</choice><choice>negative</choice></choiceInput>
+    <answer name="a"><mathInput name="x" /><award><when>$x = <math><conditionalContent condition="$c = positive">x > 0</conditionalContent><conditionalContent condition="$c = negative">x &lt; 0</conditionalContent></math></when></award></answer>
+    <p>$a.creditAchieved</p>
+expect: { shows: "[] [answer] 0" }
+steps:
+    - { do: typeMath, name: x, value: "x>0", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[] [answer] 0" } }
+    - { do: choose, name: c, text: positive, expect: { shows: "[positive] [answer] 0" } }
+    - { do: submit, name: a, expect: { shows: "[positive] [answer] 1" } }
+expectedFailures:
+    cells:
+        ref: "#3707"
+        reason: "a <conditionalContent> inside the award's <math> is refused"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "<math><conditionalContent condition=\"$c ='
+            - "after step 2 (submit): shows"
+            - "after step 3 (choose): shows"
+            - "after step 4 (submit): shows"
+```
+
 ### ANSWERS-1.2: an answer's responses are its inputs, reached by name
 
 **Rule.** An answer's responses are the inputs written in it, wherever something inside the answer
@@ -471,6 +520,56 @@ expectedFailures:
             - 'unexpected error cells-banned at "<answer name=\"a3\" copy=\"$a\"/>'
             - 'unexpected error cells-banned at "<answer name=\"a4\" extend=\"$a2\"/>'
             - 'after step 1 (typeMath): Error: "a2.mi" does not resolve: notFound'
+```
+
+```yaml case
+name: a choice input selecting several is one field holding a list, with its entries
+doenetML: |
+    <answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice>y</choice><choice>z</choice></choiceInput></answer>
+    <p>$a.submittedResponses.ci | $a.submittedResponses.ci[2] | $a.submittedResponse | $a.numResponses</p>
+expect: { shows: "[answer] ＿ | ＿ | ＿ | 1" }
+steps:
+    - { do: choose, name: ci, text: [x, z], expect: {} }
+    - { do: submit, name: a, expect: { shows: "[answer] x, z | z | x, z | 1" } }
+expectedFailures:
+    js:
+        ref: "#3747"
+        reason: "the list response shows nothing before the first submission"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3706"
+        reason: "the submitted list shows 1, its entry is cells-not-indexable, and numResponses is unknown (#2991)"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-not-indexable at "$a.submittedResponses.ci[2]'
+            - 'unexpected error cells-unknown-prop at "$a.numResponses'
+            - "after step 2 (submit): shows"
+```
+
+```yaml case
+name: submitted fields, a list among them, are kept through a reload
+doenetML: |
+    <answer name="a"><mathInput name="mi"/><choiceInput name="ci" selectMultiple><choice>p</choice><choice>q</choice></choiceInput><award><when>$mi = x</when></award></answer>
+    <p>$a.submittedResponses.mi | $a.submittedResponses.ci</p>
+expect: { shows: "[answer] ＿ | ＿" }
+steps:
+    - { do: typeMath, name: mi, value: x+1, expect: {} }
+    - { do: choose, name: ci, text: [p, q], expect: {} }
+    - { do: submit, name: a, expect: {} }
+    - { do: typeMath, name: mi, value: y, expect: { shows: "[answer] x + 1 | p, q" } }
+    - { do: reload, expect: { shows: "[answer] x + 1 | p, q" } }
+expectedFailures:
+    js:
+        ref: "#3747"
+        reason: "the list response shows nothing before the first submission"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#3746"
+        reason: "an answer holding a math input and a selectMultiple choice input stops the core at load"
+        fails:
+            - "does not load: RuntimeError: unreachable: The cells core stopped:"
 ```
 
 ### ANSWERS-1.3: an answer's type comes from its input
@@ -3375,6 +3474,19 @@ steps:
       name: ci2
       text: cat
       expect: { shows: "[cat] [cat] false true true false false" }
+```
+
+```yaml case
+principle: COPIES-1.1
+name: a copied choice is chosen and submitted in its own answer, with the credit written on it
+doenetML: |
+    <answer name="a1"><choiceInput name="ci1"><choice name="cat" credit="1">meow</choice><choice>woof</choice></choiceInput></answer>
+    <answer name="a2"><choiceInput name="ci2"><choice>woof</choice><choice copy="$cat" credit="0.5"/></choiceInput></answer>
+    <p>$a1.creditAchieved $a2.creditAchieved</p>
+expect: { shows: "[answer] [answer] 0 0" }
+steps:
+    - { do: choose, name: ci2, index: 2, expect: {} }
+    - { do: submit, name: a2, expect: { shows: "[answer] [answer] 0 0.5" } }
 ```
 
 ---
