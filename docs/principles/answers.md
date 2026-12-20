@@ -142,6 +142,10 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3] [answer] 1" } }
     - { do: choose, name: ci, text: stable, expect: {} }
     - { do: submit, name: a, expect: { shows: "[3] [answer] 0" } }
+    - { do: typeMath, name: m, value: "-0.8", expect: { shows: "[-0.8] [answer] 0" } }
+    - { do: submit, name: a, expect: { shows: "[-0.8] [answer] 1" } }
+    - { do: choose, name: ci, text: unstable, expect: {} }
+    - { do: submit, name: a, expect: { shows: "[-0.8] [answer] 0" } }
 expectedFailures:
     cells:
         ref: "#3754"
@@ -164,6 +168,10 @@ steps:
     - { do: submit, name: a, expect: { shows: "[] [answer] 0" } }
     - { do: choose, name: c, text: positive, expect: { shows: "[positive] [answer] 0" } }
     - { do: submit, name: a, expect: { shows: "[positive] [answer] 1" } }
+    - { do: choose, name: c, text: negative, expect: { shows: "[negative] [answer] 1" } }
+    - { do: submit, name: a, expect: { shows: "[negative] [answer] 0" } }
+    - { do: typeMath, name: x, value: "x<0", expect: {} }
+    - { do: submit, name: a, expect: { shows: "[negative] [answer] 1" } }
 expectedFailures:
     cells:
         ref: "#3707"
@@ -174,6 +182,9 @@ expectedFailures:
             - "after step 2 (submit): shows"
             - "after step 3 (choose): shows"
             - "after step 4 (submit): shows"
+            - "after step 5 (choose): shows"
+            - "after step 6 (submit): shows"
+            - "after step 8 (submit): shows"
 ```
 
 ### ANSWERS-1.2: an answer's responses are its inputs, reached by name
@@ -3482,11 +3493,19 @@ name: a copied choice is chosen and submitted in its own answer, with the credit
 doenetML: |
     <answer name="a1"><choiceInput name="ci1"><choice name="cat" credit="1">meow</choice><choice>woof</choice></choiceInput></answer>
     <answer name="a2"><choiceInput name="ci2"><choice>woof</choice><choice copy="$cat" credit="0.5"/></choiceInput></answer>
-    <p>$a1.creditAchieved $a2.creditAchieved</p>
-expect: { shows: "[answer] [answer] 0 0" }
+    <p>$a1.creditAchieved $a2.creditAchieved $cat.submitted</p>
+expect: { shows: "[answer] [answer] 0 0 false" }
 steps:
     - { do: choose, name: ci2, index: 2, expect: {} }
-    - { do: submit, name: a2, expect: { shows: "[answer] [answer] 0 0.5" } }
+    - { do: submit, name: a2, expect: { shows: "[answer] [answer] 0 0.5 false" } }
+expectedFailures:
+    cells:
+        ref: "#3755"
+        reason: "a choice has no submitted property"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unknown-prop at "$cat.submitted'
+            - "after step 2 (submit): shows"
 ```
 
 ---
