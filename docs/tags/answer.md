@@ -1601,13 +1601,52 @@ expect:
         - { level: warning, marks: simplifyOnCompare }
         - { level: warning, marks: expandOnCompare }
 steps:
-    - { do: typeMath, name: a, value: (x+1)^2, expect: {} }
-    - { do: typeMath, name: b, value: (x+1)^2, expect: {} }
-    - { do: typeMath, name: c, value: (x+1)^2, expect: {} }
-    - { do: typeMath, name: d, value: (x+1)^2, expect: {} }
-    - { do: submit, name: a, expect: {} }
-    - { do: submit, name: b, expect: {} }
-    - { do: submit, name: c, expect: {} }
+    - do: typeMath
+      name: a
+      value: (x+1)^2
+      expect:
+          diagnostics:
+              - { level: warning, marks: simplifyOnCompare }
+              - { level: warning, marks: expandOnCompare }
+    - do: typeMath
+      name: b
+      value: (x+1)^2
+      expect:
+          diagnostics:
+              - { level: warning, marks: simplifyOnCompare }
+              - { level: warning, marks: expandOnCompare }
+    - do: typeMath
+      name: c
+      value: (x+1)^2
+      expect:
+          diagnostics:
+              - { level: warning, marks: simplifyOnCompare }
+              - { level: warning, marks: expandOnCompare }
+    - do: typeMath
+      name: d
+      value: (x+1)^2
+      expect:
+          diagnostics:
+              - { level: warning, marks: simplifyOnCompare }
+              - { level: warning, marks: expandOnCompare }
+    - do: submit
+      name: a
+      expect:
+          diagnostics:
+              - { level: warning, marks: simplifyOnCompare }
+              - { level: warning, marks: expandOnCompare }
+    - do: submit
+      name: b
+      expect:
+          diagnostics:
+              - { level: warning, marks: simplifyOnCompare }
+              - { level: warning, marks: expandOnCompare }
+    - do: submit
+      name: c
+      expect:
+          diagnostics:
+              - { level: warning, marks: simplifyOnCompare }
+              - { level: warning, marks: expandOnCompare }
     - do: submit
       name: d
       expect:
@@ -1620,23 +1659,19 @@ expectedFailures:
         ref: "#3752"
         reason: "the warnings (w0071) mark the whole answer, not the attribute"
         fails:
-            - 'after the load: no warning at "simplifyOnCompare'
-            - 'after the load: no warning at "expandOnCompare'
+            - 'no warning at "simplifyOnCompare'
+            - 'no warning at "expandOnCompare'
             - 'unexpected warning doenet-w0071 at "<answer name=\"a\" simplifyOnCompare>'
             - 'unexpected warning doenet-w0071 at "<answer name=\"b\" expandOnCompare>x^2+2x+1</'
-            - 'after step 8 (submit): no warning at "simplifyOnCompare'
-            - 'after step 8 (submit): no warning at "expandOnCompare'
     cells:
         ref: "#3753"
         reason: "no warning at simplifyOnCompare; expandOnCompare on an answer is refused without symbolicEquality and not applied with it"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "simplifyOnCompare'
-            - 'after the load: no warning at "expandOnCompare'
+            - 'no warning at "simplifyOnCompare'
+            - 'no warning at "expandOnCompare'
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare>x^2+2x+1</'
             - "after step 8 (submit): shows"
-            - 'after step 8 (submit): no warning at "simplifyOnCompare'
-            - 'after step 8 (submit): no warning at "expandOnCompare'
 ```
 
 
@@ -2694,8 +2729,8 @@ matches, times the award's `credit`:
   the two counts: against `(1,2,3)`, `(1,3)` earns 2/3, `(1,2,a,3)` 3/4 and `(3,2,1,3)` 1/2. With
   `matchByExactPositions` only an entry in its own place counts (`(1,3)` earns 1/3, `(3,1,2)`
   nothing), even against an `unordered` value; `unorderedCompare` written beside it is ignored, a
-  warning at `unorderedCompare` (DIAGNOSTICS-2.8). Against an `unordered` value, or with `unorderedCompare`, order doesn't count
-  (`(3,2,1,3)` earns 3/4). A tuple doesn't match an array or a list in part. Several inputs
+  warning at `unorderedCompare` (DIAGNOSTICS-2.8). Without it, against an `unordered` value or with
+  `unorderedCompare`, order doesn't count (`(3,2,1,3)` earns 3/4). A tuple doesn't match an array or a list in part. Several inputs
   compared as a list in a `<when>` (of maths, texts or booleans) earn credit the same way, and with
   an allowed error each entry is compared with it (`boolean.allowed-error`).
 - **A set** earns the number of its distinct elements matched, over the larger count
