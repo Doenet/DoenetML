@@ -315,6 +315,37 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    // #3597: a change of the value drops an edit typed before it, so a
+    // later Enter enters nothing.
+    it("drops LaTeX typed when the input's value changes before Enter", async () => {
+        const core = await factory.create({
+            doenetML: `<mathInput name="mi" prefill="x"/><updateValue name="u" target="$mi" newValue="z" type="math"/>`,
+        });
+        const [mi, u] = await Promise.all(
+            ["mi", "u"].map((name) => componentIdx(core, name)),
+        );
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "y" },
+        });
+        expect(await core.readProperties(mi, ["immediateValue"])).toEqual({
+            immediateValue: "y",
+        });
+        await core.dispatchAction({
+            componentIdx: u,
+            actionName: "updateValue",
+        });
+        await core.dispatchAction({
+            componentIdx: mi,
+            actionName: "updateValue",
+        });
+        expect(
+            await core.readProperties(mi, ["value", "immediateValue"]),
+        ).toEqual({ value: "z", immediateValue: "z" });
+        await core.terminate();
+    });
+
     // #3675: the host's cap on attempts.
     it.each([
         [2, 2],
