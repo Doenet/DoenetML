@@ -630,6 +630,7 @@ export class CellsBridge {
             // Every element is recomputed: what was sent is the before.
             for (const [id, element] of this._sent) before.set(id, element);
             this.table.reload();
+            this.table._typedChanged.clear();
             this._readDiagnostics();
             this._nameCounts = null;
             this._outputs = null;
@@ -649,6 +650,12 @@ export class CellsBridge {
             this._before = before;
             // The elements a failure's error box goes in or leaves.
             const affected = new Set<number>(shownAt);
+            // An input whose typed LaTeX changed, if it was sent.
+            for (const c of this.table._typedChanged) {
+                const id = this._idByComponent.get(c);
+                if (id !== undefined && this._sent.has(id)) affected.add(id);
+            }
+            this.table._typedChanged.clear();
             for (const cell of changed) {
                 for (const id of this._readers.get(cell) ?? []) {
                     affected.add(id);
