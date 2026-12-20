@@ -1585,7 +1585,11 @@ them (COPIES-1.9). Each means what it means for a `<boolean>`
 `boolean.match-blanks`, `boolean.sign-errors`, `boolean.lists`), and `matchPartial` gives partial
 credit (answer.match-partial). `simplifyOnCompare` and `expandOnCompare` act only under
 `symbolicEquality`: where it doesn't apply, one written changes nothing and is a warning at it, as an
-attribute that does nothing as written (DIAGNOSTICS-2.8).
+attribute that does nothing as written (DIAGNOSTICS-2.8). `matchByExactPositions` makes a comparison
+ordered, with or without `matchPartial`: a response matches an `unordered` value only in the same
+order, and an `unorderedCompare` written beside it is ignored, a warning at `unorderedCompare`.
+Without `matchPartial`, and with nothing unordered to compare (no `unordered` value written, no
+`unorderedCompare`), it changes nothing and is a warning at it (DIAGNOSTICS-2.8).
 
 ```yaml case
 name: simplifyOnCompare and expandOnCompare without symbolicEquality change nothing, with a warning
@@ -1672,6 +1676,95 @@ expectedFailures:
             - 'no warning at "expandOnCompare'
             - 'unexpected error cells-unsupported-attribute at "<answer name=\"b\" expandOnCompare>x^2+2x+1</'
             - "after step 8 (submit): shows"
+```
+
+```yaml case
+name: matchByExactPositions makes a comparison ordered without matchPartial too, with a warning where it changes nothing
+doenetML: |
+    <setup><math name="u" unordered>(1,2,3)</math></setup>
+    <mathInput name="resp"/>
+    <answer name="a"><award matchByExactPositions><when>$resp = $u</when></award></answer>
+    <answer name="b"><award matchByExactPositions unorderedCompare><when>$resp = (1,2,3)</when></award></answer>
+    <answer name="c"><award matchByExactPositions><when>$resp = (1,2,3)</when></award></answer>
+    <answer name="d"><award><when>$resp = $u</when></award></answer>
+    <p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>
+expect:
+    shows: "[] [answer] [answer] [answer] [answer] 0 0 0 0"
+    diagnostics:
+        - { level: warning, marks: unorderedCompare }
+        - { level: warning, marks: matchByExactPositions }
+steps:
+    - do: typeMath
+      name: resp
+      value: (3,1,2)
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+    - do: submit
+      name: a
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+    - do: submit
+      name: b
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+    - do: submit
+      name: c
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+    - do: submit
+      name: d
+      expect:
+          shows: "[(3,1,2)] [answer] [answer] [answer] [answer] 0 0 0 1"
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+    - do: typeMath
+      name: resp
+      value: (1,2,3)
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+    - do: submit
+      name: a
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+    - do: submit
+      name: b
+      expect:
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+    - do: submit
+      name: c
+      expect:
+          shows: "[(1,2,3)] [answer] [answer] [answer] [answer] 1 1 1 1"
+          diagnostics:
+              - { level: warning, marks: unorderedCompare }
+              - { level: warning, marks: matchByExactPositions }
+expectedFailures:
+    js:
+        ref: "#3751"
+        reason: "no warning at an unorderedCompare beside matchByExactPositions, nor at a matchByExactPositions that changes nothing"
+        fails:
+            - 'no warning at "unorderedCompare"'
+            - 'no warning at "matchByExactPositions"'
+    cells:
+        ref: "#3751"
+        reason: "no warning at an unorderedCompare beside matchByExactPositions, nor at a matchByExactPositions that changes nothing"
+        fails:
+            - 'no warning at "unorderedCompare"'
+            - 'no warning at "matchByExactPositions"'
 ```
 
 
@@ -2730,8 +2823,8 @@ matches, times the award's `credit`:
   `matchByExactPositions` only an entry in its own place counts (`(1,3)` earns 1/3, `(3,1,2)`
   nothing), even against an `unordered` value; `unorderedCompare` written beside it is ignored, a
   warning at `unorderedCompare` (DIAGNOSTICS-2.8). Without it, against an `unordered` value or with
-  `unorderedCompare`, order doesn't count (`(3,2,1,3)` earns 3/4). A tuple doesn't match an array or a list in part. Several inputs
-  compared as a list in a `<when>` (of maths, texts or booleans) earn credit the same way, and with
+  `unorderedCompare`, order doesn't count (`(3,2,1,3)` earns 3/4). A tuple doesn't match an array or
+  a list in part. Several inputs compared as a list in a `<when>` (of maths, texts or booleans) earn credit the same way, and with
   an allowed error each entry is compared with it (`boolean.allowed-error`).
 - **A set** earns the number of its distinct elements matched, over the larger count
   (`{3,a,2,1}` earns 3/4 of `{1,2,3}`, `{2,1}` 2/3); a lone value earns nothing against a set
