@@ -1896,19 +1896,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     },
     // error cells-unsupported: unsupported: a <…> inside an <…> (4)
     "reference/answer.mdx#5803827a7f": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
     "reference/award.mdx#d6386a438e": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
     "reference/feedback.mdx#15f46f188e": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <award>",
     },
     "tutorials/introdTutorial/iT1-6-user-input.mdx#9bf683a3c4": {
-        ref: "#2678",
+        ref: "#3668",
         reason: "cells-unsupported: unsupported: a <mathList> inside an <answer>",
     },
     // error cells-bad-math: cannot parse math '…': a reference inside math must name one cell (3)

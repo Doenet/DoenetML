@@ -943,7 +943,8 @@ submission), `$aw.feedbacks` shows them, each as a feedback, `$aw.feedback` show
 `$aw.numFeedbacks` counts them; while it isn't, it gives none: `$aw.feedbacks` shows nothing,
 `$aw.numFeedbacks` is 0, and a bare `$aw.feedback` is missing, `＿` (REFERENCES-1.1), while
 `<feedback extend="$aw.feedback"/>` is hidden (`feedback.extend`). An award of credit 0 that is
-awarded gives its feedback too (ANSWERS-1.9).
+awarded gives its feedback too (ANSWERS-1.9). An award or a choice with both gives the texts of its codes first, in the order
+`feedbackCodes` names them, then its `feedbackText` (decided on #3664).
 
 ```yaml case
 name: an award's feedback while it is awarded, and none otherwise
@@ -1059,6 +1060,36 @@ expectedFailures:
             - "after the load: shows"
             - 'unexpected error cells-unknown-prop at "$nf.feedbacks"'
             - "after step 2 (submit): shows"
+            - "after step 4 (submit): shows"
+```
+
+```yaml case
+name: the texts of the codes come first, then the feedbackText
+doenetML: |
+    <answer name="ans">
+      <mathInput name="mi" />
+      <award name="aw" feedbackText="Nice." feedbackCodes="goodJob"><math>x</math></award>
+    </answer>
+    <answer name="c">
+      <choice name="ch" credit="1" feedbackText="Nice." feedbackCodes="goodJob">yes</choice>
+      <choice>no</choice>
+    </answer>
+    <div>$aw.feedbacks | $aw.feedback | $c.feedbacks</div>
+expect: { shows: "[answer] [answer] | ＿ |" }
+steps:
+    - { do: typeMath, name: mi, value: x, expect: {} }
+    - { do: submit, name: ans, expect: {} }
+    - { do: choose, name: c, text: "yes", expect: {} }
+    - { do: submit, name: c, expect: { shows: "[answer] [answer] Good job!Nice. | Good job! | Good job!Nice." } }
+expectedFailures:
+    cells:
+        ref: "#2993"
+        reason: "feedbackText and feedbackCodes on a choice are unsupported attributes, and an award or an answer has no feedbacks"
+        fails:
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported-attribute at "<choice name=\"ch\" credit=\"1\" feedbackText=\"Nice.\" '
+            - 'unexpected error cells-unknown-prop at "$aw.feedbacks"'
+            - 'unexpected error cells-unknown-prop at "$c.feedbacks"'
             - "after step 4 (submit): shows"
 ```
 
